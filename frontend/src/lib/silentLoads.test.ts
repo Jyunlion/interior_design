@@ -3,12 +3,11 @@ import { describe, expect, it } from 'vitest'
 const sources = import.meta.glob<string>(['../components/**/*.{ts,tsx}', '../pages/**/*.tsx', '../lib/**/*.ts', '!../**/*.test.*'], { query: '?raw', import: 'default', eager: true })
 
 const swallowed = /\.catch\(\(\) => (?:[^\n]*&& )?(?:undefined|null|\[\]|set[A-Z]\w*\((?:null|\[\]|0|''|undefined)\))/g
+const swallowedByFreshLoad = /useFreshLoad\((?:(?!useFreshLoad\(|\n\n)[\s\S])*?,\s*\(\) => (?:undefined|null|set[A-Z]\w*\((?:null|\[\]|0|''|undefined)\)),?\s*\)/g
 const loads = /\b\w*[aA]pi\s*\.((?:get|list|crew[LS]|quoteU|concealed|clientT|holiday|suggest)\w*|list|get)\(/g
 
 const nothingDependsOnThese: readonly string[] = [
   'components/ClientListPage.tsx: clientTodos',
-  'components/IntakeNotice.tsx: list',
-  'components/IntakeNotice.tsx: listAppointments',
   'components/ItemNameField.tsx: listCatalog',
   'components/LineItemsEditor.tsx: listCatalog',
   'components/PhrasePicker.tsx: listSiteLogPhrases',
@@ -16,10 +15,9 @@ const nothingDependsOnThese: readonly string[] = [
   'components/case/CaseDelayRisks.tsx: listFinishChanges',
   'components/case/CaseFinishChanges.tsx: listFinishChanges',
   'components/case/CaseStopDays.tsx: listCaseSchedule',
-  'components/case/DocumentsTab.tsx: listCaseSchedule',
+  'components/case/MeasuredSpacePicks.tsx: listMeasurements',
   'components/case/PunchTab.tsx: clientTodos',
   'components/case/QuotesTab.tsx: list',
-  'components/case/QuotesTab.tsx: listMeasurements',
   'components/case/ScheduleTab.tsx: listCrewNameDismissals',
   'components/case/ScheduleTab.tsx: listCrews',
   'components/case/SelectionsTab.tsx: clientTodos',
@@ -33,19 +31,20 @@ const nothingDependsOnThese: readonly string[] = [
   'pages/CaseFormPage.tsx: holidayCoverage',
   'pages/CaseFormPage.tsx: listMeasurements',
   'pages/CaseListPage.tsx: listCases',
-  'pages/ChangeOrderPage.tsx: getCase',
+  'components/StudioLookPreview.tsx: get',
   'pages/ChangeOrderPage.tsx: listMeasurements',
   'pages/ChangeOrderPage.tsx: listSelectionTakeBacks',
   'pages/ChangeOrderPage.tsx: listSelections',
-  'pages/MaterialPage.tsx: list',
+  'components/MaterialEditor.tsx: list',
+  'pages/QuotePage.tsx: getQuote',
   'pages/QuotePage.tsx: listMeasurements',
   'pages/QuotePage.tsx: listPayments',
-  'pages/ReceivablesPage.tsx: listCases',
   'pages/ReceivablesPage.tsx: listCrewContacts',
   'pages/ReceivablesPage.tsx: listOpenOverpayments',
   'pages/ReceivablesPage.tsx: listStopNotices',
   'pages/SchedulePage.tsx: listAppointments',
   'targetMargin.ts: getStudio',
+  'useCaseDrawings.ts: listCaseSchedule',
   'useCaseNextStep.ts: listCaseSchedule',
   'useFirstDay.ts: getStudio',
   'useFirstDay.ts: listDesignAgreements',
@@ -55,9 +54,10 @@ const nothingDependsOnThese: readonly string[] = [
 ]
 
 function silentLoads(path: string, source: string): string[] {
-  return [...source.matchAll(swallowed)].flatMap((found) => {
-    const before = source.slice(Math.max(0, found.index - 400), found.index)
-    const call = [...before.matchAll(loads)].at(-1)
+  const beforeCatch = [...source.matchAll(swallowed)].map((found) => source.slice(Math.max(0, found.index - 400), found.index))
+  const inFreshLoad = [...source.matchAll(swallowedByFreshLoad)].map(([call]) => call)
+  return [...beforeCatch, ...inFreshLoad].flatMap((text) => {
+    const call = [...text.matchAll(loads)].at(-1)
     return call ? [`${path.replace(/^(?:\.\.?\/)+/, '')}: ${call[1]}`] : []
   })
 }

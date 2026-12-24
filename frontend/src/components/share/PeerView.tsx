@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl } from '../../api/client.ts'
 import type { LineItemView, PaymentMilestone, PeerCase } from '../../api/types.ts'
-import { costExpenses, grossMargin } from '../../lib/expenses.ts'
-import { itemsCost, latestDocuments } from '../../lib/peer.ts'
+import { costExpenses, expectedMargin, grossMargin, quotedMarginName, withPercent } from '../../lib/expenses.ts'
+import { draftMargin, toDraftItems } from '../../lib/items.ts'
+import { latestDocuments } from '../../lib/peer.ts'
 import { planRange } from '../../lib/plannedDates.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentList from './DocumentList.tsx'
 
@@ -26,29 +28,20 @@ function Section({ title, count, children }: { title: string; count: number; chi
 }
 
 function Photos({ token, ids, alt }: { token: string; ids: number[]; alt: string }) {
-  if (ids.length === 0) {
-    return null
-  }
-  return (
-    <div className="photo-grid">
-      {ids.map((id) => (
-        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={alt} loading="lazy" />
-        </a>
-      ))}
-    </div>
-  )
+  return <PhotoLinks ids={ids} srcFor={(id) => sharePhotoUrl(token, id)} alt={alt} />
 }
 
-function CostLine({ items, total }: { items: LineItemView[]; total: number }) {
-  const { cost, uncosted } = itemsCost(items)
-  if (cost === 0) {
-    return <p className="muted">未填成本</p>
+function CostLine({ name, items, deducted = 0 }: { name: string; items: LineItemView[]; deducted?: number }) {
+  const { revenue, cost, missingCost } = draftMargin(toDraftItems(items), deducted)
+  const margin = expectedMargin(revenue, cost, missingCost > 0)
+  if (!margin) {
+    return <p className="muted">報價沒填成本</p>
   }
   return (
     <p className="muted">
-      估計成本 <Money amount={cost} />・毛利 <Money amount={total - cost} />
-      {uncosted > 0 && `（${uncosted} 項未填成本）`}
+      報價成本 <Money amount={cost} />・{name} {margin.atMost && '最多 '}
+      <Money amount={margin.amount} />
+      {missingCost > 0 && `（${missingCost} 項沒填成本）`}
     </p>
   )
 }
@@ -129,12 +122,14 @@ function PeerView({ token, peer }: Props) {
             <Money amount={expenseTotal} />
           </dd>
         </div>
-        <div>
-          <dt>毛利{margin.percent !== null && `（${margin.percent}%）`}</dt>
-          <dd>
-            <Money amount={margin.amount} />
-          </dd>
-        </div>
+        {(c.acceptedAt || c.archivedAt) && (
+          <div>
+            <dt>{withPercent('實際毛利', margin)}</dt>
+            <dd>
+              <Money amount={margin.amount} />
+            </dd>
+          </div>
+        )}
       </dl>
       <Section title="報價單" count={peer.quotes.length}>
         {peer.quotes.map((quote) => (
@@ -144,7 +139,7 @@ function PeerView({ token, peer }: Props) {
               <StatusBadge status={quote.status} />
             </div>
             <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
-            <CostLine items={quote.items} total={quote.total} />
+            <CostLine name={quotedMarginName} items={quote.items} deducted={quote.discount + (quote.designCredit ?? 0)} />
           </div>
         ))}
       </Section>
@@ -159,7 +154,7 @@ function PeerView({ token, peer }: Props) {
             </div>
             {order.reason && <p className="muted pre-wrap">{order.reason}</p>}
             <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
-            <CostLine items={order.items} total={order.total} />
+            <CostLine name="變更單毛利" items={order.items} />
             <Photos token={token} ids={order.photoIds} alt={`變更單 #${order.number} 照片`} />
           </div>
         ))}

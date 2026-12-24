@@ -1,4 +1,4 @@
-import type { SaveState } from './saveStatus.ts'
+import { clock, type SaveState } from './saveStatus.ts'
 
 export type Autosaver<T> = { queue: (value: T) => void; flush: () => Promise<boolean>; stop: () => void }
 
@@ -63,8 +63,6 @@ export function createAutosaver<T>({ save, onState, delayMs = 1200, retryMs = 50
     },
   }
 }
-
-const clock = new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' })
 
 export function autosaveStatusText(state: SaveState): string {
   switch (state.phase) {

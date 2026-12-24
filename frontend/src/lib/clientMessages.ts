@@ -1,7 +1,7 @@
 import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
-import { formatMoney, formatShortDate } from './format.ts'
-import { quoteDiffSummary } from './quoteDiff.ts'
+import { formatMoney, formatShortDate, todayInTaipei } from './format.ts'
+import { quoteDiffSummary, totalDeltaText } from './quoteDiff.ts'
 import { formatDay } from './schedule.ts'
 
 export type MessageCase = Pick<Case, 'name' | 'clientName'>
@@ -27,25 +27,34 @@ export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[],
 
 export function quoteMessage(
   caseData: MessageCase,
-  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax' | 'resentAt' | 'designCredit'>>,
+  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax' | 'resentAt' | 'designCredit' | 'replacesVersion'>>,
   note = '',
 ): string {
   const taxNote = quote.tax ? `（含 5% 營業稅 ${formatMoney(quote.tax)}）` : ''
-  const creditNote = quote.designCredit ? `，已折抵設計費 ${formatMoney(quote.designCredit)}` : ''
+  const creditNote = quote.designCredit ? `這個總計已扣掉設計費折抵 ${formatMoney(quote.designCredit)}，不用再另外扣。` : ''
   const validity = quote.validUntil ? `，報價有效至 ${formatDay(quote.validUntil)}` : ''
-  const updated = quote.resentAt ? `（${formatShortDate(quote.resentAt)} 更新，請以這份為準）` : ''
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價${updated}共 ${formatMoney(quote.total)}${taxNote}${creditNote}${validity}`
+  const marks = [quote.replacesVersion && `取代第 ${quote.replacesVersion} 版`, quote.resentAt && `${formatShortDate(quote.resentAt)} 更新`].filter(Boolean)
+  const updated = marks.length > 0 ? `（${marks.join('，')}，請以這份為準）` : ''
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價${updated}${quote.designCredit ? '總計' : '共'} ${formatMoney(quote.total)}${taxNote}${validity}`
   const ask = '請點連結看明細，確認無誤後按「我確認」：'
-  const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) : ''
-  const details = [changes && `${changes}。`, note.trim()].filter(Boolean)
+  const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) || (quote.replacesVersion ? `這版${totalDeltaText(quote.versionDiff.totalDelta)}` : '') : ''
+  const details = [creditNote, changes && `${changes}。`, note.trim()].filter(Boolean)
   return details.length > 0 ? [`${head}。`, ...details, ask].join('\n') : `${head}，${ask}`
+}
+
+export function replyByText(replyBy: string, today: string): string {
+  if (!replyBy) {
+    return ''
+  }
+  return replyBy < today ? '儘快' : `於 ${formatDay(replyBy)}前`
 }
 
 export function changeOrderMessage(
   caseData: MessageCase,
   order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy' | 'tax'> & Partial<Pick<ChangeOrder, 'billing'>>,
+  today = todayInTaipei(),
 ): string {
-  const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
+  const deadline = replyByText(order.replyBy, today)
   const taxNote = order.tax ? '（含 5% 營業稅）' : ''
   const overpaid = order.total < 0 ? changeOrderOverpaidText(order.billing) : ''
   const overpaidNote = overpaid ? `。${overpaid}` : ''

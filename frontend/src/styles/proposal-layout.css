@@ -1,0 +1,392 @@
+.ink-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+}
+
+.ink-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.ink-input:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 2px 0 var(--primary);
+}
+
+.layout-top {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.layout-top > p {
+  min-width: 0;
+  margin: 0;
+}
+
+.layout-top__acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.client-brief > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.client-brief > summary > span:first-child {
+  flex: none;
+}
+
+.client-brief {
+  margin: 0;
+}
+
+.client-brief__styles {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-brief[open] .client-brief__styles {
+  visibility: hidden;
+}
+
+.layout-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.layout-title-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.layout-title-row > .item-menu {
+  flex: none;
+}
+
+.layout-scheme {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.layout-scheme[hidden] {
+  display: none;
+}
+
+.layout-scheme__name {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.liked-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.liked-offer > p {
+  margin: 0;
+}
+
+.liked-offer__photos {
+  display: flex;
+  gap: 3px;
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+
+.liked-offer__photos > li {
+  flex: 1;
+}
+
+.liked-offer__photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.layout-more-liked {
+  align-self: flex-start;
+}
+
+.layout-space {
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-space:focus {
+  outline: none;
+}
+
+.layout-space__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.layout-space__name {
+  flex: 1;
+  min-width: 0;
+  border-bottom-color: transparent;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.layout-space > textarea.ink-input {
+  padding-top: 0;
+  border-bottom-color: transparent;
+}
+
+.layout-space__colors {
+  padding: 8px 0 16px;
+}
+
+.layout-space > .notice {
+  margin-top: 8px;
+}
+
+.layout-space .shot__frame {
+  position: relative;
+}
+
+.layout-tile {
+  cursor: pointer;
+}
+
+.layout-tile__cover,
+.layout-tile__mark {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 2px 8px;
+  pointer-events: none;
+  background: rgb(28 43 45 / 78%);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.layout-tile__mark {
+  right: 0;
+  left: auto;
+  background: var(--ok);
+}
+
+.layout-tile__mark--dislike {
+  background: var(--danger);
+}
+
+.layout-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.layout-add > .stack {
+  display: contents;
+}
+
+.layout-add > .stack > :not(.button) {
+  grid-column: 1 / -1;
+}
+
+.layout-add .photo-grid:empty {
+  display: none;
+}
+
+.layout-add .button {
+  order: 1;
+  padding-inline: 4px;
+}
+
+.layout-add .photo-grid .button {
+  order: 0;
+}
+
+.layout-add .hint,
+.layout-add .error {
+  order: 2;
+  margin: 0;
+}
+
+.layout-sheet {
+  max-height: 94dvh;
+}
+
+.layout-sheet__photo {
+  flex: none;
+  width: calc(100% + 32px);
+  height: 38dvh;
+  margin: 0 -16px;
+  background: var(--ink) center / contain no-repeat;
+  object-fit: contain;
+}
+
+.layout-sheet__steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 8px;
+}
+
+.layout-sheet__steps > .button {
+  padding: 0 4px;
+}
+
+.layout-sheet__move {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.layout-sheet__move > .muted {
+  flex: none;
+}
+
+.layout-sheet__move > .chip-strip {
+  flex: 1;
+  min-width: 0;
+  margin: 0 -16px 0 0;
+  padding: 4px 16px 4px 4px;
+}
+
+.layout-sheet__new {
+  border-style: dashed;
+}
+
+.layout-sheet__caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+}
+
+.layout-sheet__caption > .ink-input:first-child {
+  grid-column: 1 / -1;
+}
+
+.layout-sheet__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.layout-sheet__foot > .button {
+  margin-inline: -12px;
+}
+
+@media screen and (min-width: 1024px) {
+  .draft-side > p {
+    margin: 0;
+  }
+
+  .draft-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0 16px 24px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    overflow: clip;
+  }
+
+  .draft-preview .proposal-hero__photo > img {
+    height: 24rem;
+  }
+
+  .layout-space {
+    outline: 2px dashed transparent;
+    outline-offset: 6px;
+  }
+
+  .layout-space--over {
+    outline-color: var(--primary);
+  }
+
+  .layout-space .spread__photos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .layout-space .spread__photos > .shot {
+    grid-row: auto;
+    grid-column: span 1;
+  }
+
+  .layout-space .spread__photos > .shot--lead {
+    grid-row: span 2;
+    grid-column: span 2;
+  }
+
+  .layout-space .spread__photos > .shot img {
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .layout-space .spread__photos .shot__foot {
+    padding: 0 4px 4px;
+  }
+
+  .layout-space .paint-band,
+  .liked-offer__photos {
+    margin: 0;
+  }
+
+  .layout-space [draggable='true'] {
+    position: relative;
+    cursor: grab;
+  }
+
+  .layout-tile--lifted {
+    opacity: 0.35;
+  }
+
+  .layout-tile--before::before,
+  .layout-tile--after::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    z-index: 1;
+    width: 6px;
+    background: var(--tape);
+  }
+
+  .layout-tile--after::before {
+    right: -4px;
+    left: auto;
+  }
+
+  .shot--sample:is(.layout-tile--before, .layout-tile--after)::before {
+    inset: -3px 0 auto;
+    width: auto;
+    height: 6px;
+  }
+
+  .shot--sample.layout-tile--after::before {
+    inset: auto 0 -3px;
+  }
+}

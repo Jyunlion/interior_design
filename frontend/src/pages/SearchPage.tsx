@@ -1,14 +1,25 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, type MouseEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
+import { searchAnswers } from '../api/searchAnswers.ts'
+import type { SearchAnswer, SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import AnswerList from '../components/search/AnswerList.tsx'
+import RecentList from '../components/search/RecentList.tsx'
+import { type AppFeature, findFeatures } from '../lib/appFeatures.ts'
+import { telHref } from '../lib/contactLinks.ts'
 import { formatMoney } from '../lib/format.ts'
+import { isComposing } from '../lib/keyPress.ts'
+import { searchField } from '../lib/openSearch.ts'
+import { rememberSearch } from '../lib/recents.ts'
 import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
+import { halfTyped } from '../lib/searchAnswers.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
+import '../styles/search.css'
 
-const searchDelayMs = 300
+const searchDelayMs = 150
 
 function Highlighted({ text, terms }: { text: string; terms: string[] }) {
   return (
@@ -28,13 +39,13 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   if (group.kind === 'expense') {
     return [hit.caseName, hit.date, formatMoney(hit.amount)].filter(Boolean).join('・')
   }
-  if (group.kind === 'deposit' || group.kind === 'design_agreement') {
+  if (group.kind === 'deposit' || group.kind === 'design_agreement' || (group.kind === 'construction_contract' && hit.amount > 0)) {
     return [hit.caseName, hit.date, formatMoney(hit.amount), searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   if (group.kind === 'crew_request' || group.kind === 'crew_issue' || group.kind === 'appointment') {
     return [hit.caseName, hit.date, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
-  if (group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'surface') {
+  if (group.kind === 'construction_contract' || group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'surface') {
     return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   return [hit.caseName, hit.date].filter(Boolean).join('・')
@@ -58,12 +69,12 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
         {group.hits.map((hit) => {
           const meta = hitMeta(group, hit)
           return (
-            <li key={hit.id}>
+            <li key={hit.id} className={hit.phone ? 'crew-row' : undefined}>
               <Link className="group__link" to={searchHitPath(group.kind, hit)}>
                 <span className="group__main">
                   <span className="group__title">
                     <Highlighted text={hitTitle(group, hit)} terms={terms} />
-                    {hit.archived && <span className="badge search-hits__badge">已封存</span>}
+                    {(hit.archived || hit.finished) && <span className="badge search-hits__badge">{hit.archived ? '已封存' : '已完工'}</span>}
                   </span>
                   {hit.snippet && (
                     <span className="search-hits__snippet">
@@ -76,10 +87,19 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
                     </span>
                   )}
                 </span>
-                <span className="chevron" aria-hidden="true">
-                  ›
-                </span>
+                {!hit.phone && (
+                  <span className="chevron" aria-hidden="true">
+                    ›
+                  </span>
+                )}
               </Link>
+              {hit.phone && (
+                <span className="crew-row__actions">
+                  <a className="button button--secondary button--small" href={telHref(hit.phone)} aria-label={`撥打給${hitTitle(group, hit)}`}>
+                    撥打
+                  </a>
+                </span>
+              )}
             </li>
           )
         })}
@@ -89,14 +109,42 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
   )
 }
 
-type Answer = { query: string; results: SearchResults | null; error: string }
+function FeatureLinks({ features }: { features: AppFeature[] }) {
+  return (
+    <section className="stack" aria-label="功能">
+      <h2 className="section-title">功能</h2>
+      <ul className="group search-features">
+        {features.map(({ name, to }) => (
+          <li key={to}>
+            <Link className="group__link" to={to}>
+              <span className="group__title">{name}</span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type Found = { query: string; results: SearchResults | null; answers: SearchAnswer[]; error: string }
+
+const firstResult = 'a.group__link'
 
 function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
-  const [answer, setAnswer] = useState<Answer | null>(null)
+  const [startsEmpty] = useState(query === '')
+  const wide = useWideScreen()
+  const [found, setFound] = useState<Found | null>(null)
   const latest = useRef('')
+  const openWhenFound = useRef(false)
+  const results = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
   const trimmed = query.trim()
+  const ready = trimmed !== '' && !halfTyped(trimmed)
 
   const rememberQuery = useEffectEvent((searched: string) => {
     if (searchParams.get('q') !== searched) {
@@ -106,49 +154,101 @@ function SearchPage() {
 
   useEffect(() => {
     latest.current = trimmed
-    if (!trimmed) {
+    openWhenFound.current = false
+    if (!ready) {
       return
     }
     const timer = window.setTimeout(() => {
       rememberQuery(trimmed)
-      api
-        .search(trimmed)
-        .then((found) => {
+      const answered = searchAnswers(trimmed).then(
+        ({ answers }) => answers,
+        () => [],
+      )
+      Promise.all([api.search(trimmed), answered])
+        .then(([matches, answers]) => {
           if (latest.current === trimmed) {
-            setAnswer({ query: trimmed, results: found, error: '' })
+            setFound({ query: trimmed, results: matches, answers, error: '' })
           }
         })
         .catch((failure) => {
           if (latest.current === trimmed) {
-            setAnswer((previous) => ({ query: trimmed, results: previous?.results ?? null, error: errorMessage(failure) }))
+            setFound({ query: trimmed, results: null, answers: [], error: errorMessage(failure) })
           }
         })
     }, searchDelayMs)
     return () => window.clearTimeout(timer)
-  }, [trimmed])
+  }, [trimmed, ready])
 
-  const loading = trimmed !== '' && answer?.query !== trimmed
-  const results = trimmed ? answer?.results ?? null : null
-  const error = trimmed && answer?.query === trimmed ? answer.error : ''
+  const openFirst = () => results.current?.querySelector<HTMLElement>(firstResult)?.click()
+
+  useEffect(() => {
+    if (openWhenFound.current && found?.query === latest.current && !found.error) {
+      openWhenFound.current = false
+      openFirst()
+    }
+  }, [found])
+
+  const shown = trimmed ? found : null
+  const loading = ready && found?.query !== trimmed
+  const error = shown?.query === trimmed ? shown.error : ''
 
   function clear() {
     setQuery('')
+    setFound(null)
     setSearchParams({}, { replace: true })
+    field.current?.focus()
   }
 
-  const synonyms = results?.synonyms ?? []
-  const terms = [...(results?.terms ?? []), ...synonyms]
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    if (isComposing(event.nativeEvent) || event.altKey || event.ctrlKey || event.metaKey) {
+      return
+    }
+    if (event.key === 'Enter' && event.target === field.current && trimmed) {
+      event.preventDefault()
+      if (loading) {
+        openWhenFound.current = true
+      } else if (ready) {
+        openFirst()
+      }
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return
+    }
+    const stops = [field.current, ...(results.current?.querySelectorAll<HTMLElement>(firstResult) ?? [])]
+    const at = stops.findIndex((stop) => stop === event.target)
+    const next = at < 0 ? null : stops[at + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (next) {
+      event.preventDefault()
+      next.focus()
+    }
+  }
+
+  function rememberOpened(event: MouseEvent<HTMLDivElement>) {
+    if (shown && event.target instanceof Element && event.target.closest('a')) {
+      rememberSearch(shown.query)
+    }
+  }
+
+  const groups = shown?.results?.groups ?? []
+  const synonyms = shown?.results?.synonyms ?? []
+  const answers = shown?.answers ?? []
+  const features = findFeatures(shown?.query ?? trimmed)
+  const terms = [...(shown?.results?.terms ?? []), ...synonyms]
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar" onKeyDown={move}>
       <PageHeader title="搜尋" backTo="/" />
       <div className="search-box">
         <input
+          ref={field}
+          id={searchField}
           className="input"
           type="search"
           enterKeyHint="search"
           aria-label="搜尋所有紀錄"
-          placeholder="例如：浴室 漏水"
-          autoFocus
+          placeholder="例如：王公館 主臥"
+          autoComplete="off"
+          autoFocus={startsEmpty || wide}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -159,15 +259,26 @@ function SearchPage() {
         )}
       </div>
       <ErrorText message={error} />
-      {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
-      {!trimmed && <p className="hint">用空白分開多個關鍵字，例如「王公館 浴室」或「林小姐 天花」。</p>}
-      {trimmed && loading && !results && (
-        <p className="muted" role="status">
-          搜尋中…
-        </p>
-      )}
-      {trimmed && results && results.groups.length === 0 && !loading && <p className="empty">找不到符合「{trimmed}」的紀錄。</p>}
-      {trimmed && results?.groups.map((group) => <SearchGroupList key={group.kind} group={group} terms={terms} />)}
+      <div ref={results} className="search-results" onClickCapture={rememberOpened}>
+        {!trimmed && <RecentList onSearch={setQuery} />}
+        {!trimmed && <p className="hint">用空白分開：案名或業主，加上想知道的，例如「王公館 主臥」「林小姐 水電」「王公館 請款」。</p>}
+        {answers.length > 0 && <AnswerList key={shown?.query} answers={answers} />}
+        {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
+        {features.length > 0 && <FeatureLinks features={features} />}
+        {loading && !found?.results && (
+          <p className="muted" role="status">
+            搜尋中…
+          </p>
+        )}
+        {shown?.results && groups.length === 0 && answers.length === 0 && (
+          <p className="empty">
+            {features.length > 0 ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{features.length > 0 ? '' : '的紀錄'}。
+          </p>
+        )}
+        {groups.map((group) => (
+          <SearchGroupList key={group.kind} group={group} terms={terms} />
+        ))}
+      </div>
       <AppNav />
     </main>
   )

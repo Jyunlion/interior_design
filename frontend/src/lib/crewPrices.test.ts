@@ -58,8 +58,8 @@ describe('matching asked lines to the draft', () => {
   it('lists changed quantities and units', () => {
     const drafts = [draft('插座', { quantity: '14' }), draft('配管', { unit: '米' }), draft('燈')]
     expect(changedQuantities(request([line(1, '插座'), line(2, '配管'), line(3, '燈')]), drafts)).toEqual([
-      { id: 1, unit: '個', quantityMilli: 14_000 },
-      { id: 2, unit: '米', quantityMilli: 10_000 },
+      { id: 1, unit: '個', quantityMilli: 14_000, selectionId: null },
+      { id: 2, unit: '米', quantityMilli: 10_000, selectionId: null },
     ])
   })
 })

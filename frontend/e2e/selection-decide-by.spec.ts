@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { backToSelections, homeTask, logIn, openHome, openSelection } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 function dayText(iso: string): string {
@@ -34,7 +34,7 @@ test('the client is told when to decide each selection, sees the day move with t
 
   await test.step('the client sees the day on both pages, dated items first', async () => {
     await clientPage.goto(`/s/${progress.token}`)
-    await expect(todo).toContainText(`客浴・地磚請在 ${firstDay}前決定，要先訂貨`)
+    await expect(todo).toContainText(`客浴・地磚還有 1 項請在 ${firstDay}前決定，要先訂貨`)
     await expect(todo).not.toContainText('鏡櫃')
     await clientPage.goto(`/s/${token}`)
     await expect(items.first()).toContainText(`請在 ${firstDay}前決定，地磚要先訂貨`)
@@ -57,15 +57,17 @@ test('the client is told when to decide each selection, sees the day move with t
     await apiCall(page, 'PUT', `/schedule/${crewId}`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(22), endsOn: taipeiDaysFromToday(24) })
     await clientPage.goto(`/s/${progress.token}`)
     await expect(todo).toContainText(`請在 ${movedDay}前決定，要先訂貨`)
-    await expect(todo).toContainText(`日期改了，原本是 ${firstDay}`)
+    await expect(todo).not.toContainText(firstDay)
     await clientPage.goto(`/s/${token}`)
-    await expect(items.first()).toContainText(`日期改了，原本是 ${firstDay}`)
+    await expect(items.first()).toContainText(`日期改了，${firstDay}改成 ${movedDay}`)
     await accessibilityChecker(clientPage).check('selections with a day to decide')
   })
 
   await test.step('the designer sets another day, and the page the client already opened still submits', async () => {
     await page.goto(`${casePath}?tab=selections`)
+    await openSelection(page, '客浴・鏡櫃')
     await expect(page.getByText('沒有決定期限（還沒排木作進場）')).toBeVisible()
+    await page.getByRole('button', { name: '下一項：客浴・地磚' }).click()
     await page.getByRole('button', { name: '改期限：客浴・地磚' }).click()
     await page.getByLabel('請業主在哪天前決定').fill(taipeiDaysFromToday(4))
     await check('editing the day to decide')
@@ -78,7 +80,8 @@ test('the client is told when to decide each selection, sees the day move with t
   })
 
   await test.step('a new item asks how long it takes, and the link says what still has no day', async () => {
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await backToSelections(page)
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('位置', { exact: true }).fill('主浴')
     await page.getByLabel('項目', { exact: true }).fill('壁磚')
     await page.getByLabel('品牌、型號或色號').fill(`花磚 ${suffix}`)
@@ -87,15 +90,19 @@ test('the client is told when to decide each selection, sees the day move with t
     await expect(page.getByRole('group', { name: '決定期限' })).toContainText(`請業主 ${newDay}前決定`)
     await check('new selection with a day to decide')
     await page.getByRole('button', { name: '加入選材' }).click()
+    await openSelection(page, '主浴・壁磚')
     await expect(page.getByText(`請業主 ${newDay}前決定`)).toBeVisible()
+    await backToSelections(page)
 
-    await page.getByRole('button', { name: '選材確認連結給業主' }).click()
+    await page.getByRole('region', { name: '要處理的選材' }).getByRole('button', { name: /共 \d+ 件/ }).click()
+    await page.getByRole('button', { name: '再傳一次連結' }).click()
     const hint = page.getByRole('group', { name: '還沒訂決定期限' })
     await expect(hint).toContainText('1 項沒寫哪天前要決定：客浴・鏡櫃')
     await expect(page.getByRole('link', { name: '傳到 LINE' })).toBeVisible()
     await check('selections link with an item without a day')
     await hint.getByRole('button', { name: '訂這天' }).click()
     await expect(hint).toHaveCount(0)
+    await openSelection(page, '客浴・鏡櫃')
     await expect(page.getByText(`請業主 ${dayText(taipeiDaysFromToday(7))}前決定`)).toBeVisible()
   })
 

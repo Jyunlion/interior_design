@@ -1,13 +1,15 @@
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { api, errorMessage, isRetryableError, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
+import { type PickOrder, placeByPick } from '../lib/pickOrder.ts'
 import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
 
 export type PhotoIdsChange = (current: number[]) => number[]
+export type PickPlace = (current: number[]) => number
 
 type Props = {
   caseId?: number
@@ -15,7 +17,7 @@ type Props = {
   srcFor?: (id: number) => string
   photoIds?: number[]
   onChange?: (change: PhotoIdsChange) => void
-  onUploaded?: (photoId: number) => void
+  onUploaded?: (photoId: number, placeIn: PickPlace) => void
   onPendingChange?: (pending: number) => void
   disabled?: boolean
   full?: boolean
@@ -24,10 +26,17 @@ type Props = {
   alt?: string
   markup?: boolean
   persistKey?: string
+  initialFiles?: File[]
+  takeChosen?: () => File[]
   waitingAction?: string
+  saveFirst?: boolean
+  tiles?: ReactNode
+  gridClass?: string
+  camera?: boolean
 }
 
 const noPhotos: number[] = []
+const noFiles: File[] = []
 
 const nothingRemoved = { label: '', removals: 0, restore: () => {} }
 
@@ -78,20 +87,31 @@ function PhotoUploader({
   alt = '已上傳照片',
   markup = upload === undefined,
   persistKey,
+  initialFiles = noFiles,
+  takeChosen,
   waitingAction = '儲存',
+  saveFirst = false,
+  tiles,
+  gridClass = 'photo-grid',
+  camera = false,
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
+  const [preparing, setPreparing] = useState(initialFiles.length)
+  const [restoring, setRestoring] = useState(Boolean(persistKey))
   const [marking, setMarking] = useState<number | null>(null)
   const [removed, setRemoved] = useState(nothingRemoved)
   const online = useOnline()
   const files = useRef(new Map<number, File>())
   const nextKey = useRef(1)
+  const picks = useRef<PickOrder>(new Map())
+  const lastTurn = useRef(Promise.resolve())
   const lifetime = useRef(new AbortController())
   const wakers = useRef(new Map<number, () => void>())
   const keptIds = useRef(new Map<number, Promise<number | null>>())
   const savedHere = useRef<Promise<number | null>[]>([])
   const previews = useRef(new Map<number, string>())
+  const startedWith = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -107,7 +127,7 @@ function PhotoUploader({
   }, [])
 
   const restore = useEffectEvent((photos: { id: number; name: string; file: File }[]) => {
-    const added = photos.map((photo) => track(photo.name, photo.file, Promise.resolve(photo.id)))
+    const added = photos.map((photo) => track(nextKey.current++, photo.name, photo.file, Promise.resolve(photo.id)))
     setPending((current) => [...added, ...current])
     added.forEach((item) => void attempt(item.key))
   })
@@ -120,7 +140,11 @@ function PhotoUploader({
     void loadPendingPhotos(persistKey).then(async (photos) => {
       const own = new Set(await Promise.all(savedHere.current))
       const earlier = photos.filter(({ id }) => !own.has(id))
-      if (active && earlier.length > 0) {
+      if (!active) {
+        return
+      }
+      setRestoring(false)
+      if (earlier.length > 0) {
         restore(earlier)
       }
     })
@@ -129,16 +153,35 @@ function PhotoUploader({
     }
   }, [persistKey])
 
+  const addChosen = useEffectEvent(() => {
+    const chosen = takeChosen?.() ?? []
+    if (chosen.length > 0) {
+      void enqueue(chosen)
+    }
+  })
+
+  useEffect(() => addChosen(), [])
+  const enqueueInitial = useEffectEvent(() => void enqueue(initialFiles))
+
   useEffect(() => {
-    onPendingChange?.(pending.length)
-  }, [pending.length, onPendingChange])
+    if (initialFiles.length > 0 && !startedWith.current) {
+      startedWith.current = true
+      enqueueInitial()
+    }
+  }, [initialFiles])
+
+  const waiting = pending.length + preparing
+  useEffect(() => {
+    if (!restoring) {
+      onPendingChange?.(waiting)
+    }
+  }, [waiting, restoring, onPendingChange])
 
   function update(key: number, change: Partial<PendingUpload>) {
     setPending((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
   }
 
-  function track(name: string, file: File, kept: Promise<number | null> | null): PendingUpload {
-    const key = nextKey.current++
+  function track(key: number, name: string, file: File, kept: Promise<number | null> | null): PendingUpload {
     const preview = previewOf(file)
     files.current.set(key, file)
     previews.current.set(key, preview)
@@ -179,6 +222,19 @@ function PhotoUploader({
     }
   }
 
+  async function sendInTurn(file: File) {
+    const turn = lastTurn.current
+    const sending = turn.then(() => {
+      lifetime.current.signal.throwIfAborted()
+      return send(file)
+    })
+    lastTurn.current = sending.then(
+      () => undefined,
+      () => undefined,
+    )
+    return sending
+  }
+
   async function attempt(key: number) {
     const signal = lifetime.current.signal
     for (let tries = 0; ; tries++) {
@@ -188,12 +244,14 @@ function PhotoUploader({
       }
       update(key, { status: 'uploading', message: '' })
       try {
-        const photo = await send(file)
+        const photo = await sendInTurn(file)
         if (signal.aborted) {
           return
         }
-        onUploaded?.(photo.id)
-        onChange?.((current) => [...current, photo.id])
+        picks.current.set(photo.id, key)
+        const placeIn: PickPlace = (current) => placeByPick(current, picks.current, photo.id)
+        onUploaded?.(photo.id, placeIn)
+        onChange?.((current) => current.toSpliced(placeIn(current), 0, photo.id))
         finish(key)
         return
       } catch (failure) {
@@ -223,21 +281,28 @@ function PhotoUploader({
     event.target.value = ''
     if (chosen.length > 0) {
       forgetRemoved()
-      await enqueue(chosen)
+      await add(chosen)
     }
   }
 
+  function add(chosen: File[]) {
+    setPreparing((count) => count + chosen.length)
+    return enqueue(chosen)
+  }
+
   async function enqueue(chosen: File[]) {
+    const keys = chosen.map(() => nextKey.current++)
     const added = await Promise.all(
-      chosen.map(async (original) => {
+      chosen.map(async (original, index) => {
         const file = await shrinkPhoto(original)
         const kept = persistKey ? savePendingPhoto(persistKey, original.name, file) : null
         if (kept) {
           savedHere.current.push(kept)
         }
-        return { item: track(original.name, file, kept), kept }
+        return { item: track(keys[index], original.name, file, kept), kept }
       }),
     )
+    setPreparing((count) => count - chosen.length)
     setPending((current) => [...current, ...added.map(({ item }) => ({ ...item, kept: false }))])
     added.forEach(({ item, kept }) => {
       void kept?.then((id) => {
@@ -266,7 +331,7 @@ function PhotoUploader({
     const file = files.current.get(key)
     finish(key)
     if (file) {
-      offerUndo(`照片 ${name}`, () => void enqueue([file]))
+      offerUndo(`照片 ${name}`, () => void add([file]))
     }
   }
 
@@ -284,8 +349,9 @@ function PhotoUploader({
 
   return (
     <div className="stack">
-      <div className="photo-grid">
-        {photoIds.map((id, index) => (
+      <div className={gridClass}>
+        {tiles}
+        {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
             <img src={thumbUrl(srcFor(id))} alt={alt} loading="lazy" />
             {!disabled && (
@@ -321,17 +387,25 @@ function PhotoUploader({
       </div>
       <UndoNotice removal={removal} />
       {!disabled && !full && (
-        <label className="button button--secondary">
-          {addLabel}
-          <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
-        </label>
+        <div className={camera ? 'photo-sources' : 'stack'}>
+          {camera && (
+            <label className="button button--secondary photo-sources__camera">
+              拍照
+              <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
+            </label>
+          )}
+          <label className="button button--secondary">
+            {addLabel}
+            <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
+          </label>
+        </div>
       )}
       {busy > 0 && (
         <p className="hint" role="status">
           {online
-            ? `照片上傳中（${busy} 張），完成後才能${waitingAction}`
+            ? `照片上傳中（${busy} 張），${saveFirst ? '可以先按儲存' : `完成後才能${waitingAction}`}`
             : allKept
-              ? `目前離線，${busy} 張照片已暫存在這支手機，恢復連線後會自動上傳`
+              ? `目前離線，${busy} 張照片已暫存在這台裝置，恢復連線後會自動上傳`
               : `目前離線，${busy} 張照片會在恢復連線後自動上傳，請先不要關閉頁面`}
         </p>
       )}
@@ -342,6 +416,7 @@ function PhotoUploader({
           onClose={() => setMarking(null)}
           onSave={async (file) => {
             const photo = await send(file)
+            picks.current.set(photo.id, picks.current.get(marking) ?? 0)
             onChange?.((current) => current.map((id) => (id === marking ? photo.id : id)))
             setMarking(null)
           }}

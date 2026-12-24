@@ -121,3 +121,62 @@
 [id^='document-'] {
   scroll-margin-top: calc(var(--header-height) + 72px);
 }
+
+.drawing-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.drawing-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawing-row__text .document-link {
+  min-height: 32px;
+}
+
+.drawing-row__text .muted {
+  font-size: 0.875rem;
+}
+
+.drawing-row > .item-menu {
+  flex: none;
+  margin-top: -6px;
+}
+
+.drawing-state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.drawing-state--todo {
+  font-weight: 700;
+}
+
+.drawing-state--todo::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tape);
+  box-shadow: 0 0 0 1px var(--ink);
+  content: '';
+}
+
+.drawing-state--done,
+.drawing-state--quiet {
+  color: var(--muted);
+}
+
+.drawing-state--done::before {
+  color: var(--ok);
+  font-weight: 700;
+  content: '✓';
+}

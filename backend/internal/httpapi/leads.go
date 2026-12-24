@@ -27,6 +27,7 @@ const (
 	leadAgreementSent   leadStep = "agreement_sent"
 	leadAgreementSigned leadStep = "agreement_signed"
 	leadProposalSent    leadStep = "proposal_sent"
+	leadProposalAsked   leadStep = "proposal_asked"
 	leadProposalChosen  leadStep = "proposal_chosen"
 	leadQuoteSent       leadStep = "quote_sent"
 )
@@ -41,23 +42,16 @@ const (
 type leadActionKind string
 
 const (
-	leadSendIntake     leadActionKind = "send_intake"
-	leadRemindIntake   leadActionKind = "remind_intake"
-	leadCreateCase     leadActionKind = "create_case"
-	leadMeasure        leadActionKind = "measure"
-	leadEditEstimate   leadActionKind = "edit_estimate"
-	leadOpenEstimate   leadActionKind = "open_estimate"
-	leadStartAgreement leadActionKind = "start_agreement"
-	leadEditAgreement  leadActionKind = "edit_agreement"
-	leadOpenAgreement  leadActionKind = "open_agreement"
-	leadStartProposal  leadActionKind = "start_proposal"
-	leadEditProposal   leadActionKind = "edit_proposal"
-	leadOpenProposal   leadActionKind = "open_proposal"
-	leadStartQuote     leadActionKind = "start_quote"
-	leadEditQuote      leadActionKind = "edit_quote"
-	leadOpenQuote      leadActionKind = "open_quote"
-	leadRemindClient   leadActionKind = "remind_client"
-	leadAnswerClient   leadActionKind = "answer_client"
+	leadSendIntake    leadActionKind = "send_intake"
+	leadRemindIntake  leadActionKind = "remind_intake"
+	leadCreateCase    leadActionKind = "create_case"
+	leadDesignStep    leadActionKind = "design_step"
+	leadOpenCase      leadActionKind = "open_case"
+	leadOpenAgreement leadActionKind = "open_agreement"
+	leadOpenProposal  leadActionKind = "open_proposal"
+	leadOpenQuote     leadActionKind = "open_quote"
+	leadRemindClient  leadActionKind = "remind_client"
+	leadAnswerClient  leadActionKind = "answer_client"
 )
 
 type leadAction struct {
@@ -79,6 +73,13 @@ type lead struct {
 	Budget     int64          `json:"budget,omitempty"`
 	BudgetText string         `json:"budgetText,omitempty"`
 	Action     leadAction     `json:"action"`
+	MetOn      string         `json:"metOn,omitempty"`
+	Phone      string         `json:"phone,omitempty"`
+	Address    string         `json:"address,omitempty"`
+	AreaPing   float64        `json:"areaPing,omitempty"`
+
+	NextStep       *stageStep `json:"nextStep,omitempty"`
+	IntakeAnswered bool       `json:"intakeAnswered,omitempty"`
 
 	Estimate *domain.EstimateRange `json:"estimate,omitempty"`
 
@@ -89,6 +90,7 @@ type lead struct {
 
 	planned        bool
 	needsAttention bool
+	dismissed      bool
 }
 
 type leadBoard struct {
@@ -97,16 +99,9 @@ type leadBoard struct {
 	Year   store.LeadYear     `json:"year"`
 }
 
-type staleLead struct {
-	Kind store.LeadKind `json:"kind"`
-	ID   int64          `json:"id"`
-	Name string         `json:"name"`
-}
-
 func (a *api) registerLeads(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/leads":                       a.listLeads,
-		"GET /api/leads/stale":                 a.listStaleLeads,
 		"POST /api/client-intakes/{id}/pause":  a.pauseLead(a.store.PauseClientIntake),
 		"POST /api/client-intakes/{id}/resume": a.resumeClientIntake,
 		"POST /api/cases/{id}/pause":           a.pauseLead(a.store.PauseCaseLead),
@@ -119,11 +114,6 @@ func (a *api) registerLeads(mux *http.ServeMux) {
 func (a *api) listLeads(w http.ResponseWriter, r *http.Request) {
 	board, err := a.store.LeadBoard(r.Context())
 	respond(w, http.StatusOK, leadBoard{Leads: leadsOf(board.OpenLeads, a.todayInTaipei()), Paused: board.Paused, Year: board.Year}, err)
-}
-
-func (a *api) listStaleLeads(w http.ResponseWriter, r *http.Request) {
-	open, err := a.store.OpenLeads(r.Context())
-	respond(w, http.StatusOK, staleLeads(leadsOf(open, a.todayInTaipei())), err)
 }
 
 func (a *api) pauseLead(pause func(context.Context, int64, store.LeadPauseInput) error) http.HandlerFunc {
@@ -166,7 +156,9 @@ func leadsOf(open store.OpenLeads, today string) []lead {
 		leads = append(leads, intakeLead(intake, day))
 	}
 	for _, c := range open.Cases {
-		leads = append(leads, caseLead(c, day))
+		if found := caseLead(c, day); !found.dismissed {
+			leads = append(leads, found)
+		}
 	}
 	slices.SortStableFunc(leads, func(a, b lead) int {
 		if a.needsAttention != b.needsAttention {
@@ -180,16 +172,6 @@ func leadsOf(open store.OpenLeads, today string) []lead {
 	return leads
 }
 
-func staleLeads(leads []lead) []staleLead {
-	stale := []staleLead{}
-	for _, l := range leads {
-		if l.Stale && l.Step != leadIntakeSubmitted {
-			stale = append(stale, staleLead{Kind: l.Kind, ID: l.ID, Name: l.Name})
-		}
-	}
-	return stale
-}
-
 func intakeLead(intake store.IntakeLead, today time.Time) lead {
 	result := lead{
 		Kind: store.LeadIntake, ID: intake.ID, Name: cmp.Or(intake.ContactName, intake.Label), ClientName: intake.Label, Token: intake.Token,
@@ -201,6 +183,8 @@ func intakeLead(intake store.IntakeLead, today time.Time) lead {
 		result.LastRemindedAt, result.RemindCount = nil, 0
 		if intake.Meeting != nil && intake.Meeting.StartsOn >= today.Format(time.DateOnly) {
 			result.WaitingFor, result.NextAppointment = leadWaitsForClient, intake.Meeting
+		} else if intake.Meeting != nil {
+			result.MetOn = intake.Meeting.StartsOn
 		}
 		return result.ranked(false, today)
 	}
@@ -222,7 +206,7 @@ func intakeMetOn(intake store.IntakeLead, today time.Time) string {
 
 func caseLead(c store.CaseLead, today time.Time) lead {
 	result := lead{
-		Kind: store.LeadCase, ID: c.ID, Name: c.Name, ClientName: c.ClientName, Budget: c.Budget, BudgetText: c.BudgetText,
+		Kind: store.LeadCase, ID: c.ID, Name: c.Name, ClientName: c.ClientName, Phone: c.Phone, Address: c.Address, AreaPing: c.AreaPing, Budget: c.Budget, BudgetText: c.BudgetText,
 		IdleDays: idleDays(c.MovedAt, c.MovedOn, today), NextAppointment: c.NextAppointment,
 		planned: c.NextDesignStepOn >= today.Format(time.DateOnly),
 	}
@@ -231,11 +215,13 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	}
 	step, waiting := caseLeadStep(c, today)
 	result.Step = step
+	result.WaitingFor, result.Action = leadWaitsForDesigner, leadAction{Kind: leadOpenCase}
+	c.DesignStage.Building = c.CrewCame
+	result = result.onDesignStage(designStageOf(c.DesignStage, c.Sources, c.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly)))
 	if step == leadEstimateSent && clientReadsEstimate(c, today) {
-		result.WaitingFor, result.Action = leadWaitsForClient, leadAction{Kind: leadOpenEstimate, TargetID: c.Estimate.ID}
-	} else if waiting == nil {
-		result.WaitingFor, result.Action = leadWaitsForDesigner, designerLeadAction(c, step)
-	} else {
+		result.WaitingFor = leadWaitsForClient
+	}
+	if waiting != nil {
 		result = result.waitingOnClient(*waiting, today)
 	}
 	if step == leadQuoteSent && c.OpenQuote.DesignCreditOutdated {
@@ -247,8 +233,20 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	return result.ranked(result.Reminder != nil, today)
 }
 
+func (l lead) onDesignStage(stage designStage) lead {
+	l.dismissed = stage.Dismissed
+	if stage.ClientTurn {
+		l.WaitingFor = leadWaitsForClient
+	}
+	if stage.Next != "" {
+		next := stage.step(stage.Next)
+		l.Action, l.NextStep, l.IntakeAnswered = leadAction{Kind: leadDesignStep}, &next, stage.IntakeAnswered
+	}
+	return l
+}
+
 func clientReadsEstimate(c store.CaseLead, today time.Time) bool {
-	return c.Estimate != nil && c.DraftEstimateID == 0 && taipeiDaysBetween(c.Estimate.SentAt, today) < clientWaitReminderDays
+	return c.Estimate != nil && !c.DesignStage.EstimateDraft && taipeiDaysBetween(c.Estimate.GivenAt, today) < clientWaitReminderDays
 }
 
 func caseLeadStep(c store.CaseLead, day time.Time) (leadStep, *clientTodo) {
@@ -258,22 +256,25 @@ func caseLeadStep(c store.CaseLead, day time.Time) (leadStep, *clientTodo) {
 			return leadQuoteSent, sent
 		}
 	}
-	if sent := lastTodo(proposalTodos(c.Proposals)); sent != nil {
+	if sent := lastTodo(proposalTodos(c.Sources.Proposals)); sent != nil {
 		return leadProposalSent, sent
 	}
-	if len(c.Proposals) > 0 {
+	if lastProposalWith(c.Sources.Proposals, store.ProposalAsked) != nil {
+		return leadProposalAsked, nil
+	}
+	if len(c.Sources.Proposals) > 0 {
 		return leadProposalChosen, nil
 	}
-	if sent := lastTodo(designAgreementTodos(today, c.Agreements)); sent != nil && !anyAgreementSigned(c.Agreements) {
+	if sent := lastTodo(designAgreementTodos(today, c.Sources.DesignAgreements)); sent != nil && !anyAgreementSigned(c.Sources.DesignAgreements) {
 		return leadAgreementSent, sent
 	}
-	if len(c.Agreements) > 0 {
+	if len(c.Sources.DesignAgreements) > 0 {
 		return leadAgreementSigned, nil
 	}
-	if c.Estimate != nil && (!c.Measured || clientReadsEstimate(c, day)) {
+	if c.Estimate != nil && (!c.DesignStage.Measured || clientReadsEstimate(c, day)) {
 		return leadEstimateSent, nil
 	}
-	if c.Measured {
+	if c.DesignStage.Measured {
 		return leadMeasured, nil
 	}
 	return leadCaseCreated, nil
@@ -292,31 +293,6 @@ func lastTodo(todos []clientTodo) *clientTodo {
 	return &todos[len(todos)-1]
 }
 
-func designerLeadAction(c store.CaseLead, step leadStep) leadAction {
-	if c.OpenQuote != nil {
-		return leadAction{Kind: leadEditQuote, TargetID: c.OpenQuote.ID}
-	}
-	if c.DraftProposalID != 0 {
-		return leadAction{Kind: leadEditProposal, TargetID: c.DraftProposalID}
-	}
-	switch step {
-	case leadProposalChosen:
-		return leadAction{Kind: leadStartQuote}
-	case leadAgreementSigned:
-		return leadAction{Kind: leadStartProposal}
-	}
-	if c.DraftAgreementID != 0 {
-		return leadAction{Kind: leadEditAgreement, TargetID: c.DraftAgreementID}
-	}
-	if c.DraftEstimateID != 0 {
-		return leadAction{Kind: leadEditEstimate}
-	}
-	if step == leadMeasured {
-		return leadAction{Kind: leadStartAgreement}
-	}
-	return leadAction{Kind: leadMeasure}
-}
-
 var openLeadDocument = map[clientTodoKind]leadActionKind{
 	todoQuote:           leadOpenQuote,
 	todoProposal:        leadOpenProposal,
@@ -331,12 +307,13 @@ func (l lead) waitingOnClient(todo clientTodo, today time.Time) lead {
 		l.WaitingFor = leadWaitsForDesigner
 	}
 	waited := todo.since != nil && taipeiDaysBetween(*todo.since, today) >= clientWaitReminderDays
-	if todo.Overdue || (!waited && !canRemindClient(todo, today)) {
+	switch {
+	case !todo.Overdue && (waited || canRemindClient(todo, today)):
+		reminder := designerTodo(todo, today)
+		l.Action, l.Reminder = leadAction{Kind: leadRemindClient, TargetID: todo.targetID}, &reminder
+	case todo.Overdue || l.NextStep == nil:
 		l.Action = leadAction{Kind: openLeadDocument[todo.Kind], TargetID: todo.targetID}
-		return l
 	}
-	reminder := designerTodo(todo, today)
-	l.Action, l.Reminder = leadAction{Kind: leadRemindClient, TargetID: todo.targetID}, &reminder
 	return l
 }
 

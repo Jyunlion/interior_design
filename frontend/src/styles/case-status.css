@@ -1,0 +1,73 @@
+.case-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.case-status:empty {
+  display: none;
+}
+
+.case-status p {
+  margin: 0;
+}
+
+.case-status__stage {
+  padding-left: 8px;
+  border-left: 3px solid var(--primary);
+  font-weight: 600;
+}
+
+.case-status .tape {
+  gap: 4px;
+}
+
+.case-status .tape__track {
+  height: 14px;
+}
+
+.case-status__more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: -4px;
+  font-size: 0.875rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.case-status__more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.case-status__more > summary::after {
+  flex: none;
+  content: '明細 ▾';
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.case-status__more[open] > summary::after {
+  content: '收起 ▴';
+}
+
+.case-status__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.todos .todos__title {
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.case-status + .todos {
+  margin-top: -8px;
+}

@@ -10,6 +10,7 @@ import { useWhenLoaded } from './useWhenLoaded.ts'
 export type StudioGate = {
   guard: (action: () => void) => void
   gaps: string[]
+  asked: number
   skip: () => void
   needs: Needed[]
   checking: boolean
@@ -28,6 +29,7 @@ async function loadStudio(): Promise<Studio> {
 export function useStudioGate(kind: StudioGateKind): StudioGate {
   const studio = useLoaded('studio', loadStudio)
   const [asking, setAsking] = useState(false)
+  const [asked, setAsked] = useState(0)
   const held = useRef<() => void>(() => undefined)
   const needs = gateSkipped(kind) ? [] : [studio]
   const gaps = studio.value ? studioGaps(studio.value, kind) : []
@@ -35,6 +37,7 @@ export function useStudioGate(kind: StudioGateKind): StudioGate {
   const check = useWhenLoaded(needs, () => {
     if (!gateSkipped(kind) && gaps.length > 0) {
       setAsking(true)
+      setAsked((times) => times + 1)
       return
     }
     held.current()
@@ -55,5 +58,5 @@ export function useStudioGate(kind: StudioGateKind): StudioGate {
     held.current()
   }
 
-  return { guard, gaps: asking ? gaps : [], skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
+  return { guard, gaps: asking ? gaps : [], asked, skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
 }

@@ -5,18 +5,10 @@ import type { TaxPeriodReport } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportAmount from '../components/ReportAmount.tsx'
+import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
-
-const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
-
-function Amount({ value }: { value: number }) {
-  return <span className="money">{numberFormat.format(value)}</span>
-}
-
-function shortDate(date: string): string {
-  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
-}
 
 function Totals({ report }: { report: TaxPeriodReport }) {
   const output = report.outputTotals
@@ -101,7 +93,7 @@ function InputsTable({ report }: { report: TaxPeriodReport }) {
           {report.inputs.map((input) => (
             <tr key={input.expenseId}>
               <td>
-                {shortDate(input.spentOn)} {input.caseName}
+                {monthDay(input.spentOn)} {input.caseName}
                 <span className="report-table__sub">
                   {input.payee}
                   {input.advance && '（代墊）'}
@@ -109,13 +101,13 @@ function InputsTable({ report }: { report: TaxPeriodReport }) {
                 <span className="report-table__sub report-table__receipt">{input.invoiceNo}</span>
               </td>
               <td className="num">
-                <Amount value={input.amount} />
+                <ReportAmount value={input.amount} />
               </td>
               <td className="num">
-                <Amount value={input.net} />
+                <ReportAmount value={input.net} />
               </td>
               <td className="num">
-                <Amount value={input.tax} />
+                <ReportAmount value={input.tax} />
               </td>
             </tr>
           ))}
@@ -124,13 +116,13 @@ function InputsTable({ report }: { report: TaxPeriodReport }) {
           <tr>
             <th>合計 {report.inputTotals.count} 筆</th>
             <td className="num">
-              <Amount value={report.inputTotals.amount} />
+              <ReportAmount value={report.inputTotals.amount} />
             </td>
             <td className="num">
-              <Amount value={report.inputTotals.net} />
+              <ReportAmount value={report.inputTotals.net} />
             </td>
             <td className="num">
-              <Amount value={report.inputTotals.tax} />
+              <ReportAmount value={report.inputTotals.tax} />
             </td>
           </tr>
         </tfoot>
@@ -158,7 +150,7 @@ function InvoicedTable({ report }: { report: TaxPeriodReport }) {
           {report.invoiced.map((payment) => (
             <tr key={payment.paymentId}>
               <td>
-                {shortDate(payment.paidOn)} {payment.caseName}
+                {monthDay(payment.paidOn)} {payment.caseName}
                 <span className="report-table__sub">
                   {payment.name}
                   {payment.kind === 'advance' && '（代墊款）'}
@@ -166,13 +158,13 @@ function InvoicedTable({ report }: { report: TaxPeriodReport }) {
                 <span className="report-table__sub report-table__receipt">{payment.receiptNo}</span>
               </td>
               <td className="num">
-                <Amount value={payment.amount} />
+                <ReportAmount value={payment.amount} />
               </td>
               <td className="num">
-                <Amount value={payment.net} />
+                <ReportAmount value={payment.net} />
               </td>
               <td className="num">
-                <Amount value={payment.tax} />
+                <ReportAmount value={payment.tax} />
               </td>
             </tr>
           ))}
@@ -181,13 +173,13 @@ function InvoicedTable({ report }: { report: TaxPeriodReport }) {
           <tr>
             <th>合計 {report.totals.count} 筆</th>
             <td className="num">
-              <Amount value={report.totals.amount} />
+              <ReportAmount value={report.totals.amount} />
             </td>
             <td className="num">
-              <Amount value={report.totals.net} />
+              <ReportAmount value={report.totals.net} />
             </td>
             <td className="num">
-              <Amount value={report.totals.tax} />
+              <ReportAmount value={report.totals.tax} />
             </td>
           </tr>
         </tfoot>
@@ -216,7 +208,7 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
             {report.refunds.map((refund) => (
               <tr key={refund.refundId}>
                 <td>
-                  {shortDate(refund.refundedOn)} {refund.caseName}
+                  {monthDay(refund.refundedOn)} {refund.caseName}
                   {refund.creditNoteNo ? (
                     <span className="report-table__sub">折讓證明單號 {refund.creditNoteNo}</span>
                   ) : (
@@ -225,13 +217,13 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
                   {refund.originalInvoiceNo && <span className="report-table__sub">原發票 {refund.originalInvoiceNo}</span>}
                 </td>
                 <td className="num">
-                  <Amount value={refund.amount} />
+                  <ReportAmount value={refund.amount} />
                 </td>
                 <td className="num">
-                  <Amount value={refund.net} />
+                  <ReportAmount value={refund.net} />
                 </td>
                 <td className="num">
-                  <Amount value={refund.tax} />
+                  <ReportAmount value={refund.tax} />
                 </td>
               </tr>
             ))}
@@ -240,13 +232,13 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
             <tr>
               <th>合計 {report.refundTotals.count} 筆</th>
               <td className="num">
-                <Amount value={report.refundTotals.amount} />
+                <ReportAmount value={report.refundTotals.amount} />
               </td>
               <td className="num">
-                <Amount value={report.refundTotals.net} />
+                <ReportAmount value={report.refundTotals.net} />
               </td>
               <td className="num">
-                <Amount value={report.refundTotals.tax} />
+                <ReportAmount value={report.refundTotals.tax} />
               </td>
             </tr>
           </tfoot>

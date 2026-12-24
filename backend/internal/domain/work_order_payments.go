@@ -9,8 +9,9 @@ import (
 type CrewPayMoment string
 
 const (
-	CrewPayAtEntry  CrewPayMoment = "entry"
-	CrewPayAtFinish CrewPayMoment = "finish"
+	CrewPayAtEntry      CrewPayMoment = "entry"
+	CrewPayAtFinish     CrewPayMoment = "finish"
+	CrewPayAtAcceptance CrewPayMoment = "acceptance"
 )
 
 type CrewPayShare struct {
@@ -51,24 +52,49 @@ func paymentNumber(text string) int64 {
 	return number
 }
 
-func CrewPayShares(payment WorkOrderPayment, note string, agreed, left int64) (shares []CrewPayShare, understood bool) {
+func (terms WorkOrderTerms) stagesToPay() (stages []WorkOrderStage, understood bool) {
+	onFinish := []WorkOrderStage{{At: CrewPayAtFinish, Percent: 100}}
+	if terms.Payment != WorkOrderPaymentInstallments {
+		return onFinish, true
+	}
+	if len(terms.PayStages) > 0 {
+		return terms.PayStages, true
+	}
+	entry, understood := entryPercent(terms.PaymentNote)
+	if !understood {
+		return onFinish, false
+	}
+	return []WorkOrderStage{{At: CrewPayAtEntry, Percent: entry}, {At: CrewPayAtFinish, Percent: 100 - entry}}, true
+}
+
+func (terms WorkOrderTerms) CrewPayShares(agreed, left int64) (shares []CrewPayShare, understood bool) {
 	if left <= 0 {
 		return nil, true
 	}
-	atEntry := int64(0)
-	understood = true
-	if payment == WorkOrderPaymentInstallments {
-		var percent int64
-		if percent, understood = entryPercent(note); understood {
-			alreadyCovered := agreed - left
-			atEntry = min(left, max(0, roundDiv(agreed*percent, 100)-alreadyCovered))
+	stages, understood := terms.stagesToPay()
+	split := AgreedPaySplit([]WorkOrderState{{Total: agreed, Confirmed: true, Payment: WorkOrderPaymentInstallments, PayStages: stages}})
+	return split.SharesAfter(agreed - left), understood
+}
+
+func (split CrewPaySplit) SharesAfter(covered int64) []CrewPayShare {
+	var shares []CrewPayShare
+	for _, stage := range split.Stages {
+		taken := min(max(0, covered), stage.Amount)
+		covered -= taken
+		if left := stage.Amount - taken; left > 0 {
+			shares = append(shares, CrewPayShare{At: stage.At, Amount: left})
 		}
 	}
-	if atEntry > 0 {
-		shares = append(shares, CrewPayShare{At: CrewPayAtEntry, Amount: atEntry})
+	return shares
+}
+
+func ExpectedAcceptanceOn(acceptedOn, plannedFinishOn, lastWorkOn, today string) string {
+	if acceptedOn != "" {
+		return acceptedOn
 	}
-	if left > atEntry {
-		shares = append(shares, CrewPayShare{At: CrewPayAtFinish, Amount: left - atEntry})
+	expected := plannedFinishOn
+	if expected < lastWorkOn {
+		expected = dayAfter(lastWorkOn, 1)
 	}
-	return shares, understood
+	return max(expected, today)
 }

@@ -9,12 +9,12 @@ const trade = (name: string, startsOn: string, endsOn: string, doneAt: string | 
 describe('finishDelayMessage', () => {
   it('explains a later finish date with working days, reason and next trades', () => {
     const text = finishDelayMessage(caseData, change({}), [trade('油漆', '2026-12-28', '2026-12-30'), trade('水電', '2026-12-21', '2026-12-22'), trade('泥作', '2026-12-23', '2026-12-24'), trade('木工', '2027-01-02', '2027-01-03')], '2026-12-19')
-    expect(text).toBe('王先生您好，「林宅」預計完工從 2026/12/25 改到 2027/1/4（多 8 個工作天），原因：連日下雨停工。\n接下來：12/21（一） 水電、12/23（三） 泥作、12/28（一） 油漆。\n進度隨時看：')
+    expect(text).toBe('王先生您好，「林宅」預計完工從 2026/12/25 改到 2027/1/4（晚 8 個工作天），原因：連日下雨停工。\n接下來：12/21（一） 水電、12/23（三） 泥作、12/28（一） 油漆。\n進度隨時看：')
   })
 
   it('uses 提前 wording for an earlier date', () => {
     const text = finishDelayMessage(caseData, change({ fromOn: '2026-12-28', toOn: '2026-12-24' }), [], '2026-12-19')
-    expect(text).toBe('王先生您好，「林宅」預計完工從 2026/12/28 提前到 2026/12/24（少 3 個工作天），原因：連日下雨停工。\n進度隨時看：')
+    expect(text).toBe('王先生您好，「林宅」預計完工從 2026/12/28 提前到 2026/12/24（提早 3 個工作天），原因：連日下雨停工。\n進度隨時看：')
   })
 
   it('omits the day count when no working day is added', () => {

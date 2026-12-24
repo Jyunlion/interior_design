@@ -46,6 +46,7 @@ describe('crewIssueMessage', () => {
 describe('crew issue labels', () => {
   it('flags a waiting report as urgent only while it is open', () => {
     expect(crewIssueBadge(issue)).toEqual({ text: '停下來等你', badge: 'overdue' })
+    expect(crewIssueBadge({ ...issue, status: 'handled', changeOrderStatus: 'draft' })).toEqual({ text: '草稿還沒傳', badge: 'open' })
     expect(crewIssueBadge({ ...issue, waiting: false }).text).toBe('待處理')
     expect(crewIssueBadge({ ...issue, status: 'withdrawn' }).text).toBe('師傅已撤回')
   })

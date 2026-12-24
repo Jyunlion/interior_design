@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { logIn, openAddItems } from './designer.ts'
+import { apiCall, chooseMore, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Listed = { outlets: { id: number; space: string; kind: string }[] }
 
@@ -20,7 +20,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
 
   await test.step('the outlet list opens a quote with a preview of the totals', async () => {
     await page.goto(`/cases/${caseId}/outlets`)
-    await page.getByRole('button', { name: '開報價並加入數量' }).click()
+    await chooseMore(page, '開關插座表', '開報價並加入數量')
     await expect(sheet.getByText('客廳 8、主臥 4')).toBeVisible()
     await expect(sheet.getByRole('checkbox', { name: new RegExp(`${circuitKind} 3 迴`) })).toBeChecked()
     await expect(sheet.getByLabel(`${circuitKind}單價`)).toHaveValue('3500')
@@ -34,13 +34,15 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await expect(page.getByText('12 處 × NT$ 900')).toBeVisible()
     await expect(page.getByText('含：客廳 8 處、主臥 4 處')).toBeVisible()
     await expect(page.getByText('合計 NT$ 21,300')).toBeVisible()
-    await expect(page.getByText('表上還有沒加進報價的：網路 1 處')).toBeVisible()
+    await expect(page.getByText('開關插座表還有沒加進報價的：網路 1 處')).toBeVisible()
   })
 
   await test.step('adding again finds nothing to duplicate', async () => {
-    await page.getByRole('button', { name: '從開關插座表加入' }).click()
+    const adding = await openAddItems(page)
+    await adding.getByRole('button', { name: /^開關插座表/ }).click()
     await expect(sheet.getByText(`已經在報價裡：雙插 12 處、${circuitKind} 3 迴`)).toBeVisible()
     await sheet.getByRole('button', { name: '關閉', exact: true }).click()
+    await adding.getByRole('button', { name: '關閉', exact: true }).click()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await expect(page.getByText(/^已儲存/)).toBeVisible()
   })
@@ -51,6 +53,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await page.goto(`/cases/${caseId}/outlets`)
     const difference = page.getByRole('region', { name: '和報價的差異' })
     await expect(difference).toContainText('雙插：原本 12 處，現在 14 處')
+    await difference.getByText(/報價.*不一樣/).click()
     await difference.getByRole('link', { name: '到報價更新' }).click()
     const changed = page.getByRole('region', { name: '開關插座表改過了' })
     await expect(changed).toContainText('雙插：原本 12 處，現在 14 處')
@@ -72,6 +75,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await page.goto(`/cases/${caseId}/outlets`)
     const difference = page.getByRole('region', { name: '和報價的差異' })
     await expect(difference).toContainText('雙插：原本 14 處，現在 15 處')
+    await difference.getByText(/報價.*不一樣/).click()
     await difference.getByRole('link', { name: '看報價' }).click()
     await expect(page.getByText('NT$ 12,600').first()).toBeVisible()
     await expect(page.getByRole('button', { name: '更新報價' })).toHaveCount(0)

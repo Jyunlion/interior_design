@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { AgendaLine } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { type AgendaGroup, agendaGroups, lineDetail } from '../lib/meetingAgenda.ts'
+import { type AgendaGroup, agendaGroups, isWritten, lineDetail } from '../lib/meetingAgenda.ts'
 
 const longestOpenGroup = 5
 
@@ -11,13 +11,13 @@ function PickRow({ line, busy, onPick }: PickProps & { line: AgendaLine }) {
   const detail = line.leaving ? '這次不談，整理成會議紀錄後就不再列出' : lineDetail(line, todayInTaipei())
   return (
     <li>
-      <button type="button" className="agenda-pick" aria-pressed={line.picked} disabled={busy} onClick={() => onPick([line], !line.picked)}>
+      <button type="button" className="agenda-pick" aria-pressed={line.picked} disabled={busy || isWritten(line)} onClick={() => onPick([line], !line.picked)}>
         <span className="agenda-pick__text">
           <span className="agenda-pick__title">{line.title}</span>
           {detail && <span className="muted">{detail}</span>}
         </span>
         <span className="agenda-pick__state" aria-hidden="true">
-          {line.picked ? '✓ 要談' : '＋ 加入'}
+          {isWritten(line) ? '✓ 已記' : line.picked ? '✓ 要談' : '＋ 加入'}
         </span>
       </button>
     </li>
@@ -33,6 +33,7 @@ function PickGroup({ group, busy, onPick }: PickProps & { group: AgendaGroup }) 
   const count = chosen.length
   const names = (count > 0 ? chosen : lines).map(({ title }) => title).join('、')
   const all = count === lines.length
+  const removable = !lines.every(isWritten)
   return (
     <section className="agenda-group" aria-labelledby={titleId}>
       <div className="agenda-group__head">
@@ -42,7 +43,7 @@ function PickGroup({ group, busy, onPick }: PickProps & { group: AgendaGroup }) 
             {lines.length} 件{count > 0 && `，要談 ${count} 件`}
           </span>
         </h2>
-        {lines.length > 1 && (
+        {lines.length > 1 && removable && (
           <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`${all ? '整組拿掉' : '整組加入'}：${label}`} onClick={() => onPick(lines, !all)}>
             {all ? '整組拿掉' : '整組加入'}
           </button>
@@ -56,9 +57,12 @@ function PickGroup({ group, busy, onPick }: PickProps & { group: AgendaGroup }) 
         </ul>
       )}
       {long && (
-        <button type="button" className="agenda-group__more" aria-expanded={open} aria-label={`${open ? '收起' : '一件一件挑'}：${label}`} onClick={() => setOpen(!open)}>
+        <button type="button" className="agenda-group__more" aria-expanded={open} onClick={() => setOpen(!open)}>
           {!open && <span className={`agenda-group__names${count > 0 ? ' agenda-group__names--chosen' : ''}`}>{count > 0 ? `要談：${names}` : names}</span>}
-          <span className="agenda-group__toggle">{open ? '收起 ▴' : '一件一件挑 ▾'}</span>
+          <span className="agenda-group__toggle">
+            {open ? '收起 ▴' : '一件一件挑 ▾'}
+            <span className="visually-hidden">：{label}</span>
+          </span>
         </button>
       )}
     </section>
@@ -71,7 +75,7 @@ function AgendaPicker({ lines, busy, onPick }: PickProps & { lines: AgendaLine[]
   }
   return (
     <>
-      <p className="hint">點一下加入或拿掉。業主問的、上次說下次再談的、見面後 7 天內要決定的，已經先選好。</p>
+      <p className="hint">點一下加入或拿掉。業主問的、問卷要追問的、上次說下次再談的、見面後 7 天內要決定的，已經先選好。</p>
       {agendaGroups(lines).map((group) => (
         <PickGroup key={group.key} group={group} busy={busy} onPick={onPick} />
       ))}

@@ -4,6 +4,7 @@ import type { MilestonePayment, PaymentMethod, PaymentMilestone } from '../../ap
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import ErrorText from '../ErrorText.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentDeleteConfirm from './PaymentDeleteConfirm.tsx'
 
@@ -20,6 +21,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   const [accountLast5, setAccountLast5] = useState(payment.accountLast5 ?? '')
   const receiptNo = useReceiptNoInput(payment.receiptNo)
   const [invoiceNotNeeded, setInvoiceNotNeeded] = useState(payment.invoiceNotNeeded ?? false)
+  const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const [deleting, setDeleting] = useState(false)
@@ -27,7 +29,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   async function save(): Promise<boolean> {
     const last5 = method === 'transfer' ? accountLast5 : ''
     if (last5 !== '' && last5.length !== 5) {
-      onError('帳號末五碼要填 5 個數字，或留空')
+      setError('帳號末五碼要填 5 個數字，或留空')
       return false
     }
     setSaving(true)
@@ -37,7 +39,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
       onSaved(saved)
       return true
     } catch (failure) {
-      onError(errorMessage(failure))
+      setError(errorMessage(failure))
       return false
     } finally {
       setSaving(false)
@@ -67,6 +69,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
         這筆不用開發票
       </label>
       <p className="hint">例如代墊款，或已併在另一張發票裡。</p>
+      <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

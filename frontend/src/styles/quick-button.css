@@ -1,0 +1,104 @@
+.app-nav__inner {
+  grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+}
+
+.quick-button {
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+}
+
+.quick-button__plus {
+  width: 24px;
+  height: 24px;
+  background:
+    linear-gradient(currentcolor, currentcolor) center / 24px 3px no-repeat,
+    linear-gradient(currentcolor, currentcolor) center / 3px 24px no-repeat;
+}
+
+.quick-button__count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--tape);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  line-height: 18px;
+  text-align: center;
+}
+
+.quick-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 6;
+  padding: 10px max(16px, 50% - 304px) max(10px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+}
+
+.quick-bar .quick-button {
+  width: 100%;
+  min-height: 48px;
+  gap: 10px;
+  border-color: var(--rule);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.quick-bar__text ~ .quick-button__count {
+  right: -4px;
+}
+
+.page:has(.action-bar) .quick-bar {
+  left: auto;
+  z-index: 7;
+  background: none;
+  border-color: transparent;
+}
+
+.page:has(.action-bar) .quick-bar .quick-button {
+  width: 52px;
+}
+
+.page:has(.action-bar) .quick-bar__text {
+  display: none;
+}
+
+.page:has(.quick-bar) .action-bar__inner {
+  padding-right: 60px;
+}
+
+@media print {
+  .quick-bar {
+    display: none;
+  }
+}
+
+.all-cases__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: -8px;
+}
+
+.all-cases__head > .section-title {
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.all-cases__new {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}

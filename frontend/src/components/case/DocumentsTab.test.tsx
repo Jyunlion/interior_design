@@ -1,253 +1,178 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, CaseDocument, CrewDrawingStatus } from '../../api/types.ts'
+import type { Case, CaseDocument } from '../../api/types.ts'
+import { drawing, serveDrawings } from '../../test/drawings.ts'
+import { openRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 import DocumentsTab from './DocumentsTab.tsx'
 
 const caseData = { id: 7, name: '陳宅', clientName: '陳先生' } as Case
+const waiting = (sentAt: string, shareToken = 'tok') => ({ requestedAt: sentAt, sentAt, confirmedAt: null, confirmedBy: '', signed: false, shareToken })
+const signed = { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', signed: true }
+const picker = '檔案（PDF 或照片，20 MB 以內，可一次選多個）'
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+function Place() {
+  const { pathname, search } = useLocation()
+  return <output data-testid="place">{pathname + search}</output>
 }
 
-function doc(id: number, version: number, note = ''): CaseDocument {
-  return {
-    id,
-    caseId: 7,
-    groupId: 1,
-    title: '水電配置圖',
-    category: 'drawing',
-    version,
-    contentType: 'application/pdf',
-    size: 150000,
-    note,
-    clientVisible: true,
-    createdAt: `2026-12-0${version}T02:00:00Z`,
-    latest: false,
-  }
+function openCabinet({ anchor = '', onChanged = () => {} } = {}) {
+  return render(
+    <MemoryRouter initialEntries={['/cases/7?tab=documents']}>
+      <DocumentsTab caseData={caseData} anchor={anchor} onChanged={onChanged} />
+      <Place />
+    </MemoryRouter>,
+  )
 }
+
+const tiles = () => within(screen.getByRole('region', { name: '圖面' })).getAllByRole('link')
 
 describe('DocumentsTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the latest version and uploads a new one into the same group', async () => {
-    let documents = [doc(1, 1)]
-    const uploads: FormData[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'POST' && String(input).endsWith('/documents')) {
-          const form = init.body as FormData
-          uploads.push(form)
-          const created = doc(2, 2, String(form.get('note')))
-          documents = [...documents, created]
-          return Promise.resolve(jsonResponse(created, 201))
-        }
-        return Promise.resolve(jsonResponse(documents))
-      }),
-    )
-    render(<DocumentsTab caseData={caseData} />)
-
-    expect(await screen.findByText('第 1 版')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '上傳新版本' }))
-    expect(screen.queryByLabelText('名稱')).not.toBeInTheDocument()
-    const file = new File(['%PDF-1.4'], 'v2.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file] } })
-    fireEvent.change(screen.getByLabelText('這版改了什麼'), { target: { value: '廚房插座移到右側' } })
-    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
-
-    expect(await screen.findByText('第 2 版')).toBeInTheDocument()
-    expect(uploads[0].get('groupId')).toBe('1')
-    expect(uploads[0].get('title')).toBe('水電配置圖')
-    expect(screen.getByText('舊版本（1）與刪除')).toBeInTheDocument()
+  it('lays the drawings out as pictures in a natural order, contracts below as a list', async () => {
+    serveDrawings({
+      documents: [
+        drawing(1, '客廳 3D', { preview: 'a b' }),
+        drawing(2, '插座配置圖'),
+        drawing(3, '電視牆立面圖', { contentType: 'application/pdf', preview: '' }),
+        drawing(4, '工程合約', { category: 'contract' }),
+        drawing(5, '平面配置圖', { version: 2, approval: signed }),
+        drawing(6, '平面配置圖', { groupId: 5, id: 6, latest: false }),
+        drawing(7, '管委會規定', { category: 'other', clientVisible: false }),
+      ],
+    })
+    const { container } = openCabinet()
+    await screen.findByText('工程合約')
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['平面配置圖第 2 版定案', 'PDF電視牆立面圖第 1 版12/1', '插座配置圖第 1 版12/1', '客廳 3D第 1 版12/1'])
+    expect(tiles()[0]).toHaveAttribute('href', '/cases/7/drawings/5')
+    expect([...container.querySelectorAll('img')].at(-1)).toHaveAttribute('src', '/api/documents/1/file?size=thumb&v=a%20b')
+    const files = screen.getByRole('region', { name: '合約與文件' })
+    expect(within(files).getAllByRole('listitem').map((row) => row.querySelector('a')?.textContent)).toEqual(['工程合約', '管委會規定'])
+    expect(within(files).getByText(/僅自己/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '看哪一類圖面' })).not.toBeInTheDocument()
   })
 
-  it('tags a drawing with several trades, including one typed by hand', async () => {
-    let document = { ...doc(1, 1), latest: true, trades: ['水電工程'] }
-    const saved: unknown[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'PUT' && String(input).endsWith('/documents/1/trades')) {
-          const body = JSON.parse(String(init.body)) as { trades: string[] }
-          saved.push(body)
-          document = { ...document, ...body }
-          return Promise.resolve(jsonResponse(document))
-        }
-        return Promise.resolve(jsonResponse(String(input).endsWith('/schedule') ? [{ trade: '弱電', doneAt: null }] : [document]))
-      }),
-    )
-    render(<DocumentsTab caseData={caseData} />)
-
-    expect(await screen.findByText('給水電工程看')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '改工種' }))
-    fireEvent.click(await screen.findByRole('button', { name: '弱電' }))
-    expect(screen.getByRole('button', { name: '水電工程' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: '水電工程' }))
-    fireEvent.change(screen.getByLabelText('給哪些工種看（選填，可複選）'), { target: { value: '空調' } })
-    fireEvent.click(screen.getByRole('button', { name: '儲存工種' }))
-
-    expect(await screen.findByText('給弱電、空調看')).toBeInTheDocument()
-    expect(saved).toEqual([{ trades: ['弱電', '空調'] }])
+  it('sorts into drawers with a filter only when there are many', async () => {
+    serveDrawings({ documents: Array.from({ length: 9 }, (_, index) => drawing(index + 1, index < 5 ? `平面圖 ${index + 1}` : `立面圖 ${index + 1}`)) })
+    openCabinet()
+    const filter = await screen.findByRole('group', { name: '看哪一類圖面' })
+    expect(within(screen.getByRole('region', { name: '平面' })).getAllByRole('link')).toHaveLength(5)
+    fireEvent.click(within(filter).getByRole('button', { name: '立面' }))
+    expect(screen.queryByRole('region', { name: '平面' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '立面' })).getAllByRole('link')).toHaveLength(4)
+    expect(screen.getByTestId('place')).toHaveTextContent('/cases/7?tab=documents&sheets=elevation')
   })
 
-  it('asks what changed and who it affects, then shows who has not seen the new drawing', async () => {
-    let documents: CaseDocument[] = [{ ...doc(1, 1), latest: true, trades: ['水電'] }]
-    let crews: CrewDrawingStatus[] = []
-    const uploads: FormData[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (init?.method === 'POST' && url.endsWith('/documents')) {
-          const form = init.body as FormData
-          uploads.push(form)
-          const note = String(form.get('note'))
-          const created = { ...doc(2, 2, note), latest: true, trades: ['水電'], needsCrewCheck: true }
-          documents = [...documents, created]
-          crews = [{ documentId: 2, groupId: 1, title: '水電配置圖', version: 2, updatedAt: created.createdAt, contentType: 'application/pdf', assignmentId: 5, trade: '水電', crewName: '阿明', startsOn: '2030-01-05', state: 'waiting', changes: [{ version: 2, updatedAt: created.createdAt, note }] }]
-          return Promise.resolve(jsonResponse(created, 201))
-        }
-        if (url.endsWith('/drawing-views')) {
-          return Promise.resolve(jsonResponse({ crews, views: [] }))
-        }
-        if (url.endsWith('/schedule/5/link')) {
-          return Promise.resolve(jsonResponse({ token: 'crewtok' }))
-        }
-        return Promise.resolve(jsonResponse(url.endsWith('/documents') ? documents : []))
-      }),
-    )
-    const onChanged = vi.fn()
-    render(<DocumentsTab caseData={caseData} onChanged={onChanged} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: '上傳新版本' }))
-    expect(screen.getByRole('button', { name: '水電' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: '木作' }))
-    fireEvent.click(screen.getByRole('button', { name: '位置' }))
-    fireEvent.change(screen.getByLabelText('這版改了什麼'), { target: { value: '廚房插座右移' } })
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [new File(['%PDF-1.4'], 'v2.pdf', { type: 'application/pdf' })] } })
-    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
-
-    expect(await screen.findByText('還有 1 組師傅沒看過新版')).toBeInTheDocument()
-    expect(uploads[0].get('note')).toBe('位置：廚房插座右移')
-    expect(uploads[0].getAll('revisionTrades')).toEqual(['水電', '木作'])
-    expect(uploads[0].get('affectsCrews')).toBe('true')
-    expect(onChanged).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'LINE 傳給水電 阿明' }))
-    const link = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('這版改了：位置：廚房插座右移')
-    expect(link.getAttribute('href')).toContain('crewtok')
+  it('says once what is waiting and links to the drawing that has waited longest', async () => {
+    const news = { groupId: 3, documentId: 3, title: '水電圖', version: 2, updatedAt: '2026-12-02T02:00:00Z', contentType: 'image/png', assignmentId: 5, trade: '水電', crewName: '阿明', startsOn: '2030-01-05', state: 'waiting' as const, changes: [] }
+    serveDrawings({ documents: [drawing(1, '立面圖', { approval: waiting('2026-12-05T02:00:00Z') }), drawing(2, '平面圖', { approval: waiting('2026-12-01T02:00:00Z') }), drawing(3, '水電圖'), drawing(4, '合約', { category: 'contract', approval: waiting('2026-12-01T02:00:00Z') })], crewViews: { crews: [news] } })
+    openCabinet()
+    expect(await screen.findByRole('link', { name: '2 張等業主簽名' })).toHaveAttribute('href', '/cases/7/drawings/2')
+    expect(screen.getByRole('link', { name: '1 份文件等業主簽名' })).toHaveAttribute('href', '/cases/7?tab=documents#document-4')
+    expect(await screen.findByRole('link', { name: '1 張師傅還沒看' })).toHaveAttribute('href', '/cases/7/drawings/3')
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['平面圖第 1 版等業主簽名', '立面圖第 1 版等業主簽名', '水電圖第 1 版師傅還沒看'])
   })
 
-  it('lets a new version skip the crews and keeps versions a crew has confirmed', async () => {
-    const uploads: FormData[] = []
-    const documents = [doc(1, 1), { ...doc(2, 2), latest: true }]
-    const views = [{ documentId: 1, groupId: 1, title: '水電配置圖', version: 1, trade: '水電', crewName: '阿明', at: '2026-12-02T03:00:00Z', by: '阿明' }]
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (init?.method === 'POST') {
-          uploads.push(init.body as FormData)
-          return Promise.resolve(jsonResponse(doc(3, 3), 201))
-        }
-        return Promise.resolve(jsonResponse(url.endsWith('/drawing-views') ? { crews: [], views } : url.endsWith('/documents') ? documents : []))
-      }),
-    )
-    render(<DocumentsTab caseData={caseData} />)
-
-    expect(await screen.findByText('師傅看過的紀錄（1）')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^刪除 .+ 第 \d+ 版$/, hidden: true })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: '上傳新版本' }))
-    fireEvent.click(screen.getByLabelText('不影響施工，師傅不用重看'))
-    expect(screen.queryByLabelText('這次改版影響哪些工種（可複選）')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [new File(['x'], 'v3.pdf', { type: 'application/pdf' })] } })
-    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
-    await waitFor(() => expect(uploads).toHaveLength(1))
-    expect(uploads[0].get('affectsCrews')).toBe('false')
-    expect(uploads[0].getAll('revisionTrades')).toEqual([])
+  it('takes an old link to a drawing on to its sheet, and one to a contract to its row', async () => {
+    serveDrawings({ documents: [drawing(1, '平面圖'), drawing(4, '合約', { category: 'contract' })] })
+    const { unmount } = openCabinet({ anchor: 'document-1' })
+    await waitFor(() => expect(screen.getByTestId('place')).toHaveTextContent('/cases/7/drawings/1'))
+    unmount()
+    openCabinet({ anchor: 'document-4' })
+    await screen.findByText('合約')
+    expect(screen.getByTestId('place')).toHaveTextContent('/cases/7?tab=documents')
   })
 
-  it('names a new upload after the picked file', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
-    render(<DocumentsTab caseData={caseData} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: '上傳圖面或合約' }))
-    const file = new File(['x'], '平面配置圖.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file] } })
+  it('names one new upload after the picked file', async () => {
+    serveDrawings({ documents: [] })
+    openCabinet()
+    expect(await screen.findByText(/還沒有圖面/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '上傳圖面或合約' }))
+    fireEvent.change(screen.getByLabelText(picker), { target: { files: [new File(['x'], '平面配置圖.pdf', { type: 'application/pdf' })] } })
     await waitFor(() => expect(screen.getByLabelText('名稱')).toHaveValue('平面配置圖'))
     expect(screen.getByLabelText('業主可在進度連結看到')).toBeChecked()
   })
 
-  it('asks the client to confirm the latest version and shows the waiting state', async () => {
-    let documents: CaseDocument[] = [{ ...doc(1, 1), approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', signed: true } }, { ...doc(2, 2), latest: true }]
-    const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (init?.method === 'POST' && url.endsWith('/documents/2/approval')) {
-          calls.push(url)
-          documents = [documents[0], { ...documents[1], approval: { requestedAt: new Date().toISOString(), confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'tok' } }]
-          return Promise.resolve(jsonResponse({ token: 'tok' }))
-        }
-        if (url.endsWith('/share-links/tok/sent')) {
-          documents = [documents[0], { ...documents[1], approval: { ...documents[1].approval!, sentAt: new Date().toISOString() } }]
-          return Promise.resolve(new Response(null, { status: 204 }))
-        }
-        if (url.endsWith('/link-opens')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        return Promise.resolve(jsonResponse(documents))
-      }),
-    )
-    render(<DocumentsTab caseData={caseData} />)
-
-    expect(await screen.findByText('尚未請業主確認（業主已確認 v1（12/2））')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '請業主確認這一版' }))
-    expect(await screen.findByText('還沒傳給業主')).toBeInTheDocument()
-    expect(screen.queryByText('業主還沒開啟連結')).not.toBeInTheDocument()
-    expect(screen.getByText('簽名確認連結：傳給業主簽名確認這一版')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'LINE 傳確認連結' })).toHaveAttribute('href', expect.stringContaining('tok'))
-    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
-    expect(calls).toHaveLength(1)
-    fireEvent.click(screen.getByRole('link', { name: 'LINE 傳確認連結' }))
-    expect(await screen.findByText('等業主確認')).toBeInTheDocument()
-    expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '圖面確認提醒' })).not.toBeInTheDocument()
+  it('asks which one it is when a new name is already taken', async () => {
+    const sent = serveDrawings({ documents: [drawing(1, '天花板圖')], answer: () => drawing(1, '天花板圖') })
+    openCabinet()
+    await screen.findByText('天花板圖')
+    fireEvent.click(screen.getByRole('button', { name: '上傳圖面或合約' }))
+    fireEvent.change(screen.getByLabelText(picker), { target: { files: [new File(['x'], 'IMG_0412.png', { type: 'image/png' })] } })
+    fireEvent.change(screen.getByLabelText('名稱'), { target: { value: '天花板圖' } })
+    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
+    expect(await screen.findByText('已經有「天花板圖」，請先選存成新版還是新的一張')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+    expect(screen.getByRole('button', { name: '新的一張' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: '第 2 版' }))
+    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
+    expect(await screen.findByText('✓ 已上傳')).toBeInTheDocument()
+    expect((sent[0].body as FormData).get('groupId')).toBe('1')
   })
 
-  it('labels the file link apart from the signature confirmation link', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (init?.method === 'POST' && url.endsWith('/documents/2/link')) {
-          return Promise.resolve(jsonResponse({ token: 'filetok' }))
-        }
-        if (url.endsWith('/link-opens')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        return Promise.resolve(jsonResponse([{ ...doc(2, 1), latest: true }]))
-      }),
-    )
-    render(<DocumentsTab caseData={caseData} />)
+  it('uploads several files at once, a matching name as the next version of that drawing', async () => {
+    const known = drawing(1, '水電配置圖', { trades: ['水電'], clientVisible: false })
+    let failing = '主臥立面'
+    const sent = serveDrawings({
+      documents: [known],
+      answer: ({ body }) => {
+        const title = String((body as FormData).get('title'))
+        return title === failing ? new Response(JSON.stringify({ error: 'invalid', message: '檔案太大' }), { status: 400 }) : drawing(title === '水電配置圖' ? 1 : 9, title)
+      },
+    })
+    const onChanged = vi.fn()
+    openCabinet({ onChanged })
+    await screen.findByText('水電配置圖')
+    fireEvent.click(screen.getByRole('button', { name: '上傳圖面或合約' }))
+    const files = ['1141220_水電配置圖 v2.pdf', '主臥立面.jpg', '工程合約.pdf', '不要這張.jpg'].map((name) => new File(['x'], name, { type: 'image/jpeg' }))
+    fireEvent.change(screen.getByLabelText(picker), { target: { files } })
 
-    fireEvent.click(await screen.findByRole('button', { name: '傳檔案連結' }))
-    expect(await screen.findByText('檔案連結：只能看圖，傳給師傅或業主')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'LINE 傳檔案連結' })).toHaveAttribute('href', expect.stringContaining('filetok'))
-    expect(screen.getByRole('button', { name: '請業主確認這一版' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+    expect(screen.getByText('已經有「水電配置圖」，這個檔案是')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '第 2 版' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('水電配置圖這版改了什麼'), { target: { value: '插座右移' } })
+    expect(screen.getByLabelText('類別：工程合約.pdf')).toHaveValue('contract')
+    fireEvent.click(screen.getByRole('button', { name: '不傳：不要這張.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: '上傳 3 個檔案' }))
+
+    expect(await screen.findByText('1 個檔案沒有上傳：檔案太大')).toBeInTheDocument()
+    const forms = sent.map(({ body }) => body as FormData)
+    expect(forms.map((form) => [form.get('title'), form.get('category'), form.get('groupId'), form.get('note'), form.get('clientVisible')])).toEqual([
+      ['水電配置圖', 'drawing', '1', '插座右移', 'false'],
+      ['主臥立面', 'drawing', null, '', 'true'],
+      ['工程合約', 'contract', null, '', 'true'],
+    ])
+    expect(forms[0].getAll('revisionTrades')).toEqual(['水電'])
+
+    failing = ''
+    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
+    expect(await screen.findByText('✓ 已上傳')).toBeInTheDocument()
+    expect(sent).toHaveLength(4)
+    expect((sent[3].body as FormData).get('title')).toBe('主臥立面')
+    expect(onChanged).toHaveBeenCalled()
   })
 
-  it('shows the confirmed version with the signature and offers a reminder after three days', async () => {
-    const confirmed = { ...doc(3, 3), latest: true, approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-20T02:00:00Z', confirmedBy: '王先生', signed: true } }
-    const waiting = { ...doc(4, 1), groupId: 2, title: '立面圖', latest: true, approval: { requestedAt: '2026-01-01T02:00:00Z', sentAt: '2026-01-01T02:00:00Z', confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'old' } }
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : [confirmed, waiting]))))
-    render(<DocumentsTab caseData={caseData} />)
-
-    expect(await screen.findByText('業主已確認 v3（12/20）')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: '王先生 的簽名' })).toHaveAttribute('src', '/api/signatures/drawing/3')
-    expect(screen.getByRole('region', { name: '圖面確認提醒' })).toHaveTextContent('業主還沒簽名確認')
+  it('keeps every action of a contract in its menu', async () => {
+    let documents: CaseDocument[] = [drawing(4, '合約', { category: 'contract', version: 2, contentType: 'application/pdf' }), drawing(3, '合約', { category: 'contract', groupId: 4, latest: false })]
+    const server = {
+      get documents() {
+        return documents
+      },
+      answer: ({ path }: { path: string }) => {
+        if (path === '/documents/4/approval') {
+          documents = [{ ...documents[0], approval: { ...waiting(''), sentAt: undefined } }, documents[1]]
+          return { token: 'tok' }
+        }
+        return undefined
+      },
+    }
+    serveDrawings(server)
+    openCabinet()
+    expect(await screen.findByRole('link', { name: '合約' })).toHaveAttribute('href', '/api/documents/4/file')
+    expect(within(openRowMenu()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['上傳新版本', '請業主確認這一版', '傳檔案連結', '舊版本（1）與刪除'])
+    fireEvent.click(screen.getByRole('menuitem', { name: '舊版本（1）與刪除' }))
+    expect(screen.getAllByRole('button', { name: /^刪除 .+ 第 \d+ 版$/ })).toHaveLength(2)
+    pickFromRowMenu('請業主確認這一版')
+    expect(await screen.findByRole('link', { name: 'LINE 傳確認連結' })).toHaveAttribute('href', expect.stringContaining('tok'))
   })
 })
-

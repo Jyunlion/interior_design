@@ -73,11 +73,6 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	return pending, nil
 }
 
-func (s *Store) ListSettlements(ctx context.Context, caseID int64) ([]SettlementRecord, error) {
-	records, err := s.listSettlements(ctx, oneCase(caseID))
-	return records.of(caseID), err
-}
-
 func (s *Store) listSettlements(ctx context.Context, scope caseScope) (byCase[SettlementRecord], error) {
 	where, args := scope.filter("case_id")
 	var records []SettlementRecord

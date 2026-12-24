@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -19,6 +20,8 @@ func (a *api) registerProposals(mux *http.ServeMux) {
 		"POST /api/proposals/{id}/send":                                 a.proposalAction(a.store.SendProposal),
 		"POST /api/proposals/{id}/revise":                               a.proposalAction(a.store.ReviseProposal),
 		"POST /api/proposals/{id}/reminded":                             a.proposalAction(a.store.RecordProposalReminder),
+		"POST /api/proposals/{id}/in-person-mark":                       a.markProposalInPerson,
+		"POST /api/proposals/{id}/in-person-choice":                     a.chooseProposalInPerson,
 		"GET /api/proposals/{id}/selections":                            a.listProposalSelections,
 		"POST /api/proposals/{id}/selections":                           a.createProposalSelections,
 		"POST /api/proposal-items/{id}/material":                        a.saveProposalItemAsMaterial,
@@ -87,6 +90,32 @@ func (a *api) deleteProposal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (a *api) markProposalInPerson(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ProposalInPersonMarkInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	proposal, err := a.store.MarkProposalInPerson(r.Context(), id, input)
+	respond(w, http.StatusOK, proposal, err)
+}
+
+func (a *api) chooseProposalInPerson(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ProposalInPersonChoiceInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	proposal, err := a.store.ChooseProposalInPerson(r.Context(), id, input)
+	respond(w, http.StatusOK, proposal, err)
+}
+
 func (a *api) listProposalSelections(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -139,6 +168,8 @@ type shareProposal struct {
 	store.Proposal
 	LatestVersion int    `json:"latestVersion"`
 	LatestToken   string `json:"latestToken,omitempty"`
+
+	Since *store.ProposalSince `json:"since,omitempty"`
 }
 
 func (a *api) buildShareProposal(ctx context.Context, link store.ShareLink) (*shareProposal, error) {
@@ -153,8 +184,12 @@ func (a *api) buildShareProposal(ctx context.Context, link store.ShareLink) (*sh
 			return nil, err
 		}
 		view.LatestVersion, view.LatestToken = latest.Version, latest.ShareToken
+		return view, nil
 	}
-	return view, nil
+	if proposal.Status == store.ProposalSent {
+		view.Since, err = a.store.ProposalSinceLastAnswer(ctx, proposal)
+	}
+	return view, err
 }
 
 func (a *api) replyShareProposal(w http.ResponseWriter, r *http.Request) {
@@ -183,6 +218,15 @@ type shareAgreedProposal struct {
 	Title       string     `json:"title"`
 	ConfirmedAt *time.Time `json:"confirmedAt"`
 	Token       string     `json:"token"`
+}
+
+func lastProposalWith(proposals []store.ProposalBrief, status store.ProposalStatus) *store.ProposalBrief {
+	for i, proposal := range slices.Backward(proposals) {
+		if proposal.Status == status {
+			return &proposals[i]
+		}
+	}
+	return nil
 }
 
 func proposalLabel(proposal store.ProposalBrief) string {

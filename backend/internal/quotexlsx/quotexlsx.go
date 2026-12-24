@@ -1,11 +1,13 @@
 package quotexlsx
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -50,6 +52,7 @@ type Installment struct {
 type Document struct {
 	Title        string
 	Studio       Studio
+	IssuedAt     time.Time
 	Fields       []Field
 	Lines        []Line
 	Subtotal     int64
@@ -60,6 +63,7 @@ type Document struct {
 	Total        int64
 	Terms        string
 	TermsHeading string
+	Exclusions   []string
 	Installments []Installment
 
 	InstallmentsNote string
@@ -92,6 +96,12 @@ const (
 	firstColumn = "A"
 	otherTrade  = "其他"
 	quantityOne = 1000
+	textFormat  = 49
+	sheetPath   = "xl/worksheets/sheet1.xml"
+
+	unnamedStudio = "設計師"
+
+	ExclusionsHeading = "不含這些"
 
 	logoRowPoints       = 42
 	logoTopPixels       = 4
@@ -167,7 +177,16 @@ func (d Document) Write(w io.Writer) error {
 	if err := b.pageSetup(); err != nil {
 		return err
 	}
-	return file.Write(w)
+	if err := file.SetDocProps(d.properties()); err != nil {
+		return err
+	}
+	return writeWithNumericResults(file, w)
+}
+
+func (d Document) properties() *excelize.DocProperties {
+	author := cmp.Or(strings.TrimSpace(d.Studio.Name), unnamedStudio)
+	issued := d.IssuedAt.UTC().Format(time.RFC3339)
+	return &excelize.DocProperties{Title: d.Title, Creator: author, LastModifiedBy: author, Created: issued, Modified: issued}
 }
 
 type styles struct {
@@ -183,11 +202,13 @@ type builder struct {
 	last      string
 	row       int
 	headerRow int
+	subtotals []string
+	literal   map[int]int
 	style     styles
 }
 
 func newBuilder(file *excelize.File, sheet string, columns []sheetColumn) (*builder, error) {
-	b := &builder{file: file, sheet: sheet, columns: columns}
+	b := &builder{file: file, sheet: sheet, columns: columns, literal: map[int]int{}}
 	if err := b.defineStyles(); err != nil {
 		return nil, err
 	}
@@ -256,21 +277,25 @@ func (b *builder) next() int {
 	return b.row
 }
 
-func (b *builder) merged(from, to string, row int, value any, style int) error {
+func (b *builder) merged(from, to string, row int, text string, style int) error {
 	start, end := cell(from, row), cell(to, row)
 	if from != to {
 		if err := b.file.MergeCell(b.sheet, start, end); err != nil {
 			return err
 		}
 	}
-	if err := b.file.SetCellValue(b.sheet, start, value); err != nil {
+	if err := b.file.SetCellStr(b.sheet, start, text); err != nil {
+		return err
+	}
+	style, err := b.textStyle(text, style)
+	if err != nil {
 		return err
 	}
 	return b.file.SetCellStyle(b.sheet, start, end, style)
 }
 
 func (b *builder) layout(d Document) error {
-	steps := []func(Document) error{b.header, b.table, b.totals, b.terms, b.installments, b.signature}
+	steps := []func(Document) error{b.header, b.table, b.totals, b.exclusions, b.terms, b.installments, b.signature}
 	for _, step := range steps {
 		if err := step(d); err != nil {
 			return err
@@ -388,9 +413,10 @@ func (b *builder) section(index int, section Section) error {
 	if err := b.merged(firstColumn, b.label, row, TradeHeading(section.Trade)+" 小計", b.style.section); err != nil {
 		return err
 	}
-	if err := b.file.SetCellInt(b.sheet, cell(b.money, row), section.Subtotal); err != nil {
+	if err := b.computed(cell(b.money, row), sumFormula(b.money, row-len(section.Lines), row-1), section.Subtotal); err != nil {
 		return err
 	}
+	b.subtotals = append(b.subtotals, cell(b.money, row))
 	if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), b.style.sectionMoney); err != nil {
 		return err
 	}
@@ -420,7 +446,7 @@ func (b *builder) line(number int, line Line) error {
 		lineCell{line.Unit, b.style.center},
 		lineCell{quantity, quantityStyle},
 		lineCell{line.UnitPrice, b.style.money},
-		lineCell{line.Amount, b.style.money},
+		lineCell{nil, b.style.money},
 		lineCell{line.Note, b.style.text},
 	)
 	for i, c := range cells {
@@ -428,7 +454,11 @@ func (b *builder) line(number int, line Line) error {
 		if err != nil {
 			return err
 		}
+		style := c.style
 		if text, ok := c.value.(string); ok {
+			if style, err = b.textStyle(text, style); err != nil {
+				return err
+			}
 			err = b.file.SetCellStr(b.sheet, ref, text)
 		} else {
 			err = b.file.SetCellValue(b.sheet, ref, c.value)
@@ -436,11 +466,16 @@ func (b *builder) line(number int, line Line) error {
 		if err != nil {
 			return err
 		}
-		if err := b.file.SetCellStyle(b.sheet, ref, ref, c.style); err != nil {
+		if err := b.file.SetCellStyle(b.sheet, ref, ref, style); err != nil {
 			return err
 		}
 	}
-	return nil
+	price := cell(b.label, row)
+	quantityCell, err := excelize.CoordinatesToCellName(len(b.columns)-3, row)
+	if err != nil {
+		return err
+	}
+	return b.computed(cell(b.money, row), lineAmountFormula(quantityCell, price), line.Amount)
 }
 
 type TotalRow struct {
@@ -464,9 +499,21 @@ func TotalRows(d Document) []TotalRow {
 	return append(rows, TotalRow{label, d.Total})
 }
 
+func (b *builder) totalFormulas(d Document, first, count int) []string {
+	formulas := make([]string, count)
+	last := first + count - 1
+	formulas[0] = strings.Join(b.subtotals, "+")
+	if d.Tax != 0 {
+		formulas[count-2] = taxFormula(sumFormula(b.money, first, last-2), d.TaxRate)
+	}
+	formulas[count-1] = sumFormula(b.money, first, last-1)
+	return formulas
+}
+
 func (b *builder) totals(d Document) error {
 	b.next()
 	rows := TotalRows(d)
+	formulas := b.totalFormulas(d, b.row+1, len(rows))
 	for i, total := range rows {
 		labelStyle, moneyStyle := b.style.label, b.style.money
 		if i == len(rows)-1 {
@@ -476,10 +523,26 @@ func (b *builder) totals(d Document) error {
 		if err := b.merged(firstColumn, b.label, row, total.Label, labelStyle); err != nil {
 			return err
 		}
-		if err := b.file.SetCellInt(b.sheet, cell(b.money, row), total.Amount); err != nil {
+		if err := b.computed(cell(b.money, row), formulas[i], total.Amount); err != nil {
 			return err
 		}
 		if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), moneyStyle); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) exclusions(d Document) error {
+	if len(d.Exclusions) == 0 {
+		return nil
+	}
+	b.next()
+	if err := b.merged(firstColumn, b.last, b.next(), ExclusionsHeading, b.style.heading); err != nil {
+		return err
+	}
+	for i, line := range d.Exclusions {
+		if err := b.merged(firstColumn, b.last, b.next(), fmt.Sprintf("%d. %s", i+1, line), b.style.wrap); err != nil {
 			return err
 		}
 	}

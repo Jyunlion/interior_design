@@ -102,10 +102,6 @@ export function importNotice(imported: number, candidates: number): string {
   return '排程和支出裡的付款對象都已經在通訊錄了'
 }
 
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
-}
-
 export type TradeGroup = { trade: string; contacts: CrewContact[] }
 
 export function contactsByTrade(contacts: CrewContact[]): TradeGroup[] {

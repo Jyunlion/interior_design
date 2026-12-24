@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('a finished visit stays on my schedule while the crew still has something to do', async ({ page, browser }) => {
   test.slow()
@@ -9,7 +9,7 @@ test('a finished visit stays on my schedule while the crew still has something t
   const caseName = `完工後 ${crewName}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐' })
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐' })
   const visit = { trade: '木作', crewName, startsOn: taipeiDaysFromToday(0), endsOn: taipeiDaysFromToday(1), note: '', sundayWork: true, standards: ['層板倒角'], photoList: [] }
   const { id: assignmentId } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, visit)
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignmentId}/link`)

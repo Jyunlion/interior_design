@@ -127,7 +127,7 @@ func TestOverdueWithPendingTransferReportIsNotCountedAsOverdue(t *testing.T) {
 	tc.anonymous().do(http.MethodPost, "/api/share/"+requested.ShareToken+"/transfer",
 		transferInput(50000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "54321"), http.StatusCreated, nil)
 
-	if listed := receivableOf(t, tc.receivables(), milestone.ID); !listed.TransferReported || listed.DaysOverdue != 4 {
+	if listed := receivableOf(t, tc.receivables(), milestone.ID); !listed.TransferReported || listed.ReportedAmount != 50000 || listed.DaysOverdue != 4 {
 		t.Fatalf("reported receivable = %+v", listed)
 	}
 	if summary := tc.caseSummary(caseID); summary.PaymentOverdueDays != 0 || summary.PaymentOverdueCount != 0 || summary.OverdueTransferReported != 1 {

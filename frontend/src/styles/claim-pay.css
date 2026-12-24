@@ -7,24 +7,6 @@
   padding-top: 10px;
 }
 
-.claim-pay__figures {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 0;
-}
-
-.claim-pay__figures dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.claim-pay__figures dd {
-  margin: 0;
-  font-weight: 700;
-}
-
 .claim-pay p {
   margin: 0;
 }

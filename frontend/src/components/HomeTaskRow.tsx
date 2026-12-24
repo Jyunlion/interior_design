@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../api/types.ts'
+import { meetsSoon } from '../lib/agendaPath.ts'
 import type { HomeItem, HomeTask } from '../lib/homeTasks.ts'
-import { meetsSoon } from '../lib/meetingAgenda.ts'
 import { snoozeOptions, type SnoozeOption } from '../lib/taskSnooze.ts'
 import type { TaskGroup } from '../lib/todayTasks.ts'
+import { longWaitDays, waitedText } from '../lib/waitingSince.ts'
 import AgendaLink from './AgendaLink.tsx'
 import CaseRemindButton from './CaseRemindButton.tsx'
 
@@ -17,16 +18,25 @@ export type RowActions = {
   onReminded: (caseId: number) => void
 }
 
-function ItemLink({ item }: { item: HomeItem }) {
+function ItemLink({ item, oldest, alone }: { item: HomeItem; oldest: boolean; alone: boolean }) {
+  const waited = waitedText(item.waitingDays, oldest || item.count > 1)
   return (
     <Link className="group__link" to={item.to}>
       <span className="group__main">
         <span className="group__title">{item.title}</span>
-        {item.detail && <span className="muted">{item.detail}</span>}
+        {(waited || item.detail) && (
+          <span className="muted">
+            {waited && <span className={(item.waitingDays ?? 0) >= longWaitDays ? 'today-tasks__waited text-warning' : 'today-tasks__waited'}>{waited}</span>}
+            {waited && item.detail && '・'}
+            {item.detail}
+          </span>
+        )}
       </span>
-      <span className="chevron" aria-hidden="true">
-        ›
-      </span>
+      {alone && (
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      )}
     </Link>
   )
 }
@@ -51,7 +61,7 @@ function SnoozeOptions({ scope, subject, options, onSnooze }: OptionsProps) {
   )
 }
 
-function ItemRow({ home, item, first, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean } & RowActions) {
+function ItemRow({ home, item, first, others, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean; others?: ReactNode } & RowActions) {
   const [snoozing, setSnoozing] = useState(false)
   const { task, group, unit, items } = home
   const options = snoozeOptions(task, today)
@@ -59,10 +69,11 @@ function ItemRow({ home, item, first, cases, today, onSnooze, onReminded }: { ho
 
   return (
     <>
-      <ItemLink item={item} />
+      <ItemLink item={item} oldest={several} alone={!several} />
+      {others}
       {options.length > 0 && (
         <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={snoozing ? '取消' : `稍後再提醒：${item.name}`} onClick={() => setSnoozing(!snoozing)}>
-          {snoozing ? '取消' : '稍後'}
+          {snoozing ? '取消' : <span aria-hidden="true">⋯</span>}
         </button>
       )}
       {snoozing && <SnoozeOptions scope={several ? `只延後這一${unit}` : ''} subject={item.name} options={options} onSnooze={(until) => onSnooze(home, [item], until)} />}
@@ -79,13 +90,22 @@ function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
   const [first, ...rest] = items
   return (
     <li className="today-tasks__row" data-task={task.key}>
-      <ItemRow key={first.key} home={home} item={first} first {...actions} />
-      {rest.length > 0 && (
-        <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
-          還有 {rest.length} {unit}
-          <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
-        </button>
-      )}
+      <ItemRow
+        key={first.key}
+        home={home}
+        item={first}
+        first
+        others={
+          rest.length > 0 && (
+            <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
+              <span aria-hidden="true">＋</span>
+              {rest.length} {unit}
+              <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
+            </button>
+          )
+        }
+        {...actions}
+      />
       {open && rest.length > 0 && (
         <ul className="today-tasks__more" aria-label={task.label}>
           {rest.map((item) => (

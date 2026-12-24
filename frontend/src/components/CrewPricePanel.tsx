@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { api, crewPricesApi, errorMessage } from '../api/client.ts'
 import type { CaseCrewPrices, CrewContact } from '../api/types.ts'
 import { askableTrades, crewPricesAnchor, uncostedItems } from '../lib/crewPrices.ts'
 import type { DraftItem } from '../lib/items.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import CrewPriceAsk from './CrewPriceAsk.tsx'
 import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -42,14 +44,19 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
   const [error, setError] = useState('')
   const panel = useRef<HTMLDetailsElement>(null)
 
-  const reload = useCallback(() => {
-    crewPricesApi
-      .list(caseId)
-      .then((loaded) => setPrices(Array.isArray(loaded?.requests) ? loaded : null))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+  const { load: reload, changed } = useFreshLoad(
+    caseId,
+    () => crewPricesApi.list(caseId),
+    (loaded) => setPrices(Array.isArray(loaded?.requests) ? loaded : null),
+    (failure) => setError(errorMessage(failure)),
+  )
+  const startSeen = useLatestRequest()
 
-  useEffect(reload, [reload])
+  function showChanged(next: CaseCrewPrices) {
+    startSeen()
+    setPrices(next)
+    changed()
+  }
 
   const hasRequests = (prices?.requests.length ?? 0) > 0
 
@@ -73,14 +80,19 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
 
   useEffect(() => {
     if (open && unseen.length > 0) {
-      crewPricesApi.markSeen(caseId, unseen.map(({ id, revision }) => ({ id, revision }))).then(setPrices).catch(() => undefined)
+      const isLatest = startSeen()
+      crewPricesApi
+        .markSeen(caseId, unseen.map(({ id, revision }) => ({ id, revision })))
+        .then((seen) => isLatest() && setPrices(seen))
+        .catch(() => undefined)
     }
-  }, [caseId, open, unseen])
+  }, [caseId, open, unseen, startSeen])
 
   if (!prices || (!hasRequests && !editable)) {
     return <ErrorText message={error} />
   }
 
+  const contactAdded = (contact: CrewContact) => setContacts((current) => [...current, contact])
   const canAsk = editable && askableTrades(drafts).length > 0
   const askButton = canAsk && (
     <button type="button" className={`button ${hasRequests ? 'button--block button--quiet' : compact ? 'button--secondary button--small' : 'button--block button--secondary'}`} onClick={() => onAskingChange(true)}>
@@ -94,9 +106,11 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
         drafts={drafts}
         contacts={contacts}
         location={prices.location}
+        materials={prices.materials}
+        onContactAdded={contactAdded}
         onClose={() => onAskingChange(false)}
         onAsk={async (input) => {
-          setPrices(await crewPricesApi.ask(caseId, input))
+          showChanged(await crewPricesApi.ask(caseId, input))
           onAskingChange(false)
           setOpen(true)
         }}
@@ -122,7 +136,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} />
       ))}
       {form || askButton}
     </details>

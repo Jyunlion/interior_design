@@ -1,7 +1,8 @@
 import { expect, test } from './fixtures.ts'
-import { designerPassword } from './designer.ts'
+import { designerPassword, logIn } from './designer.ts'
 import { seedSentQuote, uniqueSuffix } from './journey.ts'
 
+const homeOrCasePattern = /\/assets\/(home|case|designer)-/
 const preloadPattern = /<link rel="modulepreload" crossorigin href="\/assets\/SharePage-[^"]+\.js">/
 
 test('share links preload the share page chunk with the entry, designer pages do not', async ({ request }) => {
@@ -55,5 +56,19 @@ test('a quote link preloads every script it needs and no crew or progress code',
   await expect(clientPage.getByText('系統櫃').first()).toBeVisible()
   expect([...loaded].filter((path) => !linked.includes(path))).toEqual([])
   expect([...loaded].filter((path) => /Crew|ProgressView/.test(path))).toEqual([])
+  expect([...loaded].filter((path) => homeOrCasePattern.test(path))).toEqual([])
   await client.close()
+})
+
+test('the home and case pages preload only their own first chunk', async ({ page }) => {
+  await logIn(page)
+  const { caseId } = await seedSentQuote(page, `首頁預載 ${uniqueSuffix()}`, [{ trade: '木作', name: '系統櫃', unit: '尺', quantity: 8, unitPrice: 6500 }])
+  for (const [path, own, other] of [['/', 'home', 'case'], [`/cases/${caseId}`, 'case', 'home']]) {
+    const html = await (await page.request.get(path)).text()
+    expect(html).toContain(`href="/assets/${own}-`)
+    expect(html).not.toContain(`href="/assets/${other}-`)
+    for (const [, href] of html.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) {
+      expect((await page.request.get(href)).status(), href).toBe(200)
+    }
+  }
 })

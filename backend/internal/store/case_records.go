@@ -52,13 +52,20 @@ type CaseRecords struct {
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
+	PhotoSpots     []PhotoSpot         `json:"photoSpots"`
 	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
 
 	SelectionTakeBacks []SelectionTakeBack `json:"selectionTakeBacks"`
 
 	CrewPrices []CrewPriceRequest `json:"crewPrices"`
 
+	ConstructionContracts []ConstructionContract `json:"constructionContracts"`
+
 	MeetingAgenda []AgendaEdit `json:"meetingAgenda"`
+
+	FirstMeetingAnswers []FirstMeetingRecord `json:"firstMeetingAnswers"`
+
+	WeeklyReports []WeeklyReport `json:"weeklyReports"`
 }
 
 type caseRecordSets struct {
@@ -96,6 +103,7 @@ type caseRecordSets struct {
 	proposals      byCase[Proposal]
 
 	designAgreements byCase[DesignAgreement]
+	contracts        byCase[ConstructionContract]
 	designSteps      byCase[DesignStep]
 	estimates        byCase[Estimate]
 
@@ -109,11 +117,14 @@ type caseRecordSets struct {
 	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
+	photoSpots           byCase[PhotoSpot]
 	drawingViews         byCase[CrewDrawingView]
 
 	selectionTakeBacks byCase[SelectionTakeBack]
 	crewPrices         byCase[CrewPriceRequest]
 	meetingAgenda      byCase[AgendaEdit]
+	firstMeeting       byCase[FirstMeetingRecord]
+	weeklyReports      byCase[WeeklyReport]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -181,6 +192,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.crewClaims, err = s.listCrewClaims(ctx, scope); return err },
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
 		func() (err error) { sets.beforeAfter, err = s.listBeforeAfterPairs(ctx, scope); return err },
+		func() (err error) { sets.photoSpots, err = s.listPhotoSpots(ctx, scope); return err },
 		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
 		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
 		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
@@ -188,6 +200,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
 		func() (err error) { sets.proposals, err = s.listProposals(ctx, scope); return err },
 		func() (err error) { sets.designAgreements, err = s.listDesignAgreements(ctx, scope); return err },
+		func() (err error) { sets.contracts, err = s.listConstructionContracts(ctx, scope); return err },
 		func() (err error) { sets.designSteps, err = s.listDesignSteps(ctx, scope); return err },
 		func() (err error) { sets.estimates, err = s.listEstimates(ctx, scope); return err },
 		func() (err error) { sets.needs, err = s.listNeeds(ctx, scope); return err },
@@ -206,6 +219,8 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
 		func() (err error) { sets.selectionTakeBacks, err = s.listSelectionTakeBacks(ctx, scope); return err },
 		func() (err error) { sets.meetingAgenda, err = s.listAgendaEdits(ctx, scope); return err },
+		func() (err error) { sets.firstMeeting, err = s.listFirstMeetingAnswers(ctx, scope); return err },
+		func() (err error) { sets.weeklyReports, err = s.listWeeklyReports(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -264,10 +279,17 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
+		PhotoSpots:           sets.photoSpots.of(caseID),
 		DrawingViews:         sets.drawingViews.of(caseID),
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 		CrewPrices:         sets.crewPrices.of(caseID),
 		MeetingAgenda:      sets.meetingAgenda.of(caseID),
+
+		FirstMeetingAnswers: sets.firstMeeting.of(caseID),
+
+		ConstructionContracts: sets.contracts.of(caseID),
+
+		WeeklyReports: sets.weeklyReports.of(caseID),
 	}
 }

@@ -19,6 +19,7 @@ var frontendInputTypes = map[string]any{
 	"DesignStepsStartInput":       store.DesignStepsStartInput{},
 	"CrewWorkOrderInput":          store.CrewWorkOrderInput{},
 	"WorkOrderLine":               domain.WorkOrderLine{},
+	"WorkOrderStage":              domain.WorkOrderStage{},
 	"CrewWorkOrderSkipInput":      store.CrewWorkOrderSkipInput{},
 	"CrewWorkOrderObjectionInput": store.CrewWorkOrderObjectionInput{},
 	"WorkOrderConfirmInput":       workOrderConfirmRequest{},
@@ -43,8 +44,12 @@ var frontendInputTypes = map[string]any{
 	"QuoteBundleInput":            store.QuoteBundleInput{},
 	"QuoteBundleNameInput":        store.QuoteBundleNameInput{},
 	"PunchItemInput":              store.PunchItemInput{},
+	"QuickRecordInput":            store.QuickRecordInput{},
+	"SiteLogInput":                store.SiteLogInput{},
 	"PunchDispatchInput":          store.PunchDispatchInput{},
 	"PunchFixInput":               store.PunchFixInput{},
+	"PunchRoomInput":              store.PunchRoomInput{},
+	"PunchRecheckInput":           store.PunchRecheckInput{},
 	"CrewRequestInput":            store.CrewRequestInput{},
 	"CrewRequestHandleInput":      store.CrewRequestHandleInput{},
 	"CrewIssueInput":              store.CrewIssueInput{},
@@ -52,6 +57,7 @@ var frontendInputTypes = map[string]any{
 	"PaymentOutlookInput":         store.PaymentOutlookInput{},
 	"ConstructionFinishedInput":   store.ConstructionFinishedInput{},
 	"NoVisitNeededInput":          store.NoVisitNeededInput{},
+	"DesignStageSkipInput":        store.DesignStageSkipInput{},
 	"CrewPhotoItemWaivedInput":    store.CrewPhotoItemWaivedInput{},
 	"WorkStandardListInput":       store.WorkStandardListInput{},
 	"PhotoListInput":              store.PhotoListInput{},
@@ -77,6 +83,10 @@ var frontendInputTypes = map[string]any{
 	"ExpenseInput":                store.ExpenseInput{},
 	"AdvanceBillInput":            store.AdvanceBillInput{},
 	"CrewAssignmentInput":         store.CrewAssignmentInput{},
+	"CrewShiftInput":              store.CrewShiftInput{},
+	"CrewShiftUndoInput":          store.CrewShiftUndoInput{},
+	"ShiftNoticeInput":            store.ShiftNoticeInput{},
+	"ScheduleDraftInput":          store.ScheduleDraftInput{},
 	"TodoInput":                   store.TodoInput{},
 	"DrawingReviewInput":          store.DrawingReviewInput{},
 	"DrawingReviewTodosInput":     store.DrawingReviewTodosInput{},
@@ -86,6 +96,8 @@ var frontendInputTypes = map[string]any{
 	"MeetingInput":                store.MeetingInput{},
 	"DesignAgreementInput":        store.DesignAgreementInput{},
 	"DesignDeliverable":           store.DesignDeliverable{},
+	"ConstructionContractInput":   store.ConstructionContractInput{},
+	"ContractClause":              domain.ContractClause{},
 	"DesignInstallmentInput":      store.DesignInstallmentInput{},
 	"ProposalInput":               store.ProposalInput{},
 	"ProposalOptionInput":         store.ProposalOptionInput{},
@@ -96,6 +108,10 @@ var frontendInputTypes = map[string]any{
 	"ProposalSelectionsInput":     store.ProposalSelectionsInput{},
 	"ProposalSelectionItemInput":  store.ProposalSelectionItemInput{},
 	"ProposalReactionInput":       store.ProposalReactionInput{},
+	"ProposalInPersonMarkInput":   store.ProposalInPersonMarkInput{},
+	"ProposalInPersonChoiceInput": store.ProposalInPersonChoiceInput{},
+	"SelectionInPersonInput":      store.SelectionInPersonInput{},
+	"AgendaMinutesInput":          store.AgendaMinutesInput{},
 	"CrewDoneInput":               store.CrewDoneInput{},
 	"SiteLogPhraseInput":          store.SiteLogPhraseInput{},
 	"CrewRescheduleInput":         store.CrewRescheduleInput{},
@@ -114,6 +130,9 @@ var frontendInputTypes = map[string]any{
 	"CrewUnfinishedResolveInput":  store.CrewUnfinishedResolveInput{},
 	"TransferReportInput":         store.TransferReportInput{},
 	"TransferReportDismissInput":  store.TransferReportDismissInput{},
+	"TransferBatchInput":          store.TransferBatchInput{},
+	"PlanPinInput":                store.PlanPinInput{},
+	"PlanPinChangeInput":          store.PlanPinChangeInput{},
 	"CrewStatementReplyInput":     store.CrewStatementReplyInput{},
 	"CrewAliasInput":              store.CrewAliasInput{},
 	"CrewNameDismissalInput":      store.CrewNameDismissalInput{},
@@ -128,6 +147,12 @@ var frontendInputTypes = map[string]any{
 	"DepositInput":                store.DepositInput{},
 	"DepositRefundInput":          store.DepositRefundInput{},
 	"CaseInput":                   store.CaseInput{},
+	"CaseCoverInput":              store.CaseCoverInput{},
+	"ClientPhotoInput":            store.ClientPhotoInput{},
+	"ClientCoverInput":            store.ClientCoverInput{},
+	"WeeklyReportInput":           store.WeeklyReportInput{},
+	"WeeklyReportPhotoInput":      store.WeeklyReportPhotoInput{},
+	"WeeklyReportReminderInput":   store.WeeklyReportReminderInput{},
 	"InvoiceInfoInput":            store.InvoiceInfoInput{},
 	"ClientIntakeCreateInput":     store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":           store.ClientIntakeInput{},
@@ -152,10 +177,26 @@ var frontendInputTypes = map[string]any{
 	"ClientItemSizesUsedInput":    store.ClientItemSizesUsedInput{},
 	"MaterialOrderInput":          store.MaterialOrderInput{},
 	"MaterialInput":               store.MaterialInput{},
+	"InspirationInput":            store.InspirationInput{},
+	"InspirationBatchInput":       store.InspirationBatchInput{},
+	"InspirationTagsInput":        store.InspirationTagsInput{},
+	"InspirationFromPhotoInput":   store.InspirationFromPhotoInput{},
+	"InspirationPicksInput":       store.InspirationPicksInput{},
+	"PortfolioPhotoRef":           store.PortfolioPhotoRef{},
+	"PortfolioItemInput":          store.PortfolioItemInput{},
+	"PortfolioWorkInput":          store.PortfolioWorkInput{},
+	"PortfolioWorkCreateInput":    store.PortfolioWorkCreateInput{},
+	"PortfolioAgreementInput":     store.PortfolioAgreementInput{},
+	"PortfolioOrderInput":         store.PortfolioOrderInput{},
+	"PortfolioSendInput":          store.PortfolioSendInput{},
 	"ClientFeedbackInput":         store.ClientFeedbackInput{},
 	"HandoverItemInput":           store.HandoverItemInput{},
 	"BeforeAfterPairInput":        store.BeforeAfterPairInput{},
 	"BeforeAfterOrderInput":       store.BeforeAfterOrderInput{},
+	"SpotPhotoInput":              store.SpotPhotoInput{},
+	"PhotoSpotInput":              store.PhotoSpotInput{},
+	"PhotoSpotNameInput":          store.PhotoSpotNameInput{},
+	"PhotoSpotPhotoInput":         store.PhotoSpotPhotoInput{},
 	"CrewInsuranceInput":          store.CrewInsuranceInput{},
 	"StopNoticeInput":             store.StopNoticeInput{},
 	"StopNoticeSentInput":         store.StopNoticeSentInput{},
@@ -198,6 +239,12 @@ var frontendInputTypes = map[string]any{
 	"AgendaLineInput":             store.AgendaLineInput{},
 	"AgendaPick":                  store.AgendaPick{},
 	"AgendaPicksInput":            store.AgendaPicksInput{},
+	"FirstMeetingAnswer":          store.FirstMeetingAnswer{},
+	"FirstMeetingQuestionInput":   store.FirstMeetingQuestionInput{},
+	"FirstMeetingRetireInput":     store.FirstMeetingRetireInput{},
+	"FirstMeetingApplyInput":      store.FirstMeetingApplyInput{},
+	"FirstMeetingPhoto":           store.FirstMeetingPhoto{},
+	"FirstMeetingPhotosInput":     store.FirstMeetingPhotosInput{},
 }
 
 var (
@@ -225,16 +272,19 @@ func jsonFieldNames(value any) []string {
 
 func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 	t.Parallel()
-	source, err := os.ReadFile("../../../frontend/src/api/inputs.ts")
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("frontend sources are not checked out")
+	matches := [][]string{}
+	for _, file := range []string{"inputs.ts", "portfolioInputs.ts"} {
+		source, err := fs.ReadFile(os.DirFS("../../../frontend/src/api"), file)
+		if errors.Is(err, fs.ErrNotExist) {
+			t.Skip("frontend sources are not checked out")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		matches = append(matches, frontendInputLine.FindAllStringSubmatch(string(source), -1)...)
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	matches := frontendInputLine.FindAllStringSubmatch(string(source), -1)
 	if len(matches) != len(frontendInputTypes) {
-		t.Fatalf("inputs.ts declares %d inputs, test knows %d: update frontendInputTypes", len(matches), len(frontendInputTypes))
+		t.Fatalf("the frontend declares %d inputs, test knows %d: update frontendInputTypes", len(matches), len(frontendInputTypes))
 	}
 	for _, match := range matches {
 		backend, ok := frontendInputTypes[match[1]]
@@ -252,6 +302,27 @@ func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 	}
 }
 
+func TestFrontendFirstMeetingQuestionsMatchBackend(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile("../../../frontend/src/lib/firstMeeting.ts")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("frontend sources are not checked out")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := []string{}
+	for _, key := range regexp.MustCompile(`\{ key: '(\w+)', topic:`).FindAllSubmatch(source, -1) {
+		asked = append(asked, string(key[1]))
+	}
+	known := slices.Clone(store.FirstMeetingQuestions)
+	slices.Sort(known)
+	slices.Sort(asked)
+	if !slices.Equal(asked, known) {
+		t.Errorf("firstMeeting.ts asks %v, backend accepts %v", asked, known)
+	}
+}
+
 func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
 	t.Parallel()
 	source, err := os.ReadFile("../../../frontend/src/lib/intakeLifestyle.ts")
@@ -260,6 +331,11 @@ func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, key := range store.IntakeKeepOptions {
+		if label := store.IntakeKeepLabels[key]; label == "" || !strings.Contains(string(source), "{ key: '"+key+"', label: '"+label+"' }") {
+			t.Errorf("keep option %s is labelled %q in the backend only", key, label)
+		}
 	}
 	for name, want := range map[string][]string{
 		"petOptions": store.IntakePetOptions, "cookingOptions": store.IntakeCookingOptions, "storageOptions": store.IntakeStorageOptions,

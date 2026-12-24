@@ -1,0 +1,125 @@
+.measure-fields__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.measure-fields__sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-fields__sizes .input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-fields__metrics {
+  margin: 0;
+  word-break: keep-all;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.measure-names .chip-link {
+  min-width: 56px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.measure-openings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.measure-opening {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.measure-opening .input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-opening .button {
+  min-height: 48px;
+  padding: 0 4px;
+}
+
+.measure-total .button {
+  flex: none;
+}
+
+.measure-row {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+  scroll-margin-bottom: calc(var(--bar-height) + 60px);
+}
+
+.measure-rows:has(.measure-row--open) {
+  overflow: visible;
+}
+
+.measure-row__area {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-row__summary .sheet-row__note {
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-row__area::after {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+  content: '▾' / '';
+}
+
+.measure-row--open .measure-row__area::after {
+  content: '▴' / '';
+}
+
+.measure-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px 16px;
+  border: none;
+}
+
+.measure-fields p {
+  margin: 0;
+}
+
+.measure-names__used {
+  color: var(--muted);
+}
+
+.measure-bar .action-bar {
+  bottom: var(--keyboard, 0);
+}
+
+.measure-bar .measure-names {
+  max-width: var(--content-width);
+  margin: 0 auto 10px;
+}
+
+.page--picking.page--with-bar,
+.page--picking.page--with-bar:has(.action-bar__status:not(:empty)) {
+  padding-bottom: calc(var(--bar-height) + 200px + env(safe-area-inset-bottom));
+}

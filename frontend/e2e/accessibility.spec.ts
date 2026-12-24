@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
-import { apiCall, designAgreementInput, estimateInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { logIn, openAddItems, openSelection } from './designer.ts'
+import { apiCall, designAgreementInput, estimateInput, openClient, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -64,12 +64,21 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   expect(uploaded.ok()).toBe(true)
   const photo = (await uploaded.json()) as Id
   await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiToday(), summary: '水電配管完成', concealedWork: true, photoIds: [photo.id] })
+  const { id: inspirationId } = await apiCall<Id>(page, 'POST', `/photos/${photo.id}/inspiration`, { room: 'kitchen' })
   await apiCall(page, 'PUT', `/cases/${caseId}/measurements`, { items: [{ name: '客廳', lengthCm: 420, widthCm: 360, heightCm: 280, note: '' }] })
   await apiCall(page, 'POST', `/cases/${caseId}/punch-items`, { location: '廚房', description: '插座蓋板歪斜', trade: '水電', photoIds: [] })
   await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '浴室', item: '壁磚', spec: '霧面灰', note: '', photoIds: [] })
   await apiCall(page, 'POST', `/cases/${caseId}/todos`, { title: '確認插座位置', dueOn: taipeiToday(), forClient: false })
   await apiCall(page, 'POST', '/catalog', { trade: '水電', name: `插座迴路${suffix}`, unit: '處', unitPrice: 1800, brandModel: '', unitCost: null })
   const material = await apiCall<Id>(page, 'POST', '/materials', { trade: '泥作', name: `地磚${suffix}`, spec: '霧面灰', vendor: '大同建材', vendorContact: '0912-345-678', price: 1800, unit: '坪', note: '', photoIds: [] })
+  const [bare, finish] = await Promise.all(['bare.png', 'finish.png'].map(async (name) => (await (await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name, mimeType: 'image/png', buffer: png } } })).json()) as Id))
+  await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiToday(), summary: '廚房完成', concealedWork: false, photoIds: [bare.id, finish.id] })
+  const work = await apiCall<Id>(page, 'POST', '/portfolio/works', {
+    caseId, title: `留給餐桌的光${suffix}`, styles: ['nordic'], areaPing: 28, district: '台北市大安區', story: '餐桌有了窗。',
+    items: [{ photo: { id: 0, casePhotoId: finish.id, inspirationId: 0 }, before: { id: 0, casePhotoId: bare.id, inspirationId: 0 }, space: '廚房', cover: true }],
+  })
+  await apiCall(page, 'POST', `/portfolio/works/${work.id}/publish`, { agreedBy: '林小姐', agreedOn: taipeiToday(), agreedHow: 'line' })
+  const { token: portfolioToken } = await apiCall<Link>(page, 'POST', '/portfolio/link')
   const { token: progressToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/progress-link`)
   const { token: selectionsToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/selections-link`)
   const { token: acceptanceToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/acceptance-link`)
@@ -107,6 +116,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('櫃體表', `/cases/${caseId}/cabinets`)
     await page.getByRole('button', { name: /鞋櫃/ }).click()
     await designer.check('櫃體表展開一座')
+    await page.getByRole('button', { name: '更多：櫃體表' }).click()
+    await designer.check('櫃體表的更多選單')
   })
 
   await test.step('finish schedule', async () => {
@@ -124,25 +135,88 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await test.step('designer pages', async () => {
     await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('首頁', '/')
-    for (const tab of ['quotes', 'design-agreement', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
+    await page.getByRole('button', { name: '快速新增' }).click()
+    await expect(page.getByRole('button', { name: '寫日誌' })).toBeEnabled()
+    await designer.check('快速新增')
+    await page.getByRole('button', { name: '寫日誌' }).click()
+    await designer.check('快速新增記日誌')
+    await page.getByRole('button', { name: '回到快速新增' }).click()
+    await page.getByRole('button', { name: '記支出' }).click()
+    await designer.check('快速新增記支出')
+    for (const tab of ['design', 'quotes', 'design-agreement', 'design-steps', 'proposals', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }
+    await designer.open('一項選材', `/cases/${caseId}?tab=selections`)
+    await openSelection(page, '浴室・壁磚')
+    await designer.check('一項選材')
+    const colors = [{ name: '橡木', hex: '#c8a27a' }]
+    const scheme = (name: string) => ({ name, description: '', sections: [{ name: '客廳', description: '採光留給沙發區', colors, items: [{ photoId: photo.id, title: '布沙發', spec: '', reaction: 'like' }] }] })
+    const board = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/proposals`, { title: '客廳風格', designerNote: '', options: [scheme('木質'), scheme('純白')] })
+    await designer.open('設計提案簡報', `/proposals/${board.id}/present`)
+    for (const [name, steps] of [['照片', 1], ['比較', 2], ['選方案', 1]] as const) {
+      for (let step = 0; step < steps; step++) {
+        await page.keyboard.press('ArrowRight')
+      }
+      await designer.check(`設計提案簡報的${name}`)
+    }
+    await page.getByRole('button', { name: '選這個：純白' }).click()
+    await designer.check('設計提案簡報的當面選定')
+    await page.getByRole('button', { name: '確定選定' }).click()
+    await expect(page.getByText('當面選定', { exact: true })).toBeVisible()
+    await designer.open('設計提案當面選定', `/proposals/${board.id}`)
+    const { shareToken: proposalToken } = (await (await page.request.get(`/api/proposals/${board.id}`)).json()) as Shared
+    await openShared('設計提案分享頁', proposalToken)
+    await clientPage.getByRole('button', { name: '看大圖：布沙發' }).first().click()
+    await shared.check('設計提案分享頁看大圖')
     await designer.open('新增案件', '/cases/new')
     await designer.open('報價編輯', `/quotes/${draftQuote.id}`)
     await page.getByText('師傅報價', { exact: true }).click()
     await page.getByRole('button', { name: '再問別的工種' }).click()
     await designer.check('報價編輯的師傅報價與詢價表單')
-    await page.getByRole('button', { name: '從項目庫加入' }).click()
-    await expect(page.getByRole('dialog', { name: '從項目庫加入' })).toBeVisible()
-    await designer.check('報價編輯的項目庫面板')
+    await openAddItems(page)
+    await designer.check('報價編輯的加項目面板')
     await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
     await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
     await designer.open('丈量', `/cases/${caseId}/measurements`)
+    await page.getByRole('button', { name: /^客廳/ }).click()
+    await page.getByRole('button', { name: '＋ 加空間' }).click()
+    await designer.check('丈量展開一個空間')
+    await designer.open('空間總覽', `/cases/${caseId}/spaces`)
+    await page.getByRole('link', { name: /^客廳/ }).click()
+    await designer.check('一個空間')
+    await page.getByRole('button', { name: '＋ 加一項' }).click()
+    await page.getByRole('button', { name: '開關插座', exact: true }).click()
+    await designer.check('一個空間的加一項')
+    await designer.open('材質板', `/cases/${caseId}/board`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
-    await designer.open('項目庫', '/catalog')
+    await designer.open('師傅通訊錄', '/crews')
+    await designer.open('一位師傅', `/crews/${contact.id}`)
+    await designer.open('報價項目庫', '/catalog')
+    await designer.open('工班行程看板', '/schedule')
+    await page.getByRole('button', { name: '逐日清單' }).click()
+    await designer.check('工班行程逐日清單')
+    await page.getByRole('button', { name: '看板' }).click()
+    const phone = page.viewportSize() ?? { width: 390, height: 844 }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: new RegExp(`^木作，阿木${suffix}`) }).click()
+    await designer.check('工班行程四週看板與旁邊的面板')
+    await page.setViewportSize(phone)
+    await designer.open('還沒排的工班', `/cases/${await seedConfirmedQuote(page, `E2E 初稿 ${suffix}`, quoteItems)}?tab=schedule`)
+    await page.getByRole('button', { name: '依報價排初稿' }).click()
+    await page.getByRole('list', { name: '工種和日期' }).getByRole('button', { expanded: false }).first().click()
+    await designer.check('依報價排初稿')
     await designer.open('材料庫', '/catalog/materials')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
+    await designer.open('靈感圖庫', '/catalog/inspiration')
+    await designer.open('靈感照片', `/catalog/inspiration?photo=${inspirationId}`)
+    await page.getByRole('button', { name: '編輯標籤' }).click()
+    await designer.check('靈感照片編輯標籤')
+    await designer.open('靈感圖庫加照片', '/catalog/inspiration/new')
+    await designer.open('作品集', '/catalog/portfolio')
+    await designer.open('傳作品集', '/catalog/portfolio?send=new')
+    await designer.open('作品編輯', `/catalog/portfolio/${work.id}`)
+    await designer.open('新作品', '/catalog/portfolio/new')
     await designer.open('搜尋', `/search?q=${suffix}`)
     await designer.open('洽談中的客人', '/intakes')
     await designer.open('工作室資料', '/studio')
@@ -175,6 +249,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('師傅對帳單', statementToken)
     await openShared('選材分享頁', selectionsToken)
     await openShared('驗收分享頁', acceptanceToken)
+    await openShared('作品集分享頁', portfolioToken)
+    await shared.open('作品分享頁', `/s/${portfolioToken}?w=${work.id}`)
     await openShared('需求調查', intakeToken)
     await clientPage.getByText('生活習慣與喜歡的風格（選填）').click()
     await clientPage.getByRole('button', { name: '北歐' }).first().click()

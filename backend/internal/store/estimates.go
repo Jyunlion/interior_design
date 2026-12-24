@@ -67,6 +67,7 @@ type Estimate struct {
 	CreatedAt  time.Time            `json:"createdAt"`
 	UpdatedAt  time.Time            `json:"updatedAt"`
 	SentAt     *time.Time           `json:"sentAt"`
+	GivenAt    *time.Time           `json:"givenAt"`
 	Superseded bool                 `json:"superseded"`
 	LatestID   int64                `json:"latestId"`
 	ShareToken string               `json:"shareToken,omitempty"`
@@ -175,17 +176,17 @@ func (input EstimateInput) readyToSend() error {
 }
 
 const estimateColumns = `e.id, e.case_id, e.version, e.status, e.area_milli, e.house_type, e.level, e.tax_rate, e.lines, e.raises, e.lowers,
-	e.created_at, e.updated_at, e.sent_at,
-	EXISTS (SELECT 1 FROM case_estimates newer WHERE newer.case_id = e.case_id AND newer.version > e.version AND newer.sent_at IS NOT NULL),
+	e.created_at, e.updated_at, e.sent_at, e.given_at,
+	EXISTS (SELECT 1 FROM case_estimates newer WHERE newer.case_id = e.case_id AND newer.version > e.version AND newer.given_at IS NOT NULL),
 	(SELECT latest.id FROM case_estimates latest WHERE latest.case_id = e.case_id ORDER BY latest.version DESC LIMIT 1),
 	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareEstimate) + `' AND l.target_id = e.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
 
 func scanEstimate(row rowScanner) (Estimate, error) {
 	var estimate Estimate
 	var lines, createdAt, updatedAt string
-	var sentAt sql.NullString
+	var sentAt, givenAt sql.NullString
 	if err := row.Scan(&estimate.ID, &estimate.CaseID, &estimate.Version, &estimate.Status, &estimate.AreaMilli, &estimate.HouseType, &estimate.Level, &estimate.TaxRate,
-		&lines, &estimate.Raises, &estimate.Lowers, &createdAt, &updatedAt, &sentAt, &estimate.Superseded, &estimate.LatestID, &estimate.ShareToken); err != nil {
+		&lines, &estimate.Raises, &estimate.Lowers, &createdAt, &updatedAt, &sentAt, &givenAt, &estimate.Superseded, &estimate.LatestID, &estimate.ShareToken); err != nil {
 		return Estimate{}, err
 	}
 	if err := json.Unmarshal([]byte(lines), &estimate.Lines); err != nil {
@@ -193,7 +194,7 @@ func scanEstimate(row rowScanner) (Estimate, error) {
 	}
 	amounts := estimate.amounts()
 	estimate.Subtotal, estimate.Tax, estimate.Total = amounts.Subtotal, amounts.Tax, amounts.Total
-	estimate.CreatedAt, estimate.UpdatedAt, estimate.SentAt = mustParseTime(createdAt), mustParseTime(updatedAt), parseTime(sentAt)
+	estimate.CreatedAt, estimate.UpdatedAt, estimate.SentAt, estimate.GivenAt = mustParseTime(createdAt), mustParseTime(updatedAt), parseTime(sentAt), parseTime(givenAt)
 	return estimate, nil
 }
 
@@ -241,10 +242,10 @@ func (s *Store) CaseEstimates(ctx context.Context, caseID int64) (CaseEstimates,
 	return result, err
 }
 
-func (s *Store) LatestSentEstimate(ctx context.Context, caseID int64) (LatestEstimate, error) {
+func (s *Store) LatestGivenEstimate(ctx context.Context, caseID int64) (LatestEstimate, error) {
 	var latest LatestEstimate
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, version FROM case_estimates WHERE case_id = ? AND sent_at IS NOT NULL ORDER BY version DESC LIMIT 1`, caseID).Scan(&latest.ID, &latest.Version)
+		`SELECT id, version FROM case_estimates WHERE case_id = ? AND given_at IS NOT NULL ORDER BY version DESC LIMIT 1`, caseID).Scan(&latest.ID, &latest.Version)
 	if err != nil {
 		return LatestEstimate{}, notFoundIfNoRows(err)
 	}
@@ -256,7 +257,7 @@ func (s *Store) EstimateBeforeQuote(ctx context.Context, quote Quote) (*Estimate
 	if quote.SentAt == nil {
 		return nil, nil
 	}
-	estimates, err := queryEstimates(ctx, s.db, `e.case_id = ? AND e.sent_at IS NOT NULL AND e.sent_at <= ?
+	estimates, err := queryEstimates(ctx, s.db, `e.case_id = ? AND e.given_at IS NOT NULL AND e.given_at <= ?
 		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = e.id AND l.revoked_at IS NULL)
 		AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = e.case_id AND q.version < ? AND q.status = ?)
 		ORDER BY e.version DESC LIMIT 1`, quote.CaseID, formatTime(*quote.SentAt), ShareEstimate, quote.Version, QuoteConfirmed)
@@ -392,7 +393,7 @@ func (s *Store) SendEstimate(ctx context.Context, id int64) (Estimate, error) {
 			if _, err := tx.ExecContext(ctx, `UPDATE case_estimates SET status = ?, sent_at = ?, updated_at = ? WHERE id = ?`, EstimateSent, now, now, id); err != nil {
 				return fmt.Errorf("send estimate: %w", err)
 			}
-			if err := rememberEstimate(ctx, tx, estimate.EstimateInput, now); err != nil {
+			if err := rememberEstimate(ctx, tx, estimate.CaseID, estimate.EstimateInput, now); err != nil {
 				return err
 			}
 		}
@@ -413,7 +414,7 @@ func (s *Store) WithdrawEstimate(ctx context.Context, id int64) (Estimate, error
 		if estimate.Status != EstimateSent {
 			return fmt.Errorf("%w: only a sent estimate can be withdrawn", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE case_estimates SET status = ?, sent_at = NULL, updated_at = ? WHERE id = ?`, EstimateDraft, now, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE case_estimates SET status = ?, sent_at = NULL, given_at = NULL, updated_at = ? WHERE id = ?`, EstimateDraft, now, id); err != nil {
 			return fmt.Errorf("withdraw estimate: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -426,6 +427,20 @@ func (s *Store) WithdrawEstimate(ctx context.Context, id int64) (Estimate, error
 		return Estimate{}, err
 	}
 	return s.GetEstimate(ctx, id)
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func recordEstimateGiven(ctx context.Context, db execer, kind ShareKind, id int64, now string) error {
+	if kind != ShareEstimate {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE case_estimates SET given_at = COALESCE(given_at, ?) WHERE id = ?`, now, id); err != nil {
+		return fmt.Errorf("record estimate given to the client: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) DeleteEstimate(ctx context.Context, id int64) error {
@@ -442,7 +457,7 @@ func (s *Store) DeleteEstimate(ctx context.Context, id int64) error {
 
 func (s *Store) QuoteReachedClient(ctx context.Context, caseID int64) (bool, error) {
 	var reached bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM quotes WHERE case_id = ? AND status IN (?, ?))`, caseID, QuoteSent, QuoteConfirmed).Scan(&reached)
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM quotes WHERE case_id = ? AND status IN (?, ?, ?))`, caseID, QuoteSent, QuoteConfirmed, QuoteSuperseded).Scan(&reached)
 	if err != nil {
 		return false, fmt.Errorf("find a quote the client has seen: %w", err)
 	}

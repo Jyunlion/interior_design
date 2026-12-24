@@ -3,16 +3,19 @@ import type { Cabinet, CabinetInput } from '../api/types.ts'
 import { cabinetPresetsFor } from '../lib/cabinetPresets.ts'
 import { blankCabinet, cabinetListed, cabinetsNotListed, cabinetTitle } from '../lib/cabinets.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import CabinetFields from './CabinetFields.tsx'
 import CabinetSpec from './CabinetSpec.tsx'
 import ErrorText from './ErrorText.tsx'
 import ListImport from './ListImport.tsx'
 import SpacePicker from './SpacePicker.tsx'
 
-type Props = { cabinets: Cabinet[]; spaces: string[]; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
+type Props = { cabinets: Cabinet[]; spaces: string[]; space?: string; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
 
-function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
-  const [draft, setDraft] = useState<CabinetInput>(blankCabinet(spaces[0]))
+function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
+  const [draft, setDraft] = useState<CabinetInput>(blankCabinet(''))
+  const { space, pick, keep } = useListSpace(draft.name, spaces, opened)
+  const cabinet = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,7 +31,7 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
   async function addPresets(picked: CabinetInput[]) {
     const saved = await onAdd(picked)
     if (saved) {
-      setAdded(`已加入：${draft.space}常用 ${picked.length} 座，點開每一座填寬度`)
+      setAdded(`已加入：${space}常用 ${picked.length} 座，點開每一座填寬度`)
     }
     return saved
   }
@@ -38,14 +41,19 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
       setError('請寫櫃子名稱')
       return false
     }
-    if (cabinetListed(cabinets, draft)) {
+    if (space === null) {
+      setError(spaceMissing)
+      return false
+    }
+    if (cabinetListed(cabinets, cabinet)) {
       setError('這個空間已經有同名的櫃子，請換個名稱，例如「衣櫃 2」')
       return false
     }
     setBusy(true)
-    const saved = await onAdd([draft])
+    const saved = await onAdd([cabinet])
     if (saved) {
-      setAdded(`已加入：${cabinetTitle(draft)}`)
+      keep()
+      setAdded(`已加入：${cabinetTitle(cabinet)}`)
       setDraft({ ...draft, name: '', widthCm: null, interior: '', note: '' })
       name.current?.focus()
     }
@@ -57,18 +65,27 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
 
   return (
     <section className="card stack" aria-label="加櫃子">
-      <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => change({ ...draft, space })} />
-      <ListImport
-        key={draft.space}
-        name={`${draft.space}常用`}
-        openLabel={`帶入${draft.space}常用`}
-        hint="深度和高度是常見做法，寬度要照現場填。不要的取消勾選，加入後都能改。"
-        inset
-        suggestions={cabinetsNotListed(cabinets, cabinetPresetsFor(draft.space))}
-        keyOf={(cabinet) => cabinet.name}
-        line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
-        onAdd={addPresets}
+      <SpacePicker
+        value={space}
+        spaces={spaces}
+        onChange={(chosen) => {
+          pick(chosen)
+          change(draft)
+        }}
       />
+      {space !== null && (
+        <ListImport
+          key={space}
+          name={`${space}常用`}
+          openLabel={`帶入${space}常用`}
+          hint="深度和高度是常見做法，寬度要照現場填。不要的取消勾選，加入後都能改。"
+          inset
+          suggestions={cabinetsNotListed(cabinets, cabinetPresetsFor(space ?? ''))}
+          keyOf={(cabinet) => cabinet.name}
+          line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
+          onAdd={addPresets}
+        />
+      )}
       <form
         ref={form}
         className="stack"

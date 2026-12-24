@@ -449,6 +449,13 @@ var seedStatements = []string{
 	 FROM case_cabinets k JOIN cases c ON c.id = k.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR k.id % 15 < 12
 	 GROUP BY k.case_id, v, c.created_at, c.client_name`,
 
+	`UPDATE case_documents SET plan_file = 'plan-' || id || '.jpg', plan_page = 1 WHERE category = 'drawing' AND version = 2`,
+
+	`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, outlet_id, x, y, created_at, updated_at)
+	 SELECT o.case_id, d.group_id, o.number, 'outlet', o.id, (o.number % 8) * 0.1 + 0.1, (o.number / 8) * 0.15 + 0.1, o.created_at, o.created_at
+	 FROM (SELECT id, case_id, created_at, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM case_outlets) o
+	 JOIN case_documents d ON d.case_id = o.case_id AND d.version = 2 AND d.title = '水電圖' WHERE o.number <= 36`,
+
 	`INSERT INTO case_cabinet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
 	`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
@@ -464,6 +471,24 @@ var seedStatements = []string{
 	`UPDATE share_links SET sent_at = created_at WHERE target_id % 10 <> 0`,
 
 	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
+
+	`INSERT INTO inspirations (file_name, content_type, content_hash, room, styles, note, source, favourite, source_case_id, created_at, updated_at, saved_at)
+	 SELECT 'inspiration-' || n || '.jpg', 'image/jpeg', md5('inspiration-' || n), (ARRAY['living','dining','kitchen','master','second','kids','study','bath','entry','balcony','detail',''])[n % 12 + 1],
+	        CASE WHEN n % 5 = 0 THEN '[]' ELSE jsonb_build_array((ARRAY['modern','nordic','japanese','cream','wabisabi','industrial','luxury'])[n % 7 + 1]) END,
+	        CASE WHEN n % 4 = 0 THEN '電視牆收邊 ' || n ELSE '' END, CASE WHEN n % 3 = 0 THEN '設計雜誌 ' || n ELSE '' END, n % 40 = 0,
+	        CASE WHEN n % 6 = 0 THEN (SELECT MIN(id) FROM cases) + n % 4 END, :now, :now, :now
+	 FROM generate_series(1, 400) n`,
+
+	`INSERT INTO portfolio_works (title, styles, area_ping, district, story, position, agreed_by, agreed_on, agreed_how, agreed_at, published_at, created_at, updated_at)
+	 SELECT '作品 ' || n, jsonb_build_array((ARRAY['modern','nordic','japanese','cream','wabisabi','industrial','luxury'])[n % 7 + 1]), 20 + n, '台北市信義區', '保留老屋的窗，把光帶進餐廚。', n, '業主', '2026-10-01', 'line', :now, :now, :now, :now
+	 FROM generate_series(1, 40) n`,
+
+	`INSERT INTO portfolio_photos (work_id, file_name, content_type, space, is_cover, position, created_at)
+	 SELECT w.id, 'portfolio-' || w.id || '-' || n || '.jpg', 'image/jpeg', (ARRAY['客廳','餐廳','廚房','主臥','客浴'])[n / 5 + 1], n = 0, n, :now
+	 FROM portfolio_works w, generate_series(0, 24) n`,
+
+	`UPDATE photos SET inspiration_id = (SELECT MIN(id) FROM inspirations) + photos.id % 400
+	 WHERE id IN (SELECT photo_id FROM design_proposal_items) AND id % 3 = 0`,
 
 	`UPDATE site_log_phrases SET created_at = :now`,
 }

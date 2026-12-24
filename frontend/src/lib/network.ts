@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export const networkErrorMessage = '網路不穩，請稍後再試'
+export const needsNetworkMessage = '這裡要連線才看得到'
 export const uploadRetryDelays = [2000, 5000, 15000]
 
 function subscribe(onChange: () => void): () => void {

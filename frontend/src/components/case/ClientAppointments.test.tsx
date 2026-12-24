@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment, Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
+import { addDays, formatDay } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
 import ClientAppointments from './ClientAppointments.tsx'
+import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
 
@@ -45,11 +46,22 @@ function stubApi(initial: Appointment[], initialToken: string) {
 describe('ClientAppointments', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('opens with the first meeting already chosen when the next step sends her here', async () => {
+    stubApi([], '')
+    render(<ClientAppointments caseData={caseData} bookMeeting />)
+    expect(await screen.findByRole('button', { name: '見面' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('見面')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('')
+  })
+
   it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
     const today = todayInTaipei()
     const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null }
     const requests = stubApi([past], '')
-    render(<ClientAppointments caseData={caseData} />)
+    const onChanged = vi.fn()
+    render(<ClientAppointments caseData={caseData} onChanged={onChanged} />)
 
     const section = await screen.findByRole('region', { name: '業主到場' })
     expect(await within(section).findByRole('button', { name: '顯示已過的行程（1）' })).toBeTruthy()
@@ -63,6 +75,8 @@ describe('ClientAppointments', () => {
     fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
 
     expect(await within(section).findByText('地點：冠軍建材')).toBeTruthy()
+    expect(within(section).getByRole('status').textContent).toBe(`已加入 ${formatDay(addDays(today, 1))} 14:00 選材`)
+    expect(onChanged).toHaveBeenCalledTimes(1)
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ startsOn: addDays(today, 1), startsAt: '14:00', title: '選材', place: '冠軍建材', note: '', agreed: false })
 
     fireEvent.click(within(section).getByRole('button', { name: '產生進度連結再提醒' }))
@@ -77,6 +91,19 @@ describe('ClientAppointments', () => {
 
     fireEvent.click(within(section).getByRole('button', { name: '顯示已過的行程（1）' }))
     expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
+  })
+
+  it('shows a visit saved on a day that has passed', async () => {
+    const yesterday = addDays(todayInTaipei(), -1)
+    stubApi([], '')
+    render(<ClientAppointments caseData={caseData} />)
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增' }))
+    fireEvent.click(within(section).getByRole('button', { name: '選材' }))
+    fireEvent.change(within(section).getByLabelText('日期'), { target: { value: yesterday } })
+    fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
+    expect(await within(section).findByRole('button', { name: '隱藏已過的行程' })).toBeTruthy()
+    expect(within(section).getByText('選材')).toBeTruthy()
   })
 
   it('keeps a visit just added when the first list answers after the reload', async () => {
@@ -128,7 +155,8 @@ describe('ClientAppointments', () => {
     stubApi([{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 4), startsAt: '14:00', title: '初次見面', place: '', note: '', agreed: true, reply: null }], 'tok')
     render(<ClientAppointments caseData={caseData} />)
     const section = await screen.findByRole('region', { name: '業主到場' })
-    fireEvent.click(await within(section).findByRole('button', { name: '修改' }))
+    await findRowMenu('初次見面')
+    pickFromRowMenu('修改')
     const tick = within(section).getByLabelText('已經跟業主約好了')
     expect(tick).toBeChecked()
     fireEvent.change(within(section).getByLabelText('時間（選填）'), { target: { value: '15:00' } })

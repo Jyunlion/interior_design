@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainTerms } from './plainTerms.ts'
+import { itemTexts, plainTerms } from './plainTerms.ts'
 
 const found = (...texts: string[]) => plainTerms(texts).map(({ term }) => term)
 
@@ -10,6 +10,14 @@ describe('plainTerms', () => {
   })
 
   it('says nothing about words everyone knows or model numbers that only look alike', () => {
-    expect(found('米白壁磚', '型號 E10')).toEqual([])
+    expect(found('米白壁磚', '型號 E10', '白 mrq1e1x', 'HE0 把手', '編號 A1B')).toEqual([])
+  })
+
+  it('explains wall thickness and the units a quote is priced in', () => {
+    const line = { name: '新砌 1/2B 磚牆', brandModel: '', note: '含粉光', unit: '坪' }
+    expect(plainTerms(itemTexts(line)).map(({ term }) => term)).toEqual(['1/2B 磚牆', '粉光'])
+    expect(plainTerms(itemTexts({ ...line, name: '1B 磚牆', note: '' })).map(({ term }) => term)).toEqual(['1B 磚牆'])
+    expect(plainTerms(itemTexts({ ...line, name: '玻璃', note: '剛才量過', unit: '才' })).map(({ term }) => term)).toEqual(['才'])
+    expect(found('做到完工才能拆', '寬 60 尺寸另計', '編號 11B2')).toEqual([])
   })
 })

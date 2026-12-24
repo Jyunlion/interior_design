@@ -1,0 +1,80 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { photoUrl, thumbUrl } from '../../api/client.ts'
+import type { SiteLog } from '../../api/types.ts'
+import { screenUrl } from '../../lib/photoSizes.ts'
+import { formatDay } from '../../lib/schedule.ts'
+import { diaryText } from '../../lib/siteDiary.ts'
+import { siteLogAnchor } from '../../lib/siteLogs.ts'
+import { stopReasonLabel } from '../../lib/stopDays.ts'
+import type { KeptPhotos } from '../../lib/useKeptPhotos.ts'
+import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
+
+type Props = { log: SiteLog; crews: string[]; kept: KeptPhotos; seenByClient: string; onOpen: (photoId: number) => void }
+
+const shownAtFirst = 4
+
+function showSmaller(image: HTMLImageElement, small: string) {
+  if (!image.src.endsWith(small)) {
+    image.src = small
+  }
+}
+
+function DiaryPhotos({ log, kept, onOpen }: Pick<Props, 'log' | 'kept' | 'onOpen'>) {
+  const [whole, setWhole] = useState(false)
+  const count = log.photoIds.length
+  const shown = whole ? log.photoIds : log.photoIds.slice(0, shownAtFirst)
+  const hidden = count - shown.length
+  return (
+    <div className={`diary-photos diary-photos--${Math.min(shown.length, shownAtFirst + 1)}`}>
+      {shown.map((id, index) => {
+        const caption = log.captions?.[id]
+        const url = photoUrl(id)
+        return (
+          <span key={id} className="keep-photo-spot">
+            <button type="button" className="diary-photos__open" onClick={() => onOpen(id)}>
+              <img src={index === 0 || count === 2 ? screenUrl(url) : thumbUrl(url)} alt={`${log.logDate} 施工照片`} loading="lazy" onError={(event) => showSmaller(event.currentTarget, thumbUrl(url))} />
+              {caption && <span className="diary-photos__caption">{caption}</span>}
+            </button>
+            {hidden === 0 || index < shown.length - 1 ? (
+              <KeepPhoto kept={kept} photoId={id} label={`${log.logDate} 照片 ${index + 1}`} />
+            ) : (
+              <button type="button" className="diary-photos__more" aria-label={`＋${hidden}，看 ${log.logDate} 全部 ${count} 張`} onClick={() => setWhole(true)}>
+                ＋{hidden}
+              </button>
+            )}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+function DiaryDay({ log, crews, kept, seenByClient, onOpen }: Props) {
+  const text = diaryText(log)
+  return (
+    <li id={siteLogAnchor(log.id)} className={`diary-day${log.concealedWork ? ' diary-day--concealed' : ''}`}>
+      <div className="diary-day__head">
+        <strong>{formatDay(log.logDate)}</strong>
+        {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+        {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}
+        <Link className="button button--quiet button--small" to={`/cases/${log.caseId}/site-logs/${log.id}/edit`} aria-label={`編輯 ${log.logDate} 日誌`}>
+          編輯
+        </Link>
+      </div>
+      {log.photoIds.length > 0 && <DiaryPhotos log={log} kept={kept} onOpen={onOpen} />}
+      <div className="diary-day__words">
+        <KeepPhotoNotice kept={kept} photoIds={log.photoIds} />
+        {text && <p className="pre-wrap">{text}</p>}
+        {(crews.length > 0 || seenByClient) && (
+          <p className="diary-day__foot">
+            {crews.length > 0 && <span>在場：{crews.join('、')}</span>}
+            {seenByClient && <span>{seenByClient}</span>}
+          </p>
+        )}
+      </div>
+    </li>
+  )
+}
+
+export default DiaryDay

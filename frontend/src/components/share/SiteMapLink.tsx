@@ -1,3 +1,5 @@
+import { mapHref } from '../../lib/contactLinks.ts'
+
 type Props = { address: string; tone?: 'main' | 'large' | 'small' }
 
 const toneClasses = { main: 'button--primary button--large', large: 'button--secondary button--large', small: 'button--secondary' }
@@ -9,7 +11,7 @@ function SiteMapLink({ address, tone = 'large' }: Props) {
   return (
     <a
       className={`button button--block ${toneClasses[tone]} no-print`}
-      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+      href={mapHref(address)}
       target="_blank"
       rel="noreferrer"
     >

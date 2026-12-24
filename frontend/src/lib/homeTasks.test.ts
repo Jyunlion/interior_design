@@ -7,7 +7,7 @@ const today = '2026-12-22'
 
 const quiet: CaseSummary = {
   confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false, paidTotal: 0,
-  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null, changeWaitingDays: null,
+  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
 }
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary> = {}, extra: Partial<Case> = {}): Case {
@@ -60,6 +60,7 @@ const oneCase: Expected[] = [
   ['punch', 'other', '驗收缺失 3 項', lin({ openPunchItems: 3 })],
   ['warrantyCheckin', 'other', '保固 10 天後到期：林宅', lin({ warrantyCheckinDue: 1 }, { warranty: { startsOn: '2026-01-01', endsOn: '2027-01-01', daysLeft: 10, status: 'expiring' } })],
   ['crewInsurance', 'other', '師傅意外險快到期 1 位', lin({ crewInsuranceDue: 1 })],
+  ['weeklyReport', 'send', '本週進度還沒傳 1 案', lin({ weeklyReport: { due: true } })],
   ['feedback', 'other', '驗收滿 7 天還沒留回饋 1 案', lin({ feedbackDue: 1 })],
   ['invoiceReady', 'other', '可以開發票了：1 筆收款已有業主發票資訊', lin({ invoiceReady: 1 })],
   ['permit', 'other', '尚未取得裝修許可', lin({ confirmedQuoteTotal: 500000 }, { needsPermit: true })],
@@ -109,7 +110,7 @@ describe('every kind of reminder has a place on home', () => {
   })
 
   it('shows nothing for a case where nothing has to be done', () => {
-    expect(homeTasks({ cases: [lin({ clientTodos: 2, pendingSelections: 2, quoteWaitingDays: 1, quoteOpened: true }, { needsPermit: true, permitStage: 'reviewing' })] }, today)).toEqual([])
+    expect(homeTasks({ cases: [lin({ clientTodos: 2, pendingSelections: 2, quoteWaitingDays: 1 }, { needsPermit: true, permitStage: 'reviewing' })] }, today)).toEqual([])
     expect(homeTasks({ cases: [lin({}, { finishOn: '2026-12-13', acceptedAt: '2026-12-14T00:00:00Z' })] }, today)).toEqual([])
   })
 })
@@ -210,5 +211,16 @@ describe('keepItems', () => {
     expect(row(kept, 'designSteps')).toMatchObject({ place: 'send', task: { label: '設計步驟到期：施工圖' }, items: [{ caseId: 2 }] })
     expect(row(kept, 'payables')?.task.label).toContain('阿德')
     expect(keepItems(all, () => false, sources, today)).toEqual([])
+  })
+
+  it('puts who waited longest first within the same urgency, whatever kind of answer is missing', () => {
+    const cases = [
+      makeCase(1, '張宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-20' } }),
+      makeCase(2, '王宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-05' } }),
+      makeCase(3, '陳宅', { openCrewIssues: 1, waitingSince: { crewIssues: '2026-12-14' } }),
+    ]
+    const now = homeTasks({ cases }, today)
+    expect(now.map(({ group }) => group)).toEqual(['clientReplies', 'crewIssues'])
+    expect(now[0].items.map(({ caseId, waitingDays }) => [caseId, waitingDays])).toEqual([[2, 17], [1, 2]])
   })
 })

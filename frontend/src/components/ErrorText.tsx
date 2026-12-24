@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { needsNetworkMessage } from '../lib/network.ts'
 import { revealMessage } from '../lib/reveal.ts'
 
 type Props = {
@@ -20,7 +21,7 @@ function ErrorText({ message, id, reveal = false }: Props) {
     return null
   }
   return (
-    <p ref={element} id={id} className="error-text" role="alert">
+    <p ref={element} id={id} className={message === needsNetworkMessage ? 'muted' : 'error-text'} role="alert">
       {message}
     </p>
   )

@@ -20,24 +20,39 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	now := s.Now()
 	stamp := formatTime(now)
 	var opened int
+	var shownBefore string
 	var kind ShareKind
-	var caseID int64
+	var targetID, caseID int64
 	err := s.db.QueryRowContext(ctx,
 		`WITH opened AS (UPDATE share_links SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ?, sent_at = COALESCE(sent_at, ?)
 		 WHERE token = ? AND revoked_at IS NULL
 		   AND (last_opened_at IS NULL OR last_opened_at <= ?
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM payment_milestones p WHERE p.id = share_links.target_id AND p.paid_recorded_at >= share_links.last_opened_at))
+		     OR (kind = ? AND EXISTS (SELECT 1 FROM weekly_reports w WHERE w.case_id = share_links.case_id AND w.sent_at IS NOT NULL AND w.opened_at IS NULL))
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND (a.dates_seen_at IS NULL OR `+crewContentNotShown+`))))
 		   RETURNING kind, target_id, case_id
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
+		 ), weekly_seen AS (
+		   UPDATE weekly_reports w SET opened_at = ? FROM opened WHERE opened.kind = ? AND w.case_id = opened.case_id AND w.sent_at IS NOT NULL AND w.opened_at IS NULL
+		 ), shown_before AS (
+		   SELECT v.shown FROM opened JOIN crew_content_views v ON v.crew_assignment_id = opened.target_id WHERE opened.kind = ? AND v.shown <> ''
 		 ), content_shown AS (`+recordCrewContentShown+`)
-		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(case_id), 0) FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened, &kind, &caseID)
+		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(target_id), 0), COALESCE(MAX(case_id), 0),
+		   CASE WHEN EXISTS (SELECT 1 FROM content_shown) THEN COALESCE((SELECT shown FROM shown_before), '') ELSE '' END FROM opened`,
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareProgress, ShareCrew, stamp, ShareCrew, stamp, ShareProgress, ShareCrew).Scan(&opened, &kind, &targetID, &caseID, &shownBefore)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}
+	if shownBefore != "" {
+		if err := s.noteCrewSawChanges(ctx, targetID, shownBefore, stamp); err != nil {
+			return true, err
+		}
+	}
 	if opened > 0 {
+		if err := recordEstimateGiven(ctx, s.db, kind, targetID, stamp); err != nil {
+			return true, err
+		}
 		return true, s.sendOpenedList(ctx, kind, caseID)
 	}
 	if recorded, err := s.recordCrewStatementOpen(ctx, token); recorded || err != nil {
@@ -52,7 +67,7 @@ func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, er
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT kind, target_id, MIN(first_opened_at), MAX(last_opened_at), SUM(open_count) FROM share_links
-		 WHERE case_id = ? AND first_opened_at IS NOT NULL GROUP BY kind, target_id ORDER BY kind, target_id`, caseID)
+		 WHERE case_id = ? AND first_opened_at IS NOT NULL AND revoked_at IS NULL GROUP BY kind, target_id ORDER BY kind, target_id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list link opens: %w", err)
 	}
@@ -74,7 +89,9 @@ func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, er
 	return opens, nil
 }
 
-func openedExpr(kind ShareKind, table, alias string) string {
-	return fmt.Sprintf(`EXISTS (SELECT 1 FROM share_links l JOIN %s %s ON l.target_id = %s.id WHERE l.kind = '%s' AND l.first_opened_at IS NOT NULL AND %s.case_id = cases.id AND %s.status = ?)`,
-		table, alias, alias, kind, alias, alias)
+func forgetOpens(ctx context.Context, tx *Tx, kind ShareKind, targetID int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE share_links SET first_opened_at = NULL, last_opened_at = NULL, open_count = 0 WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, kind, targetID); err != nil {
+		return fmt.Errorf("forget link opens: %w", err)
+	}
+	return nil
 }

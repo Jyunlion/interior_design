@@ -5,8 +5,10 @@ import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
-import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin } from '../lib/expenses.ts'
+import { monthDay } from '../lib/dateText.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
 
@@ -14,16 +16,6 @@ const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
 function monthTitle(month: string): string {
   return `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`
-}
-
-function shortDate(date: string): string {
-  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
-}
-
-const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
-
-function Amount({ value }: { value: number }) {
-  return <span className="money">{numberFormat.format(value)}</span>
 }
 
 function Summary({ report }: { report: MonthlyReport }) {
@@ -100,13 +92,14 @@ function ReportSection({ title, note, empty, children }: { title: string; note?:
   )
 }
 
-function MarginCell({ margin, cost, costLabel, danger }: { margin: Margin | null; cost: number; costLabel: string; danger?: boolean }) {
+function MarginCell({ margin, atMost = false, cost, costLabel, danger }: { margin: Margin | null; atMost?: boolean; cost: number; costLabel: string; danger?: boolean }) {
   return (
     <td className={`num${danger ? ' text-danger' : ''}`}>
-      {margin ? <Amount value={margin.amount} /> : <span className="muted">沒填成本</span>}
+      {atMost && '最多 '}
+      {margin ? <ReportAmount value={margin.amount} /> : <span className="muted">沒填成本</span>}
       {margin && margin.percent !== null && <span className="report-table__sub">{margin.percent}%</span>}
       <span className="report-table__sub">
-        {costLabel} <Amount value={cost} />
+        {costLabel} <ReportAmount value={cost} />
       </span>
     </td>
   )
@@ -115,7 +108,7 @@ function MarginCell({ margin, cost, costLabel, danger }: { margin: Margin | null
 function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: AcceptedCaseMargins; estimatedCost: number; expenseTotal: number }) {
   return (
     <>
-      <MarginCell margin={totals.estimate} cost={estimatedCost} costLabel="成本" />
+      <MarginCell margin={totals.estimate} atMost={totals.estimate?.atMost} cost={estimatedCost} costLabel="成本" />
       <MarginCell margin={totals.actual} cost={expenseTotal} costLabel="支出" danger={totals.overCost} />
     </>
   )
@@ -124,13 +117,13 @@ function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: Ac
 function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedCase[] }) {
   const totals = acceptedCaseTotals(cases)
   return (
-    <ReportSection title="本月驗收案件毛利" note="報價成本算的預估毛利，對照實際支出" empty={cases.length === 0 ? '本月沒有驗收的案件。' : undefined}>
+    <ReportSection title="本月驗收案件毛利" note="報價毛利照報價與變更單填的成本算，對照實際支出" empty={cases.length === 0 ? '本月沒有驗收的案件。' : undefined}>
       <table className="report-table">
         <thead>
           <tr>
             <th>案件</th>
             <th className="num">合約</th>
-            <th className="num">預估毛利</th>
+            <th className="num">{quotedMarginName}</th>
             <th className="num">實際毛利</th>
           </tr>
         </thead>
@@ -139,11 +132,11 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
             <tr key={c.caseId}>
               <td>
                 {c.caseName}
-                <span className="report-table__sub">{shortDate(c.acceptedOn)} 驗收</span>
+                <span className="report-table__sub">{monthDay(c.acceptedOn)} 驗收</span>
                 {c.missingCostItems > 0 && c.estimatedCost > 0 && <span className="report-table__sub">{c.missingCostItems} 項沒填成本</span>}
               </td>
               <td className="num">
-                <Amount value={c.contractTotal} />
+                <ReportAmount value={c.contractTotal} />
               </td>
               <AcceptedCaseCells totals={acceptedCaseMargins(c)} estimatedCost={c.estimatedCost} expenseTotal={c.expenseTotal} />
             </tr>
@@ -153,13 +146,13 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
           <tr>
             <th>合計</th>
             <td className="num">
-              <Amount value={totals.contractTotal} />
+              <ReportAmount value={totals.contractTotal} />
             </td>
             <AcceptedCaseCells totals={totals} estimatedCost={totals.estimatedCost} expenseTotal={totals.expenseTotal} />
           </tr>
         </tfoot>
       </table>
-      {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，預估毛利不列合計。</p>}
+      {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，報價毛利不列合計。</p>}
       <a className="button button--secondary button--small no-print" href={acceptedMarginsExportUrl(month)} download>
         下載驗收案件毛利 CSV
       </a>
@@ -194,13 +187,13 @@ function ReportBody({ report }: { report: MonthlyReport }) {
               <tr key={c.caseId}>
                 <td>{c.caseName}</td>
                 <td className="num">
-                  <Amount value={c.received} />
+                  <ReportAmount value={c.received} />
                 </td>
                 <td className="num">
-                  <Amount value={c.spent} />
+                  <ReportAmount value={c.spent} />
                 </td>
                 <td className={`num${c.net < 0 ? ' text-danger' : ''}`}>
-                  <Amount value={c.net} />
+                  <ReportAmount value={c.net} />
                 </td>
               </tr>
             ))}
@@ -209,13 +202,13 @@ function ReportBody({ report }: { report: MonthlyReport }) {
             <tr>
               <th>合計</th>
               <td className="num">
-                <Amount value={report.received} />
+                <ReportAmount value={report.received} />
               </td>
               <td className="num">
-                <Amount value={report.spent} />
+                <ReportAmount value={report.spent} />
               </td>
               <td className="num">
-                <Amount value={report.net} />
+                <ReportAmount value={report.net} />
               </td>
             </tr>
           </tfoot>
@@ -237,7 +230,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           <tbody>
             {report.collections.map((c) => (
               <tr key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
-                <td className="date">{shortDate(c.paidOn)}</td>
+                <td className="date">{monthDay(c.paidOn)}</td>
                 <td>
                   {c.caseName}・{c.name}
                   {c.advance && <span className="report-table__sub">代墊款收回</span>}
@@ -249,7 +242,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
                 </td>
                 <td className="num">
-                  <Amount value={c.paidAmount} />
+                  <ReportAmount value={c.paidAmount} />
                 </td>
               </tr>
             ))}
@@ -273,7 +266,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   <td>{paymentMethodLabel(total.method)}</td>
                   <td className="num">{total.count}</td>
                   <td className="num">
-                    <Amount value={total.amount} />
+                    <ReportAmount value={total.amount} />
                   </td>
                 </tr>
               ))}
@@ -283,7 +276,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <th>合計</th>
                 <td className="num">{report.collections.length}</td>
                 <td className="num">
-                  <Amount value={report.received} />
+                  <ReportAmount value={report.received} />
                 </td>
               </tr>
             </tfoot>
@@ -298,7 +291,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           empty={(report.uninvoicedCount ?? 0) === 0 ? '本月收款都開好發票了。' : undefined}
         >
           <p>
-            {report.uninvoicedCount} 筆，共 <Amount value={report.uninvoicedTotal ?? 0} /> 元
+            {report.uninvoicedCount} 筆，共 <ReportAmount value={report.uninvoicedTotal ?? 0} /> 元
           </p>
         </ReportSection>
       )}
@@ -320,7 +313,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td>{p.trade}</td>
                 <td className="num">{p.count}</td>
                 <td className="num">
-                  <Amount value={p.amount} />
+                  <ReportAmount value={p.amount} />
                 </td>
               </tr>
             ))}
@@ -340,14 +333,14 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           <tbody>
             {report.expenses.map((e) => (
               <tr key={e.expenseId}>
-                <td className="date">{shortDate(e.paidOn)}</td>
+                <td className="date">{monthDay(e.paidOn)}</td>
                 <td>
                   {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
                   {e.advance && <span className="report-table__sub">代墊（向業主請款）</span>}
-                  {e.spentOn !== e.paidOn && <span className="report-table__sub">支出日 {shortDate(e.spentOn)}</span>}
+                  {e.spentOn !== e.paidOn && <span className="report-table__sub">支出日 {monthDay(e.spentOn)}</span>}
                 </td>
                 <td className="num">
-                  <Amount value={e.amount} />
+                  <ReportAmount value={e.amount} />
                 </td>
               </tr>
             ))}
@@ -368,13 +361,13 @@ function ReportBody({ report }: { report: MonthlyReport }) {
             <tbody>
               {(report.depositMoves ?? []).map((m) => (
                 <tr key={`${m.depositId}-${m.refund ? 'refund' : 'paid'}`}>
-                  <td className="date">{shortDate(m.on)}</td>
+                  <td className="date">{monthDay(m.on)}</td>
                   <td>
                     {m.caseName}・{m.payee}
                     <span className="report-table__sub">{m.refund ? (m.withheld > 0 ? `退回押金，被扣 ${formatMoney(m.withheld)}` : '退回押金') : '付出押金'}</span>
                   </td>
                   <td className="num">
-                    <Amount value={m.refund ? m.amount : -m.amount} />
+                    <ReportAmount value={m.refund ? m.amount : -m.amount} />
                   </td>
                 </tr>
               ))}
@@ -383,7 +376,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
         </ReportSection>
       )}
 
-      <ReportSection title="本月發生未付" note={`依支出日，計至 ${shortDate(report.asOf)} 未付`} empty={report.unpaidExpenses.length === 0 ? '本月發生的支出都付清了。' : undefined}>
+      <ReportSection title="本月發生未付" note={`依支出日，計至 ${monthDay(report.asOf)} 未付`} empty={report.unpaidExpenses.length === 0 ? '本月發生的支出都付清了。' : undefined}>
         <table className="report-table">
           <thead>
             <tr>
@@ -395,13 +388,13 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           <tbody>
             {report.unpaidExpenses.map((e) => (
               <tr key={e.expenseId}>
-                <td className="date">{shortDate(e.spentOn)}</td>
+                <td className="date">{monthDay(e.spentOn)}</td>
                 <td>
                   {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
-                  {e.paidOn ? <span className="report-table__sub">之後於 {shortDate(e.paidOn)} 付清</span> : <span className="report-table__sub text-danger">未付</span>}
+                  {e.paidOn ? <span className="report-table__sub">之後於 {monthDay(e.paidOn)} 付清</span> : <span className="report-table__sub text-danger">未付</span>}
                 </td>
                 <td className="num">
-                  <Amount value={e.amount} />
+                  <ReportAmount value={e.amount} />
                 </td>
               </tr>
             ))}
@@ -431,7 +424,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   </span>
                 </td>
                 <td className="num">
-                  <Amount value={r.amount} />
+                  <ReportAmount value={r.amount} />
                 </td>
               </tr>
             ))}
@@ -457,7 +450,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                     {r.caseName}・{r.name}
                   </td>
                   <td className="num">
-                    <Amount value={r.amount} />
+                    <ReportAmount value={r.amount} />
                   </td>
                 </tr>
               ))}

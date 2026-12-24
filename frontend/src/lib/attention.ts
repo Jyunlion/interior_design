@@ -1,5 +1,5 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
-import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
+import type { CaseTabTarget, LandingTab } from './caseTabs.ts'
 import { formatDay } from './schedule.ts'
 
 export const followUpDays = 3
@@ -22,7 +22,7 @@ export function expiryLabel(document: string, daysLeft: number): string {
 
 export const waitingClientAnchor = 'waiting-client'
 
-type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | 'top'
+type CardDestination = CaseTabTarget | 'top'
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues || s.crewChangeDrafts?.length || s.crewResultsToTell?.length) },
@@ -39,11 +39,12 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'selections', when: (s) => Boolean(s.clientItemsDue || s.selectionsToRedo || s.selectionsToPrice) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },
   { tab: 'top', when: (s) => Boolean(s.pendingCrewClaims) },
-  { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
+  { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions || s.openContractQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
   { tab: 'quotes', when: (s) => Boolean(s.crewPricesBack) },
   { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length) },
-  { tab: 'proposals', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
+  { tab: 'proposals', when: (s) => Boolean(s.proposalsAsked?.length) },
+  { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
   { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
@@ -56,9 +57,13 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'design-steps', when: (s) => Boolean(s.designStepsDue?.length) },
 ]
 
+export type CaseView = { whole: 'head' | 'alerts' }
+
+export const wholeCase: CaseView = { whole: 'head' }
+
 export function caseCardPath(c: Case): string {
   const destination = cardDestinations.find((d) => d.when(c.summary))
-  return destination && destination.tab !== 'top' ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
+  return `/cases/${c.id}?tab=${destination && destination.tab !== 'top' ? destination.tab : landingTab(c)}`
 }
 
 export function matchesQuery(c: Case, query: string): boolean {
@@ -69,16 +74,25 @@ export function matchesQuery(c: Case, query: string): boolean {
   return [c.name, c.clientName, c.address, c.clientPhone].some((field) => field.toLowerCase().includes(needle))
 }
 
-export type CaseStage = 'quoting' | 'building' | 'done'
+export type CaseStage = 'designing' | 'quoting' | 'building' | 'done'
 
 export const caseStages: { key: CaseStage | 'all'; label: string }[] = [
   { key: 'all', label: '全部' },
+  { key: 'designing', label: '設計中' },
   { key: 'quoting', label: '報價中' },
-  { key: 'building', label: '施工中' },
+  { key: 'building', label: '施工' },
   { key: 'done', label: '已完工' },
 ]
 
-export function caseStageLabel(stage: CaseStage): string {
+function waitsForCrews({ stage, crewCame, constructionFinishedAt }: Case): boolean {
+  return stage ? stage.phase === 'not_started' : !crewCame && !constructionFinishedAt
+}
+
+export function caseStageText(c: Case): string {
+  const stage = caseStage(c)
+  if (stage === 'building') {
+    return waitsForCrews(c) ? '待開工' : '施工中'
+  }
   return caseStages.find((option) => option.key === stage)?.label ?? ''
 }
 
@@ -86,5 +100,16 @@ export function caseStage(c: Case): CaseStage {
   if (c.acceptedAt) {
     return 'done'
   }
-  return c.summary.confirmedQuoteTotal > 0 ? 'building' : 'quoting'
+  if (c.summary.confirmedQuoteTotal > 0) {
+    return 'building'
+  }
+  return c.summary.stillDesigning ? 'designing' : 'quoting'
+}
+
+export function beforeSigning(c: Case): boolean {
+  return !c.acceptedAt && c.summary.confirmedQuoteTotal <= 0
+}
+
+export function landingTab(c: Case): LandingTab {
+  return beforeSigning(c) ? 'design' : 'quotes'
 }

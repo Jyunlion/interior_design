@@ -52,3 +52,26 @@
 .home-fold__body {
   padding: 4px 12px 12px;
 }
+
+.home-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-entry:active {
+  background: var(--paper);
+}
+
+.home-entry__title {
+  font-weight: 700;
+}
+
+.home-entry__yours {
+  color: var(--ink);
+}

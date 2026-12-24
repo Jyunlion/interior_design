@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const budgetsKB = { js: 250, css: 20 }
+const budgetsKB = { js: 103, css: 20 }
+const firstLoadBudgetsKB = { home: 207, case: 225 }
 const distDir = process.argv[2] ?? 'dist'
 
 function entryAssets(html) {
@@ -24,6 +25,31 @@ for (const kind of Object.keys(budgetsKB)) {
   const over = totals[kind] > budgetsKB[kind]
   failed ||= over
   const line = `${kind}: ${totals[kind].toFixed(2)} kB gzip (budget ${budgetsKB[kind]} kB)${over ? ' OVER BUDGET' : ''}`
+  if (over) console.error(line)
+  else console.log(line)
+}
+
+const manifest = JSON.parse(readFileSync(join(distDir, '.vite/manifest.json'), 'utf8'))
+
+function firstLoadFiles(chunkName) {
+  const start = Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === chunkName)
+  if (!start) return null
+  const keys = new Set(['index.html', start])
+  for (const key of keys) for (const imported of manifest[key].imports ?? []) keys.add(imported)
+  return [...keys].map((key) => manifest[key].file)
+}
+
+for (const [chunkName, budget] of Object.entries(firstLoadBudgetsKB)) {
+  const files = firstLoadFiles(chunkName)
+  if (!files) {
+    failed = true
+    console.error(`no chunk named ${chunkName} in the manifest`)
+    continue
+  }
+  const total = files.reduce((sum, file) => sum + gzipKB(file), 0)
+  const over = total > budget
+  failed ||= over
+  const line = `first load of ${chunkName}, js: ${total.toFixed(2)} kB gzip (budget ${budget} kB)${over ? ' OVER BUDGET' : ''}`
   if (over) console.error(line)
   else console.log(line)
 }

@@ -1,4 +1,4 @@
-import { sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import { shareSignatureUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -6,6 +6,7 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import DefectPhotos from './DefectPhotos.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -53,15 +54,7 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
               </span>
             </div>
             <p className="pre-wrap punch-item__text">{item.description}</p>
-            {item.photoIds.length > 0 && (
-              <div className="photo-grid">
-                {item.photoIds.map((id) => (
-                  <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                    <img src={thumbUrl(sharePhotoUrl(token, id))} alt="缺失照片" loading="lazy" />
-                  </a>
-                ))}
-              </div>
-            )}
+            <DefectPhotos token={token} item={item} />
           </li>
         ))}
       </ul>

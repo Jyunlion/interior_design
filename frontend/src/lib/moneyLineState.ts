@@ -1,16 +1,7 @@
 import type { InstallmentReconciliation, ShareInstallments, ShareMoney, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText, transferReportedLabel } from './payments.ts'
-
-export function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
-
-export function fullDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return `${year}/${month}/${day}`
-}
 
 function monthPart(day: number): string {
   if (day <= 10) {
@@ -26,7 +17,7 @@ export function roughTime(isoDate: string, today: string): string {
   return `大約${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}`.replaceAll(' ', '\u00a0')
 }
 
-function billedAfter({ after, trade = '' }: ShareMoneyExpected): string {
+export function billedAfter({ after, trade = '' }: ShareMoneyExpected): string {
   switch (after) {
     case 'trade_start':
       return `${trade}進場後請款`
@@ -155,6 +146,10 @@ function baseLineState(line: ShareMoneyLine, today: string): LineState {
     default:
       return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line, today) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) || '待設計師請款' }
   }
+}
+
+export function periodLabel(name: string, index: number): string {
+  return /^第\s*\d+\s*期/.test(name) ? '' : `第 ${index + 1} 期`
 }
 
 export type AgreedLine = { amount: number; changes: number[] }

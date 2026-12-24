@@ -119,10 +119,11 @@ func TestCrewClaimsFromLinkToExpense(t *testing.T) {
 	crew.do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
 	statuses := []store.CrewClaimStatus{view.Crew.Claims[0].Status, view.Crew.Claims[1].Status, view.Crew.Claims[2].Status}
 	if fmt.Sprint(statuses) != fmt.Sprint([]store.CrewClaimStatus{store.CrewClaimReturned, store.CrewClaimRecorded, store.CrewClaimPaid}) ||
-		view.Crew.Claims[0].ReturnReason != "材料已含在第一期" || view.Crew.Claims[2].Amount != 36000 {
+		view.Crew.Claims[0].ReturnReason != "材料已含在第一期" || view.Crew.Claims[1].RecordedAmount != nil ||
+		view.Crew.Claims[2].Amount != 36000 || view.Crew.Claims[2].RecordedAmount == nil || *view.Crew.Claims[2].RecordedAmount != 35000 {
 		t.Fatalf("crew claim statuses: %+v", view.Crew.Claims)
 	}
-	for _, secret := range []string{"35000", "明哥水電行", "插座 3 組", "expenseId", "expensePaid"} {
+	for _, secret := range []string{"明哥水電行", "插座 3 組", "expenseId", "expensePaid"} {
 		if strings.Contains(string(body), secret) {
 			t.Fatalf("crew link leaks %q: %s", secret, body)
 		}

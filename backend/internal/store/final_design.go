@@ -3,6 +3,7 @@ package store
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ const (
 	FinalQuote        FinalKind = "quote"
 	FinalChangeOrders FinalKind = "change_orders"
 	FinalNeeds        FinalKind = "needs"
+	FinalProposal     FinalKind = "proposal"
 	FinalDrawings     FinalKind = "drawings"
 	FinalSelections   FinalKind = "selections"
 	FinalOutlets      FinalKind = "outlets"
@@ -24,7 +26,7 @@ const (
 	FinalSizes        FinalKind = "sizes"
 )
 
-var finalKinds = []FinalKind{FinalQuote, FinalChangeOrders, FinalNeeds, FinalDrawings, FinalSelections, FinalOutlets, FinalCabinets, FinalSizes}
+var finalKinds = []FinalKind{FinalQuote, FinalChangeOrders, FinalNeeds, FinalProposal, FinalDrawings, FinalSelections, FinalOutlets, FinalCabinets, FinalSizes}
 
 type FinalCrew struct {
 	AssignmentID int64  `json:"assignmentId"`
@@ -44,6 +46,8 @@ type FinalRecord struct {
 	Version int64      `json:"version,omitempty"`
 	At      *time.Time `json:"at"`
 	By      string     `json:"by"`
+
+	InPerson bool `json:"inPerson,omitempty"`
 }
 
 type FinalGroup struct {
@@ -76,6 +80,8 @@ type finalSources struct {
 	selections  []Selection
 	documents   []CaseDocument
 	items       []ClientItem
+
+	unsentProposals []ProposalBrief
 }
 
 type openThing struct {
@@ -132,9 +138,16 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 		func(ctx context.Context) error { return s.readFinalCrews(ctx, caseID, &found.crews) },
 		func(ctx context.Context) error { return s.readOpenOrderTrades(ctx, caseID, found.orderTrades) },
 		func(ctx context.Context) error {
-			return s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM client_needs WHERE case_id = c.id AND needs_review),
-				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review)
-				FROM cases c WHERE c.id = ?`, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets)
+			var unsent string
+			err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM client_needs WHERE case_id = c.id AND needs_review),
+				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review),
+				(SELECT COALESCE(json_agg(json_build_object('id', p.id, 'title', p.title, 'version', p.version) ORDER BY p.id), '[]') FROM design_proposals p
+					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?)
+				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &unsent)
+			if err != nil {
+				return fmt.Errorf("read what the designer has not handled: %w", err)
+			}
+			return json.Unmarshal([]byte(unsent), &found.unsentProposals)
 		})
 	return found, s.Together(WithLoadedCase(ctx, c), append(reads, extra...)...)
 }
@@ -217,7 +230,7 @@ func (item OpenFinalItem) joins(other OpenFinalItem) bool {
 }
 
 func (found finalSources) openThings() []openThing {
-	return slices.Concat(found.openQuote(), found.openOrders(), found.openLists(), found.openDrawings(), found.openSelections(), found.openSizes())
+	return slices.Concat(found.openQuote(), found.openOrders(), found.openLists(), found.openProposals(), found.openDrawings(), found.openSelections(), found.openSizes())
 }
 
 func (found finalSources) openQuote() []openThing {
@@ -271,6 +284,39 @@ func (found finalSources) openLists() []openThing {
 		}
 	}
 	return open
+}
+
+func (p ProposalBrief) namedTitle() string {
+	if strings.Contains(p.Title, "提案") {
+		return p.Title
+	}
+	return "設計提案 " + p.Title
+}
+
+func (found finalSources) openProposals() []openThing {
+	open := []openThing{}
+	add := func(proposal ProposalBrief, id int64, sent, asked bool) {
+		open = append(open, openThing{FinalProposal, ReadinessGap{Kind: GapProposal, ID: id, Names: []string{versionedTitle(proposal.namedTitle(), int64(proposal.Version))}, Sent: sent, Asked: asked}, anyTrade})
+	}
+	for _, proposal := range found.unsentProposals {
+		add(proposal, proposal.ID, false, false)
+	}
+	for _, proposal := range found.Proposals {
+		if proposal.AwaitsClient() || proposal.Status == ProposalAsked {
+			add(proposal, proposal.LatestID, true, proposal.Status == ProposalAsked)
+		}
+	}
+	return open
+}
+
+func (found finalSources) openProposalOf(groupID int64) *ProposalBrief {
+	i := slices.IndexFunc(found.Proposals, func(proposal ProposalBrief) bool {
+		return proposal.GroupID == groupID && proposal.Status != ProposalConfirmed
+	})
+	if i < 0 {
+		return nil
+	}
+	return &found.Proposals[i]
 }
 
 func (found finalSources) openDrawings() []openThing {
@@ -376,6 +422,14 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 			settled[kind] = []FinalRecord{{Version: int64(share.ConfirmedVersion), At: share.ConfirmedAt, By: share.ConfirmedBy}}
 		}
 	}
+	for _, proposal := range found.Proposals {
+		if proposal.Status == ProposalConfirmed && found.openProposalOf(proposal.GroupID) == nil {
+			settled[FinalProposal] = append(settled[FinalProposal], FinalRecord{ID: proposal.ID, Title: proposal.namedTitle(), Detail: proposal.Option, Version: int64(proposal.Version), At: proposal.ConfirmedAt, By: proposal.ConfirmedBy})
+		}
+		if proposal.DecidedInPerson() {
+			settled[FinalProposal] = append(settled[FinalProposal], FinalRecord{ID: proposal.ID, Title: proposal.namedTitle(), Detail: proposal.InPersonOption, Version: int64(proposal.Version), At: proposal.InPersonAt, InPerson: true})
+		}
+	}
 	for _, document := range found.documents {
 		if document.Latest && document.Approval != nil && document.Approval.ConfirmedAt != nil {
 			settled[FinalDrawings] = append(settled[FinalDrawings], FinalRecord{ID: document.ID, Title: document.Title, Version: document.Version, At: document.Approval.ConfirmedAt, By: document.Approval.ConfirmedBy})
@@ -383,7 +437,7 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 	}
 	for _, selection := range agreedSelections(found.selections) {
 		if !selection.progress.undecided() && !selection.priceUnsigned() {
-			settled[FinalSelections] = append(settled[FinalSelections], FinalRecord{ID: selection.ID, Title: selection.placeName(), Detail: selection.Spec, At: selection.ConfirmedAt, By: selection.ConfirmedBy})
+			settled[FinalSelections] = append(settled[FinalSelections], FinalRecord{ID: selection.ID, Title: selection.placeName(), Detail: selection.Spec, At: selection.ConfirmedAt, By: selection.ConfirmedBy, InPerson: selection.InPersonAt != nil})
 		}
 	}
 	for _, item := range found.items {

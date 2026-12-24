@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
 import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
-import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
+import type { CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 import { completeStudio } from '../test/studio.ts'
 import { heldServer } from '../test/heldServer.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
@@ -19,14 +20,23 @@ const overview: ReceivablesOverview = {
   unbilled: 350000,
   spentThisMonth: 129000,
   spentLastMonth: 80000,
+  months: [
+    { month: '2026-07', received: 0, spent: 0 },
+    { month: '2026-08', received: 120000, spent: 60000 },
+    { month: '2026-09', received: 0, spent: 45000 },
+    { month: '2026-10', received: 240000, spent: 90000 },
+    { month: '2026-11', received: 300000, spent: 80000 },
+    { month: '2026-12', received: 150000, spent: 129000 },
+  ],
   payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '', note: '' }],
   margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: false }],
   receivables: [
-    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
+    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue', dueOn: '2026-12-08', daysOverdue: 12 },
   ],
   retentionDue: [],
   collections: [],
   recentlyPaid: [],
+  unbilledCases: [{ caseId: 1, caseName: '王宅', amount: 350000 }],
 }
 
 function respond(body: unknown) {
@@ -44,24 +54,23 @@ describe('ReceivablesPage', () => {
   })
 
   it('holds the overdue reminder until the bank account it quotes is loaded', async () => {
-    const late = { ...overview, receivables: [{ ...overview.receivables[0], dueOn: '2026-12-08', daysOverdue: 12 }] }
-    const server = heldServer({ 'GET /receivables': { body: late }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    const server = heldServer({ 'GET /receivables': { body: overview }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
     const release = server.hold('GET /studio')
     render(
       <MemoryRouter>
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '逾期未付' })
+    const section = await screen.findByRole('region', { name: '該收的錢' })
     expect(within(section).getByRole('button', { name: '處理中…' })).toBeDisabled()
-    expect(within(section).queryByRole('link', { name: '傳催款訊息' })).toBeNull()
+    expect(within(section).queryByRole('link', { name: '傳催款訊息：王宅 第 2 期' })).toBeNull()
     release()
-    const nudge = await within(section).findByRole('link', { name: '傳催款訊息' })
+    const nudge = await within(section).findByRole('link', { name: '傳催款訊息：王宅 第 2 期' })
     expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain(completeStudio.bankAccount)
   })
 
   it('shows no elapsed days for a request dated in the future', async () => {
-    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const }] }
+    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const, daysOverdue: 0, dueAgreed: false }] }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : future)),
@@ -72,7 +81,7 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('2027/2/4 請款')).toBeInTheDocument()
+    expect(await screen.findByText(/^(2027\/)?2\/4 請款，沒寫期限/)).toBeInTheDocument()
     expect(screen.queryByText(/-47/)).toBeNull()
   })
 
@@ -87,27 +96,59 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
-    expect(screen.getByText('逾期未付')).toBeInTheDocument()
-    expect(screen.getByText('2026/12/1 請款，已 19 天')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /王宅・第 2 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    const collect = await screen.findByRole('region', { name: '該收的錢' })
+    expect(within(collect).getByRole('link', { name: /王宅.*第 2 期.*NT\$ 400,000.*逾期 12 天/ })).toHaveAttribute('href', '/cases/1?tab=payments#payment-2')
     expect(screen.getByText('這個月還沒有記錄收款。')).toBeInTheDocument()
-    expect(screen.getAllByText('12 月已收')).toHaveLength(2)
-    expect(screen.getByText('12 月收到減付出')).toBeInTheDocument()
-    expect(screen.getByText('不是賺的錢，毛利看下面')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /王宅・水電.*2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+    expect(screen.getByRole('region', { name: '合約還沒請款' })).toHaveTextContent('1 案・NT$ 350,000')
+    expect(within(screen.getByRole('region', { name: '合約還沒請款' })).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    const margin = within(screen.getByRole('region', { name: '各案毛利' })).getByRole('link', { name: /王宅.*預估毛利.*25%/ })
+    expect(margin).toHaveAttribute('href', '/cases/1?tab=expenses#profit')
+    const inOrder = ['該收的錢', '合約還沒請款', '本月已收', '每月收支', '各案毛利', '帳務工具'].map((name) => screen.getByRole('region', { name }))
+    for (const [index, region] of inOrder.slice(1).entries()) {
+      expect(inOrder[index].compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+      fireEvent.click(screen.getByRole('link', { name: /還沒付師傅/ }))
+    expect(screen.getByRole('link', { name: /王宅・水電.*12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
     expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明師傅您好，目前還沒付給您的款項')
-    expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
-    const margin = screen.getByRole('link', { name: /王宅.*預估毛利（25%）/ })
-    expect(margin).toHaveAttribute('href', '/cases/1?tab=expenses#profit')
+    localStorage.clear()
+  })
+
+  it('shows this month first and any of the last six months on tap', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond(overview)))
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const result = await screen.findByRole('region', { name: '每月收支' })
+    expect(within(result).getByText('12 月已收').parentElement).toHaveTextContent('NT$ 150,000')
+    expect(within(result).getByText(/收到減付出/)).toHaveTextContent('12 月收到減付出 NT$ 21,000')
+    expect(within(result).getAllByRole('button')).toHaveLength(6)
+    fireEvent.click(within(result).getByRole('button', { name: '9 月：已收 NT$ 0，支出 NT$ 45,000' }))
+    expect(within(result).getByText('9 月支出').parentElement).toHaveTextContent('NT$ 45,000')
+    expect(within(result).getByText(/收到減付出/)).toHaveTextContent('9 月收到減付出 -NT$ 45,000')
+    expect(within(result).getByRole('link', { name: '9 月月報' })).toHaveAttribute('href', '/money/report?month=2026-09')
+  })
+
+  it('says so when there is nothing to collect or pay today', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond({ ...overview, receivables: [], payables: [] })))
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('沒有請了款還沒收到的錢。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /還沒付師傅/ }))
+    expect(await screen.findByText('沒有還沒付師傅的錢。')).toBeVisible()
+    localStorage.clear()
   })
 
   it('shows the actual margin after acceptance and says what the expected margin still misses', async () => {
     const margins: ReceivablesOverview = {
       ...overview,
       margins: [
-        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true },
+        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true, missingCostItems: 2 },
         { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 0, estimatedCost: 0, expectedCost: 0, unknownTrades: 2, atMost: true, completed: false },
         { caseId: 3, caseName: '張宅', contractTotal: 315000, contractTax: 15000, expenseTotal: 60000, estimatedCost: 90000, expectedCost: 120000, unknownTrades: 1, atMost: true, materialTrades: ['水電'], completed: false },
       ],
@@ -122,16 +163,12 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
 
-    const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利（25%）/ })
+    const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利・報價最多 30%.*25%/ })
     expect(accepted).toHaveAttribute('href', '/cases/1?tab=expenses#cost-variance')
-    expect(within(accepted).getByText('看各工種預估成本對照')).toBeInTheDocument()
-    expect(within(accepted).getByText(/預估毛利（30%）/)).toBeInTheDocument()
     const uncosted = screen.getByRole('link', { name: /林宅/ })
     expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
-    expect(within(uncosted).queryByText('看各工種預估成本對照')).toBeNull()
-    expect(within(uncosted).getByText('預估毛利：還算不出來')).toBeInTheDocument()
-    const partly = screen.getByRole('link', { name: /張宅.*預估毛利最多（60%）/ })
-    expect(partly).toHaveTextContent('少算 1 個工種，水電材料費還沒記齊，已記支出 NT$ 60,000')
+    expect(within(uncosted).getByText('還算不出來')).toBeInTheDocument()
+    const partly = screen.getByRole('link', { name: /張宅.*預估毛利・少算 1 個工種.*最多 60%/ })
     expect(partly).toHaveTextContent('NT$ 180,000')
   })
 
@@ -149,12 +186,11 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '保留款可以請款了' })
-    expect(section).toHaveTextContent('驗收後 12 個月，2027/12/1 起可請款')
-    expect(screen.getByRole('link', { name: /林宅・保固金/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    const section = await screen.findByRole('region', { name: '該收的錢' })
+    expect(within(section).getByRole('link', { name: /林宅.*可以請款・保固金.*NT\$ 50,000/ })).toHaveAttribute('href', '/cases/3?tab=payments#billing-due')
   })
 
-  it('lists milestones whose billing condition is met with their total', async () => {
+  it('lists milestones whose billing condition is met, each going to what is due in its case', async () => {
     const withReady: ReceivablesOverview = {
       ...overview,
       billingReady: [
@@ -172,11 +208,10 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '可以請款' })
-    expect(section).toHaveTextContent('請款條件已達成，共 NT$ 500,000')
-    expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments#billing-due')
-    expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments#billing-due')
-    expect(within(section).getByRole('link', { name: /王宅・木作進場.*「木作」已進場/ })).toHaveAttribute('href', '/cases/5?tab=payments#billing-due')
+    const section = await screen.findByRole('region', { name: '該收的錢' })
+    expect(within(section).getByRole('link', { name: /林宅.*可以請款・第 2 期.*NT\$ 300,000/ })).toHaveAttribute('href', '/cases/3?tab=payments#billing-due')
+    expect(within(section).getByRole('link', { name: /陳宅.*可以請款・尾款/ })).toHaveAttribute('href', '/cases/4?tab=payments#billing-due')
+    expect(within(section).getByRole('link', { name: /王宅.*可以請款・木作進場/ })).toHaveAttribute('href', '/cases/5?tab=payments#billing-due')
   })
 
   it('requests two ready installments of one case together and sends one LINE message', async () => {
@@ -210,13 +245,13 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '可以請款' })
+    const section = await screen.findByRole('region', { name: '該收的錢' })
     expect(within(section).queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
     fireEvent.click(within(section).getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(await within(section).findByRole('button', { name: '確定請款 2 期' }))
     expect(await within(section).findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
     expect(requests).toEqual(['/api/payments/11/request', '/api/payments/13/request'])
-    expect(within(section).getAllByText('已請款')).toHaveLength(2)
+    expect(within(section).getByText('已請款')).toBeInTheDocument()
     const text = new URL(within(section).getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
   })
@@ -252,34 +287,20 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const cards = await screen.findAllByRole('region', { name: '停工前可以請的款' })
-    expect(cards).toHaveLength(1)
-    expect(cards[0]).toHaveTextContent('春節停工公告')
-    expect(cards[0]).toHaveTextContent('20 天後開始')
-    expect(cards[0]).toHaveTextContent('林宅・第 1 期 開工款')
-    expect(within(cards[0]).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
-    expect(cards[0]).toHaveTextContent('其中現在就可以請 NT$ 300,000')
-    expect(within(cards[0]).getByRole('link', { name: '到停工公告請款與通知' })).toHaveAttribute('href', '/studio/stop-notices')
+    const section = await screen.findByRole('region', { name: '該收的錢' })
+    const rows = await within(section).findAllByRole('link', { name: /停工前可以請的款/ })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('春節停工公告')
+    expect(rows[0]).toHaveTextContent('20 天後開始')
+    expect(rows[0]).toHaveTextContent('現在就可以請 NT$ 300,000')
+    expect(rows[0]).toHaveTextContent('NT$ 550,000')
+    expect(rows[0]).toHaveAttribute('href', '/studio/stop-notices')
   })
 
-  it('hides the billing-ready section when nothing is ready', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, billingReady: [] })),
-    )
-    render(
-      <MemoryRouter>
-        <ReceivablesPage />
-      </MemoryRouter>,
-    )
-    await screen.findByRole('region', { name: '待收款' })
-    expect(screen.queryByRole('region', { name: '可以請款' })).not.toBeInTheDocument()
-  })
-
-  it('reminds about advances not yet billed and tags advance receivables', async () => {
+  it('reminds about advances not yet billed and lists billed ones with what is waiting', async () => {
     const withAdvances: ReceivablesOverview = {
       ...overview,
-      receivables: [{ ...overview.receivables[0], milestoneId: 8, name: '代墊款（冰箱）', amount: 32000, kind: 'advance' }],
+      receivables: [{ ...overview.receivables[0], milestoneId: 8, name: '代墊款（冰箱）', amount: 32000, kind: 'advance', status: 'requested', daysOverdue: 0 }],
       unbilledAdvances: [{ caseId: 3, caseName: '林宅', count: 2, amount: 38000 }],
     }
     vi.stubGlobal(
@@ -291,9 +312,9 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '代墊款還沒請' })
-    expect(within(section).getByRole('link', { name: /林宅.*2 筆代墊未請款/ })).toHaveAttribute('href', '/cases/3?tab=payments')
-    expect(within(screen.getByRole('region', { name: '待收款' })).getByText('代墊')).toBeInTheDocument()
+    const section = await screen.findByRole('region', { name: '該收的錢' })
+    expect(within(section).getByRole('link', { name: /林宅.*代墊款還沒請・2 筆/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    expect(within(section).getByRole('link', { name: /^王宅代墊款（冰箱）/ })).toBeInTheDocument()
   })
 
   it('lists deposits waiting to be refunded with their total', async () => {
@@ -347,7 +368,7 @@ describe('ReceivablesPage', () => {
   it('shows the shortfall of a part-paid milestone', async () => {
     const withPartial: ReceivablesOverview = {
       ...overview,
-      receivables: [{ ...overview.receivables[0], amount: 4920, paidAmount: 30000, status: 'partial' }],
+      receivables: [{ ...overview.receivables[0], amount: 4920, paidAmount: 30000, status: 'partial', daysOverdue: 0 }],
     }
     vi.stubGlobal(
       'fetch',
@@ -358,9 +379,9 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '待收款' })
-    expect(within(section).getByText('部分收款')).toBeInTheDocument()
-    expect(within(section).getByText('已收 NT$ 30,000，尚差 NT$ 4,920')).toBeInTheDocument()
+    const section = await screen.findByRole('region', { name: '該收的錢' })
+    expect(within(section).getByRole('link', { name: /王宅.*NT\$ 4,920/ })).toBeInTheDocument()
+    expect(within(section).getByText(/^已收 NT\$ 30,000/)).toBeInTheDocument()
   })
 
   it('splits this month collections by payment method', async () => {
@@ -406,22 +427,7 @@ describe('ReceivablesPage', () => {
     const link = await screen.findByRole('link', { name: /王宅・退還溢收/ })
     expect(link).toHaveAttribute('href', '/cases/1/settlement')
     expect(link).toHaveTextContent('退給業主')
-    expect(screen.getByText('已扣退給業主的款項')).toBeInTheDocument()
-  })
-
-  it('hides the retention section when nothing is due', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
-    )
-    render(
-      <MemoryRouter>
-        <ReceivablesPage />
-      </MemoryRouter>,
-    )
-    await screen.findByText('王宅・第 2 期')
-    expect(screen.queryByRole('region', { name: '保留款可以請款了' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '代墊款還沒請' })).not.toBeInTheDocument()
+    expect(screen.getByText(/已扣退給業主的款項/)).toBeInTheDocument()
   })
 
   it('downloads the ledger of the picked month', async () => {
@@ -439,8 +445,8 @@ describe('ReceivablesPage', () => {
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
     expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
-    expect(screen.getByRole('link', { name: /未來 60 天現金流/ })).toHaveAttribute('href', '/money/cash-flow')
-    expect(screen.getByRole('link', { name: /對帳.*貼上網銀/ })).toHaveAttribute('href', '/money/reconcile')
+    expect(screen.getByRole('link', { name: '現金流' })).toHaveAttribute('href', '/money/cash-flow')
+    expect(screen.getByRole('link', { name: '對帳' })).toHaveAttribute('href', '/money/reconcile')
   })
 
   it('marks everything owed to one payee as paid after confirming', async () => {
@@ -460,7 +466,7 @@ describe('ReceivablesPage', () => {
       }),
     )
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/money#pay']}>
         <ReceivablesPage />
       </MemoryRouter>,
     )
@@ -472,7 +478,7 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('button', { name: '確定已付' })).toBeDisabled()
     fireEvent.change(paidOn, { target: { value: '2026-12-10' } })
     fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
-    await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: '該付的錢' })).toBeNull())
     expect(paidIds).toEqual([9])
     expect(paidBody).toEqual({ ids: [9], paidOn: '2026-12-10' })
     const notice = screen.getByRole('region', { name: '付款通知' })
@@ -502,7 +508,7 @@ describe('ReceivablesPage', () => {
           <ReceivablesPage />
         </MemoryRouter>,
       )
-      await screen.findByRole('region', { name: '應付款' })
+      await screen.findByRole('region', { name: '該收的錢' })
       await settleEffects()
       expect(scrolled).not.toHaveBeenCalled()
     } finally {
@@ -542,7 +548,7 @@ describe('ReceivablesPage', () => {
           <ReceivablesPage />
         </MemoryRouter>,
       )
-      const payables = await screen.findByRole('region', { name: '應付款' })
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
       await waitFor(() => expect(scrolled).toHaveBeenCalled())
       expect(within(payables).getByText('3 筆到付款日了，共 NT$ 13,600')).toBeInTheDocument()
       const folds = () => within(payables).getAllByRole('group')
@@ -560,6 +566,31 @@ describe('ReceivablesPage', () => {
     } finally {
       vi.useRealTimers()
       Element.prototype.scrollIntoView = originalScroll
+    }
+  })
+
+  it('lists every payee past the pay date open on a laptop, with one green LINE button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    stubScreenWidth(1280)
+    const payable = { ...overview.payables[0], expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }
+    const later = { ...payable, expenseId: 12, payee: '老李', expectedPayOn: '2026-12-30', dueOn: '2026-12-30' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, payables: [payable, { ...payable, expenseId: 11, payee: '阿華' }, later] })),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/money#pay']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
+      const folds = within(payables).getAllByRole('group')
+      expect(folds.map((fold) => [fold.querySelector('strong')?.textContent, fold.hasAttribute('open')])).toEqual([['阿明', true], ['阿華', true]])
+      expect(within(payables).queryByRole('link', { name: /傳對帳明細給老李/ })).toBeNull()
+      expect(payables.querySelectorAll('.button--line')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
     }
   })
 
@@ -587,11 +618,11 @@ describe('ReceivablesPage', () => {
     )
     try {
       render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={['/money#pay']}>
           <ReceivablesPage />
         </MemoryRouter>,
       )
-      const payables = await screen.findByRole('region', { name: '應付款' })
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
       expect(within(payables).getByRole('group')).not.toHaveAttribute('open')
       fireEvent.click(within(payables).getByRole('button', { name: '只標這筆已付：林宅 NT$ 8,000' }))
       expect(within(payables).getByText(/確定已付給阿明/)).toBeInTheDocument()
@@ -609,28 +640,6 @@ describe('ReceivablesPage', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('opens the expense form of the picked case', async () => {
-    const cases = [
-      { id: 1, name: '王宅' },
-      { id: 7, name: '林辦公室' },
-    ] as Case[]
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? cases : overview)),
-    )
-    render(
-      <MemoryRouter initialEntries={['/money']}>
-        <Routes>
-          <Route path="/money" element={<ReceivablesPage />} />
-          <Route path="*" element={<CurrentLocation />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    fireEvent.change(await screen.findByLabelText('案件'), { target: { value: '7' } })
-    fireEvent.click(screen.getByRole('button', { name: '＋ 記支出' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/cases/7?tab=expenses&add=expense')
   })
 
   it('links payees to the crew directory, by name or alias, and offers to add the others', async () => {
@@ -658,7 +667,7 @@ describe('ReceivablesPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/money']}>
+      <MemoryRouter initialEntries={['/money#pay']}>
         <Routes>
           <Route path="/money" element={<ReceivablesPage />} />
           <Route path="/crews/:crewId" element={<CurrentLocation />} />
@@ -666,7 +675,7 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole('link', { name: '水電阿明（阿明）：看通訊錄' })).toHaveAttribute('href', '/crews/7')
-    expect(screen.getByRole('link', { name: /師傅通訊錄/ })).toHaveAttribute('href', '/crews')
+    expect(screen.getByRole('link', { name: '師傅通訊錄' })).toHaveAttribute('href', '/crews')
     fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
     expect(await screen.findByTestId('location')).toHaveTextContent('/crews/8')
     expect(posted).toEqual([{ name: '小林', trades: ['木作'], phone: '', lineId: '', note: '', aliases: [] }])
@@ -705,6 +714,7 @@ describe('ReceivablesPage', () => {
           dueOn: '2026-12-09',
           daysOverdue: 11,
           transferReported: true,
+          reportedAmount: 30000,
           shareToken: 'pay5',
         },
         { milestoneId: 6, caseId: 4, caseName: '陳宅', name: '第 1 期', amount: 80000, requestedAt: '2026-12-12T02:00:00Z', daysOutstanding: 1, status: 'requested', dueOn: '2026-12-19', daysOverdue: 0 },
@@ -730,15 +740,18 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    const section = await screen.findByRole('region', { name: '逾期未付' })
+    const section = await screen.findByRole('region', { name: '該收的錢' })
     const rows = within(section).getAllByRole('listitem')
-    expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByText('原訂 12/8（二）付款，逾期 12 天')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('已收 NT$ 300,000，尚差 NT$ 100,000')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('上次提醒 12/10 09:05')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('業主已回報匯款，待確認')).toBeInTheDocument()
+    expect(rows).toHaveLength(3)
+    expect(within(rows[0]).getByRole('link', { name: /王宅.*工程款（第 2 期）.*NT\$ 100,000.*逾期 12 天/ })).toBeInTheDocument()
+    expect(within(rows[0]).getByText(/^已收 NT\$ 300,000・12\/8 到期・業主還沒打開連結・(2026\/)?12\/10 催過$/)).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('link', { name: '核對匯款：陳宅 設計費' })).toHaveAttribute('href', '/cases/4?tab=payments#payment-5')
+    expect(rows[1]).toHaveTextContent('NT$ 50,000逾期 11 天')
+    expect(rows[1]).toHaveTextContent('業主說已匯 NT$ 30,000')
     expect(within(rows[1]).queryByRole('link', { name: /催款/ })).toBeNull()
-    const nudge = await within(rows[0]).findByRole('link', { name: '再傳催款訊息' })
+    expect(within(rows[1]).queryByRole('button')).toBeNull()
+    expect(within(rows[2]).getByRole('link', { name: /^陳宅第 1 期/ })).toHaveAttribute('href', '/cases/4?tab=payments#payment-6')
+    const nudge = await within(rows[0]).findByRole('link', { name: '再傳催款訊息：王宅 工程款（第 2 期）' })
     await waitFor(() => expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain('匯款帳號：台灣銀行 123456789'))
     const text = new URL(nudge.getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('王太太您好，再跟您確認一下「王宅」工程款（第 2 期）（已收 NT$ 300,000）尚待付款 NT$ 100,000')
@@ -781,13 +794,13 @@ describe('ReceivablesPage uninvoiced payments', () => {
 
   it('links to the tax period report only when the studio issues invoices', async () => {
     stubMoney(true)
-    expect(await screen.findByRole('link', { name: '營業稅期別（報 401 參考）' })).toHaveAttribute('href', '/money/tax')
+    expect(await screen.findByRole('link', { name: '營業稅' })).toHaveAttribute('href', '/money/tax')
   })
 
   it('links to the annual summary', async () => {
     stubMoney(false)
-    expect(await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })).toHaveAttribute('href', '/money/year')
-    expect(screen.getByRole('link', { name: '付款對象年度彙總（扣繳憑單）' })).toHaveAttribute('href', '/money/payees')
+    expect(await screen.findByRole('link', { name: '年度總表' })).toHaveAttribute('href', '/money/year')
+    expect(screen.getByRole('link', { name: '付款對象' })).toHaveAttribute('href', '/money/payees')
   })
 
   it('offers the year-end close check from November to February', async () => {
@@ -806,7 +819,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     vi.setSystemTime(new Date('2026-06-10T04:00:00Z'))
     try {
       stubMoney(false)
-      await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })
+      await screen.findByRole('link', { name: '年度總表' })
       expect(screen.queryByRole('link', { name: /年底結帳檢查/ })).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
@@ -830,11 +843,10 @@ describe('ReceivablesPage uninvoiced payments', () => {
 
   it('shows nothing about invoices when the studio does not issue them', async () => {
     const fetchMock = stubMoney(false)
-    expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
+    await screen.findByRole('region', { name: '該收的錢' })
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/studio'))).toBe(true))
     expect(screen.queryByRole('region', { name: '還沒開發票' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/筆收款還沒開發票/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /營業稅期別/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '營業稅' })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/uninvoiced-payments'))).toBe(false)
   })
 
@@ -846,7 +858,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     const titles = within(section).getAllByText(/^(王|林)宅・/).map((node) => node.textContent)
     expect(titles).toEqual(['王宅・第 1 期', '林宅・設計費'])
     expect(within(section).getByText('2026/11/28 收款')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: /王宅・第 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    expect(within(section).getByRole('link', { name: /王宅・第 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments#payment-2')
 
     const field = within(section).getByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
     const save = within(section).getAllByRole('button', { name: '儲存' })[0]
@@ -876,7 +888,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: { buyerType: 'personal', buyerName: '王小明', taxId: '', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
     try {
       stubMoney(true, '/money#uninvoiced')
-      expect(await screen.findByText('2 筆收款還沒開發票，其中 1 筆已有業主發票資訊')).toBeInTheDocument()
+      expect(await screen.findByText('1 筆已有業主發票資訊')).toBeInTheDocument()
     } finally {
       uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: undefined } as (typeof uninvoiced)[0]
     }
@@ -917,24 +929,17 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(section.querySelector('details')).toHaveAttribute('open'))
   })
 
-  it('puts a jump to the uninvoiced list at the top that counts down as numbers are filled', async () => {
-    const scrolled: Element[] = []
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this)
-    }
-    stubMoney(true)
-    const jump = await screen.findByText('2 筆收款還沒開發票')
-    const figures = screen.getByRole('region', { name: '收款總覽' })
-    expect(jump.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '去填號碼' }))
-    const section = screen.getByRole('region', { name: '還沒開發票' })
-    expect(scrolled).toEqual([section])
-
-    fireEvent.click(within(section).getByRole('button', { name: '林宅・設計費 不用開發票' }))
-    expect(await screen.findByText('1 筆收款還沒開發票')).toBeInTheDocument()
-    fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
-    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
-    expect(screen.getByText('1 筆收款還沒開發票')).toBeInTheDocument()
+  it('counts the uninvoiced list down as numbers are filled and drops it when none is left', async () => {
+    stubMoney(true, '/money#uninvoiced')
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    const month = screen.getByRole('region', { name: '每月收支' })
+    expect(section.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(await within(section).findByRole('button', { name: '林宅・設計費 不用開發票' }))
+    await within(section).findByText(/^1 筆・/)
+    fireEvent.click(within(section).getByRole('button', { name: '王宅・第 1 期 不用開發票' }))
+    expect(await within(section).findByText('每筆收款都填好發票號碼了。')).toBeInTheDocument()
+    fireEvent.click(within(section).getByRole('heading', { name: '還沒開發票' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '還沒開發票' })).toBeNull())
   })
 
   it('normalizes a typed uniform invoice number and hints when the format is off', async () => {
@@ -955,5 +960,23 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ receiptNo: 'CD-87654321' })
+  })
+
+  it('goes from one invoice number to the next on a laptop, with Enter and with the arrows', async () => {
+    stubScreenWidth(1280)
+    const fetchMock = stubMoney(true, '/money#uninvoiced')
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    const first = await within(section).findByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
+    const second = within(section).getByRole('textbox', { name: '林宅・設計費 發票號碼' })
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(second).toHaveFocus()
+    fireEvent.keyDown(second, { key: 'ArrowUp' })
+    expect(first).toHaveFocus()
+    fireEvent.change(first, { target: { value: 'AB-12345678' } })
+    fireEvent.submit(first.closest('form') ?? first)
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    expect(second).toHaveFocus()
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
   })
 })

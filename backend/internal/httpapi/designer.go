@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -21,7 +20,8 @@ type quoteItemsRequest struct {
 	Discount *int64            `json:"discount"`
 	TaxRate  *int              `json:"taxRate"`
 
-	ApplyDesignCredit *bool `json:"applyDesignCredit"`
+	ApplyDesignCredit *bool    `json:"applyDesignCredit"`
+	Exclusions        []string `json:"exclusions"`
 }
 
 type paymentsRequest struct {
@@ -98,6 +98,13 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/photos.zip":                   a.exportCasePhotos,
 		"PUT /api/cases/{id}/construction-finished":        a.setConstructionFinished,
 		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
+		"PUT /api/cases/{id}/design-stage/skipped":         a.setDesignStageSkipped,
+		"GET /api/cases/{id}/design-overview":              listAction(a.store.CaseDesignOverview),
+		"GET /api/cases/{id}/cover":                        listAction(a.store.CaseCoverChoices),
+		"PUT /api/cases/{id}/cover":                        a.setCaseCover,
+		"GET /api/cases/{id}/client-photo":                 listAction(a.store.ClientPhotoChoices),
+		"PUT /api/cases/{id}/client-photo":                 listInput(a.store.SetClientPhoto),
+		"PUT /api/cases/{id}/client-cover":                 listInput(a.store.SetClientCover),
 		"POST /api/cases/{id}/archive":                     a.archiveCase,
 		"POST /api/cases/{id}/unarchive":                   a.unarchiveCase,
 		"GET /api/catalog":                                 a.listCatalog,
@@ -116,6 +123,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/quotes/{id}/send":                       a.sendQuote,
 		"GET /api/quotes/{id}/quote.xlsx":                  a.exportQuoteXLSX,
 		"POST /api/quotes/{id}/withdraw":                   a.withdrawQuote,
+		"POST /api/quotes/{id}/next-version":               a.reviseQuote,
+		"DELETE /api/quotes/{id}":                          a.dropQuoteRevision,
 		"PUT /api/quotes/{id}/valid-until":                 a.setQuoteValidUntil,
 		"POST /api/quotes/{id}/reminded":                   a.recordQuoteReminder,
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
@@ -183,14 +192,17 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewStatementShare(mux)
 	a.registerCrewScheduleShare(mux)
 	a.registerDocuments(mux)
+	a.registerPlanPins(mux)
 	a.registerDrawingReviews(mux)
 	a.registerMeetings(mux)
 	a.registerProposals(mux)
 	a.registerDesignAgreements(mux)
+	a.registerConstructionContracts(mux)
 	a.registerEstimates(mux)
 	a.registerNeeds(mux)
 	a.registerOutlets(mux)
 	a.registerCabinets(mux)
+	mux.HandleFunc("GET /api/cases/{id}/spaces", a.requireDesigner(listAction(a.store.CaseSpaces)))
 	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))
 	mux.HandleFunc("PUT /api/cases/{id}/surfaces", a.requireDesigner(listInput(a.store.SaveSurfaces)))
 	a.registerTodos(mux)
@@ -198,12 +210,17 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerClientItems(mux)
 	a.registerMaterialOrders(mux)
 	a.registerMaterials(mux)
+	a.registerInspirations(mux)
+	a.registerPortfolio(mux)
 	a.registerClientFeedback(mux)
 	a.registerHandover(mux)
 	a.registerInvoiceInfo(mux)
 	a.registerBeforeAfter(mux)
+	a.registerPhotoSpots(mux)
+	a.registerWeeklyReports(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)
+	a.registerQuickRecords(mux)
 	a.registerDeposits(mux)
 	a.registerSchedule(mux)
 	a.registerSiteLogPhrases(mux)
@@ -315,6 +332,11 @@ func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) listCatalog(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("all") == "true" {
+		items, err := a.store.WholeCatalog(r.Context())
+		respond(w, http.StatusOK, items, err)
+		return
+	}
 	items, err := a.store.ListCatalog(r.Context(), r.URL.Query().Get("q"))
 	respond(w, http.StatusOK, items, err)
 }
@@ -440,7 +462,7 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{
-		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit,
+		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit, Exclusions: request.Exclusions,
 	})
 	respond(w, http.StatusOK, quote, err)
 }
@@ -473,6 +495,24 @@ func (a *api) setQuoteValidUntil(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.SetQuoteValidUntil(r.Context(), id, input)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) reviseQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.ReviseQuote(r.Context(), id)
+	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) dropQuoteRevision(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.DropQuoteRevision(r.Context(), id)
 	respond(w, http.StatusOK, quote, err)
 }
 
@@ -955,11 +995,13 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 	a.servePhoto(w, r, photo)
 }
 
+var photoSizes = map[string]store.PhotoSize{"thumb": store.ThumbSize, "screen": store.ScreenSize}
+
 func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
-	if r.URL.Query().Get("size") == "thumb" {
-		reader, size, err := a.store.OpenPhotoThumb(r.Context(), photo)
+	if photoSize, ok := photoSizes[r.URL.Query().Get("size")]; ok {
+		reader, size, err := a.store.OpenPhotoSized(r.Context(), photo, photoSize)
 		if err == nil {
-			writePhoto(w, reader, size, store.ThumbContentType, photoFileName(photo.ID, store.ThumbContentType))
+			writePhoto(w, r, reader, size, store.ThumbContentType, photoFileName(photo.ID, store.ThumbContentType))
 			return
 		}
 		if !errors.Is(err, store.ErrNoThumbnail) {
@@ -972,23 +1014,11 @@ func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Pho
 		writeStoreError(w, err)
 		return
 	}
-	writePhoto(w, reader, size, photo.ContentType, photoFileName(photo.ID, photo.ContentType))
+	writePhoto(w, r, reader, size, photo.ContentType, photoFileName(photo.ID, photo.ContentType))
 }
 
 func photoFileName(id int64, contentType string) string {
 	return fmt.Sprintf("photo-%d%s", id, store.PhotoExtension(contentType))
-}
-
-func writePhoto(w http.ResponseWriter, reader io.ReadCloser, size int64, contentType, fileName string) {
-	defer func() { _ = reader.Close() }()
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", inlineDisposition(fileName))
-	w.Header().Set("Cache-Control", "private, max-age=86400")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if size > 0 {
-		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-	}
-	_, _ = io.Copy(w, reader)
 }
 
 func (a *api) progressLink(w http.ResponseWriter, r *http.Request) {

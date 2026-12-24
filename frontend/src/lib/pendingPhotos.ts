@@ -2,7 +2,7 @@ export type PendingPhoto = { id: number; name: string; file: File }
 
 type PhotoMeta = { id: number; scope: string; name: string; type: string; size: number; savedAt: number }
 
-export const pendingPhotoLimits = { count: 30, bytes: 60 * 1024 * 1024, maxAgeMs: 7 * 24 * 60 * 60 * 1000 }
+export const pendingPhotoLimits = { count: 120, bytes: 120 * 1024 * 1024, maxAgeMs: 7 * 24 * 60 * 60 * 1000 }
 
 const dbName = 'pendingPhotos'
 const metaStore = 'meta'
@@ -107,6 +107,14 @@ export async function loadPendingPhotos(scope: string, now = Date.now()): Promis
 export async function deletePendingPhoto(id: number): Promise<void> {
   await withStores('readwrite', undefined, async (meta, data) => {
     await Promise.all([request(meta.delete(id)), request(data.delete(id))])
+  })
+}
+
+export async function movePendingPhotos(from: string, to: string): Promise<number> {
+  return withStores('readwrite', 0, async (meta) => {
+    const mine = ((await request(meta.getAll())) as PhotoMeta[]).filter(({ scope }) => scope === from)
+    await Promise.all(mine.map((photo) => request(meta.put({ ...photo, scope: to }))))
+    return mine.length
   })
 }
 

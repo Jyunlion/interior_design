@@ -170,3 +170,27 @@ export async function expectLinkText(link: Locator, text: string) {
 export async function expectNoSidewaysScroll(page: Page, about?: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), about).toBeLessThanOrEqual(0)
 }
+
+export async function chooseMore(page: Page, sheet: string, action: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: `更多：${sheet}` }).click()
+  await page.getByRole('menuitem', { name: action }).click()
+}
+
+export async function drawnPhotos(page: Page, count: number) {
+  const drawn = await page.evaluate((amount) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 48
+    const pen = canvas.getContext('2d') as CanvasRenderingContext2D
+    return Array.from({ length: amount }, () => {
+      for (let x = 0; x < 8; x++) {
+        for (let y = 0; y < 6; y++) {
+          pen.fillStyle = `hsl(${Math.random() * 360} 60% 60%)`
+          pen.fillRect(x * 8, y * 8, 8, 8)
+        }
+      }
+      return canvas.toDataURL('image/png').split(',')[1]
+    })
+  }, count)
+  return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
+}

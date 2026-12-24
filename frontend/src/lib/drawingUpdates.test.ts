@@ -19,7 +19,7 @@ function unseen(fields: Partial<UnseenDrawing> = {}): UnseenDrawing {
 }
 
 function caseWith(id: number, name: string, summary: Partial<CaseSummary>): Case {
-  return { id, name, summary: { pendingChangeTotal: 0, quoteWaitingDays: null, changeWaitingDays: null, confirmedQuoteTotal: 1, openPunchItems: 0, pendingSelections: 0, overduePaymentsCount: 0, ...summary } } as Case
+  return { id, name, summary: { pendingChangeTotal: 0, quoteWaitingDays: null, confirmedQuoteTotal: 1, openPunchItems: 0, pendingSelections: 0, overduePaymentsCount: 0, ...summary } } as Case
 }
 
 describe('revisionNote', () => {
@@ -67,7 +67,7 @@ describe('reminders', () => {
     const lin = caseWith(7, '林宅', { unseenDrawings: [unseen(), unseen({ groupId: 11, title: '弱電圖' })] })
     const [task, ...others] = todayTasks([lin], [], '2026-12-22')
     expect(others).toEqual([])
-    expect(task).toMatchObject({ key: 'drawingUpdates', label: '圖面更新，師傅還沒看過 1 組', detail: '林宅・水電 阿明：配電圖 第 3 版，另有 1 筆', to: '/cases/7?tab=documents#document-10' })
+    expect(task).toMatchObject({ key: 'drawingUpdates', label: '圖面更新，師傅還沒看過 1 組', detail: '林宅・水電 阿明：配電圖 第 3 版，另有 1 筆', to: '/cases/7/drawings/10' })
     expect(snoozeOptions(task, '2026-12-22').map((option) => option.label)).toEqual(['明天'])
     const both = todayTasks([lin, caseWith(8, '陳宅', { unseenDrawings: [unseen()] })], [], '2026-12-22')
     expect(both[0]).toMatchObject({ label: '圖面更新，師傅還沒看過 2 組', detail: '林宅、陳宅' })
@@ -82,7 +82,7 @@ describe('reminders', () => {
     const lin = caseWith(7, '林宅', { unseenDrawings: [unseen({ startsOn: '2026-01-05' })] })
     const alerts = caseSummaryAlerts(lin)
     expect(alerts).toHaveLength(1)
-    expect(alerts[0]).toMatchObject({ key: 'drawingUpdates', timing: '施工中', opens: { to: '/cases/7?tab=documents#document-10' } })
+    expect(alerts[0]).toMatchObject({ key: 'drawingUpdates', timing: '施工中', opens: { to: '/cases/7/drawings/10' } })
     expect(todayTasks([lin], []).map(({ label }) => label)).toEqual(['圖面更新，師傅還沒看過 1 組'])
     expect(caseCardPath(lin)).toBe('/cases/7?tab=documents')
   })

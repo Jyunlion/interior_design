@@ -20,8 +20,9 @@ const (
 )
 
 type QuotedCase struct {
-	QuoteID   int64
-	HouseType string
+	QuoteID    int64
+	HouseType  string
+	Exclusions []string
 }
 
 type UsualItem struct {

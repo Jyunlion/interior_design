@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,17 +14,25 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const shareFixtureIndex = `<!doctype html><html><head><script type="module" crossorigin src="/assets/index-a1.js"></script></head><body></body></html>`
+const shareFixtureIndex = `<!doctype html><html><head><script type="module" crossorigin src="/assets/index-a1.js"></script><link rel="modulepreload" crossorigin href="/assets/core-k0.js"><link rel="stylesheet" crossorigin href="/assets/core-k0.css"></head><body></body></html>`
 
 const shareFixtureManifest = `{
-  "index.html": {"file": "assets/index-a1.js", "isEntry": true, "css": ["assets/index-c1.css"]},
-  "src/pages/SharePage.tsx": {"file": "assets/SharePage-b2.js", "isDynamicEntry": true, "imports": ["index.html", "_ItemsTable-d3.js", "_peer-e4.js"], "css": ["assets/SharePage-f5.css"],
+  "index.html": {"file": "assets/index-a1.js", "isEntry": true, "imports": ["_core-k0.js"]},
+  "_core-k0.js": {"file": "assets/core-k0.js", "name": "core", "css": ["assets/core-k0.css"]},
+  "_shared-s1.js": {"file": "assets/shared-s1.js", "name": "shared", "imports": ["_core-k0.js"]},
+  "_designer-n1.js": {"file": "assets/designer-n1.js", "name": "designer", "imports": ["_core-k0.js", "_shared-s1.js"]},
+  "_home-h1.js": {"file": "assets/home-h1.js", "name": "home", "imports": ["_core-k0.js", "_designer-n1.js", "_shared-s1.js"], "css": ["assets/home-h1.css"]},
+  "_case-e1.js": {"file": "assets/case-e1.js", "name": "case", "imports": ["_designer-n1.js"]},
+  "src/pages/other/case.tsx": {"file": "assets/case-trap.js", "name": "case", "isDynamicEntry": true},
+  "src/pages/SharePage.tsx": {"file": "assets/SharePage-b2.js", "isDynamicEntry": true, "imports": ["_core-k0.js", "_ItemsTable-d3.js", "_peer-e4.js"], "css": ["assets/SharePage-f5.css"],
     "dynamicImports": ["_QuoteView-q7.js", "src/components/share/CrewView.tsx"]},
   "_QuoteView-q7.js": {"file": "assets/QuoteView-q7.js", "name": "QuoteView", "imports": ["index.html", "_ItemsTable-d3.js", "_SignaturePad-s8.js"]},
   "_SignaturePad-s8.js": {"file": "assets/SignaturePad-s8.js"},
   "src/components/share/CrewView.tsx": {"file": "assets/CrewView-w9.js", "name": "CrewView", "isDynamicEntry": true, "css": ["assets/CrewView-w9.css"]},
   "_ItemsTable-d3.js": {"file": "assets/ItemsTable-d3.js", "imports": ["index.html", "_peer-e4.js"]},
   "_peer-e4.js": {"file": "assets/peer-e4.js"},
+  "src/components/case/PaymentsTab.tsx": {"file": "assets/PaymentsTab-p5.js", "isDynamicEntry": true, "imports": ["index.html", "_peer-e4.js"]},
+  "src/pages/LoginPage.tsx": {"file": "assets/LoginPage-l9.js", "isDynamicEntry": true, "imports": ["index.html"]},
   "src/pages/CatalogPage.tsx": {"file": "assets/CatalogPage-g6.js", "isDynamicEntry": true}
 }`
 
@@ -68,9 +78,28 @@ func TestSPAHandlerPreloadsSharePageChunksOnShareLinks(t *testing.T) {
 		t.Fatalf("headers %v", gzipped.Header())
 	}
 
-	for _, path := range []string{"/", "/cases/1", "/s", "/share/x"} {
-		if got := fetchStatic(t, handler, path, "").Body.String(); got != shareFixtureIndex {
-			t.Fatalf("%s: designer index changed: %s", path, got)
+}
+
+func TestDesignerPagesPreloadOnlyTheirFirstChunks(t *testing.T) {
+	t.Parallel()
+	handler := NewRouter(Config{StaticDir: writeStaticFixture(t, map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": shareFixtureManifest})})
+	const designer = `<link rel="modulepreload" crossorigin href="/assets/designer-n1.js">
+<link rel="modulepreload" crossorigin href="/assets/shared-s1.js">
+`
+	home := `<link rel="modulepreload" crossorigin href="/assets/home-h1.js">
+<link rel="stylesheet" crossorigin href="/assets/home-h1.css">
+` + designer
+	caseDetail := `<link rel="modulepreload" crossorigin href="/assets/case-e1.js">
+` + designer
+	for path, links := range map[string]string{
+		"/": home, "/?archived=true": home,
+		"/login":   strings.Replace(home, designer, designer+"<link rel=\"modulepreload\" crossorigin href=\"/assets/LoginPage-l9.js\">\n", 1),
+		"/cases/1": caseDetail, "/cases/1/": caseDetail, "/cases/1?tab=quotes": caseDetail,
+		"/cases/new": designer, "/cases/1/edit": designer, "/money?tab=payments": designer, "/quotes/3": designer, "/s": designer, "/share/x": designer,
+	} {
+		want := strings.Replace(shareFixtureIndex, "</head>", links+homeScreenLinks+"</head>", 1)
+		if got := fetchStatic(t, handler, path, "").Body.String(); got != want {
+			t.Errorf("%s:\ngot  %s\nwant %s", path, got, want)
 		}
 	}
 }
@@ -128,10 +157,47 @@ func gunzipOrPlain(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	return recorder.Body.String()
 }
 
-func TestSharePageSourceExistsInFrontend(t *testing.T) {
+func TestPreloadedSourcesExistInFrontend(t *testing.T) {
 	t.Parallel()
-	if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(sharePageSource))); err != nil {
-		t.Fatalf("share page source moved, update sharePageSource: %v", err)
+	for _, source := range append(slices.Collect(maps.Values(caseTabSources)), sharePageSource) {
+		if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(source))); err != nil {
+			t.Errorf("preloaded source moved, update its path: %v", err)
+		}
+	}
+}
+
+func TestDesignerChunkNamesMatchTheBuild(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "codeSplitting.ts"))
+	if err != nil {
+		t.Fatalf("chunk names moved, update homeChunk, caseChunk and designerChunk: %v", err)
+	}
+	if want := "const chunkNames = ['core', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "']"; !strings.Contains(string(source), want) {
+		t.Errorf("codeSplitting.ts has no %q", want)
+	}
+}
+
+func TestCaseLinksToTheBillingTabPreloadItsChunk(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": shareFixtureManifest}
+	page := fetchStatic(t, NewRouter(Config{StaticDir: writeStaticFixture(t, files)}), "/cases/7?tab=payments", "gzip")
+	want := strings.Replace(shareFixtureIndex, "</head>", `<link rel="modulepreload" crossorigin href="/assets/case-e1.js">
+<link rel="modulepreload" crossorigin href="/assets/designer-n1.js">
+<link rel="modulepreload" crossorigin href="/assets/shared-s1.js">
+<link rel="modulepreload" crossorigin href="/assets/PaymentsTab-p5.js">
+<link rel="modulepreload" crossorigin href="/assets/peer-e4.js">
+`+homeScreenLinks+`</head>`, 1)
+	if page.Code != http.StatusOK || gunzipOrPlain(t, page) != want {
+		t.Fatalf("status %d body %s", page.Code, gunzipOrPlain(t, page))
+	}
+	if page.Header().Get("X-Robots-Tag") != "" || page.Header().Get("Cache-Control") != "no-cache" || page.Header().Get("ETag") == "" {
+		t.Fatalf("headers %v", page.Header())
+	}
+
+	delete(files, ".vite/manifest.json")
+	plain := fetchStatic(t, NewRouter(Config{StaticDir: writeStaticFixture(t, files)}), "/cases/7?tab=payments", "")
+	if plain.Code != http.StatusOK || plain.Body.String() != strings.Replace(shareFixtureIndex, "</head>", homeScreenLinks+"</head>", 1) {
+		t.Fatalf("without a manifest: status %d body %s", plain.Code, plain.Body.String())
 	}
 }
 

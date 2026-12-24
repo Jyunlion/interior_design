@@ -3,6 +3,11 @@ import { expect, type Locator, type Page } from '@playwright/test'
 export const designerPassword = 'e2e-designer-password'
 
 export async function logIn(page: Page) {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+}
+
+export async function logInOnScreen(page: Page) {
   await page.goto('/login')
   await page.getByLabel('密碼').fill(designerPassword)
   const loggedIn = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))
@@ -22,7 +27,7 @@ export async function openHome(page: Page): Promise<Locator> {
   return today
 }
 
-export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人' | '新客'): Promise<Locator> {
+export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人'): Promise<Locator> {
   await page.goto('/')
   const fold = page.getByRole('region', { name, exact: true })
   await fold.getByRole('heading').first().click()
@@ -74,5 +79,67 @@ export async function createIntakeLink(page: Page, label: string, note = ''): Pr
 }
 
 export function leadRow(page: Page, name: string): Locator {
-  return page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: name })
+  return page.locator('.prospect--designer, .prospect--client').filter({ hasText: name })
+}
+
+export async function openCrewForm(page: Page) {
+  await page.getByRole('button', { name: '排工班', exact: true }).click()
+  await expect(page.getByRole('group', { name: '排工班', exact: true })).toBeVisible()
+}
+
+export async function pickFromMore(area: Page | Locator, action: string, about = '') {
+  await area.getByRole('button', { name: new RegExp(`^更多：.*${about}`) }).click()
+  await area.getByRole('menuitem', { name: action }).click()
+}
+
+export async function openDrawing(page: Page, title: string) {
+  await page.getByRole('link', { name: new RegExp(`^${title} 第 \\d+ 版`) }).click()
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+}
+
+export async function openAddItems(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: '＋ 加項目' }).click()
+  const sheet = page.getByRole('dialog', { name: '加項目' })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
+
+export async function addBlankItem(page: Page) {
+  await (await openAddItems(page)).getByRole('button', { name: '空白項目' }).click()
+}
+
+export async function fillItemTrade(page: Page, trade: string) {
+  const other = page.getByRole('group', { name: '換工種' }).getByRole('button', { name: '其他' })
+  await expect(async () => {
+    if (await other.isVisible()) {
+      await other.click({ timeout: 1000 })
+    }
+    await page.getByRole('textbox', { name: '工種', exact: true }).fill(trade, { timeout: 1000 })
+  }).toPass()
+}
+
+export async function openInstallment(page: Page, name: string) {
+  await page.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
+}
+
+export async function openWholeCase(page: Page) {
+  await page.getByRole('button', { name: /打開案件概況$/ }).click()
+}
+
+export async function openSelection(page: Page, name: string): Promise<Locator> {
+  await page.locator('[data-tile]').filter({ hasText: name }).click()
+  const pane = page.getByRole('dialog', { name, exact: true })
+  await expect(pane).toBeVisible()
+  return pane
+}
+
+export async function backToSelections(page: Page) {
+  await page.getByRole('button', { name: /^全部選材/ }).click()
+  await expect(page.getByRole('button', { name: '新增選材' })).toBeVisible()
+}
+
+export async function openPendingSelections(page: Page): Promise<Locator> {
+  const pending = page.getByRole('region', { name: '要處理的選材' })
+  await pending.getByRole('button', { name: /共 \d+ 件/ }).click()
+  return pending
 }

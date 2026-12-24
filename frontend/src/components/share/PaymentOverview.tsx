@@ -1,6 +1,8 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
+import { fullDate } from '../../lib/dateText.ts'
 import { formatMoney, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { agreedBreakdowns, agreedLine, deadlineText, fullDate, estimateNote, fullyReported, hasEstimate, lineState, nextToBill, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
+import { dueNow, moneyCardId } from '../../lib/dueNow.ts'
+import { agreedBreakdowns, agreedLine, deadlineText, estimateNote, fullyReported, hasEstimate, lineState, nextToBill, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
@@ -93,8 +95,6 @@ function Totals({ section, totalLabel }: { section: ShareMoneySection; totalLabe
   )
 }
 
-const billedStatuses = new Set(['requested', 'partial', 'overdue'])
-
 function dueLineDetail(line: ShareMoneyLine): string {
   if (fullyReported(line)) {
     return wholeAmounts(transferPendingText(line.reportedAmount || outstanding(line)))
@@ -134,12 +134,9 @@ function byDeadline(a: ShareMoneyLine, b: ShareMoneyLine): number {
 }
 
 function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: ReadonlySet<string> }) {
-  const billed = [...money.construction.lines, ...money.designFees.lines, ...money.advances.lines].filter((line) => billedStatuses.has(line.status))
-  const due = billed.filter((line) => stillDue(line) > 0)
+  const { billed, due, total, firstDue } = dueNow(money)
   const split = due.length > 1
   const listed = split ? [...billed].sort(byDeadline) : billed.filter((line) => !line.token || !listedTokens.has(line.token))
-  const total = due.reduce((sum, line) => sum + stillDue(line), 0)
-  const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
   const reported = reportedPending(billed)
   return (
     <section className="money-due stack" aria-labelledby="money-due-title">
@@ -246,7 +243,7 @@ function PaymentOverview({ money, today = todayInTaipei(), listedTokens = noToke
   }
   const next = nextToBill(money)
   return (
-    <ShareFold id="money-card-title" title="款項" meta={moneySummary(money)} className="money-card">
+    <ShareFold id={moneyCardId} title="款項" meta={moneySummary(money)} className="money-card">
       <DueNow money={money} listedTokens={listedTokens} />
       <Construction money={money} today={today} next={next} />
       <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} next={next} />

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { OutletInput } from '../api/types.ts'
 import { presetsFor } from './outletPresets.ts'
-import { heightText, notListed, outletChanges, outletListed, outletsMessage, outletsSummary, requestListed } from './outlets.ts'
+import { heightText, notListed, outletChanges, outletListed, outletsMessage, outletsTotalText, requestListed } from './outlets.ts'
+import { outletGaps } from './sheetSummaries.ts'
 
 const outlet = (change: Partial<OutletInput> = {}): OutletInput => ({ space: '廚房', kind: '雙插', quantity: 2, heightCm: 110, purpose: '電鍋', note: '', ...change })
 
@@ -31,10 +32,14 @@ describe('outlet lines', () => {
   })
 
   it('adds up quantities by kind and names an undecided height', () => {
-    expect(outletsSummary([outlet(), outlet({ quantity: 3 }), outlet({ kind: '網路', quantity: 1 })])).toBe('共 6 個：雙插 5、網路 1')
-    expect(outletsSummary([outlet({ quantity: 3 }), outlet({ kind: '業主想加', quantity: 1 })])).toBe('共 3 個：雙插 3，另有 1 項業主想加的還沒填規格')
-    expect(outletsSummary([outlet({ kind: '業主想加', quantity: 1 })])).toBe('1 項業主想加的還沒填規格')
+    expect(outletsTotalText([outlet(), outlet({ quantity: 3 }), outlet({ kind: '網路', quantity: 1 })])).toBe('共 6 個：雙插 5、網路 1')
+    expect(outletsTotalText([outlet({ kind: '業主想加', quantity: 1 })])).toBe('')
     expect([heightText(null), heightText(0), heightText(30)]).toEqual(['高度未定', '離地 0 cm', '離地 30 cm'])
+  })
+
+  it('lists what is still open: client wishes and undecided heights, but not the height of a light', () => {
+    const rows = [outlet(), outlet({ heightCm: null }), outlet({ kind: '燈具出線', heightCm: null }), outlet({ kind: '業主想加', heightCm: null })].map((row, index) => ({ ...row, id: index + 1 }))
+    expect(outletGaps(rows)).toEqual([{ text: '1 項業主想加的還沒填規格', ids: [4] }, { text: '1 項高度未定', ids: [2] }])
   })
 
   it('says what changed on each line in words', () => {

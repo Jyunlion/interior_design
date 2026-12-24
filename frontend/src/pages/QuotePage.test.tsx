@@ -325,16 +325,16 @@ describe('QuotePage awaiting client confirmation', () => {
     return posts
   }
 
-  it('puts the LINE share first and shows whether the client opened the link', async () => {
+  it('sends the link from the action bar and shows whether the client opened the link', async () => {
     stubSent([{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T05:00:00Z', lastOpenedAt: '2026-12-10T05:00:00Z', openCount: 2 }])
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
     expect(card).toHaveTextContent('等待業主確認')
     await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
-    await waitFor(() => expect(screen.getAllByRole('link', { name: '傳到 LINE' })).toHaveLength(2))
-    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
-    expect(lineLinks[1].closest('.action-bar')).not.toBeNull()
-    expect(decodeURIComponent(lineLinks[1].getAttribute('href') ?? '')).toContain('/s/tok123')
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(line.closest('.action-bar')).not.toBeNull()
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok123')
+    expect(within(card).getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', expect.stringContaining('/s/tok123'))
     expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '收回來改' }).closest('.action-bar')).toBeNull()
   })
@@ -687,7 +687,7 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).getByText('第 1 期 簽約')).toBeInTheDocument()
     expect(within(section).getByText('30%')).toBeInTheDocument()
     expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments#milestone-split')
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
   })
 
@@ -937,8 +937,7 @@ describe('QuotePage version diff', () => {
       }),
     )
     renderPage()
-    const card = await screen.findByRole('region', { name: '業主連結' })
-    const text = decodeURIComponent((await within(card).findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    const text = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
     expect(text).toContain(
       '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
     )
@@ -1081,5 +1080,85 @@ describe('QuotePage business tax', () => {
     expect(await screen.findByText(/已儲存 \d\d:\d\d/)).toBeInTheDocument()
     expect(puts).toEqual([expect.objectContaining({ taxRate: 5 })])
     expect(screen.getByRole('checkbox', { name: /加 5% 營業稅/ })).toBeChecked()
+  })
+})
+
+describe('QuotePage changing a sent quote into the next version', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const first: Quote = { ...quote, status: 'sent', shareToken: 'tok1', sentAt: '2026-12-10T03:00:00Z' }
+  const draft: Quote = { ...quote, id: 5, version: 2, replacesVersion: 1, replacedIds: [4] }
+  const replaced: Quote = { ...first, status: 'superseded', shareToken: '', newer: { id: 5, version: 2, status: 'draft' } }
+
+  function stubRevision(refuse = false) {
+    const calls: string[] = []
+    let revised = false
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+      if (init?.method === 'POST' || init?.method === 'DELETE') {
+        calls.push(`${init.method} ${url}`)
+        if (refuse) {
+          return json({ message: '只有已傳給業主、還沒簽的報價可以改成下一版' }, 409)
+        }
+        revised = init.method === 'POST'
+        return json(revised ? draft : first)
+      }
+      if (url.endsWith('/quotes/5')) {
+        return json(draft)
+      }
+      if (url.endsWith('/quotes/4')) {
+        return json(revised ? replaced : first)
+      }
+      return json(url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 } : [])
+    }))
+    return calls
+  }
+
+  it('opens the new draft, and dropping it goes back to the sent version', async () => {
+    const calls = stubRevision()
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '改成第 2 版' }))
+    expect(await screen.findByRole('heading', { name: '第 2 版報價' })).toBeInTheDocument()
+    expect(screen.getByText(/業主的連結還是第 1 版，現在不能簽/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/備註與條款/), { target: { value: '改過的條款' } })
+
+    fireEvent.click(screen.getByRole('button', { name: '不改了，維持第 1 版' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('第 1 版會恢復成等業主確認，連結照用。')
+    fireEvent.click(screen.getByRole('button', { name: '不刪除' }))
+    fireEvent.click(screen.getByRole('button', { name: '不改了，維持第 1 版' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByRole('heading', { name: '第 1 版報價' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '改成第 2 版' })).toBeInTheDocument()
+    expect(calls).toEqual(['POST /api/quotes/4/next-version', 'DELETE /api/quotes/5'])
+    expect(localStorage.getItem('quoteDraft:5')).toBeNull()
+  })
+
+  it('stays on the page and says why when the client just signed', async () => {
+    stubRevision(true)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '改成第 2 版' }))
+    expect(await screen.findByText('只有已傳給業主、還沒簽的報價可以改成下一版')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '第 1 版報價' })).toBeInTheDocument()
+  })
+
+  it('shows a replaced version as history with a way to the newer one', async () => {
+    stubServer(replaced)
+    renderPage()
+    expect(await screen.findByRole('link', { name: '繼續編輯第 2 版' })).toHaveAttribute('href', '/quotes/5?case=7')
+    expect(screen.getByText('改版中')).toBeInTheDocument()
+    for (const name of ['改成第 2 版', '收回來改', '送給業主確認']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+  })
+
+  it('no longer offers to drop a version the client has seen', async () => {
+    stubServer({ ...draft, sentAt: '2026-12-11T03:00:00Z' })
+    renderPage()
+    expect(await screen.findByRole('button', { name: '送給業主確認' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /不改了/ })).toBeNull()
   })
 })

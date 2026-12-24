@@ -20,6 +20,8 @@ const (
 	SignHandover    SignatureKind = "handover"
 
 	SignDesignAgreement SignatureKind = "design_agreement"
+
+	SignConstructionContract SignatureKind = "construction_contract"
 )
 
 const (
@@ -81,11 +83,6 @@ func (s *Store) GetSignature(ctx context.Context, kind SignatureKind, targetID i
 	}
 	signature.SignedAt = mustParseTime(signedAt)
 	return signature, nil
-}
-
-func (s *Store) ListCaseSignatures(ctx context.Context, caseID int64) ([]Signature, error) {
-	signatures, err := s.listCaseSignatures(ctx, oneCase(caseID))
-	return signatures.of(caseID), err
 }
 
 func (s *Store) listCaseSignatures(ctx context.Context, scope caseScope) (byCase[Signature], error) {

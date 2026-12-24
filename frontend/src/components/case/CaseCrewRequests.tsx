@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { useEffect, useState } from 'react'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatNearDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 
 const maxReply = 200
 
@@ -171,19 +173,11 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
       </div>
       {needed && <span className="text-warning">{needed}</span>}
       <span className="muted">
-        {request.trade}・{request.requester} {formatDateTime(request.createdAt)} 從進場連結回報
+        {request.trade}・{request.requester} {formatNearDateTime(request.createdAt)} 從進場連結回報
       </span>
       {request.reply && <span className="muted">已回覆：{request.reply}</span>}
       {sent && <span className="reminder-done">{sent}</span>}
-      {request.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {request.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt="師傅附的照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={request.photoIds} srcFor={photoUrl} alt="師傅附的照片" />
       <ErrorText message={error} />
       {handling ? (
         <HandleForm
@@ -224,14 +218,7 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
   const [requests, setRequests] = useState<CrewRequest[]>([])
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listCrewRequests(caseId)
-      .then(setRequests)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(caseId, () => api.listCrewRequests(caseId), setRequests, (failure) => setError(errorMessage(failure)))
   useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
   const waiting = openCount(requests)

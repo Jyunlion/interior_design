@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
 import type { Need, NeedInput, NeedStatusInput } from '../api/types.ts'
-import { needKinds, needStatuses, needTitle, maxNeedText } from '../lib/needs.ts'
+import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, plannedLabel, skippedLabel } from '../lib/needs.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
-import RowEditor from './RowEditor.tsx'
+import SheetRow from './sheet/SheetRow.tsx'
 
 type Props = {
   need: Need
@@ -88,7 +88,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
   if (mode === 'remove') {
     return (
       <div className="need-panel stack" role="alert">
-        <p>{confirmed ? '業主確認過這一項。只是這次不做的話，請改選「這次不做」並寫原因；刪除後要再請業主確認。' : '刪除後救不回來。'}</p>
+        <p>{confirmed ? `業主確認過這一項。只是${skippedLabel(need)}的話，請改選「${skippedLabel(need)}」並寫原因；刪除後要再請業主確認。` : '刪除後救不回來。'}</p>
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setMode('actions')}>
             不刪了
@@ -105,7 +105,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
     <div ref={panel} className="need-panel stack">
       {need.priority !== 'fact' && (
         <div className="segmented segmented--4" role="group" aria-label={`處理狀態：${needTitle(need)}`}>
-          {needStatuses.map(({ key, label }) => {
+          {needStatuses.map((key) => {
             const active = mode === 'skip' ? key === 'skipped' : key === need.status
             return (
               <button
@@ -116,7 +116,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
                 disabled={busy}
                 onClick={() => (key === 'skipped' ? setMode('skip') : void run(() => onStatus({ status: key, reason: '' })))}
               >
-                {label}
+                {needStatusLabel(need, key)}
               </button>
             )
           })}
@@ -125,7 +125,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
       {mode === 'skip' ? (
         <>
           <label className="field">
-            <span>這次不做的原因（業主看得到）</span>
+            <span>{skippedLabel(need)}的原因（業主看得到）</span>
             <input
               className="input"
               maxLength={maxNeedText}
@@ -140,7 +140,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
           </label>
           <ErrorText message={field.message('reason')} id={field.errorId('reason')} />
           <button type="button" className="button button--primary" disabled={busy} onClick={() => void skip()}>
-            存成這次不做
+            存成{skippedLabel(need)}
           </button>
         </>
       ) : (
@@ -169,29 +169,29 @@ function NeedRow(props: Props) {
   }
 
   return (
-    <li id={`item-${need.id}`} className={`need${need.needsReview ? ' need--review' : ''}`}>
-      <div className="need__head">
-        <button type="button" className="need__main" aria-expanded={rows.isOpen(need.id)} onClick={() => rows.toggle(need.id)}>
-          <span className={`need__text${need.status === 'skipped' ? ' need__text--skipped' : ''}`}>{need.text}</span>
-          <span className="need__meta">
-            <NeedPriorityBadge priority={need.priority} />
-            {need.addedByClient && <span className="muted">業主補充的</span>}
-            {need.needsReview && <span className="text-warning">還沒看過</span>}
-          </span>
-          {need.clientNote && <span className="muted">業主備註：{need.clientNote}</span>}
-          {need.status === 'skipped' && <span className="muted">這次不做：{need.skipReason}</span>}
-        </button>
-        {need.status !== 'skipped' && need.priority !== 'fact' && (
-          <label className="need__check">
-            <input type="checkbox" checked={planned} disabled={busy} aria-label={`已排進設計：${needTitle(need)}`} onChange={() => void toggle()} />
-            <span aria-hidden="true">{planned ? '已排進' : '排進設計'}</span>
+    <SheetRow
+      id={need.id}
+      rows={rows}
+      needsReview={need.needsReview}
+      editor={<NeedPanel {...props} />}
+      lead={
+        need.status !== 'skipped' && need.priority !== 'fact' ? (
+          <label className="sheet-check">
+            <input type="checkbox" checked={planned} disabled={busy} aria-label={`${plannedLabel(need)}：${needTitle(need)}`} onChange={() => void toggle()} />
           </label>
-        )}
-      </div>
-      <RowEditor rows={rows} row={need.id}>
-        <NeedPanel {...props} />
-      </RowEditor>
-    </li>
+        ) : (
+          <span className="sheet-check" />
+        )
+      }
+    >
+      <span className="sheet-row__line">
+        <span className={need.status === 'skipped' ? 'sheet-row__what muted' : 'sheet-row__what sheet-row__title'}>{need.text}</span>
+        <NeedPriorityBadge need={need} />
+      </span>
+      {need.addedByClient && <span className="sheet-row__note">業主補充的</span>}
+      {need.clientNote && <span className="sheet-row__note">業主備註：{need.clientNote}</span>}
+      {need.status === 'skipped' && <span className="sheet-row__note">{skippedLabel(need)}：{need.skipReason}</span>}
+    </SheetRow>
   )
 }
 

@@ -7,6 +7,7 @@ import { openTrades, suggestedTrade } from '../lib/selectionTrades.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useWhenLoaded } from '../lib/useWhenLoaded.ts'
+import '../styles/list-cards.css'
 import '../styles/materials.css'
 import '../styles/proposal-selections.css'
 import SaveToLibrary from './case/SaveToLibrary.tsx'
@@ -83,6 +84,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
   function renderRow(material: ProposalMaterial) {
     const done = madeItems.has(material.id)
     const badge = material.reaction && reactionBadges[material.reaction]
+    const mark = badge && material.reactionInPerson ? badge.label.replace('業主', '當面') : badge && badge.label
     const place = [material.section, tradeOf(material)].filter(Boolean).join('・')
     const field = String(material.id)
     const summary = (
@@ -94,7 +96,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
           {place && <span className="muted">{place}</span>}
           {(badge || done) && (
             <span className="proposal-pick__badges">
-              {badge && <span className={`badge ${badge.className}`}>{badge.label}</span>}
+              {badge && <span className={`badge ${badge.className}`}>{mark}</span>}
               {done && <span className="badge badge--paid">已轉選材</span>}
             </span>
           )}
@@ -135,36 +137,43 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
   }
 
   return (
-    <section ref={form} className="card stack" aria-label="轉成選材">
-      <h2>轉成選材</h2>
-      {!made && !error && <p className="muted">載入中…</p>}
-      {made && (
-        <>
-          {likely.length > 0 && <ul className="group">{likely.map(renderRow)}</ul>}
-          {others.length > 0 && (
-            <details className="proposal-older">
-              <summary>業主不要或沒寫品名的 {others.length} 張</summary>
-              <ul className="group">{others.map(renderRow)}</ul>
-            </details>
+    <section ref={form} aria-label="轉成選材">
+      <details className="fold-list">
+        <summary>
+          <h2 className="fold-list__title">轉成選材</h2>
+          {made && <span className="muted">{made.length > 0 ? `已轉 ${made.length} 項` : `${materials.length} 張照片`}</span>}
+        </summary>
+        <div className="stack proposal-picks">
+          {!made && !error && <p className="muted">載入中…</p>}
+          {made && (
+            <>
+              {likely.length > 0 && <ul className="group">{likely.map(renderRow)}</ul>}
+              {others.length > 0 && (
+                <details className="proposal-older">
+                  <summary>業主不要或沒寫品名的 {others.length} 張</summary>
+                  <ul className="group">{others.map(renderRow)}</ul>
+                </details>
+              )}
+              {made.length > 0 && (
+                <p className="notice notice--done proposal-picks-done" role="status">
+                  <span>已轉 {made.length} 項，業主確認後才算定案</span>
+                  <Link className="button button--secondary button--small" to={`/cases/${proposal.caseId}?tab=selections`}>
+                    到選材傳給業主
+                  </Link>
+                </p>
+              )}
+              {creation.failed && (
+                <LoadRetryNotice text="工班排程沒載入，不知道材料該給哪個工種看，所以還沒建立。" onRetry={creation.start} skipLabel="照樣建立" onSkip={creation.skip} />
+              )}
+              {made.length < materials.length && (
+                <button type="button" className="button button--primary button--block" disabled={handling || ticked.length === 0} aria-busy={handling} onClick={creation.start}>
+                  {handling ? '處理中…' : ticked.length > 0 ? `建立 ${ticked.length} 項選材` : '先勾要轉成選材的材料'}
+                </button>
+              )}
+            </>
           )}
-          {made.length > 0 && (
-            <p className="notice notice--done proposal-picks-done" role="status">
-              <span>已轉 {made.length} 項，業主確認後才算定案</span>
-              <Link className="button button--secondary button--small" to={`/cases/${proposal.caseId}?tab=selections`}>
-                到選材傳給業主
-              </Link>
-            </p>
-          )}
-          {creation.failed && (
-            <LoadRetryNotice text="工班排程沒載入，不知道材料該給哪個工種看，所以還沒建立。" onRetry={creation.start} skipLabel="照樣建立" onSkip={creation.skip} />
-          )}
-          {made.length < materials.length && (
-            <button type="button" className="button button--primary button--block" disabled={handling || ticked.length === 0} aria-busy={handling} onClick={creation.start}>
-              {handling ? '處理中…' : ticked.length > 0 ? `建立 ${ticked.length} 項選材` : '先勾要轉成選材的材料'}
-            </button>
-          )}
-        </>
-      )}
+        </div>
+      </details>
       <ErrorText message={error} />
     </section>
   )

@@ -11,7 +11,7 @@ const onSeen = vi.fn()
 function show(profit: Profit, path = '/cases/7?tab=expenses') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <CaseProfit caseId={7} profit={profit} onSeen={onSeen} />
+      <CaseProfit caseId={7} profit={profit} spending={{ spent: 60000, unpaidCost: 0, unpaid: 0 }} onSeen={onSeen} />
     </MemoryRouter>,
   )
 }
@@ -44,13 +44,23 @@ describe('CaseProfit', () => {
     onSeen.mockReset()
   })
 
-  it('says the expected margin, what changed since signing and which trades are over budget', () => {
+  it('leads with the expected margin and the one thing that matters most', () => {
     show(overspent)
     expect(summary()).toHaveTextContent('預估毛利 NT$ 60,000（15.8%）')
     expect(summary()).toHaveTextContent('低於目標 20%')
-    expect(summary()).toHaveTextContent('水電超出預算 NT$ 50,000')
-    expect(summary()).toHaveTextContent('簽約時預估 NT$ 90,000（30%），現在少 NT$ 30,000')
+    expect(summary()).toHaveTextContent('還缺 1 個工種的材料費')
+    expect(summary()).not.toHaveTextContent('水電')
     expect(fold().open).toBe(false)
+  })
+
+  it('names the trades over budget once every cost is known, then the change since signing', () => {
+    const settled = { ...overspent, trades: overspent.trades.map((trade) => ({ ...trade, openOrders: 0, materialsMissing: false })) }
+    const { unmount } = show(settled)
+    expect(summary()).toHaveTextContent('水電超出預算 NT$ 50,000')
+    expect(summary()).not.toHaveTextContent('簽約時')
+    unmount()
+    show({ ...settled, trades: settled.trades.map((trade) => ({ ...trade, over: 0 })) })
+    expect(summary()).toHaveTextContent('簽約時報價毛利 NT$ 90,000（30%），現在少 NT$ 30,000')
   })
 
   it('breaks the margin down into income, trades and the change since signing', () => {
@@ -63,7 +73,7 @@ describe('CaseProfit', () => {
       '水電至少 NT$ 170,000已記支出 NT$ 90,000、師傅請款待核對 NT$ 20,000、談好還沒請款 NT$ 60,000；報價成本 NT$ 120,000超出預算 NT$ 50,000其中 NT$ 5,000 不是付給談好的師傅，另外加上去材料費還沒記齊：1 筆訂料沒記金額',
       '木作NT$ 150,000先用報價成本 NT$ 150,000；目前已記支出 NT$ 30,000',
     ])
-    expect(screen.getByRole('region', { name: '和簽約時比', hidden: true })).toHaveTextContent('簽約時預估毛利NT$ 90,000變更單帶來的毛利NT$ 20,000成本比預估多-NT$ 50,000現在預估毛利NT$ 60,000')
+    expect(screen.getByRole('region', { name: '和簽約時比', hidden: true })).toHaveTextContent('簽約時報價毛利NT$ 90,000變更單帶來的毛利NT$ 20,000成本比預估多-NT$ 50,000現在預估毛利NT$ 60,000')
   })
 
   it('never gives one precise number while a trade has no known cost', () => {
@@ -78,13 +88,13 @@ describe('CaseProfit', () => {
     })
     show(profit)
     expect(summary()).toHaveTextContent('預估毛利 最多 NT$ 200,000（66.7%）')
-    expect(summary()).toHaveTextContent('至少少算 2 個工種的成本：泥作、未分工種')
+    expect(summary()).toHaveTextContent('還缺 2 個工種的成本')
     expect(summary()).not.toHaveTextContent('簽約時')
     expect(screen.getAllByText('還不知道成本')).toHaveLength(2)
     expect(screen.queryByRole('region', { name: '和簽約時比', hidden: true })).toBeNull()
   })
 
-  it('says in one message which materials are not in the number', () => {
+  it('counts the trades without materials in one line and names them in the breakdown', () => {
     show(
       makeProfit({
         revenue: 580000,
@@ -100,7 +110,11 @@ describe('CaseProfit', () => {
       }),
     )
     expect(summary()).toHaveTextContent('預估毛利 最多 NT$ 160,000（27.6%）')
-    expect(summary()).toHaveTextContent('材料費還沒記齊：水電（不含料，2 筆訂料沒記金額）、泥作（1 筆訂料沒記金額，先照報價成本算）、油漆（不含料）')
+    expect(summary()).toHaveTextContent('還缺 3 個工種的材料費')
+    expect(summary()).not.toHaveTextContent('水電')
+    const trades = screen.getByRole('region', { name: '各工種成本', hidden: true })
+    expect(trades).toHaveTextContent('材料費還沒記齊：不含料，2 筆訂料沒記金額')
+    expect(trades).toHaveTextContent('材料費還沒記齊：1 筆訂料沒記金額，先照報價成本算')
     expect(summary()).not.toHaveTextContent('簽約時')
     expect(screen.queryByText(/材料如果另外買/)).toBeNull()
   })

@@ -12,6 +12,10 @@ export function materialPath(id: number): string {
   return `${materialsPath}/${id}`
 }
 
+export function besideMaterialsPath(item: number | 'new'): string {
+  return `${materialsPath}?item=${item}`
+}
+
 export type MaterialForm = Omit<MaterialInput, 'price' | 'leadDays'> & { price: string; leadDays?: string }
 
 export const emptyMaterialForm: MaterialForm = { trade: '', name: '', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [], leadDays: '' }
@@ -27,10 +31,6 @@ export function nextFromSameVendor(form: MaterialForm): MaterialForm {
 
 export function hasMaterialContent(form: MaterialForm): boolean {
   return form.photoIds.length > 0 || [form.name, form.spec, form.price, form.leadDays ?? '', form.note].some((text) => text.trim() !== '')
-}
-
-export function materialTitle(material: Pick<Material, 'name' | 'spec'>): string {
-  return [material.name, material.spec].filter(Boolean).join(' ')
 }
 
 export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'> & { leadDays?: number }): string {

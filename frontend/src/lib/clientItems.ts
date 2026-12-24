@@ -5,6 +5,8 @@ import { daysBetween } from './todos.ts'
 
 export const clientItemDueSoonDays = 3
 export const clientItemsAnchor = 'client-items'
+
+export const clientItemAnchor = (id: number) => `client-item-${id}`
 export const suggestedLeadDays = 2
 
 export const clientItemStatusLabels: Record<ClientItemStatus, string> = {
@@ -64,15 +66,16 @@ function lineItemOverdue(item: LineItem, today?: string): boolean {
 
 export function clientItemLine(item: LineItem, today?: string): string {
   const spec = item.specNote ? `（${item.specNote}）` : ''
-  const deadline = item.neededBy ? `，請於 ${formatDay(item.neededBy)}前送到工地${lineItemOverdue(item, today) ? '（日期已過）' : ''}` : ''
+  const deadline = item.neededBy && (lineItemOverdue(item, today) ? '，請儘快送到工地' : `，請於 ${formatDay(item.neededBy)}前送到工地`)
   return `・${item.name}${quantityText(item.quantity)}${spec}${deadline}`
 }
 
-export function clientItemsReminder(caseData: MessageCase, items: LineItem[], today?: string): string {
-  const timing = items.some((item) => lineItemOverdue(item, today)) ? '已到或快到' : '快到'
+export function clientItemsReminder(caseData: MessageCase, items: LineItem[], link: string, today?: string): string {
+  const timing = items.some((item) => lineItemOverdue(item, today)) ? '要送到工地了' : '快到送工地的日期了'
   return [
-    `${clientGreeting(caseData)}，「${caseData.name}」有 ${items.length} 項您自備的物品${timing}送工地的日期了：`,
+    `${clientGreeting(caseData)}，「${caseData.name}」有 ${items.length} 項您自備的物品${timing}：`,
     ...items.map((item) => clientItemLine(item, today)),
-    '買好或送到後，可以在進度連結按「已買」或「已送到工地」，謝謝！',
+    '買好或送到後，可以在這個連結按「我買好了」或「已送到工地」，謝謝！',
+    link,
   ].join('\n')
 }

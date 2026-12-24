@@ -42,7 +42,6 @@ const baseCase: Case = {
     openPunchItems: 0,
     pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
   },
 }
 

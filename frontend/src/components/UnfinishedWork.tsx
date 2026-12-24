@@ -1,16 +1,16 @@
 import type { CrewUnfinishedItem } from '../api/types.ts'
 import { placedName } from '../lib/itemSpaces.ts'
 
-type Props = { items: CrewUnfinishedItem[]; title: string; onResolve?: (key: string) => void }
+type Props = { items: CrewUnfinishedItem[]; onResolve?: (key: string) => void }
 
-function UnfinishedWork({ items, title, onResolve }: Props) {
+function UnfinishedWork({ items, onResolve }: Props) {
   if (items.length === 0) {
     return null
   }
   return (
-    <section className="notice notice--warning unfinished-work" aria-label={title}>
+    <section className="notice notice--warning unfinished-work" aria-label="完工回報">
       <strong>
-        {title}：{items.length} 項未完成
+        完工回報：{items.length} 項未完成
       </strong>
       <ul className="unfinished-work__list">
         {items.map((item) => (

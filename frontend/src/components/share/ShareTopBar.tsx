@@ -5,10 +5,17 @@ import { logoAlt } from '../../lib/logoAlt.ts'
 import LargeTextToggle from './LargeTextToggle.tsx'
 import '../../styles/studio-logo.css'
 
-function ShareTopBar({ logo, studioName }: { logo?: StudioLogo; studioName?: string }) {
+function ShareTopBar({ logo, studioName, namesStudio }: { logo?: StudioLogo; studioName?: string; namesStudio?: boolean }) {
   const [broken, setBroken] = useState(false)
   if (!logo || broken) {
-    return <LargeTextToggle />
+    return namesStudio ? (
+      <div className="share-top-bar">
+        {studioName && <strong className="share-top-bar__name">{studioName}</strong>}
+        <LargeTextToggle />
+      </div>
+    ) : (
+      <LargeTextToggle />
+    )
   }
   return (
     <div className="share-top-bar">

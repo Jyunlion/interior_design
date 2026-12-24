@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseDocument, DrawingReview, DrawingReviewItem } from '../../api/types.ts'
-import { taipeiDate } from '../../lib/documents.ts'
+import { taipeiDay } from '../../lib/dateText.ts'
 import { groupReviewItems, reviewClientMessage, reviewCrewMessage, reviewKindLabel } from '../../lib/drawingReviews.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatNearDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -41,7 +41,7 @@ function DrawingReviewPanel({ caseData, document, review, onReviewed, onTodosAdd
   return (
     <details className="drawing-review" open={fresh || undefined}>
       <summary>
-        AI 檢查結果（{review.items.length} 項）<span className="muted">{formatDate(taipeiDate(review.createdAt))}</span>
+        AI 檢查結果（{review.items.length} 項）<span className="muted">{formatNearDate(taipeiDay(review.createdAt))}</span>
       </summary>
       <ReviewResult key={review.createdAt} caseData={caseData} review={review} onReviewed={onReviewed} onTodosAdded={onTodosAdded} />
       <button type="button" className="button button--quiet button--small" onClick={() => setAsking(true)}>

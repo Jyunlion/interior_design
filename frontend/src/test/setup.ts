@@ -29,6 +29,8 @@ vi.useRealTimers = () => {
   return realUseRealTimers.call(vi)
 }
 
+Reflect.deleteProperty(window, 'matchMedia')
+
 HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
 
 afterEach(async () => {
@@ -40,6 +42,7 @@ afterEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
   document.title = ''
+  window.history.replaceState(null, '')
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
 })

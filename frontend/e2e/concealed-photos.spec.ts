@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -20,6 +20,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
 
   const crewPath = await test.step('scheduling a waterproofer fills in the photo list, and the designer edits it', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('油漆')
     await expect(page.getByRole('group', { name: '封起來前要拍的照片' })).toHaveCount(0)
     await page.getByLabel('工種', { exact: true }).fill('防水')
@@ -108,6 +109,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
   await test.step('the photos are grouped by item, and the client sees them only once they are in a log', async () => {
     const photosSeen = async () => (await (await page.request.get(`/api/share/${progress.token}`)).json()).progress.siteLogs.flatMap((log: { photoIds: number[] }) => log.photoIds)
     await page.goto(`/cases/${caseId}?tab=logs`)
+    await page.getByRole('button', { name: /^更多/ }).last().click()
     await page.getByText('隱蔽工程照片', { exact: false }).first().click()
     await expect(page.getByRole('region', { name: '防水・防水層與轉角' }).getByRole('img')).toHaveCount(1)
     await expect(page.getByRole('link', { name: '下載全部照片（zip）' })).toBeVisible()

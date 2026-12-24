@@ -56,7 +56,7 @@ type crewVisitReads struct {
 	drawings      map[int64]bool
 }
 
-const scheduleOwnerVisit = `c.archived_at IS NULL AND (a.done_at IS NOT NULL OR a.ends_on >= ?)
+const scheduleOwnerVisit = `NOT c.is_sample AND c.archived_at IS NULL AND (a.done_at IS NOT NULL OR a.ends_on >= ?)
 	AND EXISTS (SELECT 1 FROM crew_contacts k WHERE k.schedule_token = ? AND ` + crewContactMatch + `)`
 
 func (s *Store) AddCrewScheduleNeeds(ctx context.Context, token string, schedule *CrewSchedule) error {
@@ -235,7 +235,10 @@ func (reads crewVisitReads) returnedNeed(assignment CrewAssignment) []CrewNeed {
 
 func (links crewVisitLinks) claimable(assignment CrewAssignment) int64 {
 	agreed, _ := assignment.agreedPayFor(links.workerDays)
-	return agreed - assignment.ClaimedPay - links.recordedPay
+	if stages := assignment.PaySplit().Stages; len(stages) > 0 && !links.caseAccepted {
+		agreed = domain.CrewPayDueBy(stages, domain.CrewPayAtFinish)
+	}
+	return agreed - assignment.ChargedPay - max(assignment.DirectPay, links.recordedPay)
 }
 
 func (a CrewAssignment) photosOwed() int {

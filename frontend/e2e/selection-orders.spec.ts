@@ -61,9 +61,12 @@ test('designer orders what the client confirmed in one go, and learns when the c
     await section.getByRole('group', { name: '不訂的原因：客廳・乳膠漆' }).getByRole('button', { name: '之後再訂' }).click()
     await section.getByLabel('數量／備註：客浴・地磚').fill('客浴、40 箱')
     await section.getByRole('button', { name: '建立 1 筆下訂，1 項師傅自備' }).dblclick()
-    await expect(orders.getByRole('button', { name: `編輯：地磚 ${tile}` })).toHaveCount(1)
+    await expect(orders.getByRole('button', { name: `更多：地磚 ${tile}` })).toHaveCount(1)
+    await expect(section).toHaveCount(0)
+    await page.getByRole('button', { name: '一次下訂', exact: true }).click()
     await expect(section.getByRole('heading', { name: '還沒下訂 2 項' })).toBeVisible()
     await expect(section.getByText('師傅自備 1 項')).toBeVisible()
+    await section.getByRole('button', { name: '收起' }).click()
   })
 
   await test.step('the LINE text for the vendor lists the item without the client or a price', async () => {
@@ -82,7 +85,7 @@ test('designer orders what the client confirmed in one go, and learns when the c
     await answerSelections(page, token, '林小姐', [again.id])
     await page.reload()
     await expect(orders.getByText(`業主改選「${newTile}」，要跟廠商改單`)).toBeVisible()
-    await section.getByRole('button', { name: '一次下訂' }).click()
+    await page.getByRole('button', { name: '一次下訂', exact: true }).click()
     await expect(section.getByText(new RegExp(`這項訂過「地磚 ${tile}」`))).toBeVisible()
     await expect(section.getByRole('checkbox', { name: /客浴・地磚/ })).not.toBeChecked()
   })

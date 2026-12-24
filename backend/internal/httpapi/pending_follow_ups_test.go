@@ -258,3 +258,31 @@ func TestCrewIsToldTheClientDecision(t *testing.T) {
 		t.Fatalf("dismissed: %+v", dismissed)
 	}
 }
+
+func TestSummarySaysSinceWhenTheOldestAnswerIsMissing(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	if since := env.summary().WaitingSince; len(since) != 0 {
+		t.Fatalf("nothing waits yet: %v", since)
+	}
+	reported := env.clock.UTC().Format(time.RFC3339)
+	stopped := env.report(store.CrewIssueInput{Name: "阿明", Description: "牆內漏水", Waiting: true})
+	env.passDays(3)
+	env.report(store.CrewIssueInput{Name: "阿明", Description: "樑太低", Waiting: true})
+	goingSince := env.clock.UTC().Format(time.RFC3339)
+	env.report(store.CrewIssueInput{Name: "阿明", Description: "插座高度差 3 公分"})
+	since := env.summary().WaitingSince
+	if len(since) != 2 || since["crewIssuesWaiting"] != reported || since["crewIssues"] != goingSince {
+		t.Fatalf("waiting since %v, want the oldest report %s and %s", since, reported, goingSince)
+	}
+
+	env.act(stopped.ID, "change-order", nil, http.StatusOK)
+	if since := env.summary().WaitingSince; since["crewChangeDrafts"] != reported || since["crewIssuesWaiting"] != goingSince {
+		t.Fatalf("the crew has stood still since it reported, not since the draft: %v", since)
+	}
+
+	link := env.sentShareLink("/api/cases/%d/progress-link", env.caseID)
+	if status, body := env.anonymous().shareGet("/api/share/" + link.Token); status != http.StatusOK || strings.Contains(body, "waitingSince") {
+		t.Fatalf("the client's page must not say how long the crew waits: %d", status)
+	}
+}

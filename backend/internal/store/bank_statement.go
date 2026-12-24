@@ -57,6 +57,12 @@ type RecordedPayment struct {
 	tail   string
 }
 
+type recordedBatch struct {
+	id     int64
+	paidOn string
+	tail   string
+}
+
 type BankStatementMatch struct {
 	Lines        []BankMatchLine `json:"lines"`
 	IgnoredLines int             `json:"ignoredLines"`
@@ -119,7 +125,7 @@ func (s *Store) bankMatchCandidates(ctx context.Context) ([]BankMatchCandidate, 
 	if err != nil {
 		return nil, err
 	}
-	receivables, err := s.listReceivables(ctx, everyCase, s.Now())
+	receivables, err := s.listReceivables(ctx, everyRealCase, s.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -139,11 +145,11 @@ func (s *Store) bankMatchCandidates(ctx context.Context) ([]BankMatchCandidate, 
 func (s *Store) knownCaseTails(ctx context.Context) (map[int64][]string, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT DISTINCT m.case_id, p.account_last5 FROM milestone_payments p
-		 JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.account_last5 <> '' AND c.archived_at IS NULL
 		 UNION
 		 SELECT DISTINCT m.case_id, r.account_last5 FROM payment_transfer_reports r
-		 JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		 JOIN payment_milestones m ON m.id = r.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE r.account_last5 <> '' AND c.archived_at IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("list case account tails: %w", err)
@@ -167,7 +173,7 @@ func (s *Store) knownCaseTails(ctx context.Context) (map[int64][]string, error) 
 func (s *Store) pendingReportCandidates(ctx context.Context, caseTails map[int64][]string) ([]BankMatchCandidate, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT r.id, COALESCE(r.batch_id, 0), r.milestone_id, c.id, c.name, c.client_name, `+installmentLabel+`, r.amount, r.account_last5, r.reported_by
-		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE r.resolution = '' AND m.paid_at IS NULL AND c.archived_at IS NULL
 		 ORDER BY r.reported_at, r.id`)
 	if err != nil {
@@ -214,8 +220,9 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 		return nil, fmt.Errorf("recorded deposits range: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`,
+		   COALESCE((SELECT MAX(r.batch_id) FROM payment_transfer_reports r WHERE r.payment_id = p.id), 0)
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at, p.id`,
 		dates[0], last.AddDate(0, 0, 1).Format(time.DateOnly))
 	if err != nil {
@@ -223,15 +230,24 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 	}
 	defer func() { _ = rows.Close() }()
 	recorded := []RecordedPayment{}
+	batchIndex := map[recordedBatch]int{}
 	for rows.Next() {
 		var paidAt string
+		var batchID int64
 		var r RecordedPayment
-		if err := rows.Scan(&paidAt, &r.amount, &r.tail, &r.CaseID, &r.CaseName, &r.ClientName, &r.Name); err != nil {
+		if err := rows.Scan(&paidAt, &r.amount, &r.tail, &r.CaseID, &r.CaseName, &r.ClientName, &r.Name, &batchID); err != nil {
 			return nil, fmt.Errorf("scan recorded deposit: %w", err)
 		}
 		if parsed, err := time.Parse(time.RFC3339, paidAt); err == nil {
 			r.paidOn = parsed.In(domain.Taipei).Format(time.DateOnly)
 		}
+		batch := recordedBatch{id: batchID, paidOn: r.paidOn, tail: r.tail}
+		if at, ok := batchIndex[batch]; ok && batchID != 0 {
+			recorded[at].amount += r.amount
+			recorded[at].Name += "、" + r.Name
+			continue
+		}
+		batchIndex[batch] = len(recorded)
 		recorded = append(recorded, r)
 	}
 	if err := rows.Err(); err != nil {

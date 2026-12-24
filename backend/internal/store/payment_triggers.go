@@ -161,7 +161,7 @@ func milestoneTriggers(ctx context.Context, q queryer, today string, caseIDs []i
 
 func (s *Store) openTriggeredMilestones(ctx context.Context) ([]triggeredMilestone, error) {
 	return triggeredMilestones(ctx, s.db, s.today(),
-		` AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0`)
+		` AND NOT c.is_sample AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0`)
 }
 
 func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, error) {
@@ -194,9 +194,13 @@ func (s *Store) CaseMilestoneTriggers(ctx context.Context, caseID int64) (Milest
 	return milestoneTriggers(ctx, s.db, s.today(), []int64{caseID})
 }
 
+func (shown *MilestoneTrigger) follows(current MilestoneTrigger) bool {
+	return shown == nil || (shown.Kind == current.Kind && shown.Trade == current.Trade)
+}
+
 func (t MilestoneTriggers) AttachTo(milestones []PaymentMilestone) []PaymentMilestone {
 	for i := range milestones {
-		if entry, ok := t[milestones[i].ID]; ok {
+		if entry, ok := t[milestones[i].ID]; ok && milestones[i].Trigger.follows(entry.Trigger) {
 			trigger := entry.Trigger
 			milestones[i].Trigger = &trigger
 		}

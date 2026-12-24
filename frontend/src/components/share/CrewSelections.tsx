@@ -1,29 +1,15 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrewSelection } from '../../api/types.ts'
 import { crewSelectionsMeta, onHold } from '../../lib/crewSelections.ts'
 import { selectionTitle } from '../../lib/selections.ts'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareFold from './ShareFold.tsx'
-
-function SelectionPhotos({ token, title, photoIds }: { token: string; title: string; photoIds: number[] }) {
-  if (photoIds.length === 0) {
-    return null
-  }
-  return (
-    <div className="photo-grid">
-      {photoIds.map((id) => (
-        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
-        </a>
-      ))}
-    </div>
-  )
-}
 
 function selectionBadge(selection: ShareCrewSelection): string {
   if (selection.waiting) {
     return '待確認'
   }
-  return selection.priceUnsigned ? '價錢還沒簽' : '業主已確認'
+  return selection.priceUnsigned ? '價錢還沒簽' : '業主已選定'
 }
 
 function CrewSelections({ token, selections }: { token: string; selections: ShareCrewSelection[] }) {
@@ -51,7 +37,7 @@ function CrewSelections({ token, selections }: { token: string; selections: Shar
                   <p>{selection.spec}</p>
                   {selection.surfaces && <p>用在：{selection.surfaces.join('、')}</p>}
                   {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
-                  <SelectionPhotos token={token} title={title} photoIds={selection.photoIds} />
+                  <PhotoLinks ids={selection.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt={`${title} 樣品照片`} />
                 </>
               )}
             </li>

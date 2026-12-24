@@ -28,6 +28,7 @@ const (
 	todoProposal    clientTodoKind = "proposal"
 
 	todoDesignAgreement clientTodoKind = "design_agreement"
+	todoContract        clientTodoKind = "construction_contract"
 	todoNeeds           clientTodoKind = "needs"
 	todoOutlets         clientTodoKind = "outlets"
 	todoCabinets        clientTodoKind = "cabinets"
@@ -45,12 +46,15 @@ type clientTodo struct {
 	Count   int            `json:"count,omitempty"`
 	Token   string         `json:"token,omitempty"`
 
+	SignFrom string `json:"signFrom,omitempty"`
+
 	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
 
 	TransferReported bool  `json:"transferReported,omitempty"`
 	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
-	Asked bool `json:"asked,omitempty"`
+	Asked    bool `json:"asked,omitempty"`
+	Revising bool `json:"revising,omitempty"`
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
@@ -97,6 +101,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
+	sources.Contracts = shares.Contracts
 	sources.NeedsShare, sources.OutletsShare, sources.CabinetsShare = shares.NeedsShare, shares.OutletsShare, shares.CabinetsShare
 	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
@@ -114,7 +119,7 @@ func (a *api) todayInTaipei() string {
 func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	todos := []clientTodo{}
 	for _, proposal := range proposals {
-		if proposal.Status == store.ProposalSent {
+		if proposal.AwaitsClient() {
 			todos = append(todos, clientTodo{Kind: todoProposal, Title: proposalLabel(proposal), Token: proposal.ShareToken,
 				targetID: proposal.ID, since: proposal.SentAt, remindedAt: proposal.LastRemindedAt, remindCount: proposal.RemindCount})
 		}
@@ -122,8 +127,21 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	return todos
 }
 
+func askedProposalTodos(proposals []store.ProposalBrief) []clientTodo {
+	todos := []clientTodo{}
+	for _, proposal := range proposals {
+		if proposal.Status == store.ProposalAsked {
+			todos = append(todos, clientTodo{Kind: todoProposal, Title: proposalLabel(proposal), Token: proposal.ShareToken, targetID: proposal.ID, Asked: true})
+		}
+	}
+	return todos
+}
+
 func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 	todos := []clientTodo{}
+	if revised := store.QuoteBeingRevised(quotes); revised != nil {
+		todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", revised.Version), Token: revised.ReplacedToken, targetID: revised.ID, Revising: true})
+	}
 	for _, quote := range quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
@@ -138,7 +156,9 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
+	todos = append(todos, askedProposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
+	todos = append(todos, contractTodos(sources.Contracts)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {

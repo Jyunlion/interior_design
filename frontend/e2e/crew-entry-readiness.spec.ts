@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openDrawing, openHome, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -34,7 +34,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await gaps.getByRole('button', { name: /^LINE 問廠商：地磚/ }).click()
     await expect(gaps.getByText('問廠商什麼時候到')).toBeVisible()
     await expect(gaps.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('大同建材您好')))
-    await expect(gaps.getByRole('button', { name: '傳給師傅' })).toBeVisible()
+    await expect(page.locator(`#schedule-${tiler.id}`).getByRole('button', { name: '傳給師傅' })).toBeVisible()
   })
 
   await test.step('the client confirms the selection from the link sent there', async () => {
@@ -58,7 +58,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await apiCall(page, 'POST', `/material-orders/${order.id}/arrived`)
     await page.reload()
     await expect(gaps.getByText('進場前還缺 1 項')).toBeVisible()
-    await gaps.getByRole('button', { name: '傳給師傅' }).click()
+    await page.locator(`#schedule-${tiler.id}`).getByRole('button', { name: '傳給師傅' }).click()
     const crewLink = await page.locator(`#schedule-${tiler.id}`).getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
     const token = (crewLink ?? '').split('/s/')[1]
     await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '阿泥' })
@@ -75,7 +75,7 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
   await logIn(page)
   const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: `E2E 圖面工種 ${uniqueSuffix()}`, clientName: '簡小姐' })
   const electrician = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/schedule`, { trade: '水電', crewName: '阿明', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5) })
-  const documentRow = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) }).first()
+  const cabinet = `/cases/${created.id}?tab=documents`
 
   async function upload(title: string, trades: string[]) {
     await page.getByRole('button', { name: '上傳圖面或合約' }).click()
@@ -84,26 +84,29 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
       await page.getByRole('button', { name: trade, exact: true }).click()
     }
     await page.getByRole('button', { name: '上傳', exact: true }).click()
-    await expect(documentRow(title)).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(`^${title}`) })).toBeVisible()
   }
 
   await test.step('tags are picked while uploading or added later, and stay on a new version', async () => {
-    await page.goto(`/cases/${created.id}?tab=documents`)
+    await page.goto(cabinet)
     await upload('木作立面圖', ['木作'])
     await upload('平面配置圖', [])
     await upload('配電圖', [])
-    await documentRow('配電圖').getByRole('button', { name: '標工種' }).click()
-    await documentRow('配電圖').getByRole('button', { name: '水電', exact: true }).click()
-    await documentRow('配電圖').getByRole('button', { name: '儲存工種' }).click()
-    await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
-    await documentRow('配電圖').getByRole('button', { name: '上傳新版本' }).click()
+    await openDrawing(page, '配電圖')
+    await pickFromMore(page, '標工種')
+    await page.getByRole('button', { name: '水電', exact: true }).click()
+    await page.getByRole('button', { name: '儲存工種' }).click()
+    await expect(page.getByText('給水電看')).toBeVisible()
+    await pickFromMore(page, '上傳新版本')
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByRole('button', { name: '上傳', exact: true }).click()
-    await expect(documentRow('配電圖').getByText('第 2 版').first()).toBeVisible()
-    await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
+    await expect(page.getByRole('button', { name: '第 2 版', exact: true })).toBeVisible()
+    await expect(page.getByText('給水電看')).toBeVisible()
     for (const title of ['木作立面圖', '配電圖']) {
-      await documentRow(title).getByRole('button', { name: '請業主確認這一版' }).click()
-      await expect(documentRow(title).getByText('還沒傳給業主')).toBeVisible()
+      await page.goto(cabinet)
+      await openDrawing(page, title)
+      await page.getByRole('button', { name: '請業主確認這一版' }).click()
+      await expect(page.getByText('還沒傳給業主')).toBeVisible()
     }
   })
 

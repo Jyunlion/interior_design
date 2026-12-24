@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CrewStatementClaim, CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
-import { claimMonthDay, crewClaimsTotal, statementClaimStatus } from '../../lib/crewClaims.ts'
+import { crewClaimsTotal, statementClaimStatus } from '../../lib/crewClaims.ts'
+import { monthDay } from '../../lib/dateText.ts'
 import { formatDate, unbrokenMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
@@ -29,7 +30,7 @@ function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
               <div className="row">
                 <span className="group__main">
                   <span className="group__title">{claim.caseName}</span>
-                  <span className="muted">請款 {claimMonthDay(claim.claimedOn)}</span>
+                  <span className="muted">請款 {monthDay(claim.claimedOn)}</span>
                 </span>
                 <Money amount={claim.amount} />
               </div>
@@ -99,7 +100,7 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
                     <span className="group__title">{entryTitle(entry)}</span>
                     <span className="muted">
                       記帳 {formatDate(entry.spentOn)}
-                      {entry.claimedOn && `・您的請款 ${claimMonthDay(entry.claimedOn)}`}
+                      {entry.claimedOn && `・您的請款 ${monthDay(entry.claimedOn)}`}
                     </span>
                   </span>
                   <Money amount={entry.amount} />
@@ -110,7 +111,7 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
                   ) : (
                     <>
                       <span className="badge badge--warning">未付</span>
-                      {entry.dueOn && <span className="muted"> 預計 {claimMonthDay(entry.dueOn)} 匯款</span>}
+                      {entry.dueOn && <span className="muted"> 預計 {monthDay(entry.dueOn)} 匯款</span>}
                     </>
                   )}
                 </p>

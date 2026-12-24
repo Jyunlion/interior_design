@@ -75,14 +75,21 @@ func (work constructionWork) toSchedule() []domain.TradeToSchedule {
 	return domain.TradesToSchedule(agreed, scheduled)
 }
 
-func (s *Store) ConstructionScope(ctx context.Context, caseID int64) (ConstructionScope, error) {
-	return readConstructionScope(ctx, s.db, caseID)
+type extraColumns struct {
+	selected string
+	args     []any
+	targets  []any
 }
 
 func readConstructionScope(ctx context.Context, q scopeQueryer, caseID int64) (ConstructionScope, error) {
+	return readConstructionScopeWith(ctx, q, caseID, extraColumns{})
+}
+
+func readConstructionScopeWith(ctx context.Context, q scopeQueryer, caseID int64, extra extraColumns) (ConstructionScope, error) {
 	var finishedAt sql.NullString
 	var raw string
-	err := q.QueryRowContext(ctx, `SELECT c.construction_finished_at, CAST(`+constructionWorkOf("c")+` AS TEXT) FROM cases c WHERE c.id = ?`, caseID).Scan(&finishedAt, &raw)
+	err := q.QueryRowContext(ctx, `SELECT c.construction_finished_at, CAST(`+constructionWorkOf("c")+` AS TEXT)`+extra.selected+` FROM cases c WHERE c.id = ?`,
+		append(slices.Clone(extra.args), caseID)...).Scan(append([]any{&finishedAt, &raw}, extra.targets...)...)
 	if err != nil {
 		return ConstructionScope{}, notFoundIfNoRows(err)
 	}

@@ -1,6 +1,5 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
 import { daysWaitingSince } from './clientReminders.ts'
-import { formatShortDateTime } from './format.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
 import { formatDay } from './schedule.ts'
@@ -26,13 +25,17 @@ export function intakeTitle(intake: Pick<ClientIntake, 'label' | 'contactName'>)
   return intake.contactName || intake.label || '未命名的新客'
 }
 
-export function intakeMessage(label: string, link: string): string {
+export function portfolioReminder(link: string): string {
+  return link && `\n之前傳給您的作品集也可以再看看：\n${link}`
+}
+
+export function intakeMessage(label: string, link: string, portfolioLink = ''): string {
   const greeting = label ? `${label}您好` : '您好'
   return [
     `${greeting}，謝謝您找我們討論裝修！見面前想先了解您的需求，麻煩花 3 分鐘填一下預算、坪數、屋況、空間需求和希望完工時間，方便的話附幾張現況照片：`,
     link,
     '填完之後還可以再改，見面時我們就能直接討論細節，謝謝！',
-  ].join('\n')
+  ].join('\n') + portfolioReminder(portfolioLink)
 }
 
 const maxAreaPing = 10000
@@ -75,35 +78,8 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
   }
 }
 
-export function intakeTime(intake: ClientIntake): string {
-  if (intake.updatedAt) {
-    return `${formatShortDateTime(intake.updatedAt)} 填寫`
-  }
-  if (intake.lastOpenedAt) {
-    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
-  }
-  return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
-}
-
-export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
-  return intakes.filter((intake) => intake.status === 'submitted' && !intake.pausedAt)
-}
-
 export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, today: string): number {
   return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
-}
-
-export function longestWaiting(intakes: ClientIntake[], today: string): number {
-  return Math.max(0, ...intakes.map((intake) => daysAwaitingDesigner(intake, today)))
-}
-
-export type MeetingStage = 'none' | 'ahead' | 'passed'
-
-export function meetingStage(intake: Pick<ClientIntake, 'meetingOn'>, today: string): MeetingStage {
-  if (!intake.meetingOn) {
-    return 'none'
-  }
-  return intake.meetingOn >= today ? 'ahead' : 'passed'
 }
 
 export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt'>): string {
@@ -115,17 +91,10 @@ export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contac
   return `${name ? `${name}您好` : '您好'}，謝謝您填了需求調查，內容我都看過了！想跟您約時間見面，聊聊您的想法，也看看房子的現況。請問最近哪幾天、什麼時段您比較方便呢？`
 }
 
-export const openedNoticeDays = 7
-
 export function openedUnfilled(intake: ClientIntake): boolean {
   return intake.status === 'waiting' && intake.lastOpenedAt !== null
 }
 
 export function intakeStatus(intake: ClientIntake): { text: string; badge: string } {
   return openedUnfilled(intake) ? { text: '已看過、未填', badge: 'requested' } : statusLabels[intake.status]
-}
-
-export function recentlyOpenedUnfilled(intakes: ClientIntake[], now: Date): ClientIntake[] {
-  const since = now.getTime() - openedNoticeDays * 24 * 60 * 60 * 1000
-  return intakes.filter((intake) => openedUnfilled(intake) && !intake.pausedAt && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
 }

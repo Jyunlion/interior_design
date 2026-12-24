@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -21,8 +22,29 @@ type CatalogInput struct {
 type CatalogItem struct {
 	ID int64 `json:"id"`
 	CatalogInput
-	UseCount  int64     `json:"useCount"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	UseCount   int64      `json:"useCount"`
+	UpdatedAt  time.Time  `json:"updatedAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+}
+
+const catalogColumns = `id, trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost, last_used_at`
+
+const suggestedCatalogLimit = 200
+
+func scanCatalogItem(row interface{ Scan(...any) error }) (CatalogItem, error) {
+	var item CatalogItem
+	var updatedAt string
+	var lastUsedAt sql.NullString
+	err := row.Scan(&item.ID, &item.Trade, &item.Name, &item.Unit, &item.UnitPrice, &item.BrandModel, &item.UseCount, &updatedAt, &item.UnitCost, &lastUsedAt)
+	if err != nil {
+		return CatalogItem{}, err
+	}
+	item.UpdatedAt = mustParseTime(updatedAt)
+	if lastUsedAt.Valid {
+		used := mustParseTime(lastUsedAt.String)
+		item.LastUsedAt = &used
+	}
+	return item, nil
 }
 
 func (input CatalogInput) normalized() (CatalogInput, error) {
@@ -41,22 +63,28 @@ func (input CatalogInput) normalized() (CatalogInput, error) {
 
 func (s *Store) ListCatalog(ctx context.Context, query string) ([]CatalogItem, error) {
 	pattern := "%" + strings.TrimSpace(query) + "%"
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost FROM catalog_items
+	return s.catalogItems(ctx,
+		`SELECT `+catalogColumns+` FROM catalog_items
 		 WHERE trade ILIKE ? OR name ILIKE ? OR brand_model ILIKE ?
-		 ORDER BY use_count DESC, updated_at DESC, id LIMIT 200`, pattern, pattern, pattern)
+		 ORDER BY use_count DESC, updated_at DESC, id LIMIT ?`, pattern, pattern, pattern, suggestedCatalogLimit)
+}
+
+func (s *Store) WholeCatalog(ctx context.Context) ([]CatalogItem, error) {
+	return s.catalogItems(ctx, `SELECT `+catalogColumns+` FROM catalog_items ORDER BY use_count DESC, updated_at DESC, id`)
+}
+
+func (s *Store) catalogItems(ctx context.Context, query string, args ...any) ([]CatalogItem, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	items := []CatalogItem{}
 	for rows.Next() {
-		var item CatalogItem
-		var updatedAt string
-		if err := rows.Scan(&item.ID, &item.Trade, &item.Name, &item.Unit, &item.UnitPrice, &item.BrandModel, &item.UseCount, &updatedAt, &item.UnitCost); err != nil {
+		item, err := scanCatalogItem(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scan catalog: %w", err)
 		}
-		item.UpdatedAt = mustParseTime(updatedAt)
 		items = append(items, item)
 	}
 	return items, rows.Err()
@@ -106,30 +134,25 @@ func (s *Store) DeleteCatalogItem(ctx context.Context, id int64) error {
 }
 
 func (s *Store) getCatalogItem(ctx context.Context, id int64) (CatalogItem, error) {
-	var item CatalogItem
-	var updatedAt string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost FROM catalog_items WHERE id = ?`, id).
-		Scan(&item.ID, &item.Trade, &item.Name, &item.Unit, &item.UnitPrice, &item.BrandModel, &item.UseCount, &updatedAt, &item.UnitCost)
-	if err != nil {
-		return CatalogItem{}, notFoundIfNoRows(err)
-	}
-	item.UpdatedAt = mustParseTime(updatedAt)
-	return item, nil
+	item, err := scanCatalogItem(s.db.QueryRowContext(ctx, `SELECT `+catalogColumns+` FROM catalog_items WHERE id = ?`, id))
+	return item, notFoundIfNoRows(err)
 }
 
-func learnCatalog(ctx context.Context, tx *Tx, items []domain.LineItem, now string) error {
+func learnCatalog(ctx context.Context, tx *Tx, caseID int64, items []domain.LineItem, now string) error {
+	if sample, err := isSampleCase(ctx, tx, caseID); sample || err != nil {
+		return err
+	}
 	for _, item := range items {
 		if item.QuantityMilli < 0 {
 			continue
 		}
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO catalog_items (trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost)
-			 VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+			`INSERT INTO catalog_items (trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost, last_used_at)
+			 VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
 			 ON CONFLICT (trade, name, unit, brand_model)
-			 DO UPDATE SET unit_price = excluded.unit_price, use_count = catalog_items.use_count + 1, updated_at = excluded.updated_at,
+			 DO UPDATE SET unit_price = excluded.unit_price, use_count = catalog_items.use_count + 1, updated_at = excluded.updated_at, last_used_at = excluded.last_used_at,
 			   unit_cost = CASE WHEN excluded.unit_cost > 0 THEN excluded.unit_cost ELSE catalog_items.unit_cost END`,
-			item.Trade, item.Name, item.Unit, item.UnitPrice, item.BrandModel, now, item.UnitCost)
+			item.Trade, item.Name, item.Unit, item.UnitPrice, item.BrandModel, now, item.UnitCost, now)
 		if err != nil {
 			return fmt.Errorf("learn catalog: %w", err)
 		}

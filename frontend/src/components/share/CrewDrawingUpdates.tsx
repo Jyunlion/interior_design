@@ -1,9 +1,10 @@
-import { api, shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
-import type { DrawingVersionRef, ShareCrew, ShareDrawingUpdate } from '../../api/types.ts'
-import { previewTypes } from '../../lib/crewDrawings.ts'
+import { api, shareProgressDocumentUrl } from '../../api/client.ts'
+import type { DrawingVersionRef, SharedPlan, ShareCrew, ShareDrawingUpdate } from '../../api/types.ts'
 import { seenButtonLabel } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import DrawingPreview from './DrawingPreview.tsx'
+import SharedPlanButton from './SharedPlanButton.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/drawing-updates.css'
 
@@ -13,21 +14,16 @@ function VersionTile({ token, title, version, current = false }: VersionProps) {
   const url = shareProgressDocumentUrl(token, version.documentId)
   const label = `${current ? '新版' : '舊版'}・第 ${version.version} 版`
   return (
-    <a className={`drawing-version${current ? ' drawing-version--current' : ''}`} href={url} target="_blank" rel="noreferrer" aria-label={`打開${title}${label}`}>
-      {previewTypes.includes(version.contentType) ? (
-        <img className="drawing-version__preview" src={thumbUrl(url)} alt="" loading="lazy" />
-      ) : (
-        <span className="drawing-version__preview drawing-version__preview--file" aria-hidden="true">
-          {version.contentType === 'application/pdf' ? 'PDF' : '圖'}
-        </span>
-      )}
+    <a className={`drawing-version${current ? ' drawing-version--current' : ''}`} href={url} target="_blank" rel="noreferrer">
+      <DrawingPreview token={token} documentId={version.documentId} contentType={version.contentType} preview={version.preview} className="drawing-version__preview" />
       <span className="drawing-version__label">{label}</span>
       <span className="muted">{current ? '照這張做' : '不要再用'}</span>
+      <span className="visually-hidden">{`，打開${title}`}</span>
     </a>
   )
 }
 
-function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { update: ShareDrawingUpdate; main: boolean }) {
+function DrawingUpdate({ token, update, plans, main, onUpdated }: UpdateProps & { update: ShareDrawingUpdate; plans?: SharedPlan[]; main: boolean }) {
   const titleId = `drawing-update-${update.documentId}`
   return (
     <section className="drawing-update" aria-labelledby={titleId}>
@@ -48,6 +44,7 @@ function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { updat
         <VersionTile token={token} title={update.title} version={update} current />
         {update.previous && <VersionTile token={token} title={update.title} version={update.previous} />}
       </div>
+      <SharedPlanButton token={token} drawing={{ id: update.documentId, title: update.title, version: update.version }} plans={plans} />
       <ConfirmForm
         label={seenButtonLabel}
         compactName
@@ -60,8 +57,8 @@ function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { updat
   )
 }
 
-function CrewDrawingUpdates({ token, crew, main = true, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates'>; main?: boolean }) {
-  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} main={main} onUpdated={onUpdated} />)
+function CrewDrawingUpdates({ token, crew, main = true, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates' | 'plans'>; main?: boolean }) {
+  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} plans={crew.plans} main={main} onUpdated={onUpdated} />)
 }
 
 export default CrewDrawingUpdates

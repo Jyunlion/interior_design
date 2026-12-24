@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput } from '../../api/types.ts'
@@ -9,7 +9,6 @@ import {
   materialOrderCanExpense,
   materialOrderDatesLine,
   materialOrdersAnchor,
-  materialOrdersWarningSummary,
   materialOrderWarningLines,
   maxMaterialOrderItem,
   selectionOrderItem,
@@ -27,7 +26,9 @@ import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { useLoaded } from '../../lib/useLoaded.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import '../../styles/selection-orders.css'
 
@@ -202,6 +203,14 @@ type RowProps = {
 function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
   const arrived = materialOrderArrived(order)
   const warnings = arrived ? [] : materialOrderWarningLines(order, today)
+  const { menu } = useRowMenu({
+    subject: order.item,
+    actions: [
+      { label: '編輯', onSelect: onEdit },
+      ...(!arrived && materialOrderCanExpense(order) ? [{ label: '記成支出', onSelect: () => onExpense(true) }] : []),
+      ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : []),
+    ],
+  })
   return (
     <li className="group__item material-order stack">
       <div className="row">
@@ -220,29 +229,24 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
       ) : (
-        <div className="button-row material-order__actions">
-          {materialOrderCanExpense(order) && (
-            <button type="button" className="button button--primary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
-              記成支出
-            </button>
-          )}
+        <div className="card-foot">
           {arrived ? (
-            <button type="button" className="button button--secondary button--small" aria-label={`改回未到：${order.item}`} disabled={busy} onClick={onReopen}>
-              改回未到
-            </button>
+            materialOrderCanExpense(order) && (
+              <button type="button" className="button button--secondary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
+                記成支出
+              </button>
+            )
           ) : (
             <>
-              <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+              <button type="button" className="button button--secondary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
                 已到貨
               </button>
-              <a className="button button--line button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
+              <a className="button button--quiet button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
                 LINE 問廠商
               </a>
             </>
           )}
-          <button type="button" className="button button--quiet button--small" aria-label={`編輯：${order.item}`} onClick={onEdit}>
-            編輯
-          </button>
+          {menu}
         </div>
       )}
     </li>
@@ -269,7 +273,9 @@ function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[];
   )
 }
 
-function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Case; refresh?: number; onChanged: () => void }) {
+type Props = { caseData: Case; refresh?: number; onLoaded?: (orders: MaterialOrder[]) => void; onChanged: () => void }
+
+function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Props) {
   const [data, setData] = useState<CaseMaterialOrdersData | null>(null)
   const rows = useRowEditors()
   const [error, setError] = useState('')
@@ -286,17 +292,16 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
     }
   }, [targeted, loaded])
 
-  const load = useCallback(() => {
-    api
-      .listMaterialOrders(caseData.id)
-      .then((next) => {
-        setData(next)
-        setError('')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load, refresh])
+  const { load } = useFreshLoad(
+    `${caseData.id}:${refresh}`,
+    () => api.listMaterialOrders(caseData.id),
+    (next) => {
+      setData(next)
+      onLoaded?.(next.orders)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const stopExpensing = (id: number) => setExpensing((current) => current.filter((other) => other !== id))
 
@@ -326,7 +331,6 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
     return <ErrorText message={error} />
   }
   const open = data.orders.filter((order) => !materialOrderArrived(order))
-  const warning = materialOrdersWarningSummary(open)
   const adding = rows.isOpen('new')
   const toSend = ordersToSend(data.orders, today)
   return (
@@ -342,11 +346,6 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
         )}
       </div>
       {data.orders.length === 0 && !adding && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
-      {warning && (
-        <p className="notice notice--warning" role="status">
-          {warning}，記得問廠商。
-        </p>
-      )}
       {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
       <RowEditor rows={rows} row="new">
         <MaterialOrderForm

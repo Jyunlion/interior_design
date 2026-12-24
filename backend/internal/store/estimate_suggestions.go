@@ -129,7 +129,7 @@ func pastQuotes(ctx context.Context, q queryer, exceptCaseID int64) ([]datedQuot
 	err := eachRow(ctx, q, "past quotes",
 		`SELECT q.id, q.discount, COALESCE(q.confirmed_at, ''), c.area_ping, COALESCE(e.area_milli, 0), `+caseHouseType+`
 		 FROM (`+latestConfirmed+`) q
-		 JOIN cases c ON c.id = q.case_id
+		 JOIN `+realCases+` c ON c.id = q.case_id
 		 `+caseHouseJoins+`
 		 ORDER BY q.confirmed_at DESC, q.id DESC`, []any{exceptCaseID},
 		func(row rowScanner) error {
@@ -244,7 +244,10 @@ func usuallyExcluded(lines []EstimateLine) []EstimateLine {
 	return excluded
 }
 
-func rememberEstimate(ctx context.Context, tx *Tx, input EstimateInput, now string) error {
+func rememberEstimate(ctx context.Context, tx *Tx, caseID int64, input EstimateInput, now string) error {
+	if sample, err := isSampleCase(ctx, tx, caseID); err != nil || sample {
+		return err
+	}
 	for _, line := range input.Lines {
 		if !line.Included || line.Basis != EstimateManual {
 			continue

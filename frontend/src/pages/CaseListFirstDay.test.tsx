@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../api/types.ts'
@@ -18,7 +18,7 @@ function makeCase(id: number, summary: Partial<Case['summary']> = {}): Case {
     createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
-      paidTotal: 0, overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null, changeWaitingDays: null,
+      paidTotal: 0, overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
       ...summary,
     },
   }
@@ -42,6 +42,9 @@ function stubApi({ cases = [], archived = [], quotes = {}, agreements = {}, stud
     }
     if (url.endsWith('/api/cases')) {
       return Promise.resolve(jsonResponse(cases))
+    }
+    if (url.endsWith('/api/sample-case')) {
+      return Promise.resolve(jsonResponse({ id: 9 }))
     }
     if (url.endsWith('/api/studio')) {
       return Promise.resolve(jsonResponse(studio))
@@ -140,5 +143,47 @@ describe('CaseListPage first day guide', () => {
     renderHome()
     expect(await screen.findByText('還沒有案件，先新增一個吧。')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '新增第一個案件' })).toBeNull()
+  })
+
+  it('opens a sample case from the guide with one request, however often it is tapped', async () => {
+    const fetchMock = stubApi({})
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<CaseListPage />} />
+          <Route path="/cases/:caseId" element={<p>範例打開了</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const button = await screen.findByRole('button', { name: '看範例案件' })
+    fireEvent.click(button)
+    expect(screen.getByRole('button', { name: '正在準備範例…' })).toBeDisabled()
+    fireEvent.click(button)
+    expect(await screen.findByText('範例打開了')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/sample-case'))).toHaveLength(1)
+  })
+
+  it('still offers a new case when there are only archived cases and the sample', async () => {
+    stubApi({ cases: [{ ...makeCase(9), sample: true }], archived: [makeCase(3)] })
+    renderHome()
+    expect(await screen.findByRole('button', { name: '看範例案件' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '新增案件' })).toBeInTheDocument()
+  })
+
+  it('still greets a new account that only has the sample case', async () => {
+    stubApi({ cases: [{ ...makeCase(9, { confirmedQuoteTotal: 1_000_000 }), sample: true }] })
+    renderHome()
+    expect(await screen.findByRole('link', { name: '新增第一個案件' })).toBeInTheDocument()
+    expect(stepRows()[1]).toHaveTextContent('還沒做')
+    expect(screen.getByRole('link', { name: /案件9/ })).not.toHaveTextContent('等業主')
+    expect(screen.queryByText(/所有案件/)).toBeNull()
+  })
+
+  it('lists the sample last and leaves it out of the count', async () => {
+    stubApi({ cases: [{ ...makeCase(9), sample: true }, makeCase(7, { quoteWaitingDays: 2 }), makeCase(8, { confirmedQuoteTotal: 5 })] })
+    renderHome()
+    expect(await screen.findByRole('heading', { name: '所有案件 2 案' })).toBeInTheDocument()
+    const cards = within(screen.getByRole('region', { name: '案件清單' })).getAllByRole('listitem')
+    expect(cards[2]).toHaveTextContent('案件9')
   })
 })

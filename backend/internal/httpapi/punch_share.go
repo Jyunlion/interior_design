@@ -21,6 +21,8 @@ type sharePunchItem struct {
 	PhotoIDs    []int64               `json:"photoIds"`
 	FixReport   *store.PunchFixReport `json:"fixReport"`
 	CreatedAt   time.Time             `json:"createdAt"`
+	Mark        *store.PunchMark      `json:"mark,omitempty"`
+	Recheck     *store.PunchRecheck   `json:"recheck,omitempty"`
 }
 
 func (a *api) dispatchPunchTrade(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +59,7 @@ func (a *api) sharePunchItems(ctx context.Context, scope store.PunchScope) ([]sh
 	shared := make([]sharePunchItem, 0, len(items))
 	for _, item := range items {
 		shared = append(shared, sharePunchItem{ID: item.ID, Location: item.Location, Description: item.Description,
-			PhotoIDs: item.PhotoIDs, FixReport: item.FixReport, CreatedAt: item.CreatedAt})
+			PhotoIDs: item.PhotoIDs, FixReport: item.FixReport, CreatedAt: item.CreatedAt, Mark: item.Mark, Recheck: item.Recheck})
 	}
 	return shared, nil
 }

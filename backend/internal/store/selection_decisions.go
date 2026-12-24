@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -131,7 +132,11 @@ func (d *selectionDecisions) addTo(selections []Selection) {
 			places[selection.place()] = decision
 		}
 		row := d.rows[selection.ID]
-		decision.addOption(row, d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays}))
+		order := d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays})
+		if order.LeadDays > 0 || order.InStock {
+			selection.LeadDays = &order.LeadDays
+		}
+		decision.addOption(row, order)
 		selection.Decision = decision
 	}
 	for _, decision := range places {
@@ -204,6 +209,16 @@ func UnseenDecideDays(selections []Selection) []ShownDecideDay {
 		}
 	}
 	return unseen
+}
+
+func UnseenFirstDecideDay(selections []Selection) []ShownDecideDay {
+	open := OpenDecisions(selections)
+	if len(open) == 0 {
+		return nil
+	}
+	return UnseenDecideDays(slices.DeleteFunc(slices.Clone(selections), func(selection Selection) bool {
+		return selection.Location != open[0].Location || selection.Item != open[0].Item
+	}))
 }
 
 func (s *Store) RecordDecideDaysSeen(ctx context.Context, shown []ShownDecideDay) error {

@@ -1,6 +1,7 @@
-import { photoUrl, thumbUrl } from '../../api/client.ts'
+import { photoUrl } from '../../api/client.ts'
 import type { ConcealedPhotoGroup } from '../../api/types.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
+import PhotoLinks from '../PhotoLinks.tsx'
 import '../../styles/crew-photo-list.css'
 
 const maxTitleLength = 40
@@ -33,13 +34,7 @@ function ConcealedPhotos({ groups, hint }: { groups: ConcealedPhotoGroup[]; hint
         <section key={`${group.source}-${group.id}`} className="concealed-photos__group" aria-label={groupTitle(group)}>
           <span className="group__title">{groupTitle(group)}</span>
           <span className="muted">{groupSource(group)}</span>
-          <div className="photo-grid">
-            {group.photoIds.map((id) => (
-              <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                <img src={thumbUrl(photoUrl(id))} alt={`${groupTitle(group)}照片`} loading="lazy" />
-              </a>
-            ))}
-          </div>
+          <PhotoLinks ids={group.photoIds} srcFor={photoUrl} alt={`${groupTitle(group)}照片`} />
         </section>
       ))}
     </details>

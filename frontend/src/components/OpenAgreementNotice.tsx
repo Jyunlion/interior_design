@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
-import type { DesignAgreement } from '../api/types.ts'
+import { errorMessage } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 
-function OpenAgreementNotice({ agreement }: { agreement: DesignAgreement }) {
+function OpenAgreementNotice({ agreement, onStop }: { agreement: { id: number; version: number }; onStop: (id: number) => Promise<unknown> }) {
   const [stopped, setStopped] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -12,7 +11,7 @@ function OpenAgreementNotice({ agreement }: { agreement: DesignAgreement }) {
   async function stop() {
     setBusy(true)
     try {
-      await api.stopDesignAgreement(agreement.id)
+      await onStop(agreement.id)
       setStopped(true)
       setError('')
     } catch (failure) {

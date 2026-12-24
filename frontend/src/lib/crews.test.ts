@@ -27,7 +27,6 @@ import {
   pastDay,
   pastDayRange,
   rescheduleConflictNotice,
-  telHref,
   unlistedCrews,
 } from './crews.ts'
 
@@ -98,7 +97,6 @@ describe('crews', () => {
     it('parses trades typed with any separator', () => {
       expect(parseTrades(' 水電、冷氣,木作，水電 / 油漆 ')).toEqual(['水電', '冷氣', '木作', '油漆'])
       expect(parseTrades('  ')).toEqual([])
-      expect(telHref('0912-345 678')).toBe('tel:0912345678')
     })
 
     it('groups contacts by trade with untagged ones last', () => {
@@ -132,7 +130,7 @@ describe('crews', () => {
       expect(pastDay('2026-03-02', '2026-12-11')).toBe('3/2（一）')
       expect(pastDay('2025-03-02', '2026-12-11')).toBe('2025/3/2')
       expect(pastDayRange('2025-12-30', '2026-01-02', '2026-12-11')).toBe('2025/12/30～1/2（五）')
-      const work = { id: 1, caseId: 1, caseName: '王宅', trade: '水電', startsOn: '2026-12-01', endsOn: '2026-12-03', doneAt: null }
+      const work = { id: 1, caseId: 1, caseName: '王宅', trade: '水電', startsOn: '2026-12-01', endsOn: '2026-12-03', doneAt: null, archived: false, confirmed: true }
       expect(assignmentState(work, '2026-12-03')).toBe('scheduled')
       expect(assignmentState(work, '2026-12-04')).toBe('unreported')
       expect(assignmentState({ ...work, doneAt: '2026-12-03T10:00:00Z' }, '2026-12-04')).toBe('done')

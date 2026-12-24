@@ -47,7 +47,7 @@ func TestClientQuoteShowsOnlyTheEstimateThatWasSentBefore(t *testing.T) {
 	}
 
 	tc.quoteAction(quote.ID, "withdraw", http.StatusOK)
-	sent := tc.estimateAction(draft.ID, "send", http.StatusOK)
+	sent := tc.giveEstimate(caseID, draft.ID)
 	quote = tc.quoteAction(quote.ID, "send", http.StatusOK)
 	want := sharePriorEstimate{Total: domain.EstimateRange{Low: 745_500, High: 997_500}, TaxRate: 5, Token: sent.ShareToken}
 	if shown := prior(quote.ShareToken); shown == nil || *shown != want {

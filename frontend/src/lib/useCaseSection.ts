@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { caseSections, type CaseSection } from './caseAlerts.ts'
 import { revealWhenSettled } from './reveal.ts'
 
-function sectionInHash(hash: string): CaseSection | null {
+export function sectionInHash(hash: string): CaseSection | null {
   return caseSections.find((section) => hash === `#${section}`) ?? null
 }
 

@@ -1,31 +1,55 @@
-import { api, cabinetsApi, designStepsApi, estimatesApi, finalDesignApi, needsApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
-import type { CaseTabState } from './caseTabs.ts'
+import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
+import { crewShiftApi } from '../api/crewShift.ts'
+import { keptPhotosApi } from '../api/keptPhotos.ts'
+import { photoSpotsApi } from '../api/photoSpots.ts'
+import { plansApi } from '../api/plans.ts'
+import { punchWalkApi } from '../api/punchWalk.ts'
+import { resolveCaseTab, type CaseTabState, type DesignView } from './caseTabs.ts'
 
-function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
-  if (tab === 'quotes' && quoteView === 'proposals') {
+function designRequests(caseId: number, view: DesignView): void {
+  if (view === 'proposals') {
     api.listProposals(caseId)
-    needsApi.list(caseId)
-    finalDesignApi.get(caseId)
     api.listLinkOpens(caseId)
-  } else if (tab === 'quotes' && quoteView === 'design-agreement') {
+  } else if (view === 'design-agreement') {
     api.listDesignAgreements(caseId)
     api.listClientRequests(caseId)
     api.listLinkOpens(caseId)
-  } else if (tab === 'quotes' && quoteView === 'design-steps') {
+  } else if (view === 'design-steps') {
     designStepsApi.schedule(caseId)
-  } else if (tab === 'quotes') {
-    api.listQuotes(caseId)
-    api.listClientRequests(caseId)
-    api.listMeasurements(caseId)
-    surfacesApi.get(caseId)
-    api.listLinkOpens(caseId)
-    estimatesApi.list(caseId)
-  } else if (tab === 'changes' && changeView === 'meetings') {
+  } else if (view === 'meetings') {
     api.listMeetings(caseId)
-  } else if (tab === 'changes') {
+    api.listCaseAppointments(caseId)
+  } else if (view === 'selections') {
+    api.listSelections(caseId)
+    surfacesApi.get(caseId)
+    api.listSelectionTakeBacks(caseId)
+    api.listClientItems(caseId)
+    api.listSelectionOrders(caseId)
+    api.listMaterialOrders(caseId)
+    plansApi.spots(caseId)
+  } else if (view === 'documents') {
+    api.listDocuments(caseId)
+    api.listDrawingReviews(caseId)
+    api.listDrawingViews(caseId)
+    plansApi.spots(caseId)
+    api.listLinkOpens(caseId)
+  } else {
+    api.designOverview(caseId)
+  }
+}
+
+function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quoteView }: CaseTabState): void {
+  if (tab === 'design') {
+    designRequests(caseId, designView)
+  } else if (tab === 'quotes' && quoteView === 'changes') {
     api.listChangeOrders(caseId)
     api.listClientRequests(caseId)
     api.listLinkOpens(caseId)
+  } else if (tab === 'quotes') {
+    api.listQuotes(caseId)
+    api.listClientRequests(caseId)
+    api.listLinkOpens(caseId)
+    estimatesApi.list(caseId)
   } else if (tab === 'payments' && moneyView === 'expenses') {
     api.listExpenses(caseId)
     api.getCaseProfit(caseId)
@@ -41,7 +65,6 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.getStudio()
   } else if (tab === 'site' && siteView === 'schedule') {
     api.listCaseSchedule(caseId)
-    finalDesignApi.get(caseId)
     api.listCrewIssues(caseId)
     api.listCaseAppointments(caseId)
     api.listLinkOpens(caseId)
@@ -50,28 +73,20 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listCrewNameDismissals()
     api.listPhotoLists()
     api.listWorkStandards()
-  } else if (tab === 'site' && siteView === 'selections') {
-    api.listSelections(caseId)
-    surfacesApi.get(caseId)
-    api.listSelectionTakeBacks(caseId)
-    finalDesignApi.get(caseId)
-    api.listClientItems(caseId)
-    api.listSelectionOrders(caseId)
-    api.listMaterialOrders(caseId)
-  } else if (tab === 'site' && siteView === 'documents') {
-    api.listDocuments(caseId)
-    finalDesignApi.get(caseId)
-    api.listDrawingReviews(caseId)
-    api.listDrawingViews(caseId)
-    api.listLinkOpens(caseId)
+    crewShiftApi.notices(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
-    finalDesignApi.get(caseId)
     api.listCaseSchedule(caseId)
+    api.listCaseAppointments(caseId)
     api.listLineDays(caseId)
+    photoSpotsApi.list(caseId)
+    keptPhotosApi.listOfCase(caseId)
     api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
+    punchWalkApi.rooms(caseId)
+    plansApi.spots(caseId)
+    keptPhotosApi.listOfCase(caseId)
     api.listRepairs(caseId)
     api.concealedPhotos(caseId)
     api.listBeforeAfter(caseId)
@@ -80,7 +95,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
   }
 }
 
-export function prefetchCasePage(caseId: number, view: CaseTabState): void {
+export function prefetchCasePage(caseId: number, param: string | null): void {
   prefetch(() => {
     api.listFinishChanges(caseId)
     api.listCaseSchedule(caseId)
@@ -89,7 +104,10 @@ export function prefetchCasePage(caseId: number, view: CaseTabState): void {
     api.listCrewRequests(caseId)
     api.listCrewClaims(caseId)
     api.clientTodos(caseId)
-    tabRequests(caseId, view)
+    tabRequests(caseId, resolveCaseTab(param))
+    if (param === null) {
+      api.designOverview(caseId)
+    }
   })
 }
 

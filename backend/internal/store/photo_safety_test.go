@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"slices"
 	"testing"
 )
 
@@ -24,7 +25,7 @@ func TestThumbnailSkipsImagesTooLargeToDecodeSafely(t *testing.T) {
 	if encoded.Len() > MaxPhotoBytes {
 		t.Fatalf("bomb is %d bytes, larger than the upload cap", encoded.Len())
 	}
-	_, err := makeThumbnail(bytes.NewReader(encoded.Bytes()))
+	_, err := makeThumbnail(bytes.NewReader(encoded.Bytes()), ScreenSize)
 	if !errors.Is(err, ErrNoThumbnail) {
 		t.Fatalf("decoding a %d-byte PNG of 144 megapixels: err = %v, want ErrNoThumbnail", encoded.Len(), err)
 	}
@@ -57,5 +58,14 @@ func TestPhotoContentMustMatchDeclaredType(t *testing.T) {
 				t.Fatalf("err = %v, want ErrInvalid", err)
 			}
 		})
+	}
+}
+
+func TestDeletingAPhotoTakesEverySizeWithIt(t *testing.T) {
+	t.Parallel()
+	got := withThumbs([]string{"cases/1/a.png"})
+	want := []string{"cases/1/a.png", "cases/1/a.png.thumb.jpg", "cases/1/a.png.screen.jpg"}
+	if !slices.Equal(got, want) {
+		t.Errorf("files to delete = %v, want %v", got, want)
 	}
 }

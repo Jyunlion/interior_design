@@ -1,5 +1,5 @@
 import { formatMoney } from './format.ts'
-import type { BankMatchCandidate, BankMatchLine, DepositConfidence, PaymentInput } from '../api/types.ts'
+import type { BankMatchCandidate, BankMatchLine, DepositConfidence, PaymentInput, TransferBatchInput } from '../api/types.ts'
 
 export const confidenceLabels: Record<DepositConfidence, string> = {
   amount_tail: '金額＋末五碼',
@@ -44,6 +44,10 @@ export function depositPayment(line: BankMatchLine, candidate: BankMatchCandidat
     method: 'transfer',
     accountLast5: line.tail || candidate.accountLast5,
   }
+}
+
+export function depositBatch(line: BankMatchLine, candidate: BankMatchCandidate): TransferBatchInput {
+  return { amount: line.amount, paidOn: line.date, accountLast5: line.tail || candidate.accountLast5, parts: [] }
 }
 
 export function lineChoices(line: BankMatchLine): BankMatchCandidate[] {

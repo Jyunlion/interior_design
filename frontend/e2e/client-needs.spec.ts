@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
+import { createIntakeLink, leadRow, logIn, pickFromMore, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, markSent, openClient, openFold, sendToLine, uniqueSuffix } from './journey.ts'
 
 type NeedList = { needs: { id: number; text: string }[] }
@@ -16,7 +16,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     photoIds: [], referencePhotoIds: [],
   })
   await page.goto('/intakes')
-  await leadRow(page, name).getByRole('link', { name: `建案抓概算：${name}` }).click()
+  await pickFromMore(leadRow(page, name), '建案抓概算')
   await expect(page.getByLabel('案件名稱')).toHaveValue(name)
   await page.getByRole('button', { name: '建立案件' }).click()
   await expect(page.getByRole('heading', { name: '概算（第 1 版）' })).toBeVisible()
@@ -24,14 +24,16 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
   await apiCall(page, 'PUT', `/cases/${caseId}/measurements`, { items: [{ name: '和室', lengthCm: 300, widthCm: 300, heightCm: 260, note: '' }] })
 
   await test.step('designer brings in the intake answers after a preview, once', async () => {
-    await page.goto(`/cases/${caseId}?tab=proposals`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^需求清單/ }).click()
     await page.getByRole('button', { name: '從需求調查帶入（6 項）' }).click()
     const preview = page.getByRole('region', { name: '從需求調查帶入' })
     await preview.getByRole('checkbox', { name: /收納：衣服鞋包多/ }).uncheck()
     await preview.getByRole('button', { name: '加入 5 項' }).click()
     await expect(page.getByRole('region', { name: '和室', exact: true })).toContainText('可以睡客人')
-    await expect(page.getByRole('button', { name: '從需求調查帶入（1 項）' })).toBeVisible()
+    await page.getByRole('button', { name: '更多：需求清單' }).click()
+    await expect(page.getByRole('menuitem', { name: '從需求調查帶入（1 項）' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('region', { name: '全室', exact: true })).toContainText('家裡有養貓家裡狀況')
     await expect(page.getByRole('checkbox', { name: /家裡有養貓/ })).toHaveCount(0)
   })
@@ -112,7 +114,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(notice).not.toContainText('家裡有養貓')
     await expect(notice).not.toContainText('六人份洗碗機')
     await notice.getByRole('button', { name: '已排進設計：客廳：保留或沿用鋼琴' }).click()
-    const settled = page.getByRole('alert').filter({ hasText: '「一定要」的需求都排進設計了' })
+    const settled = page.getByRole('alert').filter({ hasText: '需求都處理好了' })
     await expect(settled).toBeVisible()
     await settled.getByRole('button', { name: '繼續傳' }).click()
     await expect(settled).toHaveCount(0)

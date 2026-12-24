@@ -4,6 +4,7 @@ export type OfferedUndo = {
   removedLabel: string
   removals: number
   undo: () => void
+  done?: string
 }
 
 export type UndoableRemoval<T> = OfferedUndo & {

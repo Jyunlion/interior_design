@@ -10,7 +10,7 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
       paidTotal: 0, overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
-      changeWaitingDays: null, ...summary,
+      ...summary,
     },
   }
 }
@@ -71,6 +71,9 @@ describe('todayTasks readiness before a crew starts', () => {
     const [asked] = todayTasks([makeCase(7, '林宅', { needsToReview: 1, listsAsked: ['cabinets'] })], [], '2026-12-21')
     expect(asked.to).toBe('/cases/7/cabinets')
     expect(focusReason(makeCase(7, '林宅', { needsToReview: 1, listsAsked: ['cabinets'] }), 'clientReplies')).toBe('業主請你修改 1 份清單、需求清單的補充 1 項')
+    const proposalAsked = makeCase(7, '林宅', { proposalsAsked: [4] })
+    expect(todayTasks([proposalAsked], [], '2026-12-21')[0].to).toBe('/proposals/4')
+    expect(focusReason(proposalAsked, 'clientReplies')).toBe('業主請你修改 1 份設計提案')
   })
 
   it('still lists a waiting drawing that no upcoming crew needs', () => {
@@ -112,7 +115,7 @@ describe('todayTasks', () => {
     expect(todayTasks(cases, [payable(20000), payable(9000)])).toEqual([
       { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 29,000', to: '/money#payables' },
       { key: 'transferReports', label: '業主已回報匯款，待確認 1 筆', detail: '林宅', to: '/cases/1?tab=payments' },
-      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
+      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money#billable' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅' },
       { key: 'clientReplies', label: '業主回覆待看 2 件', detail: '陳宅', to: '/cases/2?tab=schedule' },
@@ -168,6 +171,7 @@ describe('todayTasks', () => {
     ['crewReadiness', { crewReadiness: [{ assignmentId: 1, trade: '木作', crewName: '阿德', startsOn: '2026-12-20', gaps: [{ kind: 'selections', names: ['客廳地板'] }] }] }, '木作 12/20（日）進場，還缺 1 項選材'],
     ['selectionsToOrder', { selectionsToOrder: [{ name: '客浴 地磚', trade: '泥作', crewStartsOn: '2026-12-30', orderBy: '2026-12-16' }] }, '選材該下訂：客浴 地磚，12/16（三）就該訂了'],
     ['feedback', { feedbackDue: 1 }, '驗收滿 7 天還沒留回饋'],
+    ['weeklyReport', { weeklyReport: { due: true } }, '本週進度還沒傳'],
   ] as [TodayFocus, Partial<Case['summary']>, string][])('says why a case is listed under %s', (focus, summary, reason) => {
     expect(focusReason(makeCase(7, '林宅', summary), focus, '2026-12-18')).toBe(reason)
   })
@@ -390,7 +394,7 @@ describe('todayTasks order', () => {
     expect(todayTaskOrder.slice(5, 12)).toEqual(['overduePayments', 'transferReports', 'billing', 'todos', 'clientLate', 'overpayments', 'overdueDeposits'])
     expect(todayTaskOrder.slice(12, 18)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder', 'workOrders', 'addedWork'])
     expect(todayTaskOrder.slice(18, 25)).toEqual(['quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
-    expect(todayTaskOrder.slice(-11)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady', 'permit', 'depositDates', 'changeTotal'])
+    expect(todayTaskOrder.slice(-12)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'weeklyReport', 'feedback', 'invoiceReady', 'permit', 'depositDates', 'changeTotal'])
   })
 })
 

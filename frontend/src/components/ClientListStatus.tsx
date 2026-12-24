@@ -1,51 +1,28 @@
 import type { ReactNode } from 'react'
-import type { LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
-import { editedSinceSent, listStatus, type SharedListState } from '../lib/clientList.ts'
-import { formatDateTime } from '../lib/format.ts'
+import type { LinkOpen, ListConfirmation } from '../api/types.ts'
+import { listStatus, type SharedListState } from '../lib/clientList.ts'
+import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
-type AskedProps = { ask: ListAsk<unknown>; asked: string[] }
+type StatusProps = { list: SharedListState; summary: string; opened?: LinkOpen; children?: ReactNode }
 
-function AskedNotice({ ask, asked }: AskedProps) {
-  return (
-    <section className="notice notice--warning need-notice" aria-label="業主請你修改">
-      <p>
-        <strong>{ask.askedBy} 請你修改，還沒確認</strong>
-        <span className="muted">（{formatDateTime(ask.askedAt)}）</span>
-      </p>
-      {ask.message && <p className="pre-wrap">{ask.message}</p>}
-      {asked.length > 0 && <ListChanges changes={asked} />}
-      <p>改好按「傳給業主」，業主會看到改了哪裡，再重新確認。</p>
-    </section>
-  )
-}
-
-type StatusProps = { asked?: string[]; list: SharedListState; summary: string; changes: string[]; editedHint?: string; opened?: LinkOpen }
-
-export function ClientListStatus({ list, summary, asked = [], changes, editedHint, opened }: StatusProps) {
+export function ClientListStatus({ list, summary, opened, children }: StatusProps) {
   const [latest] = list.confirmations
   const { status, label } = listStatus(list)
   return (
     <section className="stack" aria-label="確認狀態">
       <p className="row need-status">
         <StatusBadge status={status} label={label} />
-        <span className="muted">{summary}</span>
+        {status === 'sent' && <span className="muted">{openedLabel(opened)}</span>}
+        {!list.awaiting && latest && (
+          <span className="muted">
+            第 {latest.version} 版，{latest.confirmedBy} 於 {formatNearDateTime(latest.confirmedAt)} 確認
+          </span>
+        )}
       </p>
-      {status === 'sent' && <p className="muted">{openedLabel(opened)}</p>}
-      {list.ask && !list.ask.answered && <AskedNotice ask={list.ask} asked={asked} />}
-      {!list.awaiting && latest && (
-        <p className="muted">
-          第 {latest.version} 版，{latest.confirmedBy} 於 {formatDateTime(latest.confirmedAt)} 確認
-        </p>
-      )}
-      {changes.length > 0 && (
-        <div className="notice notice--warning need-notice">
-          <p>{editedSinceSent(list) ? '業主的連結還是上次傳的內容，這些修改還沒傳：' : `第 ${latest?.version} 版確認後有修改，要再請業主確認：`}</p>
-          <ListChanges changes={changes} />
-          {editedSinceSent(list) && editedHint && <p>{editedHint}</p>}
-        </div>
-      )}
+      {summary && <p className="muted">{summary}</p>}
+      {children}
     </section>
   )
 }
@@ -70,7 +47,7 @@ export function ClientListConfirmations<L>({ confirmations, version }: { confirm
       {confirmations.map((confirmation) => (
         <section key={confirmation.version} className="card stack need-record">
           <p className="group__title">
-            第 {confirmation.version} 版・{confirmation.confirmedBy} 於 {formatDateTime(confirmation.confirmedAt)} 確認
+            第 {confirmation.version} 版・{confirmation.confirmedBy} 於 {formatNearDateTime(confirmation.confirmedAt)} 確認
           </p>
           {version(confirmation.lines)}
         </section>

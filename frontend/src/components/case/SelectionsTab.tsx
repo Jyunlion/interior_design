@@ -1,116 +1,115 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
-import { Link, useLocation } from 'react-router'
-import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { agendaApi, api, errorMessage } from '../../api/client.ts'
+import type { Case, CaseClientTodo, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
+import { agendaRecordPath, openedFromAgenda } from '../../lib/agendaPath.ts'
+import { selectionsBoardPath } from '../../lib/boardPaths.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
-import { canRemindTodo } from '../../lib/clientTodoReminders.ts'
-import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
-import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
-import { changeOrderOutcome } from '../../lib/crewIssues.ts'
-import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
-import { dueDecisionText, groupsWithoutDay } from '../../lib/selectionDecisions.ts'
-import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, selectionAnchor, selectionEntries, selectionTitle } from '../../lib/selections.ts'
-import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { leaveQuietly } from '../../lib/leaving.ts'
+import { materialPlaces, placeOfSelection, type MaterialPlace } from '../../lib/materialWall.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
+import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
+import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
+import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
+import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { differs, useGuardedClose, useGuardedSend, useKeepTyping, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
-import { useFieldError } from '../../lib/useFieldError.ts'
-import ClientWaitReminder from '../ClientWaitReminder.tsx'
-import ErrorText from '../ErrorText.tsx'
-import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import { spaceBackPath } from '../../lib/spacePaths.ts'
+import { useTileGrid } from '../../lib/tileGrid.ts'
+import { useGuardedSend } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
-import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
-import MaterialPicker from '../MaterialPicker.tsx'
-import PhotoUploader from '../PhotoUploader.tsx'
-import SelectionPriceField from '../SelectionPriceField.tsx'
-import SelectionTradeField from '../SelectionTradeField.tsx'
+import { useWallGrouping } from '../../lib/useWallGrouping.ts'
+import { useWideScreen } from '../../lib/useWideScreen.ts'
+import ActionBar from '../ActionBar.tsx'
+import BoardLink from '../board/BoardLink.tsx'
+import ErrorText from '../ErrorText.tsx'
+import LineShareLink from '../LineShareLink.tsx'
+import PlanSpots from '../plan/PlanSpots.tsx'
+import MaterialTile from '../selections/MaterialTile.tsx'
+import MaterialWall from '../selections/MaterialWall.tsx'
+import SelectionDetail from '../selections/SelectionDetail.tsx'
+import SelectionForm, { type Suggest } from '../selections/SelectionForm.tsx'
+import SelectionPane from '../selections/SelectionPane.tsx'
+import SelectionReminders from '../selections/SelectionReminders.tsx'
+import type { Run } from '../selections/SelectionTradeEditor.tsx'
 import ShareActions from '../ShareActions.tsx'
-import SaveToLibrary from './SaveToLibrary.tsx'
-import NewSelectionDeadline from './NewSelectionDeadline.tsx'
-import SelectionDecideBy from './SelectionDecideBy.tsx'
-import SelectionPriceDraft from './SelectionPriceDraft.tsx'
-import SelectionsToRedo from './SelectionsToRedo.tsx'
 import SurfacesLink from './SurfacesLink.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
-import { useRowEditors } from '../../lib/useRowEditors.ts'
-import RowEditor from '../RowEditor.tsx'
 import '../../styles/selections.css'
+import '../../styles/material-wall.css'
 
-const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
-
-function addKey({ location, item }: SelectionInput): string {
-  return `${location}-${item}`
+type Props = {
+  caseData: Case
+  onChanged?: () => void
+  orders?: MaterialOrder[]
+  toOrder?: SelectionOrders | null
+  orderPanel?: ReactNode
+  ordering?: boolean
+  onOrder?: () => void
+  children?: ReactNode
 }
 
-type Saved = { id: number; text: string }
-
-type Run = (action: () => Promise<unknown>) => Promise<boolean>
+type OpenedState = { opened?: boolean; addOption?: number }
 
 const noTrades: string[] = []
+const noOrders: MaterialOrder[] = []
 
-function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
+function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderPanel, ordering = false, onOrder = () => undefined, children }: Props) {
+  const caseId = caseData.id
   const [selections, setSelections] = useState<Selection[]>([])
   const [phase, setPhase] = useState<Needed['phase']>('loading')
-  const loaded = phase === 'ready'
-  const [added, setAdded] = useState<SelectionInput[]>([])
-  const rows = useRowEditors()
-  const adding = added.filter((input) => rows.isOpen(addKey(input)))
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
-  const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id).then(openTrades))
-  const scheduled = scheduleInfo.value ?? noTrades
   const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
-  const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
-  const [saved, setSaved] = useState<Saved | null>(null)
-  const [openedPlaces, setOpenedPlaces] = useState<Record<string, boolean>>({})
+  const [waiting, setWaiting] = useState<CaseClientTodo | null | undefined>(undefined)
+  const [saved, setSaved] = useState<{ id: number; text: string } | null>(null)
+  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId).then(openTrades))
+  const scheduled = scheduleInfo.value ?? noTrades
+  const [params] = useSearchParams()
+  const { pathname, hash, state } = useLocation()
+  const { opened: openedHere = false, addOption = 0 } = (state ?? {}) as OpenedState
+  const navigate = useNavigate()
+  const wide = useWideScreen()
+  const grid = useRef<HTMLDivElement>(null)
 
-  const load = useCallback(() => {
-    api
-      .listSelections(caseData.id)
-      .then((result) => {
-        setSelections(result)
-        setPhase('ready')
-      })
-      .catch((failure) => {
-        setPhase((current) => (current === 'ready' ? current : 'failed'))
-        setError(errorMessage(failure))
-      })
-    api
-      .listSelectionTakeBacks(caseData.id)
-      .then(setTakeBacks)
-      .catch(() => setTakeBacks([]))
-    api
-      .clientTodos(caseData.id)
-      .then((todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null))
-      .catch(() => setWaiting(null))
-  }, [caseData.id])
+  const { load: loadSelections } = useFreshLoad(
+    caseId,
+    () => api.listSelections(caseId),
+    (result) => {
+      setSelections(result)
+      setPhase('ready')
+    },
+    (failure) => {
+      setPhase((current) => (current === 'ready' ? current : 'failed'))
+      setError(errorMessage(failure))
+    },
+  )
+  const { load: loadTakeBacks } = useFreshLoad(caseId, () => api.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadWaiting, changed: waitingChanged } = useFreshLoad(
+    caseId,
+    () => api.clientTodos(caseId),
+    (todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null),
+    () => setWaiting(null),
+  )
 
-  useEffect(load, [load])
+  function load() {
+    void loadSelections()
+    void loadTakeBacks()
+    void loadWaiting()
+  }
 
-  const reload = useCallback(() => {
+  function reload() {
     setPhase('loading')
     load()
-  }, [load])
-  const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
-
-  const { hash } = useLocation()
-  const linked = selections.find(({ id }) => hash === `#${selectionAnchor(id)}`)
-  const linkedPlace = linked && placeKey(linked)
-  const revealed = selections.find(({ id }) => id === saved?.id) ?? linked
-  const revealedAnchor = revealed ? selectionAnchor(revealed.id) : ''
-  useEffect(() => {
-    const row = document.getElementById(revealedAnchor)
-    return row ? revealWhenSettled(row) : undefined
-  }, [saved, revealedAnchor])
+  }
 
   const run: Run = async (action) => {
+    setError('')
     try {
       await action()
-      setError('')
       load()
       onChanged?.()
       return true
@@ -121,32 +120,110 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   }
 
   const today = todayInTaipei()
+  const { by, groups, change } = useWallGrouping(materialPlaces(selections, orders))
+  const places = groups.flatMap((group) => group.places)
+  const adding = params.get('add')
+  const linkedId = selections.find(({ id }) => hash === `#${selectionAnchor(id)}`)?.id ?? 0
+  const place = adding === null ? placeOfSelection(places, Number(params.get('open')) || linkedId) : undefined
+  const at = place ? places.indexOf(place) : -1
+  const paneOpen = place !== undefined || adding !== null
+  const space = spaceBackPath(params, caseId)
+  const origin = openedHere ? undefined : openedFromAgenda(params) ? { label: '會議記錄', to: agendaRecordPath(caseId) } : space ? { label: params.get('space') ?? '', to: space } : undefined
+
   const waitingGroups = draftGroups(selections)
-  const drafts = waitingGroups.length
   const undated = groupsWithoutDay(waitingGroups)
-  const leading = new Set(waitingGroups.map((group) => group.options[0].id))
-  const labels = optionLabels(selections)
-  const removed = takeBacks.filter((entry) => entry.selectionId === null)
   const untraded = missingTrades(selections, scheduled)
-  const suggest: Suggest = (place) => suggestedTrade(place, selections, scheduled)
+  const missing = selections.flatMap((selection) => {
+    const trade = untraded.get(selection.id)
+    return trade ? [{ selection, trade }] : []
+  })
+  const removed = takeBacks.filter((entry) => entry.selectionId === null)
+  const suggest: Suggest = (where) => suggestedTrade(where, selections, scheduled)
+  const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
   const taxRate = caseData.summary?.taxRate ?? 0
-  const entries = selectionEntries(selections, ({ id }) => untraded.has(id))
+  const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
+  const nextStep = selectionNextStep(reminders, orders, today)
+  const main = linkToken || ordering ? null : nextStep
+  const toRemind = reminders.find((reminder) => reminder.kind === 'waiting')?.todo
 
-  const isOpen = (place: string) => openedPlaces[place] ?? place === linkedPlace
-  const setPlaceOpen = (place: string, open: boolean) => setOpenedPlaces((current) => ({ ...current, [place]: open }))
-
-  function startAdding(input: SelectionInput) {
-    setSaved(null)
-    setAdded((current) => [...current.filter((other) => rows.isOpen(addKey(other)) && addKey(other) !== addKey(input)), input])
-    rows.open(addKey(input))
+  function address(extra: Record<string, string>, anchor = '') {
+    const next = new URLSearchParams(params)
+    next.delete('open')
+    next.delete('add')
+    Object.entries(extra).forEach(([key, value]) => next.set(key, value))
+    return { pathname, search: `?${next}`, hash: anchor }
   }
 
-  const addOption = ({ location, item, trade }: Selection) => startAdding({ ...emptyInput, location, item, trade })
+  const paneState = (more: OpenedState = {}) => ({ ...(state as object | null), overview: undefined, viewedPhoto: undefined, addOption: undefined, opened: paneOpen ? openedHere : true, ...more })
+
+  const show = (extra: Record<string, string>, more?: OpenedState) => void navigate(address(extra), { replace: paneOpen, state: paneState(more) })
+
+  function close() {
+    if (openedHere) {
+      void navigate(-1)
+      return
+    }
+    void navigate(address({}), { replace: true, state: paneState({ opened: undefined }) })
+  }
+
+  const keepPlace = useTileGrid({ grid, opened: place?.id ?? null, enabled: wide, onClose: close })
+
+  const savedPlace = saved ? placeOfSelection(places, saved.id) : undefined
+  const savedTile = savedPlace && savedPlace !== place ? savedPlace.id : 0
+  const savedId = saved?.id ?? 0
+  useEffect(() => {
+    const element = savedTile ? grid.current?.querySelector<HTMLElement>(`[data-tile="${savedTile}"]`) : document.getElementById(selectionAnchor(savedId))
+    return element ? revealWhenSettled(element) : undefined
+  }, [saved, savedTile, savedId])
+
+  const lastOpened = useRef(0)
+  const openedId = place?.id ?? 0
+  useEffect(() => {
+    if (openedId === 0 && lastOpened.current > 0) {
+      grid.current?.querySelector(`[data-tile="${lastOpened.current}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+    }
+    lastOpened.current = openedId
+  }, [openedId])
+
+  function openPlace({ id }: MaterialPlace) {
+    show({ open: String(id) })
+  }
+
+  function addOptionTo(selection: Selection) {
+    show({ open: String(selection.id) }, { addOption: Date.now() })
+  }
+
+  function jump(anchor: string) {
+    if (!wide && paneOpen) {
+      void navigate(address({}), { replace: true, state: paneState({ opened: undefined }) })
+    }
+    const element = document.getElementById(anchor)
+    if (element) {
+      revealWhenSettled(element)
+    }
+  }
+
+  function optionDeleted({ id }: Selection) {
+    if (place && !place.current.concat(place.earlier).some((row) => row.id !== id)) {
+      leaveQuietly(() => void navigate(address({}), { replace: true, state: paneState({ opened: undefined }) }))
+    } else if (place && id === (Number(params.get('open')) || linkedId)) {
+      const [other] = place.current.concat(place.earlier).filter((row) => row.id !== id)
+      leaveQuietly(() => void navigate(address({ open: String(other.id) }), { replace: true, state: paneState() }))
+    }
+  }
+
+  async function choose(selection: Selection, chosen: boolean) {
+    setSaved(null)
+    if (await run(() => agendaApi.choose(selection.id, chosen))) {
+      setSaved({ id: selection.id, text: chosen ? '已記成當面選定' : '已改回待確認' })
+    }
+  }
 
   async function recordReminder() {
     try {
-      const reminder = await api.recordSelectionsReminder(caseData.id)
+      const reminder = await api.recordSelectionsReminder(caseId)
       setWaiting((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
+      waitingChanged()
       setError('')
       onChanged?.()
     } catch (failure) {
@@ -154,469 +231,166 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     }
   }
 
-  const handleLink = useGuardedSend(async () => {
+  const askClient = useGuardedSend(async () => {
     try {
-      setLinkToken((await api.selectionsLink(caseData.id)).token)
+      setLinkToken((await api.selectionsLink(caseId)).token)
     } catch (failure) {
       setError(errorMessage(failure))
     }
   })
 
-  const row = (selection: Selection) => (
-    <SelectionRow
-      key={selection.id}
-      caseId={caseData.id}
-      selection={selection}
-      optionLabel={labels.get(selection.id)}
-      onAddOption={() => addOption(selection)}
-      taxRate={taxRate}
-      run={(action) => {
-        setPlaceOpen(placeKey(selection), true)
-        return run(action)
-      }}
-      scheduled={scheduled}
-      suggest={suggest}
-      tradeNeeds={tradeNeeds}
-      leading={leading.has(selection.id)}
-      missingTrade={untraded.get(selection.id)}
-      takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
-      saved={saved?.id === selection.id ? saved.text : ''}
-      onSaved={(text) => setSaved(text ? { id: selection.id, text } : null)}
-    />
-  )
+  const turnTo = (other?: MaterialPlace) => other && { title: other.title, go: () => openPlace(other) }
+  const addedId = useRef(0)
 
   return (
-    <section className="stack">
-      <ErrorText message={error} />
-      <SurfacesLink caseId={caseData.id} from="selections" />
-      <p className="hint">
-        {'同一位置、同一項目新增兩筆以上，業主會從中挑一個。'}
-        {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
-      </p>
-      {untraded.size > 0 && (
-        <p className="notice notice--warning" role="status">
-          {untraded.size} 項還沒設工種，{[...new Set(untraded.values())].join('、')}師傅的連結看不到。
-        </p>
-      )}
-      {drafts > 0 && !linkToken && (
-        <button type="button" className="button button--secondary button--small" onClick={() => handleLink()}>
-          選材確認連結給業主
-        </button>
-      )}
-      {waiting?.token && canRemindTodo(waiting, today) && (
-        <ClientWaitReminder
-          label="選材確認提醒"
-          waiting={[waiting.waitingDays > 0 && `已等業主 ${waiting.waitingDays} 天`, `還有 ${waiting.count ?? 0} 項選材沒確認`, dueDecisionText(waiting.decisions, today)].filter(Boolean).join('，')}
-          message={selectionsReminderMessage(caseData, waiting.count ?? 0, shareUrl(waiting.token), waiting.decisions)}
-          lastRemindedAt={waiting.lastRemindedAt}
-          remindCount={waiting.remindCount}
-          onRemind={() => void recordReminder()}
-        />
-      )}
-      {linkToken && (
-        <ShareActions
-          reveal
-          token={linkToken}
-          title="選材確認連結"
-          message={selectionsMessage(caseData)}
-          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
-          extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
-        />
-      )}
-      {adding.length === 0 && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
-      <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} run={run} />
-      {adding.map((input) => (
-        <RowEditor key={addKey(input)} rows={rows} row={addKey(input)}>
-          <SelectionForm
-            caseId={caseData.id}
-            initial={input}
-            taxRate={taxRate}
-            openItems={(location) => openItemsAt(selections, location)}
-            submitLabel="加入選材"
-            setsDeadline
-            scheduled={scheduled}
-            suggest={suggest}
-            tradeNeeds={tradeNeeds}
-            onCancel={() => rows.close(addKey(input))}
-            onSubmit={async (filled) => {
-              const created: { id?: number } = {}
-              const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, filled)))
-              if (stored) {
-                rows.close(addKey(input))
-                setSaved({ id: created.id ?? 0, text: '已加入' })
-              }
-              return stored
-            }}
-          />
-        </RowEditor>
-      ))}
-      {adding.length === 0 && (
-        <button type="button" className="button button--secondary button--block" onClick={() => startAdding(emptyInput)}>
-          ＋ 新增選材
-        </button>
-      )}
-      {loaded && selections.length === 0 && adding.length === 0 && <p className="empty">還沒有選材紀錄。</p>}
-      {selections.length > 0 && (
-        <ul className="group">
-          {entries.map(({ key, confirmed, rows }) =>
-            confirmed ? (
-              <SettledPlace key={key} confirmed={confirmed} open={isOpen(key)} onToggle={() => setPlaceOpen(key, !isOpen(key))}>
-                {rows.map(row)}
-              </SettledPlace>
-            ) : (
-              rows.map(row)
-            ),
+    <PlanSpots caseId={caseId}>
+      <div className={`selections-desk${paneOpen && wide ? ' selections-desk--opened' : ''}`}>
+        <section className="selections-desk__wall stack" aria-label="選材">
+          <ErrorText message={paneOpen ? '' : error} reveal />
+          {phase === 'ready' && (
+            <SelectionReminders
+              caseData={caseData}
+              selections={selections}
+              reminders={reminders}
+              run={run}
+              onAddOption={addOptionTo}
+              onSetTrade={({ selection, trade }) => void run(() => api.setSelectionTrade(selection.id, { trade }))}
+              onOrder={onOrder}
+              onAsk={() => askClient()}
+              onReminded={() => void recordReminder()}
+              onJump={jump}
+            />
           )}
-        </ul>
-      )}
-      {removed.length > 0 && (
-        <section className="stack">
-          <h3>選項已刪除，業主收回過的回覆</h3>
-          <TakenBackAnswers takeBacks={removed} titled />
-        </section>
-      )}
-    </section>
-  )
-}
-
-type SettledPlaceProps = { confirmed: Selection; open: boolean; onToggle: () => void; children: ReactNode }
-
-function SettledPlace({ confirmed, open, onToggle, children }: SettledPlaceProps) {
-  const rows = useRef<HTMLUListElement>(null)
-  const toggle = useGuardedClose(rows, onToggle)
-  return (
-    <li>
-      <button type="button" className="settled-selection" aria-expanded={open} onClick={toggle}>
-        <span className="settled-selection__text">
-          <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, openPriceNote(confirmed)].filter(Boolean).join('・')}</span>
-        </span>
-        <span className="settled-selection__status">✓ 已確認</span>
-        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
-      </button>
-      {open && (
-        <ul ref={rows} className="settled-selection__rows">
+          {linkToken && (
+            <ShareActions
+              reveal
+              token={linkToken}
+              title="選材確認連結"
+              message={selectionsMessage(caseData)}
+              onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+              onClose={() => setLinkToken('')}
+              extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
+            />
+          )}
+          {orderPanel}
+          {phase === 'ready' && selections.length === 0 && adding === null && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
+          {places.length > 0 && (
+            <MaterialWall
+              grid={grid}
+              by={by}
+              groups={groups}
+              board={selections.some(({ photoIds }) => photoIds.length > 0) && <BoardLink to={selectionsBoardPath(caseId)} />}
+              onGroup={change}
+              renderTile={(tile) => (
+                <MaterialTile
+                  key={tile.key}
+                  place={tile}
+                  to={address({ open: String(tile.id) })}
+                  linkState={paneState()}
+                  replace={paneOpen}
+                  opened={tile === place}
+                  withSpace={by === 'trade'}
+                  saved={savedTile === tile.id ? (saved?.text ?? '') : ''}
+                  onOpen={() => !paneOpen && keepPlace(tile.id)}
+                  onPhotoAdded={() => {
+                    setSaved({ id: tile.current[0].id, text: '照片已加上' })
+                    void run(() => Promise.resolve())
+                  }}
+                />
+              )}
+            />
+          )}
+          <SurfacesLink caseId={caseId} />
+          {removed.length > 0 && (
+            <section className="stack">
+              <h3>選項已刪除，業主收回過的回覆</h3>
+              <TakenBackAnswers takeBacks={removed} titled />
+            </section>
+          )}
           {children}
-        </ul>
-      )}
-    </li>
-  )
-}
-
-type Suggest = (place: Pick<SelectionInput, 'location' | 'item'>) => string
-
-type TradeProps = { scheduled: string[]; suggest: Suggest }
-
-type FormProps = TradeProps & {
-  caseId: number
-  taxRate: number
-  tradeNeeds: Needed[]
-  openItems?: (location: string) => string[]
-  initial?: SelectionInput
-  submitLabel: string
-  setsDeadline?: boolean
-  onSubmit: (input: NewSelectionInput) => Promise<boolean>
-  onCancel: () => void
-}
-
-function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onCancel }: FormProps) {
-  const [input, setInput] = useState<SelectionInput>(initial)
-  const [tradePicked, setTradePicked] = useState(initial.trade !== '')
-  const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(0)
-  const [picking, setPicking] = useState(false)
-  const [prefill, setPrefill] = useState<SelectionInput | null>(null)
-  const [separateAt, setSeparateAt] = useState('')
-  const [price, setPrice] = useState(() => toPriceForm(initial.priceDelta))
-  const [deadline, setDeadline] = useState<SelectionDeadline>({})
-  const priceField = useFieldError<'amount'>()
-  const form = useRef<HTMLFormElement>(null)
-  const asOption = setsDeadline && initial.item !== ''
-  const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
-
-  useEffect(() => (asOption && form.current ? revealWhenSettled(form.current) : undefined), [asOption])
-
-  const trade = tradePicked ? input.trade : suggest(input)
-
-  const submission = useWhenLoaded(tradePicked ? [] : tradeNeeds, () => void store())
-  const handling = busy || submission.waiting
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    const priced = readPriceForm(price)
-    if ('error' in priced) {
-      priceField.fail('amount', priced.error)
-    } else if (!handling) {
-      submission.start()
-    }
-  }
-
-  async function store(): Promise<boolean> {
-    const priced = readPriceForm(price)
-    if ('error' in priced) {
-      priceField.fail('amount', priced.error)
-      return false
-    }
-    setBusy(true)
-    const stored = await onSubmit({ ...input, trade, priceDelta: priced.delta, ...deadline, decideBy: deadline.decideBy || undefined })
-    setBusy(false)
-    return stored
-  }
-
-  const complete = photosPending === 0 && input.item.trim() !== '' && input.spec.trim() !== ''
-  useUnsavedEdit({
-    dirty: differs(input, initial) || differs(price, toPriceForm(initial.priceDelta)) || Boolean(deadline.decideBy),
-    what: input.item.trim() || '選材',
-    save: async () => complete && !handling && (tradePicked || allLoaded(tradeNeeds)) && store(),
-    element: form,
-  })
-
-  const items = openItems(input.location)
-  const joined = prefill !== null && items.includes(input.item.trim())
-  const askWhichItem = prefill !== null && !joined && items.length > 0 && separateAt !== input.location.trim()
-
-  async function fillFrom(materialId: number) {
-    const next = await materialsApi.toSelection(caseId, materialId)
-    setInput((current) => applySelectionPrefill(current, next, prefill))
-    setTradePicked((picked) => picked || next.trade !== '')
-    setPrefill(next)
-  }
-
-  return (
-    <>
-      <form ref={form} className="card stack" onSubmit={handleSubmit}>
-        <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
-          從材料庫帶入
-        </button>
-        <div className="grid-2">
-          <label className="field">
-            <span>位置</span>
-            <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>項目</span>
-            <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
-          </label>
-        </div>
-        {askWhichItem && (
-          <div className="notice notice--warning stack" role="group" aria-label="是不是同一項的選項">
-            <p>「{input.location.trim()}」已經有還沒定案的選材，這個材料是其中一項的另一個選項嗎？</p>
-            <div className="button-row">
-              {items.map((item) => (
-                <button key={item} type="button" className="button button--primary button--small" onClick={() => setInput((current) => asOptionOf(current, item, prefill))}>
-                  是「{item}」的選項
-                </button>
-              ))}
-              <button type="button" className="button button--secondary button--small" onClick={() => setSeparateAt(input.location.trim())}>
-                不是，另一項
-              </button>
-            </div>
-          </div>
+        </section>
+        {place && (
+          <SelectionPane title={place.title} beside={wide} origin={origin} place={{ position: `${at + 1}／${places.length}`, previous: turnTo(places[at - 1]), next: turnTo(places[at + 1]) }} onClose={close}>
+            <ErrorText message={error} reveal />
+            <SelectionDetail
+              place={place}
+              linkedId={linkedId}
+              addAsked={addOption}
+              missingTrade={untraded}
+              takeBacks={takeBacks.filter(({ selectionId }) => [...place.current, ...place.earlier].some(({ id }) => id === selectionId))}
+              crewSupplied={(toOrder?.crewSupplied ?? []).map(({ selectionId }) => selectionId)}
+              saved={saved}
+              taxRate={taxRate}
+              scheduled={scheduled}
+              suggest={suggest}
+              tradeNeeds={tradeNeeds}
+              run={run}
+              onSaved={(id, text) => setSaved(text ? { id, text } : null)}
+              onChoose={(selection, chosen) => void choose(selection, chosen)}
+              onDeleted={optionDeleted}
+              onAdded={(id) => setSaved({ id, text: '已加入' })}
+              onJump={jump}
+            />
+          </SelectionPane>
         )}
-        {joined && <p className="hint">會和「{input.item.trim()}」的其他選項放在一起，讓業主挑一個。</p>}
-        <label className="field">
-          <span>品牌、型號或色號</span>
-          <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>備註（選填）</span>
-          <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
-        </label>
-        <SelectionPriceField value={price} taxRate={taxRate} field={priceField} onChange={setPrice} />
-        <SelectionTradeField
-          value={trade}
-          scheduled={scheduled}
-          onChange={(next) => {
-            setTradePicked(true)
-            set({ trade: next })
-          }}
-        />
-        {setsDeadline && <NewSelectionDeadline caseId={caseId} planned={{ ...input, trade }} value={deadline} onChange={setDeadline} />}
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
-        {submission.failed && (
-          <LoadRetryNotice text="工班排程沒載入，不知道這項該給哪個工種看，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
+        {adding !== null && (
+          <SelectionPane title="新增選材" beside={wide} origin={origin} onClose={close}>
+            <ErrorText message={error} reveal />
+            <SelectionForm
+              key={adding}
+              caseId={caseId}
+              initial={{ ...emptySelection, location: adding }}
+              taxRate={taxRate}
+              openItems={(location) => openItemsAt(selections, location)}
+              submitLabel="加入選材"
+              setsDeadline
+              scheduled={scheduled}
+              suggest={suggest}
+              tradeNeeds={tradeNeeds}
+              onCancel={close}
+              onSubmit={(filled) =>
+                run(async () => {
+                  addedId.current = (await api.createSelection(caseId, filled)).id
+                })
+              }
+              onDone={() => {
+                close()
+                setSaved({ id: addedId.current, text: '已加入' })
+              }}
+            />
+          </SelectionPane>
         )}
-        <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" onClick={onCancel}>
-            取消
-          </button>
-          <button type="submit" className="button button--primary" disabled={handling || !complete} aria-busy={handling}>
-            {handling ? '處理中…' : submitLabel}
-          </button>
-        </div>
-      </form>
-      {picking && <MaterialPicker onPick={(material) => fillFrom(material.id)} onClose={() => setPicking(false)} />}
-    </>
-  )
-}
-
-type RowProps = TradeProps & { tradeNeeds: Needed[]; taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; saved: string; onAddOption: () => void; onSaved: (text: string) => void; run: Run }
-
-const statusBadges = {
-  draft: { label: '待確認', className: 'badge--warning' },
-  confirmed: { label: '業主已確認', className: 'badge--paid' },
-  declined: { label: '業主沒選', className: '' },
-  rejected: { label: '業主都不喜歡', className: 'badge--rejected' },
-} as const
-
-function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps & { selection: Selection; run: Run; onClose: () => void }) {
-  const [trade, setTrade] = useState(selection.trade || suggest(selection))
-  const [busy, setBusy] = useState(false)
-
-  async function store(): Promise<boolean> {
-    setBusy(true)
-    const saved = await run(() => api.setSelectionTrade(selection.id, { trade }))
-    setBusy(false)
-    if (saved) {
-      onClose()
-    }
-    return saved
-  }
-
-  const { form, submit } = useKeepTyping({ value: trade, what: `${selectionTitle(selection)}的工種`, save: store })
-
-  return (
-    <form ref={form} className="stack" onSubmit={submit}>
-      <SelectionTradeField value={trade} scheduled={scheduled} onChange={setTrade} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          儲存工種
-        </button>
       </div>
-    </form>
-  )
-}
-
-function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, tradeNeeds, missingTrade, leading, takeBacks, saved, onSaved }: RowProps) {
-  const [editingTrade, setEditingTrade] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const confirmed = selection.status === 'confirmed'
-  const draft = selection.status === 'draft'
-  const rejected = selection.status === 'rejected'
-  const price = priceDeltaText(selection.priceDelta)
-  const badge = statusBadges[selection.status]
-
-  if (editing) {
-    return (
-      <li className="group__item">
-        <SelectionForm
-          caseId={caseId}
-          taxRate={taxRate}
-          initial={selection}
-          submitLabel="儲存"
-          scheduled={scheduled}
-          suggest={suggest}
-          tradeNeeds={tradeNeeds}
-          onCancel={() => setEditing(false)}
-          onSubmit={async (input) => {
-            const stored = await run(() => api.updateSelection(selection.id, input))
-            if (stored) {
-              setEditing(false)
-              onSaved('已儲存')
-            }
-            return stored
-          }}
-        />
-      </li>
-    )
-  }
-
-  const title = selectionTitle(selection)
-  return (
-    <li id={selectionAnchor(selection.id)} className={`group__item${selection.status === 'declined' || rejected ? ' selection--declined' : ''}`}>
-      <div className="row">
-        <span className="group__title">
-          {title}
-          {optionLabel && <span className="muted">（{optionLabel}）</span>}
-        </span>
-        <span className={`badge ${badge.className}`}>{badge.label}</span>
-      </div>
-      {saved && (
-        <p className="selection-saved" role="status">
-          ✓ {saved}
-        </p>
-      )}
-      <p className="selection-spec">{selection.spec}</p>
-      {price && <p className="selection-price">{price}</p>}
-      {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
-      {selection.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {selection.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${title} 樣品照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
-      {confirmed && selection.confirmedAt && (
-        <p className="hint">
-          {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
-        </p>
-      )}
-      {rejected && selection.rejectedAt && (
-        <p className="hint">
-          {selection.rejectedBy} 於 {formatDateTime(selection.rejectedAt)} 回覆
-        </p>
-      )}
-      {selection.clientComment && <p className="selection-comment pre-wrap">業主留言：{selection.clientComment}</p>}
-      <TakenBackAnswers takeBacks={takeBacks} />
-      {selection.changeOrderId && (
-        <p>
-          <Link to={`/change-orders/${selection.changeOrderId}`}>
-            {changeOrderOutcome({ changeOrderNumber: selection.changeOrderNumber ?? 0, changeOrderStatus: selection.changeOrderStatus ?? '' })}
-          </Link>
-        </p>
-      )}
-      {confirmed && selection.priceSettled && !selection.changeOrderId && (
-        <div className="row">
-          <span className="muted">價差不另開變更單</span>
-          <button type="button" className="button button--quiet button--small" aria-label={`改成要開變更單：${title}`} onClick={() => run(() => api.settleSelectionPrices(caseId, [selection.id], false))}>
-            改成要開
+      {adding === null && (
+        <ActionBar>
+          <button
+            type="button"
+            className={`button ${main === 'add' ? 'button--primary' : 'button--secondary'}`}
+            onClick={() => {
+              setSaved(null)
+              show({ add: '' })
+            }}
+          >
+            新增選材
           </button>
-        </div>
-      )}
-      {selection.trade && !editingTrade && <p className="muted">工種：{selection.trade}</p>}
-      {editingTrade && <TradeEditor selection={selection} scheduled={scheduled} suggest={suggest} run={run} onClose={() => setEditingTrade(false)} />}
-      {confirmed && !editingTrade && (
-        <div className="button-row">
-          {missingTrade && (
-            <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setSelectionTrade(selection.id, { trade: missingTrade }))}>
-              設為{missingTrade}
+          {main === 'ask' && (
+            <button type="button" className="button button--primary" onClick={() => askClient()}>
+              請業主選
             </button>
           )}
-          <button type="button" className="button button--quiet button--small" aria-label={`${selection.trade ? '改工種' : '選工種'}：${title}`} onClick={() => setEditingTrade(true)}>
-            {selection.trade ? '改工種' : missingTrade ? '其他工種' : '選工種'}
-          </button>
-        </div>
-      )}
-      {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(selection.id, day, leadDays))} />}
-      {draft && (
-        <div className="button-row">
-          {missingTrade && (
-            <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setSelectionTrade(selection.id, { trade: missingTrade }))}>
-              設為{missingTrade}
+          {main === 'remind' && toRemind && (
+            <LineShareLink className="button button--line" message={selectionsReminderMessage(caseData, toRemind.count ?? 0, shareUrl(toRemind.token ?? ''), toRemind.decisions)} onShared={() => void recordReminder()}>
+              LINE 提醒業主
+            </LineShareLink>
+          )}
+          {main === 'order' && (
+            <button type="button" className="button button--primary" onClick={onOrder}>
+              一次下訂
             </button>
           )}
-          <button type="button" className="button button--quiet button--small" onClick={() => { onSaved(''); setEditing(true) }}>
-            編輯
-          </button>
-          <button type="button" className="button button--quiet button--small" onClick={onAddOption}>
-            ＋ 加一個選項
-          </button>
-          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主的選材連結上也不會再有這個選項。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
-        </div>
+        </ActionBar>
       )}
-      {rejected && (
-        <div className="button-row">
-          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主回覆「都不喜歡」的紀錄和留言也會刪除。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
-        </div>
-      )}
-      <div className="button-row">
-        <SaveToLibrary save={() => materialsApi.saveSelection(selection.id)} title={title} />
-      </div>
-    </li>
+    </PlanSpots>
   )
 }
 

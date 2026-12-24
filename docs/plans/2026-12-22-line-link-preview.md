@@ -13,7 +13,7 @@
 ## 規則與決策
 - 只加 `og:title`、`og:description`、`og:image`：[LINE 只讀這三個](https://developers.line.biz/en/faq/tags/line-app/)，沒有才退回 `<title>`、`description`。
 - 預覽會[留在使用者裝置](https://linecorp.com/en/security/article/436)，也會被 LINE 快取，所以不放個資，也不寫會變的狀態（已簽名、已付款）。
-- 預覽圖 `frontend/public/share-preview.png` 是 1200×630 靜態圖，無文字、主體置中，裁成正方形也看得懂。
+- 預覽圖 `frontend/public/share-preview.png` 是 1200×630 靜態圖，無文字、主體置中，裁成正方形也看得懂。有設定[主色](2026-12-24-studio-look.md)時業主連結換成同圖不同底色。
 - 標題是「種類｜工作室名稱」；沒填工作室名稱就只有種類。說明是固定的一句話。不放案名、業主、地址、金額、師傅名字。
 - 請款連結付款後會變成收據，標題固定用「請款與收據」，避免收據連結顯示成「請款通知」。
 - `/s/<token>/closing` 顯示「結案資料」，只限進度連結。

@@ -1,0 +1,106 @@
+.print-signatures {
+  display: none;
+}
+
+@media print {
+  .share-page {
+    max-width: none;
+    padding: 0;
+    font-size: 10.5pt;
+  }
+
+  html:has(.share-page) {
+    font-size: 14px;
+  }
+
+  .share-page :is(h2, h3, .doc-header) {
+    break-after: avoid;
+  }
+
+  .share-page :is(.card, .notice, .signature, .quote-sign, .quote-diff, .figure-list, .installments li, .group > li) {
+    break-inside: avoid;
+  }
+
+  .share-page .items-table {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 9.5pt;
+  }
+
+  html .share-page .items-table {
+    display: table;
+  }
+
+  html .share-page .items-table thead {
+    display: table-header-group;
+  }
+
+  html .share-page .items-table tbody {
+    display: table-row-group;
+  }
+
+  html .share-page .items-table tfoot {
+    display: table-row-group;
+    break-inside: avoid;
+  }
+
+  html .share-page .items-table tr {
+    display: table-row;
+    break-inside: avoid;
+  }
+
+  .share-page .items-table thead th {
+    border-bottom: 1.5pt solid var(--ink);
+    color: var(--ink);
+  }
+
+  .share-page .items-table :is(th, td) {
+    padding: 5pt 4pt;
+  }
+
+  .share-page .items-table .items-table__group {
+    break-after: avoid;
+  }
+
+  .share-page .items-table .items-table__group > :is(th, td) {
+    padding-top: 11pt;
+    border-bottom: 0.75pt solid var(--ink);
+    font-size: 11pt;
+  }
+
+  .share-page .items-table :is(td:last-child, td:nth-last-child(2)) {
+    white-space: nowrap;
+  }
+
+  .share-page .large-text-toggle,
+  .share-page .help-fold:not([open]) {
+    display: none;
+  }
+
+  .print-signatures {
+    display: block;
+    break-inside: avoid;
+  }
+
+  .print-signatures dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12mm;
+    margin: 0;
+  }
+
+  .print-signatures dl > div {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: end;
+    gap: 2mm 4mm;
+  }
+
+  .print-signatures dd {
+    height: 13mm;
+    margin: 0;
+    border-bottom: 0.75pt solid var(--ink);
+  }
+}

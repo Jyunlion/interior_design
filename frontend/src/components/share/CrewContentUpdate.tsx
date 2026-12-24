@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
-import type { ShareCrewContentUpdate } from '../../api/types.ts'
+import type { SharedPlan, ShareCrew, ShareCrewContentUpdate } from '../../api/types.ts'
 import { type ChangeSection, changeSections, changesSeenLabel } from '../../lib/crewChanges.ts'
+import { changedPlans } from '../../lib/pinChanges.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
+import SharedPlanButton from './SharedPlanButton.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/crew-changes.css'
 
@@ -22,7 +24,9 @@ export function ChangeList({ sections }: { sections: ChangeSection[] }) {
   ))
 }
 
-function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update: ShareCrewContentUpdate }) {
+type Props = UpdateProps & { update: ShareCrewContentUpdate; plans?: SharedPlan[]; drawings?: ShareCrew['drawings'] }
+
+function CrewContentUpdate({ token, update, plans, drawings = [], onUpdated }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const reloadWhenChanged = useReloadWhenChanged()
@@ -45,6 +49,9 @@ function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update:
     <section className="crew-changes" aria-labelledby="crew-changes-title">
       <h2 id="crew-changes-title">{title}</h2>
       <ChangeList sections={changeSections(update)} />
+      {changedPlans(update.pins ?? []).map(({ documentId, title, pinIds }) => (
+        <SharedPlanButton key={documentId} token={token} drawing={{ id: documentId, title, version: drawings.find(({ id }) => id === documentId)?.version ?? 1 }} plans={plans} changed={pinIds} />
+      ))}
       {update.afterDone && <p>{update.outlets ? '牆還沒封的話先不要封。' : ''}要不要回來補做，等設計師通知，或直接 LINE 問設計師。</p>}
       <ErrorText message={error} />
       {update.seen && (

@@ -1,0 +1,195 @@
+.present {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--surface);
+  overscroll-behavior: none;
+}
+
+.present__bar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 52px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.present__exit,
+.present__title {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.present__exit {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.present__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.present__title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.present__place {
+  margin: 0;
+  padding: 0 16px 0 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.present__track {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.present__slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.24s ease-out;
+}
+
+.present__track--dragging .present__slide {
+  transition: none;
+}
+
+.present__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--paper);
+}
+
+.present__stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.present__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  width: max(18%, 56px);
+  max-width: 140px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.present__exit:focus-visible,
+.present__title:focus-visible,
+.present__edge:focus-visible {
+  outline-offset: -4px;
+}
+
+.present__edge > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding-bottom: 4px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 82%);
+  color: var(--ink);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.present__edge--previous {
+  left: 0;
+}
+
+.present__edge--next {
+  right: 0;
+  justify-content: flex-end;
+}
+
+.present__panel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 46%;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+}
+
+.present__panel p,
+.present__panel h2 {
+  margin: 0;
+}
+
+.present__action {
+  flex: 0 0 auto;
+  padding: 12px 16px;
+}
+
+.present__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.present__caption strong {
+  font-size: 1.125rem;
+}
+
+.present__marks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.present__marks .proposal-mark {
+  min-height: 52px;
+  font-weight: 700;
+}
+
+@media (orientation: landscape) {
+  .present__slide--space {
+    flex-direction: row;
+  }
+
+  .present__slide--space .present__panel {
+    width: clamp(220px, 28%, 320px);
+    max-height: none;
+    border-left: 1px solid var(--rule);
+  }
+}

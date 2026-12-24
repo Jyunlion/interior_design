@@ -2,7 +2,7 @@ import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
 import { billingDuePath } from './billingTrigger.ts'
 import type { CaseAlert } from './caseAlerts.ts'
-import type { CaseTabKey, QuoteView } from './caseTabs.ts'
+import type { CaseTabTarget } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
@@ -20,6 +20,7 @@ import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
 import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
+import { waitedDays, waitedText } from './waitingSince.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 
 type AlertSource = (caseData: Case, today: string) => CaseAlert[]
@@ -37,6 +38,10 @@ function crewSoon(startsOn: string, today: string): boolean {
 function pathTarget(caseId: number, path: string): CaseAlert['opens'] {
   const [, tab] = path.match(new RegExp(`^/cases/${caseId}\\?tab=([a-z-]+)$`)) ?? []
   return tab ? ({ tab } as CaseAlert['opens']) : { to: path }
+}
+
+export function weeklySentText({ weeklyReport }: CaseSummary): string {
+  return weeklyReport?.lastSentOn ? `上次 ${formatDay(weeklyReport.lastSentOn)}傳，業主${weeklyReport.opened ? '看過了' : '還沒打開'}` : ''
 }
 
 function countedAlert(focus: TodayFocus, extra: Partial<CaseAlert> = {}): AlertSource {
@@ -97,14 +102,16 @@ function overpaymentAlert({ id, summary }: Case): CaseAlert[] {
 function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
   const onQuote = summary.openQuoteQuestions ?? 0
   const onAgreement = summary.openAgreementQuestions ?? 0
-  const asked: [string, number, CaseTabKey | QuoteView][] = [
+  const onContract = summary.openContractQuestions ?? 0
+  const asked: [string, number, CaseTabTarget, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
-    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement), 'changes'],
+    ['業主對工程合約書的提問', onContract, 'quotes', 'contract'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract), 'changes'],
   ]
   return asked
     .filter(([, count]) => count > 0)
-    .map(([label, count, tab]) => ({ key: `clientRequests-${tab}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
+    .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
 }
 
 function transferReportsAlert({ summary }: Case): CaseAlert[] {
@@ -133,6 +140,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       opens: { to: listPath(list, id) },
       like: 'clientReplies',
       timing: '等你修改',
+    })),
+    ...(summary.proposalsAsked ?? []).map((proposalId): CaseAlert => ({
+      key: `proposalAsked-${proposalId}`,
+      title: '業主請你修改設計提案',
+      opens: { to: `/proposals/${proposalId}` },
+      like: 'clientReplies',
+      timing: '等你改新版',
     })),
     ...onlyWhen(summary.needsToReview, () => ({
       key: 'needsToReview',
@@ -356,6 +370,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
   warrantyCheckin: warrantyAlerts,
   crewInsurance: countedAlert('crewInsurance'),
+  weeklyReport: (caseData, today) => countedAlert('weeklyReport', { note: weeklySentText(caseData.summary) || undefined })(caseData, today),
   feedback: countedAlert('feedback'),
   invoiceReady: invoiceAlert,
   overduePayments: overduePaymentsAlert,
@@ -459,7 +474,12 @@ const caseOnlyAlerts: readonly AlertSource[] = [otherWaitingAlert]
 
 const summarySources: readonly AlertSource[] = [...Object.values(homeTaskAlerts).filter((source) => typeof source === 'function'), ...caseOnlyAlerts]
 
+function withWait(alert: CaseAlert, summary: CaseSummary, today: string): CaseAlert {
+  const waitingDays = waitedDays(summary, alert.like, today)
+  return waitingDays ? { ...alert, waitingDays, timing: alert.timing ?? waitedText(waitingDays, false) } : alert
+}
+
 export function caseSummaryAlerts(caseData: Case, today = todayInTaipei()): CaseAlert[] {
   const alerts = summarySources.flatMap((source) => source(caseData, today)).filter((alert) => !caseData.archivedAt || !alert.until)
-  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index)
+  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index).map((alert) => withWait(alert, caseData.summary, today))
 }

@@ -1,8 +1,8 @@
 package httpapi
 
 import (
+	"bytes"
 	"net/http"
-	"strconv"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -16,6 +16,8 @@ var signatureKinds = map[string]store.SignatureKind{
 	string(store.SignHandover):    store.SignHandover,
 
 	string(store.SignDesignAgreement): store.SignDesignAgreement,
+
+	string(store.SignConstructionContract): store.SignConstructionContract,
 }
 
 func (a *api) getSignature(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +53,8 @@ func (a *api) getShareSignature(w http.ResponseWriter, r *http.Request) {
 		a.serveSignature(w, r, store.SignHandover, link.CaseID)
 	case store.ShareDesignAgreement:
 		a.serveSignature(w, r, store.SignDesignAgreement, link.TargetID)
+	case store.ShareConstructionContract:
+		a.serveSignature(w, r, store.SignConstructionContract, link.TargetID)
 	default:
 		writeError(w, http.StatusNotFound, "not_found", "找不到簽名")
 	}
@@ -66,7 +70,5 @@ func (a *api) serveSignature(w http.ResponseWriter, r *http.Request, kind store.
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Length", strconv.Itoa(len(image)))
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(image)
+	writeImage(w, r, bytes.NewReader(image), int64(len(image)))
 }

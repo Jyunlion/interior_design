@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
-import { committedCost, committedText, expectedMargin, marginFigure, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
-import { caseProfitAnchor } from '../lib/expenses.ts'
-import { unbrokenMoney } from '../lib/format.ts'
+import { committedCost, committedText, marginFigure, missingCostsText, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, type SinceSigning } from '../lib/caseProfit.ts'
+import { caseProfitAnchor, expectedMargin, quotedMarginName } from '../lib/expenses.ts'
+import { tapeRatio, unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import '../styles/money-fold.css'
+import '../styles/case-money.css'
 import '../styles/case-profit.css'
 import Money from './Money.tsx'
 
-type Props = { caseId: number; profit: Profit; onSeen: (seen: Profit | null) => void }
+export type Spending = { spent: number; unpaidCost: number; unpaid: number }
 
-function CaseProfit({ caseId, profit, onSeen }: Props) {
+type Props = { caseId: number; profit: Profit; spending: Spending; onSeen: (seen: Profit | null) => void; children?: ReactNode }
+
+function CaseProfit({ caseId, profit, spending, onSeen, children }: Props) {
   const arrived = useLocation().hash === `#${caseProfitAnchor}`
   const [open, setOpen] = useState(arrived)
   const fold = useRef<HTMLDetailsElement>(null)
@@ -34,10 +37,12 @@ function CaseProfit({ caseId, profit, onSeen }: Props) {
 
   return (
     <details ref={fold} id={caseProfitAnchor} className="money-fold case-profit" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="money-fold__summary">
-        <Headline profit={profit} />
+      <summary className="money-fold__summary case-profit__headline">
+        <Spent profit={profit} spending={spending} />
+        <Headline profit={profit} unpaid={spending.unpaid} />
       </summary>
       <div className="stack">
+        {children}
         <Income profit={profit} />
         <TradeCosts profit={profit} />
         <Comparison profit={profit} />
@@ -47,23 +52,48 @@ function CaseProfit({ caseId, profit, onSeen }: Props) {
   )
 }
 
-function Headline({ profit }: { profit: Profit }) {
+function Spent({ profit: { cost, atMost }, spending: { spent, unpaidCost } }: { profit: Profit; spending: Spending }) {
+  const scale = Math.max(cost, spent)
+  const paid = tapeRatio(spent - unpaidCost, scale) * 100
+  const whole = tapeRatio(spent, scale) * 100
+  return (
+    <span className="case-profit__spent">
+      <span className="payment-story__head">
+        <span>
+          已花
+          <Money className="payment-story__received" amount={spent} />
+        </span>
+        <span className="muted">
+          {cost > 0 && `${Math.round((spent / cost) * 100)}%／`}預估成本{atMost && '至少'} <Money amount={cost} />
+        </span>
+      </span>
+      <span className="stage-tape spent-tape" aria-hidden="true">
+        <span className="stage-tape__stage stage-tape__stage--billed" style={{ width: `${whole}%`, '--paid': `${whole > 0 ? (paid / whole) * 100 : 0}%` } as CSSProperties} />
+      </span>
+    </span>
+  )
+}
+
+function Headline({ profit, unpaid }: { profit: Profit; unpaid: number }) {
   const margin = expectedMargin(profit.revenue, profit.cost, profit.atMost)
   const since = sinceSigning(profit)
-  const over = overBudgetText(profit)
-  const unknown = unknownTradesText(profit)
-  const materials = missingMaterialsText(profit)
+  const note = missingCostsText(profit) || overBudgetText(profit) || (since && signingText(since))
   const { level } = profit
   return (
-    <span className="case-profit__summary">
-      <span className="case-profit__line">
-        預估毛利 {margin ? <strong className={level ? 'text-danger' : undefined}>{`${margin.atMost ? '最多 ' : ''}${marginFigure(margin)}`}</strong> : <span className="muted">還算不出來</span>}
+    <span className="payment-story__now">
+      <span className="payment-story__figure">
+        <span className="payment-story__label">
+          <span className="stage-swatch stage-swatch--billed" aria-hidden="true" />
+          還沒付
+        </span>{' '}
+        {unpaid > 0 ? <Money className="payment-story__amount" amount={unpaid} /> : <span className="muted">都付了</span>}
       </span>
-      {level && <span className="text-danger">{profitLevelText(profit)}</span>}
-      {materials && <span className="text-warning">{materials}</span>}
-      {unknown && <span>{unknown}</span>}
-      {over && <span>{over}</span>}
-      {since && <span>{signingText(since)}</span>}
+      <span className="payment-story__figure">
+        <span className="payment-story__label">預估毛利</span>{' '}
+        {margin ? <strong className={`payment-story__amount${level ? ' text-danger' : ''}`}>{`${margin.atMost ? '最多 ' : ''}${marginFigure(margin)}`}</strong> : <span className="muted">還算不出來</span>}
+        {level && <span className="text-danger">{profitLevelText(profit)}</span>}
+        {note && <span className="muted">{note}</span>}
+      </span>
     </span>
   )
 }
@@ -165,7 +195,7 @@ function Comparison({ profit }: { profit: Profit }) {
 function SigningSteps({ since, profit }: { since: SinceSigning; profit: number }) {
   return (
     <dl className="case-profit__figures">
-      <Figure label="簽約時預估毛利" amount={since.signed.amount} />
+      <Figure label={`簽約時${quotedMarginName}`} amount={since.signed.amount} />
       {since.changes !== 0 && <Figure label="變更單帶來的毛利" amount={since.changes} />}
       {since.costs !== 0 && <Figure label={since.costs < 0 ? '成本比預估多' : '成本比預估少'} amount={since.costs} />}
       <Figure label="現在預估毛利" amount={profit} total />

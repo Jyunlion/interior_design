@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openSelection, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -15,7 +15,7 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
 
   await test.step('add a material, photo first', async () => {
     await page.goto('/catalog')
-    await page.getByRole('navigation', { name: '項目庫分類' }).getByRole('link', { name: '材料' }).click()
+    await page.getByRole('navigation', { name: '素材庫分類' }).getByRole('link', { name: '材料' }).click()
     await expect(page.getByRole('heading', { name: '材料庫' })).toBeVisible()
     await page.getByRole('link', { name: '＋ 新增材料' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: 'tile.png', mimeType: 'image/png', buffer: png })
@@ -36,7 +36,7 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
 
   await test.step('fill a selection from the library', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByRole('button', { name: '從材料庫帶入' }).click()
     const sheet = page.getByRole('dialog', { name: '從材料庫帶入' })
     await sheet.getByLabel('搜尋材料庫').fill(suffix)
@@ -46,7 +46,13 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
     await expect(page.getByLabel('品牌、型號或色號')).toHaveValue(tile)
     await page.getByLabel('位置').fill('客浴')
     await page.getByRole('button', { name: '加入選材' }).click()
-    await expect(page.getByRole('img', { name: '客浴・地磚 樣品照片' })).toBeVisible()
+    const added = await openSelection(page, '客浴・地磚')
+    await added.getByRole('button', { name: `看大圖：${tile}` }).click()
+    await expect(page.getByRole('dialog', { name: '看大圖' }).getByRole('img', { name: tile })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: '看大圖' })).toHaveCount(0)
+    await expect(added).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=selections`)
   })
 
   await test.step('fill a material order from the library', async () => {
@@ -65,11 +71,11 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
   await test.step('save another selection into the library once', async () => {
     await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '書房', item: '燈具', spec: lamp, note: '', photoIds: [] })
     await page.reload()
-    const save = page.getByRole('button', { name: '存到材料庫：書房・燈具' })
-    await save.click()
+    await openSelection(page, '書房・燈具')
+    await pickFromMore(page, '存到材料庫', '書房・燈具')
     await expect(page.getByText('✓ 已存到材料庫')).toBeVisible()
     await page.reload()
-    await save.click()
+    await pickFromMore(page, '存到材料庫', '書房・燈具')
     await expect(page.getByText('材料庫已經有這項')).toBeVisible()
     await page.goto('/catalog/materials')
     await page.getByLabel('搜尋材料庫').fill(lamp)

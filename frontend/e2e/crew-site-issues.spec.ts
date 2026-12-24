@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -62,7 +62,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await expect(page.getByText(`${crewName} 回報 水電現場問題`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await expect(reports.getByText('停下來等你', { exact: true })).toBeVisible()
-    await reports.getByRole('button', { name: '轉成變更單草稿' }).dblclick()
+    await reports.getByRole('button', { name: /^更多/ }).click()
+    await reports.getByRole('menuitem', { name: '轉成變更單草稿' }).click()
     await expect(reports.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await expect(reports.getByText('變更單 #1：草稿還沒傳給業主')).toBeVisible()
     await crewPage.reload()
@@ -75,7 +76,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await reports.getByRole('link', { name: '看變更單' }).click()
     await expect(page.getByText('師傅停工等這張變更單，還沒傳給業主。')).toBeVisible()
     await expect(page.getByLabel('原因說明')).toHaveValue(new RegExp(leak))
-    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await addBlankItem(page)
     await page.getByLabel('項目名稱').fill('更換牆內水管')
     await page.getByLabel('單價（元）').fill('6000')
     await page.getByRole('button', { name: '送給業主簽認' }).click()
@@ -119,6 +120,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await openHome(page)
     await expect(homeTask(page, caseName, '業主已回覆，還沒告訴師傅 1 件')).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
+    await expect(reports.getByRole('button', { name: 'LINE 告訴師傅' })).toBeVisible()
     await reports.getByRole('link', { name: '看變更單' }).click()
     const notice = page.getByRole('region', { name: '告訴師傅業主的決定' })
     await notice.getByRole('button', { name: 'LINE 告訴師傅' }).click()
@@ -174,7 +176,8 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
     await item.getByRole('button', { name: '存回覆' }).click()
     await expect(item.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await item.getByRole('button', { name: '完成' }).click()
-    await item.getByRole('button', { name: '轉成待辦' }).click()
+    await item.getByRole('button', { name: /^更多/ }).click()
+    await item.getByRole('menuitem', { name: '轉成待辦' }).click()
     await expect(item.getByText('已加入待辦')).toBeVisible()
     await item.getByRole('link', { name: '看待辦' }).click()
     await expect(page.locator('#case-todos')).toContainText(mismatch)

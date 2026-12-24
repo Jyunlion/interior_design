@@ -35,6 +35,8 @@ const (
 	ShareOutlets         ShareKind = "outlets"
 	ShareCabinets        ShareKind = "cabinets"
 	ShareCrewPrice       ShareKind = "crew_price"
+
+	ShareConstructionContract ShareKind = "construction_contract"
 )
 
 type ShareLink struct {
@@ -159,11 +161,13 @@ func (s *Store) ClosedShareLink(ctx context.Context, token string) (ClosedShareL
 		`SELECT l.kind, l.revoked_reason = ?, EXISTS (SELECT 1 FROM share_links newer
 		        WHERE newer.kind = l.kind AND newer.target_id = l.target_id AND newer.revoked_at IS NULL),
 		        l.kind <> ? OR EXISTS (SELECT 1 FROM quotes q WHERE q.id = l.target_id AND q.content_changed_at >= l.revoked_at),
-		        l.kind = ? AND EXISTS (SELECT 1 FROM payment_milestones m WHERE m.id = l.target_id AND m.requested_at IS NOT NULL AND m.paid_at IS NULL)
+		        l.kind = ? AND EXISTS (SELECT 1 FROM payment_milestones m WHERE m.id = l.target_id AND `+awaitingClientPayment+`)
 		 FROM share_links l WHERE l.token = ? AND l.revoked_at IS NOT NULL
 		 UNION ALL
 		 SELECT ?, false, false, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
-		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token).
+		 UNION ALL
+		 SELECT ?, false, false, false, false FROM portfolio_links WHERE token = ? AND disabled_at IS NOT NULL
+		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token, string(SharePortfolio), token).
 		Scan(&link.Kind, &link.Withdrawn, &link.Resent, &link.Changed, &link.Requested)
 	return link, notFoundIfNoRows(err)
 }
@@ -184,11 +188,14 @@ func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
 		var kind ShareKind
-		var caseID int64
-		if err := tx.QueryRowContext(ctx, `SELECT kind, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &caseID); err != nil {
+		var targetID, caseID int64
+		if err := tx.QueryRowContext(ctx, `SELECT kind, target_id, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &targetID, &caseID); err != nil {
 			return notFoundIfNoRows(err)
 		}
 		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
+			return err
+		}
+		if err := recordEstimateGiven(ctx, tx, kind, targetID, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ?`, now, token); err != nil {

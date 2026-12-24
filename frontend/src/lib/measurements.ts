@@ -27,6 +27,7 @@ export type MeasurementDraft = {
   length: string
   width: string
   height: string
+  heightFrom?: string
   note: string
   openings: OpeningDraft[]
 }
@@ -185,6 +186,15 @@ export function blankMeasurement(name = ''): MeasurementDraft {
   return { key: newKey(), name, length: '', width: '', height: '', note: '', openings: [] }
 }
 
+export function nextMeasurement(drafts: MeasurementDraft[], name: string): MeasurementDraft {
+  const previous = drafts.findLast((draft) => Number(centimeters(draft.height)) > 0)
+  return { ...blankMeasurement(name), ...(previous && { height: previous.height.trim(), heightFrom: previous.name.trim() || '上一個空間' }) }
+}
+
+export function typedHeight({ height, heightFrom }: Pick<MeasurementDraft, 'height' | 'heightFrom'>): string {
+  return heightFrom ? '' : height.trim()
+}
+
 const usualDoor = { width: '90', height: '210' }
 
 export function newOpening(drafts: MeasurementDraft[], kind: OpeningKind): OpeningDraft {
@@ -273,7 +283,7 @@ export function parseMeasurements(drafts: MeasurementDraft[]): ParsedMeasurement
   const items: MeasurementInput[] = []
   for (const draft of drafts) {
     const name = draft.name.trim()
-    if (!name && !draft.length.trim() && !draft.width.trim() && !draft.height.trim() && !draft.note.trim() && draft.openings.every(isBlankOpening)) {
+    if (!name && !draft.length.trim() && !draft.width.trim() && !typedHeight(draft) && !draft.note.trim() && draft.openings.every(isBlankOpening)) {
       continue
     }
     const label = name ? `「${name}」` : '這個空間'

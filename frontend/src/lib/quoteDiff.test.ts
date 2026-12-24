@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { QuoteDiffItem, QuoteVersionDiff } from '../api/types.ts'
-import { quoteDiffSummary } from './quoteDiff.ts'
+import { quoteDiffSummary, signedMoney, wordingPieces } from './quoteDiff.ts'
 
 function item(name: string, quantity: number, unitPrice: number, trade = ''): QuoteDiffItem {
   return { trade, name, unit: '式', quantityMilli: quantity * 1000, unitPrice, amount: quantity * unitPrice }
@@ -101,5 +101,47 @@ describe('design credit in the version diff', () => {
       totalBefore: 500000, totalAfter: 450000, totalDelta: -50000,
     })
     expect(summary).toBe('這版比上一版少 NT$ 50,000，設計費折抵 NT$ 0→NT$ 50,000')
+  })
+})
+
+describe('quoteDiffSummary of wording changes', () => {
+  const line = { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 60000, amount: 60000 }
+  const same = { previousVersion: 1, added: [], removed: [], changed: [], discountBefore: 0, discountAfter: 0, totalBefore: 60000, totalAfter: 60000, totalDelta: 0 }
+
+  it('names a changed brand and changed terms', () => {
+    const changed = [{ before: { ...line, brandModel: '愛菲爾' }, after: { ...line, brandModel: '德國 EGGER' } }]
+    expect(quoteDiffSummary({ ...same, changed, termsChanged: true })).toBe('這版總計和上一版相同，主要調整：系統櫃品牌型號改為 德國 EGGER，也改了備註與條款')
+    expect(quoteDiffSummary({ ...same, termsChanged: true })).toBe('這版總計和上一版相同，改了備註與條款')
+  })
+
+  it('mentions replanned installments in a few words, but not those that only followed the total', () => {
+    const period = { number: 1, name: '簽約', amount: 30000, percent: 50 }
+    const installments = { added: [period], removed: [], changed: [], rescaled: 1 }
+    expect(quoteDiffSummary({ ...same, installments })).toBe('這版總計和上一版相同，改了付款分期')
+    expect(quoteDiffSummary({ ...same, installments, termsChanged: true })).toBe('這版總計和上一版相同，改了備註與條款、付款分期')
+    expect(quoteDiffSummary({ ...same, installments, discountAfter: 1000, totalDelta: -1000 })).toBe('這版比上一版少 NT$ 1,000，優惠折讓 NT$ 0→NT$ 1,000，也改了付款分期')
+    expect(quoteDiffSummary({ ...same, installments: { ...installments, added: [] } })).toBe('')
+  })
+
+  it('names changed exclusions, and not the terms they came from', () => {
+    const exclusions = { added: ['家電'], removed: [], changed: [] }
+    expect(quoteDiffSummary({ ...same, exclusions })).toBe('這版總計和上一版相同，改了不含的項目')
+    expect(quoteDiffSummary({ ...same, termsChanged: true, exclusions: { ...exclusions, moved: ['燈具'] } })).toBe('這版總計和上一版相同，改了不含的項目')
+  })
+})
+
+describe('signedMoney', () => {
+  it('always says which way an amount goes', () => {
+    expect([24000, -11400, 0].map((amount) => signedMoney(amount).replace('\u00a0', ' '))).toEqual(['+NT$ 24,000', '−NT$ 11,400', 'NT$ 0'])
+  })
+})
+
+describe('wordingPieces', () => {
+  const marked = (before: string, after: string) => Object.values(wordingPieces(before, after)).map((pieces) => pieces.filter(({ changed }) => changed).map(({ text }) => text).join(''))
+
+  it('marks only the words that changed and never half a number', () => {
+    expect(marked('報價有效期限 30 天', '報價有效期限 14 天')).toEqual(['30', '14'])
+    expect(marked('有效 130 天', '有效 150 天')).toEqual(['130', '150'])
+    expect(marked('冷氣設備', '冷氣設備與配管')).toEqual(['', '與配管'])
   })
 })

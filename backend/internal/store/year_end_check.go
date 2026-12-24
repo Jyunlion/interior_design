@@ -150,7 +150,7 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		readInto(&crews, s.payeeCrewsByName),
 		func(ctx context.Context) error { return s.addYearEndPayments(ctx, &check, start, end) },
 		readInto(&expenses, func(ctx context.Context) ([]yearEndExpenseRow, error) { return s.yearEndExpenses(ctx, start, end) }),
-		readInto(&receivables, func(ctx context.Context) ([]Receivable, error) { return s.listReceivables(ctx, everyCase, now) }),
+		readInto(&receivables, func(ctx context.Context) ([]Receivable, error) { return s.listReceivables(ctx, everyRealCase, now) }),
 		readInto(&refunds, func(ctx context.Context) ([]refundMove, error) {
 			return s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
 		}))
@@ -191,7 +191,7 @@ func (c *YearEndCheck) periodOn(day string) *YearEndPeriod {
 func (s *Store) addYearEndPayments(ctx context.Context, check *YearEndCheck, start, end time.Time) error {
 	return eachRow(ctx, s.db, "year end payments",
 		`SELECT p.id, c.id, c.name, `+installmentLabel+`, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, []any{formatTime(start), formatTime(end)},
 		func(row rowScanner) error {
@@ -238,7 +238,7 @@ func (s *Store) yearEndExpenses(ctx context.Context, start, end time.Time) ([]ye
 	err := eachRow(ctx, s.db, "year end expenses",
 		`SELECT e.id, c.id, c.name, e.spent_on, e.payee, e.trade, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END, e.invoice_no, e.reimbursable,
 		   EXISTS (SELECT 1 FROM photos p WHERE p.expense_id = e.id)
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE (e.spent_on >= ? AND e.spent_on < ?) OR (e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?)
 		 ORDER BY e.spent_on, e.id`, []any{from, to, from, to},
 		func(row rowScanner) error {

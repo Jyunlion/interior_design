@@ -9,8 +9,8 @@ function SelectionsToRedo({ selections, onAddOption }: Props) {
     return null
   }
   return (
-    <section className="notice notice--warning stack" aria-label="業主都不喜歡的選材">
-      <strong>業主都不喜歡 {places.length} 項，等你補新選項</strong>
+    <section className="stack" aria-label="業主都不喜歡的選材">
+      <strong>{places.length} 項業主都不喜歡</strong>
       <ul className="selection-list">
         {places.map((selection) => {
           const title = selectionTitle(selection)
@@ -22,7 +22,7 @@ function SelectionsToRedo({ selections, onAddOption }: Props) {
                   補新選項
                 </button>
               </div>
-              {selection.clientComment && <p className="pre-wrap">業主留言：{selection.clientComment}</p>}
+              {selection.clientComment && <p className="pre-wrap">業主說：{selection.clientComment}</p>}
             </li>
           )
         })}

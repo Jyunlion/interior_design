@@ -1,4 +1,5 @@
-import type { Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
@@ -42,6 +43,19 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
   const amount = contractTotal - expenseTotal
   const percent = contractTotal > 0 ? Math.round((amount / contractTotal) * 1000) / 10 : null
   return { amount, percent }
+}
+
+export type ExpectedMargin = Margin & { atMost: boolean }
+
+export function expectedMargin(revenue: number, cost: number, atMost: boolean): ExpectedMargin | null {
+  const knownEnough = atMost ? cost > 0 : cost !== 0
+  return knownEnough ? { ...grossMargin(revenue, cost), atMost } : null
+}
+
+export const quotedMarginName = '報價毛利'
+
+export function marginTitle(name: string, margin: ExpectedMargin): string {
+  return withPercent(margin.atMost ? `${name}最多` : name, margin)
 }
 
 export const missingEstimateLabel = '報價沒填成本'
@@ -118,11 +132,6 @@ export function paidBatchOf(items: Payable[], paidOn: string): PaidBatch {
 
 export const paymentNoticeMaxLines = 8
 
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
-
 export function paymentNotice(batch: PaidBatch): string {
   const shown = batch.items.slice(0, paymentNoticeMaxLines)
   const lines = shown.map((item) => `・${payableLabel(item)} ${formatMoney(item.amount)}（${monthDay(item.spentOn)}）`)
@@ -180,11 +189,11 @@ export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost'
   return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost)) }
 }
 
-export type AcceptedCaseMargins = { estimate: Margin | null; actual: Margin; overCost: boolean }
+export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; overCost: boolean }
 
 export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
   const revenue = c.contractTotal - (c.contractTax ?? 0)
-  const estimate = c.estimatedCost > 0 ? grossMargin(revenue, c.estimatedCost) : null
+  const estimate = expectedMargin(revenue, c.estimatedCost, c.missingCostItems > 0)
   return {
     estimate,
     actual: grossMargin(revenue, c.expenseTotal),
@@ -209,4 +218,23 @@ export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTot
     return { ...totals, ...margins, estimate: null, overCost: false }
   }
   return { ...totals, ...margins }
+}
+
+export type MarginRow = { note: string; figure: ExpectedMargin | null }
+
+function missingCostNote({ unknownTrades, materialTrades = [] }: Pick<CaseMargin, 'unknownTrades' | 'materialTrades'>): string {
+  if (unknownTrades > 0) {
+    return `少算 ${unknownTrades} 個工種`
+  }
+  return materialTrades.length > 0 ? '材料費未齊' : ''
+}
+
+export function marginRow(margin: CaseMargin): MarginRow {
+  const revenue = margin.contractTotal - (margin.contractTax ?? 0)
+  if (!margin.completed) {
+    return { note: ['預估毛利', missingCostNote(margin)].filter(Boolean).join('・'), figure: expectedMargin(revenue, margin.expectedCost, margin.atMost ?? false) }
+  }
+  const quoted = expectedMargin(revenue, margin.estimatedCost, (margin.missingCostItems ?? 0) > 0)
+  const comparison = missingCostNote({ ...margin, unknownTrades: 0 }) || (quoted?.percent != null ? `報價${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : '')
+  return { note: ['實際毛利', comparison].filter(Boolean).join('・'), figure: { ...grossMargin(revenue, margin.expenseTotal), atMost: false } }
 }

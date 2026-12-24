@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Need, NeedLine } from '../api/types.ts'
 import { groupBySpace, spaceChoices } from './clientList.ts'
-import { alreadyListed, needChanges, needsMessage, needsProgressText, unsettledMusts } from './needs.ts'
+import { alreadyListed, mustsText, needBadge, needChanges, needsMessage, needStatusLabel, needsProgressText, unsettledMusts } from './needs.ts'
+import { needGaps, needsCount } from './sheetSummaries.ts'
 
 const line = (id: number, change: Partial<NeedLine> = {}): NeedLine => ({ id, space: '客廳', text: '大收納櫃', priority: 'must', note: '', addedByClient: false, skipReason: '', ...change })
 
@@ -38,8 +39,10 @@ describe('needs list', () => {
   it('counts what is left of the musts', () => {
     const needs = [need(1), need(2, { status: 'planned' }), need(3, { priority: 'want' }), need(4, { status: 'skipped', skipReason: '太貴' })]
     expect(unsettledMusts(needs).map(({ id }) => id)).toEqual([1])
-    expect(needsProgressText(needs)).toBe('共 4 項，處理了 2 項，「一定要」還有 1 項沒處理')
-    expect(needsProgressText([need(2, { status: 'planned' })])).toBe('共 1 項，處理了 1 項，「一定要」都處理了')
+    expect(needsProgressText(needs)).toBe('共 4 項，處理了 2 項')
+    expect(needGaps(needs)).toEqual([{ text: '「一定要」還有 1 項沒處理', ids: [1] }])
+    expect(needGaps([need(2, { status: 'planned' })])).toEqual([])
+    expect(needsCount(needs)).toBe('排進設計 1／3')
   })
 
   it('offers measured rooms first and typed spaces last, in an order that using them does not change', () => {
@@ -52,7 +55,7 @@ describe('needs list', () => {
   it('counts facts about the home apart from what has to be handled', () => {
     const cat = need(9, { text: '家裡有養貓', priority: 'fact' })
     expect(unsettledMusts([cat])).toEqual([])
-    expect(needsProgressText([cat, need(1), need(2, { status: 'planned' })])).toBe('共 2 項，處理了 1 項，「一定要」還有 1 項沒處理（另有家裡狀況 1 項）')
+    expect(needsProgressText([cat, need(1), need(2, { status: 'planned' })])).toBe('共 2 項，處理了 1 項（另有家裡狀況 1 項）')
     expect(needsProgressText([cat])).toBe('家裡狀況 1 項')
     expect(needChanges([line(1)], [line(1, { priority: 'fact' })])).toEqual(['「客廳：大收納櫃」從「一定要」改成「家裡狀況」'])
   })
@@ -61,5 +64,21 @@ describe('needs list', () => {
     const caseData = { name: '王宅', clientName: '王太太' }
     expect(needsMessage(caseData, false)).toContain('有沒有漏掉或寫錯')
     expect(needsMessage(caseData, true)).toContain('需求清單有更新')
+  })
+
+  it('words a dislike as something to avoid, never as something to have', () => {
+    const dislike = need(5, { text: '不要開放式廚房' })
+    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '不要' })
+    expect(needStatusLabel(dislike, 'planned')).toBe('已避開')
+    expect(needStatusLabel(dislike, 'skipped')).toBe('避不開')
+    expect(needBadge(need(1))).toEqual({ tone: 'must', label: '一定要' })
+    expect(needStatusLabel(need(1), 'planned')).toBe('已排進設計')
+    expect(needBadge({ text: '不喜歡太亮的家', priority: 'fact' }).label).toBe('家裡狀況')
+    expect(needBadge({ text: '有預算再做的不鏽鋼檯面', priority: 'budget' }).label).toBe('有預算再做')
+  })
+
+  it('names what the open musts are', () => {
+    const dislike = need(5, { text: '不要開放式廚房' })
+    expect([mustsText([need(1)]), mustsText([dislike]), mustsText([need(1), dislike])]).toEqual(['「一定要」', '「不要」', '「一定要」和「不要」'])
   })
 })

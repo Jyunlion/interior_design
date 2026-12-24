@@ -40,6 +40,11 @@ func (tc *testClient) answerProposal(proposal store.Proposal, option int) {
 	tc.anonymous().do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "沈小姐", OptionID: proposal.Options[option].ID}, http.StatusOK, nil)
 }
 
+func (tc *testClient) askNewProposal(proposal store.Proposal, comment string) {
+	tc.t.Helper()
+	tc.anonymous().do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "沈小姐", AsksChange: true, Comment: comment}, http.StatusOK, nil)
+}
+
 func materialOption(name string, items ...store.ProposalItemInput) store.ProposalOptionInput {
 	return store.ProposalOptionInput{Name: name, Sections: []store.ProposalSectionInput{{Name: "客廳", Items: items}}}
 }
@@ -113,6 +118,7 @@ func TestProposalSelectionsSurviveDoubleTapsAndNewVersions(t *testing.T) {
 		}
 		return picked
 	}
+	tc.useProductionPool()
 	var taps sync.WaitGroup
 	for range 4 {
 		taps.Go(func() { tc.selectionsFromProposal(first.ID, http.StatusOK, pick(first)...) })

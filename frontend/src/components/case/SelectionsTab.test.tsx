@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Selection } from '../../api/types.ts'
 import SelectionsTab from './SelectionsTab.tsx'
+import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 7, name: '陳宅' } as Case
 
@@ -25,24 +26,108 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-async function openSettled(name: RegExp) {
-  fireEvent.click(await screen.findByRole('button', { name, expanded: false }))
+async function openTile(name: RegExp) {
+  fireEvent.click(await screen.findByRole('link', { name }))
+  return screen.findByRole('dialog')
+}
+
+async function openReminders() {
+  fireEvent.click(await screen.findByRole('button', { name: /共 \d+ 件/, expanded: false }))
+}
+
+function showing(name: string) {
+  return screen.findByRole('dialog', { name })
 }
 
 describe('SelectionsTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.removeItem('selectionsWallBy')
+  })
 
-  it('opens the folded place a link names, and leaves the others folded', async () => {
+  it('opens the item a link names, turns to the next one and closes back to the wall', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [confirmed, { ...confirmed, id: 31, item: '地板' }] : []))))
     render(
       <MemoryRouter initialEntries={['/cases/1?tab=selections#selection-31']}>
         <SelectionsTab caseData={caseData} />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('button', { name: /^主臥・地板/, expanded: true })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^主臥・地板/ }))
-    expect(screen.getByRole('button', { name: /^主臥・地板/ })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: /^主臥・牆面漆/ })).toHaveAttribute('aria-expanded', 'false')
+    const floor = await showing('主臥・地板')
+    expect(floor).toHaveTextContent('全部選材 2／2')
+    expect(within(floor).getByRole('button', { name: '下一項' })).toBeDisabled()
+    fireEvent.click(within(floor).getByRole('button', { name: '上一項：主臥・牆面漆' }))
+    await showing('主臥・牆面漆')
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    fireEvent.click(within(await showing('主臥・地板')).getByRole('button', { name: /^全部選材/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('link', { name: /主臥・地板/ })).not.toHaveAttribute('aria-current')
+  })
+
+  it('goes back to the space or the meeting record that opened an item', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [confirmed] : []))))
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections&space=主臥#selection-1']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(within(await showing('主臥・牆面漆')).getByRole('link', { name: '主臥' })).toHaveAttribute('href', '/cases/7/spaces/%E4%B8%BB%E8%87%A5')
+    unmount()
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections&via=agenda#selection-1']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(within(await showing('主臥・牆面漆')).getByRole('link', { name: '會議記錄' })).toHaveAttribute('href', '/cases/7/agenda?view=record')
+  })
+
+  it('compares the options of an item and adds a photo to the one without', async () => {
+    const draft = (id: number, spec: string, more: Partial<Selection>): Selection => ({ ...confirmed, id, item: '地板', spec, status: 'draft', confirmedAt: null, confirmedBy: '', ...more })
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [draft(2, '白橡木', { photoIds: [8], priceDelta: 0, leadDays: 14 }), draft(3, '胡桃木', {})] : []))))
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const pane = await openTile(/主臥・地板/)
+    const [first, second] = within(within(pane).getByRole('list', { name: '主臥・地板的選項' })).getAllByRole('listitem')
+    expect(within(first).getByRole('img', { name: '主臥・地板 樣品照片' })).toHaveAttribute('src', '/api/photos/8?size=screen')
+    expect(first).toHaveTextContent('選項 A')
+    expect(first).toHaveTextContent('已含在報價交期 14 天')
+    expect(second).toHaveTextContent('沒寫價差沒填交期')
+    expect(within(second).getByLabelText('＋ 照片：主臥・地板（胡桃木）')).toHaveAttribute('type', 'file')
+  })
+
+  it('remembers whether the wall goes by space or by trade', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [{ ...confirmed, trade: '油漆' }] : []))))
+    const { unmount } = render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    expect(await screen.findByRole('region', { name: '主臥' })).toHaveTextContent('都定了')
+    fireEvent.click(screen.getByRole('button', { name: '依工種' }))
+    expect(screen.getByRole('region', { name: '油漆' })).toBeInTheDocument()
+    unmount()
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    expect(await screen.findByRole('region', { name: '油漆' })).toBeInTheDocument()
+  })
+
+  it('records a choice made in person, marked as hers, and takes it back', async () => {
+    let list: Selection[] = [{ ...confirmed, id: 5, status: 'draft', confirmedAt: null, confirmedBy: '' }]
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/selections/5/in-person')) {
+          const { chosen } = JSON.parse(String(init?.body))
+          sent.push(chosen)
+          list = [chosen ? { ...confirmed, id: 5, confirmedBy: '', inPersonAt: '2026-12-09T04:00:00Z', inPersonUndo: true } : { ...confirmed, id: 5, status: 'draft', confirmedAt: null, confirmedBy: '' }]
+          return Promise.resolve(jsonResponse(list[0]))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? list : []))
+      }),
+    )
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await openTile(/牆面漆/)
+    fireEvent.click(await screen.findByRole('button', { name: '業主當面選定：主臥・牆面漆（得利 A986 雲霧白）' }))
+    expect(await screen.findByText('✓ 已記成當面選定')).toBeInTheDocument()
+    expect(await screen.findByText(/當面記下$/)).toBeInTheDocument()
+    expect(screen.getByText('已定・當面選定')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改回待確認：主臥・牆面漆' }))
+    expect(await screen.findByRole('button', { name: /^業主當面選定：/ })).toBeInTheDocument()
+    expect(sent).toEqual([true, false])
   })
 
   it('adds a selection and keeps confirmed ones locked', async () => {
@@ -60,18 +145,19 @@ describe('SelectionsTab', () => {
     vi.stubGlobal('fetch', fetchMock)
     const scrolled: string[] = []
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.id)
+      scrolled.push(this.dataset.tile ?? this.id)
     }
     const onChanged = vi.fn()
     render(<SelectionsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
-    const locked = (await screen.findByText('主臥・牆面漆')).closest('li') as HTMLElement
-    expect(within(locked).queryByText(/陳小姐 於/)).toBeNull()
-    await openSettled(/主臥・牆面漆/)
+    const locked = await openTile(/牆面漆/)
     expect(within(locked).getByText(/陳小姐 於/)).toBeTruthy()
-    expect(within(locked).queryByRole('button', { name: '編輯' })).toBeNull()
+    fireEvent.click(await findRowMenu('主臥・牆面漆'))
+    expect(screen.queryByRole('menuitem', { name: '編輯' })).toBeNull()
+    fireEvent.click(within(locked).getByRole('button', { name: '選材' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客浴' } })
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
     const submit = screen.getByRole('button', { name: '加入選材' }) as HTMLButtonElement
@@ -79,12 +165,26 @@ describe('SelectionsTab', () => {
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '冠軍 60x60 霧面灰' } })
     fireEvent.click(submit)
 
-    const added = (await screen.findByText('客浴・地磚')).closest('li') as HTMLElement
-    expect(within(added).getByText('待確認')).toBeTruthy()
-    expect(within(added).getByRole('status')).toHaveTextContent('已加入')
-    await vi.waitFor(() => expect(scrolled).toContain('selection-2'))
-    expect(screen.getByText(/目前有 1 項待業主確認/)).toBeTruthy()
+    const added = (await screen.findByRole('link', { name: /客浴・地磚/ })).closest('li') as HTMLElement
+    await waitFor(() => expect(within(added).getByRole('status')).toHaveTextContent('已加入'))
+    await waitFor(() => expect(scrolled).toContain('2'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: /1 項還沒請業主選/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '請業主選' })).toHaveClass('button--primary')
     expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('fills the place from a measured space, and leaves it alone for another option', async () => {
+    const answers = (url: string) => (url.endsWith('/measurements') ? [{ name: '主臥' }, { name: '主浴' }] : url.endsWith('/selections') ? [{ ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '' }] : [])
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(answers(String(input))))))
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
+    const spaces = within(await screen.findByRole('group', { name: '丈量過的空間' }))
+    fireEvent.click(spaces.getByRole('button', { name: '主浴' }))
+    expect(screen.getByLabelText('位置')).toHaveValue('主浴')
+    expect(spaces.getByRole('button', { name: '主浴', pressed: true })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '主浴乾區' } })
+    expect(spaces.queryByRole('button', { pressed: true })).toBeNull()
   })
 
   it('labels options and starts another option for the same item', async () => {
@@ -93,10 +193,11 @@ describe('SelectionsTab', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([draft(2, '白橡木'), draft(3, '胡桃木'), declined]))))
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
-    expect(await screen.findByText('（選項 B）')).toBeTruthy()
-    expect(screen.getByText('目前有 1 項待業主確認。', { exact: false })).toBeTruthy()
-    expect(screen.getByText('業主沒選')).toBeTruthy()
-    fireEvent.click(screen.getAllByRole('button', { name: '＋ 加一個選項' })[0])
+    expect(await screen.findByRole('link', { name: /主臥・窗簾/ })).toHaveTextContent('業主沒選')
+    expect(screen.getByRole('link', { name: /主臥・地板/ })).toHaveTextContent('2 選 1')
+    const pane = await openTile(/主臥・地板/)
+    expect(within(pane).getByText('選項 B')).toBeTruthy()
+    fireEvent.click(within(pane).getByRole('button', { name: '加一個選項' }))
     expect((screen.getByLabelText('位置') as HTMLInputElement).value).toBe('主臥')
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地板')
   })
@@ -120,8 +221,10 @@ describe('SelectionsTab', () => {
       }),
     )
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    expect(await screen.findAllByText('請業主 1/10（六）前決定')).toHaveLength(1)
+    await openTile(/主臥・地板/)
     expect(screen.getByText('沒有決定期限（還沒排木作進場）')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '上一項：主臥・地磚' }))
+    expect(await screen.findAllByText('請業主 1/10（六）前決定')).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: '改期限：主臥・地磚' }))
     fireEvent.change(screen.getByLabelText('請業主在哪天前決定'), { target: { value: '2099-01-05' } })
@@ -162,10 +265,11 @@ describe('SelectionsTab', () => {
     const onChanged = vi.fn()
     render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
+    await openReminders()
     const reminder = await screen.findByRole('region', { name: '選材確認提醒' })
-    expect(reminder).toHaveTextContent('已等業主 4 天，還有 1 項選材沒確認')
+    expect(reminder).toHaveTextContent('已等業主 4 天，還有 1 項沒選')
     expect(within(reminder).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
-    const link = within(reminder).getByRole('link', { name: 'LINE 提醒業主' })
+    const link = within(reminder).getByRole('link', { name: 'LINE 提醒業主選材' })
     const text = decodeURIComponent(link.getAttribute('href') ?? '')
     expect(text).toContain('陳小姐您好，之前傳給您的選材還有 1 項等您確認')
     expect(text).toContain('/s/stok')
@@ -189,8 +293,8 @@ describe('SelectionsTab', () => {
       ),
     )
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText('主臥・牆面漆')
-    expect(screen.queryByRole('region', { name: '選材確認提醒' })).toBeNull()
+    await screen.findByRole('link', { name: /牆面漆/ })
+    expect(screen.queryByRole('region', { name: '要處理的選材' })).toBeNull()
   })
 
   it('fills the form from the library and saves a selection into the library', async () => {
@@ -220,18 +324,20 @@ describe('SelectionsTab', () => {
         <SelectionsTab caseData={caseData} />
       </MemoryRouter>,
     )
-    await openSettled(/主臥・牆面漆/)
-    await openSettled(/客廳・地板/)
-    fireEvent.click(await screen.findByRole('button', { name: '存到材料庫：主臥・牆面漆' }))
+    await openTile(/牆面漆/)
+    pickFromRowMenu('存到材料庫', { about: '主臥・牆面漆' })
     expect((await screen.findByRole('link', { name: '補廠商和價格' })).getAttribute('href')).toBe('/catalog/materials/5')
-    fireEvent.click(screen.getByRole('button', { name: '存到材料庫：客廳・地板' }))
+    fireEvent.click(screen.getByRole('button', { name: '下一項：客廳・地板' }))
+    await showing('客廳・地板')
+    pickFromRowMenu('存到材料庫', { about: '客廳・地板' })
     expect(await screen.findByText('材料庫已經有這項')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
+    await showing('新增選材')
     fireEvent.click(screen.getByRole('button', { name: '從材料庫帶入' }))
     const sheet = screen.getByRole('dialog', { name: '從材料庫帶入' })
     fireEvent.click(await within(sheet).findByRole('button', { name: /地磚/ }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '從材料庫帶入' })).toBeNull())
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地磚')
     expect((screen.getByLabelText('品牌、型號或色號') as HTMLInputElement).value).toBe('霧面灰')
     expect(screen.getByRole('img', { name: '已上傳照片' }).getAttribute('src')).toBe('/api/photos/31?size=thumb')
@@ -265,40 +371,42 @@ describe('SelectionsTab', () => {
     const puts = stubCase([confirmed], [{ trade: '油漆工程', doneAt: null }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
-    expect(await screen.findByText('1 項還沒設工種，油漆工程師傅的連結看不到。')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '設為油漆工程' }))
-    expect(await screen.findByText('工種：油漆工程')).toBeTruthy()
+    await openReminders()
+    expect(screen.getByText('油漆工程師傅的連結看不到')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '設為油漆工程：主臥・牆面漆（得利 A986 雲霧白）' }))
+    await waitFor(() => expect(screen.queryByText(/沒設工種/)).toBeNull())
     expect(puts).toEqual([{ url: '/api/selections/1/trade', body: { trade: '油漆工程' } }])
-    expect(screen.queryByText(/還沒設工種/)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: '改工種：主臥・牆面漆' }))
+    const pane = await openTile(/牆面漆/)
+    expect(pane).toHaveTextContent('工種油漆工程')
+    fireEvent.click(within(pane).getByRole('button', { name: '改工種' }))
     expect(screen.getByRole('button', { name: '油漆工程' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '木作' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存工種' }))
-    expect(await screen.findByText('工種：木作')).toBeTruthy()
+    await waitFor(() => expect(pane).toHaveTextContent('工種木作'))
   })
 
   it('stays quiet when no scheduled crew would need the selection', async () => {
     stubCase([confirmed], [{ trade: '泥作', doneAt: null }, { trade: '油漆', doneAt: '2026-12-01T00:00:00Z' }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText('主臥・牆面漆')
-    expect(screen.queryByText(/還沒設工種/)).toBeNull()
+    await screen.findByRole('link', { name: /牆面漆/ })
+    expect(screen.queryByText(/沒設工種/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^設為/ })).toBeNull()
   })
 
   it('highlights the chip of the same trade written differently', async () => {
     stubCase([{ ...confirmed, trade: '油漆' }], [{ trade: '油漆工程', doneAt: null }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await openSettled(/主臥・牆面漆/)
-    fireEvent.click(await screen.findByRole('button', { name: '改工種：主臥・牆面漆' }))
+    await openTile(/牆面漆/)
+    fireEvent.click(await screen.findByRole('button', { name: '改工種' }))
     expect(await screen.findByRole('button', { name: '油漆工程' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('follows the item name until the designer picks a trade', async () => {
     stubCase([], [{ trade: '水電工程', doneAt: null }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText('還沒有選材紀錄。')
-    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    await screen.findByText(/還沒有選材紀錄/)
+    fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     const field = screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement
     const item = screen.getByLabelText('項目')
     await screen.findByRole('button', { name: '水電工程' })
@@ -319,8 +427,9 @@ describe('SelectionsTab', () => {
     const draft: Selection = { ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '', priceDelta: 0 }
     const puts = stubCase([draft], [])
     render(<SelectionsTab caseData={{ ...caseData, summary: { taxRate: 5 } } as Case} />, { wrapper: MemoryRouter })
-    expect(await screen.findByText('已含在報價')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '編輯' }))
+    await openTile(/牆面漆/)
+    expect(screen.getByText('已含在報價')).toBeTruthy()
+    pickFromRowMenu('編輯')
     expect(screen.getByRole('button', { name: '已含在報價' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '減價' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
@@ -349,11 +458,11 @@ describe('SelectionsTab', () => {
       }),
     )
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText('客廳・地板')
-    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    await screen.findByRole('link', { name: /客廳・地板/ })
+    fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     fireEvent.click(screen.getByRole('button', { name: '從材料庫帶入' }))
     fireEvent.click(await within(screen.getByRole('dialog', { name: '從材料庫帶入' })).findByRole('button', { name: /超耐磨木地板/ }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '從材料庫帶入' })).toBeNull())
     expect(screen.queryByRole('group', { name: '是不是同一項的選項' })).toBeNull()
     fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客廳' } })
     const question = screen.getByRole('group', { name: '是不是同一項的選項' })
@@ -366,10 +475,11 @@ describe('SelectionsTab', () => {
   it('brings back items the client disliked and starts a new option for them', async () => {
     stubCase([{ ...confirmed, status: 'rejected', confirmedAt: null, confirmedBy: '', rejectedAt: '2026-12-20T00:00:00Z', rejectedBy: '陳小姐', clientComment: '想要暖一點' }], [])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await openReminders()
     const redo = await screen.findByRole('region', { name: '業主都不喜歡的選材' })
-    expect(redo).toHaveTextContent('業主留言：想要暖一點')
+    expect(redo).toHaveTextContent('業主說：想要暖一點')
     fireEvent.click(within(redo).getByRole('button', { name: '補新選項：主臥・牆面漆' }))
-    expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('牆面漆')
+    expect(((await screen.findByLabelText('項目')) as HTMLInputElement).value).toBe('牆面漆')
   })
 
   it('settles a difference that needs no change order and can undo it', async () => {
@@ -392,13 +502,14 @@ describe('SelectionsTab', () => {
         <SelectionsTab caseData={caseData} onChanged={onChanged} />
       </MemoryRouter>,
     )
+    await openReminders()
     fireEvent.click(await screen.findByRole('button', { name: '不用另開變更單' }))
-    await openSettled(/主臥・牆面漆.*價差不另開變更單/)
-    expect(await screen.findByText('價差不另開變更單')).toBeTruthy()
-    expect(screen.queryByRole('region', { name: '選材價差' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: '選材價差' })).toBeNull())
+    await openTile(/牆面漆/)
+    expect(screen.getByText('價差不另開變更單')).toBeTruthy()
     expect(onChanged).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: /^改成要開/ }))
-    expect(await screen.findByRole('region', { name: '選材價差' })).toBeTruthy()
+    expect(await screen.findByText('價差還沒開變更單')).toBeTruthy()
     expect(puts).toEqual([
       ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: true }],
       ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: false }],
@@ -427,9 +538,10 @@ describe('SelectionsTab', () => {
         </Routes>
       </MemoryRouter>,
     )
+    await openReminders()
     const card = await screen.findByRole('region', { name: '選材價差' })
     expect(card).toHaveTextContent('業主選的有 2 項和報價有價差，合計加 NT$ 9,000')
-    await openSettled(/主臥・窗簾/)
+    await openTile(/窗簾/)
     expect(screen.getByRole('link', { name: '變更單 #1：業主已同意' })).toHaveAttribute('href', '/change-orders/8')
     fireEvent.click(within(card).getByRole('button', { name: '做成變更單草稿' }))
     expect(await screen.findByText('變更單草稿頁')).toBeTruthy()
@@ -450,9 +562,10 @@ describe('SelectionsTab', () => {
       }),
     )
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const pane = await openTile(/壁磚/)
     await waitFor(() => expect(screen.getAllByRole('list', { name: '業主收回過的回覆' })).toHaveLength(2))
-    const [beside, removed] = screen.getAllByRole('list', { name: '業主收回過的回覆' })
-    expect(beside.closest('.group__item')).toHaveTextContent('霧面灰')
+    const beside = within(pane).getByRole('list', { name: '業主收回過的回覆' })
+    const removed = screen.getAllByRole('list', { name: '業主收回過的回覆' }).find((list) => list !== beside)
     expect(beside).toHaveTextContent('確認「亮面白」（加 NT$ 500），陳先生 於')
     expect(beside).toHaveTextContent('收回，變更單 #3 草稿已拿掉這一行')
     expect(beside).toHaveTextContent('當時留言：縫隙深灰')
@@ -483,7 +596,7 @@ describe('SelectionsTab', () => {
 
   async function openNewTile() {
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
     return within(await screen.findByRole('group', { name: '交期快選' }))
@@ -514,7 +627,7 @@ describe('SelectionsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
     await waitFor(() => expect(writes[0]?.body).toMatchObject({ decideBy: '2099-01-03' }))
 
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '門檻' } })
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '人造石' } })
     fireEvent.click(screen.getByRole('button', { name: '選日期' }))
@@ -529,6 +642,7 @@ describe('SelectionsTab', () => {
     const waiting: Selection = { ...confirmed, id: 5, item: '地磚', status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by: '', source: 'rule', trade: '泥作', crewStartsOn: '2099-01-05' } }
     const writes = stubPlanning([waiting])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await openTile(/地磚/)
     fireEvent.click(await screen.findByRole('button', { name: '訂期限：主臥・地磚' }))
     fireEvent.click(screen.getByRole('button', { name: '4 週' }))
     await waitFor(() => expect(writes).toEqual([{ url: '/api/selections/5/decide-by', body: { decideBy: null, leadDays: 28 } }]))
@@ -538,7 +652,7 @@ describe('SelectionsTab', () => {
     const draft = (id: number, item: string, by: string, source: 'rule' | 'cleared' = 'rule'): Selection => ({ ...confirmed, id, item, status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by, source } })
     const writes = stubPlanning([draft(2, '地磚', ''), draft(3, '地磚', ''), draft(4, '門檻', ''), draft(5, '窗簾', '2099-01-01'), draft(6, '壁紙', '', 'cleared')])
     render(<SelectionsTab caseData={{ ...caseData, clientName: '' }} />, { wrapper: MemoryRouter })
-    fireEvent.click(await screen.findByRole('button', { name: '選材確認連結給業主' }))
+    fireEvent.click(await screen.findByRole('button', { name: '請業主選' }))
     const hint = within(await screen.findByRole('group', { name: '還沒訂決定期限' }))
     expect(hint.getByText('主臥・地磚、主臥・門檻')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()

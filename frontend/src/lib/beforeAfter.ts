@@ -12,9 +12,10 @@ export const photoSourceLabels: Record<PairablePhotoSource, string> = {
   punch_fix: '缺失改善',
   selection: '選材',
   crew: '師傅完工',
+  photo_spot: '同角度拍照',
 }
 
-const sourceOrder: PairablePhotoSource[] = ['site_log', 'change_order', 'selection', 'crew', 'punch_item', 'punch_fix']
+const sourceOrder: PairablePhotoSource[] = ['photo_spot', 'site_log', 'change_order', 'selection', 'crew', 'punch_item', 'punch_fix']
 
 export type PhotoDay = { day: string; photos: PairablePhoto[] }
 export type PhotoGroup = {

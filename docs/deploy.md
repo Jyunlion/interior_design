@@ -19,6 +19,7 @@
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
 | `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
+| `OFFLINE_APP` | （開啟） | 設成 `off` 時 `/sw.js` 改回一支會自我移除的 Service Worker，見「離線開啟的緊急關閉」 |
 | `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest`、`/api/jobs/daily-backup` 用的密語；沒設定時排程 API 關閉 |
 
 ## 正式站（免費方案）
@@ -182,6 +183,14 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 已存案件的可施工日是即時依這份資料計算，更新後不用搬資料；已排好的完工日不會自動改，需要的話請設計師在案件頁重新調整。
 
+## 離線開啟的緊急關閉
+
+設計師的手機會裝一支 Service Worker（`/sw.js`），沒網路也能打開 App（規則見 [open-offline](plans/2026-12-24-open-offline.md)）。
+
+- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App 時，手機上的 Service Worker 與它存的資料會一起移除，之後和以前一樣要連線才能打開。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
+- **再打開**：拿掉這個變數，下次打開會重新安裝。
+- **退回沒有 `/sw.js` 的舊版**：不用做任何事。連線時一律拿伺服器上的版本，手機留著的那支只在沒網路時出現。要連它也移除，部署有這個開關的版本並設成 `off`。
+
 ## 查錯誤日誌
 
 後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求、每次呼叫 Claude 的 token 用量（`message="claude usage"`，附功能、模型與輸入輸出數），以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1；完整備份 `GET /api/export` 與每日自動備份每張資料表固定讀一次，門檻是 300 次），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
@@ -192,3 +201,4 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="interior-design" AND severity>=WARNING' --freshness=1d --limit=50
 ```
 
+啟動失敗且日誌有 `apply schema`：新版沒有開始服務，舊版照常；重新部署會從沒做完的地方接著做。

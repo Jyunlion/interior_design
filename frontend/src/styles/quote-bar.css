@@ -1,5 +1,5 @@
 .quote-bar {
-  max-width: 608px;
+  max-width: var(--content-width);
   margin: -4px auto 4px;
 }
 

@@ -1,7 +1,8 @@
-import type { WorkOrderLine, WorkOrderPayment } from '../api/types.ts'
+import type { WorkOrderLine, WorkOrderPayment, WorkOrderStage } from '../api/types.ts'
 import { lineTitle, quantityText } from '../lib/crewPrices.ts'
 import { lineAmount, unbrokenMoney } from '../lib/format.ts'
 import { materialsText, orderDatesText, paymentText } from '../lib/workOrders.ts'
+import { stagePaymentText } from '../lib/stagePayments.ts'
 import Money from './Money.tsx'
 import '../styles/work-order.css'
 
@@ -12,6 +13,7 @@ type Content = {
   startsOn: string
   endsOn: string
   payment: WorkOrderPayment
+  payStages?: WorkOrderStage[]
   paymentNote: string
   note: string
 }
@@ -23,7 +25,7 @@ function WorkOrderContent({ order, visit }: Props) {
   const terms = [
     { label: '材料', text: materialsText(order.withMaterials) },
     { label: '日期', text: orderDatesText(order) },
-    { label: '付款', text: paymentText(order) },
+    { label: '付款', text: stagePaymentText(order) || paymentText(order) },
     { label: '備註', text: order.note },
   ].filter(({ text }) => text)
   return (

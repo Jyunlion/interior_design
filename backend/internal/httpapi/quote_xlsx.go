@@ -25,7 +25,7 @@ func (a *api) exportQuoteXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	c, studio, err := a.xlsxCaseAndStudio(ctx, quote.CaseID)
+	c, studio, validDays, err := a.xlsxCaseAndStudio(ctx, quote.CaseID)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -40,7 +40,7 @@ func (a *api) exportQuoteXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	document := quoteDocument(quote.ForClient(), c, studio, payments)
+	document := quoteDocument(quote.ForClient(), c, studio, payments, validDays)
 	if len(payments) > 0 {
 		document.InstallmentsNote = installmentsBesideQuote(quote, payments, totals)
 	}
@@ -58,7 +58,7 @@ func (a *api) exportChangeOrderXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	c, studio, err := a.xlsxCaseAndStudio(ctx, order.CaseID)
+	c, studio, _, err := a.xlsxCaseAndStudio(ctx, order.CaseID)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -68,17 +68,17 @@ func (a *api) exportChangeOrderXLSX(w http.ResponseWriter, r *http.Request) {
 	writeXLSX(w, document, fmt.Sprintf("變更單-%s-%d.xlsx", fileNamePart(c.Name), order.Number), fmt.Sprintf("change-order-%d.xlsx", order.ID))
 }
 
-func (a *api) xlsxCaseAndStudio(ctx context.Context, caseID int64) (store.Case, quotexlsx.Studio, error) {
+func (a *api) xlsxCaseAndStudio(ctx context.Context, caseID int64) (store.Case, quotexlsx.Studio, int, error) {
 	c, err := a.store.GetCase(ctx, caseID)
 	if err != nil {
-		return store.Case{}, quotexlsx.Studio{}, err
+		return store.Case{}, quotexlsx.Studio{}, 0, err
 	}
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
-		return store.Case{}, quotexlsx.Studio{}, err
+		return store.Case{}, quotexlsx.Studio{}, 0, err
 	}
 	logo, err := a.store.StudioLogoFile(ctx)
-	return c, xlsxStudio(studio, logo), err
+	return c, xlsxStudio(studio, logo), studio.QuoteValidDays, err
 }
 
 func writeXLSX(w http.ResponseWriter, document quotexlsx.Document, fileName, fallback string) {
@@ -149,7 +149,14 @@ func caseFields(c store.Case, document ...quotexlsx.Field) []quotexlsx.Field {
 	return fields
 }
 
-func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, payments []store.PaymentMilestone) quotexlsx.Document {
+func quoteValidity(quote store.Quote, validDays int) string {
+	if quote.Status == store.QuoteDraft {
+		return fmt.Sprintf("送出後起算 %d 天", validDays)
+	}
+	return quote.ValidUntil
+}
+
+func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, payments []store.PaymentMilestone, validDays int) quotexlsx.Document {
 	issued := quote.CreatedAt
 	if quote.SentAt != nil {
 		issued = *quote.SentAt
@@ -157,7 +164,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 	fields := caseFields(c,
 		quotexlsx.Field{Label: "報價版本", Value: fmt.Sprintf("第 %d 版", quote.Version)},
 		quotexlsx.Field{Label: "報價日期", Value: taipeiDay(issued)},
-		quotexlsx.Field{Label: "有效期限", Value: quote.ValidUntil},
+		quotexlsx.Field{Label: "有效期限", Value: quoteValidity(quote, validDays)},
 	)
 	installments := make([]quotexlsx.Installment, len(payments))
 	for i, payment := range payments {
@@ -166,6 +173,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 	return quotexlsx.Document{
 		Title:        "報價單",
 		Studio:       studio,
+		IssuedAt:     issued,
 		Fields:       fields,
 		Lines:        xlsxLines(quote.Items),
 		Subtotal:     quote.Subtotal,
@@ -175,6 +183,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 		Tax:          quote.Tax,
 		Total:        quote.Total,
 		Terms:        quote.Terms,
+		Exclusions:   quote.Exclusions,
 		Installments: installments,
 	}
 }
@@ -196,6 +205,7 @@ func changeOrderDocument(order store.ChangeOrder, c store.Case, studio quotexlsx
 	return quotexlsx.Document{
 		Title:        "追加減變更單",
 		Studio:       studio,
+		IssuedAt:     issued,
 		Fields:       fields,
 		Lines:        xlsxLines(order.Items),
 		Subtotal:     order.Subtotal,

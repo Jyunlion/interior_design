@@ -110,10 +110,10 @@ describe('MonthlyReportPage', () => {
     const section = await screen.findByRole('region', { name: '本月驗收案件毛利' })
     const rows = within(section).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
-      '案件合約預估毛利實際毛利',
+      '案件合約報價毛利實際毛利',
       '王宅11/10 驗收1,000,000300,00030%成本 700,000250,00025%支出 750,000',
-      '林宅11/20 驗收2 項沒填成本500,000200,00040%成本 300,000250,00050%支出 250,000',
-      '合計1,500,000500,00033.3%成本 1,000,000500,00033.3%支出 1,000,000',
+      '林宅11/20 驗收2 項沒填成本500,000最多 200,00040%成本 300,000250,00050%支出 250,000',
+      '合計1,500,000最多 500,00033.3%成本 1,000,000500,00033.3%支出 1,000,000',
     ])
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
     expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
@@ -135,7 +135,7 @@ describe('MonthlyReportPage', () => {
     const section = await screen.findByRole('region', { name: '本月驗收案件毛利' })
     const total = within(section).getAllByRole('row').at(-1)
     expect(total?.textContent).toBe('合計1,500,000沒填成本成本 700,000600,00040%支出 900,000')
-    expect(within(section).getByText('有 1 個案件報價沒填成本，預估毛利不列合計。')).toBeInTheDocument()
+    expect(within(section).getByText('有 1 個案件報價沒填成本，報價毛利不列合計。')).toBeInTheDocument()
     unmount()
 
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))

@@ -141,7 +141,7 @@ func (a *api) deleteDesignStep(w http.ResponseWriter, r *http.Request) {
 func shareDesignSteps(steps []store.DesignStep) []shareDesignStep {
 	shared := make([]shareDesignStep, 0, len(steps))
 	for _, step := range steps {
-		if step.DoneAt != nil {
+		if step.Finished {
 			shared = append(shared, shareDesignStep{Name: step.Name, DueOn: step.DueOn, Done: true})
 			continue
 		}

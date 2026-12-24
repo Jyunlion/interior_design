@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Jyunlion/interior_design/backend/internal/photometa/photometatest"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wantStatus int) {
+func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wantStatus int) int64 {
 	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
@@ -30,7 +31,11 @@ func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wan
 		tc.t.Fatalf("new request: %v", err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	tc.send(request, wantStatus, nil)
+	var uploaded struct {
+		ID int64 `json:"id"`
+	}
+	tc.send(request, wantStatus, &uploaded)
+	return uploaded.ID
 }
 
 func publicUploadPaths(tc *testClient) map[string]string {
@@ -56,7 +61,7 @@ func TestPublicUploadsRejectFilesThatAreNotTheDeclaredImage(t *testing.T) {
 		client.uploadFileTo(path, "image/jpeg", []byte("<html><script>alert(1)</script></html>"), http.StatusBadRequest)
 		client.uploadFileTo(path, "image/png", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), http.StatusBadRequest)
 		client.uploadFileTo(path, "text/html", []byte("\xff\xd8\xff fake jpeg"), http.StatusBadRequest)
-		client.uploadFileTo(path, "image/jpeg", []byte("\xff\xd8\xff fake jpeg"), http.StatusCreated)
+		client.uploadFileTo(path, "image/jpeg", photometatest.JPEG(4, 3), http.StatusCreated)
 	}
 }
 

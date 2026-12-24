@@ -1,7 +1,7 @@
 # 後端測試加速
 
 - 日期：2026-12-19
-- 狀態：完成；後來每個測試改成從範本資料庫複製（[architecture.md](../architecture.md)「測試」，#418），CI 也分份平行跑（[faster-pr-checks](2026-12-23-faster-pr-checks.md)）
+- 狀態：完成；後來每個測試改成從範本資料庫複製（[architecture.md](../architecture.md)「測試」，#418），CI 也分份平行跑（[faster-pr-checks](2026-12-23-faster-pr-checks.md)），再後來減少每個測試的連線數（[faster-db-tests](2026-12-24-faster-db-tests.md)）
 - PR：https://github.com/Jyunlion/interior_design/pull/375
 
 ## 目標
@@ -25,4 +25,4 @@ CI `backend` job 的 `go test ./...` 約 4 分鐘，是最慢的必要檢查，�
 
 ## 風險
 - 新測試若改動全域狀態卻忘了循序，可能偶發失敗；`paralleltest` 會逼作者明確寫 `//nolint` 理由，`-race` 可協助抓出。
-- 平行時同時連線數約 4 × 6，遠低於 PostgreSQL 預設 100。
+- 平行時同時連線數約 4 × 3（#525 之後），遠低於 PostgreSQL 預設 100。

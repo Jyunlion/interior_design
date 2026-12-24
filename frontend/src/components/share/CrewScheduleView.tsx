@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
+import { mapHref } from '../../lib/contactLinks.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
@@ -31,10 +32,6 @@ function visitStatus(visit: CrewScheduleVisit): { text: string; badge: string } 
     return { text: '改期申請中', badge: 'warning' }
   }
   return visit.confirmed ? { text: '已確認進場', badge: 'confirmed' } : { text: '還沒確認', badge: 'warning' }
-}
-
-function mapUrl(address: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
 
 function canConfirm(visit: CrewScheduleVisit): boolean {
@@ -110,7 +107,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
       {visit.address && (
         <p className="crew-schedule__address">
           {visit.address}{' '}
-          <a className="button button--secondary button--small no-print" href={mapUrl(visit.address)} target="_blank" rel="noreferrer">
+          <a className="button button--secondary button--small no-print" href={mapHref(visit.address)} target="_blank" rel="noreferrer">
             導航
           </a>
         </p>

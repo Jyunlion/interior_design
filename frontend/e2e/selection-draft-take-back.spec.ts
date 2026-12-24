@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openHome } from './designer.ts'
+import { logIn, openHome, openPendingSelections } from './designer.ts'
 import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
@@ -33,6 +33,7 @@ test('a drafted price difference follows the client taking it back and the desig
 
   await test.step('an unsent draft does not stop the client, and the designer sees the line leave', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
+    await openPendingSelections(page)
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await expect(page.getByText('來自業主確認的選材：廚房・檯面、客廳・地板')).toBeVisible()
     await clientPage.reload()
@@ -72,6 +73,7 @@ test('a drafted price difference follows the client taking it back and the desig
 
   await test.step('the emptied draft is used again, and deleting it puts its difference back too', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
+    await openPendingSelections(page)
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await page.getByRole('button', { name: '刪除這張草稿' }).click()
     const asked = page.getByRole('alertdialog', { name: '刪除變更單 #1' })
@@ -80,6 +82,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await expect(page).toHaveURL(new RegExp(`/cases/${caseId}\\?tab=changes`))
     await expect(page.getByText('#1 客廳 地板 選材價差')).toHaveCount(0)
     await page.goto(`/cases/${caseId}?tab=selections`)
+    await openPendingSelections(page)
     await expect(page.getByRole('region', { name: '選材價差' })).toContainText('客廳・地板')
   })
 
@@ -105,6 +108,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await clientPage.getByRole('button', { name: '先送出已回覆的 1 項' }).click()
     await expect(clientPage.getByRole('status').filter({ hasText: '已送出' })).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=selections`)
+    await openPendingSelections(page)
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await page.getByLabel('標題').fill('地板與踢腳板')
     await page.getByLabel('原因說明').fill('踢腳板一起換成同色')

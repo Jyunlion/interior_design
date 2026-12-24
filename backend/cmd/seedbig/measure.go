@@ -274,6 +274,7 @@ func benchPaths(t benchTargets) []string {
 		"/api/client-intakes",
 		"/api/day-reminders?day=" + now.AddDate(0, 0, 1).Format(time.DateOnly),
 		"/api/appointments?from=" + weekAgo + "&to=" + inFiveWeeks,
+		"/api/schedule/sites?from=" + weekAgo + "&to=" + inFiveWeeks,
 		"/api/backup-status",
 		"/api/studio",
 		"/api/receivables",
@@ -288,18 +289,23 @@ func benchPaths(t benchTargets) []string {
 		"/api/search?q=" + "水電",
 		"/api/search?q=" + url.QueryEscape("王12先生 水電"),
 		"/api/search?q=" + url.QueryEscape("師傅3"),
+		"/api/search/answers?q=" + url.QueryEscape("主臥"),
+		"/api/search/answers?q=" + url.QueryEscape("中山12 主臥"),
+		"/api/search/answers?q=" + url.QueryEscape("板橋 水電"),
 		"/api/schedule?from=" + weekAgo + "&to=" + inFiveWeeks,
 		"/api/crews",
 		"/api/crew-contacts",
+		"/api/crew-book",
 		fmt.Sprintf("/api/crew-contacts/%d", t.crewContactID),
 		"/api/crew-name-dismissals",
 		"/api/stop-notices",
 		"/api/payables/due",
 		"/api/overpayments",
 		"/api/leads",
-		"/api/leads/stale",
 		"/api/material-orders",
 		"/api/materials",
+		"/api/inspirations",
+		"/api/portfolio",
 		"/api/task-snoozes",
 		"/api/work-standards",
 		"/api/calendar/" + t.calendarToken + ".ics",
@@ -307,7 +313,7 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "inspirations", "portfolio-source", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "plan-spots", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "crew-prices", "final-design", "meeting-agenda", "profit", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
@@ -463,10 +469,10 @@ func homePaths(now time.Time) []string {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	tomorrow := now.In(domain.Taipei).AddDate(0, 0, 1).Format(time.DateOnly)
 	return []string{
-		"/api/auth/me", "/api/studio", "/api/todos/due", "/api/client-intakes",
+		"/api/auth/me", "/api/studio", "/api/todos/due",
 		"/api/appointments?from=" + today + "&to=" + today, "/api/schedule?from=" + today + "&to=" + today,
 		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
-		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads/stale", "/api/task-snoozes",
+		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads", "/api/task-snoozes",
 	}
 }
 

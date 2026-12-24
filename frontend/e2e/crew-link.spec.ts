@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm, openWholeCase } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
@@ -39,6 +39,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
@@ -132,6 +133,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   })
 
   await test.step('designer handles the material request with a reply', async () => {
+    await openWholeCase(page)
     await page.getByRole('button', { name: /^4 分 PVC 管（20 支）/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })
     const request = requests.getByRole('listitem').filter({ hasText: '4 分 PVC 管（20 支）' })

@@ -1,5 +1,6 @@
 import { type ReactNode, startTransition, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type Navigator, Router, UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-router'
+import { createPath, type Navigator, Router, UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-router'
+import { movesOnlyLayer } from '../lib/backLayer.ts'
 import { heldFromLeaving, placeOf } from '../lib/leaving.ts'
 
 function GuardedRouter({ children }: { children: ReactNode }) {
@@ -32,7 +33,11 @@ function GuardedRouter({ children }: { children: ReactNode }) {
           history.go(-delta)
           return
         }
+        const onlyLayer = movesOnlyLayer(place.current.state, location.state) && createPath(place.current) === createPath(location)
         place.current = location
+        if (onlyLayer) {
+          return
+        }
         startTransition(() => setShown({ action, location }))
       }),
     [history],

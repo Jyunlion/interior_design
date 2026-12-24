@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, surfacesApi } from '../api/client.ts'
 import type { Case, SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -7,18 +7,31 @@ import HelpFold from '../components/HelpFold.tsx'
 import ListImport from '../components/ListImport.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import NoticeStack from '../components/sheet/NoticeStack.tsx'
+import SharedSpecsCard from '../components/sheet/SharedSpecsCard.tsx'
+import SheetActionItem from '../components/sheet/SheetActionItem.tsx'
+import SheetActions from '../components/sheet/SheetActions.tsx'
+import SheetBar from '../components/sheet/SheetBar.tsx'
 import SurfaceRoom from '../components/SurfaceRoom.tsx'
-import { revealPanel } from '../lib/reveal.ts'
+import { revealPanel, scrollBehavior } from '../lib/reveal.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
-import { choiceSpec, choiceTitle, scheduleRooms, scheduleSummary, surfaceLabels } from '../lib/surfaces.ts'
+import { isWideScreen, useWideScreen } from '../lib/useWideScreen.ts'
+import { choiceSpec, choiceTitle, firstUnchosen, scheduleRooms, scheduleSummary, sharedSurfaceSpecs, surfaceKeys, surfaceLabels, surfaceRowKey, type SurfaceView } from '../lib/surfaces.ts'
 import '../styles/needs.css'
 import '../styles/surfaces.css'
+
+function linkedSurface(params: URLSearchParams): string | undefined {
+  const surface = surfaceKeys.find((key) => key === params.get('surface'))
+  return surface && surfaceRowKey({ space: params.get('room') ?? '', surface })
+}
 
 function SurfacesPage() {
   const caseId = Number(useParams().caseId)
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const linkedFinish = Number(params.get('item')) || 0
   const [schedule, setSchedule] = useState<SurfaceSchedule | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
@@ -39,9 +52,11 @@ function SurfacesPage() {
     }
   }, [caseId])
 
-  const editors = useRowEditors()
+  const editors = useRowEditors(linkedSurface(params))
+  const wide = useWideScreen()
+  const [opensAll] = useState(isWideScreen)
   const loaded = schedule !== null
-  const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space
+  const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space ?? (loaded ? params.get('room') : null)
   const [firstLinked, setFirstLinked] = useState<string>()
   if (linkedSpace && !firstLinked) {
     setFirstLinked(linkedSpace)
@@ -63,7 +78,18 @@ function SurfacesPage() {
     }
   }
 
-  const header = <PageHeader title="面材表" backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'quotes'}`} />
+  function choose(next: SurfaceView) {
+    const room = document.getElementById(`surfaces-${next.space}`)
+    if (room instanceof HTMLDetailsElement) {
+      room.open = true
+    }
+    if (!editors.isOpen(surfaceRowKey(next))) {
+      editors.open(surfaceRowKey(next))
+    }
+    document.getElementById(`surface-${surfaceRowKey(next)}`)?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+  }
+
+  const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!schedule) {
     return (
       <main className="page">
@@ -74,49 +100,72 @@ function SurfacesPage() {
   }
 
   const rooms = scheduleRooms(schedule)
+  const shared = sharedSurfaceSpecs(rooms)
+  const upcoming = firstUnchosen(rooms)
+  const help = (
+    <>
+      <p className="hint">
+        連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先
+        <Link to={`/cases/${caseId}?tab=selections`}>加到選材</Link>。
+      </p>
+      <HelpFold topic="數量怎麼算">
+        地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
+      </HelpFold>
+    </>
+  )
   return (
-    <main className="page">
-      {header}
-      <p className="muted">{caseData?.name}</p>
-      <ErrorText message={error} reveal />
-      {rooms.length === 0 ? (
-        <>
-          <p className="empty">先量好每個空間，這裡就會列出地板、牆面、天花和踢腳各有多少，再選每一面用什麼材料。</p>
-          <Link className="button button--primary" to={`/cases/${caseId}/measurements`}>
-            去量尺寸
-          </Link>
-        </>
-      ) : (
-        <>
-          <p className="surface-summary">{scheduleSummary(schedule)}</p>
-          <ListImport
-            name="從選材對上"
-            openLabel="從選材對上"
-            hint="照選材的位置和名稱猜的，貼錯面的取消勾選。"
-            suggestions={suggestSurfaces(schedule)}
-            keyOf={suggestionKey}
-            line={({ surface, choice }) => (
-              <>
-                {surfaceLabels[surface]}：{choiceTitle(choice)}
-                <span className="muted">（{choiceSpec(choice)}）</span>
-              </>
-            )}
-            onAdd={(picked) => save(suggestedInputs(schedule, picked))}
-          />
-          <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} />
-          {rooms.map((room) => (
-            <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} startsOpen={rooms.length === 1 || room.space === firstLinked} onSave={save} />
-          ))}
-          <p className="hint">
-            連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先
-            <Link to={`/cases/${caseId}?tab=selections`}>加到選材</Link>。
-          </p>
-          <HelpFold topic="數量怎麼算">
-            地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
-          </HelpFold>
-        </>
-      )}
-    </main>
+    <SheetActions>
+      <main className="page page--with-bar page--wide desk">
+        {header}
+        <p className="sheet-case">{caseData?.name}</p>
+        <ErrorText message={error} reveal />
+        {rooms.length === 0 ? (
+          <>
+            <p className="empty">先量好每個空間，這裡就會列出地板、牆面、天花和踢腳各有多少，再選每一面用什麼材料。</p>
+            <Link className="button button--primary" to={`/cases/${caseId}/measurements`}>
+              去量尺寸
+            </Link>
+          </>
+        ) : (
+          <>
+            <div className="desk__side">
+              <p className="surface-summary">{scheduleSummary(schedule)}</p>
+              <ListImport
+                name="從選材對上"
+                openLabel="從選材對上"
+                hint="照選材的位置和名稱猜的，貼錯面的取消勾選。"
+                suggestions={suggestSurfaces(schedule)}
+                keyOf={suggestionKey}
+                line={({ surface, choice }) => (
+                  <>
+                    {surfaceLabels[surface]}：{choiceTitle(choice)}
+                    <span className="muted">（{choiceSpec(choice)}）</span>
+                  </>
+                )}
+                onAdd={(picked) => save(suggestedInputs(schedule, picked))}
+                offeredIn="bar"
+              />
+              {upcoming && <SheetActionItem label={`選下一面：${upcoming.space} ${surfaceLabels[upcoming.surface]}`} order={4} main onSelect={() => choose(upcoming)} />}
+              <SheetActionItem label="改丈量尺寸" order={5} onSelect={() => navigate(`/cases/${caseId}/measurements`)} />
+              <NoticeStack>
+                <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} main={!upcoming} open />
+              </NoticeStack>
+              {wide && help}
+            </div>
+            <div className="desk__main">
+              <SharedSpecsCard name="共用面材" shared={shared} />
+              <div className="group surface-rooms">
+                {rooms.map((room) => (
+                  <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} shared={shared.specs} startsOpen={opensAll || rooms.length === 1 || room.space === firstLinked} onSave={save} />
+                ))}
+              </div>
+              {!wide && help}
+            </div>
+          </>
+        )}
+        <SheetBar name="面材表" />
+      </main>
+    </SheetActions>
   )
 }
 

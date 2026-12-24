@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useId, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useEffect, useId, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { SelectionOrders, SelectionToOrder } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { defaultChoice, earliestOrderDay, groupByVendor, maxLeadDays, orderDay, parseLeadDays, selectionOrdersAnchor, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
+import { defaultChoice, groupByVendor, maxLeadDays, orderDay, parseLeadDays, selectionOrdersAnchor, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
 import { selectionTitle } from '../../lib/selections.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import '../../styles/selection-orders.css'
 
 type Edit = { choice?: OrderChoice; vendor?: string; note?: string }
@@ -150,32 +150,31 @@ function CrewSupplied({ selections, busy, onUndo }: { selections: SelectionToOrd
   )
 }
 
-type Props = { caseId: number; refresh: number; onChanged: (ordered: boolean) => void }
+type Props = { caseId: number; refresh: number; open: boolean; onClose: () => void; onLoaded?: (data: SelectionOrders) => void; onChanged: (ordered: boolean) => void }
 
-function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
+function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged }: Props) {
   const [data, setData] = useState<SelectionOrders | null>(null)
   const [edits, setEdits] = useState<Record<number, Edit>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const vendorList = useId()
   const { form: section } = useKeepTyping<HTMLElement>({ value: edits, what: '選材下訂的內容' })
-  const targeted = useLocation().hash === `#${selectionOrdersAnchor}`
-  const [opened, setOpened] = useState<boolean | null>(null)
-  const open = opened ?? targeted
-  const loaded = data !== null
+  const shown = open && data !== null
 
-  const load = useCallback(() => {
-    api
-      .listSelectionOrders(caseId)
-      .then((next) => setData(Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+  const { load } = useFreshLoad(
+    `${caseId}:${refresh}`,
+    () => api.listSelectionOrders(caseId),
+    (next) => {
+      const listed = Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }
+      setData(listed)
+      onLoaded?.(listed)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
-  useEffect(load, [load, refresh])
+  useEffect(() => (shown && section.current ? revealWhenSettled(section.current) : undefined), [section, shown])
 
-  useEffect(() => (targeted && loaded && section.current ? revealWhenSettled(section.current) : undefined), [section, targeted, loaded])
-
-  if (!data) {
+  if (!data || !open) {
     return <ErrorText message={error} />
   }
   const { toOrder, crewSupplied } = data
@@ -188,8 +187,6 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
   const noteOf = (selection: SelectionToOrder) => edits[selection.selectionId]?.note ?? selection.location
   const picked = toOrder.filter((selection) => choiceOf(selection) === 'order')
   const crew = toOrder.filter((selection) => choiceOf(selection) === 'crew')
-  const [first] = toOrder
-  const today = todayInTaipei()
 
   async function run(action: () => Promise<unknown>, ordered: boolean) {
     setBusy(true)
@@ -197,7 +194,6 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
       await action()
       setError('')
       if (ordered) {
-        setOpened(false)
         setEdits({})
       }
       onChanged(ordered)
@@ -215,18 +211,13 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
 
   return (
     <section ref={section} id={selectionOrdersAnchor} className="card stack selection-orders" aria-label="選材下訂">
+      <div className="row">
+        <h2 className="section-title">{toOrder.length > 0 ? `還沒下訂 ${toOrder.length} 項` : '選材下訂'}</h2>
+        <button type="button" className="button button--quiet button--small" onClick={onClose}>
+          收起
+        </button>
+      </div>
       {toOrder.length > 0 && (
-        <div className="row">
-          <div>
-            <h2 className="section-title">還沒下訂 {toOrder.length} 項</h2>
-            {!open && first.orderBy && <span className={orderDay(first, today).urgent ? 'text-danger' : 'muted'}>{earliestOrderDay(first.orderBy, today)}</span>}
-          </div>
-          <button type="button" className={`button button--small ${open ? 'button--quiet' : 'button--primary'}`} aria-expanded={open} onClick={() => setOpened(!open)}>
-            {open ? '收起' : '一次下訂'}
-          </button>
-        </div>
-      )}
-      {open && toOrder.length > 0 && (
         <>
           <datalist id={vendorList}>
             {vendorNames(toOrder).map((vendor) => (
@@ -252,14 +243,13 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
               </ul>
             </div>
           ))}
-          <ErrorText message={error} />
           <button type="button" className="button button--primary button--block" disabled={busy || picked.length + crew.length === 0} onClick={create}>
             {submitLabel(picked.length, crew.length)}
           </button>
         </>
       )}
       {crewSupplied.length > 0 && <CrewSupplied selections={crewSupplied} busy={busy} onUndo={(id) => void run(() => api.setSelectionsCrewSupplied(caseId, [id], false), false)} />}
-      {!(open && toOrder.length > 0) && <ErrorText message={error} />}
+      <ErrorText message={error} />
     </section>
   )
 }

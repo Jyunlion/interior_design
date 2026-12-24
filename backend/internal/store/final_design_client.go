@@ -17,6 +17,7 @@ type AgreedSelection struct {
 	PriceOpen bool     `json:"priceOpen,omitempty"`
 	PriceSent bool     `json:"priceSent,omitempty"`
 	Reopened  bool     `json:"reopened,omitempty"`
+	InPerson  bool     `json:"inPerson,omitempty"`
 }
 
 type AgreedSpace struct {
@@ -36,6 +37,7 @@ type AgreedSize struct {
 type AgreedDocument struct {
 	Kind       FinalKind  `json:"kind"`
 	Title      string     `json:"title"`
+	Detail     string     `json:"detail,omitempty"`
 	Version    int64      `json:"version,omitempty"`
 	At         *time.Time `json:"at"`
 	By         string     `json:"by"`
@@ -78,7 +80,7 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 	for _, selection := range agreedSelections(found.selections) {
 		space := spaces.at(selection.Location)
 		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs, Surfaces: covered[selection.place()],
-			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Reopened: selection.progress.hasDraft && found.SelectionsShare.SharedAt != nil})
+			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Reopened: selection.progress.hasDraft && found.SelectionsShare.SharedAt != nil, InPerson: selection.InPersonAt != nil})
 	}
 	for _, confirmation := range cabinets {
 		for _, line := range confirmation.Lines {
@@ -161,6 +163,13 @@ func (found finalSources) agreedDocuments() []AgreedDocument {
 		if list.share.ConfirmedAt != nil {
 			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
 				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})
+		}
+	}
+	for _, proposal := range found.Proposals {
+		if proposal.Status == ProposalConfirmed {
+			newer := found.openProposalOf(proposal.GroupID)
+			documents = append(documents, AgreedDocument{Kind: FinalProposal, Title: proposal.namedTitle(), Detail: proposal.Option, Version: int64(proposal.Version), At: proposal.ConfirmedAt, By: proposal.ConfirmedBy,
+				Reopened: newer != nil, Asked: newer != nil && newer.Status == ProposalAsked})
 		}
 	}
 	return append(documents, agreedDrawings(found.documents)...)

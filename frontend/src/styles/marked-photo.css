@@ -1,0 +1,69 @@
+.marked-photo {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.marked-photo > img {
+  display: block;
+  max-width: 100%;
+  max-height: 70dvh;
+}
+
+.marked-photo--cover {
+  --frame: 1;
+
+  width: 100%;
+  aspect-ratio: var(--frame);
+  background: var(--rule);
+}
+
+.marked-photo--cover > img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.photo-ring {
+  --ring: 56px;
+
+  position: absolute;
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
+  border: 4px solid var(--tape);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    inset 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
+
+.defect-photo {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.stage-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+.stage-mark__photo {
+  --ratio: 1;
+
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+}

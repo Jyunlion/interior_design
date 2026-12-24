@@ -137,6 +137,7 @@ func (tc *testClient) confirmForms() []shareTextForm {
 		form(store.ShareSettlement, settlement.ShareToken),
 		form(store.ShareDrawingApproval, tc.requestDrawingApproval(drawing.ID, http.StatusOK)),
 		form(store.ShareDesignAgreement, tc.sentAgreement(caseID, agreementInput()).ShareToken),
+		form(store.ShareConstructionContract, tc.sentContract(tc.contractCase("合約業主"), 0).ShareToken),
 	}
 }
 
@@ -146,6 +147,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
 	caseID := tc.newCase("業主宅")
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
+	disliked := tc.sentProposal(caseID, proposalInput(proposalOption("純白", tc.uploadPhoto(caseID).ID)))
 	progress := tc.progressToken(caseID)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &appointment)
@@ -186,6 +188,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},
 		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},
+		{route: "POST /api/share/{token}/proposal-reply", token: disliked.ShareToken, input: store.ProposalReplyInput{Name: "王小明", AsksChange: true, Comment: "太深"}},
 		{route: "POST /api/share/{token}/appointments/{id}/reply", token: progress, id: appointment.ID,
 			input: store.AppointmentReplyInput{Name: "王小明", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: "14:00", Message: "下午比較方便"}},
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},

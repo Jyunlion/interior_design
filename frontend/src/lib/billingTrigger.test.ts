@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
+import { billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, installmentPath, metConditionText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -18,11 +18,15 @@ const milestone: PaymentMilestone = {
   adjustments: [],
 }
 
-describe('billing names of two contracts', () => {
-  it('keeps the design fee and the construction instalment apart', () => {
-    const signing = { name: '簽約', trigger: { kind: 'quote_confirmed', ready: true, metOn: '2026-12-02' } } as PaymentMilestone
-    expect(billingReadyLabel({ ...signing, label: '工程款（簽約）' })).toBe('可以請款：工程款（簽約）（業主確認報價 12/2）')
-    expect(billingReadyLabel({ ...signing, label: '設計費（簽約）' })).toMatch(/^可以請款：設計費（簽約）/)
+describe('what an installment to act on says and where it is', () => {
+  it('names the condition that was met, or the day the retention came due', () => {
+    expect(metConditionText({ ...milestone, trigger: { kind: 'quote_confirmed', ready: true, metOn: '2026-12-02' } })).toBe('業主確認報價 12/2')
+    expect(metConditionText({ ...milestone, retentionDue: true, retentionDueOn: '2026-12-01' })).toBe('保留款到期 12/1')
+    expect(metConditionText(milestone)).toBe('')
+  })
+
+  it('links straight to the installment', () => {
+    expect(installmentPath(4, 21)).toBe('/cases/4?tab=payments#payment-21')
   })
 })
 
@@ -54,20 +58,20 @@ describe('earlyRequestText', () => {
 describe('billing trigger labels', () => {
   it('names the trade and the day it finished', () => {
     const ready = { ...milestone, trigger: { kind: 'trade_done' as const, trade: '木作', metOn: '2026-12-03', ready: true } }
-    expect(billingReadyLabel(ready)).toBe('可以請款：木作完成（木作完工 12/3）')
+    expect(metConditionText(ready)).toBe('木作完工 12/3')
     expect(triggerSettingLabel(ready.trigger)).toBe('請款時機：木作完工，12/3 已達成')
     expect(billingReadyMilestones([milestone, ready, { ...ready, status: 'requested' }])).toEqual([ready])
   })
 
   it('names the trade start day', () => {
     const ready = { ...milestone, name: '木作進場', trigger: { kind: 'trade_start' as const, trade: '木作', metOn: '2026-12-08', ready: true } }
-    expect(billingReadyLabel(ready)).toBe('可以請款：木作進場（木作進場 12/8）')
+    expect(metConditionText(ready)).toBe('木作進場 12/8')
     expect(triggerSettingLabel({ kind: 'trade_start', trade: '油漆', ready: false })).toBe('請款時機：油漆進場')
   })
 
   it('names the quote confirmation for the first milestone', () => {
     const ready = { ...milestone, name: '簽約款', trigger: { kind: 'quote_confirmed' as const, metOn: '2026-12-04', ready: true } }
-    expect(billingReadyLabel(ready)).toBe('可以請款：簽約款（業主確認報價 12/4）')
+    expect(metConditionText(ready)).toBe('業主確認報價 12/4')
   })
 
   it('describes acceptance before it happens', () => {

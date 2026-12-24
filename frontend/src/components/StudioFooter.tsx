@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import type { Studio } from '../api/types.ts'
+import { telHref } from '../lib/contactLinks.ts'
 import { copyText } from '../lib/share.ts'
-
-function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
-}
 
 function StudioLineId({ lineId }: { lineId: string }) {
   const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle')

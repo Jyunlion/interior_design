@@ -13,11 +13,7 @@ export function isAnnualYear(value: string, today: string): boolean {
   return yearPattern.test(value) && Number(value) >= 2000 && Number(value) <= yearOf(today)
 }
 
-export function annualYearOptions(today: string, count = 5): string[] {
+export function annualYearOptions(today: string): string[] {
   const year = yearOf(today)
-  return Array.from({ length: count }, (_, back) => String(year - back))
-}
-
-export function annualMonthLabel(month: string): string {
-  return `${Number(month.slice(5, 7))} 月`
+  return Array.from({ length: 5 }, (_, back) => String(year - back))
 }

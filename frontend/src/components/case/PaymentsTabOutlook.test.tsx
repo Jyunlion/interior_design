@@ -55,6 +55,6 @@ it('shows the client estimate beside each period and lets the designer hide it',
 it('offers no switch while nothing can be estimated', async () => {
   stubPayments({ hidden: false, estimates: {} })
   render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />, { wrapper: MemoryRouter })
-  expect(await screen.findByText(/木作完工/, { selector: '.group__title' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /^木作完工/ })).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: /大約什麼時候請款/ })).not.toBeInTheDocument()
 })

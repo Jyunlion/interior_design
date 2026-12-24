@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, chooseMore, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const living = { name: '客廳', lengthCm: 500, widthCm: 400, heightCm: 280, note: '', openings: [{ kind: 'door', widthCm: 90, heightCm: 210, count: 1 }] }
 const bedroom = { name: '主臥', lengthCm: 400, widthCm: 300, heightCm: 280, note: '', openings: [] }
@@ -24,7 +24,7 @@ test('the finish schedule goes from measurements and selections to the quote, an
   const surface = (space: string, name: string) => room(space).getByRole('button', { name: new RegExp(`^${name}`) })
 
   await test.step('floors come from the selections, the wall gets a colour and a feature wall', async () => {
-    await page.goto(`/cases/${caseId}?tab=quotes`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^面材表/ }).click()
     await expect(page.getByText('2 個空間・沒選 8')).toBeVisible()
     await page.getByRole('button', { name: '從選材對上（2 項）' }).click()
@@ -74,7 +74,7 @@ test('the finish schedule goes from measurements and selections to the quote, an
 
   await test.step('areas with waste go into a quote, and a later change is offered as an update', async () => {
     await page.reload()
-    await page.getByRole('button', { name: '開報價並加入數量' }).click()
+    await chooseMore(page, '面材表', '開報價並加入數量')
     const sheet = page.getByRole('dialog', { name: '從面材表加入' })
     await expect(sheet.getByLabel('全室 木地板（地板）數量')).toHaveValue('10.6')
     for (const name of ['全室 木地板（地板）', '客廳 電視牆（牆面）', `${paint}（牆面）`]) {
@@ -105,6 +105,17 @@ test('the finish schedule goes from measurements and selections to the quote, an
     await page.goto(`/search?q=${encodeURIComponent(paint)}`)
     await page.getByRole('region', { name: '面材表' }).getByRole('link', { name: new RegExp(paint) }).click()
     await expect(surface('客廳', '牆面')).toBeVisible()
+  })
+
+  await test.step('a call about one room is answered from the home page without opening anything', async () => {
+    await page.goto('/')
+    await page.getByRole('link', { name: '搜尋', exact: true }).click()
+    await expect(page.getByLabel('搜尋所有紀錄')).toBeFocused()
+    await page.keyboard.type(`主臥 ${suffix}`)
+    await expect(page.getByRole('region', { name: '答案' }).getByRole('link', { name: new RegExp(`面材 ${suffix}・主臥`) })).toContainText('定了')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1, name: '主臥' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '傳 LINE：主臥目前的狀況' })).toHaveAttribute('href', /line\.me/)
   })
 
   expect(failures).toEqual([])

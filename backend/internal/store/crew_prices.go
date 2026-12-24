@@ -35,6 +35,7 @@ type CrewPriceLineInput struct {
 	Space         string `json:"space"`
 	Unit          string `json:"unit"`
 	QuantityMilli int64  `json:"quantityMilli"`
+	SelectionID   int64  `json:"selectionId"`
 }
 
 type CrewPriceAskInput struct {
@@ -53,6 +54,7 @@ type CrewPriceQuantity struct {
 	ID            int    `json:"id"`
 	Unit          string `json:"unit"`
 	QuantityMilli int64  `json:"quantityMilli"`
+	SelectionID   *int64 `json:"selectionId"`
 }
 
 type CrewPriceQuantitiesInput struct {
@@ -121,8 +123,9 @@ type CrewPriceRequest struct {
 }
 
 type CaseCrewPrices struct {
-	Location string             `json:"location"`
-	Requests []CrewPriceRequest `json:"requests"`
+	Location  string              `json:"location"`
+	Requests  []CrewPriceRequest  `json:"requests"`
+	Materials []CrewPriceMaterial `json:"materials"`
 }
 
 type CrewPriceSheet struct {
@@ -139,7 +142,7 @@ type CrewPriceSheet struct {
 	Fingerprint string `json:"-"`
 }
 
-func normalizedPriceLines(inputs []CrewPriceLineInput) ([]domain.CrewPriceLine, error) {
+func normalizedPriceLines(inputs []CrewPriceLineInput, materials []CrewPriceMaterial) ([]domain.CrewPriceLine, error) {
 	if len(inputs) == 0 || len(inputs) > maxCrewPriceLines {
 		return nil, fmt.Errorf("%w: ask a price for 1 to 60 lines", ErrInvalid)
 	}
@@ -153,10 +156,22 @@ func normalizedPriceLines(inputs []CrewPriceLineInput) ([]domain.CrewPriceLine, 
 		if err := checkPriceQuantity(line.Unit, line.QuantityMilli); err != nil {
 			return nil, err
 		}
-		line.AskedUnit, line.AskedQuantityMilli = line.Unit, line.QuantityMilli
+		if err := setPriceMaterial(&line, input.SelectionID, materials); err != nil {
+			return nil, err
+		}
+		line.AskedUnit, line.AskedQuantityMilli, line.AskedMaterial = line.Unit, line.QuantityMilli, line.Material
 		lines = append(lines, line)
 	}
 	return lines, nil
+}
+
+func setPriceMaterial(line *domain.CrewPriceLine, selectionID int64, materials []CrewPriceMaterial) error {
+	text, chosen := priceMaterialText(materials, selectionID)
+	if !chosen {
+		return fmt.Errorf("%w: the client has not chosen this material", ErrInvalid)
+	}
+	line.SelectionID, line.Material = selectionID, text
+	return nil
 }
 
 func checkPriceQuantity(unit string, quantityMilli int64) error {
@@ -166,7 +181,7 @@ func checkPriceQuantity(unit string, quantityMilli int64) error {
 	return nil
 }
 
-func (input CrewPriceAskInput) normalized(c Case) (CrewPriceAskInput, []domain.CrewPriceLine, error) {
+func (input CrewPriceAskInput) normalized(c Case, materials []CrewPriceMaterial) (CrewPriceAskInput, []domain.CrewPriceLine, error) {
 	input.Trade, input.Location, input.Note = strings.TrimSpace(input.Trade), strings.TrimSpace(input.Location), strings.TrimSpace(input.Note)
 	if input.Trade == "" || tooLong(input.Trade, maxCrewPriceTradeRunes) {
 		return input, nil, fmt.Errorf("%w: a price request needs a trade", ErrInvalid)
@@ -174,7 +189,7 @@ func (input CrewPriceAskInput) normalized(c Case) (CrewPriceAskInput, []domain.C
 	if tooLong(input.Location, maxCrewPriceLocationRunes) || tooLong(input.Note, maxCrewPriceNoteRunes) {
 		return input, nil, fmt.Errorf("%w: price request text is too long", ErrInvalid)
 	}
-	lines, err := normalizedPriceLines(input.Lines)
+	lines, err := normalizedPriceLines(input.Lines, materials)
 	if err != nil {
 		return input, nil, err
 	}
@@ -203,7 +218,11 @@ func (s *Store) AskCrewPrices(ctx context.Context, caseID int64, input CrewPrice
 	if err != nil {
 		return err
 	}
-	input, lines, err := input.normalized(c)
+	materials, err := s.crewPriceMaterials(ctx, c)
+	if err != nil {
+		return err
+	}
+	input, lines, err := input.normalized(c, materials)
 	if err != nil {
 		return err
 	}
@@ -282,6 +301,10 @@ func (s *Store) AskMoreCrews(ctx context.Context, requestID int64, input CrewPri
 }
 
 func (s *Store) UpdatePriceQuantities(ctx context.Context, requestID int64, input CrewPriceQuantitiesInput) (int64, error) {
+	materials, err := s.materialsOfPriceRequest(ctx, requestID)
+	if err != nil {
+		return 0, err
+	}
 	return s.inPriceRequest(ctx, requestID, func(tx *Tx, _ int64, lines []domain.CrewPriceLine) error {
 		for _, changed := range input.Lines {
 			index := slices.IndexFunc(lines, func(line domain.CrewPriceLine) bool { return line.ID == changed.ID })
@@ -293,6 +316,11 @@ func (s *Store) UpdatePriceQuantities(ctx context.Context, requestID int64, inpu
 				return err
 			}
 			lines[index].Unit, lines[index].QuantityMilli = unit, changed.QuantityMilli
+			if changed.SelectionID != nil {
+				if err := setPriceMaterial(&lines[index], *changed.SelectionID, materials); err != nil {
+					return err
+				}
+			}
 		}
 		encoded, err := encodeCrewPrice(lines)
 		if err != nil {
@@ -303,6 +331,18 @@ func (s *Store) UpdatePriceQuantities(ctx context.Context, requestID int64, inpu
 		}
 		return nil
 	})
+}
+
+func (s *Store) materialsOfPriceRequest(ctx context.Context, requestID int64) ([]CrewPriceMaterial, error) {
+	var caseID int64
+	if err := s.db.QueryRowContext(ctx, `SELECT case_id FROM crew_price_requests WHERE id = ?`, requestID).Scan(&caseID); err != nil {
+		return nil, notFoundIfNoRows(err)
+	}
+	c, err := s.GetCase(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	return s.crewPriceMaterials(ctx, c)
 }
 
 func (s *Store) DeletePriceRequest(ctx context.Context, requestID int64) (int64, error) {
@@ -412,7 +452,7 @@ func (s *Store) normalizedPriceReply(input CrewPriceReplyInput, lines []domain.C
 			reply.UnitPrice = 0
 		}
 		covered = covered || (!reply.Declined && (reply.UnitPrice > 0 || answer.Mode == domain.CrewPriceLumpSum))
-		answer.Lines = append(answer.Lines, domain.CrewLinePrice{LineID: line.ID, UnitPrice: reply.UnitPrice, Declined: reply.Declined, PricedUnit: line.Unit, PricedQuantityMilli: line.QuantityMilli})
+		answer.Lines = append(answer.Lines, domain.CrewLinePrice{LineID: line.ID, UnitPrice: reply.UnitPrice, Declined: reply.Declined, PricedUnit: line.Unit, PricedQuantityMilli: line.QuantityMilli, PricedMaterial: line.Material})
 	}
 	if answer.Mode == domain.CrewPricePerUnit {
 		answer.LumpSum = 0
@@ -469,6 +509,9 @@ func priceFingerprint(lines []domain.CrewPriceLine) string {
 	hash := sha256.New()
 	for _, line := range lines {
 		_, _ = fmt.Fprintf(hash, "%d\x00%s\x00%d\x00", line.ID, line.Unit, line.QuantityMilli)
+		if line.Material != "" {
+			_, _ = fmt.Fprintf(hash, "%s\x00", line.Material)
+		}
 	}
 	return hex.EncodeToString(hash.Sum(nil))
 }
@@ -514,6 +557,9 @@ func (s *Store) CrewPriceSheet(ctx context.Context, quoteID int64) (CrewPriceShe
 	if answered != nil {
 		showQuantitiesOf(sheet.Lines, answered)
 	}
+	for index := range sheet.Lines {
+		sheet.Lines[index].SelectionID = 0
+	}
 	sheet.Answer = answered
 	if encodedDraft != "" {
 		sheet.Unsent = true
@@ -527,18 +573,28 @@ func showQuantitiesOf(lines []domain.CrewPriceLine, answer *domain.CrewPriceAnsw
 		for _, priced := range answer.Lines {
 			if priced.LineID == line.ID {
 				lines[index].AskedUnit, lines[index].AskedQuantityMilli = priced.PricedUnit, priced.PricedQuantityMilli
+				lines[index].AskedMaterial = priced.PricedMaterial
 			}
 		}
 	}
 }
 
 func (s *Store) CaseCrewPrices(ctx context.Context, caseID int64) (CaseCrewPrices, error) {
-	c, err := s.GetCase(ctx, caseID)
+	var c Case
+	var selections byCase[Selection]
+	var requests byCase[CrewPriceRequest]
+	err := s.Together(ctx,
+		readOf(&c, caseID, s.GetCase),
+		readInto(&selections, func(ctx context.Context) (byCase[Selection], error) {
+			return s.listSelections(ctx, oneCase(caseID))
+		}),
+		readInto(&requests, func(ctx context.Context) (byCase[CrewPriceRequest], error) {
+			return s.listCrewPrices(ctx, oneCase(caseID))
+		}))
 	if err != nil {
 		return CaseCrewPrices{}, err
 	}
-	requests, err := s.listCrewPrices(ctx, oneCase(caseID))
-	return CaseCrewPrices{Location: domain.PricingLocation(c.Address), Requests: requests.of(caseID)}, err
+	return CaseCrewPrices{Location: domain.PricingLocation(c.Address), Requests: requests.of(caseID), Materials: crewPriceMaterialsOf(selections.of(caseID), c)}, nil
 }
 
 func (s *Store) listCrewPrices(ctx context.Context, scope caseScope) (byCase[CrewPriceRequest], error) {

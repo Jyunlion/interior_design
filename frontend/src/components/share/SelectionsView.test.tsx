@@ -51,9 +51,9 @@ describe('SelectionsView', () => {
     render(<SelectionsView token="tok" selections={[selection(1, '客浴', '鏡櫃', '白'), dated(2, '門檻', '2027-01-20', '2027-01-18'), dated(3, '地磚', '2027-01-10'), dated(4, '壁磚', '2027-01-04')]} onUpdated={vi.fn()} />)
     const items = screen.getAllByRole('group')
     expect(items.map((item) => item.querySelector('legend')?.textContent)).toEqual(['客浴・壁磚 請確認', '客浴・地磚 請確認', '客浴・門檻 請確認', '客浴・鏡櫃 請確認'])
-    expect(items[0]).toHaveTextContent('最好在 1/4（一）前決定，壁磚要先訂貨。現在可能會影響進度，請跟設計師說一聲')
+    expect(items[0]).toHaveTextContent('壁磚要先訂貨，麻煩您先選這項')
     expect(items[1]).toHaveTextContent('請在 1/10（日）前決定，地磚要先訂貨')
-    expect(items[2]).toHaveTextContent('日期改了，原本是 1/18（一）')
+    expect(items[2]).toHaveTextContent('日期改了，1/18（一）改成 1/20（三）')
     expect(items[3]).not.toHaveTextContent('前決定')
     vi.useRealTimers()
   })
@@ -268,6 +268,17 @@ describe('SelectionsView', () => {
     expect(within(list).getAllByText(/・/, { selector: '.group__title' }).map((title) => title.textContent)).toEqual(['客浴・壁磚', '客廳・地板'])
     fireEvent.click(within(sent).getByRole('button', { name: '看可以收回的項目' }))
     expect(list.parentElement).toHaveFocus()
+  })
+
+  it('says the designer recorded what was chosen in person, and offers to choose again', () => {
+    const chosen: Selection = { ...selection(1, '客廳', '地板', '超耐磨'), ...answered, confirmedBy: '', inPersonAt: '2026-12-09T04:00:00Z', takeBackUntil: new Date(Date.now() + 3_600_000).toISOString() }
+    render(<SelectionsView token="tok" selections={[chosen]} onUpdated={vi.fn()} />)
+    const row = within(screen.getByRole('list', { name: '已確認的選材' })).getByRole('listitem')
+    expect(row).toHaveTextContent('見面時選的')
+    expect(row).toHaveTextContent('設計師 2026/12/9 12:00 記下您見面時選的')
+    expect(row).not.toHaveTextContent('已確認')
+    fireEvent.click(within(row).getByRole('button', { name: '我要改選：客廳・地板' }))
+    expect(within(row).getByRole('button', { name: '確定收回' })).toBeInTheDocument()
   })
 
   it('explains why an answer can no longer be taken back', () => {

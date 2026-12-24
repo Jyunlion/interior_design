@@ -25,7 +25,9 @@ process.env.E2E_PORT ??= String(await freePort())
 const port = process.env.E2E_PORT
 const baseURL = `http://127.0.0.1:${port}`
 const backendDir = resolve(import.meta.dirname, '../backend')
-const serverBinary = join(tmpdir(), `interior-design-e2e-${port}`)
+const databaseName = new URL(databaseURL).pathname.slice(1)
+const serverBinary = join(tmpdir(), `interior-design-e2e-server-${databaseName}`)
+process.env.E2E_SERVER_BINARY = serverBinary
 
 const phone = { width: 390, height: 844 }
 
@@ -50,6 +52,7 @@ export default defineConfig({
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
+    serviceWorkers: 'block',
   },
   projects: process.env.E2E_BROWSER === 'webkit' ? webkitProjects : chromiumProjects,
   webServer: {
@@ -63,7 +66,7 @@ export default defineConfig({
       DATABASE_URL: databaseURL,
       DESIGNER_PASSWORD: designerPassword,
       STATIC_DIR: resolve(import.meta.dirname, 'dist'),
-      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${new URL(databaseURL).pathname.slice(1)}`),
+      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${databaseName}`),
       ADDR: `127.0.0.1:${port}`,
     },
   },

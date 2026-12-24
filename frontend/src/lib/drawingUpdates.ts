@@ -1,8 +1,8 @@
 import type { Case, CaseSummary, CrewDrawingStatus, CrewDrawingView, DrawingChange, UnseenDrawing } from '../api/types.ts'
-import { taipeiDate } from './documents.ts'
 import { formatShortDate } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { contentSectionNames } from './crewSections.ts'
+import { fullDate, taipeiDay } from './dateText.ts'
 import { formatDay, scheduleAnchor } from './schedule.ts'
 
 export const revisionKinds = ['尺寸', '位置', '材質', '取消']
@@ -19,6 +19,12 @@ export function drawingAnchor(groupId: number): string {
   return `${anchorPrefix}${groupId}`
 }
 
+export const drawingPath = (caseId: number, groupId: number) => `/cases/${caseId}/drawings/${groupId}`
+
+export function groupInAnchor(anchor: string): number {
+  return isDrawingAnchor(anchor) ? Number(anchor.slice(anchorPrefix.length)) : 0
+}
+
 export function isDrawingAnchor(anchor: string): boolean {
   return anchor.startsWith(anchorPrefix)
 }
@@ -28,8 +34,7 @@ export function unseenChangesPath(caseId: number, { unseenDrawings = [], unseenC
 }
 
 function drawingUpdatesPath(caseId: number, unseen: Pick<UnseenDrawing, 'groupId'>[]): string {
-  const path = `/cases/${caseId}?tab=documents`
-  return unseen.length > 0 ? `${path}#${drawingAnchor(unseen[0].groupId)}` : path
+  return unseen.length > 0 ? drawingPath(caseId, unseen[0].groupId) : `/cases/${caseId}?tab=documents`
 }
 
 type UnseenSummary = Pick<CaseSummary, 'unseenDrawings' | 'unseenCrewChanges'>
@@ -111,6 +116,5 @@ export function viewRecordText(view: CrewDrawingView): string {
 }
 
 export function previousApprovalText(previous: { version: number; confirmedAt: string; confirmedBy: string }): string {
-  const [year, month, day] = taipeiDate(previous.confirmedAt).split('-').map(Number)
-  return `上次確認的是第 ${previous.version} 版（${previous.confirmedBy}，${year}/${month}/${day}）`
+  return `上次確認的是第 ${previous.version} 版（${previous.confirmedBy}，${fullDate(taipeiDay(previous.confirmedAt))}）`
 }

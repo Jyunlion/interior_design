@@ -6,7 +6,7 @@ function CopyLineId({ lineId, name }: { lineId: string; name: string }) {
   return (
     <button
       type="button"
-      className="button button--line button--small"
+      className="button button--secondary button--small"
       aria-label={`${copied ? '已複製' : '複製'}${name}的 LINE ID`}
       onClick={async () => setCopied(await copyText(lineId))}
     >

@@ -19,6 +19,11 @@ var designerPageRoundTripBudgets = map[string]int{
 	"/api/reports/year-end?year=2026":             3,
 	"/api/schedule?from=2026-12-01&to=2026-12-14": 3,
 	"/api/crew-contacts/{contact}":                5,
+	"/api/leads":                                  2,
+	"/api/cases/{case}/crew-claims":               3,
+	"/api/cases/{case}/crew-prices":               3,
+	"/api/cases/{case}/final-design":              4,
+	"/api/cases/{case}/meeting-agenda":            5,
 	"/api/quotes/{quote}":                         3,
 	"/api/cases/{case}/payments":                  6,
 	"/api/cases/{case}/client-todos":              8,
@@ -69,4 +74,20 @@ func TestCasePageReadsTogether(t *testing.T) {
 	path := "/api/cases/" + tc.oldestID("/api/cases")
 	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
 	tc.checkRoundTrips(counter, path, 5)
+}
+
+func TestLaterQuoteVersionsReadTogether(t *testing.T) {
+	t.Parallel()
+	tc, counter := newQueryCountingTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	tc.setMilestones(caseID, 60000, 40000)
+	quote := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 120000))
+	path := fmt.Sprintf("/api/quotes/%d", quote.ID)
+	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
+	tc.checkRoundTrips(counter, path, 4)
+	counter.latency.Store(0)
+	tc.do(http.MethodPost, path+"/send", nil, http.StatusOK, nil)
+	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
+	tc.checkRoundTrips(counter, path, 4)
 }

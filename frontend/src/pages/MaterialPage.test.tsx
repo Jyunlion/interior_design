@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Material } from '../api/types.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import MaterialPage from './MaterialPage.tsx'
 import MaterialsPage from './MaterialsPage.tsx'
 
@@ -121,5 +122,47 @@ describe('MaterialPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByRole('heading', { name: '材料庫' })).toBeTruthy()
     expect(sent).toEqual([{ method: 'DELETE', url: '/api/materials/5', body: undefined }])
+  })
+})
+
+describe('materials on a laptop', () => {
+  const wood: Material = { ...tile, id: 7, name: '木地板', trade: '木作', photoIds: [] }
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('scrollTo', vi.fn())
+    vi.stubGlobal('scrollBy', vi.fn())
+    stubScreenWidth(1280)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens a material beside the list, saves it there and stays open', async () => {
+    const sent = stubApi([tile, wood])
+    open('/catalog/materials')
+    fireEvent.click(await screen.findByRole('link', { name: /地磚/ }))
+    const panel = await screen.findByRole('region', { name: '地磚' })
+    expect(screen.getByRole('link', { name: /木地板/ })).toBeInTheDocument()
+    fireEvent.change(within(panel).getByLabelText(/^參考價/), { target: { value: '1900' } })
+    fireEvent.click(within(panel).getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(sent).toEqual([expect.objectContaining({ method: 'PUT', body: expect.objectContaining({ price: 1900 }) })]))
+    expect(screen.getByRole('region', { name: '地磚' })).toBeInTheDocument()
+  })
+
+  it('goes from one material to the next with the arrow keys and closes with Esc', async () => {
+    stubApi([tile, wood])
+    open('/catalog/materials')
+    const first = await screen.findByRole('link', { name: /地磚/ })
+    fireEvent.click(first)
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    expect(await screen.findByRole('region', { name: '木地板' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('region', { name: '木地板' })).toBeNull())
+  })
+
+  it('sends a link to one material to the list with that material open', async () => {
+    stubApi([tile, wood])
+    open('/catalog/materials/7')
+    expect(await screen.findByRole('region', { name: '木地板' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /地磚/ })).toBeInTheDocument()
   })
 })

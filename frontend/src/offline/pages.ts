@@ -1,0 +1,16 @@
+import { useState } from 'react'
+
+const worksOffline = /^\/(?:$|crews$|cases\/(?:new|\d+)\/?$|cases\/\d+\/(?:outlets|cabinets|surfaces|measurements|site-logs\/new|spots)(?:\/|$))/
+
+export function needsNetwork(pathname: string): boolean {
+  return !worksOffline.test(pathname)
+}
+
+export function useNeedsNetwork(pathname: string, online: boolean): boolean {
+  const arrive = () => ({ pathname, blocked: !online && needsNetwork(pathname) })
+  const [arrival, setArrival] = useState(arrive)
+  if (arrival.pathname !== pathname || (arrival.blocked && online)) {
+    setArrival(arrive())
+  }
+  return arrival.blocked
+}

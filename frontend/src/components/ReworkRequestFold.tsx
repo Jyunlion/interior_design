@@ -1,6 +1,6 @@
-import { thumbUrl } from '../api/client.ts'
 import type { CrewRework } from '../api/types.ts'
 import { formatShortDateTime } from '../lib/format.ts'
+import PhotoLinks from './PhotoLinks.tsx'
 
 type Props = { label: string; rework: CrewRework; photoSrc: (id: number) => string }
 
@@ -16,15 +16,7 @@ function ReworkRequestFold({ label, rework, photoSrc }: Props) {
       <div className="stack">
         <p className="muted">{formatShortDateTime(rework.requestedAt)} 提出</p>
         <p className="pre-wrap">{rework.note}</p>
-        {rework.photoIds.length > 0 && (
-          <div className="photo-grid photo-grid--whole">
-            {rework.photoIds.map((id) => (
-              <a key={id} href={photoSrc(id)} target="_blank" rel="noreferrer">
-                <img src={thumbUrl(photoSrc(id))} alt="當時要補做的地方" loading="lazy" />
-              </a>
-            ))}
-          </div>
-        )}
+        <PhotoLinks ids={rework.photoIds} srcFor={photoSrc} alt="當時要補做的地方" className="photo-grid--whole" />
       </div>
     </details>
   )

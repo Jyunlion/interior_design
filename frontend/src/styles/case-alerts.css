@@ -46,6 +46,12 @@
   overflow-wrap: anywhere;
 }
 
+.case-alert__note--brief {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .case-alert__timing {
   flex: none;
   font-size: 0.875rem;

@@ -1,7 +1,7 @@
 import { needsApi } from '../../api/client.ts'
 import type { ClientNeeds, NeedAdditionInput, NeedLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
-import { alreadyListed, needChanges, needTitle } from '../../lib/needs.ts'
+import { alreadyListed, needChanges, needTitle, skippedLabel } from '../../lib/needs.ts'
 import NeedFields from '../NeedFields.tsx'
 import NeedPriorityBadge from '../NeedPriorityBadge.tsx'
 import NeedVersion from '../NeedVersion.tsx'
@@ -11,7 +11,7 @@ import type { UpdateProps } from './updateProps.ts'
 const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   storage: 'need',
   name: '需求清單',
-  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以寫備註、補上沒列到的，沒問題就按最下面的確認；有要改的，先寫備註，再按「先不要做，請設計師修改」。',
+  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以寫備註、補上沒列到的，沒問題就按最下面的確認；有要改的，先寫備註，再按「這份還要改，請設計師修改」。',
   hint: '確認後，設計師會照這份清單做設計和報價。這不是報價單，要做哪些、多少錢，以報價單為準；之後想加減都可以再說。',
   onHold: '改好之前，設計師不會照這份做設計。',
   title: needTitle,
@@ -22,9 +22,9 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   line: (line) => (
     <>
       <p className="need-line">
-        <span className="group__title">{line.text}</span> <NeedPriorityBadge priority={line.priority} />
+        <span className="group__title">{line.text}</span> <NeedPriorityBadge need={line} />
       </p>
-      {line.skipReason && <p className="muted">這次不做：{line.skipReason}</p>}
+      {line.skipReason && <p className="muted">{skippedLabel(line)}：{line.skipReason}</p>}
     </>
   ),
   version: (lines) => <NeedVersion lines={lines} />,
@@ -38,10 +38,10 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   additionTitle: needTitle,
   addition: (need) => (
     <p className="need-line">
-      <span className="group__title">{needTitle(need)}</span> <NeedPriorityBadge priority={need.priority} />
+      <span className="group__title">{needTitle(need)}</span> <NeedPriorityBadge need={need} />
     </p>
   ),
-  fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" onChange={onChange} />,
+  fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" priorityFollowsText onChange={onChange} />,
   confirm: needsApi.confirm,
   askChange: needsApi.askChange,
   read: (view) => view.needs,

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, chooseMore, expectLinkText, failedApiCalls, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Listed = { cabinets: { id: number; name: string }[]; shareToken: string }
 
@@ -36,7 +36,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await hall.getByLabel('寬（cm）').fill('120')
     await hall.getByRole('button', { name: '儲存' }).click()
     await expect(hall).toContainText('寬 120 × 深 40 cm × 高到頂')
-    await page.getByRole('button', { name: '從過去案件帶入' }).click()
+    await chooseMore(page, '櫃體表', '從過去案件帶入')
     await page.getByRole('button', { name: new RegExp(pastName) }).click()
     await page.getByRole('button', { name: '加入 1 項' }).click()
     await expect(page.getByRole('region', { name: '主臥', exact: true })).toContainText('門板：霧面白')
@@ -71,7 +71,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
 
   await test.step('widths become feet in a quote, rounded the way she picks', async () => {
     await page.goto(`/cases/${caseId}/cabinets`)
-    await page.getByRole('button', { name: '開報價並加入數量' }).click()
+    await chooseMore(page, '櫃體表', '開報價並加入數量')
     const sheet = page.getByRole('dialog', { name: '從櫃體表加入' })
     await expect(sheet.getByText('玄關鞋櫃 120、主臥衣櫃 210，共 330 cm')).toBeVisible()
     await expect(sheet.getByLabel('系統櫃 高櫃數量')).toHaveValue('11')
@@ -118,13 +118,14 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
 
   await test.step('the maker sees what changed once, and the draft quote is updated on request', async () => {
     await page.reload()
-    await page.getByRole('button', { name: '告訴師傅改了' }).click()
+    await page.getByRole('button', { name: /^LINE 告訴/ }).click()
     await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '櫃體：「玄關：鞋櫃」尺寸')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
     await expect(update).toContainText('改成「寬 150 × 深 40 cm × 高到頂」')
     await update.getByRole('button', { name: '知道改了哪裡' }).click()
     await expect(update).toHaveCount(0)
+    await page.getByText(/報價草稿不一樣/).click()
     await page.getByRole('region', { name: '和報價的差異' }).getByRole('link', { name: '到報價更新' }).click()
     await page.getByRole('region', { name: '櫃體表改過了' }).getByRole('button', { name: '更新報價' }).click()
     await expect(page.getByText('12 尺 × NT$ 6,000')).toBeVisible()

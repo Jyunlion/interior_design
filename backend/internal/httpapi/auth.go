@@ -60,7 +60,7 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.ClearLoginFailures(r.Context(), ip); err != nil {
 		slog.Error("clear login failures", "error", err)
 	}
-	token, err := a.store.CreateSession(r.Context())
+	token, err := a.store.CreateSession(r.Context(), a.password)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -105,7 +105,7 @@ func (a *api) authenticated(r *http.Request) bool {
 	if err != nil || cookie.Value == "" {
 		return false
 	}
-	valid, err := a.store.SessionValid(r.Context(), cookie.Value)
+	valid, err := a.store.SessionValid(r.Context(), cookie.Value, a.password)
 	if err != nil {
 		slog.Error("check session", "error", err)
 		return false

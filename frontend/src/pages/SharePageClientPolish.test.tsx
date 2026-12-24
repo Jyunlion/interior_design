@@ -67,7 +67,6 @@ const progress: NonNullable<ShareView['progress']> = {
     openPunchItems: 0,
     pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
   },
   upcoming: [],
   schedule: [],
@@ -157,7 +156,7 @@ describe('SharePage client polish', () => {
 
   it('keeps the address when the case name does not contain it', async () => {
     show({ kind: 'progress', case: { name: '林宅', address: '台中市西區民生路 10 號', clientName: '林小姐' }, progress })
-    expect(await screen.findByText('台中市西區民生路 10 號')).toHaveClass('doc-header__address')
+    expect(await screen.findByText('台中市西區民生路 10 號')).toBeInTheDocument()
   })
 
   it('still shows the new finish date after the client approved extra days', async () => {

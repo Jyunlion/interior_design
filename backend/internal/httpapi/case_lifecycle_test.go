@@ -40,6 +40,8 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 	tc.do(http.MethodPut, casePath+"/payments", map[string]any{"milestones": []map[string]any{{"name": "訂金", "amount": 15000}}}, http.StatusOK, nil)
 
 	tc.addAgendaLine(doomed.ID, "窗簾")
+	tc.answerFirstMeeting(doomed.ID, store.FirstMeetingAnswer{Key: "pets", Picked: []string{"cat"}})
+	tc.saveFirstMeetingPhotos(doomed.ID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{liked(tc.newInspiration("seen together", store.InspirationBatchInput{}).ID)}})
 
 	var withSummary store.CaseWithSummary
 	tc.do(http.MethodGet, casePath, nil, http.StatusOK, &withSummary)
@@ -76,8 +78,8 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read photo dir: %v", err)
 	}
-	if len(entries) != 0 {
-		t.Fatalf("photo files left behind: %d", len(entries))
+	if len(entries) != 1 {
+		t.Fatalf("photo files = %d, want only the one in the library", len(entries))
 	}
 }
 

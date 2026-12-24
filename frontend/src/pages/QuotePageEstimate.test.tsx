@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
@@ -14,7 +14,7 @@ const quote = {
 } as Quote
 
 const estimate = {
-  id: 3, version: 1, status: 'sent', sentAt: '2026-12-01T02:00:00Z', taxRate: 0,
+  id: 3, version: 1, status: 'sent', sentAt: '2026-12-01T02:00:00Z', givenAt: '2026-12-01T02:05:00Z', taxRate: 0,
   lines: [{ name: '水電', included: true, low: 310000, high: 400000, basis: 'cases', cases: 3 }, { name: '冷氣', included: false, low: 0, high: 0, basis: '', cases: 0 }],
   subtotal: { low: 310000, high: 400000 }, tax: { low: 0, high: 0 }, total: { low: 310000, high: 400000 },
 }
@@ -72,6 +72,12 @@ describe('QuotePage estimate comparison', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
     expect(await screen.findByText(/這份報價比第 1 版概算的最高/)).toHaveTextContent('業主看過那份概算')
     expect(sent).toHaveLength(0)
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    Element.prototype.scrollIntoView = original
+    expect(scroll).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(sent).toHaveLength(1))
   })
@@ -82,7 +88,11 @@ describe('QuotePage estimate comparison', () => {
     const suggested = '這份報價 NT$ 520,000（未稅），比先前概算的最高 NT$ 400,000 多 NT$ 120,000。主要是「水電」比概算高。概算時不包含的「冷氣」，這次有列進報價，共 NT$ 100,000（未稅）。'
     const lineText = () => screen.getAllByRole('link', { name: '傳到 LINE' }).map((link) => new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? '')
     expect(field).toHaveValue(suggested)
-    expect(lineText()).toHaveLength(2)
+    const bar = within(screen.getByRole('contentinfo'))
+    expect(bar.getByText('LINE 訊息會附上和概算不同的說明')).toBeInTheDocument()
+    fireEvent.click(bar.getByRole('button', { name: '看說明' }))
+    expect(field.closest('[tabindex]')).toHaveFocus()
+    expect(lineText()).toHaveLength(1)
     lineText().forEach((text) => expect(text).toContain(`。\n${suggested}\n請點連結看明細`))
 
     fireEvent.change(field, { target: { value: '多了冷氣，電話跟您說明' } })
@@ -96,6 +106,7 @@ describe('QuotePage estimate comparison', () => {
     fireEvent.click(screen.getByRole('button', { name: '改回建議的說明' }))
     fireEvent.change(screen.getByLabelText(/LINE 訊息會附這段說明/), { target: { value: '' } })
     lineText().forEach((text) => expect(text).toContain('共 NT$ 520,000，請點連結'))
+    expect(screen.queryByText('LINE 訊息會附上和概算不同的說明')).toBeNull()
   })
 
   it('does not explain an estimate once there is a signed contract', async () => {

@@ -4,6 +4,7 @@ import { homeReadiness } from './crewReadiness.ts'
 import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
 import { compareRank, ranksByKind, urgencyOf } from './taskRank.ts'
+import { waitedDays } from './waitingSince.ts'
 import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
 
 export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
@@ -46,6 +47,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   quoteCredit: 'send',
   unsentShares: 'send',
   designSteps: 'send',
+  weeklyReport: 'send',
   profitDrop: 'other',
   unpaidLabor: 'other',
   overpayments: 'other',
@@ -72,7 +74,7 @@ const laterPlaces: { place: LaterPlace; title: string }[] = [
   otherGroup,
 ]
 
-export type HomeItem = { key: string; name: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; onSite?: boolean }
+export type HomeItem = { key: string; name: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; onSite?: boolean; waitingDays?: number }
 
 export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; unit: '案' | '筆' | '項'; items: HomeItem[] }
 
@@ -169,7 +171,7 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
         own.filter(({ key }) => key === task.key).map((single) => {
           const title = group === 'remind' ? focusReason(c, 'remind', today) : single.label
           const detail = group === 'remind' ? c.name : single.detail
-          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today), onSite: crewOnSite(group, c, today) }, c.name)
+          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today), onSite: crewOnSite(group, c, today), waitingDays: waitedDays(c.summary, group, today) }, c.name)
         }),
       ))
   }

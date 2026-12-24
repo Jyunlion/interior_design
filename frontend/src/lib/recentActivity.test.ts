@@ -29,6 +29,7 @@ describe('replies still listed above', () => {
     ['transfer_reported', { pendingTransferReports: 1 }],
     ['repair_reported', { openRepairs: 1 }],
     ['selections_rejected', { selectionsToRedo: 1 }],
+    ['proposal_change_asked', { proposalsAsked: [4] }],
     ['change_order_approved', { crewResultsToTell: [5] }],
   ] as [ActivityKind, Partial<CaseSummary>][])('hides %s only while the home row is there', (kind, summary) => {
     expect(titles([reply(kind, '這件', 3)], summary)).toEqual([])

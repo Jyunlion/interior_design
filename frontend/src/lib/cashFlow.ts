@@ -1,5 +1,6 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
+import { monthDay } from './dateText.ts'
 import { parseMoney, unbrokenMoney } from './format.ts'
 import { materialOrdersAnchor } from './materialOrders.ts'
 
@@ -33,11 +34,6 @@ export function firstShortfall(rows: WeekBalance[]): WeekBalance | null {
 
 export function lowestBalance(rows: WeekBalance[]): number {
   return rows.reduce((lowest, row) => Math.min(lowest, row.balance), Number.POSITIVE_INFINITY)
-}
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
 }
 
 export function weekLabel(week: Pick<CashFlowWeek, 'start' | 'end'>): string {
@@ -83,6 +79,9 @@ function addDays(isoDate: string, days: number): string {
 
 function agreedPayNote({ on, originalOn, payAt, paymentNote }: CashFlowItem): string {
   const day = monthDay(originalOn)
+  if (payAt === 'acceptance') {
+    return originalOn < on ? `談好的工錢，${day} 驗收後該付，還沒付清` : `談好的工錢，預計 ${day} 驗收後付`
+  }
   const terms = paymentNote ? `，發包單寫「${paymentNote}」，先全排在完工日` : ''
   if (originalOn < on) {
     return `談好的工錢，${day} ${payAt === 'entry' ? '進場' : '完工'}該付，還沒付清${terms}`

@@ -30,6 +30,8 @@ type shareOtherDueLine struct {
 	Name   string `json:"name"`
 	Amount int64  `json:"amount"`
 	DueOn  string `json:"dueOn"`
+
+	ReportableID int64 `json:"reportableId,omitempty"`
 }
 
 type shareMoneyReads struct {
@@ -59,9 +61,15 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	var payments []store.PaymentMilestone
 	var money shareMoneyReads
 	var questions []store.ClientRequest
+	var installmentChanges *domain.QuoteInstallmentDiff
+	var book store.QuoteBook
 	reads := append([]viewRead{
+		readInto(&book, func(ctx context.Context) (store.QuoteBook, error) {
+			return a.store.QuoteBook(ctx, c.ID, link.TargetID)
+		}),
 		readByID(&payments, c.ID, a.store.ListPayments),
-		readByID(&quote, link.TargetID, a.store.GetQuote),
+		readByID(&quote, link.TargetID, a.store.QuoteWithoutInstallmentChanges),
+		readByID(&installmentChanges, link.TargetID, a.store.QuoteInstallmentChanges),
 		readInto(&questions, func(ctx context.Context) ([]store.ClientRequest, error) {
 			return a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
 		}),
@@ -70,10 +78,12 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 		return err
 	}
 	view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
-	quote = quote.ForClient()
-	view.Quote = &quote
+	view.QuoteRevision = quoteRevision(quote)
+	askable := quoteTakesQuestions(quote)
+	quote = quote.WithInstallmentChanges(installmentChanges).ForClient()
+	view.Quote, view.QuoteBook = &quote, &book
 	view.Case.AcceptedAt = c.AcceptedAt
-	view.Questions = shareQuestionsFor(c, questions, quote.Status == store.QuoteSent)
+	view.Questions = shareQuestionsFor(c, questions, askable)
 	planned := payments
 	if err := a.store.Together(ctx,
 		readInto(&view.PriorEstimate, func(ctx context.Context) (*sharePriorEstimate, error) { return a.priorEstimate(ctx, quote) }),
@@ -88,6 +98,26 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	}
 	view.Installments = a.quoteInstallments(c, quote, planned, money)
 	return nil
+}
+
+type shareQuoteRevision struct {
+	LatestVersion int64  `json:"latestVersion,omitempty"`
+	LatestSigned  bool   `json:"latestSigned,omitempty"`
+	LatestToken   string `json:"latestToken,omitempty"`
+}
+
+func quoteRevision(quote store.Quote) *shareQuoteRevision {
+	if quote.Status != store.QuoteSuperseded {
+		return nil
+	}
+	if !quote.Newer.ReachedClient() {
+		return &shareQuoteRevision{}
+	}
+	return &shareQuoteRevision{LatestVersion: quote.Newer.Version, LatestSigned: quote.Newer.Status == store.QuoteConfirmed, LatestToken: quote.Newer.ShareToken}
+}
+
+func quoteTakesQuestions(quote store.Quote) bool {
+	return quote.Status == store.QuoteSent || (quote.Status == store.QuoteSuperseded && !quote.Newer.ReachedClient())
 }
 
 func (a *api) quoteInstallments(c store.Case, quote store.Quote, payments []store.PaymentMilestone, reads shareMoneyReads) *shareInstallments {
@@ -137,7 +167,11 @@ func otherDueBeside(payment store.PaymentMilestone, milestones store.CaseMilesto
 			continue
 		}
 		if amount := stillDueAfterReports(milestone); amount > 0 {
-			others = append(others, shareOtherDueLine{Name: milestone.Label, Amount: amount, DueOn: milestone.DueOn})
+			line := shareOtherDueLine{Name: milestone.Label, Amount: amount, DueOn: milestone.DueOn}
+			if len(milestone.TransferReports) < store.MaxPendingTransferReports {
+				line.ReportableID = milestone.ID
+			}
+			others = append(others, line)
 			total += amount
 		}
 	}

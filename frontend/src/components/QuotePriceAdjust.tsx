@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DraftItem } from '../lib/items.ts'
 import { adjustDrafts, defaultPriceAdjustSettings, draftTrades, parseRule, type PriceAdjustSettings } from '../lib/priceAdjust.ts'
+import { revealHeading } from '../lib/reveal.ts'
 import { PriceAdjustForm, PriceAdjustPreview } from './PriceAdjustForm.tsx'
 
 type Props = {
+  open: boolean
   drafts: DraftItem[]
   onChange: (drafts: DraftItem[]) => void
+  onClose: () => void
 }
 
 type Applied = { before: DraftItem[]; after: DraftItem[]; count: number; clamped: number }
 
-function QuotePriceAdjust({ drafts, onChange }: Props) {
-  const [open, setOpen] = useState(false)
+function QuotePriceAdjust({ open, drafts, onChange, onClose }: Props) {
+  const panel = useRef<HTMLElement>(null)
   const [settings, setSettings] = useState<PriceAdjustSettings>(defaultPriceAdjustSettings)
   const [applied, setApplied] = useState<Applied | null>(null)
   const trades = draftTrades(drafts)
@@ -19,8 +22,14 @@ function QuotePriceAdjust({ drafts, onChange }: Props) {
   const planned = rule ? adjustDrafts(drafts, settings, rule) : null
   const undoable = applied !== null && applied.after === drafts
 
+  useEffect(() => {
+    if (open) {
+      revealHeading(panel.current)
+    }
+  }, [open])
+
   function close() {
-    setOpen(false)
+    onClose()
     setSettings(defaultPriceAdjustSettings)
   }
 
@@ -53,8 +62,8 @@ function QuotePriceAdjust({ drafts, onChange }: Props) {
           </button>
         </div>
       )}
-      {open ? (
-        <section className="card stack" aria-label="依工種調價">
+      {open && (
+        <section ref={panel} tabIndex={-1} className="card stack price-adjust" aria-label="依工種調價">
           <h2 className="section-title">依工種調價</h2>
           <p className="hint">只改這份草稿，項目庫不會變。</p>
           <PriceAdjustForm trades={trades} settings={settings} problem={problem} onChange={setSettings} />
@@ -68,12 +77,6 @@ function QuotePriceAdjust({ drafts, onChange }: Props) {
             </button>
           </div>
         </section>
-      ) : (
-        trades.length > 0 && (
-          <button type="button" className="button button--quiet button--block" onClick={() => setOpen(true)}>
-            依工種調價
-          </button>
-        )
       )}
     </>
   )

@@ -26,7 +26,7 @@ var (
 			FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = l.target_id)
 	END`)
 	crewVisitFingerprint = fingerprintOf(`json_build_array(` + crewVisitTerms + `)`)
-	statementFingerprint = fingerprintOf(`(SELECT json_agg(json_build_array(e.case_id, e.spent_on, e.trade, e.note, e.amount, e.paid, e.paid_on, e.expected_pay_on) ORDER BY e.id) FROM case_expenses e WHERE ` + crewPayeeMatch + `)`)
+	statementFingerprint = fingerprintOf(`(SELECT json_agg(json_build_array(e.case_id, e.spent_on, e.trade, e.note, e.amount, e.paid, e.paid_on, e.expected_pay_on) ORDER BY e.id) FROM case_expenses e WHERE ` + crewPayeeMatch + ` AND ` + notOfSample("e.case_id") + `)`)
 )
 
 var guardedShareKinds = []string{string(ShareQuote), string(ShareChangeOrder), string(ShareSettlement), string(ShareAcceptance), string(ShareHandover), string(ShareCrew)}
@@ -85,13 +85,16 @@ func setLinkBaseline(ctx context.Context, tx *Tx, token string) error {
 	return nil
 }
 
-func fillContentBaselines(ctx context.Context, db *DB) error {
-	if _, err := db.ExecContext(ctx,
-		`UPDATE share_links l SET content_baseline = `+linkFingerprint+` WHERE l.content_baseline = '' AND l.revoked_at IS NULL AND l.kind = ANY(?)`, guardedShareKinds); err != nil {
+var (
+	fillLinkBaselines      = `UPDATE share_links l SET content_baseline = ` + linkFingerprint + ` WHERE l.content_baseline = '' AND l.revoked_at IS NULL AND l.kind = ANY(?)`
+	fillStatementBaselines = `UPDATE crew_contacts k SET statement_baseline = ` + statementFingerprint + ` WHERE k.statement_baseline = '' AND k.statement_token IS NOT NULL`
+)
+
+func fillContentBaselines(ctx context.Context, tx *Tx) error {
+	if _, err := tx.ExecContext(ctx, fillLinkBaselines, guardedShareKinds); err != nil {
 		return fmt.Errorf("fill shared content baselines: %w", err)
 	}
-	if _, err := db.ExecContext(ctx,
-		`UPDATE crew_contacts k SET statement_baseline = `+statementFingerprint+` WHERE k.statement_baseline = '' AND k.statement_token IS NOT NULL`); err != nil {
+	if _, err := tx.ExecContext(ctx, fillStatementBaselines); err != nil {
 		return fmt.Errorf("fill crew statement baselines: %w", err)
 	}
 	return nil

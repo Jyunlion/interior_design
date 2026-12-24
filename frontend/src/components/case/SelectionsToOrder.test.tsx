@@ -30,11 +30,11 @@ function stubApi(data: SelectionOrders, failure?: string) {
   return calls
 }
 
-function open(path = '/cases/7?tab=selections') {
+function open() {
   const onChanged = vi.fn()
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <SelectionsToOrder caseId={7} refresh={0} onChanged={onChanged} />
+    <MemoryRouter>
+      <SelectionsToOrder caseId={7} refresh={0} open onClose={() => undefined} onChanged={onChanged} />
     </MemoryRouter>,
   )
   return onChanged
@@ -62,8 +62,7 @@ describe('SelectionsToOrder', () => {
   it('opens grouped by vendor, asks what an unticked item means, and creates everything in one request', async () => {
     const calls = stubApi({ toOrder: [tile, sill, paint], crewSupplied: [] })
     const onChanged = open()
-    expect(await screen.findByText('最早 12/25（五）前要訂')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '一次下訂' }))
+    expect(await screen.findByRole('heading', { name: '還沒下訂 3 項' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['大同建材', '還不知道廠商'])
     expect(box(/地磚/)).toBeChecked()
     expect(box(/門檻/)).not.toBeChecked()
@@ -86,7 +85,7 @@ describe('SelectionsToOrder', () => {
 
   it('fills in a missing lead time on the spot, together with the typed vendor', async () => {
     const calls = stubApi({ toOrder: [paint], crewSupplied: [] })
-    open('/cases/7?tab=selections#selections-to-order')
+    open()
     fireEvent.change(await screen.findByLabelText('廠商：客廳・乳膠漆'), { target: { value: '得利' } })
     fireEvent.click(screen.getByRole('button', { name: '填交期：客廳・乳膠漆' }))
     fireEvent.click(screen.getByRole('button', { name: '存交期' }))
@@ -99,7 +98,7 @@ describe('SelectionsToOrder', () => {
 
   it('keeps the list open and says why when the client just changed the selection', async () => {
     stubApi({ toOrder: [tile], crewSupplied: [] }, '業主剛改了選材，請重新整理再下訂')
-    const onChanged = open('/cases/7#selections-to-order')
+    const onChanged = open()
     fireEvent.click(await screen.findByRole('button', { name: '建立 1 筆下訂' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('業主剛改了選材')
     expect(onChanged).not.toHaveBeenCalled()

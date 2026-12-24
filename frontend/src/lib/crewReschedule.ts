@@ -1,4 +1,5 @@
 import type { CrewNeighbor, ShareCrew } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { daysBetween } from './todos.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { crewCalendar, datesBetween, endAfterWorkingDays, entersOn, nextWorkingDay, nobodyWorksBetween, offDayText, offReason, workingDaysBetween } from './workCalendar.ts'
@@ -61,13 +62,8 @@ export function nextWorkable(crew: CrewDates, picked: string, action: '進場' |
   return day && day !== picked ? { text: `${offDayText({ date: picked, reason: offReason(calendar, picked) })}不能施工，最近可以${action}的是 ${formatDay(day)}。`, day } : null
 }
 
-function shortDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
-
 function shortRange(startsOn: string, endsOn: string): string {
-  return startsOn === endsOn ? shortDay(startsOn) : `${shortDay(startsOn)}～${shortDay(endsOn)}`
+  return startsOn === endsOn ? monthDay(startsOn) : `${monthDay(startsOn)}～${monthDay(endsOn)}`
 }
 
 function worksTogether(crew: CrewDates, own: { startsOn: string; endsOn: string }, neighbor: CrewNeighbor): boolean {
@@ -92,7 +88,7 @@ export function overlapWarning(crew: CrewDates & Pick<ShareCrew, 'neighbors'>, s
   if (clashes.length === 0) {
     return ''
   }
-  const trades = clashes.map((neighbor) => `${neighbor.trade}（${shortDay(neighbor.startsOn)} 進場）`).join('、')
+  const trades = clashes.map((neighbor) => `${neighbor.trade}（${monthDay(neighbor.startsOn)} 進場）`).join('、')
   const dates = proposed(crew, startsOn, endsOn)
   return `改到 ${shortRange(dates.startsOn, dates.endsOn)} 會和${trades}重疊，設計師會再跟你確認`
 }

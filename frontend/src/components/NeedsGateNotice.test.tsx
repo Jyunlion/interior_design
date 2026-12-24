@@ -55,6 +55,23 @@ describe('NeedsGateNotice', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('brings the notice back into view at every press', async () => {
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    try {
+      stubNeeds([need(1)], [need(1)])
+      const onSend = pressSend()
+      await screen.findByText(/還有 1 項沒處理/)
+      expect(scroll).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole('button', { name: '送出' }))
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+      expect(onSend).not.toHaveBeenCalled()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('waits for a press after the last must is marked as planned', async () => {
     stubNeeds([need(1)], [need(1, { status: 'planned' })])
     const onSend = pressSend()
@@ -81,5 +98,13 @@ describe('NeedsGateNotice', () => {
     expect(await screen.findByText(/還有 1 項沒處理/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
     expect(onSend).toHaveBeenCalledOnce()
+  })
+
+  it('asks to avoid a dislike instead of putting it into the design', async () => {
+    stubNeeds([need(1, { text: '不要開放式' })], [need(1, { text: '不要開放式', status: 'planned' })])
+    pressSend()
+    expect(await screen.findByText(/業主「不要」的需求/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '已避開：廚房：不要開放式' }))
+    expect(await screen.findByText(/需求都處理好了/)).toBeVisible()
   })
 })

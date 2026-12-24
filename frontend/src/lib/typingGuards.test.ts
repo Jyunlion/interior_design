@@ -6,24 +6,29 @@ const typesText = /target\.value(?! = )|<textarea|<MoneyField|\.inputProps\}/
 const keepsTyping = /\buse(?:UnsavedEdit|KeepTyping)(?:<\w+>)?\(/
 
 const theParentHoldsTheValue: readonly string[] = [
-  'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemNameField.tsx',
-  'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
-  'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/ProposalSectionCard.tsx', 'components/SelectionPriceField.tsx',
-  'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
+  'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/ChipField.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/FirstMeetingCard.tsx', 'components/FirstMeetingReview.tsx', 'components/InspirationNoteFields.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemForm.tsx', 'components/ItemNameField.tsx',
+  'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/ItemTradeField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MeasurementRow.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
+  'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/SelectionPriceField.tsx',
+  'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/StudioColorField.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
+  'components/desk/ChoiceCell.tsx', 'components/desk/GridRow.tsx', 'components/desk/MoneyCell.tsx',
+  'components/drawings/PickedFileRow.tsx',
+  'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
+  'components/proposal/GrowingText.tsx', 'components/proposal/PhotoSheet.tsx', 'components/proposal/SpaceLayout.tsx',
+  'components/sitelog/DayFold.tsx', 'components/sitelog/LogPhotos.tsx', 'components/sitelog/LogWords.tsx', 'components/walk/WordChips.tsx', 'components/weekly/WeekField.tsx',
 ]
 
-const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
+const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.tsx', 'components/case/PhotoListField.tsx', 'components/sitelog/LogCrews.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/CashFlowPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/CashFlowPage.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/CatalogPicker.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
-  'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/ExpenseList.tsx', 'components/case/SiteDiary.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'components/walk/RoomTape.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 
-const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'pages/LoginPage.tsx']
+const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/LoginPage.tsx']
 
 describe('typing on a designer page', () => {
   it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {

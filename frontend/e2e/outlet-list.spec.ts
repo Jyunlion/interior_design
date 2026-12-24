@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, chooseMore, expectLinkText, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type OutletList = { outlets: { id: number; purpose: string; kind: string }[] }
 
@@ -21,7 +21,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
   const status = page.getByRole('region', { name: '確認狀態' })
 
   await test.step('designer adds presets after a preview, one by hand and some from a past case', async () => {
-    await page.goto(`/cases/${caseId}?tab=proposals`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^定案總覽/ }).click()
     await page.getByRole('link', { name: '開關插座表', exact: true }).click()
     const composer = page.getByRole('region', { name: '加開關插座' })
@@ -39,7 +39,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await composer.getByLabel('用途或位置').press('Enter')
     await expect(composer.getByText('已加入：孝親房：單插（床頭） ×2')).toBeVisible()
     await expect(composer.getByLabel('用途或位置')).toBeFocused()
-    await page.getByRole('button', { name: '從過去案件帶入' }).click()
+    await chooseMore(page, '開關插座表', '從過去案件帶入')
     await page.getByRole('button', { name: new RegExp(pastName) }).click()
     await page.getByRole('checkbox', { name: /吸塵器/ }).uncheck()
     await page.getByRole('button', { name: '加入 1 項' }).click()
@@ -120,7 +120,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
   await test.step('the designer tells the electrician from the list page, who then sees what changed since the last look, once', async () => {
     await page.reload()
     await expect(page.getByText('水電工程 阿明：改了開關插座，師傅還沒看過')).toBeVisible()
-    await page.getByRole('button', { name: '告訴水電改了' }).click()
+    await page.getByRole('button', { name: /^LINE 告訴/ }).click()
     await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '改成USB 插座，高度未定改成 60 cm')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })

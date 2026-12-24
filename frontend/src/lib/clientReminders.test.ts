@@ -62,13 +62,13 @@ describe('change order reminders', () => {
   })
 
   it('states the amount and the finish-date delay with the signing link', () => {
-    const order = { label: '#3 加做書櫃', total: 12000, replyBy: '2026-12-10', extraDays: 5 }
+    const order = { label: '#3 加做書櫃', total: 12000, extraDays: 5 }
     expect(changeOrderReminderMessage({ name: '信義區', clientName: '王先生' }, order, 'https://x/s/c')).toBe(
-      '王先生您好，之前傳給您的變更單「#3 加做書櫃」回覆期限是 12/10（四），不知道您看過了嗎？這張變更單追加 NT$ 12,000，完工日會延後 5 天。有任何疑問或想調整的地方都歡迎跟我說，確認沒問題的話可以點連結簽名：\nhttps://x/s/c',
+      '王先生您好，之前傳給您的變更單「#3 加做書櫃」，不知道您看過了嗎？這張變更單追加 NT$ 12,000，完工日會延後 5 天，麻煩您儘快回覆，工地才能接著做。有任何疑問或想調整的地方都歡迎跟我說，確認沒問題的話可以點連結簽名：\nhttps://x/s/c',
     )
     const text = changeOrderReminderMessage({ name: '王先生 信義區', clientName: '王先生' }, { ...order, total: -800, extraDays: 0 }, 'https://x/s/c')
     expect(text).toMatch(/^您好，/)
-    expect(text).toContain('這張變更單減少 NT$ 800。')
+    expect(text).toContain('這張變更單減少 NT$ 800，麻煩您儘快回覆')
     expect(text).not.toContain('完工日')
   })
 })
@@ -113,16 +113,27 @@ describe('meeting and selections reminders', () => {
     const message = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'https://x/s/s', decisions, '2027-01-09')
     expect(message).toBe(
       [
-        '您好，之前傳給您的選材還有 3 項等您確認，不知道您看過了嗎？其中這幾項要先訂貨，麻煩在這天前決定：',
-        '1. 客浴 地磚：1/8（五），現在可能會影響進度',
-        '2. 木地板：1/15（五）',
+        '您好，之前傳給您的選材還有 3 項等您確認，不知道您看過了嗎？其中這幾項要先訂貨，麻煩您先選：',
+        '1. 客浴 地磚：請先選這項',
+        '2. 木地板：1/15（五）前',
+        '還有：主臥 窗簾',
         '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
         'https://x/s/s',
       ].join('\n'),
     )
-    expect(message).not.toMatch(/逾期|遲/)
+    expect(message).not.toMatch(/逾期|遲|影響|1\/8/)
+    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(0, 1), '2027-01-09')).toContain('看過了嗎？要先訂貨，麻煩您先選：\n1. 客浴 地磚\n')
     expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(0, 1), '2027-01-01')).toContain('看過了嗎？要先訂貨，麻煩')
-    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(2), '2027-01-01')).toContain('材料需要提早訂貨')
+    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(2), '2027-01-01')).toContain('材料要提早訂貨，麻煩您有空時先選')
+  })
+
+  it('says how many selections without a day are waiting too, so the count adds up', () => {
+    const dated = { location: '客浴', item: '壁磚 1', by: '2027-01-08' }
+    const unnamed = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'l', [dated], '2027-01-01')
+    expect(unnamed).toContain('還有 3 項等您確認')
+    expect(unnamed).toContain('\n1. 客浴 壁磚 1：1/8（五）\n還有：另外 2 項也請一起看，連結裡都有\n')
+    const both = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'l', [dated, { location: '主臥', item: '地板', by: '' }], '2027-01-01')
+    expect(both).toContain('\n還有：主臥 地板，另外 1 項也請一起看，連結裡都有\n')
   })
 
   it('writes acceptance and settlement reminders', () => {

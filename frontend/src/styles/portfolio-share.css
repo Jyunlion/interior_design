@@ -1,0 +1,356 @@
+.portfolio-share {
+  gap: 0;
+}
+
+.portfolio-share .large-text-toggle {
+  margin-left: auto;
+}
+
+.work-spread {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.proposal-hero .work-spread__cover {
+  cursor: default;
+}
+
+.work-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.work-spread__story {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.85;
+}
+
+.work-spread__compare > h3 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.work-spread__compare > .compare {
+  margin-inline: calc(-1 * var(--bleed));
+}
+
+.work-teasers {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-teaser {
+  margin-inline: calc(-1 * var(--bleed));
+}
+
+.work-teaser > a {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.work-teaser > a:focus-visible {
+  outline-offset: -4px;
+}
+
+.work-teaser img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background-color: var(--rule);
+  background-position: center;
+  background-size: cover;
+  object-fit: cover;
+}
+
+.work-teaser:nth-child(even) img {
+  align-self: flex-end;
+  width: calc(100% - 48px);
+  aspect-ratio: 1;
+}
+
+.work-teaser:nth-child(3n) img {
+  aspect-ratio: 3 / 2;
+}
+
+.work-teaser__plate {
+  position: relative;
+  align-self: flex-start;
+  width: min(80%, 28rem);
+  margin-top: -2.25rem;
+  padding: 14px 20px 0 var(--bleed);
+  background: var(--paper);
+}
+
+.work-teaser__plate h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.work-teaser__plate p {
+  margin: 4px 0 0;
+}
+
+.work-teaser__compare {
+  padding-left: 12px;
+  border-left: 4px solid var(--tape);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.work-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 48px;
+}
+
+.work-turn__next {
+  display: flex;
+  align-items: stretch;
+  margin-inline: calc(-1 * var(--bleed));
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.work-turn__next img {
+  width: 42%;
+  aspect-ratio: 4 / 3;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.work-turn__next > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+.work-turn__next small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.work-turn__next strong {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.portfolio-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 4px solid var(--tape);
+}
+
+.portfolio-next h2 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.portfolio-next p {
+  margin: 0 0 8px;
+}
+
+.work-spread .spread__photos:has(> :nth-child(2):last-child) img {
+  aspect-ratio: 5 / 4;
+}
+
+.work-befores > h3 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.work-befores > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-befores button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.work-befores img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.work-befores span {
+  display: block;
+  padding-top: 6px;
+}
+
+@media screen and (min-width: 1024px) {
+  .page.portfolio-share {
+    max-width: 1152px;
+  }
+
+  .portfolio-share .proposal-hero {
+    margin-inline: 0;
+  }
+
+  .portfolio-share .proposal-hero__photo > img {
+    height: clamp(24rem, 72svh, 44rem);
+  }
+
+  .portfolio-share .proposal-hero__plate {
+    width: fit-content;
+    min-width: 26rem;
+    max-width: 70%;
+    padding: 24px 40px 4px 24px;
+  }
+
+  .portfolio-share .proposal-hero__plate h1 {
+    font-size: 2.25rem;
+  }
+
+  .work-spread {
+    gap: 56px;
+  }
+
+  .work-spread .proposal-option {
+    gap: 56px;
+  }
+
+  .work-spread__story,
+  .work-spread .spread:has(> .spread__text),
+  .work-spread__compare:has(> h3),
+  .work-befores {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .work-spread__story {
+    display: block;
+    max-width: 38rem;
+    margin-left: calc(10rem + 24px);
+  }
+
+  .work-spread .spread > .spread__text,
+  .work-spread__compare > h3,
+  .work-befores > h3 {
+    position: sticky;
+    top: 24px;
+    margin: 0;
+    padding: 0 0 0 24px;
+  }
+
+  .work-spread .spread__photos,
+  .work-spread__compare > .compare {
+    margin-inline: 0;
+  }
+
+  .work-spread__compare > .compare {
+    aspect-ratio: 3 / 2;
+  }
+
+  .work-spread .spread__photos {
+    gap: 8px;
+  }
+
+  .work-spread .shot--lead img {
+    aspect-ratio: 3 / 2;
+  }
+
+  .work-spread .spread__photos:has(> :nth-child(2):last-child) > .shot {
+    grid-column: span 10;
+  }
+
+  .work-spread .spread__photos:has(> :nth-child(2):last-child) img {
+    aspect-ratio: 1;
+  }
+
+  .work-befores > ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px 8px;
+  }
+
+  .work-teasers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 56px 32px;
+    margin-top: 64px;
+  }
+
+  .work-teaser {
+    margin-inline: 0;
+  }
+
+  .work-teaser:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .work-teaser:nth-child(n) img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+  }
+
+  .work-teaser:nth-child(even) {
+    margin-top: 72px;
+  }
+
+  .work-turn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: center;
+    gap: 32px;
+    margin-top: 72px;
+  }
+
+  .work-turn__next {
+    margin-inline: 0;
+  }
+
+  .work-turn__next img {
+    width: 40%;
+  }
+
+  .portfolio-next {
+    margin-top: 72px;
+    padding-top: 28px;
+  }
+
+  .portfolio-next > .button {
+    max-width: 24rem;
+  }
+}

@@ -1,17 +1,4 @@
-import type { CaseDocument, LineItemView } from '../api/types.ts'
-import { lineAmount } from './format.ts'
-
-export type ItemCost = { cost: number; uncosted: number }
-
-export function itemsCost(items: LineItemView[]): ItemCost {
-  return items.reduce<ItemCost>(
-    (total, item) =>
-      item.unitCost === undefined || item.unitCost === 0
-        ? { ...total, uncosted: total.uncosted + 1 }
-        : { ...total, cost: total.cost + lineAmount(item.quantityMilli, item.unitCost) },
-    { cost: 0, uncosted: 0 },
-  )
-}
+import type { CaseDocument } from '../api/types.ts'
 
 export function latestDocuments(documents: CaseDocument[]): CaseDocument[] {
   return documents.filter((document) => document.latest)

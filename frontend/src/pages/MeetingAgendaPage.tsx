@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import ActionBar from '../components/ActionBar.tsx'
-import AgendaLineRow from '../components/AgendaLineRow.tsx'
 import AgendaPicker from '../components/AgendaPicker.tsx'
 import AgendaShare from '../components/AgendaShare.tsx'
+import AgendaTalk from '../components/AgendaTalk.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { meetingAnchor } from '../lib/agendaPath.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { type AgendaView, agendaBackPath, agendaEdit, agendaTitleLimit, agendaWhen, askedAgendaView, firstAgendaView } from '../lib/meetingAgenda.ts'
+import { type AgendaView, agendaBackPath, agendaEdit, agendaTitleLimit, agendaWhen, askedAgendaView, firstAgendaView, isDiscussed } from '../lib/meetingAgenda.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { useMeetingAgenda } from '../lib/useMeetingAgenda.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
@@ -47,7 +48,7 @@ function MeetingAgendaPage() {
   const caseId = Number(useParams().caseId)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { caseData, agenda, error, busy, answer, flush, pick, save, add, createMeeting } = useMeetingAgenda(caseId)
+  const { caseData, agenda, changes, error, busy, start, answer, flush, pick, save, choose, add, createMeeting } = useMeetingAgenda(caseId)
   const [needsAnswer, setNeedsAnswer] = useState(false)
   const [sharing, setSharing] = useState(false)
 
@@ -57,8 +58,17 @@ function MeetingAgendaPage() {
     setLanding(firstAgendaView(agenda.lines))
   }
 
+  const view = askedAgendaView(params) ?? landing
+  const recording = agenda !== null && view === 'record'
+
+  useEffect(() => {
+    if (recording) {
+      start().catch(() => undefined)
+    }
+  }, [recording, start])
+
   const header = <PageHeader title="這次要談的" backTo={agendaBackPath(params, caseId)} />
-  if (!caseData || !agenda || !landing) {
+  if (!caseData || !agenda || !view) {
     return (
       <main className="page">
         {header}
@@ -75,9 +85,8 @@ function MeetingAgendaPage() {
   }
 
   const { lines, next, lastMeeting } = agenda
-  const view = askedAgendaView(params) ?? landing
   const picked = lines.filter((line) => line.picked)
-  const discussed = picked.some(({ outcome }) => outcome !== '')
+  const discussed = changes.length > 0 || picked.some(isDiscussed)
   const tellable = picked.some(({ outcome }) => outcome !== 'talked')
 
   function show(chosen: AgendaView) {
@@ -117,6 +126,7 @@ function MeetingAgendaPage() {
           先在談過的事按「談過了」，再按「整理成會議紀錄」。
         </p>
       )}
+      {agenda.firstMeeting && <FirstMeetingQuestionsLink caseId={caseId} from="agenda" />}
       {lastMeeting && (
         <details className="agenda-fold">
           <summary>
@@ -125,7 +135,7 @@ function MeetingAgendaPage() {
           <p className="pre-wrap">{lastMeeting.body}</p>
         </details>
       )}
-      {view === 'pick' && <AgendaPicker lines={lines} busy={busy} onPick={pick} />}
+      {view === 'pick' && !(agenda.firstMeeting && lines.length === 0) && <AgendaPicker lines={lines} busy={busy} onPick={pick} />}
       {view === 'record' && picked.length === 0 && (
         <div className="empty stack">
           <p>還沒有要談的事。先挑幾件，或在下面自己加。</p>
@@ -135,20 +145,30 @@ function MeetingAgendaPage() {
         </div>
       )}
       {view === 'record' && picked.length > 0 && (
-        <ul className="group" aria-label="這次要談的">
-          {picked.map((line) => (
-            <AgendaLineRow
-              key={line.key}
-              caseId={caseId}
-              line={line}
-              busy={busy}
-              onAnswer={answer}
-              onLeave={() => void flush()}
-              onMove={(move) => void save(agendaEdit(line, { move }))}
-              onDrop={() => pick([line], false)}
-            />
-          ))}
-        </ul>
+        <AgendaTalk
+          caseId={caseId}
+          lines={picked}
+          busy={busy}
+          onAnswer={answer}
+          onLeave={() => void flush()}
+          onMove={(line, move) => void save(agendaEdit(line, { move }))}
+          onDrop={(line) => pick([line], false)}
+          onChoose={choose}
+        />
+      )}
+      {view === 'record' && changes.length > 0 && (
+        <details className="agenda-changes">
+          <summary>
+            <span>
+              這次改了 {changes.length} 項<span className="muted">會寫進會議紀錄</span>
+            </span>
+          </summary>
+          <ul>
+            {changes.map((change, index) => (
+              <li key={`${index}-${change}`}>{change}</li>
+            ))}
+          </ul>
+        </details>
       )}
       <AddLine busy={busy} onAdd={add} />
       {sharing && <AgendaShare caseData={caseData} next={next} lines={picked} onClose={() => setSharing(false)} />}

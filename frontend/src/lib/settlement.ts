@@ -1,5 +1,6 @@
 import type { Case, CaseSummary, ClientRefund, ClientRefundMethod, Settlement, SettlementRecord } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 
 export type SettlementState = 'none' | 'waiting' | 'confirmed' | 'outdated' | 'reconfirm'
@@ -61,10 +62,6 @@ export function settlementConfirmHint(settlement: Pick<Settlement, 'dueNow'>, re
 
 export function refundedTotal(refunds: Pick<ClientRefund, 'amount'>[]): number {
   return refunds.reduce((sum, refund) => sum + refund.amount, 0)
-}
-
-function monthDay(date: string): string {
-  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
 }
 
 export function refundMessage(

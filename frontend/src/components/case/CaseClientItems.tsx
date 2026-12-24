@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientItems as CaseClientItemsData, ClientItem, ClientItemInput, ClientItemStatus } from '../../api/types.ts'
 import {
+  clientItemAnchor,
   clientItemDeadlineText,
   clientItemDueSoon,
   clientItemsDueSummary,
@@ -18,13 +19,14 @@ import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
-import { messageWithLink } from '../../lib/share.ts'
+import { shareUrlAt } from '../../lib/share.ts'
 import { isSizeOnly, itemSizesAnchor } from '../../lib/itemSizes.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import CaseItemSizes from './CaseItemSizes.tsx'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 
 const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
@@ -196,17 +198,15 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
     }
   }, [hash, loaded])
 
-  const load = useCallback(() => {
-    api
-      .listClientItems(caseData.id)
-      .then((loaded) => {
-        setData(loaded)
-        setError('')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load])
+  const { load, changed } = useFreshLoad(
+    caseData.id,
+    () => api.listClientItems(caseData.id),
+    (listed) => {
+      setData(listed)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   async function run(row: RowKey, action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -226,6 +226,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
     try {
       const { token } = await api.progressLink(caseData.id)
       setData((current) => (current ? { ...current, progressToken: token } : current))
+      changed()
       setError('')
       return true
     } catch (failure) {
@@ -289,7 +290,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
               <p key={line}>{line}</p>
             ))}
             {data.progressToken ? (
-              <LineShareLink className="button button--line button--small" message={messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken)}>
+              <LineShareLink className="button button--line button--small" message={clientItemsReminder(caseData, due, shareUrlAt(data.progressToken, due.length === 1 ? clientItemAnchor(due[0].id) : clientItemsAnchor), today)}>
                 LINE 提醒業主
               </LineShareLink>
             ) : (

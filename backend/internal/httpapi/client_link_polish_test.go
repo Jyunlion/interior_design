@@ -23,7 +23,7 @@ func (tc *testClient) closedLink(token string) (int, errorResponse, string) {
 
 func (tc *testClient) saveContactStudio() {
 	tc.t.Helper()
-	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "phone": "0225550000", "lineId": "linstudio", "bankName": "台灣銀行", "bankAccount": "BANKCANARY", "accountName": "林"}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "phone": "0225550000", "lineId": "linstudio", "bankName": "台灣銀行", "bankAccount": "BANKCANARY", "accountName": "林", "color": "#27415e"}, http.StatusOK, nil)
 }
 
 func TestIntakePhotoLogsStayOutOfClientProgress(t *testing.T) {

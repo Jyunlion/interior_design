@@ -4,8 +4,8 @@ import ProposalDelete from '../ProposalDelete.tsx'
 import { api } from '../../api/client.ts'
 import type { CrewAssignment, CrewLaborDay } from '../../api/types.ts'
 import { designerLaborLine, maxLaborNote, maxLaborWorkers, parseWorkers } from '../../lib/crewLabor.ts'
+import { monthDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { monthDay } from '../../lib/moneyLineState.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
@@ -95,7 +95,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
     return null
   }
   const days = assignment.laborDays ?? []
-  const line = designerLaborLine(assignment.dayRate, days, assignment.chargedPay ?? assignment.claimedPay)
+  const line = designerLaborLine(assignment.dayRate, days, assignment.chargedPay ?? assignment.claimedPay, assignment.directPay)
   const save = (workOn: string, workers: number, note: string) => run(() => api.setCrewLaborDay(assignment.id, workOn, { workers, note }))
 
   return (

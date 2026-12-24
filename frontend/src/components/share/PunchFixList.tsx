@@ -1,10 +1,12 @@
 import { useContext, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import DefectPhotos from './DefectPhotos.tsx'
 import ShareFold from './ShareFold.tsx'
 
 const maxPhotos = 3
@@ -63,7 +65,8 @@ function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
         <span className={`badge ${report ? 'badge--replied' : 'badge--warning'}`}>{report ? '已回報，待設計師確認' : '待改善'}</span>
       </div>
       <p className="pre-wrap punch-item__text">{item.description}</p>
-      <SharePhotos token={token} photoIds={item.photoIds} alt="缺失照片" />
+      {item.recheck?.note && !report && <p className="text-warning">設計師複驗：{item.recheck.note}</p>}
+      <DefectPhotos token={token} item={item} />
       {report && (
         <div className="stack">
           <p className="hint">
@@ -93,18 +96,7 @@ function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
 }
 
 function SharePhotos({ token, photoIds, alt }: { token: string; photoIds: number[]; alt: string }) {
-  if (photoIds.length === 0) {
-    return null
-  }
-  return (
-    <div className="photo-grid">
-      {photoIds.map((id) => (
-        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={alt} loading="lazy" />
-        </a>
-      ))}
-    </div>
-  )
+  return <PhotoLinks ids={photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt={alt} />
 }
 
 type FormProps = {

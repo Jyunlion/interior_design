@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -41,18 +42,29 @@ type PairablePhoto struct {
 	TakenOn string `json:"takenOn"`
 }
 
-const pairablePhotoFilter = `NOT p.is_reference AND p.expense_id IS NULL AND p.transfer_milestone_id IS NULL
-	AND p.crew_request_assignment_id IS NULL AND p.crew_claim_assignment_id IS NULL AND p.crew_issue_assignment_id IS NULL
+const scenePhotoFilter = `NOT p.is_reference AND p.expense_id IS NULL AND p.transfer_milestone_id IS NULL
+	AND p.crew_request_assignment_id IS NULL AND p.crew_claim_assignment_id IS NULL AND p.crew_issue_assignment_id IS NULL`
+
+const pairablePhotoFilter = scenePhotoFilter + `
 	AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL
-	     OR p.punch_fix_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR p.crew_assignment_id IS NOT NULL)`
+	     OR p.punch_fix_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR p.crew_assignment_id IS NOT NULL
+	     OR p.photo_spot_id IS NOT NULL)`
+
+func beforeAfterSpace(space string) (string, error) {
+	space = strings.TrimSpace(space)
+	if space == "" {
+		return space, fmt.Errorf("%w: space is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(space) > maxBeforeAfterSpaceRune {
+		return space, fmt.Errorf("%w: space is too long", ErrInvalid)
+	}
+	return space, nil
+}
 
 func (input BeforeAfterPairInput) normalized() (BeforeAfterPairInput, error) {
-	input.Space = strings.TrimSpace(input.Space)
-	if input.Space == "" {
-		return input, fmt.Errorf("%w: space is required", ErrInvalid)
-	}
-	if utf8.RuneCountInString(input.Space) > maxBeforeAfterSpaceRune {
-		return input, fmt.Errorf("%w: space is too long", ErrInvalid)
+	var err error
+	if input.Space, err = beforeAfterSpace(input.Space); err != nil {
+		return input, err
 	}
 	if input.BeforePhotoID <= 0 || input.AfterPhotoID <= 0 {
 		return input, fmt.Errorf("%w: pick a before and an after photo", ErrInvalid)
@@ -116,13 +128,14 @@ func (s *Store) ListPairablePhotos(ctx context.Context, caseID int64) ([]Pairabl
 	photos := []PairablePhoto{}
 	err := eachRow(ctx, s.db, "pairable photos",
 		`SELECT p.id, p.created_at, COALESCE(l.log_date, ''), COALESCE(o.number, 0), COALESCE(pi.location, fi.location, ''),
-		        COALESCE(sel.location, ''), COALESCE(ca.trade, ''),
+		        COALESCE(sel.location, ''), COALESCE(ca.trade, ''), COALESCE(s.name, ''), COALESCE(p.spot_taken_on, ''),
 		        CASE WHEN p.site_log_id IS NOT NULL THEN 'site_log'
 		             WHEN p.change_order_id IS NOT NULL THEN 'change_order'
 		             WHEN p.punch_item_id IS NOT NULL THEN 'punch_item'
 		             WHEN p.punch_fix_item_id IS NOT NULL THEN 'punch_fix'
 		             WHEN p.selection_id IS NOT NULL THEN 'selection'
-		             ELSE 'crew' END
+		             WHEN p.crew_assignment_id IS NOT NULL THEN 'crew'
+		             ELSE 'photo_spot' END
 		 FROM photos p
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
@@ -130,13 +143,14 @@ func (s *Store) ListPairablePhotos(ctx context.Context, caseID int64) ([]Pairabl
 		 LEFT JOIN punch_items fi ON fi.id = p.punch_fix_item_id
 		 LEFT JOIN material_selections sel ON sel.id = p.selection_id
 		 LEFT JOIN crew_assignments ca ON ca.id = p.crew_assignment_id
+		 LEFT JOIN photo_spots s ON s.id = p.photo_spot_id
 		 WHERE p.case_id = ? AND `+pairablePhotoFilter+`
 		 ORDER BY p.id`, []any{caseID},
 		func(row rowScanner) error {
 			var photo PairablePhoto
-			var createdAt, logDate, location, selectionLocation, trade string
+			var createdAt, logDate, location, selectionLocation, trade, spot, spotDay string
 			var orderNumber int64
-			if err := row.Scan(&photo.ID, &createdAt, &logDate, &orderNumber, &location, &selectionLocation, &trade, &photo.Source); err != nil {
+			if err := row.Scan(&photo.ID, &createdAt, &logDate, &orderNumber, &location, &selectionLocation, &trade, &spot, &spotDay, &photo.Source); err != nil {
 				return err
 			}
 			photo.TakenOn = mustParseTime(createdAt).In(domain.Taipei).Format(time.DateOnly)
@@ -151,6 +165,8 @@ func (s *Store) ListPairablePhotos(ctx context.Context, caseID int64) ([]Pairabl
 				photo.Label = joinLabel("缺失改善", location)
 			case "selection":
 				photo.Label = joinLabel("選材", selectionLocation)
+			case "photo_spot":
+				photo.TakenOn, photo.Label = spotDay, joinLabel("同角度", spot)
 			default:
 				photo.Label = joinLabel("師傅完工", trade)
 			}
@@ -206,29 +222,45 @@ func (s *Store) CreateBeforeAfterPair(ctx context.Context, caseID int64, input B
 		if err := lockCaseRow(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := checkPairablePhotos(ctx, tx, caseID, input); err != nil {
+		if id, err = s.insertBeforeAfterPair(ctx, tx, caseID, input, sql.NullInt64{}); err != nil {
 			return err
 		}
-		var count, next int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(position), 0) + 1 FROM before_after_pairs WHERE case_id = ?`, caseID).Scan(&count, &next); err != nil {
-			return fmt.Errorf("count before-after pairs: %w", err)
-		}
-		if count >= MaxBeforeAfterPairs {
-			return fmt.Errorf("%w: a case can have at most %d before-after pairs", ErrWrongState, MaxBeforeAfterPairs)
-		}
-		now := s.timestamp()
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO before_after_pairs (case_id, space, before_photo_id, after_photo_id, position, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Space, input.BeforePhotoID, input.AfterPhotoID, next, now, now).Scan(&id); err != nil {
-			return fmt.Errorf("insert before-after pair: %w", err)
-		}
-		return touchCase(ctx, tx, caseID, now)
+		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return BeforeAfterPair{}, err
 	}
 	return s.getBeforeAfterPair(ctx, id)
+}
+
+func (s *Store) insertBeforeAfterPair(ctx context.Context, tx *Tx, caseID int64, input BeforeAfterPairInput, spotID sql.NullInt64) (int64, error) {
+	if err := checkPairablePhotos(ctx, tx, caseID, input); err != nil {
+		return 0, err
+	}
+	var count, next int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(position), 0) + 1 FROM before_after_pairs WHERE case_id = ?`, caseID).Scan(&count, &next); err != nil {
+		return 0, fmt.Errorf("count before-after pairs: %w", err)
+	}
+	if count >= MaxBeforeAfterPairs {
+		return 0, fmt.Errorf("%w: a case can have at most %d before-after pairs", ErrWrongState, MaxBeforeAfterPairs)
+	}
+	var id int64
+	now := s.timestamp()
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO before_after_pairs (case_id, space, before_photo_id, after_photo_id, position, photo_spot_id, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Space, input.BeforePhotoID, input.AfterPhotoID, next, spotID, now, now).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert before-after pair: %w", err)
+	}
+	return id, nil
+}
+
+func (s *Store) changePairPhotos(ctx context.Context, tx *Tx, id int64, input BeforeAfterPairInput) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE before_after_pairs SET before_photo_id = ?, after_photo_id = ?, updated_at = ? WHERE id = ?`,
+		input.BeforePhotoID, input.AfterPhotoID, s.timestamp(), id); err != nil {
+		return fmt.Errorf("change photos of a before-after pair: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) UpdateBeforeAfterPair(ctx context.Context, id int64, input BeforeAfterPairInput) (BeforeAfterPair, error) {

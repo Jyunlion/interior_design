@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  claimMonthDay,
   claimPayee,
   crewClaimable,
-  crewClaimReply,
   crewClaimsSummary,
   crewClaimsBatchReply,
   claimStatusLabel,
@@ -12,6 +10,7 @@ import {
   pendingClaimCount,
   statementClaimStatus,
 } from './crewClaims.ts'
+import { crewClaimReply } from './crewClaimReply.ts'
 
 describe('crew claims', () => {
   it('accepts only positive whole NT$ amounts within the limit', () => {
@@ -45,14 +44,11 @@ describe('crew claims', () => {
     expect(crewClaimReply({ ...claim, status: 'recorded', expenseAmount: 36000 })).toContain('我核對好也記帳了')
     expect(crewClaimReply({ ...claim, status: 'recorded', expenseAmount: 34000 })).toBe('阿明師傅您好，您請款的 NT$ 36,000，我核對後記 NT$ 34,000，付款後連結會顯示「已付款」。連結：')
     expect(crewClaimReply({ ...claim, status: 'recorded', expenseAmount: 34000, expensePaid: true })).toBe('阿明師傅您好，您請款的 NT$ 36,000，我核對後記 NT$ 34,000，也付款了。連結：')
+    expect(crewClaimReply({ ...claim, status: 'recorded', expenseAmount: 34000, adjustReason: '材料費另外算' })).toContain('我核對後記 NT$ 34,000（材料費另外算），')
+    expect(crewClaimReply({ ...claim, status: 'recorded', expenseAmount: 37000, adjustReason: '材料費另外算' })).not.toContain('材料費')
     expect(crewClaimReply({ ...claim, status: 'returned', returnReason: '材料已含在第一期' })).toBe(
       '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩在連結按「修改後重送」，謝謝！連結：',
     )
-  })
-
-  it('shortens a claim date to month/day', () => {
-    expect(claimMonthDay('2026-12-10')).toBe('12/10')
-    expect(claimMonthDay('2027-01-05')).toBe('1/5')
   })
 
   it('labels a resubmitted returned claim on the statement', () => {
@@ -85,6 +81,7 @@ describe('crew claims', () => {
     expect(crewClaimable({})).toBe(0)
     expect(crewClaimsSummary([], 14000).text).toBe('還可請 NT$ 14,000')
     expect(crewClaimsSummary([{ status: 'pending', resubmitted: false }], 5600).text).toBe('還可請 NT$ 5,600・1 筆待核對')
+    expect(crewClaimsSummary([{ status: 'recorded', resubmitted: false }, { status: 'paid', resubmitted: false }], 0, 25000).text).toBe('等付款 NT$ 25,000・已付款 1 筆')
     expect(crewClaimsSummary([{ status: 'paid', resubmitted: false }], 0).text).toBe('已付款 1 筆')
   })
 })

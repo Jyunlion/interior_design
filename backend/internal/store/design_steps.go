@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -78,6 +77,7 @@ type DesignStep struct {
 	DoneAt      *time.Time            `json:"doneAt"`
 	SkippedAt   *time.Time            `json:"skippedAt,omitempty"`
 	Proof       DesignStepProof       `json:"proof,omitempty"`
+	Finished    bool                  `json:"finished"`
 	CreatedAt   time.Time             `json:"createdAt"`
 
 	UnseenChangeFrom string     `json:"unseenChangeFrom,omitempty"`
@@ -89,17 +89,19 @@ func (step DesignStep) open() bool {
 }
 
 type ClientDesignSchedule struct {
-	Steps   []DesignStep
-	Started bool
+	Steps    []DesignStep
+	OpenOnly bool
 }
 
 type DesignSchedule struct {
 	Steps         []DesignStep `json:"steps"`
 	StartOn       string       `json:"startOn"`
 	Started       bool         `json:"started"`
+	Signed        bool         `json:"signed"`
 	ProgressToken string       `json:"progressToken"`
 
-	AgreedEnd *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
+	AgreedEnd    *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
+	PromisedDays int                     `json:"promisedDays,omitempty"`
 }
 
 type DatedDesignStep struct {
@@ -110,8 +112,9 @@ type DatedDesignStep struct {
 }
 
 type DueDesignStep struct {
-	Name  string `json:"name"`
-	DueOn string `json:"dueOn"`
+	Name  string                `json:"name"`
+	DueOn string                `json:"dueOn"`
+	Kind  domain.DesignStepKind `json:"kind,omitempty"`
 }
 
 const designStepColumns = `ds.id, ds.case_id, ds.kind, ds.name, ds.due_on, ds.first_due_on, ds.done_at, ds.created_at,
@@ -127,11 +130,13 @@ func constructionStarted(caseTable string) string {
 		OR (@.start_on <> '' AND @.start_on <= ? AND EXISTS (SELECT 1 FROM quotes sq WHERE sq.case_id = @.id AND sq.status = '`+string(QuoteConfirmed)+`')))`, "@", caseTable)
 }
 
-const designStepsDueColumn = `
-	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN
-		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on) ORDER BY ds.due_on, ds.id)
-		FROM design_steps ds WHERE ds.case_id = cases.id AND ` + openDesignStep + ` AND ds.due_on <= ?)
-	END`
+func designStepsDueColumn(caseTable string) string {
+	return strings.ReplaceAll(`
+	CASE WHEN @.archived_at IS NULL AND @.accepted_at IS NULL THEN
+		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on, 'kind', ds.kind) ORDER BY ds.due_on, ds.id)
+		FROM design_steps ds WHERE ds.case_id = @.id AND `+openDesignStep+` AND ds.due_on <= ?)
+	END`, "@", caseTable)
+}
 
 func (s *Store) designStepsDueArgs() []any {
 	return []any{s.daysFromToday(DesignStepSoonDays)}
@@ -216,14 +221,17 @@ func (s *Store) ClientDesignSchedule(ctx context.Context, caseID int64) (ClientD
 	if err != nil {
 		return ClientDesignSchedule{}, err
 	}
+	for i, step := range steps {
+		steps[i] = facts.withProgress(step)
+	}
 	steps = slices.DeleteFunc(steps, func(step DesignStep) bool { return facts.hiddenFromClient(step) })
-	return ClientDesignSchedule{Steps: steps, Started: facts.started}, nil
+	return ClientDesignSchedule{Steps: steps, OpenOnly: facts.openOnly()}, nil
 }
 
 func (s *Store) designStepsBetween(ctx context.Context, from, to string) ([]DatedDesignStep, error) {
 	steps := []DatedDesignStep{}
 	err := eachRow(ctx, s.db, "dated design steps",
-		`SELECT ds.id, c.name, ds.name, ds.due_on FROM design_steps ds JOIN cases c ON c.id = ds.case_id
+		`SELECT ds.id, c.name, ds.name, ds.due_on FROM design_steps ds JOIN `+realCases+` c ON c.id = ds.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NULL AND `+openDesignStep+` AND ds.due_on >= ? AND ds.due_on <= ? ORDER BY ds.due_on, ds.id`,
 		[]any{from, to},
 		func(row rowScanner) error {
@@ -247,13 +255,13 @@ func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, err
 	err := s.db.QueryRowContext(ctx,
 		`SELECT `+constructionStarted("c")+`, COALESCE((SELECT CAST(json_agg(`+crewEntryDayOf("ka")+`) AS TEXT) FROM crew_assignments ka WHERE ka.case_id = c.id AND ka.starts_on <= ?), '[]'), c.accepted_at IS NOT NULL,
 		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
-		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status IN (?, ?)),
-		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status = ? AND p.version > 1
+		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.sent_at IS NOT NULL),
+		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND (p.status = ? OR p.status = ? AND p.in_person_at IS NOT NULL) AND p.version > 1
 		     AND NOT EXISTS (SELECT 1 FROM design_proposals newer WHERE newer.group_id = p.group_id AND newer.version > p.version)),
 		   EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = c.id AND q.status = ?),
 		   COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ?)
 		 FROM cases c WHERE c.id = ?`,
-		today, today, ProposalSent, ProposalConfirmed, ProposalConfirmed, QuoteConfirmed, today, today, caseID).
+		today, today, ProposalConfirmed, ProposalSent, QuoteConfirmed, today, today, caseID).
 		Scan(&facts.started, &entryDays, &facts.accepted, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
 	if err != nil {
 		return facts, notFoundIfNoRows(err)
@@ -281,30 +289,65 @@ func (facts designFacts) proof(kind domain.DesignStepKind) DesignStepProof {
 }
 
 func (facts designFacts) hiddenFromClient(step DesignStep) bool {
-	return step.SkippedAt != nil || facts.accepted || facts.started && (step.DoneAt != nil || facts.proof(step.Kind) != "")
+	return step.SkippedAt != nil || facts.accepted || facts.openOnly() && step.Finished
 }
 
-func (s *Store) agreedDesignEnd(ctx context.Context, caseID int64) (*domain.AgreedDesignEnd, error) {
-	var agreed domain.DesignDaysTerms
+func (facts designFacts) openOnly() bool {
+	return facts.started || facts.quoteConfirmed
+}
+
+func (facts designFacts) overtaken(kind domain.DesignStepKind) bool {
+	switch kind {
+	case domain.DesignStepMeasure, domain.DesignStepLayout:
+		return facts.proposalSent || facts.quoteConfirmed
+	case domain.DesignStepProposal, domain.DesignStepRevision:
+		return facts.quoteConfirmed
+	}
+	return false
+}
+
+func (facts designFacts) withProgress(step DesignStep) DesignStep {
+	step.Finished = step.DoneAt != nil || facts.proof(step.Kind) != "" || facts.overtaken(step.Kind)
+	if step.Finished {
+		step.UnseenChangeFrom = ""
+	}
+	return step
+}
+
+type designPromise struct {
+	agreed *domain.AgreedDesignEnd
+	days   int
+}
+
+func (promise designPromise) endFrom(startOn string) string {
+	if promise.agreed != nil && promise.agreed.EndOn > startOn {
+		return promise.agreed.EndOn
+	}
+	return domain.DesignEndAfter(startOn, promise.days)
+}
+
+func designPromiseOf(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, caseID int64) (designPromise, error) {
+	var signed domain.DesignDaysTerms
+	var promise designPromise
 	var signedAt, firstSignedAt, firstFeeAt sql.NullString
-	err := s.db.QueryRowContext(ctx,
-		`SELECT da.expected_days, da.terms, da.confirmed_at,
-		   (SELECT MIN(f.confirmed_at) FROM design_agreements f WHERE f.case_id = da.case_id AND f.status = da.status),
-		   (SELECT MIN(m.paid_at) FROM payment_milestones m WHERE m.case_id = da.case_id AND m.design_agreement_id IS NOT NULL)
-		 FROM design_agreements da WHERE da.case_id = ? AND da.status = ? ORDER BY da.version DESC LIMIT 1`, caseID, DesignAgreementConfirmed).
-		Scan(&agreed.Days, &agreed.Terms, &signedAt, &firstSignedAt, &firstFeeAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+	err := q.QueryRowContext(ctx,
+		`SELECT COALESCE(da.expected_days, 0), COALESCE(da.terms, ''), da.confirmed_at,
+		   (SELECT MIN(f.confirmed_at) FROM design_agreements f WHERE f.case_id = c.id AND f.status = da.status),
+		   (SELECT MIN(m.paid_at) FROM payment_milestones m WHERE m.case_id = c.id AND m.design_agreement_id IS NOT NULL),
+		   COALESCE((SELECT open.expected_days FROM design_agreements open WHERE open.case_id = c.id AND open.status = ? ORDER BY open.version DESC LIMIT 1), 0)
+		 FROM cases c LEFT JOIN LATERAL (SELECT * FROM design_agreements a WHERE a.case_id = c.id AND a.status = ? ORDER BY a.version DESC LIMIT 1) da ON true
+		 WHERE c.id = ?`, DesignAgreementSent, DesignAgreementConfirmed, caseID).
+		Scan(&signed.Days, &signed.Terms, &signedAt, &firstSignedAt, &firstFeeAt, &promise.days)
 	if err != nil {
-		return nil, fmt.Errorf("read agreed design days: %w", err)
+		return promise, notFoundIfNoRows(err)
 	}
-	agreed.SignedOn, agreed.FirstSignedOn, agreed.FirstFeeOn = taipeiDate(parseTime(signedAt)), taipeiDate(parseTime(firstSignedAt)), taipeiDate(parseTime(firstFeeAt))
-	end, ok := domain.AgreedDesignEndOf(agreed)
-	if !ok {
-		return nil, nil
+	signed.SignedOn, signed.FirstSignedOn, signed.FirstFeeOn = taipeiDate(parseTime(signedAt)), taipeiDate(parseTime(firstSignedAt)), taipeiDate(parseTime(firstFeeAt))
+	if end, ok := domain.AgreedDesignEndOf(signed); ok {
+		promise.agreed, promise.days = &end, end.Days
 	}
-	return &end, nil
+	return promise, nil
 }
 
 func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedule, error) {
@@ -320,8 +363,9 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 			schedule.Steps = steps.of(caseID)
 			return err
 		},
-		func(ctx context.Context) (err error) {
-			schedule.AgreedEnd, err = s.agreedDesignEnd(ctx, caseID)
+		func(ctx context.Context) error {
+			promise, err := designPromiseOf(ctx, s.db, caseID)
+			schedule.AgreedEnd, schedule.PromisedDays = promise.agreed, promise.days
 			return err
 		},
 		func(ctx context.Context) error {
@@ -331,8 +375,10 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 	if err != nil {
 		return DesignSchedule{}, err
 	}
-	schedule.StartOn, schedule.Started = facts.measureOn, facts.started
+	schedule.StartOn, schedule.Started, schedule.Signed = facts.measureOn, facts.started, facts.quoteConfirmed
 	for i, step := range schedule.Steps {
+		step = facts.withProgress(step)
+		schedule.Steps[i] = step
 		if step.open() {
 			schedule.Steps[i].Proof = facts.proof(step.Kind)
 		}
@@ -401,7 +447,11 @@ func (s *Store) StartDesignSteps(ctx context.Context, caseID int64, input Design
 		if err != nil {
 			return err
 		}
-		planned, err := domain.DefaultDesignSteps(calendar, input.StartOn)
+		promise, err := designPromiseOf(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		planned, err := domain.DefaultDesignSteps(calendar, input.StartOn, promise.endFrom(input.StartOn))
 		if err != nil {
 			return fmt.Errorf("plan design steps: %w", err)
 		}

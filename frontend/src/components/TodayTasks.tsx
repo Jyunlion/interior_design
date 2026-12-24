@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Case } from '../api/types.ts'
+import { monthDay } from '../lib/dateText.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { focusIsLost, focusRegion } from '../lib/focus.ts'
 import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
-import { formatSnoozeDate, type SnoozedEntry, type SnoozeTarget } from '../lib/taskSnooze.ts'
+import { type SnoozedEntry, type SnoozeTarget } from '../lib/taskSnooze.ts'
 import type { HomeTaskList } from '../lib/useHomeTasks.ts'
 import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
 import '../styles/today-tasks.css'
@@ -81,7 +82,7 @@ function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedEntry[]; onUnsn
               <span className="group__main today-tasks__snoozed-main">
                 <span className="group__title">{entry.title}</span>
                 {entry.detail && <span className="muted">{entry.detail}</span>}
-                <span className="muted">{formatSnoozeDate(entry.until)} 再提醒</span>
+                <span className="muted">{monthDay(entry.until)} 再提醒</span>
               </span>
               <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${entry.name}`} onClick={() => onUnsnooze(entry)}>
                 取消延後
@@ -120,7 +121,7 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
   async function postpone(home: HomeTask, items: HomeItem[], until: string) {
     if (await snooze(home, items, until)) {
       const what = items.length > 1 ? `${items.length} ${home.unit}「${home.task.label}」` : `「${items[0].name}」`
-      setSettled({ message: `${what}已延後，${formatSnoozeDate(until)} 再提醒`, taskKey: home.task.key })
+      setSettled({ message: `${what}已延後，${monthDay(until)} 再提醒`, taskKey: home.task.key })
     }
   }
 
@@ -136,7 +137,7 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
 
   const listed = visible.length + snoozed.length > 0 || folded
   return (
-    <section ref={section} className="stack" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
+    <section ref={section} className="stack home-tasks" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
       {listed && <h2 className="section-title">今天要做的事</h2>}
       {urgent.length > 0 && <UrgentTasks tasks={urgent} actions={actions} />}
       {groups.length > 0 && (

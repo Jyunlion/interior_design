@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { StudioFeedback } from '../api/types.ts'
 import { ConsentBadges } from '../components/case/CaseFeedback.tsx'
+import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { averageRating, stars } from '../lib/clientFeedback.ts'
@@ -20,7 +21,7 @@ function FeedbackPage() {
   }, [])
 
   return (
-    <main className="page">
+    <main className="page page--with-bar">
       <PageHeader title="業主回饋" backTo="/" />
       <ErrorText message={error} />
       {list === null && !error && <p className="muted">載入中…</p>}
@@ -60,6 +61,7 @@ function FeedbackPage() {
           </ul>
         </>
       )}
+      <AppNav />
     </main>
   )
 }

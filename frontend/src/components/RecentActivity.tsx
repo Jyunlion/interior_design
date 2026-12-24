@@ -8,7 +8,7 @@ import { type ListKind, listPath } from '../lib/clientList.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
-import { formatDateTime } from '../lib/format.ts'
+import { formatNearDateTime } from '../lib/format.ts'
 import { itemSizesPath } from '../lib/itemSizes.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
@@ -46,6 +46,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_rework_done: '回報',
   proposal_replied: '回覆了提案',
   design_agreement_signed: '簽了',
+  construction_contract_signed: '簽了',
   selection_taken_back: '收回了',
   needs_confirmed: '確認了',
   outlets_confirmed: '確認了',
@@ -53,6 +54,7 @@ const verbs: Record<ActivityKind, string> = {
   needs_change_asked: '請你修改需求清單',
   outlets_change_asked: '請你修改開關插座表',
   cabinets_change_asked: '請你修改櫃體表',
+  proposal_change_asked: '請你修改提案',
   item_sizes_filled: '填了',
   crew_claim_withdrawn: '撤回請款',
 }
@@ -87,6 +89,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_rework_done: 'schedule',
   proposal_replied: 'proposals',
   design_agreement_signed: 'design-agreement',
+  construction_contract_signed: 'quotes',
   selection_taken_back: 'selections',
   needs_confirmed: '',
   outlets_confirmed: '',
@@ -94,6 +97,7 @@ const tabs: Record<ActivityKind, string> = {
   needs_change_asked: '',
   outlets_change_asked: '',
   cabinets_change_asked: '',
+  proposal_change_asked: 'proposals',
   item_sizes_filled: '',
   crew_claim_withdrawn: '',
 }
@@ -178,6 +182,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'needs_change_asked':
     case 'outlets_change_asked':
     case 'cabinets_change_asked':
+    case 'proposal_change_asked':
       return '留言'
     default:
       return '原因'
@@ -200,7 +205,7 @@ function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boole
           </span>
           {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
           {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
-          <span className="muted">{[grouped ? '' : activity.caseName, formatDateTime(activity.at)].filter(Boolean).join('・')}</span>
+          <span className="muted">{[grouped ? '' : activity.caseName, formatNearDateTime(activity.at)].filter(Boolean).join('・')}</span>
         </span>
         <span className="chevron" aria-hidden="true">
           ›

@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn, openHomeFold } from './designer.ts'
-import { failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { accessibilityChecker } from './accessibility.ts'
+import { createIntakeLink, leadRow, logIn, pickFromMore } from './designer.ts'
+import { expectNoSidewaysScroll, failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
   name: 'living-room.png',
@@ -14,15 +15,15 @@ test('prospect fills the intake link with a photo and the designer turns it into
   const contactName = `陳美玲${suffix}`
   const address = '台北市松山區民生東路四段 55 號 8 樓'
   const designerFailures = failedApiCalls(page)
+  const accessibility = accessibilityChecker(page)
   await logIn(page)
 
   const intakeLink = await test.step('designer creates an intake link', async () => {
     const link = await createIntakeLink(page, label, '朋友介紹')
     const row = leadRow(page, label)
-    await expect(row.getByText('等對方')).toBeVisible()
-    await expect(row.getByText('問卷未填・今天有動靜')).toBeVisible()
-    await row.getByText('看連結').click()
-    await expect(row.getByText('備註：朋友介紹')).toBeVisible()
+    await expect(page.getByRole('region', { name: '等對方' }).locator(row)).toBeVisible()
+    await expect(row.getByText('調查還沒填')).toBeVisible()
+    await expect(row.getByText('朋友介紹')).toBeVisible()
     return link
   })
 
@@ -66,41 +67,55 @@ test('prospect fills the intake link with a photo and the designer turns it into
   const caseName = `${contactName} ${address}`
 
   const caseId = await test.step('designer sees the submitted intake from home and creates the prefilled case', async () => {
-    await openHomeFold(page, '新客')
-    const notice = page.locator('.notice').filter({ hasText: '填好需求調查了' })
-    await expect(notice).toBeVisible()
-    await notice.getByRole('link', { name: '查看' }).click()
+    await page.goto('/')
+    const prospects = page.getByRole('link', { name: /^洽談中的客人/ })
+    await expect(prospects).toContainText(/\d+ 位換你處理/)
+    await prospects.click()
     await expect(page).toHaveURL(/\/intakes/)
     const item = leadRow(page, contactName)
-    await expect(item.getByText('換你處理')).toBeVisible()
-    await expect(item.getByText('問卷已填・今天有動靜')).toBeVisible()
-    await expect(item.getByText('預算：約 NT$ 1,800,000（180 萬）').first()).toBeVisible()
-    await item.getByRole('button', { name: `約好了：${contactName}` }).click()
+    await expect(page.getByRole('region', { name: '換你處理' }).locator(item)).toBeVisible()
+    await expect(item.getByText('28.5 坪・松山區・中古屋・預算 180 萬・北歐')).toBeVisible()
+    await expect(item.getByText('換你約見面')).toBeVisible()
+    await expect(item.getByRole('link', { name: `LINE 約見面：${contactName}` })).toBeVisible()
+    await pickFromMore(item, '約好了，記時間')
     await item.getByLabel('見面日期').fill(taipeiDaysFromToday(3))
     await item.getByLabel('時間（選填）').fill('14:00')
     await item.getByRole('button', { name: '記下見面時間' }).click()
-    await expect(item.getByText(/^問卷已填・.*14:00 見面$/)).toBeVisible()
-    await expect(item.getByText('約好了', { exact: true })).toBeVisible()
-    if (!(await item.locator('details').first().evaluate((details) => (details as HTMLDetailsElement).open))) {
-      await item.getByText('看填寫的需求與連結').click()
-    }
-    await expect(item.getByText('0922-111-333，' + address)).toBeVisible()
-    await expect(item.getByRole('img', { name: '現況照片' })).toHaveCount(1)
-    await expect(item.getByRole('img', { name: '參考照片' })).toHaveCount(1)
-    await expect(item.getByText('喜歡的風格：北歐', { exact: true })).toBeVisible()
-    await item.getByRole('link', { name: '建立案件' }).click()
+    await expect(item.getByText(/^約好 \d+\/\d+ 14:00$/)).toBeVisible()
+    await item.getByRole('link', { name: contactName, exact: true }).click()
+    const profile = page.getByRole('region', { name: contactName, exact: true })
+    await expect(page.getByRole('heading', { name: contactName, level: 1 })).toBeVisible()
+    await expect(profile.getByRole('link', { name: '撥打 0922-111-333' })).toBeVisible()
+    await expect(profile.getByText(address)).toBeVisible()
+    await expect(profile.getByRole('img', { name: '參考照片' })).toHaveCount(1)
+    await expect(profile.getByRole('region', { name: '風格' })).toContainText('喜歡的風格北歐')
+    await profile.getByRole('img', { name: '現況照片' }).click()
+    await expect(page.getByRole('dialog', { name: '看大圖' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('dialog', { name: '看大圖' })).toHaveCount(0)
+    await profile.getByRole('textbox', { name: /^筆記/ }).fill('太太怕吵')
+    await profile.getByRole('button', { name: '儲存筆記' }).click()
+    await expect(profile.getByRole('button', { name: '儲存筆記' })).toHaveCount(0)
+    await accessibility.check('客人介紹')
+    await expectNoSidewaysScroll(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(item.getByRole('link', { name: contactName, exact: true })).toHaveAttribute('aria-current', 'true')
+    await expect(profile.getByRole('heading', { name: contactName, level: 2 })).toBeVisible()
+    await accessibility.check('寬螢幕的洽談中客人')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await profile.getByRole('link', { name: `準備見面要問的：${contactName}` }).click()
     await expect(page.getByText(/1 張現況照片會放進第一篇施工日誌，1 張參考照片會另放一篇/)).toBeVisible()
     await expect(page.getByLabel('案件名稱')).toHaveValue(caseName)
     await expect(page.getByLabel('業主姓名')).toHaveValue(contactName)
     await expect(page.getByLabel('業主電話')).toHaveValue('0922-111-333')
     await expect(page.getByLabel('地址')).toHaveValue(address)
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28.5')
-    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
-    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
     await page.getByRole('button', { name: '建立案件' }).click()
-    await expect(page).toHaveURL(/\/cases\/\d+$/)
-    await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
-    return Number(new URL(page.url()).pathname.split('/').pop())
+    await expect(page).toHaveURL(/\/cases\/\d+\/first-meeting$/)
+    await expect(page.getByRole('heading', { name: '第一次見面要問的', level: 1 })).toBeVisible()
+    return Number(new URL(page.url()).pathname.split('/').at(-2))
   })
 
   await test.step('the agreed meeting stays agreed in the case', async () => {
@@ -109,6 +124,17 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(visits.getByText('初次見面')).toBeVisible()
     await expect(visits.getByText('已約好', { exact: true })).toBeVisible()
     await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
+  })
+
+  await test.step('the case leads to what is still to ask, and the topics have what the questionnaire left open already picked', async () => {
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /已約：.* 見面，看還要問的問題/ }).click()
+    await expect(page.getByRole('button', { name: /^有養寵物嗎？（需求調查）\s*貓/ })).toBeVisible()
+    await expect(page.getByRole('listitem', { name: '什麼時候要搬進去？', exact: true })).toBeVisible()
+    await page.goto(`/cases/${caseId}/agenda`)
+    const followUps = page.getByRole('region', { name: /^需求調查要追問的/ })
+    await expect(followUps.getByRole('button', { name: /希望什麼時候完工/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(followUps.getByRole('button', { name: /要保留或沿用的：鋼琴/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   await test.step('condition and reference photos land in separate site logs', async () => {
@@ -124,9 +150,10 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await page.goto('/intakes')
     const row = leadRow(page, caseName)
     await expect(leadRow(page, contactName)).toHaveCount(1)
-    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
-    await expect(row.getByRole('link', { name: '去丈量' })).toHaveAttribute('href', `/cases/${caseId}/measurements`)
-    await row.getByRole('button', { name: `暫不進行：${caseName}` }).click()
+    await expect(row.getByText('已建案')).toBeVisible()
+    await expect(row.getByText(/14:00 .*見面/)).toBeVisible()
+    await expect(row.getByRole('link', { name: `抓概算：${caseName}` })).toHaveAttribute('href', `/cases/${caseId}/estimate`)
+    await pickFromMore(row, '暫不進行')
     await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
     await row.getByRole('button', { name: '確定暫不進行' }).click()
     await expect(row).toHaveCount(0)
@@ -134,7 +161,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     const paused = page.getByRole('list', { name: '暫不進行的客人' }).getByRole('listitem').filter({ hasText: caseName })
     await expect(paused.getByText(/封存・預算不夠$/)).toBeVisible()
     await paused.getByRole('button', { name: `恢復洽談：${caseName}` }).click()
-    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
+    await expect(page.getByRole('region', { name: '換你處理' }).or(page.getByRole('region', { name: '等對方' })).locator(row)).toBeVisible()
   })
 
   await test.step('prospect link is locked after the case is created', async () => {

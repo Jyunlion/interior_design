@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Case, ScheduledCrew } from '../../api/types.ts'
-import { crewRosterText, expiredCrewCount, hasRoster, uninsuredCrewNames } from '../../lib/crewInsurance.ts'
+import { crewRosterText, hasRoster, uninsuredCrewNames } from '../../lib/crewInsurance.ts'
 import { copyText } from '../../lib/share.ts'
 
 type Props = { caseData: Pick<Case, 'name' | 'address' | 'startOn' | 'finishOn'>; assignments: ScheduledCrew[]; today: string }
@@ -11,18 +11,12 @@ function CrewRosterCopy({ caseData, assignments, today }: Props) {
     return null
   }
   const text = crewRosterText(caseData, assignments, today)
-  const expired = expiredCrewCount(assignments, today)
   const uninsured = uninsuredCrewNames(assignments, today)
   return (
     <div className="stack">
       {uninsured.length > 0 && (
-        <p className="notice notice--warning" role="status">
+        <p className="muted" role="status">
           {uninsured.length} 位未提供意外險：{uninsured.join('、')}
-        </p>
-      )}
-      {expired > 0 && (
-        <p className="notice notice--warning" role="status">
-          {expired} 位師傅的意外險在排程期間過期，請師傅續保後更新到期日。
         </p>
       )}
       <div className="button-row">

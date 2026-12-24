@@ -1,15 +1,18 @@
 import type { Outlet, OutletInput } from '../api/types.ts'
-import { heightText, outletListed, outletTitle, requestedKind, usualHeight } from '../lib/outlets.ts'
+import { heightText, heightUndecided, outletListed, outletTitle, requestedKind, usualHeight } from '../lib/outlets.ts'
+import { outletNoteSpecs } from '../lib/sheetSummaries.ts'
+import { ownSpecs, type Spec, specsText } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import ListItemPanel from './ListItemPanel.tsx'
 import OutletFields from './OutletFields.tsx'
-import RowEditor from './RowEditor.tsx'
+import SheetRow from './sheet/SheetRow.tsx'
 
 type Props = {
   outlet: Outlet
   others: Outlet[]
   spaces: string[]
   confirmed: boolean
+  shared: Spec[]
   rows: RowEditors
   onSave: (input: OutletInput) => Promise<boolean>
   onRemove: () => Promise<boolean>
@@ -19,27 +22,16 @@ function startingDraft(outlet: Outlet): OutletInput {
   return outlet.kind === requestedKind ? { ...outlet, kind: '雙插', heightCm: usualHeight('雙插') } : outlet
 }
 
-function OutletRow({ outlet, others, spaces, confirmed, rows, onSave, onRemove }: Props) {
+function OutletRow({ outlet, others, spaces, confirmed, shared, rows, onSave, onRemove }: Props) {
   const requested = outlet.kind === requestedKind
+  const own = requested ? outletNoteSpecs(outlet) : ownSpecs(outletNoteSpecs(outlet), shared)
   return (
-    <li id={`item-${outlet.id}`} className={`need${outlet.needsReview ? ' need--review' : ''}`}>
-      <button type="button" className="outlet-row" aria-expanded={rows.isOpen(outlet.id)} onClick={() => rows.toggle(outlet.id)}>
-        <span className="outlet-row__what">
-          <span className="need__text">{requested ? outlet.purpose : outlet.kind}</span>
-          {!requested && outlet.purpose && <span>{outlet.purpose}</span>}
-          {outlet.note && <span className="muted">備註：{outlet.note}</span>}
-          {outlet.clientNote && <span className="muted">業主備註：{outlet.clientNote}</span>}
-          {outlet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填種類和高度' : '業主補充的'}</span>}
-          {outlet.needsReview && <span className="text-warning">還沒看過</span>}
-        </span>
-        {!requested && (
-          <span className="outlet-row__numbers">
-            <strong>×{outlet.quantity}</strong>
-            <span className="muted">{heightText(outlet.heightCm)}</span>
-          </span>
-        )}
-      </button>
-      <RowEditor rows={rows} row={outlet.id}>
+    <SheetRow
+      id={outlet.id}
+      rows={rows}
+      needsReview={outlet.needsReview}
+      pin={{ kind: 'outlet', name: outletTitle(outlet) }}
+      editor={
         <ListItemPanel
           start={startingDraft(outlet)}
           what={outletTitle(requested ? startingDraft(outlet) : outlet)}
@@ -53,8 +45,23 @@ function OutletRow({ outlet, others, spaces, confirmed, rows, onSave, onRemove }
           onSave={onSave}
           onRemove={onRemove}
         />
-      </RowEditor>
-    </li>
+      }
+    >
+      <span className="sheet-row__line">
+        <span className="sheet-row__what">
+          <span className="sheet-row__title">{requested ? outlet.purpose : outlet.kind}</span>
+          {!requested && outlet.purpose && <> {outlet.purpose}</>}
+        </span>{' '}
+        {!requested && (
+          <span className="sheet-row__numbers">
+            <strong>×{outlet.quantity}</strong> <span className={heightUndecided(outlet) ? 'text-warning' : 'muted'}>{outlet.heightCm === null && !heightUndecided(outlet) ? '' : heightText(outlet.heightCm)}</span>
+          </span>
+        )}
+      </span>
+      {own.length > 0 && <span className="sheet-row__note">{specsText(own)}</span>}
+      {outlet.clientNote && <span className="sheet-row__note">業主備註：{outlet.clientNote}</span>}
+      {outlet.addedByClient && <span className="sheet-row__note">{requested ? '業主想加的，點開填種類和高度' : '業主補充的'}</span>}
+    </SheetRow>
   )
 }
 

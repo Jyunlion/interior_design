@@ -6,7 +6,7 @@ import { isLogoType, logoAccept, shrinkLogo } from '../lib/logoResize.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/studio-logo.css'
 
-function StudioLogoField({ studioName }: { studioName: string }) {
+function StudioLogoField({ studioName, onLogo }: { studioName: string; onLogo?: (logo: StudioLogo | null) => void }) {
   const [logo, setLogo] = useState<StudioLogo | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -19,17 +19,20 @@ function StudioLogoField({ studioName }: { studioName: string }) {
       .get()
       .then((response) => {
         setLogo(response.logo ?? null)
+        onLogo?.(response.logo ?? null)
         setLoaded(true)
       })
       .catch((failure) => setError(errorMessage(failure)))
-  }, [])
+  }, [onLogo])
 
   async function change(action: () => Promise<{ logo: StudioLogo | null }>, done: string) {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      setLogo((await action()).logo)
+      const next = (await action()).logo ?? null
+      setLogo(next)
+      onLogo?.(next)
       setLoaded(true)
       setConfirming(false)
       setNotice(done)

@@ -10,12 +10,16 @@ const handler = /on(?:Click|Select)(?:=\{|: )/
 const undoable = /^(?:\(\) => )?\w*[rR]emoval\.remove\(/
 const opensConfirm = /^\(\) => (?:set[A-Z]\w*|deleting\.open)\((?:true|'\w+'|\w+(?:\.id)?)\)$/
 const offersUndoElsewhere: readonly string[] = [
+  '../pages/PhotoSpotPage.tsx: () => void removeShown()',
   './LineItemsEditor.tsx: () => remove(item)',
   './PhotoUploader.tsx: () => removePhoto(id, index)',
   './PhotoUploader.tsx: () => removePending(item)',
   './ProposalEditor.tsx: () => removeOption(option)',
-  './ProposalSectionCard.tsx: onRemove, danger: true',
   './case/DesignStepForm.tsx: onDelete',
+  "./desk/GridRow.tsx: () => onAct('remove', key)",
+  './proposal/PhotoSheet.tsx: onRemove',
+  './proposal/SpaceLayout.tsx: onRemove, danger: true',
+  './weekly/WeekEditor.tsx: onRemove',
 ]
 const isTheConfirmation: readonly string[] = ['./BlankEstimateNotice.tsx: onRemove', './case/DismissReportForm.tsx: ']
 

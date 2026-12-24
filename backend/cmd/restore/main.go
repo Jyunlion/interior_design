@@ -28,6 +28,7 @@ var tableLabels = map[string]string{
 	"line_items":                 "報價／追加減項目",
 	"change_orders":              "追加減單",
 	"design_agreements":          "設計委託單",
+	"construction_contracts":     "工程合約書",
 	"case_estimates":             "概算",
 	"estimate_defaults":          "概算預設金額",
 	"client_needs":               "需求清單",
@@ -47,6 +48,8 @@ var tableLabels = map[string]string{
 	"site_logs":                  "施工日誌",
 	"photos":                     "照片紀錄",
 	"case_documents":             "文件紀錄",
+	"plan_pins":                  "圖面上標的位置",
+	"plan_pin_holds":             "還在標的圖釘",
 	"catalog_items":              "項目庫",
 	"studio_profile":             "工作室資料",
 	"studio_logo":                "工作室標誌",
@@ -60,6 +63,7 @@ var tableLabels = map[string]string{
 	"selection_take_backs":       "業主收回的選材回覆",
 	"punch_items":                "缺失",
 	"punch_dispatches":           "缺失派給師傅",
+	"punch_room_checks":          "驗收看過沒問題的空間",
 	"case_todos":                 "待辦",
 	"case_appointments":          "業主到場行程",
 	"design_steps":               "設計時程",
@@ -74,6 +78,7 @@ var tableLabels = map[string]string{
 	"case_measurements":          "丈量尺寸",
 	"case_surfaces":              "面材表",
 	"case_finish_changes":        "完工日異動",
+	"crew_shifts":                "工班順延前的日期",
 	"case_deposits":              "押金",
 	"crew_leftover_reports":      "師傅補做回報",
 	"crew_requests":              "師傅叫料與準備事項",
@@ -82,10 +87,16 @@ var tableLabels = map[string]string{
 	"client_supplied_items":      "業主自備品",
 	"material_orders":            "材料下訂",
 	"before_after_pairs":         "完工前後對照",
+	"photo_spots":                "同角度拍照",
 	"client_feedback":            "業主回饋",
 	"handover_items":             "交屋點交",
 	"materials":                  "材料庫",
 	"material_photos":            "材料庫照片紀錄",
+	"inspirations":               "靈感圖庫",
+	"first_meeting_photos":       "業主看照片的反應",
+	"portfolio_works":            "作品集",
+	"portfolio_photos":           "作品集照片紀錄",
+	"portfolio_links":            "作品集連結",
 	"quote_bundles":              "報價組合",
 	"studio_photo_lists":         "隱蔽工程拍照清單",
 	"studio_work_standards":      "各工種施工要求",
@@ -215,7 +226,7 @@ func printSummary(stdout io.Writer, title string, counts []store.TableCount) {
 	_, _ = fmt.Fprintln(stdout, title)
 	files, emptyTables := 0, 0
 	for _, count := range counts {
-		if count.Table == "photos" || count.Table == "case_documents" || count.Table == "material_photos" {
+		if count.Table == "photos" || count.Table == "case_documents" || count.Table == "material_photos" || count.Table == "inspirations" || count.Table == "portfolio_photos" {
 			files += count.Rows
 		}
 		if count.Rows == 0 {

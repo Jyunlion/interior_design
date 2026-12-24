@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewScheduleShare, CrewStatementShare, HandoverItem, ShareView } from '../api/types.ts'
+import type { CrewScheduleShare, CrewStatementShare, HandoverItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import { settleEffects } from '../test/settle.ts'
 import '../test/loadedShareViews.ts'
 
 const refusedMessage = '內容剛更新過，這次沒有送出。請重新整理頁面，看過新的內容再決定'
@@ -89,6 +90,23 @@ describe('SharePage when the designer changed the content after it was opened', 
     expect(sent).toEqual(['old', 'new'].map((seen) => ({ name: '林小姐', signature: 'data:image/png;base64,c2ln', seen: [seen] })))
   })
 
+  it('does not ask for a decision while the designer is changing the quote', async () => {
+    stubCanvas()
+    const quoteView = (status: 'sent' | 'superseded', fingerprint: string): ShareView => ({
+      kind: 'quote',
+      case: { name: '林宅', address: '', clientName: '林小姐' },
+      fingerprint,
+      quote: { id: 1, caseId: 1, version: 1, status, items: [], subtotal: 1000, discount: 0, total: 1000, terms: '', signed: false, validUntil: '', expired: false, sentAt: '2026-12-10T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: '', createdAt: '2026-12-10T02:00:00Z' } as unknown as Quote,
+      quoteRevision: status === 'superseded' ? {} : undefined,
+    })
+    openStalePage(quoteView('sent', 'old'), quoteView('superseded', 'new'), quoteView('superseded', 'new'), 'new')
+    fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    sign()
+    fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^內容剛更新過，剛才沒有送出$/)
+    expect(screen.getByText(/設計師正在修改這份報價，先不用簽/)).toBeInTheDocument()
+  })
+
   it('takes the tick back off an item whose quantity or note changed', async () => {
     openStalePage(handoverView('', 'old', null), handoverView('少一支', 'new', null), handoverView('少一支', 'new', '2026-12-19T03:00:00Z'), 'new')
     fireEvent.click(await screen.findByRole('checkbox', { name: /大門鑰匙/ }))
@@ -123,6 +141,45 @@ describe('SharePage when the designer changed the content after it was opened', 
     fireEvent.click(screen.getByRole('button', { name: '送出對帳無誤' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(noticeTitle)
     expect(screen.getAllByText(/38,000/).length).toBeGreaterThan(0)
+  })
+
+  it('keeps a reply sent while the new content was still on its way', async () => {
+    const visits = (firstDay: string, fingerprint: string, confirmed = false): CrewScheduleShare => ({
+      kind: 'crew_schedule',
+      schedule: {
+        crewName: '阿明',
+        visits: ['林宅', '陳宅'].map((caseName, index) => ({ id: index + 1, trade: '水電', caseName, address: '', startsOn: index === 0 ? firstDay : '2099-04-01', endsOn: index === 0 ? firstDay : '2099-04-01', confirmed: index === 1 && confirmed, rescheduling: false, crewToken: `crew-${index}`, workHours: '', offDays: [], fingerprint })),
+      },
+    })
+    let arrive: () => void = () => undefined
+    const late = new Promise<void>((done) => (arrive = done))
+    let loads = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== 'POST') {
+          loads += 1
+          return loads === 1 ? jsonResponse(visits('2099-03-01', 'old')) : late.then(() => jsonResponse(visits('2099-03-08', 'new')))
+        }
+        return String(input).includes('/visits/1/') ? jsonResponse({ error: 'content_changed', message: refusedMessage }, 409) : jsonResponse(visits('2099-03-08', 'new', true))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/s/abc']}>
+        <Routes>
+          <Route path="/s/:token" element={<SharePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const confirm = (caseName: string) => within(screen.getByRole('listitem', { name: `${caseName} 水電` })).getByRole('button', { name: '確認會到' })
+    await screen.findByRole('listitem', { name: '林宅 水電' })
+    fireEvent.click(confirm('林宅'))
+    await waitFor(() => expect(loads).toBe(2))
+    fireEvent.click(confirm('陳宅'))
+    expect(await screen.findByText('已確認進場')).toBeInTheDocument()
+    arrive()
+    await settleEffects()
+    expect(screen.getByText('已確認進場')).toBeInTheDocument()
   })
 
   it('says to reload when the new content cannot be fetched', async () => {

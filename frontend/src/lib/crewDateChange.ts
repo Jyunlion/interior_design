@@ -1,9 +1,9 @@
 import type { CrewAssignment, CrewDates } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
+import { monthDay } from './dateText.ts'
 import { formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
-import { monthDay } from './moneyLineState.ts'
 import { formatDayRange } from './schedule.ts'
 
 export function shortRange({ startsOn, endsOn }: CrewDates): string {
@@ -24,14 +24,15 @@ export function datesMovedText(current: CrewDates, before: CrewDates): string {
   return sameDates(before, current) ? `進場日期改回原本的 ${dates}` : `進場日期改了：原本 ${formatDayRange(before.startsOn, before.endsOn)}，改成 ${dates}`
 }
 
-export function crewDateChangeMessage(assignment: CrewAssignment, before: CrewDates, link: string): string {
-  const holdLine = coverHoldLine(assignment.coverHolds)
+export function crewDateChangeMessage(assignment: CrewAssignment, before: CrewDates, link: string, alsoChanged = coverHoldLine(assignment.coverHolds), payLine = ''): string {
   return [
     `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}${datesMovedText(assignment, before)}。`,
+    alsoChanged,
+    payLine,
     `麻煩按連結重新確認：${link}`,
-    ...(holdLine ? [holdLine] : []),
-    '有問題再跟我說，謝謝！',
-  ].join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 export function crewDatesSeenLabel(assignment: Pick<CrewAssignment, 'dateChange' | 'datesSeenAt' | 'startsOn' | 'endsOn'>, linkOpened: boolean): string {

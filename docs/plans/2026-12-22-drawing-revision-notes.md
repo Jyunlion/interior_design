@@ -14,7 +14,7 @@
 - 師傅連結在工種受影響、還沒完工（或要補做）、而且改版前就開過連結時，顯示「圖面更新了」（已確認進場時是主要動作；還沒確認時先在「先不要做」提一行）：每次改了什麼、日期、新舊兩版可打開對照，直到按「我看過新版」。第一次打開連結的師傅直接看最新版，沒有通知。跳過好幾版時一次列出，對照的是他上次看過的那一版。
 - 每次按都記版本、時間、名字（另記 IP 與瀏覽器，不顯示）；排程刪掉紀錄仍在。師傅按過的版本不能刪除（409）。
 - 師傅只多看得到上述那一張舊圖，按過後就打不開；第 1 版的「備註」、業主簽名狀態、標給誰都不給師傅。
-- 設計師在圖面分頁看到每張圖還有哪些組沒看過、每組的 LINE 文字，以及看過的紀錄。
+- 設計師打開那張圖，看到還有哪些組沒看過、每組的 LINE 文字，以及看過的紀錄；圖櫃的縮圖只寫「師傅還沒看」。
 - 提醒（`unseenDrawings`）：7 天內進場或施工中、還沒按的師傅；已開工但從沒開過連結的也算。預定完工超過 14 天的不算。首頁一列「圖面更新，師傅還沒看過」、案件頁一則；排程的「進場前還缺」也列，但首頁那一列不再重複說。同一位師傅還有施工內容或日期沒看過時，排程列合併成一行、一份 LINE 文字（[crew-content-changes](2026-12-22-crew-content-changes.md)）。
 - 業主的簽名頁與進度頁寫「這版改了」與上次確認的是哪一版、誰、什麼時候；簽名頁可打開上次簽的那一頁。進度頁只列業主看得到的版本。
 - 同業唯讀連結與業主的結案資料頁，最新版也寫「這版改了」：進度頁本來就給業主看同一段文字，同業連結本來就看得到整案。兩處都不列上次確認的版本；第 1 版的「備註」照舊不顯示。
@@ -31,4 +31,4 @@
 - `case_documents` 加 `needs_crew_check`、`revision_trades`；新表 `crew_drawing_views`（文件、排程、工種與姓名快照、時間、名字），納入匯出、還原與刪除。
 - `store/drawing_updates.go` 一段 SQL 供摘要、師傅連結與圖面分頁共用，案件列表的查詢次數不變。
 - 上傳表單多 `revisionTrades`（可重複）、`affectsCrews`；`GET /api/cases/{id}/drawing-views`；`POST /api/share/{token}/drawing-views`（`{name, documentId}`）。
-- 前端：`lib/drawingUpdates.ts`、`case/RevisionFields`、`case/DrawingCrewViews`、`share/CrewDrawingUpdates`、`styles/drawing-updates.css`。
+- 前端：`lib/drawingUpdates.ts`、`case/RevisionFields`、`drawings/DrawingCrewViews`、`share/CrewDrawingUpdates`、`styles/drawing-updates.css`。

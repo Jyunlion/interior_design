@@ -84,7 +84,7 @@ func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry
 func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.paid_at, c.name, c.client_name, `+installmentLabel+`, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerE
 func (s *Store) ledgerExpenses(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.spent_on, c.name, e.payee, e.trade, e.amount, e.paid, COALESCE(e.paid_on, ''), e.note, e.reimbursable
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.spent_on >= ? AND e.spent_on < ?
 		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
 	if err != nil {

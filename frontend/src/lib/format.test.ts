@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, unbrokenMoney, wholeAmounts } from './format.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { formatDateTime, formatMoney, formatNearDate, formatNearDateTime, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, unbrokenMoney, wholeAmounts } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -73,5 +73,24 @@ describe('wholeAmounts', () => {
   it('ties every amount in a sentence to its currency sign', () => {
     expect(wholeAmounts('已付 NT$ 1,000・尚待付款 NT$ 12,345,678')).toBe('已付 NT$\u00a01,000・尚待付款 NT$\u00a012,345,678')
     expect(unbrokenMoney(-85333)).toBe('-NT$\u00a085,333')
+  })
+})
+
+describe('dates', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps the year and the minute, never the seconds, on records and signatures', () => {
+    expect(formatDateTime('2026-11-16T01:00:42Z')).toBe('2026/11/16 09:00')
+    expect(formatDateTime(null)).toBe('')
+  })
+
+  it('leaves out the year only while it is the current one in Taipei', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T15:59:00Z') })
+    expect(formatNearDate('2026-11-16T01:00:00Z')).toBe('11/16')
+    expect(formatNearDateTime('2026-11-16T01:00:42Z')).toBe('11/16 09:00')
+    expect(formatNearDate('2025-11-16T01:00:00Z')).toBe('2025/11/16')
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    expect(formatNearDate('2026-11-16T01:00:00Z')).toBe('2026/11/16')
+    expect(formatNearDateTime(null)).toBe('')
   })
 })

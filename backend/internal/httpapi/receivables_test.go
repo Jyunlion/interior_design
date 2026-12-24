@@ -56,6 +56,17 @@ func TestReceivablesOverview(t *testing.T) {
 	if overview.SpentThisMonth != 129000 || overview.SpentLastMonth != 80000 {
 		t.Errorf("spent this/last month = %d/%d, want 129000/80000", overview.SpentThisMonth, overview.SpentLastMonth)
 	}
+	if len(overview.Months) != 6 || overview.Months[0].Month != "2026-07" || overview.Months[0].Received != 0 {
+		t.Fatalf("months = %+v, want July to December", overview.Months)
+	}
+	var annual store.AnnualSummary
+	tc.do(http.MethodGet, "/api/reports/annual?year=2026", nil, http.StatusOK, &annual)
+	for i, month := range overview.Months {
+		reported := annual.Months[6+i]
+		if month.Month != reported.Month || month.Received != reported.Received || month.Spent != reported.Spent {
+			t.Errorf("trend month = %+v, want the same as the annual summary %+v", month, reported)
+		}
+	}
 	if len(overview.Payables) != 1 || overview.Payables[0].ExpenseID != owed.ID || overview.Payables[0].Amount != 30000 {
 		t.Errorf("payables = %+v, want the unpaid plumbing bill", overview.Payables)
 	}

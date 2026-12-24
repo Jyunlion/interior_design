@@ -20,6 +20,9 @@ type shareCrewClaim struct {
 	PhotoIDs     []int64               `json:"photoIds"`
 	Resubmitted  bool                  `json:"resubmitted"`
 	Resubmission bool                  `json:"resubmission"`
+
+	RecordedAmount *int64 `json:"recordedAmount,omitempty"`
+	AdjustReason   string `json:"adjustReason,omitempty"`
 }
 
 func (a *api) registerCrewClaims(mux *http.ServeMux) {
@@ -47,7 +50,7 @@ func (a *api) shareCrewClaims(ctx context.Context, assignment store.CrewAssignme
 	for _, claim := range claims {
 		shared = append(shared, shareCrewClaim{ID: claim.ID, Amount: claim.Amount, Description: claim.Description, Claimant: claim.Claimant,
 			Status: claim.CrewStatus(), ReturnReason: claim.ReturnReason, CreatedAt: claim.CreatedAt, ResolvedAt: claim.ResolvedAt, PhotoIDs: claim.PhotoIDs,
-			Resubmitted: claim.Resubmitted, Resubmission: claim.ResubmittedFrom != nil})
+			Resubmitted: claim.Resubmitted, Resubmission: claim.ResubmittedFrom != nil, RecordedAmount: claim.AdjustedAmount(), AdjustReason: claim.ShortfallReason()})
 	}
 	return shared, nil
 }

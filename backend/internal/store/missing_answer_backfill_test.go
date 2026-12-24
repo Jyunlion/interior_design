@@ -30,7 +30,7 @@ func TestEarlierReasonsBecomeAnswersOfTheItemsMissingThen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.ExecContext(ctx, `
+	if _, err := db.ExecContext(ctx, storetest.StartOfOlderServer+`
 		ALTER TABLE crew_photo_items DROP COLUMN missing_answer, DROP COLUMN missing_asked_at;
 		INSERT INTO cases (id, name, created_at, updated_at) VALUES (1, '王宅', '', '');
 		INSERT INTO crew_assignments (id, case_id, trade, starts_on, ends_on, created_at, done_at, photo_missing_reason) VALUES

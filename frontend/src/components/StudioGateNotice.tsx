@@ -13,7 +13,7 @@ function StudioGateNotice({ gate }: { gate: StudioGate }) {
     if (showing) {
       revealMessage(element.current)
     }
-  }, [showing])
+  }, [showing, gate.asked])
 
   if (gate.failed) {
     return <LoadRetryNotice text="工作室資料沒載入，不確定業主看不看得到聯絡方式和匯款帳號，所以還沒送出。" onRetry={gate.retry} skipLabel="不檢查，照樣傳" onSkip={gate.skipCheck} />

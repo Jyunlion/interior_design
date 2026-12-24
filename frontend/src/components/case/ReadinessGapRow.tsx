@@ -118,6 +118,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
       return { label: 'LINE 傳給師傅', prepare: () => drawingUpdateShare(caseData, assignmentId, gap) }
     case 'quote':
       return { label: '看報價', to: screen }
+    case 'proposal':
+      return { label: gap.asked ? '去改' : '看提案', to: screen }
     case 'change_order':
       return { label: '看變更單', to: screen }
     case 'needs_review':
@@ -135,14 +137,22 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
   }
 }
 
-type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; onChanged?: () => void }
+type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; row?: { title: string; note: string }; onChanged?: () => void }
 
-function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, onChanged }: GapRowProps) {
+function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, onChanged }: GapRowProps) {
   const [share, setShare] = useState<Share | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const text = readinessGapText(gap, startsOn, todayInTaipei())
   const action = gapAction(caseData, assignmentId, gap, screen)
+  const shown = row ? (
+    <>
+      <span className="final-row__title">{row.title}</span>
+      <span className="final-row__note">{row.note}</span>
+    </>
+  ) : (
+    text
+  )
 
   async function attempt(work: () => Promise<void>) {
     setBusy(true)
@@ -168,10 +178,10 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, onChan
       <div className="crew-readiness__line">
         {screen && action && 'prepare' in action ? (
           <Link className="crew-readiness__text final-open__screen" to={screen}>
-            {text}
+            {shown}
           </Link>
         ) : (
-          <span className="crew-readiness__text">{text}</span>
+          <span className="crew-readiness__text">{shown}</span>
         )}
         {action && 'anchor' in action && (
           <a className="button button--quiet button--small" href={`#${action.anchor}`}>
@@ -184,7 +194,7 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, onChan
           </Link>
         )}
         {action && 'prepare' in action && !share && (
-          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`${action.label}：${text}`} onClick={() => void attempt(async () => setShare(await action.prepare()))}>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`${action.label}：${text}`} onClick={() => void attempt(async () => setShare(await action.prepare()))}>
             {action.label}
           </button>
         )}

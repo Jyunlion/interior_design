@@ -176,3 +176,25 @@
   field-sizing: content;
   min-height: 7.5em;
 }
+
+.estimate-note__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: var(--content-width);
+  margin: 0 auto 4px;
+  font-size: 0.875rem;
+}
+
+.estimate-note__bar > .button {
+  flex: none;
+}
+
+.page--with-bar:has(.estimate-note__bar) {
+  padding-bottom: calc(var(--bar-height) + 72px + env(safe-area-inset-bottom));
+}
+
+.page--with-bar:has(.estimate-note__bar):has(.action-bar__status:not(:empty)) {
+  padding-bottom: calc(var(--bar-height) + 132px + env(safe-area-inset-bottom));
+}

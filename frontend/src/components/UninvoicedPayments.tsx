@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { UninvoicedPayment } from '../api/types.ts'
@@ -10,6 +10,9 @@ import { formatDate } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { installmentLabel } from '../lib/payments.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
+import { installmentPath } from '../lib/billingTrigger.ts'
+import { gridAction } from '../lib/gridKeys.ts'
+import { isWideScreen } from '../lib/useWideScreen.ts'
 import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
@@ -39,7 +42,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
 
   return (
     <li>
-      <Link className="group__link" to={`/cases/${payment.caseId}?tab=payments`}>
+      <Link className="group__link" to={installmentPath(payment.caseId, payment.milestoneId)}>
         <span className="group__main">
           <span className="group__title">
             {payment.caseName}・{installmentLabel(payment)}
@@ -89,11 +92,9 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
   )
 }
 
-export type UninvoicedCount = { total: number; ready: number }
+type Props = { open: boolean; onOpenChange: (open: boolean) => void }
 
-type Props = { onAllCount?: (count: UninvoicedCount) => void; onFilled?: (hadInvoiceInfo: boolean) => void; open?: boolean; onOpenChange?: (open: boolean) => void }
-
-function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props) {
+function UninvoicedPayments({ open, onOpenChange }: Props) {
   const [month, setMonth] = useState('')
   const [payments, setPayments] = useState<UninvoicedPayment[] | null>(null)
   const section = useRef<HTMLElement>(null)
@@ -108,30 +109,48 @@ function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props)
         if (current) {
           setPayments(list)
           setError('')
-          if (!month) {
-            onAllCount?.({ total: list.length, ready: list.filter((p) => p.invoiceInfo).length })
-          }
         }
       })
       .catch((failure) => current && setError(errorMessage(failure)))
     return () => {
       current = false
     }
-  }, [month, onAllCount])
+  }, [month])
 
   function filled(payment: UninvoicedPayment) {
+    if (isWideScreen()) {
+      invoiceInputs()[(payments ?? []).findIndex(({ paymentId }) => paymentId === payment.paymentId) + 1]?.focus()
+    }
     setPayments((list) => list && list.filter((p) => p.paymentId !== payment.paymentId))
-    onFilled?.(Boolean(payment.invoiceInfo))
   }
 
+  function invoiceInputs(): HTMLInputElement[] {
+    return [...(section.current?.querySelectorAll<HTMLInputElement>('.uninvoiced-fill .input') ?? [])]
+  }
+
+  function moveByKey(event: KeyboardEvent<HTMLElement>) {
+    const action = isWideScreen() ? gridAction(event.nativeEvent) : null
+    const inputs = invoiceInputs()
+    const at = inputs.findIndex((input) => input === event.target)
+    if (at >= 0 && (action === 'up' || action === 'down')) {
+      event.preventDefault()
+      inputs[at + (action === 'up' ? -1 : 1)]?.focus()
+    }
+  }
+
+  const ready = (payments ?? []).filter(({ invoiceInfo }) => invoiceInfo).length
+  if (!open && !month && !error && !payments?.length) {
+    return null
+  }
   return (
-    <section ref={section} id="uninvoiced" className="stack" aria-label="還沒開發票">
+    <section ref={section} id="uninvoiced" className="stack" aria-label="還沒開發票" onKeyDown={moveByKey}>
       <MoneyFold
         title={month ? `${month.replace('-', '/')} 還沒開發票` : '還沒開發票'}
         count={payments?.length ?? 0}
         total={(payments ?? []).reduce((sum, { amount }) => sum + amount, 0)}
         open={open}
         onOpenChange={onOpenChange}
+        hint={ready > 0 ? `${ready} 筆已有業主發票資訊` : undefined}
       >
       <label className="field">
         <span>收款月份（不選就是全部）</span>

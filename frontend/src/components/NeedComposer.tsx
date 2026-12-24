@@ -1,14 +1,19 @@
 import { useRef, useState } from 'react'
 import type { Need, NeedInput } from '../api/types.ts'
+import { wholeHome } from '../lib/clientList.ts'
 import { alreadyListed, blankNeed } from '../lib/needs.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
+import SpacePicker from './SpacePicker.tsx'
 
-type Props = { needs: Need[]; spaces: string[]; onAdd: (needs: NeedInput[]) => Promise<boolean> }
+type Props = { needs: Need[]; spaces: string[]; space?: string; onAdd: (needs: NeedInput[]) => Promise<boolean> }
 
-function NeedComposer({ needs, spaces, onAdd }: Props) {
-  const [draft, setDraft] = useState<NeedInput>({ ...blankNeed, space: spaces[0] })
+function NeedComposer({ needs, spaces, space: opened, onAdd }: Props) {
+  const [draft, setDraft] = useState<NeedInput>(blankNeed)
+  const { space, pick, keep } = useListSpace(draft.text, spaces, opened)
+  const [added, setAdded] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const text = useRef<HTMLInputElement>(null)
@@ -20,14 +25,21 @@ function NeedComposer({ needs, spaces, onAdd }: Props) {
       text.current?.focus()
       return false
     }
-    if (alreadyListed(needs, draft)) {
+    if (space === null) {
+      setError(spaceMissing)
+      return false
+    }
+    const need = { ...draft, space }
+    if (alreadyListed(needs, need)) {
       setError('這個空間已經有同樣的需求')
       return false
     }
     setBusy(true)
-    const saved = await onAdd([draft])
+    const saved = await onAdd([need])
     if (saved) {
-      setDraft({ ...blankNeed, space: draft.space })
+      setAdded(`已加入${space.trim() || wholeHome}：${need.text.trim()}`)
+      setDraft(blankNeed)
+      keep()
       text.current?.focus()
     }
     setBusy(false)
@@ -49,18 +61,33 @@ function NeedComposer({ needs, spaces, onAdd }: Props) {
       <NeedFields
         value={draft}
         spaces={spaces}
+        spacePicker={
+          <SpacePicker
+            value={space}
+            spaces={spaces}
+            onChange={(chosen) => {
+              pick(chosen)
+              setError('')
+            }}
+          />
+        }
         textLabel="業主說的需求"
         placeholder="例：要放得下掃地機器人"
         textRef={text}
+        priorityFollowsText
         onChange={(value) => {
           setDraft({ ...draft, ...value })
           setError('')
+          setAdded('')
         }}
       />
       <ErrorText message={error} />
       <button type="submit" className="button button--secondary" disabled={busy}>
         加入清單
       </button>
+      <p role="status" className="list-added">
+        {added}
+      </p>
     </form>
   )
 }

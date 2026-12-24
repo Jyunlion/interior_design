@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -17,10 +17,10 @@ type AgendaKind string
 const (
 	AgendaNeed            AgendaKind = "need"
 	AgendaRequest         AgendaKind = "request"
-	AgendaProposal        AgendaKind = "proposal"
 	AgendaDesignAgreement AgendaKind = "design_agreement"
 	AgendaPromise         AgendaKind = "promise"
 	AgendaOwn             AgendaKind = "own"
+	AgendaIntake          AgendaKind = "intake"
 )
 
 type AgendaOutcome string
@@ -66,10 +66,16 @@ type AgendaLine struct {
 	Talked   bool          `json:"talked,omitempty"`
 	Closed   bool          `json:"closed,omitempty"`
 
+	Options      []AgendaOption `json:"options,omitempty"`
+	InPersonAt   *time.Time     `json:"inPersonAt,omitempty"`
+	InPersonUndo bool           `json:"inPersonUndo,omitempty"`
+	Token        string         `json:"token,omitempty"`
+
 	Picked  bool `json:"picked"`
 	Leaving bool `json:"leaving,omitempty"`
 
-	rank int64
+	rank     int64
+	placedOn string
 }
 
 type AgendaEdit struct {
@@ -81,9 +87,10 @@ type AgendaEdit struct {
 	Dropped   bool          `json:"dropped"`
 	SettledAt *time.Time    `json:"settledAt,omitempty"`
 
-	id     int64
-	caseID int64
-	rank   int64
+	id       int64
+	caseID   int64
+	rank     int64
+	placedOn string
 }
 
 type AgendaAppointment struct {
@@ -104,6 +111,8 @@ type MeetingAgenda struct {
 	Next        *AgendaAppointment `json:"next"`
 	LastMeeting *LastMeeting       `json:"lastMeeting"`
 
+	FirstMeeting bool `json:"firstMeeting,omitempty"`
+
 	clientName string
 	edits      []AgendaEdit
 }
@@ -115,6 +124,8 @@ type agendaSources struct {
 	meetings []MeetingNote
 	edits    []AgendaEdit
 	next     *AgendaAppointment
+	intake   *ClientIntakeAnswers
+	asked    bool
 	today    string
 }
 
@@ -143,13 +154,16 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			sources.next, err = s.nextAppointment(ctx, caseID)
+			sources.next, sources.intake, sources.asked, err = s.nextAppointmentAndIntake(ctx, caseID)
 			return err
 		})
 	if err != nil {
 		return MeetingAgenda{}, err
 	}
 	sources.finalSources = final
+	if sources.selections, err = s.WithInPersonUndo(ctx, caseID, final.selections); err != nil {
+		return MeetingAgenda{}, err
+	}
 	agenda := sources.agenda()
 	agenda.clientName = c.ClientName
 	return agenda, nil
@@ -173,27 +187,40 @@ func (s *Store) readOpenRequests(ctx context.Context, caseID int64, requests *[]
 		})
 }
 
-func (s *Store) nextAppointment(ctx context.Context, caseID int64) (*AgendaAppointment, error) {
-	var next AgendaAppointment
-	err := s.db.QueryRowContext(ctx, `SELECT title, starts_on, starts_at FROM case_appointments WHERE case_id = ? AND starts_on >= ? ORDER BY starts_on, starts_at, id LIMIT 1`,
-		caseID, s.today()).Scan(&next.Title, &next.StartsOn, &next.StartsAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*AgendaAppointment, *ClientIntakeAnswers, bool, error) {
+	var next *AgendaAppointment
+	var intake *ClientIntakeAnswers
+	var rawNext, rawIntake []byte
+	var asked bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE((SELECT jsonb_build_object('title', ap.title, 'startsOn', ap.starts_on, 'startsAt', ap.starts_at)
+		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
+		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
+		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null'),
+		   c.first_meeting_done_at IS NOT NULL
+		 FROM cases c WHERE c.id = ?`, s.today(), caseID).Scan(&rawNext, &rawIntake, &asked)
 	if err != nil {
-		return nil, fmt.Errorf("load the next appointment: %w", err)
+		return nil, nil, false, fmt.Errorf("load the next appointment and the intake: %w", notFoundIfNoRows(err))
 	}
-	return &next, nil
+	for _, stored := range []struct {
+		raw    []byte
+		target any
+	}{{rawNext, &next}, {rawIntake, &intake}} {
+		if err := json.Unmarshal(stored.raw, stored.target); err != nil {
+			return nil, nil, false, fmt.Errorf("decode the next appointment and the intake: %w", err)
+		}
+	}
+	return next, intake, asked, nil
 }
 
 func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[AgendaEdit], error) {
 	where, args := scope.filter("case_id")
 	edits := byCase[AgendaEdit]{}
-	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, picked, dropped, rank, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
+	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, picked, dropped, rank, placed_on, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
 		func(row rowScanner) error {
 			var edit AgendaEdit
 			var settledAt sql.NullString
-			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Picked, &edit.Dropped, &edit.rank, &settledAt)
+			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Picked, &edit.Dropped, &edit.rank, &edit.placedOn, &settledAt)
 			edit.SettledAt = parseTime(settledAt)
 			edits.add(edit.caseID, edit)
 			return err
@@ -202,7 +229,8 @@ func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[Ag
 }
 
 func (sources agendaSources) agenda() MeetingAgenda {
-	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, edits: sources.edits}
+	places := sources.materialPlaces()
+	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, FirstMeeting: !sources.metBefore(), edits: sources.edits}
 	if len(sources.meetings) > 0 {
 		last := sources.meetings[0]
 		agenda.LastMeeting = &LastMeeting{ID: last.ID, HeldOn: last.HeldOn, Title: last.Title, Body: last.Body}
@@ -214,31 +242,58 @@ func (sources agendaSources) agenda() MeetingAgenda {
 	derived := map[string]bool{}
 	urgent := sources.urgentUntil()
 	for _, line := range sources.derivedLines() {
+		if line.Kind == AgendaIntake && sources.metBefore() && !edits[line.Key].deferred() {
+			continue
+		}
 		derived[line.Key] = true
-		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent))
+		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent).withMaterials(places))
 	}
 	for _, edit := range sources.edits {
 		if derived[edit.Key] || !edit.shownWithoutSource() {
 			continue
 		}
-		agenda.Lines = append(agenda.Lines, edit.line().with(edit, urgent))
+		agenda.Lines = edit.line().with(edit, urgent).withMaterials(places).amongOpen(agenda.Lines)
 	}
 	agenda.Lines = append(agenda.Lines, sources.promises()...)
 	slices.SortStableFunc(agenda.Lines, func(a, b AgendaLine) int { return cmp.Compare(a.rank, b.rank) })
 	return agenda
 }
 
+func (line AgendaLine) amongOpen(lines []AgendaLine) []AgendaLine {
+	if line.InPersonAt == nil || line.placedOn == "" {
+		return append(lines, line)
+	}
+	i := slices.IndexFunc(lines, func(other AgendaLine) bool {
+		return cmp.Or(cmp.Compare(line.neededOn(), other.neededOn()), line.compareListed(other)) < 0
+	})
+	if i < 0 {
+		return append(lines, line)
+	}
+	return slices.Insert(lines, i, line)
+}
+
+func (line AgendaLine) compareListed(other AgendaLine) int {
+	switch {
+	case other.Kind == AgendaKind(FinalSizes) || other.Kind == AgendaNeed:
+		return -1
+	case other.Kind == line.Kind && len(line.Options) > 0 && len(other.Options) > 0:
+		return cmp.Compare(line.Options[0].ID, other.Options[0].ID)
+	}
+	return 1
+}
+
 func (line AgendaLine) with(edit AgendaEdit, urgent string) AgendaLine {
 	switch {
 	case edit.SettledAt == nil:
 		line.Outcome, line.Decision, line.rank = edit.Outcome, edit.Decision, edit.rank
+		line.placedOn = edit.placedOn
 	case edit.Outcome == AgendaTalked:
 		line.Talked, line.LastNote = true, edit.Decision
 	case edit.Outcome == AgendaLater:
 		line.Deferred, line.LastNote = true, edit.Decision
 	}
 	line.Picked = edit.picks(line, urgent)
-	line.Leaving = edit.Dropped && edit.ownWords()
+	line.Leaving = !line.Picked && edit.Dropped && edit.ownWords()
 	return line
 }
 
@@ -256,37 +311,44 @@ func (sources agendaSources) urgentUntil() string {
 
 func (edit AgendaEdit) picks(line AgendaLine, urgent string) bool {
 	switch {
+	case edit.written():
+		return true
 	case edit.Dropped:
 		return false
 	case edit.Picked:
 		return true
-	case edit.SettledAt == nil && (edit.Outcome != AgendaUntouched || edit.Decision != "" || edit.rank != 0):
+	case edit.SettledAt == nil && (edit.Outcome != AgendaUntouched || edit.rank != 0):
 		return true
 	case line.Talked:
 		return false
-	case line.Kind == AgendaRequest || line.Kind == AgendaOwn || line.Deferred:
+	case line.Kind == AgendaRequest || line.Kind == AgendaOwn || line.Kind == AgendaIntake || line.Deferred:
 		return true
 	}
 	return line.DueOn != "" && line.DueOn <= urgent
+}
+
+func (edit AgendaEdit) written() bool {
+	return edit.SettledAt == nil && edit.Decision != ""
 }
 
 func (edit AgendaEdit) shownWithoutSource() bool {
 	if edit.ownWords() {
 		return edit.SettledAt == nil || edit.Outcome == AgendaLater
 	}
-	return edit.SettledAt == nil && !edit.Dropped && (edit.Outcome != AgendaUntouched || edit.Decision != "")
+	return edit.written() || edit.SettledAt == nil && !edit.Dropped && edit.Outcome != AgendaUntouched
 }
 
 func (edit AgendaEdit) line() AgendaLine {
-	kind := AgendaOwn
-	if strings.HasPrefix(edit.Key, agendaPromisePrefix) {
-		kind = AgendaPromise
+	prefix, _, _ := strings.Cut(edit.Key, agendaKeySeparator)
+	kind := AgendaKind(prefix)
+	if kind == AgendaKind(GapSelectionPrice) {
+		kind = AgendaKind(FinalSelections)
 	}
 	return AgendaLine{Key: edit.Key, Kind: kind, Title: edit.Title, Closed: !edit.ownWords()}
 }
 
 func (sources agendaSources) derivedLines() []AgendaLine {
-	lines := slices.Concat(sources.requestLines(), sources.documentLines(), sources.finalLines(), sources.needLines())
+	lines := slices.Concat(sources.requestLines(), sources.intakeLines(), sources.documentLines(), sources.finalLines(), sources.needLines())
 	for i := range lines {
 		lines[i].Title = shortened(lines[i].Title, maxAgendaTitleRunes)
 	}
@@ -295,6 +357,9 @@ func (sources agendaSources) derivedLines() []AgendaLine {
 }
 
 func (line AgendaLine) neededOn() string {
+	if line.Closed && line.placedOn != "" {
+		return line.placedOn
+	}
 	days := []string{crewReadinessNoLimit}
 	if line.Crew != nil {
 		days = append(days, line.Crew.StartsOn)
@@ -331,15 +396,10 @@ func (sources agendaSources) requestLines() []AgendaLine {
 
 func (sources agendaSources) documentLines() []AgendaLine {
 	lines := []AgendaLine{}
-	for _, proposal := range sources.Proposals {
-		if proposal.Status == ProposalSent {
-			lines = append(lines, AgendaLine{Key: agendaKey(string(AgendaProposal), proposal.ID), Kind: AgendaProposal, ID: proposal.ID, Title: "設計提案 " + proposal.Title, ForClient: true})
-		}
-	}
 	for _, agreement := range sources.DesignAgreements {
 		if agreement.Status == DesignAgreementSent {
 			lines = append(lines, AgendaLine{Key: agendaKey(string(AgendaDesignAgreement), agreement.ID), Kind: AgendaDesignAgreement, ID: agreement.ID,
-				Title: versionedTitle("設計委託單", int64(agreement.Version)), DueOn: agreement.ValidUntil, ForClient: true})
+				Title: versionedTitle("設計委託單", int64(agreement.Version)), DueOn: agreement.ValidUntil, ForClient: true, Token: agreement.ShareToken})
 		}
 	}
 	return lines
@@ -364,6 +424,7 @@ func (sources agendaSources) finalLines() []AgendaLine {
 	for _, thing := range sources.openThings() {
 		line := thing.agendaLine()
 		line.Crew = sources.firstCrew(thing)
+		line.Token = sources.tokenOf(thing)
 		if thing.gap.Kind == GapSelections {
 			line.DueOn = decideBy[thing.gap.Names[0]]
 		}
@@ -400,7 +461,7 @@ func (thing openThing) agendaLine() AgendaLine {
 	gap.Names = slices.Clone(gap.Names)
 	line := AgendaLine{Key: string(thing.kind), Kind: AgendaKind(thing.kind), ID: gap.ID, Gap: &gap, ForClient: true}
 	switch thing.kind {
-	case FinalQuote:
+	case FinalQuote, FinalProposal:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), gap.Names[0], gap.Sent
 	case FinalChangeOrders:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), "變更單 "+gap.Names[0], gap.Sent

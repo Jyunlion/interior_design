@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -183,6 +184,11 @@ func TestExistingRecordsOnlySuggestDesignStepsAsDone(t *testing.T) {
 	if proofs := stepProofs(tc.designSchedule(caseID)); proofs[domain.DesignStepRevision] != "" {
 		t.Fatalf("a revision still waiting for the client is not finished: %v", proofs)
 	}
+	tc.askNewProposal(revised, "再淺一點")
+	if proofs := stepProofs(tc.designSchedule(caseID)); proofs[domain.DesignStepRevision] != "" || proofs[domain.DesignStepProposal] != store.DesignProofProposalSent {
+		t.Fatalf("a revision the client wants changed is not finished: %v", proofs)
+	}
+	revised = tc.proposalAction(tc.proposalAction(revised.ID, "revise", http.StatusOK).ID, "send", http.StatusOK)
 	tc.answerProposal(revised, 0)
 	tc.confirmedQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 50000))
 	schedule := tc.designSchedule(caseID)
@@ -201,7 +207,7 @@ func TestExistingRecordsOnlySuggestDesignStepsAsDone(t *testing.T) {
 	}
 }
 
-func TestClientSeesDesignStepsUntilConstructionStarts(t *testing.T) {
+func TestClientSeesDesignStepsUntilTheContractIsSigned(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
@@ -228,17 +234,54 @@ func TestClientSeesDesignStepsUntilConstructionStarts(t *testing.T) {
 	}
 	tc.confirmedQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 50000))
 	view := tc.shareView(token)
-	stillOpen := []shareDesignStep{want[1], want[2], want[3], want[4]}
+	stillOpen := []shareDesignStep{want[4]}
 	if view.Progress.DesignSteps != nil || !reflect.DeepEqual(view.Progress.OpenDesignSteps, stillOpen) || !tc.designSchedule(caseID).Started {
 		t.Fatalf("construction started with open steps: %+v", view.Progress)
 	}
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "startOn": "2026-12-20"}, http.StatusOK, nil)
-	if view := tc.shareView(token); len(view.Progress.DesignSteps) != 6 {
-		t.Fatal("a signed quote before the planned start still shows the design steps")
+	if view := tc.shareView(token); view.Progress.DesignSteps != nil || !reflect.DeepEqual(view.Progress.OpenDesignSteps, stillOpen) {
+		t.Fatalf("a signed contract leaves only the design work still going on: %+v", view.Progress)
+	}
+	if schedule := tc.designSchedule(caseID); schedule.Started || !schedule.Signed {
+		t.Fatalf("signed is not started: %+v", schedule)
 	}
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", StartsOn: "2026-12-01"})
 	if view := tc.shareView(token); view.Progress.DesignSteps != nil {
 		t.Fatalf("a crew on site is construction: %+v", view.Progress.DesignSteps)
+	}
+}
+
+func TestClientDesignStepsMoveWithWhatWasReallyDone(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	token := tc.progressToken(caseID)
+	tc.startDesignSteps(caseID, "2026-12-01")
+	finished := func() []string {
+		names := []string{}
+		for _, step := range tc.shareView(token).Progress.DesignSteps {
+			if step.Done {
+				names = append(names, step.Name)
+			}
+		}
+		return names
+	}
+	if names := finished(); len(names) != 0 {
+		t.Fatalf("nothing was done yet: %v", names)
+	}
+	tc.saveMeasurement(caseID)
+	if names := finished(); !slices.Equal(names, []string{"丈量"}) {
+		t.Fatalf("after measuring = %v", names)
+	}
+	tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
+	if names := finished(); !slices.Equal(names, []string{"丈量", "平面配置", "提案與風格"}) {
+		t.Fatalf("after the proposal = %v", names)
+	}
+	for _, step := range tc.designSchedule(caseID).Steps {
+		if step.DoneAt != nil || step.Finished != slices.Contains([]string{"丈量", "平面配置", "提案與風格"}, step.Name) {
+			t.Fatalf("the designer sees the same progress, unticked: %+v", step)
+		}
 	}
 }
 
@@ -252,7 +295,7 @@ func TestUnfinishedDesignStepsStayUntilDoneOrNotNeeded(t *testing.T) {
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", StartsOn: "2026-12-01"})
 	tc.markDesignSteps(caseID, true, steps[0], steps[1], steps[2], steps[5])
 	tc.passDays(30)
-	if due := tc.designStepsDue(caseID); !reflect.DeepEqual(due, []store.DueDesignStep{{Name: "依意見修圖", DueOn: "2026-12-18"}, {Name: "施工圖", DueOn: "2026-12-28"}}) {
+	if due := tc.designStepsDue(caseID); !reflect.DeepEqual(due, []store.DueDesignStep{{Name: "依意見修圖", DueOn: "2026-12-18", Kind: domain.DesignStepRevision}, {Name: "施工圖", DueOn: "2026-12-28", Kind: domain.DesignStepDrawings}}) {
 		t.Fatalf("open steps keep reminding after the start: %+v", due)
 	}
 	skip := func(step store.DesignStep, skipped bool) store.DesignSchedule {
@@ -418,7 +461,7 @@ func TestHomeRemindsOfDesignStepsDueSoonOrOverdue(t *testing.T) {
 		t.Fatalf("three days away is not soon: %+v", due)
 	}
 	tc.passDays(1)
-	if due := tc.designStepsDue(caseID); !reflect.DeepEqual(due, []store.DueDesignStep{{Name: "丈量", DueOn: "2026-12-04"}}) {
+	if due := tc.designStepsDue(caseID); !reflect.DeepEqual(due, []store.DueDesignStep{{Name: "丈量", DueOn: "2026-12-04", Kind: domain.DesignStepMeasure}}) {
 		t.Fatalf("due = %+v", due)
 	}
 	tc.passDays(8)
@@ -443,7 +486,7 @@ func TestCaseOnItsDesignScheduleIsNotAStaleLead(t *testing.T) {
 	if stale := tc.staleLeadNames(); len(stale) != 0 {
 		t.Fatalf("the next step is still ahead: %v", stale)
 	}
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeet)
 	tc.passDays(5)
 	if stale := tc.staleLeadNames(); !reflect.DeepEqual(stale, []string{"林宅"}) {
 		t.Fatalf("a missed step is stale again: %v", stale)

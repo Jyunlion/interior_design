@@ -4,6 +4,12 @@ import { logIn, todayCrew } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, failedApiCalls, markSent, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
+const photo = {
+  name: 'living-room.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+}
+
 const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 
 async function atRest(page: Page) {
@@ -59,7 +65,25 @@ test('a case card opens the top of the case, and what waits for the client folds
   await expect.poll(() => scrolled(page)).toBe(0)
   await expect(page.getByRole('heading', { name: caseName })).toBeInViewport()
   await expect(page.getByRole('button', { name: '業主進度連結' })).toBeInViewport()
-  await expect.poll(() => topInView(tabs)).toBeLessThan(844 * 1.5)
+  await expect(tabs).toBeInViewport({ ratio: 1 })
+
+  await test.step('a cover photo is uploaded in place and tells the case apart on home', async () => {
+    await page.getByRole('button', { name: '選封面照片' }).click()
+    await page.getByLabel('上傳封面照片').setInputFiles(photo)
+    const cover = page.getByRole('button', { name: '換封面照片' })
+    await expect(cover).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '封面照片' })).toHaveCount(0)
+    await cover.click()
+    await expect(page.getByRole('group', { name: '從這個案件的照片選' }).getByRole('button', { pressed: true })).toBeVisible()
+    await accessibilityChecker(page).check('封面照片')
+    await page.getByRole('button', { name: '關閉', exact: true }).click()
+    await page.goto('/')
+    const thumbnail = card.locator('.case-cover img')
+    await thumbnail.scrollIntoViewIfNeeded()
+    await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await card.click()
+    await expect(tabs).toBeVisible()
+  })
 
   await page.getByRole('button', { name: /^等業主簽變更單 6 件/ }).click()
   const waiting = page.getByRole('region', { name: /^等業主處理/ })
@@ -97,6 +121,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
   })
 
   await test.step('finished and far-off crews take one line and open in place', async () => {
+    await page.getByRole('button', { name: /^做完了/ }).click()
     const done = page.getByRole('button', { name: new RegExp(`^清運・阿清${suffix}`) })
     await expect(done).toHaveAttribute('aria-expanded', 'false')
     await expect(done).toContainText('✓ 已確認完工')
@@ -135,7 +160,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
     }
     await page.goto(`/cases/${caseId}?tab=selections`)
     await expect(page.getByText('主浴・鏡櫃')).toBeVisible()
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('位置').fill('客廳')
     await page.getByLabel('項目').fill('主燈')
     await page.getByLabel('品牌、型號或色號').fill('吊燈 A')
@@ -163,6 +188,7 @@ test('the two-week schedule always starts at today, from home and on the way bac
   await link.scrollIntoViewIfNeeded()
   await atRest(page)
   await link.click()
+  await page.getByRole('button', { name: '逐日清單' }).click()
   await expect(today).toBeVisible()
   await atRest(page)
   await expect.poll(() => scrolled(page)).toBe(0)
@@ -179,4 +205,78 @@ test('the two-week schedule always starts at today, from home and on the way bac
   await expect(today).toBeVisible()
   await atRest(page)
   await expect.poll(() => scrolled(page)).toBe(0)
+})
+
+test('a picked tab shows its content first without moving, the case opens from its bar, and going back returns to the same spot', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 先看內容 ${suffix}`
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林太太', clientPhone: '0912-000-111', address: '台北市大安區和平東路一段 1 號' })
+  await apiCall(page, 'POST', `/cases/${caseId}/todos`, { title: '問管委會', dueOn: taipeiDaysFromToday(-1), forClient: false })
+  const tabs = page.getByRole('tablist')
+  const head = page.getByRole('region', { name: '業主與地點' })
+
+  await test.step('the case card shows the whole case, still in design', async () => {
+    await page.goto('/')
+    const card = page.locator('.case-card').filter({ hasText: caseName })
+    await expect(card).toContainText('設計中')
+    await card.click()
+    await expect(head).toContainText('設計中')
+    await atRest(page)
+  })
+
+  await test.step('a picked tab comes right under the bar and stays there while the rest loads', async () => {
+    await page.getByRole('tab', { name: '設計' }).click()
+    await expect(head).toBeHidden()
+    await expect.poll(() => scrolled(page)).toBe(0)
+    const top = await topInView(tabs)
+    expect(top).toBeLessThan(80)
+    await expect(page.getByRole('link', { name: /^第一次見面要問的/ })).toBeInViewport({ ratio: 1 })
+    await page.reload()
+    await expect(tabs).toBeVisible()
+    const early = await topInView(tabs)
+    await atRest(page)
+    expect([early, await topInView(tabs)]).toEqual([top, top])
+    await accessibilityChecker(page).check('案件頁先看分頁內容')
+  })
+
+  await test.step('a design screen and back lands where the finger was', async () => {
+    const drawings = page.getByRole('button', { name: /^圖面/ })
+    await drawings.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+    await atRest(page)
+    const from = await scrolled(page)
+    expect(from).toBeGreaterThan(100)
+    await drawings.click()
+    await expect(page.getByRole('heading', { name: '圖面' })).toBeInViewport()
+    await atRest(page)
+    await page.goBack()
+    await expect(drawings).toBeInViewport()
+    await atRest(page)
+    expect(Math.abs((await scrolled(page)) - from)).toBeLessThan(5)
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: '圖面' })).toBeInViewport()
+    await expect(head).toBeHidden()
+    await page.goBack()
+    await expect(drawings).toBeInViewport()
+  })
+
+  await test.step('the bar says what is urgent and opens the list, from which another screen and back returns to it', async () => {
+    await page.getByRole('button', { name: '1 件先處理，打開案件概況' }).click()
+    await expect(head).toBeInViewport()
+    await expect.poll(() => scrolled(page)).toBe(0)
+    const todo = page.getByRole('region', { name: '這個案件要處理的事' }).getByRole('button', { name: /^待辦：問管委會/ })
+    await expect(todo).toBeInViewport()
+    await page.getByRole('region', { name: '設計階段' }).getByRole('link').first().click()
+    await expect(head).toHaveCount(0)
+    await page.goBack()
+    await expect(head).toBeVisible()
+    await atRest(page)
+    await expect(todo).toBeInViewport()
+    await page.getByRole('tab', { name: '帳務' }).click()
+    await expect(head).toBeHidden()
+    await expect(tabs).toBeInViewport({ ratio: 1 })
+  })
+  expect(failures).toEqual([])
 })

@@ -1,33 +1,38 @@
+import { uncostedItemsText } from '../lib/caseProfit.ts'
+import { expectedMargin, marginTitle, quotedMarginName } from '../lib/expenses.ts'
 import { type DraftItem, draftMargin } from '../lib/items.ts'
 import { useTargetMargin } from '../lib/targetMargin.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import Money from './Money.tsx'
 
-function QuoteMargin({ drafts, discount, editable }: { drafts: DraftItem[]; discount: number; editable: boolean }) {
-  const margin = draftMargin(drafts, discount)
+type Props = { name?: string; drafts: DraftItem[]; discount: number; editable: boolean }
+
+function QuoteMargin({ name = quotedMarginName, drafts, discount, editable }: Props) {
+  const { revenue, cost, missingCost, missingTrades } = draftMargin(drafts, discount)
   const target = useTargetMargin()
-  if (margin.cost === 0) {
-    return editable ? <p className="hint">點項目填「成本單價」，算出預估毛利（只有你看得到）。</p> : null
+  const wide = useWideScreen()
+  if (cost === 0) {
+    return editable ? <p className="hint">{wide ? '打開「成本與毛利」填成本單價' : '點項目填「成本單價」'}，算出{name}（只有你看得到）。</p> : null
   }
+  const margin = expectedMargin(revenue, cost, missingCost > 0)
   return (
-    <section className="stack" aria-label="預估毛利">
+    <section className="stack" aria-label={name}>
       <dl className="figure-list">
         <div>
-          <dt>預估成本</dt>
+          <dt>{missingCost > 0 ? '報價成本（已填的）' : '報價成本'}</dt>
           <dd>
-            <Money amount={margin.cost} />
+            <Money amount={cost} />
           </dd>
         </div>
         <div className="figure-list__total">
-          <dt>預估毛利{margin.percent !== null && `（${margin.percent}%）`}</dt>
-          <dd>
-            <Money amount={margin.revenue - margin.cost} />
-          </dd>
+          <dt>{margin ? marginTitle(name, margin) : name}</dt>
+          <dd>{margin ? <Money amount={margin.amount} /> : <span className="muted">還算不出來</span>}</dd>
         </div>
       </dl>
-      {margin.missingCost > 0 && <p className="hint">還有 {margin.missingCost} 項沒填成本，實際毛利會比這裡低。</p>}
-      {margin.percent !== null && margin.percent < target && (
+      {missingCost > 0 && <p className="text-warning">{uncostedItemsText(missingCost, missingTrades)}</p>}
+      {margin && margin.percent !== null && margin.percent < target && (
         <p className="notice notice--warning" role="status">
-          預估毛利低於 {target}%，送出前再確認一次單價。
+          {name}低於 {target}%，送出前再確認一次單價。
         </p>
       )}
     </section>

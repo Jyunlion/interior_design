@@ -5,19 +5,7 @@
   scroll-margin-top: calc(var(--header-height) + 16px);
 }
 
-.billing-due__item {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.billing-due__item > .money {
-  flex: none;
-}
-
 .timeline__step--due {
-  background: var(--tape-soft);
   box-shadow: inset 4px 0 0 var(--tape);
 }
 
@@ -32,4 +20,105 @@
 .action-bar__send > small {
   display: block;
   font-size: 0.8125rem;
+}
+
+.action-bar__inner > .button:has(> .action-bar__installment),
+.action-bar__installment {
+  min-width: 0;
+}
+
+.action-bar__installment > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+#milestone-split {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+.milestone-split__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.milestone-split__order {
+  display: flex;
+  flex: none;
+}
+
+.timeline__step--overdue {
+  box-shadow: inset 4px 0 0 var(--danger);
+}
+
+.installment-fold {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: baseline;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 40px 8px 16px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.installment-fold::after {
+  content: "▾";
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  color: var(--primary);
+}
+
+.installment-fold[aria-expanded='true']::after {
+  content: "▴";
+}
+
+.installment-fold[aria-expanded='true'] .installment-fold__name {
+  font-weight: 700;
+}
+
+.installment-fold + .group__item {
+  padding-top: 0;
+}
+
+.installment-fold .group__main {
+  display: contents;
+}
+
+.installment-fold__note {
+  grid-area: 2 / 1 / auto / -1;
+  line-height: 1.4;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.installment-fold__amount {
+  grid-area: 1 / 2;
+}
+
+.installment-fold__done {
+  color: var(--ok);
+}
+
+.timeline__step:has(> .installment-fold)::before {
+  top: 14px;
+}
+
+@media (width <= 374px) {
+  .installment-fold__name,
+  .installment-fold__amount {
+    font-size: 0.875rem;
+  }
 }

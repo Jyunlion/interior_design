@@ -1,6 +1,7 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
+import { fullDate } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { expectedLabel, fullDate } from '../../lib/moneyLineState.ts'
+import { expectedLabel } from '../../lib/moneyLineState.ts'
 import { installmentLabel } from '../../lib/payments.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import Money from '../Money.tsx'
@@ -25,7 +26,7 @@ function QuoteNextSteps({ startOn, installments, today = todayInTaipei() }: Quot
   }
   const payment = firstUnpaid(installments)
   return (
-    <section className="card stack" aria-labelledby="quote-next-title">
+    <section className="card stack no-print" aria-labelledby="quote-next-title">
       <h2 id="quote-next-title">接下來</h2>
       <ul className="next-steps">
         <li>{startOn ? `預計 ${formatPlanDay(startOn)} 開工` : '開工日期設計師會再和您確認'}</li>

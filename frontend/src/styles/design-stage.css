@@ -1,0 +1,58 @@
+.design-stage {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.design-stage__bar {
+  display: flex;
+  gap: 2px;
+}
+
+.design-stage__part {
+  flex: 1;
+  height: 4px;
+  background: var(--rule);
+}
+
+.design-stage__part--settled {
+  background: var(--primary);
+}
+
+.design-stage__part--next {
+  background: var(--tape);
+}
+
+.design-stage__next,
+.design-stage__booked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.design-stage__booked {
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+.design-stage__next:is(a, button):active,
+.design-stage__booked:active {
+  background: var(--paper);
+}
+
+.design-stage__next:focus-visible,
+.design-stage__booked:focus-visible {
+  outline-offset: -3px;
+}

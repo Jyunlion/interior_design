@@ -1,0 +1,23 @@
+.kept-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 10px;
+}
+
+.kept-notice__time {
+  color: var(--tape);
+}
+
+.kept-notice__update {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

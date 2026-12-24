@@ -1,0 +1,33 @@
+import { Link } from 'react-router'
+import type { Lead } from '../api/types.ts'
+import { leadNextText } from '../lib/leadActions.ts'
+import { leadsPath, leadTitle, nextLeadMeeting } from '../lib/leads.ts'
+import '../styles/home-fold.css'
+
+function LeadsEntry({ leads, failed, today }: { leads: Lead[] | null; failed: boolean; today: string }) {
+  const yours = leads?.filter(({ waitingFor }) => waitingFor === 'designer') ?? []
+  const meeting = nextLeadMeeting(leads ?? [], today)
+  return (
+    <Link className="home-fold home-entry" to={leadsPath}>
+      <span className="group__main">
+        <span className="home-fold__title home-entry__title">
+          洽談中的客人 {leads && leads.length > 0 && <span className="home-fold__meta">{leads.length} 位</span>}
+        </span>
+        {failed && <span className="home-fold__line">進度沒載入，點進去再試一次</span>}
+        {yours.length > 0 && (
+          <span className="home-fold__line">
+            <strong className="home-entry__yours">{yours.length} 位換你處理</strong>・{leadTitle(yours[0])}：{leadNextText(yours[0])}
+          </span>
+        )}
+        {leads && leads.length > 0 && yours.length === 0 && <span className="home-fold__line">都在等對方回覆</span>}
+        {leads?.length === 0 && <span className="home-fold__line">傳需求調查給新客</span>}
+        {meeting && <span className="home-fold__line">下次見面 {meeting}</span>}
+      </span>
+      <span className="chevron" aria-hidden="true">
+        ›
+      </span>
+    </Link>
+  )
+}
+
+export default LeadsEntry

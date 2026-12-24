@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { revealField, revealTabs, revealWhenSettled, tabsOutOfView } from './reveal.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
+import { bringIntoView, revealField, revealTabs, revealWhenSettled, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -17,6 +18,25 @@ describe('tabsOutOfView', () => {
   it('leaves tabs already near the top alone', () => {
     expect(tabsOutOfView(56, 844, 56)).toBe(false)
     expect(tabsOutOfView(300, 844, 56)).toBe(false)
+  })
+})
+
+describe('bringIntoView', () => {
+  it('scrolls only the side column on a wide screen, so the page beside it stays put', () => {
+    stubScreenWidth(1280)
+    const side = document.createElement('div')
+    side.className = 'desk__side'
+    const section = document.createElement('section')
+    side.append(section)
+    side.scrollTo = vi.fn()
+    section.scrollIntoView = vi.fn()
+    section.getBoundingClientRect = () => ({ top: 500 }) as DOMRect
+
+    bringIntoView(section, 'start', 'auto')
+
+    expect(side.scrollTo).toHaveBeenCalledWith({ top: 488, behavior: 'auto' })
+    expect(section.scrollIntoView).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
 
@@ -48,6 +68,46 @@ describe('revealField', () => {
     revealField(input)
 
     expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
+  })
+})
+
+describe('revealField when the animation is cut short', () => {
+  function revealAt(top: number) {
+    vi.useFakeTimers()
+    stubReducedMotion(false)
+    const input = document.createElement('input')
+    document.body.append(input)
+    const scroll = vi.fn()
+    input.scrollIntoView = scroll
+    input.getBoundingClientRect = () => ({ top, bottom: top + 40 }) as DOMRect
+    revealField(input)
+    return scroll
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('jumps to a field that is still off screen', () => {
+    const scroll = revealAt(-900)
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'center', behavior: 'auto' })
+    expect(scroll).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a field that is on screen alone', () => {
+    const scroll = revealAt(300)
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not pull the page back once the user scrolls', () => {
+    const scroll = revealAt(-900)
+    window.dispatchEvent(new Event('touchstart'))
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenCalledTimes(1)
   })
 })
 

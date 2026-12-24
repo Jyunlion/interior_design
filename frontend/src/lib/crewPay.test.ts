@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
+import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsOf } from './crewPay.ts'
 
 const lump = (amount: number) => ({ amount, perDay: false })
 const perDay = (amount: number) => ({ amount, perDay: true })
@@ -8,12 +8,16 @@ describe('crewPay', () => {
   it('shows agreed, claimed and what is left to claim', () => {
     expect(crewPayLine({ agreed: 65000, claimed: 30000 })).toBe('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')
     expect(crewPayRemaining({ agreed: 65000, claimed: 70000 })).toBe(0)
+    expect(crewPayLine({ agreed: 65000, claimed: 25000, direct: 5000 })).toBe('議定 NT$ 65,000、已請 NT$ 25,000、設計師另外記 NT$ 5,000、還可請 NT$ 35,000')
+    expect(designerPayLine(65000, 25000, 5000)).toEqual({ text: '議定工錢 NT$ 65,000・師傅已請 NT$ 25,000・另外記 NT$ 5,000・還可請 NT$ 35,000', over: false })
+    expect(designerPayLine(65000, 65000, 5000).over).toBe(true)
   })
 
   it('warns only when a claim is above what is left', () => {
     const pay = { agreed: 65000, claimed: 30000 }
     expect(claimOverAgreed(pay, 35000)).toBe('')
     expect(claimOverAgreed(pay, 36000)).toContain('還可請的 NT$ 35,000 多')
+    expect(claimOverAgreed({ agreed: 65000, claimed: 65000 }, 1)).toContain('議定的工錢都請過了')
     expect(claimOverAgreed(null, 999999)).toBe('')
     expect(claimOverAgreed(pay, null)).toBe('')
   })
@@ -67,16 +71,6 @@ describe('crewPay', () => {
     expect(payTermsOf({ agreedPay: 65000, dayRate: null })).toEqual(lump(65000))
     expect(payTermsOf({ agreedPay: null, dayRate: 2500 })).toEqual(perDay(2500))
     expect(payTermsOf({ agreedPay: null })).toBeNull()
-  })
-
-  it('treats only newly set or changed pay terms as worth confirming', () => {
-    expect(payTermsChanged(null, lump(65000))).toBe(true)
-    expect(payTermsChanged(lump(60000), lump(65000))).toBe(true)
-    expect(payTermsChanged(lump(65000), lump(65000))).toBe(false)
-    expect(payTermsChanged(lump(65000), null)).toBe(false)
-    expect(payTermsChanged(null, null)).toBe(false)
-    expect(payTermsChanged(lump(2500), perDay(2500))).toBe(true)
-    expect(payTermsChanged(perDay(2500), perDay(2800))).toBe(true)
   })
 
   it('compares the acknowledgment with both the amount and the pay type', () => {

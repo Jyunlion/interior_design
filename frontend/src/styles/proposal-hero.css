@@ -1,0 +1,123 @@
+.proposal-share {
+  gap: 16px;
+}
+
+.proposal-share > .proposal-nav + .proposal-option {
+  margin-top: 16px;
+}
+
+.proposal-share > .proposal-option + .stack {
+  margin-top: 28px;
+}
+
+.proposal-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-inline: calc(-1 * var(--bleed));
+}
+
+.proposal-hero__photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.proposal-hero__photo:focus-visible {
+  outline-offset: -4px;
+}
+
+.proposal-hero__photo > img {
+  display: block;
+  width: 100%;
+  height: clamp(20rem, 66svh, 38rem);
+  background-color: var(--rule);
+  background-position: center;
+  background-size: cover;
+  object-fit: cover;
+}
+
+.proposal-hero__colors {
+  display: flex;
+  height: clamp(12rem, 38svh, 20rem);
+}
+
+.proposal-hero__colors > span {
+  flex: 1;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.proposal-hero__plate {
+  position: relative;
+  align-self: flex-start;
+  width: min(86%, 32rem);
+  margin-top: -3.25rem;
+  padding: 18px 20px 4px var(--bleed);
+  background: var(--paper);
+}
+
+.proposal-hero__plate :is(h1, h2) {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.proposal-hero__plate p {
+  margin: 6px 0 0;
+}
+
+.proposal-hero__plate .proposal-hero__small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.proposal-hero > .share-top-bar {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: 0;
+  z-index: 1;
+  align-items: flex-start;
+}
+
+.proposal-hero .studio-logo,
+.proposal-hero .share-top-bar__name {
+  box-sizing: content-box;
+  padding: 12px 16px 12px var(--bleed);
+  background: var(--paper);
+}
+
+.proposal-hero .studio-logo {
+  max-width: min(60vw, 11rem);
+  max-height: 2.25rem;
+}
+
+.proposal-hero .large-text-toggle {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+@media print {
+  .proposal-hero__photo > img {
+    height: 95mm;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .proposal-hero__photo > img {
+    height: clamp(20rem, 58svh, 44rem);
+  }
+
+  .proposal-hero__plate :is(h1, h2) {
+    font-size: 2.125rem;
+  }
+}

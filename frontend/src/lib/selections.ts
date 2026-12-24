@@ -1,5 +1,7 @@
-import type { Selection } from '../api/types.ts'
+import type { Selection, SelectionInput } from '../api/types.ts'
 import { changeOrderOutcome } from './crewIssues.ts'
+
+export const emptySelection: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
 
 export type SelectionGroup = { key: string; title: string; options: Selection[] }
 
@@ -77,25 +79,18 @@ export function openPriceNote({ priceDelta, priceSettled, changeOrderId, changeO
   return priceDelta ? '價差還沒開變更單' : ''
 }
 
-export type SelectionEntry = { key: string; confirmed?: Selection; rows: Selection[] }
+export type PlaceStage = 'choosing' | 'redo' | 'decided' | 'passed'
 
-export function selectionEntries(selections: Selection[], needsTrade: (selection: Selection) => boolean): SelectionEntry[] {
-  const places = progressByPlace(selections)
-  const folded = new Set<string>()
-  return selections.flatMap((selection): SelectionEntry[] => {
-    const key = placeKey(selection)
-    const rows = selections.filter((other) => placeKey(other) === key)
-    const progress = places.get(key)
-    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !rows.some(needsTrade)
-    if (!settled) {
-      return [{ key: String(selection.id), rows: [selection] }]
-    }
-    if (folded.has(key)) {
-      return []
-    }
-    folded.add(key)
-    return [{ key, confirmed: progress.confirmed, rows }]
-  })
+export function currentOptions(rows: Selection[]): { stage: PlaceStage; current: Selection[] } {
+  const [progress] = progressByPlace(rows).values()
+  if (progress.waiting) {
+    return { stage: 'choosing', current: rows.filter(({ status }) => status === 'draft') }
+  }
+  if (progress.rejected && wantsOtherOptions(progress)) {
+    const { rejectedAt } = progress.rejected
+    return { stage: 'redo', current: rows.filter((row) => row.status === 'rejected' && row.rejectedAt === rejectedAt) }
+  }
+  return progress.confirmed ? { stage: 'decided', current: [progress.confirmed] } : { stage: 'passed', current: rows.slice(-1) }
 }
 
 export function selectionAnchor(selectionId: number): string {

@@ -44,6 +44,11 @@ function renderQuote(current: Quote) {
   )
 }
 
+async function openAdjust() {
+  fireEvent.click(await screen.findByRole('button', { name: '項目清單的其他動作' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: '依工種調價' }))
+}
+
 describe('QuotePriceAdjust', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -52,7 +57,7 @@ describe('QuotePriceAdjust', () => {
 
   it('adjusts the chosen trade in the unsaved draft and undoes it', async () => {
     renderQuote(draft)
-    fireEvent.click(await screen.findByRole('button', { name: '依工種調價' }))
+    await openAdjust()
     const panel = screen.getByRole('region', { name: '依工種調價' })
     fireEvent.click(within(panel).getByRole('button', { name: '木作' }))
     fireEvent.change(within(panel).getByLabelText(/調整幅度/), { target: { value: '5' } })
@@ -72,7 +77,7 @@ describe('QuotePriceAdjust', () => {
 
   it('warns when a fixed cut takes a price below zero', async () => {
     renderQuote(draft)
-    fireEvent.click(await screen.findByRole('button', { name: '依工種調價' }))
+    await openAdjust()
     const panel = screen.getByRole('region', { name: '依工種調價' })
     fireEvent.click(within(panel).getByRole('button', { name: '固定金額' }))
     fireEvent.change(within(panel).getByLabelText(/每項加減/), { target: { value: '-500' } })
@@ -83,7 +88,7 @@ describe('QuotePriceAdjust', () => {
 
   it('lowers prices with digits only, as typed on the iPhone number pad', async () => {
     renderQuote(draft)
-    fireEvent.click(await screen.findByRole('button', { name: '依工種調價' }))
+    await openAdjust()
     const panel = screen.getByRole('region', { name: '依工種調價' })
     fireEvent.click(within(panel).getByRole('button', { name: '木作' }))
     fireEvent.click(within(panel).getByRole('button', { name: '調低' }))
@@ -94,6 +99,6 @@ describe('QuotePriceAdjust', () => {
   it('is not offered on a confirmed quote', async () => {
     renderQuote({ ...draft, status: 'confirmed', confirmedBy: '王先生', confirmedAt: '2026-12-11T02:00:00Z' })
     expect(await screen.findByText(/王先生 於/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '依工種調價' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '項目清單的其他動作' })).toBeNull()
   })
 })

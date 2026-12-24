@@ -26,12 +26,16 @@ function shiftText(caseData: NoticeCase, change: FinishChange): string {
   const [from, to] = later ? [change.fromOn, change.toOn] : [change.toOn, change.fromOn]
   const days = workingDaysBetween(caseData.workCalendar, addDays(from, 1), to)
   const verb = later ? '改到' : '提前到'
-  const amount = days > 0 ? `（${later ? '多' : '少'} ${days} 個工作天）` : ''
+  const amount = days > 0 ? `（${later ? '晚' : '提早'} ${days} 個工作天）` : ''
   return `${verb} ${formatPlanDay(change.toOn)}${amount}`
 }
 
+export function finishMoveText(caseData: NoticeCase, change: FinishChange): string {
+  return change.fromOn ? `從 ${formatPlanDay(change.fromOn)} ${shiftText(caseData, change)}` : `改到 ${formatPlanDay(change.toOn)}`
+}
+
 export function finishDelayMessage(caseData: NoticeCase, change: FinishChange, assignments: NoticeTrade[], today: string): string {
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」預計完工從 ${formatPlanDay(change.fromOn)} ${shiftText(caseData, change)}，原因：${change.reason.trim()}。`
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」預計完工${finishMoveText(caseData, change)}，原因：${change.reason.trim()}。`
   const trades = upcomingTrades(assignments, today)
   const next = trades.length > 0 ? `\n接下來：${trades.map((trade) => `${formatDay(trade.startsOn)} ${trade.trade}`).join('、')}。` : ''
   return `${head}${next}\n進度隨時看：`

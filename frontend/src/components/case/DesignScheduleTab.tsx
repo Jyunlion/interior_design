@@ -30,7 +30,7 @@ type Props = { caseData: Case; onChanged?: () => void }
 
 type RunSteps = (action: () => Promise<DesignSchedule>, row?: RowKey) => Promise<boolean>
 
-function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; busy: boolean; onStart: (startOn: string) => void }) {
+function StartForm({ startOn: suggested, promisedDays, busy, onStart }: { startOn: string; promisedDays?: number; busy: boolean; onStart: (startOn: string) => void }) {
   const [startOn, setStartOn] = useState(suggested)
   const { form } = useKeepTyping({ value: startOn, what: '設計時程的開始日期' })
 
@@ -41,7 +41,7 @@ function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; bus
 
   return (
     <form ref={form} className="card design-start" onSubmit={submit}>
-      <p>從丈量到簽約共 6 步，日期照這個案子的工作日往後排，排好再逐步微調。業主在進度連結看得到，就不用一直問「圖什麼時候好」。</p>
+      <p>從丈量到簽約共 6 步，{promisedDays ? `設計照委託單寫的 ${promisedDays} 天排` : '日期照這個案子的工作日往後排'}，排好再逐步微調。業主在進度連結看得到，就不用一直問「圖什麼時候好」。</p>
       <label className="field">
         開始日期（丈量日）
         <input className="input" type="date" value={startOn} required onChange={(e) => setStartOn(e.target.value)} />
@@ -119,9 +119,14 @@ function AgreedEndNote({ schedule }: { schedule: DesignSchedule }) {
   )
 }
 
-function startedText(accepted: boolean, openCount: number): string {
+function startedText(accepted: boolean, started: boolean, openCount: number): string {
   if (accepted) {
     return '已經驗收，業主不再看到設計時程，也不會再提醒你。'
+  }
+  if (!started) {
+    return openCount > 0
+      ? '業主已經簽約，進度連結只列還沒做完的步驟，也會繼續提醒你。做完就勾選，用不到的點開按「不需要」。'
+      : '業主已經簽約，設計步驟都處理完了，進度連結不再列設計步驟。'
   }
   return openCount > 0
     ? '已經開工，沒做完的步驟仍會顯示在業主的施工進度下方，也會繼續提醒你。做完就勾選，用不到的點開按「不需要」。'
@@ -156,7 +161,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
       reveal
       token={schedule.progressToken}
       title="把時程和進度連結傳給業主"
-      message={designScheduleMessage(caseData, schedule, today)}
+      message={designScheduleMessage(caseData, schedule, today, schedule.progressToken)}
       extra={
         <>
           {late > 0 && <p className="text-warning">有 {late} 步已經過了日期，建議先改好日期再傳。</p>}
@@ -188,9 +193,9 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   const run: RunSteps = async (action, row) => {
     setBusy(true)
+    setError('')
     try {
       setSchedule(await action())
-      setError('')
       if (row !== undefined) {
         rows.close(row)
       }
@@ -219,7 +224,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
   const suggested = suggestedSteps(steps)
   const accepted = Boolean(caseData.acceptedAt)
   const openCount = steps.filter(isOpenStep).length
-  const canShare = steps.length > 0 && !accepted && (!schedule.started || clientVisibleSteps(schedule).length > 0)
+  const canShare = steps.length > 0 && !accepted && clientVisibleSteps(schedule).length > 0
   const lastDay = steps.at(-1)?.dueOn ?? schedule.startOn
   const agreedEnd = accepted ? undefined : schedule.agreedEnd
 
@@ -252,7 +257,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   return (
     <section className="stack" aria-label="設計時程">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       {removed && (
         <div className="notice notice--action" role="status">
           <span>已刪除「{removed.name}」</span>
@@ -266,8 +271,8 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
           </button>
         </div>
       )}
-      {steps.length === 0 && <StartForm startOn={schedule.startOn} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
-      {steps.length > 0 && schedule.started && <p className="notice">{startedText(accepted, openCount)}</p>}
+      {steps.length === 0 && <StartForm startOn={schedule.startOn} promisedDays={schedule.promisedDays} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
+      {steps.length > 0 && (schedule.started || schedule.signed) && <p className="notice">{startedText(accepted, schedule.started, openCount)}</p>}
       {!accepted && <AgreedEndNote schedule={schedule} />}
       {suggested.length > 0 && <SuggestedDone steps={suggested} busy={busy} onConfirm={() => void run(() => designStepsApi.setDone(caseId, suggested.map((step) => step.id), true))} />}
       {steps.length > 0 && (

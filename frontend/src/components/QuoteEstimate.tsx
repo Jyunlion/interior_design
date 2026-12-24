@@ -33,7 +33,7 @@ function QuoteEstimate({ comparison, discount, designCredit }: Props) {
         </span>
         <strong className="budget-gap__diff">{verdict(comparison)}</strong>
       </p>
-      {!seenByClient && <p className="muted budget-gap__note">這份概算還是草稿，業主沒看過</p>}
+      {!seenByClient && <p className="muted budget-gap__note">這份概算還沒傳給業主</p>}
       {taxDiffers && <p className="muted budget-gap__note">概算和報價只有一邊含稅，都用未稅比較</p>}
       {designCredit > 0 && <p className="muted budget-gap__note">沒扣設計費折抵 {unbrokenMoney(designCredit)}，折抵不算降價</p>}
       <details className="budget-gap__trades">

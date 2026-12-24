@@ -52,7 +52,7 @@ export async function collidingText(page: Page): Promise<string[]> {
 export async function textUnderToggle(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const toggle = document.querySelector('.large-text-toggle')?.getBoundingClientRect()
-    const header = document.querySelector('.doc-header')
+    const header = document.querySelector('.doc-header, .progress-hero, .quote-cover')
     if (!toggle || !header) {
       return ['the page has no header with a text size button']
     }

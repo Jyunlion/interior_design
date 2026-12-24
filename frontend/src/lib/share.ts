@@ -2,6 +2,10 @@ export function shareUrl(token: string): string {
   return `${window.location.origin}/s/${token}`
 }
 
+export function shareUrlAt(token: string, place: string): string {
+  return `${shareUrl(token)}#${place}`
+}
+
 export function lineShareUrl(message: string): string {
   return `https://line.me/R/share?text=${encodeURIComponent(message)}`
 }

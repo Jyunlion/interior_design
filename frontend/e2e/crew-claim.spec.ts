@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
@@ -20,6 +20,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('議定工錢（選填，NT$）').fill('120000')
@@ -88,10 +89,20 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
 
   const statementLink = await test.step('designer imports the crew into contacts and generates the statement link', async () => {
     await page.goto('/crews')
-    await page.getByRole('button', { name: '匯入師傅' }).click()
+    const importButton = page.getByRole('button', { name: '匯入師傅' })
+    const more = page.getByRole('button', { name: '更多：師傅通訊錄' })
+    await expect(importButton.or(more)).toBeVisible()
+    if (await more.isVisible()) {
+      await more.click()
+      await page.getByRole('menuitem', { name: '匯入師傅' }).click()
+    } else {
+      await importButton.click()
+    }
+    await expect(page.getByRole('status').filter({ hasText: '已從排程匯入' })).toBeVisible()
     await page.getByRole('link').filter({ hasText: crewName }).click()
     await expect(page).toHaveURL(/\/crews\/\d+$/)
     const statement = page.getByRole('region', { name: '師傅對帳單' })
+    await statement.getByRole('heading', { name: '對帳單' }).click()
     await statement.getByRole('button', { name: '產生對帳連結' }).click()
     const href = await statement.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)

@@ -43,7 +43,6 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 		SignedDocumentsCount: 2,
 		OpenPunchItems:       1,
 		PendingSelections:    1,
-		ChangeWaitingDays:    new(8),
 		ClientTodos:          2,
 		OverdueClientTodos:   1,
 		PaymentOverdueDays:   1,

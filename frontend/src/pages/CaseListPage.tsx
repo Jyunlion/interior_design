@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
+import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -12,27 +13,39 @@ import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
-import IntakeNotice from '../components/IntakeNotice.tsx'
-import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
-import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
+import { answeredIntakeIds } from '../lib/leads.ts'
 import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
+import { realCases } from '../lib/realCases.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useWhenRecorded } from '../lib/recorded.ts'
+import '../styles/home-desk.css'
+
+const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
+const FirstDayGuide = lazyPage(() => import('../components/FirstDayGuide.tsx'))
+const SampleCaseButton = lazyPage(() => import('../components/SampleCaseButton.tsx'))
+const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
   const stage = caseStage(c)
   return (
     <li>
-      <Link className="case-card" to={caseCardPath(c)}>
+      <Link className="case-card" to={caseCardPath(c)} state={wholeCase}>
         <span className="case-card__top">
+          <CaseCover lazy photoId={c.coverPhotoId} size={56}>
+            <span aria-hidden="true">{(c.clientName || c.name).trim().charAt(0)}</span>
+          </CaseCover>
           <span className="group__main">
             <span className="group__title">{c.name}</span>
-            <span className="muted">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
+            <span className="muted case-card__where">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
           </span>
-          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageLabel(stage)}</span>
+          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageText(c)}</span>
           <span className="chevron" aria-hidden="true">
             ›
           </span>
@@ -42,7 +55,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
-        {urgent + waiting + later > 0 && (
+        {!c.sample && urgent + waiting + later > 0 && (
           <span className="case-card__flags">
             {urgent > 0 && <span className="badge">先處理 {urgent} 項</span>}
             {waiting > 0 && <span className="badge">等業主 {waiting} 件</span>}
@@ -66,21 +79,19 @@ function CaseListPage() {
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [setupShown, setSetupShown] = useState(false)
   const [backupShown, setBackupShown] = useState(false)
-  const [waitingIntakes, setWaitingIntakes] = useState<number[]>([])
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const archived = searchParams.get('archived') === 'true'
   const listed = cases ?? noCases
-  const tasks = useHomeTasks(listed, !archived)
-  const ownTasks = useMemo(() => homeTasks({ cases: listed, overpayments: owedRefunds(listed) }, todayInTaipei()), [listed])
+  const real = useMemo(() => cases && realCases(cases), [cases])
+  const own = real ?? noCases
+  const tasks = useHomeTasks(own, !archived)
+  const ownTasks = useMemo(() => homeTasks({ cases: own, overpayments: owedRefunds(own) }, todayInTaipei()), [own])
 
-  useEffect(() => {
-    api
-      .listCases(archived)
-      .then(setCases)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [archived])
+  const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
+
+  useWhenRecorded(null, load)
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -91,109 +102,139 @@ function CaseListPage() {
     setCases((current) =>
       (current ?? []).map((c) => (c.id === caseId ? { ...c, summary: { ...c.summary, clientRemindsDue: Math.max((c.summary.clientRemindsDue ?? 0) - 1, 0) } } : c)),
     )
+    changed()
   }
 
+  const openArchive = () => setSearchParams({ archived: 'true' })
   const showHomeWidgets = !archived
-  const urgentFirst = (c: Case) => (caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
-  const visible = listed.filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
+  const urgentFirst = (c: Case) => (c.sample ? 2 : caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
+  const visible = listed.filter((c) => matchesQuery(c, query) && (archived || stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
-  const firstDay = useFirstDay(cases, showHomeWidgets)
+  const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
+  const firstDay = useFirstDay(real, showHomeWidgets)
 
   return (
-    <main className="page page--with-bar">
+    <main className={`page page--with-bar${cases?.length === 0 ? '' : showHomeWidgets ? ' page--wide desk' : ' page--wide'}`}>
       <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
       <ErrorText message={error} />
-      {cases?.length === 0 && (archived || firstDay === null) && (
+      {real?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
-      {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
-      {showHomeWidgets && cases && <TodayAgenda cases={listed} />}
-      {showHomeWidgets && (
-        <TodayTasks cases={listed} list={tasks} notices={notices} onReminded={markReminded}>
-          {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
-          <BackupReminder onShown={setBackupShown} />
-        </TodayTasks>
-      )}
-      {showHomeWidgets && <IntakeNotice onWaiting={setWaitingIntakes} />}
-      {showHomeWidgets && <TomorrowReminders />}
-      {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
-      {showHomeWidgets && listed.length > 0 && (
-        <h2 className="section-title">
-          所有案件 <span className="muted">{visible.length} 案</span>
-        </h2>
-      )}
-      {cases && cases.length > 3 && (
+      {real?.length === 0 && !archived && firstDay === null && (
         <>
-          <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {!archived && (
-            <div className="segmented segmented--4" role="group" aria-label="依階段篩選">
-              {caseStages.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={stage === option.key}
-                  className={`segmented__option${stage === option.key ? ' segmented__option--active' : ''}`}
-                  onClick={() => setStage(option.key)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          )}
+          <Link className="button button--primary button--block" to="/cases/new">
+            新增案件
+          </Link>
+          <Suspense>
+            <SampleCaseButton />
+          </Suspense>
         </>
       )}
-      {cases && cases.length > 0 && visible.length === 0 && (
-        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
-      )}
-      {query.trim() && (
-        <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
-          在日誌、變更單、待辦等所有紀錄搜尋「{query.trim()}」
-        </Link>
-      )}
-      {visible.length > 0 && (
-        <section className="stack" aria-label="案件清單">
-          <ul className="group">
-            {visible.map((c) => (
-              <CaseCard key={c.id} c={c} counts={caseCounts(cardTasks, c)} />
-            ))}
-          </ul>
-        </section>
-      )}
-      <div className="button-row button-row--split button-row--links">
-        {!archived && (
-          <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
-            已封存案件
+      <div className="desk__side home-now">
+        {firstDay && (
+          <Suspense>
+            <FirstDayGuide studio={firstDay.studio} cases={own} />
+          </Suspense>
+        )}
+        {showHomeWidgets && cases && <TodayAgenda cases={own} />}
+        {showHomeWidgets && (
+          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded}>
+            {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
+            <BackupReminder onShown={setBackupShown} />
+          </TodayTasks>
+        )}
+        {showHomeWidgets && cases && (
+          <Suspense fallback={<div className="home-fold home-entry" />}>
+            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={todayInTaipei()} />
+          </Suspense>
+        )}
+        {showHomeWidgets && <TomorrowReminders />}
+        {showHomeWidgets && <RecentActivity cases={own} waitingIntakes={waitingIntakes} />}
+      </div>
+      <div className="desk__main home-cases">
+        {showHomeWidgets && own.length > 0 && (
+          <div className="all-cases__head">
+            <h2 className="section-title">
+              所有案件 <span className="muted">{realCases(visible).length} 案</span>
+            </h2>
+            <Link className="all-cases__new" to="/cases/new">
+              ＋ 新增案件
+            </Link>
+          </div>
+        )}
+        {cases && cases.length > 3 && (
+          <>
+            <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
+            {!archived && (
+              <div className="segmented segmented--4" role="group" aria-label="依階段篩選">
+                {caseStages.map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={stage === option.key}
+                    className={`segmented__option${stage === option.key ? ' segmented__option--active' : ''}`}
+                    onClick={() => setStage(option.key)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {cases && cases.length > 0 && visible.length === 0 &&
+          (stage === 'done' && !query.trim() ? (
+            <Suspense>
+              <WhereFinishedCases onOpen={openArchive} />
+            </Suspense>
+          ) : (
+            <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
+          ))}
+        {query.trim() && (
+          <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
+            在日誌、變更單、待辦等所有紀錄搜尋「{query.trim()}」
+          </Link>
+        )}
+        {visible.length > 0 && (
+          <section className="stack" aria-label="案件清單">
+            <ul className="group case-grid">
+              {visible.map((c) => (
+                <CaseCard key={c.id} c={c} counts={caseCounts(cardTasks, c)} />
+              ))}
+            </ul>
+          </section>
+        )}
+        <div className={`button-row button-row--split button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
+          {!archived && (
+            <button type="button" className="button button--quiet" onClick={openArchive}>
+              已封存案件
+            </button>
+          )}
+          {!archived && (
+            <Link className="button button--quiet" to="/studio">
+              工作室資料
+            </Link>
+          )}
+          {!archived && (
+            <Link className="button button--quiet" to={materialOrdersPagePath}>
+              材料未到貨
+            </Link>
+          )}
+          {!archived && (
+            <Link className="button button--quiet" to="/crews">
+              師傅通訊錄
+            </Link>
+          )}
+          {!archived && (
+            <Link className="button button--quiet" to="/feedback">
+              業主回饋
+            </Link>
+          )}
+          <button type="button" className="button button--quiet" onClick={handleLogout}>
+            登出
           </button>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to="/studio">
-            工作室資料
-          </Link>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to={materialOrdersPagePath}>
-            材料未到貨
-          </Link>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to="/crews">
-            師傅通訊錄
-          </Link>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to="/intakes">
-            洽談中的客人
-          </Link>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to="/feedback">
-            業主回饋
-          </Link>
-        )}
-        <button type="button" className="button button--quiet" onClick={handleLogout}>
-          登出
-        </button>
+        </div>
       </div>
       <AppNav />
     </main>

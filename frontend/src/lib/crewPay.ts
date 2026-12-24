@@ -1,29 +1,34 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
-import { payBalance } from './payBalance.ts'
+import { countedPay, directText, payBalance } from './payBalance.ts'
 import { tradeKey } from './tradeKey.ts'
 import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
-  return payBalance(pay.agreed, pay.claimed).left
+  return payBalance(pay.agreed, countedPay(pay)).left
 }
 
 export function crewPayLine(pay: ShareCrewPay): string {
-  return `議定 ${formatMoney(pay.agreed)}、已請 ${formatMoney(pay.claimed)}、還可請 ${formatMoney(crewPayRemaining(pay))}`
+  return [`議定 ${formatMoney(pay.agreed)}`, `已請 ${formatMoney(pay.claimed)}`, directText(pay.direct), `還可請 ${formatMoney(crewPayRemaining(pay))}`].filter(Boolean).join('、')
 }
 
 export function claimOverAgreed(pay: ShareCrewPay | null | undefined, amount: number | null): string {
   if (!pay || amount === null || amount <= crewPayRemaining(pay)) {
     return ''
   }
+  if (crewPayRemaining(pay) === 0) {
+    return '議定的工錢都請過了。是額外的工作，請在明細寫清楚，設計師會再跟您核對。'
+  }
   return `這筆比還可請的 ${formatMoney(crewPayRemaining(pay))} 多，確定的話照樣送出，設計師會再跟您核對。`
 }
 
-export function designerPayLine(agreed: number, claimed: number): { text: string; over: boolean } {
-  const { left, over } = payBalance(agreed, claimed)
+export function designerPayLine(agreed: number, claimed: number, direct = 0): { text: string; over: boolean } {
+  const { left, over } = payBalance(agreed, countedPay({ claimed, direct }))
   const rest = over > 0 ? `超過 ${formatMoney(over)}` : `還可請 ${formatMoney(left)}`
-  return { text: `議定工錢 ${formatMoney(agreed)}・師傅已請 ${formatMoney(claimed)}・${rest}`, over: over > 0 }
+  const parts = [`議定工錢 ${formatMoney(agreed)}`, `師傅已請 ${formatMoney(claimed)}`, direct > 0 ? `另外記 ${formatMoney(direct)}` : '', rest]
+  return { text: parts.filter(Boolean).join('・'), over: over > 0 }
 }
 
 export type PayTerms = { amount: number; perDay: boolean }
@@ -52,11 +57,6 @@ function lastTerms(last: CrewLastPay): PayTerms {
 }
 
 export type LastPayHint = { text: string; prefill: number | null }
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
 
 export function contactLastPayLine(last: CrewLastPay): string {
   const terms = lastTerms(last)
@@ -117,10 +117,6 @@ export type SavedAgreedPay = CrewAgreedPaySaved
 
 export function hasAgreedPay(saved: CrewAgreedPaySaved | null): saved is SavedAgreedPay {
   return saved !== null && payTermsOf(saved) !== null
-}
-
-export function payTermsChanged(before: PayTerms | null, after: PayTerms | null): boolean {
-  return after !== null && (before === null || !sameTerms(before, after))
 }
 
 export type PayAckState = { kind: 'none' } | { kind: 'agreed'; ack: CrewPayAck } | { kind: 'changed'; ack: CrewPayAck }

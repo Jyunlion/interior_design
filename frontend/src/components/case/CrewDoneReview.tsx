@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, photoUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
 import {
   crewDoneConfirmedMessage,
@@ -18,6 +18,7 @@ import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
 import StandardsReminder from './StandardsReminder.tsx'
@@ -94,15 +95,7 @@ function ReworkDetails({ assignment }: { assignment: CrewAssignment }) {
   return (
     <>
       <p className="pre-wrap">{rework.note}</p>
-      {rework.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {rework.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}補做照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={rework.photoIds} srcFor={photoUrl} alt={`${assignment.trade}補做照片`} />
     </>
   )
 }

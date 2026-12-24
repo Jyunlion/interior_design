@@ -1,15 +1,18 @@
-import { siteViews, type SiteView } from './caseTabs.ts'
-import { agendaPath } from './agendaPath.ts'
+import { designViews, siteViews, type DesignView, type SiteView } from './caseTabs.ts'
+import { agendaRecordPath, openedFromAgenda } from './agendaPath.ts'
 import { type ListKind, listPath } from './clientList.ts'
+import { spaceBackPath } from './spacePaths.ts'
 
-export type ListEntry = 'proposals' | SiteView
+export type ListEntry = DesignView | SiteView
+
+const entries: readonly { key: ListEntry }[] = [...designViews, ...siteViews]
 
 function listEntry(from: string | null): ListEntry {
-  return siteViews.find(({ key }) => key === from)?.key ?? 'proposals'
+  return entries.find(({ key }) => key === from)?.key ?? 'design'
 }
 
-export function finalPath(caseId: number, from: ListEntry = 'proposals'): string {
-  return `/cases/${caseId}/final${from === 'proposals' ? '' : `?from=${from}`}`
+export function finalPath(caseId: number, from: ListEntry = 'design'): string {
+  return `/cases/${caseId}/final${from === 'design' ? '' : `?from=${from}`}`
 }
 
 export function finalEntry(params: URLSearchParams): ListEntry {
@@ -21,8 +24,12 @@ export function listFromFinal(kind: ListKind, caseId: number, from: ListEntry): 
 }
 
 export function listBackPath(params: URLSearchParams, caseId: number): string {
-  if (params.get('via') === 'agenda') {
-    return agendaPath(caseId)
+  if (openedFromAgenda(params)) {
+    return agendaRecordPath(caseId)
+  }
+  const space = spaceBackPath(params, caseId)
+  if (space) {
+    return space
   }
   const from = finalEntry(params)
   return params.get('via') === 'final' ? finalPath(caseId, from) : `/cases/${caseId}?tab=${from}`

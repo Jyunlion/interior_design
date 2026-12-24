@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -49,6 +50,30 @@ func readBack(t *testing.T, d Document) [][]string {
 		t.Fatal(err)
 	}
 	return rows
+}
+
+func TestFilePropertiesNameTheStudioAndTheIssueDay(t *testing.T) {
+	document := fixture()
+	document.IssuedAt = time.Date(2026, 12, 19, 10, 0, 0, 0, time.FixedZone("Taipei", 8*60*60))
+	for name, want := range map[string]string{"木子設計": "木子設計", " ": "設計師"} {
+		document.Studio.Name = name
+		var buffer bytes.Buffer
+		if err := document.Write(&buffer); err != nil {
+			t.Fatal(err)
+		}
+		file, err := excelize.OpenReader(&buffer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		properties, err := file.GetDocProps()
+		_ = file.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if properties.Creator != want || properties.LastModifiedBy != want || properties.Title != "報價單" || properties.Created != "2026-12-19T02:00:00Z" || properties.Modified != properties.Created {
+			t.Errorf("properties = %+v", properties)
+		}
+	}
 }
 
 func rowWith(rows [][]string, text string) []string {

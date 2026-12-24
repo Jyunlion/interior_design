@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +19,7 @@ const (
 	ProposalDraft     ProposalStatus = "draft"
 	ProposalSent      ProposalStatus = "sent"
 	ProposalConfirmed ProposalStatus = "confirmed"
+	ProposalAsked     ProposalStatus = "asked"
 )
 
 const (
@@ -42,6 +44,9 @@ type ProposalItemInput struct {
 	PhotoID int64  `json:"photoId"`
 	Title   string `json:"title"`
 	Spec    string `json:"spec"`
+
+	Reaction string `json:"reaction"`
+	Cover    bool   `json:"cover,omitempty"`
 }
 
 type ProposalSectionInput struct {
@@ -66,7 +71,7 @@ type ProposalInput struct {
 type ProposalItem struct {
 	ID int64 `json:"id"`
 	ProposalItemInput
-	Reaction string `json:"reaction"`
+	ReactionInPerson bool `json:"reactionInPerson,omitempty"`
 }
 
 type ProposalSection struct {
@@ -83,6 +88,8 @@ type ProposalOption struct {
 	Description string            `json:"description"`
 	Chosen      bool              `json:"chosen"`
 	Sections    []ProposalSection `json:"sections"`
+
+	ChosenInPerson bool `json:"chosenInPerson,omitempty"`
 }
 
 type Proposal struct {
@@ -98,7 +105,10 @@ type Proposal struct {
 	SentAt       *time.Time       `json:"sentAt"`
 	ConfirmedAt  *time.Time       `json:"confirmedAt"`
 	ConfirmedBy  string           `json:"confirmedBy"`
+	AskedAt      *time.Time       `json:"askedAt"`
+	AskedBy      string           `json:"askedBy"`
 	Comment      string           `json:"comment"`
+	InPersonAt   *time.Time       `json:"inPersonAt,omitempty"`
 	Superseded   bool             `json:"superseded"`
 	Options      []ProposalOption `json:"options"`
 	ShareToken   string           `json:"shareToken,omitempty"`
@@ -112,11 +122,17 @@ type Proposal struct {
 
 type ProposalBrief struct {
 	ID             int64          `json:"id"`
+	GroupID        int64          `json:"groupId"`
+	LatestID       int64          `json:"latestId"`
 	Title          string         `json:"title"`
 	Version        int            `json:"version"`
 	Status         ProposalStatus `json:"status"`
 	SentAt         *time.Time     `json:"sentAt"`
 	ConfirmedAt    *time.Time     `json:"confirmedAt"`
+	ConfirmedBy    string         `json:"confirmedBy"`
+	Option         string         `json:"option"`
+	InPersonAt     *time.Time     `json:"inPersonAt"`
+	InPersonOption string         `json:"inPersonOption"`
 	LastRemindedAt *time.Time     `json:"lastRemindedAt"`
 	RemindCount    int            `json:"remindCount"`
 	ShareToken     string         `json:"shareToken"`
@@ -129,7 +145,7 @@ func (p Proposal) ForClient() Proposal {
 	p.Revision = p.Revision.forClient()
 	p.LastRemindedAt = nil
 	p.RemindCount = 0
-	return p
+	return p.withoutInPerson()
 }
 
 func proposalOptionName(index int) string {
@@ -151,6 +167,7 @@ func (input ProposalInput) normalized() (ProposalInput, error) {
 	}
 	long := tooLong(input.Title, maxProposalNameRunes) || tooLong(input.DesignerNote, maxProposalNoteRunes)
 	photos := 0
+	covered := false
 	options := make([]ProposalOptionInput, len(input.Options))
 	for i, option := range input.Options {
 		normalized, err := option.normalized(i)
@@ -159,6 +176,11 @@ func (input ProposalInput) normalized() (ProposalInput, error) {
 		}
 		for _, section := range normalized.Sections {
 			photos += len(section.Items)
+			for k := range section.Items {
+				item := &section.Items[k]
+				item.Cover = item.Cover && !covered
+				covered = covered || item.Cover
+			}
 		}
 		options[i] = normalized
 	}
@@ -223,6 +245,9 @@ func (section ProposalSectionInput) normalized() (ProposalSectionInput, error) {
 		if tooLong(item.Title, maxProposalNameRunes) || tooLong(item.Spec, maxProposalSpecRunes) {
 			return section, fmt.Errorf("%w: proposal text is too long", ErrInvalid)
 		}
+		if !knownProposalReaction(item.Reaction) {
+			return section, fmt.Errorf("%w: unknown proposal reaction", ErrInvalid)
+		}
 		items[i] = item
 	}
 	section.Colors, section.Items = colors, items
@@ -231,25 +256,29 @@ func (section ProposalSectionInput) normalized() (ProposalSectionInput, error) {
 
 const newerSentProposal = `EXISTS (SELECT 1 FROM design_proposals newer WHERE newer.group_id = p.group_id AND newer.version > p.version AND newer.sent_at IS NOT NULL)`
 
-const proposalColumns = `p.id, p.case_id, p.group_id, p.version, p.title, p.designer_note, p.status, p.created_at, p.updated_at, p.sent_at,
-	p.confirmed_at, p.confirmed_by, p.client_comment, p.last_reminded_at, p.remind_count, ` + newerSentProposal + `,
-	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareProposal) + `' AND l.target_id = p.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
-	(SELECT id FROM design_proposals latest WHERE latest.group_id = p.group_id ORDER BY latest.version DESC LIMIT 1)`
+const latestProposalID = `(SELECT id FROM design_proposals latest WHERE latest.group_id = p.group_id ORDER BY latest.version DESC LIMIT 1)`
 
-const clientProposalBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', p.id, 'title', p.title, 'version', p.version, 'status', p.status, 'sentAt', p.sent_at,
-	'confirmedAt', p.confirmed_at, 'lastRemindedAt', p.last_reminded_at, 'remindCount', p.remind_count, 'shareToken', pl.token) ORDER BY p.group_id, p.version), '[]')::text
+const proposalColumns = `p.id, p.case_id, p.group_id, p.version, p.title, p.designer_note, p.status, p.created_at, p.updated_at, p.sent_at,
+	p.confirmed_at, p.confirmed_by, p.asked_at, p.asked_by, p.client_comment, p.in_person_at, p.last_reminded_at, p.remind_count, ` + newerSentProposal + `,
+	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareProposal) + `' AND l.target_id = p.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
+	` + latestProposalID
+
+const schemeName = `CASE WHEN o.name ~ '^方案 [A-Z]$' AND NOT EXISTS (SELECT 1 FROM design_proposal_options other WHERE other.proposal_id = o.proposal_id AND other.id <> o.id) THEN '' ELSE o.name END`
+
+const clientProposalBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', p.id, 'groupId', p.group_id, 'latestId', ` + latestProposalID + `, 'title', p.title, 'version', p.version, 'status', p.status, 'sentAt', p.sent_at,
+	'confirmedAt', p.confirmed_at, 'confirmedBy', p.confirmed_by, 'option', (SELECT ` + schemeName + ` FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen LIMIT 1), 'inPersonAt', p.in_person_at, 'inPersonOption', (SELECT ` + schemeName + ` FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen_in_person LIMIT 1), 'lastRemindedAt', p.last_reminded_at, 'remindCount', p.remind_count, 'shareToken', pl.token) ORDER BY p.group_id, p.version), '[]')::text
 	FROM design_proposals p
 	JOIN LATERAL (SELECT token FROM share_links WHERE kind = '` + string(ShareProposal) + `' AND target_id = p.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) pl ON true
-	WHERE p.case_id = c.id AND ((p.status = '` + string(ProposalSent) + `' AND NOT ` + newerSentProposal + `)
+	WHERE p.case_id = c.id AND ((p.status IN ('` + string(ProposalSent) + `', '` + string(ProposalAsked) + `') AND NOT ` + newerSentProposal + `)
 	   OR (p.status = '` + string(ProposalConfirmed) + `' AND NOT EXISTS (SELECT 1 FROM design_proposals later
 	        WHERE later.group_id = p.group_id AND later.version > p.version AND later.confirmed_at IS NOT NULL))))`
 
 func scanProposal(row rowScanner) (Proposal, error) {
 	var proposal Proposal
 	var createdAt, updatedAt string
-	var sentAt, confirmedAt, remindedAt sql.NullString
+	var sentAt, confirmedAt, askedAt, inPersonAt, remindedAt sql.NullString
 	err := row.Scan(&proposal.ID, &proposal.CaseID, &proposal.GroupID, &proposal.Version, &proposal.Title, &proposal.DesignerNote, &proposal.Status,
-		&createdAt, &updatedAt, &sentAt, &confirmedAt, &proposal.ConfirmedBy, &proposal.Comment, &remindedAt, &proposal.RemindCount,
+		&createdAt, &updatedAt, &sentAt, &confirmedAt, &proposal.ConfirmedBy, &askedAt, &proposal.AskedBy, &proposal.Comment, &inPersonAt, &remindedAt, &proposal.RemindCount,
 		&proposal.Superseded, &proposal.ShareToken, &proposal.LatestID)
 	if err != nil {
 		return Proposal{}, err
@@ -258,6 +287,8 @@ func scanProposal(row rowScanner) (Proposal, error) {
 	proposal.UpdatedAt = mustParseTime(updatedAt)
 	proposal.SentAt = parseTime(sentAt)
 	proposal.ConfirmedAt = parseTime(confirmedAt)
+	proposal.AskedAt = parseTime(askedAt)
+	proposal.InPersonAt = parseTime(inPersonAt)
 	proposal.LastRemindedAt = parseTime(remindedAt)
 	proposal.Options = []ProposalOption{}
 	return proposal, nil
@@ -266,13 +297,13 @@ func scanProposal(row rowScanner) (Proposal, error) {
 func proposalItemsBySection(ctx context.Context, q queryer, where string, args []any) (map[int64][]ProposalItem, error) {
 	bySection := map[int64][]ProposalItem{}
 	err := eachRow(ctx, q, "proposal items",
-		`SELECT i.section_id, i.id, i.photo_id, i.title, i.spec, i.reaction FROM design_proposal_items i
+		`SELECT i.section_id, i.id, i.photo_id, i.title, i.spec, i.reaction, i.reaction_in_person, i.cover FROM design_proposal_items i
 		 JOIN design_proposal_sections s ON s.id = i.section_id JOIN design_proposal_options o ON o.id = s.option_id
 		 JOIN design_proposals p ON p.id = o.proposal_id WHERE `+where+` ORDER BY i.section_id, i.position`, args,
 		func(row rowScanner) error {
 			var sectionID int64
 			var item ProposalItem
-			if err := row.Scan(&sectionID, &item.ID, &item.PhotoID, &item.Title, &item.Spec, &item.Reaction); err != nil {
+			if err := row.Scan(&sectionID, &item.ID, &item.PhotoID, &item.Title, &item.Spec, &item.Reaction, &item.ReactionInPerson, &item.Cover); err != nil {
 				return err
 			}
 			bySection[sectionID] = append(bySection[sectionID], item)
@@ -315,12 +346,12 @@ func proposalOptionsByProposal(ctx context.Context, q queryer, where string, arg
 	}
 	byProposal := map[int64][]ProposalOption{}
 	err = eachRow(ctx, q, "proposal options",
-		`SELECT o.proposal_id, o.id, o.name, o.description, o.chosen FROM design_proposal_options o
+		`SELECT o.proposal_id, o.id, o.name, o.description, o.chosen, o.chosen_in_person FROM design_proposal_options o
 		 JOIN design_proposals p ON p.id = o.proposal_id WHERE `+where+` ORDER BY o.proposal_id, o.position`, args,
 		func(row rowScanner) error {
 			var proposalID int64
 			option := ProposalOption{Sections: []ProposalSection{}}
-			if err := row.Scan(&proposalID, &option.ID, &option.Name, &option.Description, &option.Chosen); err != nil {
+			if err := row.Scan(&proposalID, &option.ID, &option.Name, &option.Description, &option.Chosen, &option.ChosenInPerson); err != nil {
 				return err
 			}
 			option.Sections = append(option.Sections, sections[option.ID]...)
@@ -397,6 +428,7 @@ type proposalState struct {
 	caseID       int64
 	groupID      int64
 	status       ProposalStatus
+	inPerson     bool
 	superseded   bool
 	latestID     int64
 	latestStatus ProposalStatus
@@ -413,17 +445,17 @@ func lockProposal(ctx context.Context, tx *Tx, id int64) (proposalState, error) 
 	}
 	found := false
 	err := eachRow(ctx, tx, "proposal versions",
-		`SELECT id, version, status, sent_at IS NOT NULL FROM design_proposals WHERE group_id = ? ORDER BY version`, []any{state.groupID},
+		`SELECT id, version, status, sent_at IS NOT NULL, in_person_at IS NOT NULL FROM design_proposals WHERE group_id = ? ORDER BY version`, []any{state.groupID},
 		func(row rowScanner) error {
 			var versionID int64
 			var version int
 			var status ProposalStatus
-			var sent bool
-			if err := row.Scan(&versionID, &version, &status, &sent); err != nil {
+			var sent, inPerson bool
+			if err := row.Scan(&versionID, &version, &status, &sent, &inPerson); err != nil {
 				return err
 			}
 			if versionID == id {
-				state.status, found = status, true
+				state.status, state.inPerson, found = status, inPerson, true
 			} else if found && sent {
 				state.superseded = true
 			}
@@ -524,11 +556,15 @@ func insertProposalContent(ctx context.Context, tx *Tx, caseID, proposalID int64
 	}
 	var itemRows proposalRows
 	var photoIDs []int64
+	var reactions []string
+	var covers []bool
 	for i, option := range options {
 		for j, section := range option.Sections {
 			for k, item := range section.Items {
 				itemRows.add(sectionIDs[proposalSlot{optionIDs[proposalSlot{proposalID, i}], j}], k, item.Title, item.Spec)
 				photoIDs = append(photoIDs, item.PhotoID)
+				reactions = append(reactions, item.Reaction)
+				covers = append(covers, item.Cover)
 			}
 		}
 	}
@@ -539,9 +575,9 @@ func insertProposalContent(ctx context.Context, tx *Tx, caseID, proposalID int64
 		return err
 	}
 	_, err = insertProposalRows(ctx, tx,
-		`INSERT INTO design_proposal_items (section_id, position, title, spec, photo_id)
-		 SELECT * FROM unnest(CAST(? AS BIGINT[]), CAST(? AS INTEGER[]), CAST(? AS TEXT[]), CAST(? AS TEXT[]), CAST(? AS BIGINT[])) RETURNING id, section_id, position`,
-		itemRows.parents, itemRows.positions, itemRows.names, itemRows.descriptions, photoIDs)
+		`INSERT INTO design_proposal_items (section_id, position, title, spec, photo_id, reaction, cover, reaction_in_person)
+		 SELECT given.*, given.reaction <> '' FROM unnest(CAST(? AS BIGINT[]), CAST(? AS INTEGER[]), CAST(? AS TEXT[]), CAST(? AS TEXT[]), CAST(? AS BIGINT[]), CAST(? AS TEXT[]), CAST(? AS BOOLEAN[])) given(section_id, position, title, spec, photo_id, reaction, cover) RETURNING id, section_id, position`,
+		itemRows.parents, itemRows.positions, itemRows.names, itemRows.descriptions, photoIDs, reactions, covers)
 	return err
 }
 
@@ -617,7 +653,7 @@ func (s *Store) SendProposal(ctx context.Context, id int64) (Proposal, error) {
 		if err != nil {
 			return err
 		}
-		if state.status == ProposalConfirmed {
+		if state.status.answered() {
 			return fmt.Errorf("%w: proposal is already answered", ErrWrongState)
 		}
 		now := s.timestamp()
@@ -694,7 +730,7 @@ func (p Proposal) asInput() ProposalInput {
 		for j, section := range option.Sections {
 			items := make([]ProposalItemInput, len(section.Items))
 			for k, item := range section.Items {
-				items[k] = item.ProposalItemInput
+				items[k] = ProposalItemInput{PhotoID: item.PhotoID, Title: item.Title, Spec: item.Spec, Cover: item.Cover}
 			}
 			sections[j] = ProposalSectionInput{Name: section.Name, Description: section.Description, Colors: section.Colors, Items: items}
 		}
@@ -709,7 +745,7 @@ func (s *Store) DeleteProposal(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		if state.status == ProposalConfirmed {
+		if state.status.answered() {
 			return fmt.Errorf("%w: an answered proposal cannot be deleted", ErrWrongState)
 		}
 		if state.latestID != id {
@@ -752,10 +788,11 @@ type ProposalReactionInput struct {
 }
 
 type ProposalReplyInput struct {
-	Name      string                  `json:"name"`
-	OptionID  int64                   `json:"optionId"`
-	Comment   string                  `json:"comment"`
-	Reactions []ProposalReactionInput `json:"reactions"`
+	Name       string                  `json:"name"`
+	OptionID   int64                   `json:"optionId"`
+	AsksChange bool                    `json:"asksChange"`
+	Comment    string                  `json:"comment"`
+	Reactions  []ProposalReactionInput `json:"reactions"`
 }
 
 const (
@@ -763,14 +800,33 @@ const (
 	ProposalDisliked = "dislike"
 )
 
+func (status ProposalStatus) answered() bool {
+	return status == ProposalConfirmed || status == ProposalAsked
+}
+
+func (input ProposalReplyInput) checkedAnswer() error {
+	switch {
+	case !input.AsksChange:
+		return nil
+	case input.OptionID != 0:
+		return fmt.Errorf("%w: pick a proposal option or ask for changes, not both", ErrInvalid)
+	case input.Comment == "" && !slices.ContainsFunc(input.Reactions, func(mark ProposalReactionInput) bool { return mark.Reaction == ProposalDisliked }):
+		return fmt.Errorf("%w: say what to change in the proposal", ErrInvalid)
+	}
+	return nil
+}
+
 func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReplyInput, by Requester) error {
 	name, err := signerName(by.Name)
 	if err != nil {
 		return err
 	}
-	comment := strings.TrimSpace(input.Comment)
-	if tooLong(comment, maxProposalTextRunes) {
+	input.Comment = strings.TrimSpace(input.Comment)
+	if tooLong(input.Comment, maxProposalTextRunes) {
 		return fmt.Errorf("%w: proposal comment is too long", ErrInvalid)
+	}
+	if err := input.checkedAnswer(); err != nil {
+		return err
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		state, err := lockProposal(ctx, tx, id)
@@ -783,7 +839,11 @@ func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReply
 		if state.status != ProposalSent {
 			return fmt.Errorf("%w: proposal is already answered", ErrWrongState)
 		}
-		if err := chooseProposalOption(ctx, tx, id, input.OptionID); err != nil {
+		answer := `status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?`
+		status := ProposalConfirmed
+		if input.AsksChange {
+			answer, status = `status = ?, asked_at = ?, asked_by = ?, asked_ip = ?, asked_user_agent = ?`, ProposalAsked
+		} else if err := chooseProposalOption(ctx, tx, id, input.OptionID); err != nil {
 			return err
 		}
 		if err := saveProposalReactions(ctx, tx, id, input.Reactions); err != nil {
@@ -791,8 +851,7 @@ func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReply
 		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE design_proposals SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ? WHERE id = ?`,
-			ProposalConfirmed, now, name, by.IP, by.UserAgent, comment, id); err != nil {
+			`UPDATE design_proposals SET `+answer+`, client_comment = ? WHERE id = ?`, status, now, name, by.IP, by.UserAgent, input.Comment, id); err != nil {
 			return fmt.Errorf("answer proposal: %w", err)
 		}
 		return touchCase(ctx, tx, state.caseID, now)
@@ -830,7 +889,7 @@ func saveProposalReactions(ctx context.Context, tx *Tx, proposalID int64, reacti
 		values = append(values, reaction)
 	}
 	result, err := tx.ExecContext(ctx,
-		`UPDATE design_proposal_items i SET reaction = marks.reaction
+		`UPDATE design_proposal_items i SET reaction = marks.reaction, reaction_in_person = FALSE
 		 FROM unnest(CAST(? AS BIGINT[]), CAST(? AS TEXT[])) marks(id, reaction), design_proposal_sections s, design_proposal_options o
 		 WHERE i.id = marks.id AND s.id = i.section_id AND o.id = s.option_id AND o.proposal_id = ?`, itemIDs, values, proposalID)
 	if err != nil {

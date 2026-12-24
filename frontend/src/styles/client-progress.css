@@ -1,36 +1,99 @@
-.client-todos__signer {
-  padding: 4px 12px 12px;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
-.client-todos__signer .signer-name {
-  margin-bottom: -8px;
-}
-
 .client-todos__kind,
 .client-todos__passed {
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.client-todos > h2:focus {
+.client-todos :is(h2, p):focus {
   outline: none;
 }
 
-.client-todos__total {
+.client-todos h2 {
+  font-size: 1.125rem;
+}
+
+.client-todos--urgent {
+  gap: 8px;
+}
+
+.client-todos__fold > summary {
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  color: var(--ink);
+  list-style: none;
+}
+
+.client-todos__line {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-width: 0;
+}
+
+.client-todos__fold > summary::-webkit-details-marker,
+.client-todos__quiet > summary::-webkit-details-marker {
+  display: none;
+}
+
+.client-todos__fold > summary::after {
+  content: "▾";
+  color: var(--primary);
+  font-size: 1.25rem;
+  transition: transform 0.15s;
+}
+
+.client-todos__fold[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.client-todos__fold[open] > summary {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.client-todos__fold > .group {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.client-todos__when {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
+}
+
+.client-todos__quiet {
+  margin-top: -8px;
+}
+
+.client-todos__quiet > summary {
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  list-style: none;
+}
+
+.client-todos__quiet > summary::after {
+  content: "▾";
+  color: var(--primary);
+}
+
+.client-todos__quiet > * + * {
+  margin-top: 8px;
 }
 
 .client-waiting h3 {
   margin: 0 0 8px;
   font-size: 0.9375rem;
-}
-
-.client-todos .client-waiting .group {
-  border-left: 0;
 }
 
 .client-waiting__item > .button {
@@ -66,10 +129,4 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-
-@media print {
-  .client-todos__list > li[hidden] {
-    display: list-item;
-  }
 }

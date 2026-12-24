@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openWholeCase } from './designer.ts'
 import { apiCall, failedApiCalls, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Outlets = { outlets: { id: number; purpose: string }[] }
@@ -16,10 +16,10 @@ test('typing survives another row, the back button and a link @iphone', async ({
   const failures = failedApiCalls(page)
   await logIn(page)
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `打字 ${uniqueSuffix()}`, clientName: '林小姐' })
-  const purposes = ['電視櫃', '沙發左', '沙發右', '書桌', '落地窗', '玄關櫃']
+  const purposes = ['電視櫃', '沙發左', '沙發右', '冰箱', '電鍋', '洗衣機', '除濕機', '吸塵器', '掃地機', '書桌', '落地窗', '玄關櫃']
   await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: purposes.map(outlet) })
   const room = page.getByRole('region', { name: '客廳', exact: true })
-  const row = (purpose: string) => room.locator('button.outlet-row').filter({ hasText: purpose })
+  const row = (purpose: string) => room.locator('button.sheet-row__main').filter({ hasText: purpose })
   const typed = room.getByLabel('用途或位置')
 
   await test.step('opening another row saves the first one, without moving the page under the finger', async () => {
@@ -77,14 +77,26 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5) })
   const tab = (name: string) => page.getByRole('tab', { name })
 
-  await test.step('switching tabs asks; not saving leaves, and nothing is asked twice', async () => {
+  await test.step('closing a new selection asks', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('項目', { exact: true }).fill('地磚')
-    await tab('帳務').click()
+    await page.getByRole('button', { name: '選材', exact: true }).click()
     await expect(asking(page)).toContainText('地磚')
     await asking(page).getByRole('button', { name: '留下' }).click()
     await expect(page.getByLabel('項目', { exact: true })).toHaveValue('地磚')
+    await page.getByRole('button', { name: '選材', exact: true }).click()
+    await asking(page).getByRole('button', { name: '不存' }).click()
+    await expect(page.getByLabel('項目', { exact: true })).toHaveCount(0)
+  })
+
+  await test.step('switching tabs asks; not saving leaves, and nothing is asked twice', async () => {
+    await page.getByRole('button', { name: '＋ 新增下訂' }).click()
+    await page.getByLabel('品項', { exact: true }).fill('木皮')
+    await tab('帳務').click()
+    await expect(asking(page)).toContainText('木皮')
+    await asking(page).getByRole('button', { name: '留下' }).click()
+    await expect(page.getByLabel('品項', { exact: true })).toHaveValue('木皮')
     await tab('帳務').click()
     await asking(page).getByRole('button', { name: '不存' }).click()
     await expect(tab('帳務')).toHaveAttribute('aria-selected', 'true')
@@ -92,10 +104,12 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
   })
 
   await test.step('a half typed todo stays while tabs change, and is asked about when leaving the case', async () => {
+    await openWholeCase(page)
     await page.getByRole('button', { name: '＋ 新增待辦' }).click()
     await page.getByRole('textbox', { name: '新增待辦' }).fill('問磁磚顏色')
     await tab('工地').click()
     await expect(tab('工地')).toHaveAttribute('aria-selected', 'true')
+    await openWholeCase(page)
     await expect(page.getByRole('textbox', { name: '新增待辦' })).toHaveValue('問磁磚顏色')
     await page.getByRole('link', { name: '編輯', exact: true }).first().click()
     await asking(page).getByRole('button', { name: '儲存後離開' }).click()

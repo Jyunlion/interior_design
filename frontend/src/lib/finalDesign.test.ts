@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinalDesign, OpenFinalItem } from '../api/types.ts'
-import { finalDesignMessage, finalHeadline, finalRow, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
+import { finalDesignMessage, finalHeadline, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
 
 const today = '2026-12-23'
 const electrician = { assignmentId: 3, trade: '水電', startsOn: '2026-12-26' }
@@ -20,13 +20,6 @@ describe('final design overview', () => {
     expect(finalHeadline(design({}))).toBe('還沒有要定案的內容')
   })
 
-  it('keeps the lists it replaced findable by name from the case row', () => {
-    expect(finalRow(design({ absent: ['outlets', 'cabinets', 'needs', 'sizes'] }), today)).toEqual({ title: '定案總覽', detail: '還沒列開關插座表、櫃體表，還沒問家電尺寸' })
-    expect(finalRow(design({ absent: ['sizes'] }), today).detail).toBe('還沒問家電尺寸')
-    expect(finalRow(design({ open: [outlets], absent: ['cabinets'] }), today)).toEqual({ title: '定案總覽：還有 1 件沒定', detail: '最早要用到的是水電 12/26（六）進場；還沒列櫃體表' })
-    expect(finalRow(design({ settled: [quote, cabinets] }), today)).toEqual({ title: '定案總覽：都定案了', detail: '已定案：報價單、櫃體表' })
-  })
-
   it('groups consecutive items by the crew that needs them', () => {
     expect(groupByCrew([outlets, { kind: 'quote', id: 5, crew: electrician }, curtains]).map(({ items }) => items.length)).toEqual([2, 1])
     expect(neededText({ ...electrician, startsOn: '2026-12-22' }, today)).toBe('水電 12/22（二）已進場')
@@ -44,8 +37,8 @@ describe('final design overview', () => {
   })
 
   it('names who confirmed what and when', () => {
-    expect(recordText('quote', quote.records[0])).toEqual({ title: '報價單 第 2 版', note: '林小姐 12/20 確認' })
-    expect(recordText('sizes', { id: 1, title: '冰箱', detail: '70×70×180 cm', at: signed.at, by: 'client' })).toEqual({ title: '冰箱', note: '70×70×180 cm・業主 12/20 填寫' })
+    expect(recordText('quote', quote.records[0])).toEqual({ title: '報價單', version: '第 2 版', note: '林小姐 確認', day: '12/20' })
+    expect(recordText('sizes', { id: 1, title: '冰箱', detail: '70×70×180 cm', at: signed.at, by: 'client' })).toEqual({ title: '冰箱', version: '', note: '70×70×180 cm・業主填寫', day: '12/20' })
   })
 
   it('writes a LINE text that lists only what the client page shows', () => {

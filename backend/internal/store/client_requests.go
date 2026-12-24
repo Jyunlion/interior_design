@@ -98,7 +98,8 @@ func (c Case) CanRequestChange() bool {
 }
 
 const clientRequestColumns = `id, case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at, source_kind, source_id,
-	COALESCE((SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = source_id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
+	COALESCE(CASE WHEN source_kind = '` + string(ShareQuote) + `' THEN (` + answeredQuoteToken + `)
+		ELSE (SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = source_id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) END, '')`
 
 func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, error) {
 	var request ClientRequest
@@ -149,8 +150,9 @@ func (s *Store) listClientRequests(ctx context.Context, scope caseScope) (byCase
 func (s *Store) ListDocumentQuestions(ctx context.Context, caseID int64, source ClientRequestSource) ([]ClientRequest, error) {
 	questions := []ClientRequest{}
 	err := eachRow(ctx, s.db, "document questions",
-		`SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? AND source_kind = ? AND source_id = ? ORDER BY id DESC`,
-		[]any{caseID, source.SourceKind, source.SourceID},
+		`SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? AND source_kind = ?
+		   AND (source_id = ? OR (source_kind = '`+string(ShareQuote)+`' AND source_id IN (SELECT earlier.id FROM quotes q CROSS JOIN LATERAL (`+quotesReplacedBefore("q.version")+`) earlier WHERE q.id = ?))) ORDER BY id DESC`,
+		[]any{caseID, source.SourceKind, source.SourceID, source.SourceID},
 		func(row rowScanner) error {
 			question, err := scanClientRequest(row)
 			question.PhotoIDs = []int64{}

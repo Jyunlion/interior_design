@@ -37,8 +37,8 @@ export function askableLines(drafts: DraftItem[], trade: string): AskableLines {
   return { ready, withoutQuantity: lines.length - ready.length }
 }
 
-export function askedLine(draft: DraftItem): CrewPriceLineInput {
-  return { name: draft.name.trim(), spec: draft.brandModel.trim(), space: draft.space?.trim() ?? '', unit: draft.unit.trim(), quantityMilli: parseQuantity(draft.quantity) ?? 0 }
+export function askedLine(draft: DraftItem, selectionId = 0): CrewPriceLineInput {
+  return { name: draft.name.trim(), spec: draft.brandModel.trim(), space: draft.space?.trim() ?? '', unit: draft.unit.trim(), quantityMilli: parseQuantity(draft.quantity) ?? 0, selectionId }
 }
 
 export type ElevatorChoice = '有電梯' | '沒電梯'
@@ -89,15 +89,25 @@ export function changedQuantities(request: Pick<CrewPriceRequest, 'trade' | 'lin
       return []
     }
     const { unit, quantityMilli } = askedLine(draft)
-    return unit === line.unit && quantityMilli === line.quantityMilli ? [] : [{ id: line.id, unit, quantityMilli }]
+    return unit === line.unit && quantityMilli === line.quantityMilli ? [] : [{ id: line.id, unit, quantityMilli, selectionId: null }]
   })
 }
 
-export function pricedOldQuantity(request: Pick<CrewPriceRequest, 'lines'>, quote: Pick<CrewPriceQuote, 'result'>): boolean {
+export type PricedOld = { quantity: boolean; material: boolean }
+
+export function pricedOldContent(request: Pick<CrewPriceRequest, 'lines'>, quote: Pick<CrewPriceQuote, 'result'>): PricedOld {
   if (quote.result) {
-    return quote.result.lines.some((line) => line.quantityChanged && line.state !== 'declined')
+    const wanted = quote.result.lines.filter((line) => line.state !== 'declined')
+    return { quantity: wanted.some((line) => line.quantityChanged), material: wanted.some((line) => line.materialChanged) }
   }
-  return request.lines.some((line) => line.unit !== line.askedUnit || line.quantityMilli !== line.askedQuantityMilli)
+  return {
+    quantity: request.lines.some((line) => line.unit !== line.askedUnit || line.quantityMilli !== line.askedQuantityMilli),
+    material: request.lines.some((line) => (line.material ?? '') !== (line.askedMaterial ?? '')),
+  }
+}
+
+export function changedWords({ quantity, material }: PricedOld): string {
+  return [quantity && '數量', material && '材料'].filter(Boolean).join('和')
 }
 
 export function quantityText(quantityMilli: number, unit: string): string {
@@ -184,6 +194,7 @@ export function askMessage(request: Pick<CrewPriceRequest, 'trade' | 'location' 
   return `${crewGreeting(crewName)}，想請您報${request.trade}的價${where}，共 ${request.lines.length} 項。點連結填單價，或直接報一個總價就好：`
 }
 
-export function quantityChangeMessage(request: Pick<CrewPriceRequest, 'trade'>, crewName: string, answered: boolean): string {
-  return `${crewGreeting(crewName)}，${request.trade}詢價的數量有改，連結裡已經是新的數量，${answered ? '價錢要改的話再送一次就好' : '麻煩照新的數量報價'}：`
+export function changeMessage(request: Pick<CrewPriceRequest, 'trade'>, crewName: string, answered: boolean, changed: PricedOld): string {
+  const what = changedWords(changed)
+  return `${crewGreeting(crewName)}，${request.trade}詢價的${what}有改，連結裡已經是新的${what}，${answered ? '價錢要改的話再送一次就好' : `麻煩照新的${what}報價`}：`
 }

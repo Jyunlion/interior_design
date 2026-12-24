@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
-	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = COALESCE(archived_at, ?) WHERE id = ?`, s.timestamp())
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = COALESCE(archived_at, ?) WHERE id = ? AND NOT is_sample`, s.timestamp())
 }
 
 func (s *Store) UnarchiveCase(ctx context.Context, id int64) (Case, error) {
@@ -43,7 +43,11 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM stop_notice_sends WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM stop_notice_cases WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM design_proposals WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM plan_pins WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM weekly_reports WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM plan_pin_holds WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM photos WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM photo_spots WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM punch_dispatches WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM punch_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM selection_take_backs WHERE case_id = ?`, []any{id}},
@@ -56,10 +60,13 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM design_steps WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_supplied_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM material_orders WHERE case_id = ?`, []any{id}},
+		{keepFeedbackConsent, []any{id}},
 		{`DELETE FROM client_feedback WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_warranty_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_measurements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_finish_changes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_shifts WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_moves WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM signatures WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM settlements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM repair_requests WHERE case_id = ?`, []any{id}},
@@ -68,12 +75,14 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM document_approvals WHERE document_id IN (SELECT id FROM case_documents WHERE case_id = ?)`, []any{id}},
 		{`DELETE FROM case_documents WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM meeting_agenda_lines WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM first_meeting_answers WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM meeting_notes WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_work_orders WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_assignments WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM payment_milestones WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM design_agreements WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM construction_contracts WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_estimates WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_content_views WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_list_asks WHERE case_id = ?`, []any{id}},
@@ -103,31 +112,40 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 		if !archived {
 			return fmt.Errorf("%w: archive the case before deleting it", ErrWrongState)
 		}
-		fileNames, err = casePhotoFiles(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		for _, step := range caseDeleteSteps(id) {
-			if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-				return fmt.Errorf("delete case data: %w", err)
-			}
-		}
-		return nil
+		fileNames, err = deleteCaseRows(ctx, tx, id)
+		return err
 	})
 	if err != nil {
 		return err
 	}
+	s.deleteCaseFiles(ctx, id, fileNames)
+	return nil
+}
+
+func deleteCaseRows(ctx context.Context, tx *Tx, id int64) (fileNames []string, err error) {
+	if fileNames, err = casePhotoFiles(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	for _, step := range caseDeleteSteps(id) {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return nil, fmt.Errorf("delete case data: %w", err)
+		}
+	}
+	return fileNames, nil
+}
+
+func (s *Store) deleteCaseFiles(ctx context.Context, id int64, fileNames []string) {
 	for _, file := range withThumbs(fileNames) {
 		if err := s.photos.Delete(ctx, file); err != nil {
 			slog.Warn("delete photo file", "case", id, "file", file, "error", err)
 		}
 	}
-	return nil
 }
 
 func casePhotoFiles(ctx context.Context, tx *Tx, caseID int64) ([]string, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT file_name FROM photos WHERE case_id = ? UNION ALL SELECT file_name FROM case_documents WHERE case_id = ?`, caseID, caseID)
+		`SELECT file_name FROM photos WHERE case_id = ? UNION ALL SELECT file_name FROM case_documents WHERE case_id = ?
+		 UNION ALL SELECT plan_file FROM case_documents WHERE case_id = ? AND plan_file <> ''`, caseID, caseID, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list case photos: %w", err)
 	}

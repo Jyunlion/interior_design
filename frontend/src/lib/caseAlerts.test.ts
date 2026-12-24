@@ -49,16 +49,19 @@ describe('sortCaseAlerts', () => {
 describe('splitCaseAlerts', () => {
   const dated = (day: number) => alert(`d${day}`, { dueOn: `2026-12-${day}` })
 
-  it('shows the five most urgent and folds the rest, losing none', () => {
+  it('shows the three most urgent and folds the rest, losing none', () => {
     const { shown, folded, all, foldedUrgent } = splitCaseAlerts([dated(25), dated(21), dated(24), dated(22), dated(23), dated(27), dated(26)], today)
-    expect(keys(shown)).toEqual(['d21', 'd22', 'd23', 'd24', 'd25'])
-    expect(keys(folded)).toEqual(['d26', 'd27'])
+    expect(keys(shown)).toEqual(['d21', 'd22', 'd23'])
+    expect(keys(folded)).toEqual(['d24', 'd25', 'd26', 'd27'])
     expect(all).toHaveLength(7)
     expect(foldedUrgent).toBe(0)
   })
 
-  it('does not fold a single row, which would take the same space', () => {
-    expect(splitCaseAlerts([21, 22, 23, 24, 25, 26].map(dated), today).folded).toEqual([])
+  it('never shows more than three, and says how many of the folded ones cannot wait', () => {
+    const standstills = Array.from({ length: 5 }, (_, index) => alert(`still-${index}`, { like: 'crewIssuesWaiting' }))
+    const { shown, folded, foldedUrgent } = splitCaseAlerts([dated(28), ...standstills], today)
+    expect([shown.length, folded.length, foldedUrgent]).toEqual([3, 3, 2])
+    expect(splitCaseAlerts([21, 22, 23].map(dated), today).folded).toEqual([])
   })
 })
 

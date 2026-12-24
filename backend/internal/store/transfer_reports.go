@@ -31,6 +31,8 @@ type TransferReportInput struct {
 	AccountLast5  string  `json:"accountLast5"`
 	Note          string  `json:"note"`
 	PhotoIDs      []int64 `json:"photoIds"`
+
+	Bills []TransferBillInput `json:"bills"`
 }
 
 type TransferReport struct {
@@ -43,6 +45,7 @@ type TransferReport struct {
 	ReportedAt    time.Time `json:"reportedAt"`
 	PhotoID       *int64    `json:"photoId,omitempty"`
 	BatchID       *int64    `json:"batchId,omitempty"`
+	BatchTotal    int64     `json:"batchTotal,omitempty"`
 }
 
 type TransferReportDismissInput struct {
@@ -103,6 +106,9 @@ func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input Tra
 	input, err := s.normalizeTransferReport(input)
 	if err != nil {
 		return err
+	}
+	if len(input.Bills) > 0 {
+		return s.reportTransferForBills(ctx, milestoneID, input)
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		var caseID, amount, paidAmount int64
@@ -316,7 +322,9 @@ func hasPendingTransferReport(ctx context.Context, tx *Tx, milestoneID int64) (b
 func pendingTransferReports(ctx context.Context, q queryer, filter string, args ...any) (map[int64][]TransferReport, error) {
 	result := map[int64][]TransferReport{}
 	err := eachRow(ctx, q, "transfer reports",
-		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at, r.photo_id, r.batch_id
+		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at, r.photo_id, r.batch_id,
+		   COALESCE((SELECT SUM(b.amount) FROM payment_transfer_reports b JOIN payment_milestones bm ON bm.id = b.milestone_id
+		     WHERE b.batch_id = r.batch_id AND b.resolution = '' AND bm.paid_at IS NULL), 0)
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
 		 WHERE `+filter+` AND r.resolution = '' AND m.paid_at IS NULL ORDER BY r.reported_at, r.id`, args,
 		func(row rowScanner) error {
@@ -325,7 +333,7 @@ func pendingTransferReports(ctx context.Context, q queryer, filter string, args 
 			var reportedAt string
 			var photoID, batchID sql.NullInt64
 			if err := row.Scan(&milestoneID, &report.ID, &report.Amount, &report.TransferredOn, &report.AccountLast5, &report.Note,
-				&report.ReportedBy, &reportedAt, &photoID, &batchID); err != nil {
+				&report.ReportedBy, &reportedAt, &photoID, &batchID, &report.BatchTotal); err != nil {
 				return err
 			}
 			report.ReportedAt = mustParseTime(reportedAt)
@@ -353,9 +361,11 @@ func (s *Store) recentDismissedReports(ctx context.Context, filter string, args 
 	since := formatTime(s.Now().AddDate(0, 0, -DismissNoticeDays))
 	result := map[int64]*DismissedTransferReport{}
 	err := eachRow(ctx, s.db, "dismissed transfer reports",
-		`SELECT DISTINCT ON (r.milestone_id) r.milestone_id, r.amount, r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
+		`SELECT DISTINCT ON (r.milestone_id) r.milestone_id,
+		   COALESCE((SELECT SUM(b.amount) FROM payment_transfer_reports b WHERE b.batch_id = r.batch_id AND b.resolution = r.resolution AND b.resolved_at = r.resolved_at), r.amount),
+		   r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
-		 WHERE r.resolution = ? AND r.resolved_at >= ? AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
+		 WHERE r.resolution = ? AND r.resolved_at >= ? AND `+awaitingClientPayment+` AND `+filter+`
 		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports n WHERE n.milestone_id = r.milestone_id AND n.id > r.id)
 		   AND NOT EXISTS (SELECT 1 FROM milestone_payments p WHERE p.milestone_id = r.milestone_id AND p.recorded_at > r.resolved_at)
 		 ORDER BY r.milestone_id, r.resolved_at DESC, r.id DESC`, append([]any{transferReportDismissed, since}, args...),

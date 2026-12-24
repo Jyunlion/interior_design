@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage, workOrdersApi } from '../../api/client.ts'
 import type { CrewAssignment, CrewWorkOrder, CrewWorkOrderInput, WorkOrderLine } from '../../api/types.ts'
+import { monthDay } from '../../lib/dateText.ts'
 import { formatShortDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { revealMessage, revealWhenSettled } from '../../lib/reveal.ts'
 import { baseOrderConfirmed, currentWorkOrders, designerOrderTitle, draftForm, editForm, extraForm, extrasHint, materialsText, orderStatus, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
@@ -113,8 +114,7 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, asking, onS
     setBusy(true)
     try {
       const draft = await workOrdersApi.draft(id)
-      const [, month, day] = draft.quotedAt.split('-').map(Number)
-      open({ form: draftForm(draft), source: draft.quotedAt ? `已帶入${who} ${month}/${day} 的報價，可以改。` : '', remark: draft.quoteRemark, confirmed: false })
+      open({ form: draftForm(draft), source: draft.quotedAt ? `已帶入${who} ${monthDay(draft.quotedAt)} 的報價，可以改。` : '', remark: draft.quoteRemark, confirmed: false })
     } catch (failure) {
       setError(errorMessage(failure))
     }

@@ -10,6 +10,8 @@ import type {
   FinishChange,
   Activity,
   Case,
+  CaseCoverChoices,
+  DesignOverview,
   CaseInput,
   CatalogInput,
   CatalogItem,
@@ -29,6 +31,7 @@ import type {
   CoverHold,
   CrewAssignment,
   CrewAssignmentInput,
+  CrewBookEntry,
   CrewContact,
   CrewContactDetail,
   CrewStatementShare,
@@ -102,15 +105,15 @@ import type {
   CalendarFeed,
   SearchResults,
 } from './types.ts'
-import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
-import { rememberSignedIn } from '../lib/sessionHint.ts'
+import { request, sessionApi } from './request.ts'
 import { crewInsuranceInput } from './inputs.ts'
 import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, surfacesInput } from './inputs.ts'
 import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
 import { crewWorkOrderInput, crewWorkOrderObjectionInput, crewWorkOrderSkipInput, workOrderConfirmInput } from './inputs.ts'
 import type { CrewWorkOrderDraft, CrewWorkOrderInput, CrewWorkOrderObjectionInput } from './types.ts'
 import type { AskCabinetsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule } from './types.ts'
-import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import type { DesignStageStepKey } from './types.ts'
+import { caseCoverInput, designStageSkipInput, designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
@@ -162,20 +165,20 @@ import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { CrewMessageItem, CrewSelectionCount } from './types.ts'
 import type { CrewAgreedPaySaved } from './types.ts'
-import { transferReportDismissInput, transferReportInput } from './inputs.ts'
+import { transferBatchInput, transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
-import { agendaLineInput, agendaOwnLineInput, agendaPick, agendaPicksInput } from './inputs.ts'
-import type { AgendaLineInput, AgendaPick, MeetingAgenda } from './types.ts'
+import { agendaLineInput, agendaMinutesInput, agendaOwnLineInput, agendaPick, agendaPicksInput, selectionInPersonInput } from './inputs.ts'
+import type { AgendaLineInput, AgendaPick, MeetingAgenda, MeetingChanges } from './types.ts'
 import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
 import { estimateInput } from './inputs.ts'
 import { unneededItemsInput } from './inputs.ts'
 import type { QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import type { CaseEstimates, Estimate, EstimateInput, EstimateSuggestion } from './types.ts'
-import type { IntakeMeetingInput, LeadBoard, LeadKind, StaleLead } from './types.ts'
-import type { TransferBatchResult, TransferReportInput } from './types.ts'
+import type { IntakeMeetingInput, LeadBoard, LeadKind } from './types.ts'
+import type { TransferBatchDismissal, TransferBatchInput, TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentDueInput, paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
@@ -195,6 +198,7 @@ import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemSizeInput,
 import { materialOrderInput } from './inputs.ts'
 import { selectionCrewSuppliedInput, selectionDecideByInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
 import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
+import type { ScheduleSite } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
@@ -213,143 +217,10 @@ import type { SelectionAnswers, SelectionsReminder, SelectionTakeBack, Selection
 import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, newSelectionInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly studio: Studio | undefined
-
-  constructor(status: number, code: string, message: string, studio?: Studio) {
-    super(message)
-    this.status = status
-    this.code = code
-    this.studio = studio
-  }
-
-  get retryable(): boolean {
-    return isRetryableStatus(this.status)
-  }
-}
-
-export function isRetryableError(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.retryable
-}
-
-async function fetchApi(path: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(`/api${path}`, init)
-  } catch {
-    throw new ApiError(0, 'network', networkErrorMessage)
-  }
-}
-
-type SharedGet = { promise: Promise<unknown>; keepUntil: number | null; prefetched: boolean }
-
-const prefetchKeepMs = 5000
-const sharedGets = new Map<string, SharedGet>()
-let prefetching = false
-
-export function prefetch(start: () => void) {
-  prefetching = true
-  try {
-    start()
-  } finally {
-    prefetching = false
-  }
-}
-
-export function forgetSharedRequests() {
-  sharedGets.clear()
-}
-
-function reusableGet(path: string): SharedGet | undefined {
-  const shared = sharedGets.get(path)
-  if (shared && (shared.keepUntil === null || Date.now() < shared.keepUntil)) {
-    return shared
-  }
-  return undefined
-}
-
-function sharedGet<T>(path: string): Promise<T> {
-  const reusable = reusableGet(path)
-  if (reusable) {
-    reusable.prefetched ||= prefetching
-    return reusable.promise as Promise<T>
-  }
-  const promise = send<T>('GET', path)
-  const shared: SharedGet = { promise, keepUntil: null, prefetched: prefetching }
-  sharedGets.set(path, shared)
-  promise.then(
-    () => {
-      if (sharedGets.get(path) !== shared) {
-        return
-      }
-      if (shared.prefetched) {
-        shared.keepUntil = Date.now() + prefetchKeepMs
-      } else {
-        sharedGets.delete(path)
-      }
-    },
-    () => {
-      if (sharedGets.get(path) === shared) {
-        sharedGets.delete(path)
-      }
-    },
-  )
-  return promise
-}
-
-function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (method === 'GET') {
-    return sharedGet<T>(path)
-  }
-  sharedGets.clear()
-  return send<T>(method, path, body)
-}
-
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', keepalive: path.endsWith('/sent') }
-  if (body instanceof FormData) {
-    init.body = body
-  } else if (body !== undefined) {
-    init.headers = { 'Content-Type': 'application/json' }
-    init.body = JSON.stringify(body)
-  }
-  const response = await fetchApi(path, init)
-  if (response.status === 204) {
-    return undefined as T
-  }
-  const data: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const failure = (data ?? {}) as { error?: string; message?: string; studio?: Studio }
-    const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
-    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback, failure.studio)
-  }
-  return data as T
-}
-
-function remembered(auth: { authenticated: boolean }): { authenticated: boolean } {
-  rememberSignedIn(auth.authenticated)
-  return auth
-}
-
-function signOut(path: string): Promise<{ authenticated: boolean }> {
-  rememberSignedIn(false)
-  return request<{ authenticated: boolean }>('POST', path)
-}
-
-export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.message
-  }
-  return networkErrorMessage
-}
+export { ApiError, errorMessage, forgetSharedRequests, isRetryableError, prefetch, request } from './request.ts'
 
 export const api = {
-  health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
-  me: () => request<{ authenticated: boolean }>('GET', '/auth/me').then(remembered),
-  login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }).then(remembered),
-  logout: () => signOut('/auth/logout'),
-  logoutAll: () => signOut('/auth/logout-all'),
+  ...sessionApi,
 
   holidayCoverage: () => request<{ throughYear: number }>('GET', '/holiday-coverage'),
   listActivity: () => request<Activity[]>('GET', '/activity'),
@@ -380,10 +251,16 @@ export const api = {
   listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   setConstructionFinished: (id: number, finished: boolean) => request<Case>('PUT', `/cases/${id}/construction-finished`, constructionFinishedInput({ finished })),
   setNoVisitNeeded: (id: number, trade: string) => request<Case>('POST', `/cases/${id}/no-visit-needed`, noVisitNeededInput({ trade })),
+  setDesignStageSkipped: (id: number, step: DesignStageStepKey, skipped: boolean) =>
+    request<Case>('PUT', `/cases/${id}/design-stage/skipped`, designStageSkipInput({ step, skipped })),
+  coverChoices: (id: number) => request<CaseCoverChoices>('GET', `/cases/${id}/cover`),
+  setCover: (id: number, photoId: number | null) => request<Case>('PUT', `/cases/${id}/cover`, caseCoverInput({ photoId })),
+  designOverview: (id: number) => request<DesignOverview>('GET', `/cases/${id}/design-overview`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
+  wholeCatalog: () => request<CatalogItem[]>('GET', '/catalog?all=true'),
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
   createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', catalogInput(input)),
   updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, catalogInput(input)),
@@ -403,10 +280,12 @@ export const api = {
     request<Quote>('POST', `/cases/${caseId}/quotes`, copy ? createQuoteInput(copy) : undefined),
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
-  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean) =>
-    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit }),
+  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean, exclusions: string[]) =>
+    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit, exclusions }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
+  reviseQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/next-version`),
+  dropQuoteRevision: (id: number) => request<Quote>('DELETE', `/quotes/${id}`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
     request<Quote>('PUT', `/quotes/${id}/valid-until`, validUntilInput({ validUntil })),
   recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),
@@ -480,7 +359,8 @@ export const api = {
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
   dismissTransferReport: (id: number, reason: string) =>
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`, transferReportDismissInput({ reason })),
-  recordTransferBatch: (batchId: number) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`),
+  recordTransferBatch: (batchId: number, input: TransferBatchInput) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`, transferBatchInput(input)),
+  dismissTransferBatch: (batchId: number, reason: string) => request<TransferBatchDismissal>('POST', `/transfer-batches/${batchId}/dismiss`, transferReportDismissInput({ reason })),
   matchBankStatement: (text: string) => request<BankStatementMatch>('POST', '/bank-statements/match', bankStatementInput({ text })),
   matchExpenseStatement: (text: string) => request<ExpenseStatementMatch>('POST', '/bank-statements/match-expenses', bankStatementInput({ text })),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
@@ -647,10 +527,13 @@ export const api = {
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>
     request<ScheduledCrew[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listScheduleSites: (from: string, to: string) =>
+    request<ScheduleSite[]>('GET', `/schedule/sites?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
   crewLastPay: (caseId: number, crewName: string, trade: string) =>
     request<{ last: CrewLastPay | null }>('GET', `/cases/${caseId}/crew-last-pay?${new URLSearchParams({ crewName, trade })}`),
   listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
+  getCrewBook: () => request<CrewBookEntry[]>('GET', '/crew-book'),
   getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
   setCrewInsurance: (id: number, input: CrewInsuranceInput) => request<CrewContact>('PUT', `/crew-contacts/${id}/insurance`, crewInsuranceInput(input)),
   createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
@@ -902,7 +785,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover' | 'design_agreement'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover' | 'design_agreement' | 'construction_contract'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`
@@ -951,7 +834,6 @@ const leadPaths: Record<LeadKind, { path: string; resume: string }> = {
 
 export const leadApi = {
   board: () => request<LeadBoard>('GET', '/leads'),
-  stale: () => request<StaleLead[]>('GET', '/leads/stale'),
   pause: (kind: LeadKind, id: number, reason: string) => request<void>('POST', `${leadPaths[kind].path}/${id}/pause`, leadPauseInput({ reason })),
   resume: (kind: LeadKind, id: number) => request<void>('POST', `${leadPaths[kind].path}/${id}/${leadPaths[kind].resume}`),
 }
@@ -974,6 +856,7 @@ export const intakeApi = {
   list: () => request<ClientIntake[]>('GET', '/client-intakes'),
   get: (id: number) => request<ClientIntake>('GET', `/client-intakes/${id}`),
   create: (input: ClientIntakeCreateInput) => request<ClientIntake>('POST', '/client-intakes', clientIntakeCreateInput(input)),
+  update: (id: number, input: ClientIntakeCreateInput) => request<ClientIntake>('PUT', `/client-intakes/${id}`, clientIntakeCreateInput(input)),
   disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
   enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
   recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),
@@ -1055,7 +938,9 @@ export const agendaApi = {
   add: (caseId: number, title: string) => request<MeetingAgenda>('POST', `/cases/${caseId}/meeting-agenda/lines`, agendaOwnLineInput({ title })),
   save: (caseId: number, input: AgendaLineInput) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/lines`, agendaLineInput(input)),
   pick: (caseId: number, lines: AgendaPick[], picked: boolean) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/picks`, agendaPicksInput({ lines: lines.map(agendaPick), picked })),
-  createMeeting: (caseId: number) => request<MeetingNote>('POST', `/cases/${caseId}/meeting-agenda/meetings`),
+  start: (caseId: number) => request<MeetingChanges>('POST', `/cases/${caseId}/meeting-agenda/start`),
+  choose: (selectionId: number, chosen: boolean) => request<Selection>('POST', `/selections/${selectionId}/in-person`, selectionInPersonInput({ chosen })),
+  createMeeting: (caseId: number, changes: string[]) => request<MeetingNote>('POST', `/cases/${caseId}/meeting-agenda/meetings`, agendaMinutesInput({ changes })),
 }
 
 export const outletsApi = {

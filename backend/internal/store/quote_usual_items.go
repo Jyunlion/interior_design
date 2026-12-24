@@ -16,6 +16,8 @@ type QuoteUsualItems struct {
 	Trades        []domain.UsualTrade `json:"trades"`
 	Items         []domain.UsualItem  `json:"items"`
 	Unneeded      []string            `json:"unneeded"`
+
+	Exclusions []domain.PastExclusion `json:"exclusions"`
 }
 
 type UnneededItemsInput struct {
@@ -51,6 +53,7 @@ func (s *Store) QuoteUsualItems(ctx context.Context, quoteID int64) (QuoteUsualI
 	if err != nil {
 		return QuoteUsualItems{}, err
 	}
+	usual.Exclusions = domain.PastExclusionsOf(past)
 	similar, sameHouseType := domain.SimilarQuotes(past, houseType)
 	usual.Quotes, usual.SameHouseType = len(similar), sameHouseType
 	if len(similar) < domain.UsualMinQuotes {
@@ -68,19 +71,22 @@ func (s *Store) QuoteUsualItems(ctx context.Context, quoteID int64) (QuoteUsualI
 func quotedCases(ctx context.Context, q queryer, exceptCaseID int64) ([]domain.QuotedCase, error) {
 	quotes := []domain.QuotedCase{}
 	err := eachRow(ctx, q, "quoted cases",
-		`SELECT q.id, `+caseHouseType+`
-		 FROM (SELECT DISTINCT ON (case_id) id, case_id, COALESCE(confirmed_at, sent_at, created_at) AS quoted_at FROM quotes
-		       WHERE status IN (?, ?) AND case_id <> ? ORDER BY case_id, version DESC) q
-		 JOIN cases c ON c.id = q.case_id
+		`SELECT q.id, `+caseHouseType+`, q.exclusions
+		 FROM (SELECT DISTINCT ON (case_id) id, case_id, exclusions, COALESCE(confirmed_at, sent_at, created_at) AS quoted_at FROM quotes
+		       WHERE status IN (?, ?, ?) AND case_id <> ? ORDER BY case_id, version DESC) q
+		 JOIN `+realCases+` c ON c.id = q.case_id
 		 `+caseHouseJoins+`
-		 ORDER BY q.quoted_at DESC, q.id DESC LIMIT ?`, []any{QuoteSent, QuoteConfirmed, exceptCaseID, maxComparedQuotes},
+		 ORDER BY q.quoted_at DESC, q.id DESC LIMIT ?`, []any{QuoteSent, QuoteConfirmed, QuoteSuperseded, exceptCaseID, maxComparedQuotes},
 		func(row rowScanner) error {
 			var quote domain.QuotedCase
-			if err := row.Scan(&quote.QuoteID, &quote.HouseType); err != nil {
+			var exclusions string
+			if err := row.Scan(&quote.QuoteID, &quote.HouseType, &exclusions); err != nil {
 				return err
 			}
+			var err error
+			quote.Exclusions, err = parseExclusions(exclusions)
 			quotes = append(quotes, quote)
-			return nil
+			return err
 		})
 	return quotes, err
 }

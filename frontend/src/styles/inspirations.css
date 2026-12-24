@@ -1,0 +1,288 @@
+.inspiration-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inspirations__count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.inspirations__count .button {
+  margin-right: -12px;
+}
+
+.inspiration-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 3px;
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+
+.inspirations .inspiration-board {
+  margin-top: -8px;
+  padding-bottom: 72px;
+}
+
+.inspiration-board__large {
+  grid-column: 1 / span 2;
+  grid-row: span 2;
+}
+
+.inspiration-board__large:nth-child(even) {
+  grid-column: 2 / span 2;
+}
+
+.inspiration-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--rule);
+  cursor: pointer;
+}
+
+.inspiration-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inspiration-tile:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.inspiration-tile[aria-pressed='true'] img {
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+}
+
+.inspiration-tile[aria-pressed='true'] {
+  background: var(--primary);
+}
+
+.inspiration-tile__star {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  color: var(--tape);
+  font-size: 1rem;
+  line-height: 1;
+  text-shadow: 0 0 3px rgb(28 43 45 / 90%);
+}
+
+.inspiration-tile__order {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(28 43 45 / 35%);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.inspiration-tile[aria-pressed='true'] .inspiration-tile__order {
+  background: var(--primary);
+}
+
+.inspiration-tile__mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.inspiration-tile__mark--disliked {
+  background: var(--danger);
+}
+
+.inspiration-tile__mark--placed {
+  background: var(--ink);
+}
+
+.inspiration-tile:disabled img {
+  opacity: 0.45;
+}
+
+.inspirations__add {
+  position: fixed;
+  right: max(16px, calc((100vw - var(--rail-width)) / 2 - 304px));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 5;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgb(28 43 45 / 30%);
+  cursor: pointer;
+}
+
+.inspirations__add:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.inspiration-tags {
+  gap: 8px;
+}
+
+.inspiration-tags h2 {
+  margin: 0;
+}
+
+.inspiration-likes {
+  margin: 0;
+}
+
+.inspiration-picker .inspiration-board {
+  flex: none;
+}
+
+.inspiration-picker__bar {
+  position: sticky;
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  z-index: 1;
+  margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+}
+
+.inspiration-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+}
+
+.inspiration-viewer__stage {
+  position: relative;
+  flex: 1 0 58dvh;
+  min-height: 0;
+  background: var(--ink);
+  touch-action: pan-y pinch-zoom;
+}
+
+.inspiration-viewer__stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.inspiration-viewer__close,
+.inspiration-viewer__turn {
+  position: absolute;
+  border: 0;
+  background: rgb(28 43 45 / 62%);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inspiration-viewer__close {
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+
+.inspiration-viewer__turn {
+  bottom: 10px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.inspiration-viewer__turn--previous {
+  left: 10px;
+}
+
+.inspiration-viewer__turn--next {
+  right: 10px;
+}
+
+.inspiration-viewer__stage :focus-visible {
+  outline-color: #fff;
+}
+
+.inspiration-viewer__panel {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px 16px max(12px, env(safe-area-inset-bottom));
+}
+
+.inspiration-viewer__panel p {
+  margin: 0;
+}
+
+.inspiration-viewer__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.inspiration-viewer__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.inspiration-viewer__actions > .button {
+  padding: 0 14px;
+}
+
+.inspiration-viewer__actions > :last-child {
+  flex: 1;
+}
+
+.inspiration-viewer__favourite[aria-pressed='true'] {
+  border-color: var(--tape);
+  background: var(--tape-soft);
+}
+
+.inspiration-viewer__save {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -16px calc(-1 * max(12px, env(safe-area-inset-bottom)));
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}

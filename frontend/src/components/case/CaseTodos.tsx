@@ -13,6 +13,8 @@ import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import TodoTemplateSheet from './TodoTemplateSheet.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import type { KeptForm } from '../../lib/keptForm.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
 
 const dueClass: Record<DueState, string> = {
   overdue: 'text-danger',
@@ -59,6 +61,7 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
   }, [caseId, startRequest])
 
   useEffect(load, [load, refresh])
+  useWhenRecorded(caseId, load)
   useEffect(() => onAlerts?.(caseTodosAnchor, dueTodoAlerts(todos, today)), [todos, today, onAlerts])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -96,17 +99,19 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
         </h2>
         {loaded && !adding && (
           <span className="todos__actions">
-            <button
-              type="button"
-              className="button button--quiet button--small"
-              onClick={() => {
-                setNotice('')
-                onOpenChange?.(true)
-                setApplying(true)
-              }}
-            >
-              套用範本
-            </button>
+            {(listed || todos.length === 0) && (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => {
+                  setNotice('')
+                  onOpenChange?.(true)
+                  setApplying(true)
+                }}
+              >
+                套用範本
+              </button>
+            )}
             <button
               type="button"
               className="button button--quiet button--small"
@@ -265,16 +270,20 @@ function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note
   )
 }
 
+export type TodoDraft = { title: string; dueOn: string; forClient: boolean }
+
 type FormProps = {
   today: string
   onSubmit: (title: string, dueOn: string, forClient: boolean) => Promise<boolean>
-  onCancel: () => void
+  onCancel?: () => void
+  submitLabel?: string
+  kept?: KeptForm<TodoDraft>
 }
 
-function TodoForm({ today, onSubmit, onCancel }: FormProps) {
-  const [title, setTitle] = useState('')
-  const [dueOn, setDueOn] = useState('')
-  const [forClient, setForClient] = useState(false)
+export function TodoForm({ today, onSubmit, onCancel, submitLabel = '加入待辦', kept }: FormProps) {
+  const [title, setTitle] = useState(kept?.initial?.title ?? '')
+  const [dueOn, setDueOn] = useState(kept?.initial?.dueOn ?? '')
+  const [forClient, setForClient] = useState(kept?.initial?.forClient ?? false)
   const [busy, setBusy] = useState(false)
   const shortcuts = [
     { label: '今天', value: today },
@@ -292,7 +301,8 @@ function TodoForm({ today, onSubmit, onCancel }: FormProps) {
     return saved
   }
 
-  const { form, submit } = useKeepTyping({ value: [title, dueOn, forClient], what: title.trim() ? `待辦「${title.trim()}」` : '新增待辦', save: store })
+  const { form, submit } = useKeepTyping({ value: kept ? null : [title, dueOn, forClient], what: title.trim() ? `待辦「${title.trim()}」` : '新增待辦', save: store })
+  useEffect(() => kept?.keep({ title, dueOn, forClient }), [kept, title, dueOn, forClient])
 
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
@@ -326,11 +336,13 @@ function TodoForm({ today, onSubmit, onCancel }: FormProps) {
       </label>
       {forClient && <p className="muted">業主看得到標題和到期日，例：請挑選浴室磁磚花色</p>}
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
         <button type="submit" className="button button--primary" disabled={busy || !title.trim()}>
-          加入待辦
+          {submitLabel}
         </button>
       </div>
     </form>

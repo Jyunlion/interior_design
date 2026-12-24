@@ -1,7 +1,7 @@
-import type { IntakeLifestyle, NeedInput, NeedList, NeedPriority } from '../api/types.ts'
+import type { IntakeLifestyle, Need, NeedInput, NeedList, NeedPriority } from '../api/types.ts'
 import { cookingOptions, householdOptions, keepOptions, petOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
 import { wholeHome } from './clientList.ts'
-import { alreadyListed, maxNeedText } from './needs.ts'
+import { alreadyListed, maxNeedText, usualPriority } from './needs.ts'
 import { spaceNames } from './measurements.ts'
 
 const moreSpaces = ['書房', '更衣室', '小孩房', '長輩房', '客房', '主浴', '客浴', '工作陽台', '儲藏室']
@@ -14,18 +14,20 @@ function labelOf(options: IntakeOption[], key: string): string {
   return options.find((option) => option.key === key)?.label ?? ''
 }
 
-function suggestion(sourceKey: string, space: string, text: string, priority: NeedPriority): NeedInput {
-  return { space, text: text.slice(0, maxNeedText), priority, sourceKey: `intake:${sourceKey}`.slice(0, 200) }
+export type NeedSource = 'intake' | 'meeting'
+
+export function needFrom(source: NeedSource, key: string, space: string, text: string, priority: NeedPriority): NeedInput {
+  return { space, text: text.slice(0, maxNeedText), priority, sourceKey: `${source}:${key}`.slice(0, 200) }
 }
 
-function sentences(text: string): string[] {
+export function sentences(text: string): string[] {
   return text
     .split(/[\n。；;]+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean)
 }
 
-function placed(sentence: string, spaces: string[]): { space: string; text: string } {
+export function placed(sentence: string, spaces: string[]): { space: string; text: string } {
   const named = spaces.filter((space) => sentence.includes(space)).filter((space, _, found) => !found.some((other) => other !== space && other.includes(space)))
   const leading = named.find((space) => sentence.startsWith(space) && !/^\s*[和與跟及、/]/.test(sentence.slice(space.length)))
   if (leading) {
@@ -34,7 +36,12 @@ function placed(sentence: string, spaces: string[]): { space: string; text: stri
   return { space: named.length === 1 ? named[0] : wholeHome, text: sentence }
 }
 
-function lifestyleNeeds(lifestyle: IntakeLifestyle): NeedInput[] {
+export function knownSpaces(rooms: string[]): string[] {
+  return [...new Set([...rooms, ...spaceNames, ...moreSpaces])]
+}
+
+export function lifestyleNeeds(lifestyle: IntakeLifestyle, source: NeedSource): NeedInput[] {
+  const suggestion = (key: string, space: string, text: string, priority: NeedPriority) => needFrom(source, key, space, text, priority)
   const { cooking, storage, pets, keepItems, keepNote, stylesLiked, stylesDisliked, styleNote } = lifestyle
   const styles = (keys: string[]) => keys.map((key) => labelOf(styleOptions, key)).filter(Boolean).join('、')
   const together = householdOptions.filter(({ key }) => key !== 'adults' && lifestyle[key] > 0)
@@ -52,13 +59,17 @@ function lifestyleNeeds(lifestyle: IntakeLifestyle): NeedInput[] {
 }
 
 export function needSuggestions({ needs, rooms, intake }: Pick<NeedList, 'needs' | 'rooms' | 'intake'>): NeedInput[] {
-  const spaces = [...new Set([...rooms, ...spaceNames, ...moreSpaces])]
+  const spaces = knownSpaces(rooms)
   const written = sentences(intake.spaces).map((sentence) => {
     const { space, text } = placed(sentence, spaces)
-    return suggestion(`spaces:${sentence}`, space, text, 'want')
+    return needFrom('intake', `spaces:${sentence}`, space, text, usualPriority(sentence))
   })
+  return notListed([...written, ...lifestyleNeeds(intake.lifestyle, 'intake')], needs)
+}
+
+export function notListed(candidates: NeedInput[], needs: Pick<Need, 'sourceKey' | 'space' | 'text'>[]): NeedInput[] {
   const fresh: NeedInput[] = []
-  for (const candidate of [...written, ...lifestyleNeeds(intake.lifestyle)]) {
+  for (const candidate of candidates) {
     if (!needs.some((need) => need.sourceKey === candidate.sourceKey) && !alreadyListed([...needs, ...fresh], candidate)) {
       fresh.push(candidate)
     }

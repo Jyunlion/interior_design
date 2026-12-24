@@ -29,15 +29,20 @@ function ItemSizesReference({ caseId }: { caseId: number }) {
     return <ErrorText message={error} />
   }
   const missing = missingSizes(items).length
-  return (
-    <section className="size-reference" aria-label="家電家具尺寸">
-      <Link className="size-reference__title" to={itemSizesPath(caseId)}>
-        <span>家電家具尺寸{items.length === 0 ? '：還沒問業主' : missing > 0 ? `，還缺 ${missing} 項` : ''}</span>
+  if (items.length === 0) {
+    return (
+      <Link className="size-reference size-reference__title" to={itemSizesPath(caseId)}>
+        <span>家電家具尺寸：還沒問業主</span>
         <span className="chevron" aria-hidden="true">
           ›
         </span>
       </Link>
-      {items.length > 0 && (
+    )
+  }
+  return (
+    <section aria-label="家電家具尺寸">
+      <details className="size-reference">
+        <summary className="size-reference__title">家電家具尺寸{missing > 0 ? `，還缺 ${missing} 項` : ''}</summary>
         <ul>
           {items.map((item) => (
             <li key={item.id}>
@@ -45,7 +50,10 @@ function ItemSizesReference({ caseId }: { caseId: number }) {
             </li>
           ))}
         </ul>
-      )}
+        <Link className="button button--quiet button--small" to={itemSizesPath(caseId)}>
+          去填尺寸
+        </Link>
+      </details>
     </section>
   )
 }

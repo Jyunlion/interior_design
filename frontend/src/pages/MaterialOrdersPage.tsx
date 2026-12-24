@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { MaterialOrder, OpenMaterialOrder } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../components/MaterialOrderExpense.tsx'
 import OrderSelectionNote from '../components/OrderSelectionNote.tsx'
@@ -180,9 +181,10 @@ function MaterialOrdersPage() {
 
   if (!orders) {
     return (
-      <main className="page stack">
+      <main className="page page--with-bar stack">
         <PageHeader title="材料未到貨" backTo="/" />
         {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+        <AppNav />
       </main>
     )
   }
@@ -192,10 +194,10 @@ function MaterialOrdersPage() {
   const vendorWaiting = shown.filter((order) => !arrivedIds.has(order.id))
   const caseCount = new Set(waiting.map((order) => order.caseId)).size
   return (
-    <main className="page stack">
+    <main className="page page--with-bar stack">
       <PageHeader title="材料未到貨" backTo="/" />
       {orders.length === 0 ? (
-        <p className="hint">所有進行中案件的材料都到了。新的在案件「選材」分頁記下訂。</p>
+        <p className="hint">所有進行中案件的材料都到了。新的在案件「設計 → 選材」記下訂。</p>
       ) : (
         <>
           <p className="muted" role="status">
@@ -235,6 +237,7 @@ function MaterialOrdersPage() {
         </>
       )}
       <ErrorText message={error} />
+      <AppNav />
     </main>
   )
 }

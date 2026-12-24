@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, openInstallment } from './designer.ts'
 import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, openInLine, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number }[] }
@@ -66,6 +66,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
 
       await expectOnlySend(page, feeSend)
       await expectStoppedAt(page, '設計費（簽約）')
+      await openInstallment(page, '工程款（木作完工）')
       await expect(page.getByRole('link', { name: '再傳一次：工程款（木作完工） NT$ 475,833' })).toHaveClass(/button--secondary/)
 
       await page.reload()
@@ -84,13 +85,13 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await pretendBankAccount(page, '')
 
       await page.goto(`/cases/${caseId}`)
-      await page.getByRole('link', { name: '去請款：設計費（簽約） NT$ 50,000' }).click()
+      await page.getByRole('link', { name: /^去請款 NT\$ 50,000：設計費（簽約）$/ }).click()
       const ask = page.getByRole('button', { name: '請款：設計費（簽約） NT$ 50,000' })
       await ask.click()
       await page.getByRole('link', { name: '填工作室資料' }).click()
       await page.getByLabel('帳號', { exact: true }).fill('123456789012')
       await page.getByRole('button', { name: '儲存並回到剛才的頁面' }).click()
-      await expect(page.getByText(/^可以請款：設計費（簽約）/)).toBeInViewport()
+      await expect(page.locator('.timeline__step--due').filter({ hasText: '設計費（簽約）' })).toBeInViewport()
       await ask.click()
       await expectOnlySend(page, feeSend)
       await expectStoppedAt(page, '設計費（簽約）')
@@ -102,7 +103,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await pretendBankAccount(page, '004-123')
       await page.goto(`/cases/${caseId}`)
       await expect(page.getByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass(/button--secondary/)
-      await page.getByRole('link', { name: '去一起請款（2 期）NT$ 525,833' }).click()
+      await page.getByRole('link', { name: /^去請款 2 期 NT\$ 525,833：/ }).click()
       await page.getByRole('button', { name: /一起請款（2 期）NT\$ 525,833$/ }).click()
       await page.getByRole('button', { name: '確定請款 2 期' }).click()
       await expect(page.getByText('設計費（簽約）、工程款（木作完工）')).toBeInViewport()

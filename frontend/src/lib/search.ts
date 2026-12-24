@@ -3,8 +3,9 @@ import { agendaPath, meetingAnchor } from './agendaPath.ts'
 import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
-import { needStatuses } from './needs.ts'
+import { isNeedStatus, needStatusLabel } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
+import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
 
@@ -17,6 +18,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   agenda: '會前準備',
   proposal: '設計提案',
   design_agreement: '設計委託單',
+  construction_contract: '工程合約書',
   client_request: '業主需求',
   punch: '驗收缺失',
   repair: '報修',
@@ -36,10 +38,11 @@ export const searchKindLabels: Record<SearchKind, string> = {
   surface: '面材表',
 }
 
-const quoteStatusLabels: Record<string, string> = {
+export const quoteStatusLabels: Record<string, string> = {
   draft: '草稿',
   sent: '等待業主確認',
   confirmed: '業主已確認',
+  superseded: '已換新版',
 }
 
 const agreementStatusLabels: Record<string, string> = {
@@ -76,11 +79,11 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'quote_item') {
     return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
   }
-  if (kind === 'design_agreement') {
+  if (kind === 'design_agreement' || kind === 'construction_contract') {
     return agreementStatusLabels[hit.status] ?? hit.status
   }
   if (kind === 'need') {
-    return needStatuses.find(({ key }) => key === hit.status)?.label ?? hit.status
+    return isNeedStatus(hit.status) ? needStatusLabel({ text: hit.title, priority: 'want' }, hit.status) : hit.status
   }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status
@@ -118,6 +121,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/proposals/${hit.id}`
     case 'design_agreement':
       return `/design-agreements/${hit.id}`
+    case 'construction_contract':
+      return `/construction-contracts/${hit.id}`
     case 'client_request':
       return `/cases/${hit.caseId}?tab=changes`
     case 'punch':
@@ -140,7 +145,7 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'appointment':
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':
-      return `/cases/${hit.caseId}/measurements`
+      return spacePath(hit.caseId, hit.title)
     case 'need':
       return `${listPath('needs', hit.caseId)}?item=${hit.id}`
     case 'outlet':
@@ -170,8 +175,4 @@ export function highlightParts(text: string, terms: string[]): HighlightPart[] {
     .split(pattern)
     .filter(Boolean)
     .map((part) => ({ text: part, match: needles.some((needle) => new RegExp(`^${needle}$`, 'i').test(part)) }))
-}
-
-export function searchTerms(query: string): string[] {
-  return query.trim().split(/\s+/).filter(Boolean)
 }

@@ -48,7 +48,7 @@ describe('FeedbackPage', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cases/7?tab=punch', '/cases/3?tab=punch'])
     expect(links[0]).toHaveTextContent('收尾很乾淨')
     expect(links[0]).toHaveTextContent('林小姐')
-    expect(links[0]).toHaveTextContent('前後對照照片：同意')
+    expect(links[0]).toHaveTextContent('公開作品照片：同意')
     expect(links[1]).toHaveTextContent('（已封存）')
     expect(links[1]).toHaveTextContent('未填稱呼')
   })

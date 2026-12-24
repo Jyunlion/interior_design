@@ -14,7 +14,7 @@
 ## 畫面
 
 - 開關插座表：「把數量加到報價草稿」；案件還沒有報價時是「開報價並加入數量」，按了才建立草稿。和最新一版報價不同時，列出每種原本與現在的數量。
-- 草稿報價：項目下方「從開關插座表加入」，開啟和丈量帶入相同樣式的底部面板；表改過時，項目上方出現黃色提醒，可「更新報價」或「維持報價數量」。
+- 草稿報價：「＋ 加項目」面板裡的「開關插座表」（[quote-edit-by-trade](2026-12-24-quote-edit-by-trade.md)），開啟和丈量帶入相同樣式的底部面板；表改過時，項目上方出現黃色提醒，可「更新報價」或「維持報價數量」。
 - 全站搜尋：「開關插座表」與「需求清單」兩組，點開後直接展開那一項。
 
 ## 規則
@@ -36,5 +36,5 @@
 ## 技術設計
 
 - `line_items` 加 `outlet_kind`、`outlet_count`，API 是報價項目的選填欄位 `outletKind`（20 字內）、`outletCount`（0–14850）、`listDetail`，沒有新路由。
-- 開關插座的換算在 `frontend/src/lib/outletQuote.ts`；比對與套用在 `lib/listQuote.ts`，畫面是 `ListItemsSheet`、`ListPlanRow`、`ListQuoteImport`、`ListQuoteNotice`、`ListQuoteCard`，和[櫃體表](2026-12-23-cabinet-list.md)共用。報價編輯器只多一個 `imports` 插槽。
+- 開關插座的換算在 `frontend/src/lib/outletQuote.ts`；比對與套用在 `lib/listQuote.ts`，畫面是 `ListItemsSheet`、`ListPlanRow`、`ListQuoteImport`、`ListQuoteNotice`、`ListQuoteCard`，和[櫃體表](2026-12-23-cabinet-list.md)共用。報價編輯器用 `lists` 收三張表，列成「＋ 加項目」的來源。
 - 搜尋來源在 `store/search.go`；清單頁用 `?item=<id>` 展開並捲到那一項。

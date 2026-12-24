@@ -1,0 +1,178 @@
+.sheet-case {
+  margin: 0 0 -4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.sheet-composer:empty {
+  display: none;
+}
+
+.action-bar__inner > .item-menu > .button {
+  min-height: 48px;
+}
+
+.sheet-row__main:active {
+  background: var(--paper);
+}
+
+.shared-specs {
+  padding: 10px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.shared-specs p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet-space {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sheet-space__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-space__head h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet-space__head .muted {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-item {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+  scroll-margin-bottom: calc(var(--bar-height) + 8px);
+}
+
+.sheet-item--review {
+  box-shadow: inset 4px 0 var(--tape);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.sheet-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 9px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sheet-row__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.sheet-row__title {
+  font-weight: 700;
+}
+
+.sheet-row__what {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-row__aside,
+.sheet-row__numbers {
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.sheet-row__aside,
+.sheet-row__note:not(.text-warning) {
+  color: var(--muted);
+}
+
+.sheet-row__numbers {
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-row__numbers strong {
+  margin-right: 4px;
+  font-size: 1rem;
+}
+
+.sheet-row__figures {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-row__note {
+  font-size: 0.875rem;
+}
+
+.sheet-row__note--one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-row > .plan-spot--icon {
+  align-self: flex-start;
+  width: 44px;
+  height: 48px;
+  margin-left: -12px;
+  border-left: none;
+}
+
+.sheet-check {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  margin-right: -16px;
+  cursor: pointer;
+}
+
+.sheet-check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.action-bar__inner > .item-menu:first-child > .item-menu__list {
+  right: auto;
+  left: 0;
+}
+
+.action-bar__inner > .sheet-send {
+  flex: 1;
+}

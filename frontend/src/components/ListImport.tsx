@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { groupBySpace } from '../lib/clientList.ts'
+import OpenedForm from './OpenedForm.tsx'
+import SheetActionItem from './sheet/SheetActionItem.tsx'
 
 type Props<T> = {
   name: string
@@ -8,12 +10,13 @@ type Props<T> = {
   suggestions: T[]
   keyOf: (suggestion: T) => string
   line: (suggestion: T) => ReactNode
-  onAdd: (picked: T[]) => Promise<boolean>
+  onAdd: (picked: T[], left: T[]) => Promise<boolean>
   onClose?: () => void
   inset?: boolean
+  offeredIn?: 'page' | 'menu' | 'bar'
 }
 
-function ListImport<T extends { space: string }>({ name, openLabel, hint, suggestions, keyOf, line, onAdd, onClose, inset = false }: Props<T>) {
+function ListImport<T extends { space: string }>({ name, openLabel, hint, suggestions, keyOf, line, onAdd, onClose, inset = false, offeredIn = 'page' }: Props<T>) {
   const [open, setOpen] = useState(!openLabel)
   const [left, setLeft] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -26,7 +29,7 @@ function ListImport<T extends { space: string }>({ name, openLabel, hint, sugges
 
   async function add() {
     setBusy(true)
-    if (await onAdd(picked)) {
+    if (await onAdd(picked, suggestions.filter((suggestion) => !picked.includes(suggestion)))) {
       close()
     }
     setBusy(false)
@@ -36,13 +39,16 @@ function ListImport<T extends { space: string }>({ name, openLabel, hint, sugges
     return null
   }
   if (!open) {
-    return (
+    const label = `${openLabel}（${suggestions.length} 項）`
+    return offeredIn === 'page' ? (
       <button type="button" className="button button--secondary" onClick={() => setOpen(true)}>
-        {openLabel}（{suggestions.length} 項）
+        {label}
       </button>
+    ) : (
+      <SheetActionItem label={label} order={3} main={offeredIn === 'bar'} onSelect={() => setOpen(true)} />
     )
   }
-  return (
+  const panel = (
     <section className={inset ? 'stack need-import--inset' : 'card stack'} aria-label={name}>
       <p className="hint">{hint}</p>
       {groupBySpace(suggestions).map((group) => (
@@ -73,6 +79,7 @@ function ListImport<T extends { space: string }>({ name, openLabel, hint, sugges
       </div>
     </section>
   )
+  return offeredIn === 'page' ? panel : <OpenedForm label={name}>{panel}</OpenedForm>
 }
 
 export default ListImport

@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../../api/types.ts'
+import { splitWork } from '../../lib/crewBook.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { leaveQuietly } from '../../lib/leaving.ts'
+import { useCrewLink } from '../../lib/useCrewLink.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import CrewContactForm from '../CrewContactForm.tsx'
+import CrewInsuranceCard from '../CrewInsuranceCard.tsx'
+import ErrorText from '../ErrorText.tsx'
+import CrewAliasSuggestions from './CrewAliasSuggestions.tsx'
+import CrewCard from './CrewCard.tsx'
+import CrewClaims from './CrewClaims.tsx'
+import CrewMoney from './CrewMoney.tsx'
+import CrewPhotos from './CrewPhotos.tsx'
+import CrewScheduleLink from './CrewScheduleLink.tsx'
+import CrewStatementLink from './CrewStatementLink.tsx'
+import { PastWork, WorkAhead } from './CrewWork.tsx'
+
+type Props = { id: number; onChanged?: () => void; onDeleted: () => void }
+
+function CrewProfile({ id, onChanged, onDeleted }: Props) {
+  const [detail, setDetail] = useState<CrewContactDetail | null>(null)
+  const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim['status']>>(new Map())
+  const [editing, setEditing] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [error, setError] = useState('')
+  const today = todayInTaipei()
+
+  const { load, changed } = useFreshLoad(
+    id,
+    () => api.getCrewContact(id),
+    (loaded) => {
+      setDetail(loaded)
+      setResolved(new Map())
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
+
+  function reload() {
+    void load()
+    onChanged?.()
+  }
+
+  const schedule = useCrewLink({ make: () => api.crewScheduleLink(id), revoke: () => api.revokeCrewScheduleLink(id), onChanged: load })
+
+  async function save(input: CrewContactInput): Promise<boolean> {
+    try {
+      await api.updateCrewContact(id, input)
+      setEditing(false)
+      setError('')
+      reload()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function remove() {
+    await api.deleteCrewContact(id)
+    leaveQuietly(onDeleted)
+  }
+
+  function markResolved(claim: CrewClaim) {
+    setResolved((current) => new Map(current).set(claim.id, claim.status))
+    changed()
+  }
+
+  if (!detail) {
+    return (
+      <>
+        <ErrorText message={error} />
+        {!error && <p className="muted">載入中…</p>}
+      </>
+    )
+  }
+
+  const { contact } = detail
+  const { ahead, past } = splitWork(detail.assignments, today)
+
+  return (
+    <div className="crew-profile">
+      <ErrorText message={error} />
+      {editing ? (
+        <CrewContactForm initial={contact} submitLabel="儲存" onSubmit={save} onCancel={() => setEditing(false)} />
+      ) : (
+        <CrewCard
+          contact={contact}
+          visits={ahead}
+          today={today}
+          scheduleToken={detail.scheduleToken}
+          schedule={schedule}
+          scheduleOpen={scheduleOpen}
+          onSchedule={() => {
+            setScheduleOpen(true)
+            schedule.create()
+          }}
+          onEdit={() => setEditing(true)}
+          onDelete={remove}
+        />
+      )}
+      <WorkAhead visits={ahead} today={today} />
+      <CrewAliasSuggestions contactId={id} name={contact.name} suggestions={detail.payeeSuggestions} onChanged={reload} />
+      <CrewMoney detail={detail} />
+      <CrewClaims detail={detail} resolved={resolved} onResolved={markResolved} onChanged={reload} />
+      <CrewPhotos photos={detail.workPhotos} today={today} />
+      <div className="group">
+        <CrewInsuranceCard contact={contact} onSaved={reload} />
+        <PastWork visits={past} today={today} />
+        <CrewScheduleLink link={schedule} name={contact.name} token={detail.scheduleToken} lastOpenedAt={detail.scheduleLastOpenedAt} open={scheduleOpen} onOpenChange={setScheduleOpen} />
+        <CrewStatementLink detail={detail} onChanged={load} />
+      </div>
+    </div>
+  )
+}
+
+export default CrewProfile

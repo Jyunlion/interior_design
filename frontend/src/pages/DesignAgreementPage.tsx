@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import type { DesignAgreement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -17,6 +17,7 @@ import SignatureImage from '../components/SignatureImage.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
@@ -28,6 +29,7 @@ import { leaveQuietly } from '../lib/leaving.ts'
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [loaded, setLoaded] = useState<DesignAgreement | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,7 +74,7 @@ function DesignAgreementPage() {
   }
 
   const { caseId, version, status } = agreement
-  const backTo = `/cases/${caseId}?tab=design-agreement`
+  const backTo = caseTabBack(params, caseId, 'design-agreement')
   const backToList = () => leaveQuietly(() => navigate(backTo, { replace: true }))
   const title = `設計委託單（第 ${version} 版）`
 
@@ -91,7 +93,7 @@ function DesignAgreementPage() {
           <StatusBadge status="draft" />
           <span className="muted">{caseData?.name}</span>
         </p>
-        {open && <OpenAgreementNotice key={open.id} agreement={open} />}
+        {open && <OpenAgreementNotice key={open.id} agreement={open} onStop={api.stopDesignAgreement} />}
         {!open && signed && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
         {signed && signed.credit > 0 && (
           <p className="hint">第 {signed.version} 版約定折抵工程款 {formatMoney(signed.credit)}。改了折抵，業主簽過的報價不變；還沒簽的報價要更新後重新傳。</p>
@@ -114,7 +116,7 @@ function DesignAgreementPage() {
     setBusy(true)
     try {
       const draft = await api.startDesignAgreement(caseId)
-      navigate(`/design-agreements/${draft.id}`)
+      navigate(keepAgenda(`/design-agreements/${draft.id}`, params))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -180,9 +182,9 @@ function DesignAgreementPage() {
       )}
       <ErrorText message={error || caseInfo.error} />
       <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
-      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} />}
+      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} onStop={api.stopDesignAgreement} />}
       {newerId > 0 && (
-        <Link className="button button--secondary button--block" to={`/design-agreements/${newerId}`}>
+        <Link className="button button--secondary button--block" to={keepAgenda(`/design-agreements/${newerId}`, params)}>
           這份有較新的版本，去看最新版
         </Link>
       )}

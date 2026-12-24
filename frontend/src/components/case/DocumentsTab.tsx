@@ -1,75 +1,57 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import ProposalDelete from '../ProposalDelete.tsx'
-import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
-import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
-import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
-import {
-  categoryLabel,
-  confirmedLabel,
-  documentCategories,
-  documentLabel,
-  documentMessage,
-  drawingApprovalMessage,
-  formatFileSize,
-  groupDocuments,
-  lastConfirmed,
-  titleFromFileName,
-} from '../../lib/documents.ts'
-import { formatDate, todayInTaipei } from '../../lib/format.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
-import { drawingAnchor, isDrawingAnchor, revisionNote } from '../../lib/drawingUpdates.ts'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { api } from '../../api/client.ts'
+import type { Case, CaseDocument } from '../../api/types.ts'
+import { filesBesideDrawings, needsFilter, type SheetKind, sheetGroups, sheetsInOrder } from '../../lib/drawingGroups.ts'
+import { type CrewNews, sheetStatus, waitingLines } from '../../lib/drawingStatus.ts'
+import { drawingAnchor, drawingPath, groupInAnchor } from '../../lib/drawingUpdates.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { useLinkOpens } from '../../lib/linkOpens.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
-import { shareUrl } from '../../lib/share.ts'
-import ClientWaitReminder from '../ClientWaitReminder.tsx'
-import DrawingTradesField from '../DrawingTradesField.tsx'
-import ErrorText from '../ErrorText.tsx'
-import ShareActions from '../ShareActions.tsx'
-import SignatureImage from '../SignatureImage.tsx'
-import DrawingCrewViews from './DrawingCrewViews.tsx'
-import DrawingReviewPanel from './DrawingReviewPanel.tsx'
-import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
-import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useCaseDrawings } from '../../lib/useCaseDrawings.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
+import ActionBar from '../ActionBar.tsx'
+import FileRow from '../drawings/FileRow.tsx'
+import SheetTile from '../drawings/SheetTile.tsx'
+import UploadForm from '../drawings/UploadForm.tsx'
+import ErrorText from '../ErrorText.tsx'
+import OpenedForm from '../OpenedForm.tsx'
 import RowEditor from '../RowEditor.tsx'
+import '../../styles/chip-strip.css'
+import '../../styles/drawing-cabinet.css'
+import '../../styles/drawing-updates.css'
 
-const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
+type Props = { caseData: Case; anchor?: string; onChanged?: () => void }
 
-type UploadTarget = { groupId?: number; title: string; category: DocumentCategory; clientVisible: boolean; trades?: string[] }
-
-type Props = { caseData: Case; anchor?: string; onTodosAdded?: () => void; onChanged?: () => void }
-
-const noCrewViews: CaseDrawingViews = { crews: [], views: [] }
-
-function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChanged }: Props) {
-  const [documents, setDocuments] = useState<CaseDocument[]>([])
-  const [loaded, setLoaded] = useState(false)
+function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
+  const navigate = useNavigate()
+  const { groups, loaded, crews, crewViews, error, reload } = useCaseDrawings(caseData.id)
   const uploads = useRowEditors()
-  const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
-  const [scheduled, setScheduled] = useState<string[]>([])
-  const [crewViews, setCrewViews] = useState<CaseDrawingViews>(noCrewViews)
-  const [uploaded, setUploaded] = useState('')
-  const [error, setError] = useState('')
+  const [uploaded, setUploaded] = useState<number[]>([])
+  const { state } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const kind = params.get('sheets') ?? 'all'
   const findOpen = useLinkOpens(caseData.id)
+  const scheduled = useMemo(() => openTrades(crews), [crews])
+  const news: CrewNews = { crewViews, crews }
+  const today = todayInTaipei()
+  const sheets = sheetGroups(groups)
+  const files = filesBesideDrawings(groups)
+  const waiting = waitingLines(groups, news, today)
+  const many = needsFilter(sheets)
+  const picked = many ? sheets.find((group) => group.kind === kind) : undefined
+  const drawers = many ? (picked ? [picked] : sheets).map((group) => ({ ...group, key: group.kind })) : [{ key: 'all', label: '', sheets: sheetsInOrder(groups) }].filter((drawer) => drawer.sheets.length > 0)
+  const askedGroup = groupInAnchor(anchor)
+  const askedDrawing = groups.some(({ latest }) => latest.groupId === askedGroup && latest.category === 'drawing')
+  const revealId = uploaded.length > 0 ? drawingAnchor(uploaded[0]) : askedGroup ? anchor : ''
 
-  const load = useCallback(() => {
-    api
-      .listDocuments(caseData.id)
-      .then((result) => {
-        setDocuments(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .listDrawingViews(caseData.id)
-      .then((result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+  useEffect(() => {
+    if (askedDrawing) {
+      void navigate(drawingPath(caseData.id, askedGroup), { replace: true })
+    }
+  }, [askedDrawing, askedGroup, caseData.id, navigate])
 
-  useEffect(load, [load])
-
-  const revealId = uploaded || (isDrawingAnchor(anchor) ? anchor : '')
   useEffect(() => {
     const row = loaded && !uploads.anyOpen && revealId ? document.getElementById(revealId) : null
     if (row) {
@@ -77,463 +59,114 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
     }
   }, [loaded, uploads.anyOpen, revealId])
 
-  function reloadAll() {
-    load()
-    onChanged?.()
+  function setKind(next: SheetKind | 'all') {
+    setParams(
+      (current) => {
+        const changed = new URLSearchParams(current)
+        if (next === 'all') {
+          changed.delete('sheets')
+        } else {
+          changed.set('sheets', next)
+        }
+        return changed
+      },
+      { replace: true, state: state as unknown },
+    )
   }
 
-  useEffect(() => {
-    api
-      .listCaseSchedule(caseData.id)
-      .then((assignments) => setScheduled(openTrades(assignments)))
-      .catch(() => setScheduled([]))
-  }, [caseData.id])
-
-  useEffect(() => {
-    let active = true
-    api
-      .listDrawingReviews(caseData.id)
-      .then((result) => active && setReviews(result.enabled ? result.reviews : null))
-      .catch((failure) => active && setError(errorMessage(failure)))
-    return () => {
-      active = false
-    }
-  }, [caseData.id])
-
-  function keepReview(review: DrawingReview) {
-    setReviews((current) => [...(current ?? []).filter((other) => other.documentId !== review.documentId), review])
+  function reloadAll() {
+    reload()
+    onChanged?.()
   }
 
   async function remove(document: CaseDocument) {
     await api.deleteDocument(document.id)
-    setError('')
     reloadAll()
   }
 
-  const groups = groupDocuments(documents)
+  function finishUpload(row: number | 'new', groupIds: number[]) {
+    uploads.close(row)
+    setUploaded(groupIds)
+    setKind('all')
+    reloadAll()
+  }
+
+  function startUpload(row: number | 'new') {
+    setUploaded([])
+    uploads.open(row)
+  }
+
+  const revisable = files.map(({ latest }) => latest)
 
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {[newDocument, ...groups.map(({ latest }) => newVersionOf(latest))].map((target) => {
-        const row = target.groupId ?? 'new'
+      {[undefined, ...revisable].map((revising) => {
+        const row = revising?.groupId ?? 'new'
         return (
           <RowEditor key={row} rows={uploads} row={row}>
-            <UploadForm
-              caseId={caseData.id}
-              target={target}
-              scheduled={scheduled}
-              onCancel={() => uploads.close(row)}
-              onUploaded={(groupId) => {
-                uploads.close(row)
-                setUploaded(drawingAnchor(groupId))
-                reloadAll()
-              }}
-            />
+            <OpenedForm label={revising ? `上傳新版本：${revising.title}` : '上傳圖面或合約'}>
+              <UploadForm caseId={caseData.id} groups={groups} revising={revising} scheduled={scheduled} onCancel={() => uploads.close(row)} onUploaded={(groupIds) => finishUpload(row, groupIds)} onSome={reloadAll} />
+            </OpenedForm>
           </RowEditor>
         )
       })}
-      {!uploads.isOpen('new') && (
-        <button type="button" className="button button--primary button--block" onClick={() => uploads.open('new')}>
-          上傳圖面或合約
-        </button>
+      {loaded && groups.length === 0 && !uploads.anyOpen && <p className="muted">還沒有圖面。圖面和合約都放這裡，可以一次選多個檔案。</p>}
+      {uploaded.length > 0 && (
+        <p className="cabinet__done" role="status">
+          ✓ 已上傳{uploaded.length > 1 ? ` ${uploaded.length} 個檔案` : ''}
+        </p>
       )}
-      {loaded && groups.length === 0 && <p className="muted">還沒有檔案。改版時按「上傳新版本」，師傅和業主的連結就會換成最新版。</p>}
-      {groups.length > 0 && (
-        <ul className="group">
-          {groups.map(({ latest, older }) => (
-            <DocumentRow
-              key={latest.groupId}
-              caseData={caseData}
-              latest={latest}
-              older={older}
-              findOpen={findOpen}
-              scheduled={scheduled}
-              reviewPanel={
-                reviews &&
-                latest.category === 'drawing' && (
-                  <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
-                )
-              }
-              crewViews={crewViews}
-              onChanged={reloadAll}
-              onNewVersion={() => {
-                setUploaded('')
-                uploads.open(latest.groupId)
-              }}
-              onDelete={remove}
-            />
+      {waiting.length > 0 && (
+        <p className="cabinet__waiting">
+          {waiting.map(({ key, text, groupId, drawing }) => (
+            <Link key={key} to={drawing ? drawingPath(caseData.id, groupId) : { hash: drawingAnchor(groupId), search: '?tab=documents' }} state={drawing ? { fromCabinet: true } : undefined}>
+              {text}
+            </Link>
           ))}
-        </ul>
+        </p>
+      )}
+      {many && (
+        <div className="chip-strip" role="group" aria-label="看哪一類圖面">
+          {[{ kind: 'all' as const, label: '全部' }, ...sheets].map((choice) => (
+            <button key={choice.kind} type="button" className={`chip-link${choice.kind === kind ? ' chip-link--active' : ''}`} aria-pressed={choice.kind === kind} onClick={() => setKind(choice.kind)}>
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {drawers.map(({ key, label, sheets: inDrawer }) => (
+        <section key={key} className="cabinet__drawer" aria-label={label || '圖面'}>
+          {label && (
+            <h3>
+              {label} <span className="muted">{inDrawer.length}</span>
+            </h3>
+          )}
+          <ul className="cabinet__sheets">
+            {inDrawer.map((sheet) => (
+              <SheetTile key={sheet.latest.groupId} sheet={sheet} status={sheetStatus(sheet, news, today)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {files.length > 0 && (
+        <section className="cabinet__drawer" aria-label="合約與文件">
+          <h3>合約與文件</h3>
+          <ul className="group">
+            {files.map((file) => (
+              <FileRow key={file.latest.groupId} caseData={caseData} file={file} findOpen={findOpen} onChanged={reloadAll} onNewVersion={() => startUpload(file.latest.groupId)} onDelete={remove} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {!uploads.isOpen('new') && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={() => startUpload('new')}>
+            上傳圖面或合約
+          </button>
+        </ActionBar>
       )}
     </section>
-  )
-}
-
-const newDocument: UploadTarget = { title: '', category: 'drawing', clientVisible: true }
-
-function newVersionOf(latest: CaseDocument): UploadTarget {
-  const { groupId, title, category, clientVisible, trades = [], revisionTrades = [] } = latest
-  return { groupId, title, category, clientVisible, trades: trades.length > 0 ? trades : revisionTrades }
-}
-
-type RowProps = {
-  caseData: Case
-  latest: CaseDocument
-  older: CaseDocument[]
-  findOpen: FindOpen
-  scheduled: string[]
-  reviewPanel: ReactNode
-  crewViews: CaseDrawingViews
-  onChanged: () => void
-  onNewVersion: () => void
-  onDelete: (document: CaseDocument) => Promise<void>
-}
-
-function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, onChanged, onNewVersion, onDelete }: RowProps) {
-  const [linkToken, setLinkToken] = useState('')
-  const [editingTrades, setEditingTrades] = useState(false)
-  const trades = latest.trades ?? []
-  const viewedByCrew = new Set(crewViews.views.map((view) => view.documentId))
-  const [error, setError] = useState('')
-
-  async function handleLink() {
-    try {
-      setLinkToken((await api.documentLink(latest.id)).token)
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  return (
-    <li id={drawingAnchor(latest.groupId)} className="group__item">
-      <div className="row">
-        <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
-          {latest.title}
-        </a>
-        <span className="badge">第 {latest.version} 版</span>
-      </div>
-      <span className="muted">
-        {categoryLabel(latest.category)}・{formatDate(latest.createdAt)}・{formatFileSize(latest.size)}
-        {latest.clientVisible ? '・業主看得到' : '・僅自己'}
-      </span>
-      {trades.length > 0 && <span className="muted">給{trades.join('、')}看</span>}
-      {latest.note && <p className="pre-wrap">{latest.note}</p>}
-      <ErrorText message={error} />
-      <div className="button-row">
-        <a className="button button--secondary button--small" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
-          開啟
-        </a>
-        <button type="button" className="button button--secondary button--small" onClick={onNewVersion}>
-          上傳新版本
-        </button>
-        {!linkToken && (
-          <button type="button" className="button button--secondary button--small" onClick={handleLink}>
-            傳檔案連結
-          </button>
-        )}
-        {latest.category === 'drawing' && !editingTrades && (
-          <button type="button" className="button button--secondary button--small" onClick={() => setEditingTrades(true)}>
-            {trades.length > 0 ? '改工種' : '標工種'}
-          </button>
-        )}
-      </div>
-      {editingTrades && (
-        <TradesEditor
-          document={latest}
-          scheduled={scheduled}
-          onClose={() => setEditingTrades(false)}
-          onSaved={() => {
-            setEditingTrades(false)
-            onChanged()
-          }}
-        />
-      )}
-      {linkToken && <ShareActions reveal token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
-      {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} />}
-      {reviewPanel}
-      <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
-      <details>
-        <summary>{older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除'}</summary>
-        <ul className="group">
-          {[latest, ...older].map((version) => (
-            <li key={version.id} className="group__item">
-              <div className="row">
-                <a className="document-link" href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
-                  第 {version.version} 版・{formatDate(version.createdAt)}
-                </a>
-                {version.approval?.confirmedAt ? (
-                  <span className="muted">業主已確認</span>
-                ) : viewedByCrew.has(version.id) ? (
-                  <span className="muted">師傅已看過，留作紀錄</span>
-                ) : (
-                  <ProposalDelete
-                    label={`${version.title} 第 ${version.version} 版`}
-                    action="刪除"
-                    actionLabel={`刪除 ${version.title} 第 ${version.version} 版`}
-                    consequence="傳過的檔案連結會打不開。"
-                    onDelete={() => onDelete(version)}
-                  />
-                )}
-              </div>
-              {version.note && version.id !== latest.id && <span className="muted pre-wrap">{version.note}</span>}
-            </li>
-          ))}
-        </ul>
-      </details>
-    </li>
-  )
-}
-
-type TradesEditorProps = { document: CaseDocument; scheduled: string[]; onClose: () => void; onSaved: () => void }
-
-function TradesEditor({ document, scheduled, onClose, onSaved }: TradesEditorProps) {
-  const saved = document.trades ?? []
-  const [tags, setTags] = useState(() => tagsFrom(saved))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function store(): Promise<boolean> {
-    setBusy(true)
-    try {
-      await api.setDocumentTrades(document.id, { trades: tradesOf(tags) })
-      onSaved()
-      return true
-    } catch (failure) {
-      setError(errorMessage(failure))
-      setBusy(false)
-      return false
-    }
-  }
-
-  const { form, submit } = useKeepTyping({ value: tags, what: `${document.title}給誰看`, save: store })
-
-  return (
-    <form ref={form} className="stack" onSubmit={submit}>
-      <DrawingTradesField value={tags} known={[...scheduled, ...saved]} onChange={setTags} />
-      <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          儲存工種
-        </button>
-      </div>
-    </form>
-  )
-}
-
-type ApprovalProps = {
-  caseData: Case
-  latest: CaseDocument
-  older: CaseDocument[]
-  findOpen: FindOpen
-  onChanged: () => void
-}
-
-function ClientApproval({ caseData, latest, older, findOpen, onChanged }: ApprovalProps) {
-  const [token, setToken] = useState('')
-  const [error, setError] = useState('')
-  const approval = latest.approval
-
-  async function request() {
-    try {
-      setToken((await api.requestDocumentApproval(latest.id)).token)
-      setError('')
-      onChanged()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  async function recordSent(token: string) {
-    try {
-      await api.recordShareLinkSent(token)
-      onChanged()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  async function recordReminder() {
-    try {
-      await api.recordDocumentApprovalReminder(latest.id)
-      onChanged()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  if (approval?.confirmedAt) {
-    return (
-      <details className="document-approval">
-        <summary>
-          <span className="badge badge--confirmed">{confirmedLabel(latest, approval)}</span> <span className="muted">{approval.confirmedBy} 簽名</span>
-        </summary>
-        {approval.signed && <SignatureImage src={signatureUrl('drawing', latest.id)} name={approval.confirmedBy} />}
-      </details>
-    )
-  }
-
-  const shareToken = token || approval?.shareToken || ''
-  const previous = lastConfirmed(older)
-  const waitingDays = approval?.sentAt ? daysWaitingSince(approval.sentAt, todayInTaipei()) : 0
-  return (
-    <div className="document-approval stack">
-      <ErrorText message={error} />
-      {approval ? (
-        <p>
-          <span className="badge badge--attention">{approval.sentAt ? '等業主確認' : '還沒傳給業主'}</span>{' '}
-          {approval.sentAt && <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>}
-        </p>
-      ) : (
-        <p className="muted">
-          尚未請業主確認
-          {previous?.approval && `（${confirmedLabel(previous, previous.approval)}）`}
-        </p>
-      )}
-      {shareToken ? (
-        <ShareActions
-          reveal={Boolean(token)}
-          token={shareToken}
-          title="簽名確認連結：傳給業主簽名確認這一版"
-          lineLabel="LINE 傳確認連結"
-          message={drawingApprovalMessage(caseData, latest)}
-          onShared={() => void recordSent(shareToken)}
-        />
-      ) : (
-        <button type="button" className="button button--secondary button--block" onClick={request}>
-          請業主確認這一版
-        </button>
-      )}
-      {approval && shareToken && waitedTooLong(waitingDays) && (
-        <ClientWaitReminder
-          label="圖面確認提醒"
-          waiting={`${documentLabel(latest)}傳出 ${waitingDays} 天，業主還沒簽名確認`}
-          message={drawingApprovalReminderMessage(caseData, documentLabel(latest), shareUrl(shareToken))}
-          lastRemindedAt={approval.lastRemindedAt}
-          remindCount={approval.remindCount}
-          onRemind={() => void recordReminder()}
-        />
-      )}
-    </div>
-  )
-}
-
-type FormProps = {
-  caseId: number
-  target: UploadTarget
-  scheduled: string[]
-  onCancel: () => void
-  onUploaded: (groupId: number) => void
-}
-
-function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormProps) {
-  const [file, setFile] = useState<File | null>(null)
-  const [title, setTitle] = useState(target.title)
-  const [category, setCategory] = useState<DocumentCategory>(target.category)
-  const [clientVisible, setClientVisible] = useState(target.clientVisible)
-  const [note, setNote] = useState('')
-  const [kinds, setKinds] = useState<string[]>([])
-  const [affectsCrews, setAffectsCrews] = useState(true)
-  const [tags, setTags] = useState(() => tagsFrom(target.trades))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const newVersion = target.groupId !== undefined
-  const taggable = !newVersion && category === 'drawing'
-  const revised = newVersion && category === 'drawing'
-  const known = useMemo(() => [...scheduled, ...(target.trades ?? [])], [scheduled, target.trades])
-
-  async function store(): Promise<boolean> {
-    if (!file || !title.trim()) {
-      return false
-    }
-    setBusy(true)
-    try {
-      const saved = await api.uploadDocument(caseId, file, {
-        title: title.trim(),
-        category,
-        note: revised ? revisionNote(kinds, note) : note.trim(),
-        groupId: target.groupId,
-        clientVisible,
-        ...(taggable && { trades: tradesOf(tags) }),
-        ...(revised && { affectsCrews, revisionTrades: affectsCrews ? tradesOf(tags) : [] }),
-      })
-      onUploaded(saved.groupId)
-      return true
-    } catch (failure) {
-      setError(errorMessage(failure))
-      setBusy(false)
-      return false
-    }
-  }
-
-  const { form, submit } = useKeepTyping({
-    value: [file?.name, title, category, clientVisible, note, kinds, affectsCrews, tags],
-    what: title.trim() || '要上傳的檔案',
-    save: store,
-  })
-
-  return (
-    <form ref={form} className="card stack" onSubmit={submit}>
-      <h2>{newVersion ? `上傳新版本：${target.title}` : '上傳圖面或合約'}</h2>
-      <label className="field">
-        <span>檔案（PDF 或照片，20 MB 以內）</span>
-        <input
-          className="input"
-          type="file"
-          accept={acceptTypes}
-          onChange={(e) => {
-            const picked = e.target.files?.[0] ?? null
-            setFile(picked)
-            if (picked && !newVersion && !title.trim()) {
-              setTitle(titleFromFileName(picked.name))
-            }
-          }}
-        />
-      </label>
-      {!newVersion && (
-        <>
-          <label className="field">
-            <span>名稱</span>
-            <input className="input" placeholder="例：水電配置圖" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>類別</span>
-            <select className="input" value={category} onChange={(e) => setCategory(e.target.value as DocumentCategory)}>
-              {documentCategories.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {taggable && <DrawingTradesField value={tags} known={scheduled} onChange={setTags} />}
-        </>
-      )}
-      {revised && <RevisionKindChips value={kinds} onChange={setKinds} />}
-      <label className="field">
-        <span>{newVersion ? '這版改了什麼' : '備註'}</span>
-        <textarea className="input" rows={2} placeholder={newVersion ? '例：廚房插座移到右側' : ''} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-      {revised && <p className="hint">可以不填。師傅{clientVisible ? '和業主' : ''}看得到這段文字，內部的話請不要寫在這裡。</p>}
-      {revised && <RevisionTradesField tags={tags} known={known} affectsCrews={affectsCrews} onTagsChange={setTags} onAffectsCrewsChange={setAffectsCrews} />}
-      <label className="checkbox">
-        <input type="checkbox" checked={clientVisible} onChange={(e) => setClientVisible(e.target.checked)} />
-        業主可在進度連結看到
-      </label>
-      <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy || !file || (!newVersion && !title.trim())}>
-          {busy ? '上傳中…' : '上傳'}
-        </button>
-      </div>
-    </form>
   )
 }
 

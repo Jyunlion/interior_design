@@ -1,10 +1,11 @@
 import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
-import { type FinishView, gapsOf, gapsText, type RoomView, sizeText, stateLabels, surfaceLabels, type SurfaceView, quoteText } from '../lib/surfaces.ts'
+import { finishText, type FinishView, gapsOf, gapsText, type RoomView, sizeText, stateLabels, surfaceLabels, surfaceRowKey, type SurfaceView, quoteText } from '../lib/surfaces.ts'
+import type { Spec } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
 import SurfaceEditor from './SurfaceEditor.tsx'
 
-type Props = { room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
+type Props = { room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; shared: Spec[]; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
 
 function StateBadge({ state }: Pick<FinishView, 'state'>) {
   const { label, tone } = stateLabels[state]
@@ -21,32 +22,31 @@ function amountText({ surface, missing }: SurfaceView, { net, amount, finish, st
   return finish?.wastePercent ? `${sizeText(net, surface)}，加損耗 ${finish.wastePercent}% 是 ${quoteText(amount, surface)}` : sizeText(net, surface)
 }
 
-function FinishLine({ surface, view }: { surface: SurfaceView; view: FinishView }) {
+function FinishLine({ surface, view, shared }: { surface: SurfaceView; view: FinishView; shared: Spec[] }) {
+  const stated = shared.some(({ label, text }) => label === surfaceLabels[surface.surface] && text === finishText(view))
   const amount = amountText(surface, view)
   return (
     <span className={`surface-line${view.part ? ' surface-line--part' : ''}`}>
       <span className="surface-line__head">
-        <span className="group__title">{view.part || surfaceLabels[surface.surface]}</span>
+        <span className="surface-line__what">
+          <span className="group__title">{view.part || surfaceLabels[surface.surface]}</span>
+          {view.title && ` ${view.title}`}
+          {view.spec && !stated && <span className="muted"> {view.spec}</span>}
+        </span>{' '}
         <StateBadge state={view.state} />
       </span>
-      {view.title && (
-        <span>
-          {view.title}
-          {view.spec && <span className="muted">　{view.spec}</span>}
-        </span>
-      )}
       {amount && <span className={view.net === null ? 'text-warning' : 'muted surface-line__size'}>{amount}</span>}
     </span>
   )
 }
 
-function SurfaceRow({ surface, schedule, rows, onSave }: { surface: SurfaceView } & Pick<Props, 'schedule' | 'rows' | 'onSave'>) {
-  const key = `${surface.space}-${surface.surface}`
+function SurfaceRow({ surface, schedule, rows, shared, onSave }: { surface: SurfaceView } & Pick<Props, 'schedule' | 'rows' | 'shared' | 'onSave'>) {
+  const key = surfaceRowKey(surface)
   return (
-    <li>
+    <li id={`surface-${key}`} className="surface-item">
       <button type="button" className="surface-row" aria-expanded={rows.isOpen(key)} onClick={() => rows.toggle(key)}>
         {[surface.main, ...surface.parts].map((view) => (
-          <FinishLine key={view.part} surface={surface} view={view} />
+          <FinishLine key={view.part} surface={surface} view={view} shared={shared} />
         ))}
         {surface.overflow && <span className="text-warning">分出去的比整面還大，請檢查尺寸</span>}
       </button>
@@ -57,20 +57,20 @@ function SurfaceRow({ surface, schedule, rows, onSave }: { surface: SurfaceView 
   )
 }
 
-function SurfaceRoom({ room, schedule, rows, startsOpen, onSave }: Props) {
+function SurfaceRoom({ room, schedule, rows, shared, startsOpen, onSave }: Props) {
   const gaps = gapsText(gapsOf(room.surfaces))
   return (
     <details id={`surfaces-${room.space}`} className="surface-room" open={startsOpen}>
       <summary>
-        <span className="group__main">
+        <span className="surface-room__name">
           <h2>{room.space}</h2>
-          <span className={gaps ? 'text-warning' : 'muted'}>{gaps || '都定了'}</span>
+          <span className={gaps ? 'surface-room__gaps text-warning' : 'surface-room__gaps muted'}>{gaps || '都定了'}</span>
           {!room.measured && <span className="muted">丈量裡沒有這個空間，可能改過名稱或刪掉了</span>}
         </span>
       </summary>
       <ul>
         {room.surfaces.map((surface) => (
-          <SurfaceRow key={surface.surface} surface={surface} schedule={schedule} rows={rows} onSave={onSave} />
+          <SurfaceRow key={surface.surface} surface={surface} schedule={schedule} rows={rows} shared={shared} onSave={onSave} />
         ))}
       </ul>
     </details>

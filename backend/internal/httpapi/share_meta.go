@@ -23,6 +23,7 @@ type shareMeta struct {
 	kind        store.ShareKind
 	title       string
 	description string
+	color       string
 }
 
 type shareMetaLookup func(ctx context.Context, sharePath string) shareMeta
@@ -59,6 +60,9 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareCabinets:        {title: "櫃體表", description: "打開看每個空間的櫃體尺寸、板材和五金，可以寫備註，看完請按確認。"},
 	store.ShareOutlets:         {title: "開關插座表", description: "打開看每個空間的開關、插座數量和高度，可以寫備註，看完請按確認。"},
 	store.ShareClientIntake:    {title: "裝修需求調查", description: "打開填寫裝修需求，幾分鐘就能完成。"},
+	store.SharePortfolio:       {title: "作品集", description: "打開看完工作品與改造前後的照片。"},
+
+	store.ShareConstructionContract: {title: "工程合約書", description: "打開慢慢看合約內容，有疑問可以先提問，看完再線上簽名。"},
 }
 
 func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
@@ -83,6 +87,9 @@ func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
 	}
 	if !ok {
 		return unknownShareMeta
+	}
+	if !shareKindsWithoutLogo[preview.Kind] && preview.Kind != store.ShareCrewStatement && preview.Kind != store.ShareCrewSchedule {
+		meta.color = preview.Color
 	}
 	if studio := strings.Join(strings.Fields(preview.StudioName), " "); studio != "" {
 		meta.title += "｜" + studio
@@ -122,6 +129,15 @@ func withShareMeta(index, tags []byte) []byte {
 	out = append(out, index[:insertAt]...)
 	out = append(out, tags...)
 	return append(out, index[insertAt:]...)
+}
+
+var indexThemeColor = regexp.MustCompile(`(<meta name="theme-color" content=")[^"]*"`)
+
+func withThemeColor(index []byte, color string) []byte {
+	if color == "" {
+		return index
+	}
+	return indexThemeColor.ReplaceAll(index, []byte("${1}"+color+`"`))
 }
 
 func requestOrigin(r *http.Request) string {

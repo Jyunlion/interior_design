@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -68,6 +69,38 @@ func TestRestoreIntoEmptyDatabaseThenRefusesASecondTime(t *testing.T) {
 	code, _, errOut = runRestore(target, path)
 	if code != 1 || !strings.Contains(errOut, "目標資料庫已有資料") {
 		t.Fatalf("second restore: %d %q", code, errOut)
+	}
+}
+
+func TestRowsOfAnOlderBackupAreFilledInOnTheNextStart(t *testing.T) {
+	path := writeBackup(t, map[string]any{"tables": map[string]any{
+		"cases":            []any{map[string]any{"id": 1, "name": "林宅", "created_at": "", "updated_at": ""}},
+		"crew_assignments": []any{map[string]any{"id": 11, "case_id": 1, "trade": "磁磚", "starts_on": "2026-12-28", "ends_on": "2026-12-28", "created_at": "", "confirmed_at": "2026-12-01T00:00:00Z"}},
+	}})
+	target := storetest.SchemaURL(t)
+	db, err := sql.Open("pgx", target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	start := func() {
+		opened, err := store.Open(t.Context(), target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = opened.Close()
+	}
+	start()
+	if _, err := db.ExecContext(t.Context(), `DO $$ BEGIN EXECUTE format('COMMENT ON TABLE crew_outlet_views IS %L', (obj_description('crew_outlet_views'::regclass)::jsonb || '{"settled": true}')::text); END $$`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := runRestore(target, path); code != 0 {
+		t.Fatalf("restore: %d %q", code, errOut)
+	}
+	start()
+	var known bool
+	if err := db.QueryRowContext(t.Context(), `SELECT known_confirmed AND known_starts_on = '2026-12-28' FROM crew_assignments WHERE id = 11`).Scan(&known); err != nil || !known {
+		t.Fatalf("the restored crew knows its confirmed date: %v, error %v", known, err)
 	}
 }
 

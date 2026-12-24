@@ -285,6 +285,13 @@ func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, o
 	return nil
 }
 
+func photoOrder(owner photoOwner) string {
+	if owner == photoOwnerSiteLog {
+		return logPhotosInOrder
+	}
+	return "id"
+}
+
 func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, scope caseScope) (map[int64][]int64, error) {
 	if reads, ok := caseReadsFor(ctx, scope); ok {
 		return reads.photoIDsOf(ctx, q, owner)
@@ -292,7 +299,7 @@ func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, scope cas
 	column := photoOwnerColumns[owner]
 	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, `+column+` FROM photos WHERE `+where+` AND `+column+` IS NOT NULL ORDER BY id`, args...)
+		`SELECT id, `+column+` FROM photos WHERE `+where+` AND `+column+` IS NOT NULL ORDER BY `+photoOrder(owner), args...)
 	if err != nil {
 		return nil, fmt.Errorf("photo ids by owner: %w", err)
 	}
@@ -309,7 +316,7 @@ func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, scope cas
 }
 
 func photoIDsFor(ctx context.Context, q queryer, owner photoOwner, ownerID int64) ([]int64, error) {
-	query := `SELECT id FROM photos WHERE ` + photoOwnerColumns[owner] + ` = ? ORDER BY id`
+	query := `SELECT id FROM photos WHERE ` + photoOwnerColumns[owner] + ` = ? ORDER BY ` + photoOrder(owner)
 	rows, err := q.QueryContext(ctx, query, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("photo ids: %w", err)

@@ -5,28 +5,30 @@ const sources = import.meta.glob<string>(['../components/**/*.tsx', '../pages/**
 const saves = /type="submit"|^\s*(?:儲存|存[^在到檔成放入]{1,4}|改成這天|訂這天|加入清單)\s*$/m
 
 const nothingHereIsSent: readonly string[] = [
-  'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx',
-  'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/TradeLinesEditor.tsx', 'components/UninvoicedPayments.tsx',
-  'components/case/CaseBeforeAfter.tsx', 'components/case/CaseCrewClaims.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',
+  'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx', 'components/InspirationViewer.tsx',
+  'components/NewCrewContact.tsx', 'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/TradeLinesEditor.tsx', 'components/UninvoicedPayments.tsx',
+  'components/case/CaseBeforeAfter.tsx', 'components/case/CrewClaimActions.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',
   'components/case/DepositsTab.tsx', 'components/case/DismissReportForm.tsx', 'components/case/DrawingReviewPanel.tsx', 'components/case/ExpensesTab.tsx', 'components/case/PaymentDeleteConfirm.tsx',
-  'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/LeadRow.tsx', 'components/leads/MeetingForm.tsx',
-  'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'pages/MaterialPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
+  'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/desk/TradeSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/IntakeTextForm.tsx', 'components/leads/MeetingForm.tsx', 'components/leads/PauseForm.tsx',
+  'components/portfolio/SendPortfolio.tsx', 'components/quick/QuickLogForm.tsx', 'components/selections/SelectionTradeEditor.tsx', 'components/spots/SpotRename.tsx', 'components/walk/RoomTape.tsx',
+  'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
   'pages/StudioPage.tsx', 'pages/TodoTemplatesPage.tsx',
+  'components/case/ClientCoverWords.tsx', 'components/weekly/WeekEditor.tsx',
 ]
 
 const formTakesThePlaceOfTheSendButton: readonly string[] = [
   'components/case/CaseCrewIssues.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
-  'components/case/DocumentsTab.tsx', 'components/case/MeetingsTab.tsx', 'components/case/ScheduleTab.tsx', 'pages/StopNoticesPage.tsx',
+  'components/case/MeetingsTab.tsx', 'components/case/ScheduleTab.tsx', 'components/drawings/TradesEditor.tsx', 'components/drawings/UploadForm.tsx', 'components/money/RecordPayment.tsx', 'pages/StopNoticesPage.tsx',
 ]
 
 const sendingSavesFirst: readonly string[] = ['pages/ChangeOrderPage.tsx', 'pages/QuotePage.tsx']
 
-const addsLinesOneByOne: readonly string[] = ['pages/MeetingAgendaPage.tsx']
+const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pages/MeetingAgendaPage.tsx']
 
 const plainLineLinks: readonly string[] = [
   'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',
   'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseMaterialOrders.tsx', 'components/case/CaseRepairs.tsx', 'components/case/ClientAppointments.tsx',
-  'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/FirstMeetingLink.tsx', 'components/leads/LeadRow.tsx',
+  'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/useProspectActions.tsx',
   'pages/MaterialOrdersPage.tsx',
 ]
 

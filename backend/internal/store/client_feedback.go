@@ -109,7 +109,7 @@ func (s *Store) listClientFeedback(ctx context.Context, scope caseScope) (byCase
 func (s *Store) ListStudioFeedback(ctx context.Context) ([]StudioFeedback, error) {
 	list := []StudioFeedback{}
 	err := eachRow(ctx, s.db, "studio feedback",
-		`SELECT `+clientFeedbackColumns+`, c.name, c.archived_at IS NOT NULL FROM client_feedback f JOIN cases c ON c.id = f.case_id ORDER BY f.submitted_at DESC, f.id DESC`, nil,
+		`SELECT `+clientFeedbackColumns+`, c.name, c.archived_at IS NOT NULL FROM client_feedback f JOIN `+realCases+` c ON c.id = f.case_id ORDER BY f.submitted_at DESC, f.id DESC`, nil,
 		func(row rowScanner) error {
 			var item StudioFeedback
 			feedback, err := scanClientFeedback(row, &item.CaseName, &item.CaseArchived)
@@ -141,8 +141,8 @@ func (s *Store) SubmitClientFeedback(ctx context.Context, caseID int64, input Cl
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO client_feedback (case_id, rating, comment, display_name, consent_photos, consent_quote, submitted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				caseID, input.Rating, input.Comment, input.DisplayName, input.ConsentPhotos, input.ConsentQuote, now, now); err != nil {
+				`INSERT INTO client_feedback (case_id, rating, comment, display_name, consent_photos, consent_finish_photos, consent_quote, submitted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				caseID, input.Rating, input.Comment, input.DisplayName, input.ConsentPhotos, input.ConsentPhotos, input.ConsentQuote, now, now); err != nil {
 				return fmt.Errorf("insert client feedback: %w", err)
 			}
 		case err != nil:
@@ -152,8 +152,8 @@ func (s *Store) SubmitClientFeedback(ctx context.Context, caseID int64, input Cl
 				return fmt.Errorf("%w: feedback can no longer be edited", ErrWrongState)
 			}
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE client_feedback SET rating = ?, comment = ?, display_name = ?, consent_photos = ?, consent_quote = ?, updated_at = ? WHERE case_id = ?`,
-				input.Rating, input.Comment, input.DisplayName, input.ConsentPhotos, input.ConsentQuote, now, caseID); err != nil {
+				`UPDATE client_feedback SET rating = ?, comment = ?, display_name = ?, consent_photos = ?, consent_finish_photos = ?, consent_quote = ?, updated_at = ? WHERE case_id = ?`,
+				input.Rating, input.Comment, input.DisplayName, input.ConsentPhotos, input.ConsentPhotos, input.ConsentQuote, now, caseID); err != nil {
 				return fmt.Errorf("update client feedback: %w", err)
 			}
 		}

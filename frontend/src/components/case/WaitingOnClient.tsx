@@ -21,8 +21,9 @@ import { formatDay } from '../../lib/schedule.ts'
 import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { lineShareUrl } from '../../lib/share.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { bringIntoView, scrollBehavior } from '../../lib/reveal.ts'
 import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -51,6 +52,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return listPath(todo.kind, caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`
+    case 'construction_contract':
+      return `/construction-contracts/${todo.targetId}`
     case 'acceptance':
     case 'feedback':
       return `/cases/${caseId}?tab=punch`
@@ -150,6 +153,16 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   const hasTodos = todos.length > 0
   const cannotSign = (todo: CaseClientTodo) => isBlockedQuote(caseData, todo)
 
+  const { changed } = useFreshLoad(
+    caseData,
+    () => api.clientTodos(caseData.id),
+    (loaded) => {
+      setTodos(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
+
   async function extend(todo: CaseClientTodo) {
     setExtending(todo.targetId)
     try {
@@ -157,6 +170,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
       setTodos((current) =>
         current.map((t) => (t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, dueOn: extended.validUntil, overdue: extended.expired } : t)),
       )
+      changed()
       setExtendedKeys((keys) => (todo.overdue ? [...keys, todoKey(todo)] : keys))
       setNotice(`${expiringNames[todo.kind]}有效期限已延長到 ${formatValidUntil(extended.validUntil)}${todo.overdue ? '，業主又能簽了，可以傳 LINE 讓業主知道' : ''}`)
       setError('')
@@ -177,21 +191,12 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
             : t,
         ),
       )
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
-
-  useEffect(() => {
-    api
-      .clientTodos(caseData.id)
-      .then((loaded) => {
-        setTodos(loaded)
-        setError('')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData])
 
   useEffect(() => {
     if (!open || !hasTodos) {
@@ -204,8 +209,8 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   }, [caseData, open, hasTodos])
 
   useEffect(() => {
-    if (targeted && hasTodos) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    if (targeted && hasTodos && section.current) {
+      bringIntoView(section.current, 'start', scrollBehavior())
     }
   }, [targeted, hasTodos])
 

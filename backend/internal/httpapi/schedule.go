@@ -9,6 +9,7 @@ import (
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/schedule":                               a.listSchedule,
+		"GET /api/schedule/sites":                         a.listScheduleSites,
 		"GET /api/crews":                                  a.listCrews,
 		"GET /api/cases/{id}/crew-last-pay":               a.crewLastPay,
 		"GET /api/cases/{id}/schedule":                    a.listCaseSchedule,
@@ -23,6 +24,15 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"PUT /api/schedule/{id}/labor-days/{date}":        a.setCrewLaborDay,
 		"DELETE /api/schedule/{id}/labor-days/{date}":     a.deleteCrewLaborDay,
 		"POST /api/schedule/{id}/link":                    a.crewAssignmentLink,
+		"GET /api/schedule/{id}/shift":                    a.previewCrewShift,
+		"POST /api/schedule/{id}/shift":                   a.shiftCrewVisits,
+		"POST /api/cases/{id}/shift-undo":                 a.undoCrewShift,
+		"GET /api/shift-notices":                          a.listShiftNotices,
+		"GET /api/cases/{id}/shift-notices":               a.listCaseShiftNotices,
+		"POST /api/cases/{id}/shift-notice":               a.updateShiftNotice,
+		"GET /api/cases/{id}/schedule-draft":              a.scheduleDraft,
+		"POST /api/cases/{id}/schedule-draft":             a.createScheduleDraft,
+		"DELETE /api/cases/{id}/schedule-draft/{key}":     a.deleteScheduleDraft,
 		"POST /api/schedule/{id}/reschedule/accept":       a.resolveCrewReschedule(true),
 		"POST /api/schedule/{id}/reschedule/dismiss":      a.resolveCrewReschedule(false),
 		"POST /api/schedule/{id}/unfinished/resolve":      a.resolveCrewUnfinished,
@@ -44,6 +54,12 @@ func (a *api) listSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	entries, err := a.withCrewInsurance(r.Context(), assignments)
 	respond(w, http.StatusOK, entries, err)
+}
+
+func (a *api) listScheduleSites(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	sites, err := a.store.ListScheduleSites(r.Context(), query.Get("from"), query.Get("to"))
+	respond(w, http.StatusOK, sites, err)
 }
 
 func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
@@ -114,12 +130,12 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	assignment, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
+	assignment, undoKey, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
+	writeJSON(w, http.StatusOK, crewVisitSaved{crewAgreedPaySaved: crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)}, UndoKey: undoKey})
 }
 
 func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +158,11 @@ func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
 type crewAgreedPaySaved struct {
 	store.CrewAssignment
 	ShareToken string `json:"shareToken"`
+}
+
+type crewVisitSaved struct {
+	crewAgreedPaySaved
+	UndoKey string `json:"undoKey,omitempty"`
 }
 
 func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {

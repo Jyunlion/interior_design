@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { errorMessage } from '../api/client.ts'
+import { spacesApi } from '../api/spaces.ts'
+import type { CaseSpaces } from '../api/types.ts'
+import BoardLink from '../components/board/BoardLink.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import SpaceList from '../components/spaces/SpaceList.tsx'
+import SpaceRoom from '../components/spaces/SpaceRoom.tsx'
+import { hasBoardPieces } from '../lib/boardPieces.ts'
+import { caseBoardPath } from '../lib/boardPaths.ts'
+import { useWhenRecorded } from '../lib/recorded.ts'
+import { spacesPath } from '../lib/spacePaths.ts'
+import { spacesAround, viewSpace } from '../lib/spaceSheet.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import '../styles/spaces.css'
+
+function SpacesPage() {
+  const { caseId: id, space } = useParams()
+  const caseId = Number(id)
+  const [found, setFound] = useState<CaseSpaces | null>(null)
+  const [error, setError] = useState('')
+  const { load } = useFreshLoad(
+    caseId,
+    () => spacesApi.get(caseId),
+    (spaces) => {
+      setFound(spaces)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
+  const reload = () => void load()
+  useWhenRecorded(caseId, reload)
+
+  const at = found?.spaces.findIndex(({ name, names }) => name === space || names.includes(space ?? '')) ?? -1
+  if (found && at >= 0) {
+    const sheet = found.spaces[at]
+    return <SpaceRoom key={sheet.name} caseId={caseId} found={found} view={viewSpace(caseId, spacesAround(found), sheet)} previous={found.spaces[at - 1]?.name} next={found.spaces[at + 1]?.name} onAdded={reload} />
+  }
+  return (
+    <main className="page page--wide space-index">
+      <PageHeader title={found || !space ? '空間總覽' : space} backTo={found || !space ? `/cases/${caseId}?tab=design` : spacesPath(caseId)} actions={found && hasBoardPieces(found) && <BoardLink to={caseBoardPath(caseId)} />} />
+      {found && <p className="sheet-case">{found.caseName}</p>}
+      <ErrorText message={error} />
+      {!found && !error && <p className="muted">載入中…</p>}
+      {found && found.spaces.length > 0 && <SpaceList caseId={caseId} views={found.spaces.map((sheet) => viewSpace(caseId, spacesAround(found), sheet))} />}
+      {found && found.spaces.length === 0 && (
+        <>
+          <p className="empty">還沒有空間。量好尺寸，或在需求、選材寫上空間，就會一間一間列在這裡。</p>
+          <Link className="button button--primary" to={`/cases/${caseId}/measurements`}>
+            去量尺寸
+          </Link>
+        </>
+      )}
+    </main>
+  )
+}
+
+export default SpacesPage

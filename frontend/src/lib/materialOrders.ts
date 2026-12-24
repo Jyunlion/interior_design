@@ -34,12 +34,6 @@ export function materialOrderDatesLine(order: Pick<MaterialOrder, 'orderedOn' | 
   return [`${formatDay(order.orderedOn)}下訂`, order.expectedOn && `預計 ${formatDay(order.expectedOn)}到`, order.trade && `${order.trade}用`].filter(Boolean).join('・')
 }
 
-export function materialOrdersWarningSummary(orders: Pick<MaterialOrder, 'warnings'>[]): string {
-  const overdue = orders.filter((order) => hasWarning(order, 'overdue')).length
-  const late = orders.filter((order) => hasWarning(order, 'late_for_crew')).length
-  return [overdue > 0 && `${overdue} 項材料逾期未到`, late > 0 && `${late} 項到貨晚於師傅進場`].filter(Boolean).join('、')
-}
-
 export function vendorDeliveryMessage(caseData: Pick<Case, 'name' | 'address'>, order: MaterialOrder): string {
   const greeting = order.vendor.trim() ? `${order.vendor.trim()}您好` : '您好'
   const note = order.note ? `（${order.note}）` : ''

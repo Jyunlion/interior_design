@@ -14,7 +14,6 @@ import FinishChangeNotice from './FinishChangeNotice.tsx'
 import PaymentsTab from './PaymentsTab.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
-import SiteLogsTab from './SiteLogsTab.tsx'
 
 const caseData = { id: 7, name: '王宅', clientName: '王小姐', finishOn: '2027-01-20', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 const noPayments = { milestones: [], suggested: [{ name: '簽約', amount: 100000 }], designFees: [], advances: [], unbilledAdvances: [], splitBase: { basis: 'contract', total: 100000 } }
@@ -46,7 +45,7 @@ describe('payment requests on a slow network', () => {
     const server = serve({ bankAccount: '', bankName: '' })
     const release = server.hold('GET /studio')
     show(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: /^請款這期/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：/ }))
     expect((await screen.findAllByText('處理中…'))[0]).toBeVisible()
     release()
     expect(await screen.findByRole('button', { name: '先不填，照樣傳' })).toBeVisible()
@@ -57,7 +56,7 @@ describe('payment requests on a slow network', () => {
     const server = serve({})
     const recover = server.fail('GET /studio')
     show(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: /^請款這期/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：/ }))
     expect(await screen.findByText(/工作室資料沒載入/)).toBeVisible()
     expect(server.sent('POST', '/payments/11/request')).toHaveLength(0)
     recover()
@@ -129,6 +128,7 @@ describe('scheduling a crew on a slow network', () => {
     })
     const release = server.hold('GET /photo-lists')
     show(<ScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
     fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
     const add = screen.getByRole('button', { name: '加入排程' })
     fireEvent.click(add)
@@ -158,6 +158,7 @@ describe('a crew that is already booked that day', () => {
   }
 
   async function addCrew() {
+    fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
     fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
     fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
@@ -188,6 +189,7 @@ describe('a crew that is already booked that day', () => {
     const server = serve({ last: { amount: 8000, trade: '水電', caseId: 3, caseName: '陳宅', startsOn: '2026-10-02' } }, [])
     const release = server.hold('GET /schedule')
     show(<ScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
     fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
     fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
     expect(await screen.findByDisplayValue('8000')).toBeVisible()
@@ -215,7 +217,7 @@ describe('hints that did not load', () => {
     const server = heldServer({ 'GET /cases/7/profit': { body: null }, 'GET /cases/7/': { body: [] }, 'GET /crew-contacts': { body: [] }, 'GET /studio': { body: { ...completeStudio, issuesInvoices: true } } })
     const recover = server.fail('GET /studio')
     show(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     expect(await screen.findByText(/不確定要不要填進項發票號碼/)).toBeVisible()
     recover()
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
@@ -233,18 +235,6 @@ describe('hints that did not load', () => {
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
     expect(await screen.findByLabelText('從已確認選材帶入（選填）')).toBeVisible()
   })
-
-  it('does not send a weekly report that silently leaves out the schedule', async () => {
-    const log = { id: 1, caseId: 7, logDate: '2026-12-22', summary: '配管', photoIds: [], concealedWork: false }
-    const server = heldServer({ 'GET /cases/7/site-logs': { body: [log] }, 'GET /cases/7/schedule': { body: [] }, 'GET /cases/7/': { body: [] } })
-    const recover = server.fail('GET /cases/7/schedule')
-    show(<SiteLogsTab caseData={caseData} progressLink={{ token: '', shown: false, error: '', show: async () => undefined } as never} />)
-    const retry = await screen.findByRole('button', { name: '沒載入，重試' })
-    expect(screen.queryByRole('link', { name: '本週進度傳 LINE 給業主' })).toBeNull()
-    recover()
-    fireEvent.click(retry)
-    expect(await screen.findByRole('link', { name: '本週進度傳 LINE 給業主' })).toBeVisible()
-  })
 })
 
 describe('adding a selection on a slow network', () => {
@@ -257,7 +247,7 @@ describe('adding a selection on a slow network', () => {
     })
     const release = server.hold('GET /cases/7/schedule')
     show(<SelectionsTab caseData={caseData} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '冠軍 60x60' } })
     fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
@@ -279,7 +269,7 @@ describe('recording an expense on a slow network', () => {
     })
     const release = server.hold('GET /crew-contacts')
     show(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '5000' } })
     fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '阿明' } })
     fireEvent.click(screen.getByRole('button', { name: '記下支出' }))

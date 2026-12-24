@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the standards of a trade are saved once, go with the visit, and later changes are marked for the crew', async ({ page, browser }) => {
@@ -22,6 +22,7 @@ test('the standards of a trade are saved once, go with the visit, and later chan
   const field = page.getByRole('group', { name: '施工要求', exact: true })
   const assignmentId = await test.step('scheduling ticks them all; one is removed and one is added for this case', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill(trade)
     await page.getByLabel('師傅', { exact: true }).fill(`阿石${suffix}`)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))

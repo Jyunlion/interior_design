@@ -5,10 +5,11 @@ import type { ExtraRevision, Proposal } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
 import { revisionCountText } from '../lib/proposals.ts'
 import ErrorText from './ErrorText.tsx'
+import NoticeRow from './sheet/NoticeRow.tsx'
 
-type Props = { proposal: Proposal; onBilled: () => Promise<void> }
+type Props = { proposal: Proposal; open?: boolean; onBilled: () => Promise<void> }
 
-function ProposalRevisionNotice({ proposal, onBilled }: Props) {
+function ProposalRevisionNotice({ proposal, open, onBilled }: Props) {
   const [busy, setBusy] = useState(false)
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')
@@ -19,7 +20,7 @@ function ProposalRevisionNotice({ proposal, onBilled }: Props) {
   const over = revision.number - revision.included
   const billed = revision.billed ?? 0
   if (over <= 0) {
-    return <p className="muted">{revisionCountText(revision)}</p>
+    return <p className="muted proposal-revisions">{revisionCountText(revision)}</p>
   }
 
   async function bill(extra: ExtraRevision) {
@@ -36,10 +37,8 @@ function ProposalRevisionNotice({ proposal, onBilled }: Props) {
   }
 
   return (
-    <div className="notice notice--warning stack">
-      <p>
-        {revisionCountText(revision)}，超出 {over} 次{billed > 0 && `，本案已加收 ${billed} 次`}。{!revision.extra && '委託單寫明超出的次數另行討論。'}
-      </p>
+    <NoticeRow title={`${revisionCountText(revision)}，超出 ${over} 次${billed > 0 ? `，本案已加收 ${billed} 次` : ''}`} open={open}>
+      {!revision.extra && <p>委託單寫明超出的次數另行討論。</p>}
       {revision.extra && billed < over && (
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void bill(revision.extra!)}>
           加收一次修改 {formatMoney(revision.extra.amount)}
@@ -51,7 +50,7 @@ function ProposalRevisionNotice({ proposal, onBilled }: Props) {
         </p>
       )}
       <ErrorText message={error} />
-    </div>
+    </NoticeRow>
   )
 }
 

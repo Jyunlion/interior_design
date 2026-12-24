@@ -18,9 +18,12 @@ function TakeBackAnswer({ token, selection, onTakenBack }: Props) {
   if (!asking) {
     return (
       <div className="selection-take-back no-print">
-        <span className="muted">按錯了？{formatShortDateTime(selection.takeBackUntil ?? '')} 前可以收回。</span>
-        <button type="button" className="button button--secondary button--small" aria-label={`收回這個回覆：${selectionTitle(selection)}`} onClick={() => setAsking(true)}>
-          收回這個回覆
+        <span className="muted">
+          {selection.inPersonAt ? '不是這個？' : '按錯了？'}
+          {formatShortDateTime(selection.takeBackUntil ?? '')} 前可以{selection.inPersonAt ? '改選' : '收回'}。
+        </span>
+        <button type="button" className="button button--secondary button--small" aria-label={`${selection.inPersonAt ? '我要改選' : '收回這個回覆'}：${selectionTitle(selection)}`} onClick={() => setAsking(true)}>
+          {selection.inPersonAt ? '我要改選' : '收回這個回覆'}
         </button>
       </div>
     )

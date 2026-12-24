@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SearchResults } from '../api/types.ts'
 import SearchPage from './SearchPage.tsx'
 
+const asksForAnswers = (url: RequestInfo | URL) => String(url).startsWith('/api/search/answers')
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -37,7 +39,7 @@ describe('SearchPage', () => {
     const requests: string[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       requests.push(String(input))
-      return Promise.resolve(jsonResponse(found))
+      return Promise.resolve(jsonResponse(asksForAnswers(input) ? { answers: [] } : found))
     }))
     render(
       <MemoryRouter initialEntries={['/search?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4']}>
@@ -50,7 +52,7 @@ describe('SearchPage', () => {
     )
     const logs = await screen.findByRole('region', { name: '施工日誌' })
     await new Promise((resolve) => window.setTimeout(resolve, 400))
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(2)
     fireEvent.click(within(logs).getByRole('link'))
     await new Promise((resolve) => window.setTimeout(resolve, 400))
     expect(screen.getByTestId('path')).toHaveTextContent('/cases/2/site-logs/5/edit')
@@ -62,7 +64,7 @@ describe('SearchPage', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         requests.push(String(input))
-        return Promise.resolve(jsonResponse(String(input).includes('%E6%B2%92') ? { terms: ['沒有'], groups: [] } : found))
+        return Promise.resolve(jsonResponse(asksForAnswers(input) ? { answers: [] } : String(input).includes('%E6%B2%92') ? { terms: ['沒有'], groups: [] } : found))
       }),
     )
     render(
@@ -77,7 +79,7 @@ describe('SearchPage', () => {
     fireEvent.change(input, { target: { value: '浴室 漏水 ' } })
 
     const logs = await screen.findByRole('region', { name: '施工日誌' })
-    expect(requests).toEqual(['/api/search?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4'])
+    expect(requests).toEqual(['/api/search/answers?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4', '/api/search?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4'])
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/search?q='))
     const link = within(logs).getByRole('link')
     expect(link).toHaveAttribute('href', '/cases/2/site-logs/5/edit')
@@ -91,11 +93,11 @@ describe('SearchPage', () => {
     expect(await screen.findByText('找不到符合「沒有」的紀錄。')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '清除' }))
-    expect(screen.getByText(/用空白分開多個關鍵字/)).toBeInTheDocument()
+    expect(screen.getByText(/用空白分開/)).toBeInTheDocument()
   })
 
   it('runs the search from the q parameter', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(found))))
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : found))))
     render(
       <MemoryRouter initialEntries={['/search?q=浴室']}>
         <SearchPage />
@@ -122,7 +124,7 @@ describe('SearchPage', () => {
         },
       ],
     }
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(withSynonyms))))
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : withSynonyms))))
     render(
       <MemoryRouter initialEntries={['/search?q=漏水']}>
         <SearchPage />
@@ -152,7 +154,7 @@ describe('SearchPage', () => {
         },
       ],
     }
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(expenses))))
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : expenses))))
     render(
       <MemoryRouter initialEntries={['/search?q=林小姐 阿明']}>
         <SearchPage />
@@ -177,7 +179,7 @@ describe('SearchPage', () => {
         { kind: 'measurement', more: false, hits: [{ ...hit, id: 64, caseId: 5, caseName: '王公館', title: '主臥', snippet: '含衣櫃', date: '', status: '' }] },
       ],
     }
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(found))))
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : found))))
     render(
       <MemoryRouter initialEntries={['/search?q=王公館']}>
         <SearchPage />
@@ -193,7 +195,18 @@ describe('SearchPage', () => {
     expect(appointment).toHaveAttribute('href', '/cases/5?tab=schedule')
     expect(appointment).toHaveTextContent('王公館・2026-12-20・業主想改時間')
     const measurement = within(screen.getByRole('region', { name: '丈量尺寸' })).getByRole('link')
-    expect(measurement).toHaveAttribute('href', '/cases/5/measurements')
+    expect(measurement).toHaveAttribute('href', `/cases/5/spaces/${encodeURIComponent('主臥')}`)
     expect(measurement).toHaveTextContent('主臥含衣櫃王公館')
+  })
+
+  it('finds a feature by name, apart from the records', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : { terms: ['作品集'], synonyms: [], groups: [] }))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=作品集']}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    expect(within(screen.getByRole('region', { name: '功能' })).getByRole('link', { name: '作品集' })).toHaveAttribute('href', '/catalog/portfolio')
+    expect(await screen.findByText('其他紀錄裡沒有「作品集」。')).toBeInTheDocument()
   })
 })

@@ -42,6 +42,7 @@ const (
 	ActivityProposalReplied     ActivityKind = "proposal_replied"
 
 	ActivityDesignAgreementSigned ActivityKind = "design_agreement_signed"
+	ActivityContractSigned        ActivityKind = "construction_contract_signed"
 	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
@@ -49,6 +50,7 @@ const (
 	ActivityNeedsChangeAsked      ActivityKind = "needs_change_asked"
 	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
 	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
+	ActivityProposalChangeAsked   ActivityKind = "proposal_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
 )
@@ -75,8 +77,8 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
-	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
-	ActivityCabinetsConfirmed: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
+	ActivityCabinetsConfirmed: true, ActivityProposalChangeAsked: true,
 }
 
 const (
@@ -106,7 +108,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, `+selectionComments+`, 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
-		   WHERE s.confirmed_at > ? AND c.archived_at IS NULL
+		   WHERE s.confirmed_at > ? AND s.in_person_at IS NULL AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0
@@ -142,16 +144,17 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, `+installmentLabel+` || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(`+installmentLabel+`, '、' ORDER BY r.id) || ' NT$ ' || to_char(SUM(r.amount), 'FM999,999,999,990') ||
 		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
-		          r.reported_by, r.reported_at, r.note, m.id
+		          r.reported_by, r.reported_at, r.note, MIN(m.id)
 		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
 		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, COALESCE(r.batch_id, -r.id), r.account_last5, r.reported_by, r.reported_at, r.note
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅對帳單',
 		          CASE WHEN sr.status = ? THEN '對帳無誤' ELSE '對帳有疑問：' || sr.note END,
@@ -231,10 +234,19 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
 		   WHERE dp.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, dp.title, dp.asked_by, dp.asked_at, dp.client_comment, dp.id
+		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
+		   WHERE dp.asked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, '設計委託單第 ' || da.version || ' 版 NT$ ' || to_char(da.total, 'FM999,999,999,990'),
 		          da.confirmed_by, da.confirmed_at, '', da.id
 		   FROM design_agreements da JOIN cases c ON c.id = da.case_id
 		   WHERE da.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '工程合約書第 ' || co.version || ' 版 NT$ ' || to_char(co.total, 'FM999,999,999,990'),
+		          co.confirmed_by, co.confirmed_at, '', co.id
+		   FROM construction_contracts co JOIN cases c ON c.id = co.case_id
+		   WHERE co.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name,
 		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END
@@ -265,6 +277,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   WHERE si.size_at > ? AND si.size_by = ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name
 		 ) activity
+		 WHERE `+notOfSample("case_id")+`
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
 		ActivityQuoteConfirmed, since,
@@ -294,7 +307,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityHandoverSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		ActivityProposalReplied, since,
+		ActivityProposalChangeAsked, since,
 		ActivityDesignAgreementSigned, since,
+		ActivityContractSigned, since,
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,

@@ -21,6 +21,7 @@ type Config struct {
 	Summarizer    linechat.Summarizer
 	JobToken      string
 	SiteLabel     string
+	OfflineOff    bool
 
 	DrawingReviewer drawingreview.Reviewer
 }
@@ -64,19 +65,22 @@ func NewRouter(cfg Config) http.Handler {
 	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
 	shareMetas := func(context.Context, string) shareMeta { return unknownShareMeta }
+	studioColor := func(context.Context) (string, error) { return "", nil }
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
 	a.registerClientErrors(mux)
 	if cfg.Store != nil {
 		shareMetas = a.shareMetaFor
+		studioColor = a.store.StudioColor
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
+		a.registerSampleCase(mux)
 		a.registerStudioLogo(mux)
 		a.registerShare(mux)
 		a.registerLineChat(mux)
 		a.registerAutoBackup(mux)
 	}
 	if cfg.StaticDir != "" {
-		mux.Handle("/", spaHandler(cfg.StaticDir, shareMetas))
+		mux.Handle("/", spaHandler(cfg.StaticDir, shareMetas, studioColor, cfg.OfflineOff))
 	}
 	var handler http.Handler = mux
 	if a.dataVersion != nil {

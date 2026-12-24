@@ -165,15 +165,32 @@ func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
 	}
 }
 
+func (a *api) servePlanImage(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	reader, size, contentType, err := a.store.OpenPlanImage(r.Context(), document)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writePhoto(w, r, reader, size, contentType, fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(contentType)))
+}
+
 func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	if r.URL.Query().Get("size") == "plan" {
+		a.servePlanImage(w, r, document)
+		return
+	}
 	if r.URL.Query().Get("size") == "thumb" {
 		reader, size, err := a.store.OpenDocumentThumb(r.Context(), document)
 		if err == nil {
-			writePhoto(w, reader, size, store.ThumbContentType, fmt.Sprintf("%s-v%d.jpg", document.Title, document.Version))
+			writePhoto(w, r, reader, size, store.ThumbContentType, fmt.Sprintf("%s-v%d.jpg", document.Title, document.Version))
 			return
 		}
 		if !errors.Is(err, store.ErrNoThumbnail) {
 			writeStoreError(w, err)
+			return
+		}
+		if document.Preview != "" {
+			a.servePlanImage(w, r, document)
 			return
 		}
 	}
@@ -184,7 +201,7 @@ func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document sto
 	}
 	name := fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(document.ContentType))
 	w.Header().Del("Content-Security-Policy")
-	writePhoto(w, reader, size, document.ContentType, name)
+	writePhoto(w, r, reader, size, document.ContentType, name)
 }
 
 func (a *api) sharedDocument(ctx context.Context, link store.ShareLink) (store.CaseDocument, error) {

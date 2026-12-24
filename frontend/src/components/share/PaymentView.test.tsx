@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
+import { SharedPageContext } from '../../lib/sharedPage.ts'
 import PaymentView from './PaymentView.tsx'
 
 const caseInfo = { name: '王宅', address: '', clientName: '王先生' }
@@ -153,7 +154,7 @@ describe('PaymentView', () => {
       const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [report] } }
       const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         expect(String(input)).toBe('/api/share/pay/transfer')
-        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '', photoIds: [] })
+        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '', photoIds: [], bills: [] })
         return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -218,7 +219,8 @@ describe('PaymentView', () => {
       expect(screen.queryByText(/付款期限/)).toBeNull()
       expect(screen.queryByText(/本期尚差/)).toBeNull()
       expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
-      expect(screen.getByRole('button', { name: '還有另一筆匯款要回報' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: '還有另一筆匯款要回報' })).toBeNull()
+      expect(screen.getByRole('button', { name: '填錯了？再回報一次' })).toBeInTheDocument()
     })
 
     it('keeps the deadline and says what is still due after a partial report', () => {
@@ -227,6 +229,7 @@ describe('PaymentView', () => {
       expect(screen.queryByText(/我已匯款」/)).toBeNull()
       expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
       expect(screen.getByText('本期尚差 NT$ 250,000，請於 12/18（五）前付款')).toBeTruthy()
+      expect(screen.getByRole('button', { name: '還有另一筆匯款要回報' })).toBeInTheDocument()
     })
 
     it('counts confirmed part payments and pending reports in what is still due', () => {
@@ -250,6 +253,79 @@ describe('PaymentView', () => {
       fireEvent.change(screen.getByLabelText('匯款金額'), { target: { value: '400001' } })
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 400,000')
+    })
+  })
+
+  describe('one transfer for several bills', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const signing = { ...requested, name: '簽約', label: '工程款（簽約）', amount: 123278 }
+    const otherDue = { lines: [{ name: '設計費（簽約）', amount: 52259, dueOn: '2026-12-31', reportableId: 2 }], total: 175537 }
+
+    function split() {
+      return screen.getByRole('list', { name: '這筆匯款會算在' })
+    }
+
+    it('offers the total the page shows, one bill or any amount, and shows the split before sending', async () => {
+      const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 201, headers: { 'Content-Type': 'application/json' } })))
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      render(<PaymentView payment={signing} caseInfo={caseInfo} token="pay" onUpdated={onUpdated} otherDue={otherDue} />)
+      expect(screen.getByText('可以一次匯，在這裡回報一次就好；也可以分開付。')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('175537')
+      expect(screen.getByRole('button', { name: /^全部 2 筆/ })).toHaveAttribute('aria-pressed', 'true')
+      expect(split()).toHaveTextContent('工程款（簽約）NT$ 123,278設計費（簽約）NT$ 52,259')
+      expect(split()).not.toHaveTextContent('還差')
+
+      fireEvent.click(screen.getByRole('button', { name: /^只有這筆/ }))
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('123278')
+      expect(split()).toHaveTextContent('工程款（簽約）NT$ 123,278設計費（簽約）還差 NT$ 52,259')
+
+      fireEvent.change(screen.getByLabelText('匯款金額'), { target: { value: '175538' } })
+      expect(screen.queryByRole('list', { name: '這筆匯款會算在' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 175,537')
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      fireEvent.change(screen.getByLabelText('匯款金額'), { target: { value: '150000' } })
+      expect(split()).toHaveTextContent('工程款（簽約）NT$ 123,278設計費（簽約）NT$ 26,722還差 NT$ 25,537')
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ amount: 150000, bills: [{ milestoneId: 1, amount: 123278 }, { milestoneId: 2, amount: 26722 }] })
+    })
+
+    it('reloads the page when the bills changed in the meantime', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'content_changed', message: '款項剛更新過' }), { status: 409, headers: { 'Content-Type': 'application/json' } }))))
+      const reload = vi.fn(() => Promise.resolve())
+      render(
+        <SharedPageContext.Provider value={{ changed: 0, reload }}>
+          <PaymentView payment={signing} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} otherDue={otherDue} />
+        </SharedPageContext.Provider>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('款項剛更新過')
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    const report = { id: 9, amount: 123278, transferredOn: '2026-12-12', accountLast5: '', note: '', reportedBy: '王先生', reportedAt: '2026-12-12T03:00:00Z' }
+
+    it('counts only what is still unreported after this bill was reported', () => {
+      const { rerender } = render(<PaymentView payment={{ ...signing, transferReports: [report] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} otherDue={{ ...otherDue, total: 52259 }} />)
+      expect(screen.getByRole('region', { name: '其他已請款、還沒付的' })).toHaveTextContent('共要付NT$ 52,259')
+      expect(screen.queryByText(/連同這次/)).toBeNull()
+      rerender(<PaymentView payment={{ ...signing, transferReports: [{ ...report, amount: 100000 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} otherDue={{ ...otherDue, total: 75537 }} />)
+      expect(screen.getByRole('region', { name: '另外還有已請款、還沒付的' })).toHaveTextContent('連同這次剩下的，共要付NT$ 75,537')
+      fireEvent.click(screen.getByRole('button', { name: '還有另一筆匯款要回報' }))
+      expect(split()).toHaveTextContent('工程款（簽約）NT$ 23,278設計費（簽約）NT$ 52,259')
+    })
+
+    it('says the bill was paid in one transfer with others and asks for nothing more', () => {
+      render(<PaymentView payment={{ ...signing, transferReports: [{ ...report, batchId: 9, batchTotal: 175537 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('您已回報匯款 NT$ 123,278（等待設計師確認），和其他款項一次匯 NT$ 175,537')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /回報/ })).toBeNull()
     })
   })
 

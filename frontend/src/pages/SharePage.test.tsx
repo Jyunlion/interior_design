@@ -59,7 +59,7 @@ describe('SharePage', () => {
       quote: undefined,
       proposal: {
         id: 1, caseId: 1, groupId: 1, version: 1, title: '舊提案', status: 'sent', createdAt: '', updatedAt: '', sentAt: '2026-12-20T01:00:00Z',
-        confirmedAt: null, confirmedBy: '', comment: '', superseded: true, latestVersion: 2, latestToken: 'new', options: [],
+        confirmedAt: null, confirmedBy: '', askedAt: null, askedBy: '', comment: '', superseded: true, latestVersion: 2, latestToken: 'new', options: [],
       },
     }
     vi.stubGlobal('fetch', vi.fn((url: string) => (url.endsWith('/share/new') ? new Promise(() => undefined) : Promise.resolve(jsonResponse(old)))))
@@ -67,6 +67,12 @@ describe('SharePage', () => {
     fireEvent.click(await screen.findByRole('link', { name: '看第 2 版' }))
     expect(screen.queryByText('舊提案')).not.toBeInTheDocument()
     expect(screen.getByText('載入中…')).toBeInTheDocument()
+  })
+
+  it('says on every page of the sample case that it is made up', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ ...sentView, case: { ...sentView.case, sample: true } }))))
+    renderShare()
+    expect(await screen.findByText('範例，內容都是虛構的')).toBeInTheDocument()
   })
 
   it('lets the client confirm a quote with their name and handwritten signature', async () => {
@@ -87,7 +93,7 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderShare()
 
-    expect(await screen.findByText('NT$ 162,500')).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: '合計 NT$ 162,500' })).toBeInTheDocument()
     expect(screen.getByText('本報價未含 5% 營業稅')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText('請輸入您的姓名')).toBeInTheDocument()
@@ -148,7 +154,6 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       upcoming: [],
       schedule: [],
@@ -225,7 +230,6 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       upcoming: [],
       schedule: [],
@@ -282,7 +286,7 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })
 
-  it('shows the amount due once when 待您處理 already links the milestone', async () => {
+  it('links a bill once, from the amount due, and leaves it out of 待您處理', async () => {
     const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
     const progress: NonNullable<ShareView['progress']> = {
       siteLogs: [],
@@ -301,11 +305,10 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       money: {
         contractReady: true,
-        construction: { lines: [{ name: '第 2 期', amount: 144740, status: 'requested', dueOn: '2026-12-18', token: 'pay-2' }], total: 500000, paid: 0, remaining: 500000 },
+        construction: { lines: [{ name: '第 2 期', amount: 144740, status: 'requested', dueOn: '2099-12-18', token: 'pay-2' }], total: 500000, paid: 0, remaining: 500000 },
         retentionHeld: 0,
         designFees: empty,
         advances: empty,
@@ -322,17 +325,17 @@ describe('SharePage', () => {
       repairs: [],
       canRequest: false,
       requests: [],
-      todos: [{ kind: 'payment', title: '第 2 期', amount: 144740, dueOn: '2026-12-18', overdue: false, token: 'pay-2' }],
+      todos: [{ kind: 'payment', title: '第 2 期', amount: 144740, dueOn: '2099-12-18', overdue: false, token: 'pay-2' }],
       warranty: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'progress', case: sentView.case, progress }))))
     renderShare()
 
-    const todos = await screen.findByRole('region', { name: /待您處理/ })
-    expect(within(todos).getByRole('link')).toHaveAttribute('href', '/s/pay-2')
+    expect(await screen.findByRole('link', { name: /這次要付/ })).toHaveAttribute('href', '/s/pay-2')
+    expect(screen.queryByRole('region', { name: '待您處理' })).toBeNull()
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(due.querySelector('.money-due__amount')).toHaveTextContent('144,740')
-    expect(within(due).getByText('請在 2026/12/18 前付款')).toBeInTheDocument()
+    expect(within(due).getByText('請在 2099/12/18 前付款')).toBeInTheDocument()
     expect(within(due).queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -627,7 +630,6 @@ describe('SharePage', () => {
       openPunchItems: 0,
       pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
     }
     const view: ShareView = {
       kind: 'progress',
@@ -1045,7 +1047,8 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
 
-    expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
+    expect(await screen.findByText('木與光設計', { selector: '.share-top-bar__name' })).toBeInTheDocument()
+    expect(screen.getByText('報價單')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0912-345-678' })).toHaveAttribute('href', 'tel:0912345678')
     expect(screen.getByText('wood.light')).toBeInTheDocument()
     const writeText = vi.fn(() => Promise.resolve())
@@ -1063,8 +1066,8 @@ describe('SharePage', () => {
 
     expect(await screen.findByText('優惠折讓')).toBeInTheDocument()
     expect(screen.getByText('第 1 版・報價日期 2026/12/3')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '小計 NT$ 162,500' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '合計 NT$ 160,000' })).toBeInTheDocument()
   })
 
   it('shows the bank account on an unpaid payment notice', async () => {
@@ -1097,6 +1100,7 @@ describe('SharePage', () => {
   })
 
   it('shows how a change order moves the contract total', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
     const order: ChangeOrder = {
       id: 3,
       caseId: 1,
@@ -1127,6 +1131,10 @@ describe('SharePage', () => {
     expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
     expect(screen.getByText('工期增加 5 天，同意後預計完工日延到 2027/2/4')).toBeInTheDocument()
     expect(screen.getByText('請於 12/8（二）前回覆，以免影響工期')).toBeInTheDocument()
+    cleanup()
+    vi.setSystemTime(new Date('2026-12-09T02:00:00Z'))
+    renderShare()
+    expect(await screen.findByText('請儘快回覆，以免影響工期')).toBeInTheDocument()
     cleanup()
 
     const lunarNewYear = ['2027-02-04', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-02-10'].map((date) => ({ date, reason: '春節' }))

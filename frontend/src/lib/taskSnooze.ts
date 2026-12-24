@@ -1,4 +1,5 @@
 import type { TaskSnooze, TaskSnoozeClearInput } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import type { HomeItem, HomeTask } from './homeTasks.ts'
 import { addDays } from './schedule.ts'
 import type { TodayTask } from './todayTasks.ts'
@@ -35,9 +36,9 @@ export function snoozeOptions(task: TodayTask, today: string): SnoozeOption[] {
     return []
   }
   const tomorrowUntil = addDays(today, 1)
-  const tomorrow = { label: '明天', until: tomorrowUntil, date: formatSnoozeDate(tomorrowUntil) }
+  const tomorrow = { label: '明天', until: tomorrowUntil, date: monthDay(tomorrowUntil) }
   const mondayUntil = nextMonday(today)
-  return tomorrowOnlyKeys.includes(task.key) ? [tomorrow] : [tomorrow, { label: '下週一', until: mondayUntil, date: formatSnoozeDate(mondayUntil) }]
+  return tomorrowOnlyKeys.includes(task.key) ? [tomorrow] : [tomorrow, { label: '下週一', until: mondayUntil, date: monthDay(mondayUntil) }]
 }
 
 export function splitSnoozed(tasks: HomeTask[], snoozes: TaskSnooze[], today: string): { hidden: ReadonlySet<HomeItem>; snoozed: SnoozedEntry[] } {
@@ -60,9 +61,4 @@ export function splitSnoozed(tasks: HomeTask[], snoozes: TaskSnooze[], today: st
     }
   }
   return { hidden, snoozed }
-}
-
-export function formatSnoozeDate(until: string): string {
-  const [, month, day] = until.split('-').map(Number)
-  return `${month}/${day}`
 }

@@ -20,6 +20,7 @@ const (
 	CrewSectionNote      CrewContentSection = "note"
 	CrewSectionOutlets   CrewContentSection = "outlets"
 	CrewSectionCabinets  CrewContentSection = "cabinets"
+	CrewSectionPins      CrewContentSection = "pins"
 	CrewSectionDrawings  CrewContentSection = "drawings"
 )
 
@@ -29,6 +30,9 @@ type CrewContent struct {
 	Outlets   []CrewOutletLine `json:"outlets"`
 
 	Cabinets []CrewCabinetLine `json:"cabinets"`
+	Pins     []CrewPinMark     `json:"pins"`
+
+	pinnables []crewPinnable
 }
 
 type BeforeAfter[T any] struct {
@@ -42,6 +46,7 @@ type CrewContentChange struct {
 	Outlets   *BeforeAfter[[]CrewOutletLine] `json:"outlets,omitempty"`
 
 	Cabinets *BeforeAfter[[]CrewCabinetLine] `json:"cabinets,omitempty"`
+	Pins     []CrewPinChange                 `json:"pins,omitempty"`
 }
 
 type CrewContentUpdate struct {
@@ -81,6 +86,8 @@ type crewContentScan struct {
 	Done        *CrewContent `json:"done"`
 	Planned     CrewContent  `json:"planned"`
 
+	Pinnables []crewPinnable `json:"pinnables"`
+
 	OutletsWaiting  ListWaitingFor `json:"outletsWaiting"`
 	CabinetsWaiting ListWaitingFor `json:"cabinetsWaiting"`
 }
@@ -92,9 +99,14 @@ type crewWithUnseenContent struct {
 	Rework   bool         `json:"rework"`
 	Shown    CrewContent  `json:"shown"`
 	Now      CrewContent  `json:"now"`
+
+	Pinnables []crewPinnable `json:"pinnables"`
 }
 
 const (
+	electricalCrew = `a.trade LIKE '%` + electricalTrade + `%'`
+	cabinetCrew    = `a.trade ~ '木|系統|廚'`
+
 	draftOutlets = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity,
 			'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id) FROM case_outlets o WHERE o.case_id = a.case_id), '[]')`
 
@@ -102,18 +114,21 @@ const (
 			'heightCm', line->'heightCm', 'purpose', line->'purpose', 'note', line->'note') ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(ol.sent_lines::jsonb) line), '[]')
 		FROM case_outlet_lists ol WHERE ol.case_id = a.case_id AND ol.sent_lines <> ''), ` + draftOutlets + `)`
 
-	crewContentStart    = `(SELECT (jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets', CASE WHEN a.trade LIKE '%` + electricalTrade + `%' THEN `
-	crewContentCabinets = ` ELSE '[]' END) || CASE WHEN a.trade ~ '木|系統|廚' THEN COALESCE((SELECT jsonb_build_object('cabinets', `
-	crewContentEnd      = `) FROM case_cabinet_confirmations kc JOIN case_cabinet_lists kl ON kl.case_id = kc.case_id WHERE kc.case_id = a.case_id ORDER BY kc.version DESC LIMIT 1), '{}') ELSE '{}' END)::text)`
+	crewContentStart    = `(SELECT (jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets', CASE WHEN ` + electricalCrew + ` THEN `
+	crewContentCabinets = ` ELSE '[]' END) || CASE WHEN ` + cabinetCrew + ` THEN COALESCE((SELECT jsonb_build_object('cabinets', `
+	crewContentCabined  = `) FROM case_cabinet_confirmations kc JOIN case_cabinet_lists kl ON kl.case_id = kc.case_id WHERE kc.case_id = a.case_id ORDER BY kc.version DESC LIMIT 1), '{}') ELSE '{}' END`
+	crewContentEnd      = `)::text)`
 
 	confirmedCabinets = `CASE WHEN kl.sent_lines = '[]' THEN '[]' ELSE (SELECT jsonb_agg(line - 'clientNote' - 'addedByClient' ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(kc.lines::jsonb) line) END`
 
 	draftCabinets = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'space', k.space, 'name', k.name, 'kind', k.kind, 'form', k.form, 'widthCm', k.width_cm, 'depthCm', k.depth_cm, 'heightCm', k.height_cm,
 			'toCeiling', k.to_ceiling, 'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note) ORDER BY k.id) FROM case_cabinets k WHERE k.case_id = a.case_id), '[]')`
 
-	crewContentNow     = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentEnd
+	crewContentUntilPins = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentCabined + ` || jsonb_build_object('pins', `
+
+	crewContentNow     = crewContentUntilPins + crewPinMarks + `)` + crewContentEnd
 	crewContentOnce    = `(SELECT ` + crewContentNow + ` AS now OFFSET 0)`
-	crewContentPlanned = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentEnd
+	crewContentPlanned = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentCabined + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
 
@@ -124,12 +139,13 @@ const (
 		FROM opened JOIN crew_assignments a ON a.id = opened.target_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE opened.kind = '` + string(ShareCrew) + `'
 		ON CONFLICT (crew_assignment_id) DO UPDATE SET known = CASE WHEN v.known = '' THEN excluded.known ELSE v.known END, shown = excluded.shown,
-			changes_seen_at = CASE WHEN v.shown <> '' THEN ? END
-		WHERE v.shown <> excluded.shown`
+			changes_seen_at = CASE WHEN v.shown <> '' THEN v.changes_seen_at END
+		WHERE v.shown <> excluded.shown
+		RETURNING crew_assignment_id`
 )
 
 var (
-	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::jsonb
+	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `, 'pinnables', ` + crewPinnablesOf("a.case_id") + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
 				` + listWaitingOf("case_outlet_lists", ShareOutlets) + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists", ShareCabinets) + `) END
 		FROM crew_content_views v CROSS JOIN LATERAL ` + crewContentOnce + ` content
@@ -138,7 +154,7 @@ var (
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
 		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
-			'shown', v.shown::json, 'now', content.now::json) ORDER BY a.starts_on, a.id)
+			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnablesOf("cases.id") + `) ORDER BY a.starts_on, a.id)
 		FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
 	END`
@@ -171,6 +187,7 @@ func (before *CrewContent) changeTo(after CrewContent, trade string) *CrewConten
 	if buildsCabinets(trade) {
 		change.Cabinets = cabinetsBetween(before.Cabinets, after.Cabinets, trade)
 	}
+	change.Pins = before.pinChangesTo(after, trade)
 	if len(change.sections()) == 0 {
 		return nil
 	}
@@ -195,6 +212,9 @@ func (change CrewContentChange) sections() []CrewContentSection {
 	if change.Cabinets != nil {
 		sections = append(sections, CrewSectionCabinets)
 	}
+	if len(change.Pins) > 0 {
+		sections = append(sections, CrewSectionPins)
+	}
 	return sections
 }
 
@@ -210,6 +230,7 @@ func (a *CrewAssignment) setContentChanges(raw sql.NullString) error {
 		a.setChangesAfterDone(scan)
 		return nil
 	}
+	scan.Now.pinnables = scan.Pinnables
 	a.ContentChange = scan.Shown.changeTo(scan.Now, a.Trade)
 	a.ContentSeenAt = scan.SeenAt
 	if change := scan.Known.changeTo(scan.Now, a.Trade); change != nil {
@@ -219,6 +240,7 @@ func (a *CrewAssignment) setContentChanges(raw sql.NullString) error {
 }
 
 func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
+	scan.Now.Pins = nil
 	if scan.Done.Cabinets == nil {
 		scan.Planned.Cabinets, scan.Now.Cabinets = nil, nil
 	}
@@ -286,21 +308,52 @@ func (s *Store) MarkCrewContentSeen(ctx context.Context, assignmentID int64, see
 	return nil
 }
 
-func fillCrewContentViews(ctx context.Context, db *DB) error {
-	_, err := db.ExecContext(ctx,
-		`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
-		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL `+crewContentOnce+` content
-		 WHERE EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.first_opened_at IS NOT NULL)
-		   AND NOT EXISTS (SELECT 1 FROM crew_content_views v WHERE v.crew_assignment_id = a.id)
-		 ON CONFLICT (crew_assignment_id) DO NOTHING`, ShareCrew)
+func (s *Store) noteCrewSawChanges(ctx context.Context, assignmentID int64, shownBefore, stamp string) error {
+	var trade string
+	var scan crewContentScan
+	var raw string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT a.trade, json_build_object('now', v.shown::json, 'pinnables', `+crewPinnablesOf("a.case_id")+`)::text FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id WHERE a.id = ?`, assignmentID).Scan(&trade, &raw)
 	if err != nil {
+		return fmt.Errorf("read content shown to crew: %w", err)
+	}
+	if err := json.Unmarshal([]byte(raw), &scan); err != nil {
+		return fmt.Errorf("decode content shown to crew: %w", err)
+	}
+	var before CrewContent
+	if err := json.Unmarshal([]byte(shownBefore), &before); err != nil {
+		return fmt.Errorf("decode content shown before: %w", err)
+	}
+	scan.Now.pinnables = scan.Pinnables
+	if before.changeTo(scan.Now, trade) == nil {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE crew_content_views SET changes_seen_at = ? WHERE crew_assignment_id = ?`, stamp, assignmentID); err != nil {
+		return fmt.Errorf("record that the crew saw the changes: %w", err)
+	}
+	return nil
+}
+
+var (
+	fillOpenedCrewContent = `INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
+		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL ` + crewContentOnce + ` content
+		 WHERE EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.first_opened_at IS NOT NULL AND l.revoked_at IS NULL)
+		   AND NOT EXISTS (SELECT 1 FROM crew_content_views v WHERE v.crew_assignment_id = a.id)
+		 ON CONFLICT (crew_assignment_id) DO NOTHING`
+	fillCrewContentAtCompletion = `INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
+		 SELECT a.id, a.case_id, '', '', ` + crewContentPlanned + ` FROM crew_assignments a
+		 WHERE a.done_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM crew_content_views filled WHERE filled.crew_assignment_id = a.id AND filled.done <> '')
+		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = excluded.done`
+)
+
+func fillCrewContentViews(ctx context.Context, tx *Tx) error {
+	if _, err := tx.ExecContext(ctx, fillOpenedCrewContent, ShareCrew); err != nil {
 		return fmt.Errorf("fill crew content views: %w", err)
 	}
-	if _, err := db.ExecContext(ctx,
-		`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
-		 SELECT a.id, a.case_id, '', '', `+crewContentPlanned+` FROM crew_assignments a
-		 WHERE a.done_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM crew_content_views filled WHERE filled.crew_assignment_id = a.id AND filled.done <> '')
-		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = excluded.done`); err != nil {
+	if _, err := tx.ExecContext(ctx, fillCrewPinBaselines); err != nil {
+		return fmt.Errorf("fill pins crews have seen: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, fillCrewContentAtCompletion); err != nil {
 		return fmt.Errorf("fill content at completion: %w", err)
 	}
 	return nil
@@ -317,6 +370,7 @@ func unseenCrewChanges(raw sql.NullString, today string) ([]UnseenCrewChange, er
 	unseen := []UnseenCrewChange{}
 	for _, crew := range crews {
 		crew.StartsOn = string(crew.EntersOn)
+		crew.Now.pinnables = crew.Pinnables
 		change := crew.Shown.changeTo(crew.Now, crew.Trade)
 		if change == nil || !crewNeedsReminder(crew.StartsOn, crew.EndsOn, crew.Rework, today) {
 			continue

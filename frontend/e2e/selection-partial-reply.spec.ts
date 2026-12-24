@@ -46,7 +46,7 @@ test('the client confirms two items, leaves the tiles for later and comes back',
     await expect(sent).toContainText('還有 2 項等您回覆：客浴・淋浴間壁磚、主浴・乾區壁磚')
     await fitsScreen()
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await expect(page.getByText('目前有 2 項待業主確認。')).toBeVisible()
+    await expect(page.getByRole('button', { name: /2 項等業主選/ })).toBeVisible()
   })
 
   await test.step('the rest is answered later from the same link', async () => {

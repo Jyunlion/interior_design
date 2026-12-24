@@ -1,16 +1,18 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logInOnScreen, openAddItems, openWholeCase, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
+
+const sitePhoto = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') })
 
 test('designer quotes, client confirms, designer bills, client sees amount due', { tag: '@iphone' }, async ({ page, browser }) => {
   const runId = uniqueSuffix()
   const caseName = `E2E 林宅 ${runId}`
   const catalogName = `E2E 插座迴路 ${runId}`
   const designerFailures = failedApiCalls(page)
-  await logIn(page)
+  await logInOnScreen(page)
 
   await test.step('add a catalog item', async () => {
-    await page.getByRole('link', { name: '項目庫' }).click()
+    await page.getByRole('link', { name: '素材庫' }).click()
     await page.getByRole('button', { name: '＋ 新增項目' }).click()
     await page.getByLabel('工種').fill('水電')
     await page.getByLabel('單位').fill('處')
@@ -21,7 +23,8 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   })
 
   await test.step('create the case', async () => {
-    await page.getByRole('link', { name: '新增案件' }).click()
+    await page.getByRole('button', { name: '快速新增' }).click()
+    await page.getByRole('dialog', { name: '快速新增' }).getByRole('link', { name: '新增案件' }).click()
     await page.getByLabel('案件名稱').fill(caseName)
     await page.getByLabel('業主姓名').fill('林小姐')
     await page.getByLabel('業主電話').fill('0912-345-678')
@@ -38,8 +41,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await page.getByLabel('單價（元）').fill('6500')
     await page.getByRole('button', { name: '完成這一項' }).click()
 
-    await page.getByRole('button', { name: '從項目庫加入' }).click()
-    const picker = page.getByRole('dialog', { name: '從項目庫加入' })
+    const picker = await openAddItems(page)
     await picker.getByRole('searchbox', { name: '搜尋項目庫' }).fill(catalogName)
     await picker.getByRole('button', { name: new RegExp(catalogName) }).click()
     await picker.getByRole('button', { name: '完成（1）' }).click()
@@ -99,6 +101,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   })
 
   await test.step('designer edits the case', async () => {
+    await openWholeCase(page)
     await page.getByRole('link', { name: '編輯' }).click()
     await expect(page.getByRole('heading', { name: '編輯案件' })).toBeVisible()
     await page.getByLabel('地址').fill('台北市大安區和平東路一段 1 號')
@@ -110,6 +113,39 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     expect((await saved).status()).toBe(200)
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(page.getByText('台北市大安區和平東路一段 1 號')).toBeVisible()
+  })
+
+  await test.step('designer photographs the site twice from the home page and gets one log', async () => {
+    const plus = page.getByRole('button', { name: '快速新增' })
+    const sheet = page.getByRole('dialog')
+    await page.goto('/')
+    await plus.click()
+    await expect(sheet).toBeVisible()
+    await page.goBack()
+    await expect(sheet).toBeHidden()
+    await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
+
+    await plus.click()
+    await sheet.getByRole('button', { name: /換案件$/ }).click()
+    await sheet.getByRole('list', { name: '選案件' }).getByRole('button', { name: caseName }).click()
+    await sheet.getByLabel('拍照記日誌').setInputFiles(sitePhoto('living-room.png'))
+    await sheet.getByLabel('今日施工內容').fill('木作進場放樣')
+    await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
+    await expect(sheet.getByText(`✓ 已存到 ${caseName}`)).toBeVisible()
+
+    await sheet.getByRole('button', { name: '再記一筆' }).click()
+    await sheet.getByLabel('拍照記日誌').setInputFiles(sitePhoto('kitchen.png'))
+    await expect(sheet.getByText('會加進今天已有的日誌：「木作進場放樣」')).toBeVisible()
+    await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
+    await sheet.getByRole('link', { name: '看這筆' }).click()
+    await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await expect(page.getByText('木作進場放樣')).toHaveCount(1)
+    await expect(page.getByAltText(/施工照片$/)).toHaveCount(2)
+    await page.getByRole('link', { name: /^編輯 .* 日誌$/ }).click()
+    await page.getByRole('button', { name: '照片 2 往前移' }).click()
+    await page.getByLabel('照片 1 的說明').fill('廚房')
+    await page.getByRole('button', { name: '儲存日誌' }).click()
+    await expect(page.getByText('廚房', { exact: true })).toBeVisible()
   })
 
   await client.close()

@@ -1,13 +1,14 @@
 import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewCabinetLine, CrewContentChange, CrewDates, CrewDrawingStatus, CrewOutletLine } from '../api/types.ts'
 import { cabinetChanges, cabinetMakeup } from './cabinets.ts'
 import { coverHoldLine } from './coverHolds.ts'
-import { crewDateChangeMessage, datesMovedText, sameDates, shortRange } from './crewDateChange.ts'
+import { crewDateChangeMessage, sameDates, shortRange } from './crewDateChange.ts'
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
 import { formatShortDateTime } from './format.ts'
 import { payMessageLine } from './crewPay.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
 import { outletChanges } from './outlets.ts'
+import { pinChangeLines } from './pinChanges.ts'
 
 export const changesSeenLabel = '知道改了哪裡'
 
@@ -68,14 +69,15 @@ function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: (
   return after.length === 0 && before.length > listedOneByOne ? [`${before.length} ${unit}全部拿掉`] : each()
 }
 
-export function changeSections({ standards, note, outlets, cabinets }: CrewContentChange): ChangeSection[] {
+export function changeSections({ standards, note, outlets, cabinets, pins = [] }: CrewContentChange): ChangeSection[] {
   const lines: Record<CrewContentSection, string[]> = {
     standards: standards ? wholeList(standards, '條', () => standardChanges(standards)) : [],
     note: note ? [noteChange(note)] : [],
     outlets: outlets ? wholeList<CrewOutletLine>(outlets, '項', () => outletChanges(outlets.before, outlets.after)) : [],
     cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after), cabinetMakeup(cabinets.after)) : [],
+    pins: pinChangeLines(pins),
   }
-  return (['standards', 'note', 'outlets', 'cabinets'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
+  return (['standards', 'note', 'outlets', 'cabinets', 'pins'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
 }
 
 type Watched = Pick<CaseCrewAssignment, 'dateChange' | 'datesSeenAt' | 'startsOn' | 'endsOn' | 'contentChange' | 'drawingUpdates'>
@@ -116,8 +118,12 @@ function shortened(text: string): string {
   return letters.length > messageNoteLength ? `${letters.slice(0, messageNoteLength).join('')}…」` : letters.join('')
 }
 
+function sectionLine({ key, name }: Pick<ChangeSection, 'key' | 'name'>, line: string): string {
+  return `${name}：${key === 'pins' ? line : shortened(line)}`
+}
+
 function contentLines(change: CrewContentChange): string[] {
-  return changeSections(change).flatMap(({ key, name, lines }) => (key === 'note' && change.note?.after ? [`${name}：${shortened(`「${change.note.after}」`)}`] : lines.map((line) => `${name}：${shortened(line)}`)))
+  return changeSections(change).flatMap((section) => (section.key === 'note' && change.note?.after ? [sectionLine(section, `「${change.note.after}」`)] : section.lines.map((line) => sectionLine(section, line))))
 }
 
 export function changesBeyondNote(change: CrewContentChange, note: string): ChangeSection[] {
@@ -125,7 +131,7 @@ export function changesBeyondNote(change: CrewContentChange, note: string): Chan
   const unmentioned = ({ note: instruction, ...rest }: CrewContentChange): CrewContentChange =>
     instruction && contentLines({ note: instruction }).every((line) => written.includes(line)) ? rest : { ...rest, note: instruction }
   return changeSections(unmentioned(change))
-    .map((section) => ({ ...section, lines: section.lines.filter((line) => !written.includes(`${section.name}：${shortened(line)}`)) }))
+    .map((section) => ({ ...section, lines: section.lines.filter((line) => !written.includes(sectionLine(section, line))) }))
     .filter(({ lines }) => lines.length > 0)
 }
 
@@ -156,23 +162,34 @@ export function doneChangeReworkNote(change: CrewContentChange, limit: number): 
   return `${note}\n${reworkRest}`
 }
 
+const movesOutlets = (change?: CrewContentChange) => Boolean(change?.outlets || change?.pins?.some(({ kind }) => kind === 'outlet'))
+
+function whatElseMatters(assignment: CaseCrewAssignment): string {
+  const { contentChange, coverHolds, drawingUpdates } = assignment
+  const names = changedNames(assignment).join('、')
+  const hold = coverHoldLine(coverHolds)
+  if (!names || hold) {
+    return `${names && `也改了${names}。`}${hold}`
+  }
+  const caution = contentChange?.cabinets ? '，照舊尺寸下料的櫃子請先停' : drawingUpdates?.length ? '，舊圖請不要再照著做' : movesOutlets(contentChange) ? '，等業主確認後再開槽' : ''
+  return `也改了${names}${caution}。`
+}
+
 export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignment' | 'before'>, link: string, withPay = false): string {
   const { contentChange, drawingUpdates = [] } = assignment
   const payLine = withPay ? payMessageLine(assignment) : ''
-  if (before && !contentChange && drawingUpdates.length === 0 && !payLine) {
-    return crewDateChangeMessage(assignment, before, link)
+  if (before) {
+    return crewDateChangeMessage(assignment, before, link, whatElseMatters(assignment), payLine)
   }
-  const lines = [...(before ? [datesMovedText(assignment, before)] : []), ...drawingUpdates.map(drawingLine), ...(contentChange ? contentLines(contentChange) : [])]
+  const lines = [...drawingUpdates.map(drawingLine), ...(contentChange ? contentLines(contentChange) : [])]
   const listed = lines.length > messageLines ? [...lines.slice(0, messageLines), `還有 ${lines.length - messageLines} 項，連結裡都有列`] : lines
-  const holdLine = before ? coverHoldLine(assignment.coverHolds) : ''
   return [
     `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}有修改，麻煩看一下：`,
     ...[...listed, ...(payLine ? [payLine] : [])].map((line) => `・${line}`),
     ...(drawingUpdates.length > 0 ? ['手機裡存的舊圖請不要再照著做。'] : []),
-    ...(contentChange?.outlets ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
+    ...(movesOutlets(contentChange) ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
     ...(contentChange?.cabinets ? ['已經照舊尺寸下料的櫃子請先停下來，跟我對過再繼續。'] : []),
-    ...(holdLine ? [holdLine] : []),
-    `${before ? '麻煩按連結看最新的內容，並重新確認進場' : '請按連結看最新的內容'}：${link}`,
+    `請按連結看最新的內容：${link}`,
     '有問題再跟我說，謝謝！',
   ].join('\n')
 }

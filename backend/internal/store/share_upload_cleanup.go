@@ -17,20 +17,26 @@ const (
 const unattachedLinkPhoto = `link_upload AND created_at < ?
 	AND site_log_id IS NULL AND change_order_id IS NULL AND punch_item_id IS NULL AND punch_fix_item_id IS NULL
 	AND selection_id IS NULL AND expense_id IS NULL AND repair_request_id IS NULL AND crew_assignment_id IS NULL
-	AND client_request_id IS NULL AND crew_request_id IS NULL AND crew_claim_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND crew_handoff_assignment_id IS NULL AND crew_issue_id IS NULL AND crew_photo_item_id IS NULL
+	AND client_request_id IS NULL AND crew_request_id IS NULL AND crew_claim_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND crew_handoff_assignment_id IS NULL AND crew_issue_id IS NULL AND crew_photo_item_id IS NULL AND photo_spot_id IS NULL
 	AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = photos.id)`
 
 const unkeptIntakePhoto = `NOT kept AND created_at < ?`
 
 const unsavedMaterialPhoto = `material_id IS NULL AND created_at < ?`
 
+const unsavedInspiration = `saved_at IS NULL AND created_at < ?`
+
+const unsavedPortfolioPhoto = `work_id IS NULL AND created_at < ?`
+
 var errShareUploadFileKept = errors.New("share upload file delete failed")
 
 type ShareUploadCleanup struct {
-	Photos         int `json:"photos"`
-	IntakePhotos   int `json:"intakePhotos"`
-	MaterialPhotos int `json:"materialPhotos"`
-	FailedFiles    int `json:"failedFiles"`
+	Photos          int `json:"photos"`
+	IntakePhotos    int `json:"intakePhotos"`
+	MaterialPhotos  int `json:"materialPhotos"`
+	Inspirations    int `json:"inspirations"`
+	PortfolioPhotos int `json:"portfolioPhotos"`
+	FailedFiles     int `json:"failedFiles"`
 }
 
 type shareUploadKind struct {
@@ -54,6 +60,18 @@ func (s *Store) PruneStaleShareUploads(ctx context.Context) (ShareUploadCleanup,
 	}
 	materialPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "material_photos", where: unsavedMaterialPhoto}, cutoff)
 	cleanup.MaterialPhotos = materialPhotos
+	cleanup.FailedFiles += failed
+	if err != nil {
+		return cleanup, err
+	}
+	inspirations, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "inspirations", where: unsavedInspiration}, cutoff)
+	cleanup.Inspirations = inspirations
+	cleanup.FailedFiles += failed
+	if err != nil {
+		return cleanup, err
+	}
+	portfolioPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "portfolio_photos", where: unsavedPortfolioPhoto}, cutoff)
+	cleanup.PortfolioPhotos = portfolioPhotos
 	cleanup.FailedFiles += failed
 	return cleanup, err
 }

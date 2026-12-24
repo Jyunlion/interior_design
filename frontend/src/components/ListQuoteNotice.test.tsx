@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { DraftItem } from '../lib/items.ts'
-import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
+import { outletQuote } from '../lib/outletQuote.ts'
 import ListQuoteNotice from './ListQuoteNotice.tsx'
+import { countOutlets } from '../lib/outlets.ts'
 
 const line: DraftItem = { key: 'q1', trade: '水電', name: '雙插', unit: '處', quantity: '12', unitPrice: '850', brandModel: '', note: '', deduction: false, outlet: { kind: '雙插', count: 12, detail: '客廳 8 處、主臥 4 處' } }
 

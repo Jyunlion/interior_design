@@ -1,13 +1,12 @@
 import MoneyField from '../MoneyField.tsx'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type CSSProperties, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { telHref } from '../../lib/contactLinks.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { crewShiftApi } from '../../api/crewShift.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
-  type Booking,
-  bookingConflicts,
-  bookingRange,
   conflictNotice,
   contactPatch,
   contactsByTrade,
@@ -22,6 +21,13 @@ import {
 import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
+import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
+import { shiftNoticesFailed, unfinishedNotices } from '../../lib/shiftNotices.ts'
+import { DraftBatches, DraftSheet } from '../schedule/lazyDraft.ts'
+import { ShiftSheet } from '../schedule/lazyShift.ts'
+import SiteReminders from '../schedule/SiteReminders.tsx'
+import VisitHead from '../schedule/VisitHead.tsx'
+import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
 import { crewFold } from '../../lib/crewFold.ts'
@@ -34,24 +40,27 @@ import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
 import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { siteOverlapText } from '../../lib/siteOverlap.ts'
+import { siteReminders } from '../../lib/siteReminders.ts'
+import { dayOfVisit, emptyDaysBefore, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
-import CrewNewsNotice from '../CrewNewsNotice.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
+import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
-import ItemActionsMenu from '../ItemActionsMenu.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
+import OpenedForm from '../OpenedForm.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import ShareActions from '../ShareActions.tsx'
 import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
-import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
@@ -64,18 +73,20 @@ import PhotoListField from './PhotoListField.tsx'
 import StandardsField from './StandardsField.tsx'
 import { useTradeChoice } from './tradeChoice.ts'
 import { usePhotoChoice } from './photoChoice.ts'
-import DeleteConfirm from '../DeleteConfirm.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import '../../styles/crew-card.css'
+import '../../styles/visits.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
-import { useSettledLoad } from '../../lib/useSettledLoad.ts'
+import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -92,6 +103,8 @@ function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string
 function emptyInput(calendar?: WorkCalendar): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: nextWorkingDay(calendar, todayInTaipei()), endsOn: '', note: '', agreedPay: null, dayRate: null, sundayWork: false }
 }
+
+const notedEmptyDays = 3
 
 const noContacts: CrewContact[] = []
 const noPhotoLists: PhotoList[] = []
@@ -112,19 +125,22 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const workStandards = standardsInfo.value ?? noStandards
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
+  const [shifting, setShifting] = useState<ShiftStart | null>(null)
+  const untold = useLoaded(`shift-notices:${caseData.id}`, () => crewShiftApi.notices(caseData.id))
+  const shiftOpener = useRef<HTMLElement | null>(null)
+  const [drafting, setDrafting] = useState(false)
+  const [newDraft, setNewDraft] = useState('')
   const findOpen = useLinkOpens(caseData.id)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
 
-  const load = useCallback(() => {
-    api
-      .listCaseSchedule(caseData.id)
-      .then(setAssignments)
-      .catch((failure) => {
-        setScheduleFailed(true)
-        setError(errorMessage(failure))
-      })
+  const { load: loadAssignments } = useFreshLoad(caseData.id, () => api.listCaseSchedule(caseData.id), setAssignments, (failure) => {
+    setScheduleFailed(true)
+    setError(errorMessage(failure))
+  })
+
+  const loadNames = useCallback(() => {
     api
       .listCrews()
       .then(setPastCrews)
@@ -133,9 +149,14 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       .listCrewNameDismissals()
       .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
       .catch(() => undefined)
-  }, [caseData.id])
+  }, [])
 
-  useEffect(load, [load])
+  useEffect(loadNames, [loadNames])
+
+  function load() {
+    void loadAssignments()
+    loadNames()
+  }
 
   function reloadSchedule() {
     setScheduleFailed(false)
@@ -152,8 +173,32 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
-  const { hash } = useLocation()
+  const { hash, key: arrival } = useLocation()
+  const asksToBook = params.get('visit') === 'meet'
+  const asksToAdd = params.get('add') === 'crew'
+  const [adding, setAdding] = useState(false)
+  const [addArrival, setAddArrival] = useState('')
+  const [addingOn, setAddingOn] = useState('')
+  const [addingUntil, setAddingUntil] = useState('')
+  const [dismissedStart, setDismissedStart] = useState('')
+  const [booking, setBooking] = useState('')
+  if (asksToBook && booking !== arrival) {
+    setBooking(arrival)
+  }
+  if (asksToAdd && addArrival !== arrival) {
+    setAddArrival(arrival)
+    setAddingOn(params.get('on') ?? '')
+    setAddingUntil(params.get('until') ?? '')
+    setAdding(true)
+  }
+  useEffect(() => {
+    if (asksToBook || asksToAdd) {
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['visit', 'add', 'on', 'until'].includes(name))), { replace: true })
+    }
+  }, [asksToBook, asksToAdd, setParams])
   const loaded = assignments !== null
+  const [settledBefore, setSettledBefore] = useState<number[] | null>(null)
+  const [finishedChoice, setFinishedChoice] = useState<OpenChoice | null>(null)
   useEffect(() => {
     const target = loaded && hash.startsWith('#schedule-') ? document.getElementById(hash.slice(1)) : null
     if (target) {
@@ -167,9 +212,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }, [orderVisitId])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setError('')
     try {
       await action()
-      setError('')
       refresh()
       onChanged?.()
       return true
@@ -179,16 +224,59 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     }
   }
 
-  const startWith = orderCrew && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
-  const addForm = useRef<HTMLDivElement>(null)
-  const startsWithForm = startWith !== undefined
-  useEffect(() => (startsWithForm && addForm.current ? revealWhenSettled(addForm.current) : undefined), [startsWithForm])
+  function openShift(start: ShiftStart, opener: HTMLElement) {
+    shiftOpener.current = opener
+    setShifting(start)
+  }
 
+  function closeShift() {
+    setShifting(null)
+  }
+
+  function datesShifted() {
+    refresh()
+    untold.reload()
+    onChanged?.()
+  }
+
+  const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
   const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
   const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
+
+  const leading = assignments && leadingCrew(assignments, today)
+  const placed = (assignments ?? []).map((assignment) => {
+    const waits = readiness.find((crew) => crew.assignmentId === assignment.id)
+    const settled = crewFold(assignment, assignments ?? [], today, '', waits)?.kind === 'done'
+    return { assignment, waits, settled }
+  })
+  if (assignments && settledBefore === null) {
+    setSettledBefore(placed.filter(({ settled }) => settled).map(({ assignment }) => assignment.id))
+  }
+  const grouped = placed.map((visit) => ({ ...visit, group: visitGroup(visit.assignment, today, visit.settled && (settledBefore ?? []).includes(visit.assignment.id)) }))
+  const inGroup = (group: VisitGroup) => grouped.filter((visit) => visit.group === group).map(({ assignment }) => assignment)
+  const finished = inGroup('finished')
+  const arrivedAt = `${arrival}${hash}`
+  const linkedFinished = finished.some(({ id }) => linksToVisit(hash, id) || id === orderVisitId)
+  const showsFinished = linkedFinished && finishedChoice?.visit !== arrivedAt ? true : (finishedChoice?.open ?? false)
+  const reminders = siteReminders({ caseData, visits: assignments ?? [], notices: unfinishedNotices(untold.value), unlisted, today })
+  const showsForm = adding || startWith !== undefined
+  const canDraft = assignments !== null && !caseData.acceptedAt && Boolean(caseData.unscheduledTrades?.length)
+  const draftFirst = canDraft && assignments.length === 0
+
+  function startAdding() {
+    setCreated(null)
+    setAddingOn('')
+    setAddingUntil('')
+    setAdding(true)
+  }
+
+  function stopAdding() {
+    setAdding(false)
+    setDismissedStart(orderCrew)
+  }
 
   function contactAdded(contact: CrewContact) {
     setAdded(contact)
@@ -201,33 +289,45 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   return (
     <section className="stack">
-      <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
-      <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
-      <ClientAppointments caseData={caseData} />
-      <h2 className="section-title">工班排程</h2>
-      <ErrorText message={error} />
-      <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
-      <div ref={addForm} id="schedule-form" className="stack">
-        {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
-        <AssignmentForm
-          key={startWith ? `order-${startWith.crewPhone}` : 'add'}
-          startWith={startWith}
-          caseId={caseData.id}
-          calendar={caseData.workCalendar}
-          crews={crews}
-          contacts={contacts}
-          photoLists={photoLists}
-          workStandards={workStandards}
-          listedElsewhere={listedPhotoNames(assignments ?? [])}
-          needs={formNeeds}
-          submitLabel="加入排程"
-          onSubmit={async (input) => {
-            const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
-            setCreated(result.value ?? null)
-            return result.ok
-          }}
-        />
-      </div>
+      <h2 className="visually-hidden">工班排程</h2>
+      {untold.phase === 'failed' && <LoadRetryNotice text={shiftNoticesFailed} onRetry={untold.reload} />}
+      <SiteReminders
+        caseData={caseData}
+        assignments={assignments}
+        reminders={reminders}
+        today={today}
+        run={run}
+        onChanged={onChanged}
+        onOpenShift={(notice, opener) => openShift({ notice }, opener)}
+        onContactAdded={contactAdded}
+        onNameDismissed={nameDismissed}
+      />
+      <ErrorText message={error} reveal />
+      {showsForm && (
+        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : `add-${addingOn}-${addingUntil}`} label="排工班">
+          {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
+          <AssignmentForm
+            startWith={startWith ?? (addingOn ? { startsOn: addingOn, endsOn: addingUntil } : undefined)}
+            caseId={caseData.id}
+            calendar={caseData.workCalendar}
+            crews={crews}
+            contacts={contacts}
+            photoLists={photoLists}
+            workStandards={workStandards}
+            listedElsewhere={listedPhotoNames(assignments ?? [])}
+            siteVisits={assignments ?? []}
+            needs={formNeeds}
+            submitLabel="加入排程"
+            onClose={stopAdding}
+            closeLabel={created ? '完成' : '取消'}
+            onSubmit={async (input) => {
+              const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+              setCreated(result.value ?? null)
+              return result.ok
+            }}
+          />
+        </OpenedForm>
+      )}
       {created && (
         <p className="notice notice--action" role="status">
           <span>
@@ -247,57 +347,116 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           </Link>
         </p>
       )}
-      {unlisted.length > 0 && (
-        <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
-          {unlisted.map((contact) => (
-            <DirectoryHint key={contact.name} contact={contact} onAdded={contactAdded} onDismissed={nameDismissed} />
-          ))}
-        </ul>
+      {assignments?.length === 0 && !showsForm && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments?.some(({ draftKey }) => draftKey) && (
+        <Suspense fallback={null}>
+          <DraftBatches caseId={caseData.id} visits={assignments} justCreated={newDraft} onRemoved={datesShifted} />
+        </Suspense>
       )}
-      {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
-      {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      <ul className="visits">
+        {visitGroups.flatMap((group) => {
+          const visits = grouped.filter((visit) => visit.group === group)
+          const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length} />
+          const issues = group === 'now' && (
+            <li key="issues" className="visits__issues">
+              <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
+            </li>
+          )
+          return [
+            head,
+            ...visits.flatMap(({ assignment, waits }, index) => {
+              const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
+              return [
+                emptyDays >= notedEmptyDays && (
+                  <li key={`empty-${assignment.id}`} className="visits__empty">
+                    空 {emptyDays} 個工作天
+                  </li>
+                ),
+                <UnsavedEdits key={orderVisitId === assignment.id ? `order-${assignment.id}` : assignment.id}>
+                  <AssignmentRow
+                    assignment={assignment}
+                    group={group}
+                    hidden={group === 'finished' && !showsFinished}
+                    knownCrews={crews}
+                    contacts={contacts}
+                    photoLists={photoLists}
+                    workStandards={workStandards}
+                    listedElsewhere={listedPhotoNames(assignments ?? [], assignment.id)}
+                    formNeeds={formNeeds}
+                    past={assignment.endsOn < today}
+                    run={run}
+                    findOpen={findOpen}
+                    calendar={caseData.workCalendar}
+                    caseData={caseData}
+                    readiness={waits}
+                    crews={assignments ?? []}
+                    today={today}
+                    leads={assignment.id === leading}
+                    justAdded={created?.id === assignment.id}
+                    startOrder={orderVisitId === assignment.id}
+                    onReminded={onChanged}
+                    onShift={openShift}
+                  />
+                </UnsavedEdits>,
+              ]
+            }),
+            issues,
+          ]
+        })}
+      </ul>
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
-      {assignments && assignments.length > 0 && (
-        <ul className="group">
-          {assignments.map((assignment) => (
-            <UnsavedEdits key={orderVisitId === assignment.id ? `order-${assignment.id}` : assignment.id}>
-              <AssignmentRow
-                assignment={assignment}
-                knownCrews={crews}
-                contacts={contacts}
-                photoLists={photoLists}
-                workStandards={workStandards}
-                listedElsewhere={listedPhotoNames(assignments, assignment.id)}
-                formNeeds={formNeeds}
-                past={assignment.endsOn < today}
-                run={run}
-                findOpen={findOpen}
-                calendar={caseData.workCalendar}
-                caseData={caseData}
-                readiness={readiness.find((crew) => crew.assignmentId === assignment.id)}
-                crews={assignments}
-                today={today}
-                justAdded={created?.id === assignment.id}
-                startOrder={orderVisitId === assignment.id}
-                onReminded={onChanged}
-              />
-            </UnsavedEdits>
-          ))}
-        </ul>
+      {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
+      <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
+      {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
+      {!showsForm && (
+        <ActionBar>
+          {canDraft && (
+            <button
+              type="button"
+              className={`button button--${draftFirst ? 'primary' : 'secondary'}`}
+              onClick={(event) => {
+                shiftOpener.current = event.currentTarget
+                setDrafting(true)
+              }}
+            >
+              依報價排初稿
+            </button>
+          )}
+          <button type="button" className={`button button--${draftFirst ? 'secondary' : 'primary'}`} onClick={startAdding}>
+            排工班
+          </button>
+        </ActionBar>
+      )}
+      {drafting && assignments && (
+        <Suspense fallback={null}>
+          <DraftSheet
+            caseData={caseData}
+            visits={assignments}
+            saved={{ photoLists, workStandards, listedElsewhere: listedPhotoNames(assignments) }}
+            needs={formNeeds}
+            today={today}
+            opener={shiftOpener}
+            onCreated={({ key }) => {
+              setNewDraft(key)
+              setDrafting(false)
+              datesShifted()
+            }}
+            onClose={() => setDrafting(false)}
+          />
+        </Suspense>
+      )}
+      {shifting && (
+        <Suspense fallback={null}>
+          <ShiftSheet start={shifting} today={today} opener={shiftOpener} onChanged={datesShifted} onTold={untold.reload} onClose={closeShift} />
+        </Suspense>
       )}
     </section>
   )
 }
 
-type BookingCheck = Needed & { conflicts: CrewAssignment[] }
-
-function useBookingConflicts(booking: Booking, calendar: WorkCalendar | undefined, excludeId?: number): BookingCheck {
-  const { crewName, startsOn, endsOn } = booking
-  const range = bookingRange({ crewName, startsOn, endsOn })
-  const from = range?.from ?? ''
-  const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : (range?.to ?? '')
-  const nearby = useSettledLoad(range ? `bookings:${from}:${to}` : null, () => api.listSchedule(from, to))
-  return { phase: nearby.phase, reload: nearby.reload, conflicts: bookingConflicts(nearby.value ?? [], booking, calendar, excludeId) }
+function leadingCrew(assignments: CaseCrewAssignment[], today: string): number | undefined {
+  const coming = assignments.filter((assignment) => assignment.doneAt === null && assignment.endsOn >= today)
+  return (coming.find((assignment) => unseenChangeText(assignment) !== '') ?? coming[0])?.id
 }
 
 type FormProps = {
@@ -308,16 +467,21 @@ type FormProps = {
   photoLists: PhotoList[]
   workStandards: WorkStandardList[]
   listedElsewhere: string[]
+  siteVisits: CrewAssignment[]
   needs: Needed[]
   editingId?: number
   initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
-  startWith?: Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone'>
+  startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn' | 'endsOn'>>
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
+  offersShift?: (input: CrewAssignmentInput) => boolean
+  onShift?: (input: CrewAssignmentInput, opener: HTMLElement) => void
   onCancel?: () => void
+  onClose?: () => void
+  closeLabel?: string
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -339,6 +503,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const crewDays = crewCalendar(calendar, input.sundayWork)
   const offWarning = rangeOffDaysText(crewDays, input.startsOn, input.endsOn)
   const workDays = workingDaysHint(crewDays, input.startsOn, input.endsOn)
+  const alongside = siteOverlapText(siteVisits, { ...input, id: editingId }, calendar)
   const trade = input.trade
   const agreed = useAgreedPay({
     caseId: editingId === undefined ? caseId : undefined,
@@ -388,13 +553,17 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
     save: storeOnceChecked,
   })
 
+  const close = useGuardedClose(form, () => onClose?.())
+
+  const toSave = (pay: number | null): CrewAssignmentInput => ({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : pay, dayRate: byDay ? pay : null, photoList: photos.toSave, standards: standards.toSave })
+
   async function store(): Promise<boolean> {
     if (amount === undefined) {
       return false
     }
     setGlance({ text: '', about: input })
     setBusy(true)
-    const saved = await onSubmit({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave, standards: standards.toSave })
+    const saved = await onSubmit(toSave(amount))
     setBusy(false)
     if (saved && !onCancel) {
       const next = { ...emptyInput(), startsOn: input.startsOn }
@@ -494,10 +663,16 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
         </label>
       </div>
       {workDays && <p className="hint">{workDays}</p>}
+      {alongside && <p className="hint">同一個工地還有：{alongside}</p>}
       {offWarning && (
         <p className="notice notice--warning" role="status">
           {offWarning}。{shiftedEntryText(calendar, input.startsOn, input.endsOn, input.sundayWork)}仍可儲存，記得跟師傅講好那幾天不進場。
         </p>
+      )}
+      {offersShift?.(input) && (
+        <button type="button" className="button button--secondary button--small" disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => amount !== undefined && onShift?.(toSave(amount), event.currentTarget)}>
+          後面的一起順延
+        </button>
       )}
       <label className="checkbox">
         <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
@@ -558,11 +733,9 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
         <LoadRetryNotice text="資料沒載入完（施作規範、拍照清單、通訊錄、撞期或上次的工錢），現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
       <div className="button-row button-row--split">
-        {onCancel && (
-          <button type="button" className="button button--secondary" onClick={onCancel}>
-            取消
-          </button>
-        )}
+        <button type="button" className="button button--secondary" onClick={onCancel ?? close}>
+          {closeLabel}
+        </button>
         <button type="submit" className="button button--primary" disabled={handling || amount === undefined || !input.trade.trim() || !input.startsOn} aria-busy={handling}>
           {handling ? '處理中…' : submitLabel}
         </button>
@@ -585,7 +758,7 @@ function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
     return null
   }
   const ordered = Boolean(assignment.workOrders?.length)
-  const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.chargedPay ?? assignment.claimedPay)
+  const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.chargedPay ?? assignment.claimedPay, assignment.directPay)
   const ack = designerPayAckLine(terms, assignment.payAck)
   return (
     <div className="crew-row__pay-line">
@@ -599,69 +772,16 @@ function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
   )
 }
 
-type HintProps = {
-  contact: CrewContactInput
-  onAdded: (contact: CrewContact) => void
-  onDismissed: (name: string) => void
-}
-
-function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function act(action: () => Promise<void>) {
-    setBusy(true)
-    try {
-      await action()
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-    setBusy(false)
-  }
-
-  const detail = [contact.trades.join('、'), contact.phone].filter(Boolean).join('・')
-  return (
-    <li className="directory-hint">
-      <p className="directory-hint__text">
-        <strong>{contact.name}</strong> 還沒在師傅通訊錄
-        {detail && <span className="muted">（{detail}）</span>}
-      </p>
-      <div className="button-row">
-        <button
-          type="button"
-          className="button button--primary button--small"
-          disabled={busy}
-          aria-label={`把${contact.name}加入師傅通訊錄`}
-          onClick={() => act(async () => onAdded(await api.createCrewContact(contact)))}
-        >
-          加入
-        </button>
-        <button
-          type="button"
-          className="button button--quiet button--small"
-          disabled={busy}
-          aria-label={`${contact.name}不用加入師傅通訊錄`}
-          onClick={() => act(async () => {
-            await api.dismissCrewName(contact.name)
-            onDismissed(contact.name)
-          })}
-        >
-          不用
-        </button>
-      </div>
-      <ErrorText message={error} />
-    </li>
-  )
-}
-
 type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
 
 type RowProps = {
+  group: VisitGroup
+  hidden: boolean
   assignment: CaseCrewAssignment
   crews: CaseCrewAssignment[]
   today: string
   justAdded: boolean
+  leads: boolean
   startOrder: boolean
   knownCrews: Crew[]
   contacts: CrewContact[]
@@ -676,6 +796,7 @@ type RowProps = {
   caseData: Case
   readiness?: CrewReadiness
   onReminded?: () => void
+  onShift: (start: ShiftStart, opener: HTMLElement) => void
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -721,20 +842,23 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 
 type OpenChoice = { visit: string; open: boolean }
 
+function linksToVisit(hash: string, assignmentId: number): boolean {
+  return hash === `#${scheduleAnchor(assignmentId)}` || hash === `#${photoListAnchor(assignmentId)}`
+}
+
 function useCrewFold(assignmentId: number, startsOpen: boolean) {
   const { hash, key } = useLocation()
   const visit = `${key}${hash}`
   const [choice, setChoice] = useState<OpenChoice | null>(null)
-  const linked = hash === `#${scheduleAnchor(assignmentId)}` || hash === `#${photoListAnchor(assignmentId)}`
+  const linked = linksToVisit(hash, assignmentId)
   const open = linked && choice?.visit !== visit ? true : (choice?.open ?? startsOpen)
   return { open, toggle: () => setChoice({ visit, open: !open }), keepOpen: () => setChoice({ visit, open: true }) }
 }
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift }: RowProps) {
   const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
@@ -744,6 +868,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const [decidingExtras, setDecidingExtras] = useState(false)
   const [payIncluded, setPayIncluded] = useState<boolean | null>(null)
   const [saves, setSaves] = useState(0)
+  const [undoKey, setUndoKey] = useState('')
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
@@ -753,15 +878,19 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const status = crewStatus(assignment, findOpen, past, unseen !== '')
   const changesSeen = changesSeenText(assignment)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
+  const tape = visitTape(assignment, calendar, today)
   const sharing = linkToken !== '' || reply !== null || news !== null
   const payWaiting = payUnconfirmed(assignment)
   const withPay = payIncluded ?? payWaiting
   const terms = payTermsOf(assignment)
   const pendingOrders = pendingWorkOrders(assignment.workOrders)
   const payOnly = terms !== null && payWaiting && (past || assignment.doneAt !== null)
-  const canSendToCrew = !sharing && !unseen && (!past || payWaiting)
+  const sendsHere = !sharing && (unseen !== '' || !past || payWaiting)
   const payable = (past || assignment.doneAt !== null || Boolean(assignment.dayRate)) && crewPayExpense(assignment) !== null
   const who = crewWho(assignment)
+  const showsSend = sendsHere && (!payable || payWaiting || unseen !== '')
+  const dial = assignment.crewPhone && telHref(assignment.crewPhone)
+  const showsDial = dial !== '' && !(showsSend && payable)
   const payChoice = terms && !payOnly ? (
     <label className="checkbox">
       <input type="checkbox" checked={withPay} onChange={(e) => setPayIncluded(e.target.checked)} />
@@ -774,10 +903,40 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     setEditing(true)
   })
 
+  const fold = crewFold(assignment, crews, today, unseen, missing)
+  const [startsOpen] = useState(fold === null || justAdded || startOrder)
+  const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
+  const folded = fold !== null && !open
+  const toggleFold = useGuardedClose(item, toggle)
+
+  const { menu, confirm } = useRowMenu({
+    subject: `${assignment.trade} ${who}`,
+    actions: [
+      { label: '改期、編輯', onSelect: startEditing },
+      ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
+      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
+      ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
+    ],
+    remove: {
+      label: `${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`,
+      consequence: crewDeleteConsequence(assignment),
+      onDelete: deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id)),
+    },
+  })
+
   function stopSharing() {
     setLinkToken('')
     setReply(null)
     setNews(null)
+  }
+
+  function undoMove() {
+    void run(async () => {
+      await crewShiftApi.undo(assignment.caseId, undoKey)
+      setUndoKey('')
+      setSaves(0)
+      stopSharing()
+    })
   }
 
   function showReply(resolved: RescheduleReply) {
@@ -789,6 +948,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     const undecided = Boolean(current.workOrderExtras?.length) && (!tellsChanges || pendingWorkOrders(current.workOrders).length > 0)
     setDecidingExtras(undecided)
     if (undecided) {
+      keepOpen()
       stopSharing()
     } else {
       openMessage()
@@ -796,6 +956,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   }
 
   function openMessage() {
+    keepOpen()
     setDecidingExtras(false)
     void run(async () => {
       const link = await api.crewAssignmentLink(assignment.id)
@@ -813,20 +974,25 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
 
   const askThenSend = useGuardedSend(() => sendToCrew())
 
-  const fold = crewFold(assignment, crews, today, unseen, missing)
-  const [startsOpen] = useState(fold === null || justAdded || startOrder)
-  const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
-  const folded = fold !== null && !open
-  const toggleFold = useGuardedClose(item, toggle)
-
   useEffect(() => {
     const target = savedLine.current ?? item.current
     return saves > 0 && target ? revealWhenSettled(target) : undefined
   }, [saves, assignment.startsOn, assignment.endsOn])
 
+  const offersShift = (dates: Pick<CrewAssignmentInput, 'startsOn' | 'endsOn'>) => assignment.doneAt === null && canShiftLater(crews, assignment, dates, calendar, today)
+
+  function shiftLater(target: Omit<ShiftTarget, 'visit'>, opener: HTMLElement) {
+    const onShifted = () => {
+      setEditing(false)
+      stopSharing()
+      keepOpen()
+    }
+    onShift({ target: { visit: assignment, ...target }, onShifted }, opener)
+  }
+
   if (editing) {
     return (
-      <li className="group__item">
+      <li className="group__item visit visit--editing" hidden={hidden}>
         <AssignmentForm
           calendar={calendar}
           crews={knownCrews}
@@ -834,17 +1000,21 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
           photoLists={photoLists}
           workStandards={workStandards}
           listedElsewhere={listedElsewhere}
+          siteVisits={crews}
           needs={formNeeds}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
+          offersShift={offersShift}
+          onShift={(input, opener) => shiftLater({ dates: input, crewName: input.crewName, edited: input }, opener)}
           onSubmit={async (input) => {
             const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
               setEditing(false)
               keepOpen()
               setSaves((count) => count + 1)
+              setUndoKey(result.value?.undoKey ?? '')
               const changed = newsAfterSaving(assignment, result.value)
               setNews(changed)
               if (changed || (result.value && (!result.value.shareToken || !sameDates(assignment, result.value)))) {
@@ -866,6 +1036,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
         {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
       </span>
       <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
+      {group === 'now' && dayOfVisit(tape) && <span className="visit__day">{dayOfVisit(tape)}</span>}
     </>
   )
   const foldRow = fold && (
@@ -877,12 +1048,35 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
       <span aria-hidden="true">{open ? '▴' : '▾'}</span>
     </button>
   )
-  const itemClass = `group__item${past ? ' schedule-item--past' : ''}${fold ? ' crew-card--foldable' : ''}`
+  const itemClass = `group__item visit visit--${group}${fold ? ' crew-card--foldable' : ''}`
+  const tapeStyle = { '--days': tapeTicks(tape), '--gone': `${(tape.gone / tape.days) * 100}%` } as CSSProperties
+  const foot = (
+    <div className="card-foot">
+      {showsSend && (
+        <button type="button" className={`button ${leads ? 'button--line' : 'button--secondary'} button--small`} aria-label={unseen ? `傳給師傅：${unseen}` : undefined} onClick={() => askThenSend()}>
+          傳給師傅
+        </button>
+      )}
+      {payable && (
+        <Link className="button button--secondary button--small" to={expenseLink(assignment)}>
+          記工資
+        </Link>
+      )}
+      {showsDial && (
+        <a className="button button--secondary button--small" href={dial}>
+          撥打
+        </a>
+      )}
+      {menu}
+    </div>
+  )
 
   if (folded) {
     return (
-      <li id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass}>
+      <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
         {foldRow}
+        {(group === 'now' || (leads && group === 'coming')) && foot}
+        {confirm}
       </li>
     )
   }
@@ -890,23 +1084,33 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const saved = saves > 0 && (
     <p ref={news ? savedLine : undefined} className="crew-card__saved" role="status">
       ✓ 已儲存
+      {undoKey && (
+        <button type="button" className="button button--quiet button--small" onClick={undoMove}>
+          改回原本日期
+        </button>
+      )}
     </p>
   )
 
   return (
-    <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass}>
+    <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
       {foldRow ?? <div className="row">{heading}</div>}
       {!news && saved}
-      {missing && (
-        <CrewReadinessGaps
-          caseData={caseData}
-          readiness={missing}
-          crewStatus={status}
-          onSendToCrew={canSendToCrew ? askThenSend : undefined}
-          onChanged={onReminded}
-        />
-      )}
-      {unseen && <CrewNewsNotice text={unseen} who={who} onTell={sharing ? undefined : askThenSend} action={{ text: '傳給師傅', label: `傳給師傅：${unseen}` }} />}
+      {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
+      {unseen && <p className="visit__news">{unseen}</p>}
+      {changesSeen && <p className="muted">{changesSeen}</p>}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} offersShift={offersShift} onShift={(dates, opener) => shiftLater({ dates }, opener)} />}
+      <UnfinishedWork
+        items={assignment.unfinished}
+        onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
+      />
+      {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
+      <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
+      <CrewDoneReview assignment={assignment} run={run} />
+      {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
+      {foot}
+      {confirm}
+      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} onChanged={onReminded} />}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
@@ -915,65 +1119,8 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
         <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
       )}
       <CrewWorkOrders assignment={assignment} who={who} run={run} startsOpen={startOrder} offered={!past && assignment.doneAt === null} asking={decidingExtras} onSaved={sendToCrew} onSend={openMessage} />
-      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} />}
-      {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
-      {changesSeen && <p className="muted">{changesSeen}</p>}
-      <UnfinishedWork
-        items={assignment.unfinished}
-        title="完工回報"
-        onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
-      />
-      {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
-      {assignment.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {assignment.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}完工照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
       <CrewPhotoChecklist assignment={assignment} run={run} />
       <CrewHandoffReview assignment={assignment} run={run} />
-      <CrewDoneReview assignment={assignment} run={run} />
-      <div className="button-row crew-card__actions">
-        {canSendToCrew && !askedInReadiness && (
-          <button type="button" className={`button ${past ? 'button--secondary' : 'button--line'} button--small`} onClick={() => askThenSend()}>
-            傳給師傅
-          </button>
-        )}
-        {assignment.crewPhone && (
-          <a className="button button--secondary button--small" href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}>
-            撥打
-          </a>
-        )}
-        {payable && (
-          <Link className="button button--secondary button--small" to={expenseLink(assignment)}>
-            記工資
-          </Link>
-        )}
-        <ItemActionsMenu
-          text="更多"
-          label={`更多：${assignment.trade} ${who}`}
-          actions={[
-            { label: '改期、編輯', onSelect: startEditing },
-            ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
-            { label: '刪除', danger: true, onSelect: () => setDeleting(true) },
-          ]}
-        />
-      </div>
-      {deleting && (
-        <DeleteConfirm
-          label={`${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`}
-          consequence={crewDeleteConsequence(assignment)}
-          onDelete={deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id))}
-          onCancel={() => {
-            setDeleting(false)
-            document.getElementById(scheduleAnchor(assignment.id))?.querySelector<HTMLElement>('.item-menu > button')?.focus()
-          }}
-        />
-      )}
-      {assignment.nextTrade && <NextTradeNotify key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions
           reveal
@@ -985,7 +1132,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
         />
       )}
       {news && saved}
-      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onClose={stopSharing} />}
+      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => setUndoKey('')} onClose={stopSharing} />}
       {linkToken && !reply && (
         <ShareActions
           reveal
@@ -1019,9 +1166,11 @@ type RescheduleProps = {
   calendar?: WorkCalendar
   run: RowProps['run']
   onResolved: (reply: RescheduleReply) => void
+  offersShift: (dates: CrewDates) => boolean
+  onShift: (dates: CrewDates, opener: HTMLElement) => void
 }
 
-function RescheduleRequest({ assignment, calendar, run, onResolved }: RescheduleProps) {
+function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift, onShift }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
   const crewDays = crewCalendar(calendar, assignment.sundayWork)
@@ -1091,6 +1240,11 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
           維持原日期
         </button>
+        {target && offersShift(target) && (
+          <button type="button" className="button button--secondary button--small" disabled={busy || acceptance.waiting} onClick={(event) => onShift(target, event.currentTarget)}>
+            後面的一起順延
+          </button>
+        )}
       </div>
     </section>
   )

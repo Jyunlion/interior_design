@@ -1,37 +1,45 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ClientRequest } from '../../api/types.ts'
 import { type DocumentKind, questionTitle } from '../../lib/clientRequests.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
-import { RequestItem } from './CaseClientRequests.tsx'
+import { RequestItem } from './lazyTabs.ts'
 
 type Props = {
   caseId: number
   clientName?: string
   kind: DocumentKind
   documentId?: number
+  replacedIds?: number[]
   versions?: { id: number; version: number }[]
   onChanged?: () => void
+  onWaiting?: (count: number) => void
 }
 
-function DocumentQuestions({ caseId, clientName = '', kind, documentId, versions = [], onChanged }: Props) {
+const questionsAnchor = 'document-questions'
+
+const noneReplaced: number[] = []
+
+function DocumentQuestions({ caseId, clientName = '', kind, documentId, replacedIds = noneReplaced, versions = [], onChanged, onWaiting }: Props) {
+  const askedOn = documentId ? [documentId, ...replacedIds].join() : ''
   const [questions, setQuestions] = useState<ClientRequest[]>([])
   const [shownIds, setShownIds] = useState<number[]>([])
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listClientRequests(caseId)
-      .then((listed) => {
-        const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!documentId || request.sourceId === documentId))
-        const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
-        setQuestions(asked)
-        setShownIds((shown) => [...new Set([...shown, ...waiting])])
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId, kind, documentId])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(
+    `${caseId}:${kind}:${askedOn}`,
+    () => api.listClientRequests(caseId),
+    (listed) => {
+      const documentIds = askedOn.split(',').map(Number)
+      const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
+      const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
+      setQuestions(asked)
+      onWaiting?.(waiting.length)
+      setShownIds((shown) => [...new Set([...shown, ...waiting])])
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = questions.filter((question) => shownIds.includes(question.id))
   if (shown.length === 0) {
@@ -39,24 +47,26 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, versions
   }
   const answered = shown.every((question) => question.status !== 'received')
   return (
-    <section className="stack" aria-label="業主簽名前的提問">
+    <section id={questionsAnchor} className="stack" aria-label="業主簽名前的提問">
       <h2>
         業主簽名前的提問{answered && <span className="muted">（已回覆）</span>}
       </h2>
       <ErrorText message={error} />
       <ul className="group">
-        {shown.map((question) => (
-          <RequestItem
-            key={question.id}
-            request={question}
-            title={questionTitle(question, versions)}
-            context={{ caseId, clientName, orders: [] }}
-            onChanged={() => {
-              load()
-              onChanged?.()
-            }}
-          />
-        ))}
+        <Suspense>
+          {shown.map((question) => (
+            <RequestItem
+              key={question.id}
+              request={question}
+              title={questionTitle(question, versions)}
+              context={{ caseId, clientName, orders: [] }}
+              onChanged={() => {
+                load()
+                onChanged?.()
+              }}
+            />
+          ))}
+        </Suspense>
       </ul>
     </section>
   )

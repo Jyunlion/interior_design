@@ -1,0 +1,52 @@
+.quote-desk,
+.quote-desk__column {
+  display: contents;
+}
+
+@media screen and (min-width: 1024px) {
+  .page--wide .quote-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 32px;
+    margin-top: 12px;
+  }
+
+  .page--wide .quote-desk__column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .page--wide .stack > .field {
+    max-width: 640px;
+  }
+
+  .page--wide > .action-bar:has(> .quote-bar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 24px;
+    padding-inline: max(16px, calc((100% - var(--rail-width, 0px) - var(--content-width)) / 2));
+  }
+
+  .page--wide > .action-bar > .quote-bar {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .page--wide > .action-bar > .quote-bar ~ .action-bar__inner {
+    margin: 0;
+  }
+
+  .page--wide > .action-bar > .quote-bar ~ .action-bar__inner > .action-bar__total {
+    margin-right: 12px;
+    text-align: right;
+  }
+
+  .page--wide > .action-bar > .quote-bar ~ .action-bar__inner > .button--primary {
+    min-width: 200px;
+  }
+}

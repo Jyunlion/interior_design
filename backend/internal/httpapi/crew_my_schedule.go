@@ -105,17 +105,23 @@ func (a *api) scheduleVisitAction(w http.ResponseWriter, r *http.Request, input 
 }
 
 func (a *api) crewStudio(ctx context.Context) (*store.Studio, error) {
+	studio, _, err := a.studioWithColor(ctx)
+	return studio, err
+}
+
+func (a *api) studioWithColor(ctx context.Context) (*store.Studio, string, error) {
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	color := studio.Color
 	studio = studio.ForClients().WithoutBankAccount()
 	studio.TaxID = ""
 	studio.Address = ""
 	if studio.IsEmpty() {
-		return nil, nil
+		return nil, color, nil
 	}
-	return &studio, nil
+	return &studio, color, nil
 }
 
 func (a *api) buildCrewScheduleView(ctx context.Context, token string) (crewScheduleView, error) {

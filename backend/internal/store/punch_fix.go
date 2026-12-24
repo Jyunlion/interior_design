@@ -55,8 +55,8 @@ func (item *PunchItem) withFixPhotos(photoIDs []int64) {
 	}
 }
 
-func (item PunchItem) WithoutFixReport() PunchItem {
-	item.FixReport = nil
+func (item PunchItem) ForClient() PunchItem {
+	item.FixReport, item.Recheck = nil, nil
 	return item
 }
 

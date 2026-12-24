@@ -8,6 +8,7 @@ import PreBreakBilling from '../components/PreBreakBilling.tsx'
 import ResumeChecklist from '../components/ResumeChecklist.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { todayInTaipei } from '../lib/format.ts'
+import { listRealCases } from '../lib/realCases.ts'
 import { formatDayRange } from '../lib/schedule.ts'
 import {
   activeNoticeCases,
@@ -285,7 +286,7 @@ function StopNoticesPage() {
   const today = todayInTaipei()
 
   function load() {
-    Promise.all([api.listStopNotices(), api.listCases()])
+    Promise.all([api.listStopNotices(), listRealCases()])
       .then(([loaded, listed]) => {
         setNotices(loaded)
         setCases(listed)

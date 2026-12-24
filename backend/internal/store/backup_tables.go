@@ -126,6 +126,9 @@ func (s *Store) RestoreTables(ctx context.Context, dump map[string]json.RawMessa
 	if err := resetSequences(ctx, tx, order); err != nil {
 		return nil, err
 	}
+	if err := forgetSchemaMark(ctx, tx); err != nil {
+		return nil, err
+	}
 	if !commit {
 		return counts, nil
 	}

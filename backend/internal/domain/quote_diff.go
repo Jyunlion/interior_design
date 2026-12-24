@@ -8,6 +8,10 @@ type QuoteDiffItem struct {
 	QuantityMilli int64  `json:"quantityMilli"`
 	UnitPrice     int64  `json:"unitPrice"`
 	Amount        int64  `json:"amount"`
+
+	BrandModel string `json:"brandModel,omitempty"`
+	Note       string `json:"note,omitempty"`
+	ListDetail string `json:"listDetail,omitempty"`
 }
 
 type QuoteDiffChange struct {
@@ -29,6 +33,11 @@ type QuoteVersionDiff struct {
 	TotalBefore     int64             `json:"totalBefore"`
 	TotalAfter      int64             `json:"totalAfter"`
 	TotalDelta      int64             `json:"totalDelta"`
+	TermsChanged    bool              `json:"termsChanged,omitempty"`
+	Terms           *TextLinesDiff    `json:"terms,omitempty"`
+	Exclusions      *TextLinesDiff    `json:"exclusions,omitempty"`
+
+	Installments *QuoteInstallmentDiff `json:"installments,omitempty"`
 }
 
 type QuoteSide struct {
@@ -37,6 +46,8 @@ type QuoteSide struct {
 	Discount     int64
 	DesignCredit int64
 	TaxRate      int
+	Terms        string
+	Exclusions   []string
 }
 
 func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
@@ -55,7 +66,9 @@ func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
 		TaxAfter:        after.Tax,
 		TotalBefore:     before.Total,
 		TotalAfter:      after.Total,
+		TermsChanged:    previous.Terms != current.Terms,
 	}
+	diff.Terms, diff.Exclusions = diffWording(previous, current)
 	diff.TotalDelta = diff.TotalAfter - diff.TotalBefore
 	matches := matchQuoteItems(previous.Items, current.Items)
 	for i, item := range current.Items {
@@ -112,6 +125,15 @@ func itemChange(before, after LineItem) (QuoteDiffChange, bool) {
 		change.Before.Amount != change.After.Amount ||
 		change.Before.Trade != change.After.Trade ||
 		change.Before.Unit != change.After.Unit
+	if before.BrandModel != after.BrandModel {
+		change.Before.BrandModel, change.After.BrandModel, differs = before.BrandModel, after.BrandModel, true
+	}
+	if before.Note != after.Note {
+		change.Before.Note, change.After.Note, differs = before.Note, after.Note, true
+	}
+	if before.ListDetail != after.ListDetail {
+		change.Before.ListDetail, change.After.ListDetail, differs = before.ListDetail, after.ListDetail, true
+	}
 	if !differs && before.Space != after.Space {
 		change.Before.Space, change.After.Space = before.Space, after.Space
 		return change, true

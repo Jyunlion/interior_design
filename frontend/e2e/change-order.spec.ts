@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, logIn, openWholeCase, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
 
 async function fillOpenItem(page: Page, name: string, unitPrice: string) {
@@ -22,7 +22,7 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await page.getByLabel('原因說明').fill('更換給水管，主臥線板取消')
     await fillOpenItem(page, '更換老舊給水管', '12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
-    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await addBlankItem(page)
     await fillOpenItem(page, '取消主臥線板', '3000')
     await page.getByRole('button', { name: '減項', exact: true }).click()
     await page.getByRole('button', { name: '完成這一項' }).click()
@@ -34,6 +34,13 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
     return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('the list shows it waiting for the client', async () => {
+    await page.goto(`/cases/${caseId}?tab=changes`)
+    const waiting = page.getByRole('region', { name: '等業主簽' })
+    await expect(waiting).toContainText('今天傳出')
+    await waiting.getByRole('link', { name: '#1 拆除後發現給水管老舊', exact: true }).click()
   })
 
   const { client, clientPage, clientFailures } = await openClient(browser)
@@ -56,7 +63,12 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await expect(page.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
     await page.getByRole('link', { name: '返回' }).click()
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await expect(page.getByRole('region', { name: '目前合約' })).toContainText(/NT\$ 89,000.*原報價 NT\$ 80,000.*已簽變更 \+NT\$ 9,000/)
+    await page.getByText('業主已簽', { exact: true }).click()
+    await expect(page.getByRole('link', { name: '#1 拆除後發現給水管老舊' })).toBeVisible()
+    await openWholeCase(page)
     await expect(page.getByRole('img', { name: /合約 NT\$ 89,000/ })).toBeVisible()
+    await page.getByRole('region', { name: '進度與收款' }).locator('summary').click()
     await expect(page.getByText(/^追加減 NT\$ 9,000/)).toBeVisible()
   })
 

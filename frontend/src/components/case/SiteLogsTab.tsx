@@ -1,122 +1,54 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router'
-import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, SiteLog } from '../../api/types.ts'
-import { todayInTaipei } from '../../lib/format.ts'
-import { shareUrl } from '../../lib/share.ts'
-import { formatPlanDay } from '../../lib/plannedDates.ts'
-import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
-import { revealWhenSettled } from '../../lib/reveal.ts'
-import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
+import { Link } from 'react-router'
+import { api } from '../../api/client.ts'
+import type { Case } from '../../api/types.ts'
+import type { CaseTabTarget } from '../../lib/caseTabs.ts'
+import { sendsByItself } from '../../lib/quickDrafts.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
-import { weeklyReport } from '../../lib/weeklyReport.ts'
+import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
-import ConcealedPhotos from './ConcealedPhotos.tsx'
+import SiteDiary from './SiteDiary.tsx'
+import SiteTools from './SiteTools.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
-import { useLoaded } from '../../lib/useLoaded.ts'
-import LineShareLink from '../LineShareLink.tsx'
+import '../../styles/site-diary.css'
 
-function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
-  const [logs, setLogs] = useState<SiteLog[]>([])
-  const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id))
-  const clientTodosInfo = useLoaded(`client-todos:${caseData.id}`, () => api.clientTodos(caseData.id))
-  const clientTodos = clientTodosInfo.value ?? []
+type Props = { caseData: Case; progressLink: ProgressLink; onShowTab: (tab: CaseTabTarget) => void }
+
+function SiteLogsTab({ caseData, progressLink, onShowTab }: Props) {
+  const caseId = caseData.id
   const [pendingDigests, setPendingDigests] = useState(0)
-  const [error, setError] = useState('')
-  const concealed = useConcealedPhotos(caseData.id)
+  const concealed = useConcealedPhotos(caseId)
+  const written = useLoaded(`site-logs:${caseId}`, () => api.listSiteLogs(caseId))
+  const schedule = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId))
+  const progress = useLoaded(`progress-link:${caseId}:${progressLink.token}`, async () => (await api.listCaseAppointments(caseId)).progressToken ?? '')
+  const waiting = useUnsavedDrafts().filter((draft) => draft.kind === 'log' && draft.caseId === caseId && sendsByItself(draft)).length
+  useWhenRecorded(caseId, written.reload)
 
   useEffect(() => {
     api
-      .listSiteLogs(caseData.id)
-      .then(setLogs)
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .listLineDays(caseData.id)
+      .listLineDays(caseId)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
       .catch(() => undefined)
-  }, [caseData.id])
+  }, [caseId])
 
-  const { hash } = useLocation()
-  const loaded = logs.length > 0
-  useEffect(() => {
-    const written = loaded && isSiteLogHash(hash) ? document.getElementById(hash.slice(1)) : null
-    return written ? revealWhenSettled(written) : undefined
-  }, [loaded, hash])
-
-  const hasProgressLogs = logs.some((log) => !log.fromIntake)
-  const reportUrl = progressLink.token ? shareUrl(progressLink.token) : undefined
-  const needsReportLink = clientTodos.length > 0 && !progressLink.token
-
+  const logs = written.value
   return (
     <section className="stack">
-      <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/line`}>
-          LINE 對話整理{pendingDigests > 0 ? `（${pendingDigests} 天待確認）` : ''}
-        </Link>
-        {!progressLink.shown && (
-          <button type="button" className="button button--quiet button--small" onClick={() => void progressLink.show()}>
-            傳進度連結
-          </button>
-        )}
-      </div>
-      {hasProgressLogs && needsReportLink && (
-        <button type="button" className="button button--line button--block" onClick={() => void progressLink.prepare()}>
-          準備本週進度（含待您處理 {clientTodos.length} 項）
-        </button>
+      <SiteTools caseData={caseData} progressLink={progressLink} concealed={concealed} hasPhotos={concealed.length > 0 || (logs ?? []).some((log) => log.photoIds.length > 0)} pendingDigests={pendingDigests} onShowTab={onShowTab} />
+      <ErrorText message={written.error} />
+      {waiting > 0 && (
+        <p className="notice" role="status">
+          {waiting} 篇日誌先記在這台裝置，連上網路就自動存
+        </p>
       )}
-      {hasProgressLogs && !needsReportLink && (
-        <LineShareLink
-          className="button button--line button--block"
-          needs={[scheduleInfo, clientTodosInfo]}
-          message={weeklyReport(caseData, logs, scheduleInfo.value ?? [], todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl })}
-        >
-          {`本週進度傳 LINE 給業主${clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}`}
-        </LineShareLink>
-      )}
-      <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
-      {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
-      {logs.length > 0 && (
-        <ul className="group">
-          {logs.map((log) => (
-            <li key={log.id} id={siteLogAnchor(log.id)} className="group__item">
-              <div className="row">
-                <span>
-                  <strong>{formatPlanDay(log.logDate)}</strong>{' '}
-                  {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}{' '}
-                  {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}{' '}
-                  {log.fromIntake && <span className="badge">需求調查附件，不列入業主看的進度</span>}
-                </span>
-                <Link
-                  className="button button--quiet button--small"
-                  to={`/cases/${caseData.id}/site-logs/${log.id}/edit`}
-                  aria-label={`編輯 ${log.logDate} 日誌`}
-                >
-                  編輯
-                </Link>
-              </div>
-              {!isAutoStopSummary(log) && <p className="pre-wrap">{log.summary}</p>}
-              {log.photoIds.length > 0 && (
-                <div className="photo-grid">
-                  {log.photoIds.map((id) => (
-                    <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {(concealed.length > 0 || logs.some((log) => log.photoIds.length > 0)) && (
-        <a className="button button--quiet button--small" href={casePhotosUrl(caseData.id)} download>
-          下載全部照片（zip）
-        </a>
-      )}
+      {written.phase === 'loading' && <p className="muted">載入中…</p>}
+      {logs?.length === 0 && <p className="empty">還沒有施工日誌。到工地先拍張照，日後對帳和保固都用得到。</p>}
+      {logs && logs.length > 0 && <SiteDiary caseData={caseData} logs={logs} schedule={schedule.value ?? []} progressToken={progress.value} />}
       <ActionBar>
-        <Link className="button button--primary" to={`/cases/${caseData.id}/site-logs/new`}>
+        <Link className="button button--primary" to={`/cases/${caseId}/site-logs/new`}>
           寫今日日誌
         </Link>
       </ActionBar>

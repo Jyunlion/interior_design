@@ -154,17 +154,36 @@ func TestAgendaPicksOnlyWhatCannotWait(t *testing.T) {
 	tc.anonymous().do(http.MethodPut, path, store.AgendaPicksInput{}, http.StatusUnauthorized, nil)
 }
 
+func TestAWrittenDecisionAlwaysReachesTheMinutes(t *testing.T) {
+	t.Parallel()
+	tc, caseID := agendaCase(t)
+	tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 1, 30, "電視"))
+	tc.addAgendaLine(caseID, "沙發")
+	tc.addAgendaLine(caseID, "窗簾")
+	tc.answerAgenda(caseID, "開關插座表", store.AgendaUntouched, "電視牆多一個雙插")
+	tc.answerAgenda(caseID, "沙發", store.AgendaTalked, "換布沙發")
+	tc.pickAgenda(caseID, false, "沙發")
+	if line := agendaLine(t, tc.agenda(caseID).Lines, "沙發"); !line.Picked {
+		t.Fatalf("a line with a written decision was left out: %+v", line)
+	}
+	if note := tc.meetingFromAgenda(caseID); note.Body != "1. 開關插座表：電視牆多一個雙插\n2. 沙發：換布沙發" {
+		t.Fatalf("minutes = %q", note.Body)
+	}
+	next := tc.agenda(caseID)
+	wantTitles(t, "after the meeting", next.Lines, "開關插座表", "窗簾")
+	if outlets := next.Lines[0]; !outlets.Talked || outlets.LastNote != "電視牆多一個雙插" || outlets.Decision != "" {
+		t.Fatalf("the written line = %+v", outlets)
+	}
+}
+
 func TestAgendaPickSwitchesKeepWhatWasNoted(t *testing.T) {
 	t.Parallel()
 	tc, caseID := agendaCase(t)
 	tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 1, 30, "電視"))
 	tc.addAgendaLine(caseID, "沙發")
 	tc.answerAgenda(caseID, "開關插座表", store.AgendaTalked, "多一個雙插")
-	tc.pickAgenda(caseID, false, "開關插座表")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meeting-agenda/meetings", caseID), nil, http.StatusBadRequest, nil)
-	back := agendaLine(t, tc.pickAgenda(caseID, true, "開關插座表").Lines, "開關插座表")
-	if !back.Picked || back.Outcome != store.AgendaTalked || back.Decision != "多一個雙插" {
-		t.Fatalf("picked again = %+v", back)
+	if kept := agendaLine(t, tc.pickAgenda(caseID, false, "開關插座表").Lines, "開關插座表"); !kept.Picked || kept.Outcome != store.AgendaTalked || kept.Decision != "多一個雙插" {
+		t.Fatalf("taken out with a decision = %+v", kept)
 	}
 	tc.answerAgenda(caseID, "沙發", store.AgendaLater, "量尺寸")
 	tc.meetingFromAgenda(caseID)

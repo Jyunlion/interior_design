@@ -71,7 +71,15 @@ func (tc *testClient) sentEstimate(caseID int64, input store.EstimateInput) stor
 	tc.t.Helper()
 	draft := tc.startEstimate(caseID)
 	tc.saveEstimate(draft.ID, input, http.StatusOK)
-	return tc.estimateAction(draft.ID, "send", http.StatusOK)
+	return tc.giveEstimate(caseID, draft.ID)
+}
+
+func (tc *testClient) giveEstimate(caseID, id int64) store.Estimate {
+	tc.t.Helper()
+	tc.markShareSent(tc.estimateAction(id, "send", http.StatusOK).ShareToken)
+	var listed store.CaseEstimates
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/estimates", caseID), nil, http.StatusOK, &listed)
+	return listed.Estimates[slices.IndexFunc(listed.Estimates, func(estimate store.Estimate) bool { return estimate.ID == id })]
 }
 
 func estimateLineNamed(lines []store.EstimateLine, name string) *store.EstimateLine {
@@ -250,19 +258,23 @@ func TestClientReadsTheEstimateAndFollowsItToTheNewVersion(t *testing.T) {
 	}
 	tc.estimateAction(first.ID, "send", http.StatusConflict)
 	second = tc.estimateAction(second.ID, "send", http.StatusOK)
+	if old := client.shareView(first.ShareToken).Estimate; second.GivenAt != nil || old.LatestVersion != 1 {
+		t.Fatalf("a link nobody was given yet: %+v, the old link says %+v", second, old)
+	}
+	second = tc.giveEstimate(caseID, second.ID)
 	if old := client.shareView(first.ShareToken).Estimate; old.LatestVersion != 2 || old.LatestToken != second.ShareToken {
 		t.Fatalf("the old link points to version 2: %+v", old)
 	}
 	tc.estimateAction(first.ID, "withdraw", http.StatusConflict)
 	withdrawn := tc.estimateAction(second.ID, "withdraw", http.StatusOK)
-	if withdrawn.Status != store.EstimateDraft || withdrawn.SentAt != nil || withdrawn.ShareToken != "" {
+	if withdrawn.Status != store.EstimateDraft || withdrawn.SentAt != nil || withdrawn.GivenAt != nil || withdrawn.ShareToken != "" {
 		t.Fatalf("withdrawn = %+v", withdrawn)
 	}
 	for _, token := range []string{first.ShareToken, second.ShareToken} {
 		client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusNotFound, nil)
 	}
 	tc.estimateAction(second.ID, "withdraw", http.StatusConflict)
-	if resent := tc.estimateAction(second.ID, "send", http.StatusOK); resent.ShareToken == second.ShareToken || resent.ShareToken == "" {
+	if resent := tc.giveEstimate(caseID, second.ID); resent.ShareToken == second.ShareToken || resent.ShareToken == "" {
 		t.Fatal("sending again makes a new link")
 	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", tc.draftQuoteVersion(caseID, item("水電", "配線", "式", 1000, 1)).ID), nil, http.StatusOK, nil)
@@ -306,23 +318,52 @@ func TestLeadWaitsForTheClientToReadTheEstimateThenMovesOn(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeet)
 	draft := tc.startEstimate(caseID)
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadEditEstimate)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageEstimate)
 	tc.saveEstimate(draft.ID, estimateInput(manualLine("水電", 100_000, 200_000)), http.StatusOK)
-	tc.estimateAction(draft.ID, "send", http.StatusOK)
-	waiting := tc.wantLead("林宅", leadEstimateSent, leadWaitsForClient, leadOpenEstimate)
+	tc.giveEstimate(caseID, draft.ID)
+	waiting := tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForClient, store.StageAgreement)
 	if waiting.Estimate == nil || *waiting.Estimate != (domain.EstimateRange{Low: 100_000, High: 200_000}) || waiting.needsAttention || waiting.Reminder != nil {
 		t.Fatalf("waiting lead = %+v", waiting)
 	}
 	tc.passDays(3)
-	tc.wantLead("林宅", leadEstimateSent, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForDesigner, store.StageAgreement)
 	tc.saveMeasurement(caseID)
-	tc.wantLead("林宅", leadMeasured, leadWaitsForDesigner, leadStartAgreement)
+	tc.wantLeadNext("林宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement)
 	next := tc.startEstimate(caseID)
-	tc.wantLead("林宅", leadMeasured, leadWaitsForDesigner, leadEditEstimate)
-	tc.estimateAction(next.ID, "send", http.StatusOK)
-	tc.wantLead("林宅", leadEstimateSent, leadWaitsForClient, leadOpenEstimate)
+	tc.wantLeadNext("林宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement)
+	tc.giveEstimate(caseID, next.ID)
+	tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForClient, store.StageAgreement)
 	tc.sentAgreement(caseID, agreementInput())
-	tc.wantLead("林宅", leadAgreementSent, leadWaitsForClient, leadOpenAgreement)
+	tc.wantLeadNext("林宅", leadAgreementSent, leadWaitsForClient, store.StageNeeds)
+}
+
+func TestEstimateCountsAsGivenOnlyAfterItReachedTheClient(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	estimateStep := func() stageStepState {
+		var detail caseDetail
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &detail)
+		return detail.DesignStage.step(store.StageEstimate).State
+	}
+	draft := tc.startEstimate(caseID)
+	tc.saveEstimate(draft.ID, estimateInput(manualLine("水電", 100_000, 200_000)), http.StatusOK)
+	linked := tc.estimateAction(draft.ID, "send", http.StatusOK)
+	if got := estimateStep(); got != stepDraft || linked.GivenAt != nil {
+		t.Fatalf("a link the client never got: step %s, estimate %+v", got, linked)
+	}
+	quote := tc.draftQuoteVersion(caseID, item("水電", "配線", "式", 1000, 150_000))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
+	client := tc.anonymous()
+	if view := client.shareView(quote.ShareToken); view.PriorEstimate != nil {
+		t.Fatalf("the quote mentions an estimate the client never got: %+v", view.PriorEstimate)
+	}
+	tc.wantLead("林宅", leadQuoteSent, leadWaitsForClient, leadOpenQuote)
+	client.shareView(linked.ShareToken)
+	if got := estimateStep(); got != stepDone {
+		t.Fatalf("the client opened it: step %s", got)
+	}
 }

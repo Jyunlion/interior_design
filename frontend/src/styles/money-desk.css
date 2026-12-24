@@ -1,0 +1,193 @@
+@media screen and (min-width: 1024px) {
+  .desk:has(> .money-desk) > .desk__side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  .money-desk .group__link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px 12px;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+  }
+
+  .money-desk .group__link > .group__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: baseline;
+    gap: 2px 16px;
+  }
+
+  .money-desk .group__link > .group__main > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+
+  .money-desk .group__main > .row {
+    justify-content: flex-start;
+  }
+
+  .money-desk .group__link > .money,
+  .money-desk .payables__summary > .money {
+    text-align: right;
+  }
+
+  .money-desk .payables__summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px 92px;
+    min-height: 48px;
+  }
+
+  .money-desk .payables__summary::after {
+    justify-self: end;
+  }
+
+  .money-desk .payables__summary > .group__main {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .money-desk .payables__payee[open] > .payables__summary {
+    background: var(--paper);
+  }
+
+  .money-desk .payables__body {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 0 16px 10px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .money-desk .payables__body > .group {
+    flex: 1 0 calc(100% + 32px);
+    order: -1;
+    margin: 0 -16px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+
+  .money-desk .payables__body > :is(.payee-contact-link, .stack) {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .money-desk .payables__body > .payables__confirm {
+    flex: 0 1 480px;
+    padding-inline: 0;
+  }
+
+  .money-desk .payables__body > .group > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 116px;
+    align-items: center;
+  }
+
+  .money-desk .payables__body .group__link {
+    grid-template-columns: minmax(0, 1fr) 112px;
+    min-height: 44px;
+    padding: 6px 4px 6px 16px;
+  }
+
+  .money-desk .payables__body .group__link > .chevron {
+    display: none;
+  }
+
+  .money-desk .payables__body .group__link > .group__main {
+    grid-template-columns: minmax(0, 1fr) 44px 142px;
+    gap: 2px 12px;
+  }
+
+  .money-desk .payables__body .group__link > .group__main > * {
+    grid-column: auto;
+  }
+
+  .money-desk .payables__body .group__main > :is(.text-danger, .text-warning) {
+    font-size: 0.875rem;
+  }
+
+  .money-desk .payables__mark {
+    padding: 0 8px 0 0;
+    text-align: right;
+  }
+
+  .money-desk .payables__mark > .button {
+    padding-inline: 8px;
+  }
+
+  .money-desk .payables__body > .group .payables__confirm {
+    grid-column: 1 / -1;
+    max-width: 480px;
+  }
+
+  .money-desk .group > .group__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px;
+    align-items: center;
+    padding-block: 6px;
+  }
+
+  .money-desk .group > .group__item > .notice,
+  .money-desk .group > .group__item > section {
+    grid-column: 1 / -1;
+  }
+
+  .money-desk .money-fold .group {
+    margin: 0 -16px -16px;
+    border-width: 1px 0 0;
+    border-radius: 0 0 var(--radius-group) var(--radius-group);
+  }
+
+  .money-desk #uninvoiced .field {
+    max-width: 280px;
+  }
+
+  .money-desk #uninvoiced .group > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 348px;
+    align-items: center;
+    padding-block: 10px;
+  }
+
+  .money-desk #uninvoiced .group__link {
+    grid-row: span 2;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    padding-block: 0;
+  }
+
+  .money-desk #uninvoiced .group__link > .chevron {
+    display: none;
+  }
+
+  .money-desk #uninvoiced .group__link > .group__main {
+    display: flex;
+  }
+
+  .money-desk #uninvoiced .group > li > :not(.group__link) {
+    grid-column: 2;
+    margin: 0;
+    padding: 0 16px 0 0;
+  }
+
+  .money-desk #uninvoiced .group > li > :nth-child(n + 4) {
+    grid-column: 1 / -1;
+    padding: 0 16px;
+  }
+
+  .money-desk .method-totals {
+    max-width: 480px;
+  }
+}
+
+@media screen and (min-width: 1200px) and (pointer: fine) {
+  .money-desk #uninvoiced .group > li :is(.input, .button) {
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+}

@@ -1,7 +1,7 @@
-import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../../api/types.ts'
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, PortfolioShare, ShareView } from '../../api/types.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 
-export type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare
+export type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | PortfolioShare
 
 export const QuoteView = lazyPage(() => import('./QuoteView.tsx'))
 export const ChangeOrderView = lazyPage(() => import('./ChangeOrderView.tsx'))
@@ -12,6 +12,7 @@ export const HandoverView = lazyPage(() => import('./HandoverView.tsx'))
 export const MeetingView = lazyPage(() => import('./MeetingView.tsx'))
 export const ProposalView = lazyPage(() => import('./ProposalView.tsx'))
 export const DesignAgreementView = lazyPage(() => import('./DesignAgreementView.tsx'))
+export const ConstructionContractView = lazyPage(() => import('./ConstructionContractView.tsx'))
 export const EstimateView = lazyPage(() => import('./EstimateView.tsx'))
 export const NeedsView = lazyPage(() => import('./NeedsView.tsx'))
 export const OutletsView = lazyPage(() => import('./OutletsView.tsx'))
@@ -27,6 +28,7 @@ export const SettlementView = lazyPage(() => import('./SettlementView.tsx'))
 export const CrewScheduleView = lazyPage(() => import('./CrewScheduleView.tsx'))
 export const CrewStatementPage = lazyPage(() => import('./CrewStatementPage.tsx'))
 export const ClientIntakeView = lazyPage(() => import('./ClientIntakeView.tsx'))
+export const PortfolioView = lazyPage(() => import('./PortfolioView.tsx'))
 
 const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   quote: QuoteView,
@@ -38,6 +40,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   meeting: MeetingView,
   proposal: ProposalView,
   design_agreement: DesignAgreementView,
+  construction_contract: ConstructionContractView,
   estimate: EstimateView,
   needs: NeedsView,
   outlets: OutletsView,
@@ -53,6 +56,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   crew_schedule: CrewScheduleView,
   crew_statement: CrewStatementPage,
   client_intake: ClientIntakeView,
+  portfolio: PortfolioView,
 }
 
 export async function withViewLoaded<T extends AnyShare>(share: T): Promise<T> {

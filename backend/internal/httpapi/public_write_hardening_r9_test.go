@@ -37,6 +37,7 @@ func (tc *testClient) writeStatus(write shareWrite) int {
 }
 
 func (tc *testClient) statusesAtOnce(writes ...shareWrite) []int {
+	tc.useProductionPool()
 	statuses := make([]int, len(writes))
 	var sending sync.WaitGroup
 	for i, write := range writes {
@@ -331,6 +332,15 @@ func TestRoundNineDesignerEndpointsRequireLogin(t *testing.T) {
 		{method: http.MethodPut, path: "/api/design-agreements/1"},
 		{method: http.MethodDelete, path: "/api/design-agreements/1"},
 		{method: http.MethodPost, path: "/api/design-agreements/1/reminded"},
+		{method: http.MethodGet, path: "/api/cases/1/construction-contracts"},
+		{method: http.MethodPost, path: "/api/cases/1/construction-contracts"},
+		{method: http.MethodGet, path: "/api/construction-contracts/1"},
+		{method: http.MethodPut, path: "/api/construction-contracts/1"},
+		{method: http.MethodDelete, path: "/api/construction-contracts/1"},
+		{method: http.MethodPost, path: "/api/construction-contracts/1/send"},
+		{method: http.MethodPost, path: "/api/construction-contracts/1/withdraw"},
+		{method: http.MethodPost, path: "/api/construction-contracts/1/stop"},
+		{method: http.MethodPost, path: "/api/construction-contracts/1/reminded"},
 	} {
 		if status := tc.writeStatus(route); status != http.StatusUnauthorized {
 			t.Errorf("%s %s without login: status %d", route.method, route.path, status)

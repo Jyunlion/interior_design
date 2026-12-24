@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseClientTodo } from '../api/types.ts'
-import { caseCardPath, caseStage, clientTodosWaiting, matchesQuery, sentTodos } from './attention.ts'
+import { caseCardPath, caseStage, caseStageText, clientTodosWaiting, landingTab, matchesQuery, sentTodos } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -41,18 +41,19 @@ const base: Case = {
     openPunchItems: 0,
     pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
   },
 }
 
 describe('caseCardPath', () => {
   const card = (summary: Partial<Case['summary']>) => caseCardPath({ ...base, summary: { ...base.summary, ...summary } })
 
-  it('opens the case without a tab when no flag has its own destination', () => {
-    expect(caseCardPath(base)).toBe('/cases/1')
-    expect(card({ clientTodos: 2, overdueClientTodos: 1 })).toBe('/cases/1')
-    expect(card({ overdueTodos: 2 })).toBe('/cases/1')
-    expect(card({ quoteWaitingDays: 5, quoteOpened: true })).toBe('/cases/1')
+  it('opens the design work while quoting and the agreements afterwards when no flag has its own destination', () => {
+    expect(caseCardPath(base)).toBe('/cases/1?tab=design')
+    expect(card({ clientTodos: 2, overdueClientTodos: 1 })).toBe('/cases/1?tab=design')
+    expect(card({ overdueTodos: 2 })).toBe('/cases/1?tab=design')
+    expect(card({ quoteWaitingDays: 5 })).toBe('/cases/1?tab=design')
+    expect(card({ confirmedQuoteTotal: 500000 })).toBe('/cases/1?tab=quotes')
+    expect(caseCardPath({ ...base, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('/cases/1?tab=quotes')
   })
 
   it.each([
@@ -71,13 +72,15 @@ describe('caseCardPath', () => {
     ['an open client request', { openClientRequests: 1 }, 'changes'],
     ['an unanswered question about a quote', { openClientRequests: 1, openQuoteQuestions: 1 }, 'quotes'],
     ['an unanswered question about a design agreement', { openClientRequests: 1, openAgreementQuestions: 1 }, 'design-agreement'],
-    ['needs the client added', { needsToReview: 1 }, 'proposals'],
+    ['needs the client added', { needsToReview: 1 }, 'design'],
+    ['a proposal the client asked to change', { proposalsAsked: [6] }, 'proposals'],
+    ['a list the client asked to change', { listsAsked: ['outlets'] }, 'design'],
     ['an open repair', { openRepairs: 1 }, 'punch'],
     ['an overdue deposit', { overdueDeposits: 1 }, 'deposits'],
     ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],
     ['retention ready to bill', { retentionDue: 1 }, 'payments'],
     ['a milestone ready to bill', { billingReady: 1 }, 'payments'],
-    ['a change order awaiting signature', { pendingChangeTotal: 12000, changeWaitingDays: 1 }, 'changes'],
+    ['a change order awaiting signature', { pendingChangeTotal: 12000 }, 'changes'],
     ['change orders past 20%', { changeOrderWarning: true }, 'changes'],
     ['open punch items', { openPunchItems: 3 }, 'punch'],
     ['pending selections', { pendingSelections: 2 }, 'selections'],
@@ -88,9 +91,9 @@ describe('caseCardPath', () => {
   })
 
   it('opens the top of the case, where the short list is, instead of jumping into a long list', () => {
-    expect(card({ clientRemindsDue: 2 })).toBe('/cases/1')
-    expect(card({ openCrewRequests: 2 })).toBe('/cases/1')
-    expect(card({ pendingCrewClaims: 2 })).toBe('/cases/1')
+    expect(card({ clientRemindsDue: 2 })).toBe('/cases/1?tab=design')
+    expect(card({ openCrewRequests: 2 })).toBe('/cases/1?tab=design')
+    expect(card({ pendingCrewClaims: 2 })).toBe('/cases/1?tab=design')
   })
 
   it('follows the precedence list when several flags show at once', () => {
@@ -130,10 +133,10 @@ describe('caseCardPath', () => {
     ]
     let remaining = { ...everything }
     for (const [flag, tab] of order) {
-      expect(card(remaining)).toBe(tab ? `/cases/1?tab=${tab}` : '/cases/1')
+      expect(card(remaining)).toBe(`/cases/1?tab=${tab || 'design'}`)
       remaining = { ...remaining, [flag]: flag === 'paymentOverdueDays' ? undefined : 0 }
     }
-    expect(card(remaining)).toBe('/cases/1')
+    expect(card(remaining)).toBe('/cases/1?tab=design')
   })
 })
 
@@ -155,11 +158,28 @@ describe('matchesQuery', () => {
     expect(matchesQuery(base, '  ')).toBe(true)
   })
 
+  it('calls a case without a quote on its way 設計中, but opens it on the design work either way', () => {
+    const designing: Case = { ...base, summary: { ...base.summary, stillDesigning: true } }
+    expect([caseStage(designing), caseStageText(designing), caseStageText(base)]).toEqual(['designing', '設計中', '報價中'])
+    expect([landingTab(designing), landingTab(base)]).toEqual(['design', 'design'])
+  })
+
   it('places a case in the quoting, building or done stage', () => {
     expect(caseStage(base)).toBe('quoting')
     const building: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
     expect(caseStage(building)).toBe('building')
     expect(caseStage({ ...building, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('done')
+  })
+
+  it('calls a signed case 待開工 until somebody works there', () => {
+    const signed: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
+    const working = { phase: 'working', current: [], next: [] } as unknown as NonNullable<Case['stage']>
+    expect(caseStageText(signed)).toBe('待開工')
+    expect(caseStageText({ ...signed, stage: { ...working, phase: 'not_started' } })).toBe('待開工')
+    expect(caseStageText({ ...signed, stage: working })).toBe('施工中')
+    expect(caseStageText({ ...signed, crewCame: true })).toBe('施工中')
+    expect(caseStageText({ ...signed, constructionFinishedAt: '2026-12-01T00:00:00Z' })).toBe('施工中')
+    expect(caseStageText({ ...signed, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('已完工')
   })
 })
 

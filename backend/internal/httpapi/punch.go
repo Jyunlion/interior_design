@@ -17,6 +17,7 @@ func (a *api) registerPunch(mux *http.ServeMux) {
 		"POST /api/cases/{id}/acceptance-link":     a.acceptanceLink,
 		"POST /api/cases/{id}/acceptance-reminded": a.recordAcceptanceReminder,
 		"POST /api/cases/{id}/punch-dispatch":      a.dispatchPunchTrade,
+		"GET /api/cases/{id}/punch-rooms":          a.listPunchRooms,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -30,6 +31,15 @@ func (a *api) listPunchItems(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := a.store.ListPunchItems(r.Context(), id)
 	respond(w, http.StatusOK, items, err)
+}
+
+func (a *api) listPunchRooms(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	rooms, err := a.store.PunchRooms(r.Context(), id)
+	respond(w, http.StatusOK, rooms, err)
 }
 
 func (a *api) createPunchItem(w http.ResponseWriter, r *http.Request) {

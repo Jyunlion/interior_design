@@ -176,9 +176,13 @@ func (s *Store) readingIn(tx *Tx) *Store {
 	return &Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}
 }
 
-func (s *Store) CreateMeetingFromAgenda(ctx context.Context, caseID int64) (MeetingNote, error) {
+func (s *Store) CreateMeetingFromAgenda(ctx context.Context, caseID int64, minutes AgendaMinutesInput) (MeetingNote, error) {
+	changes, err := minutes.normalized()
+	if err != nil {
+		return MeetingNote{}, err
+	}
 	var id int64
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := lockCase(ctx, tx, caseID); err != nil {
 			return err
 		}
@@ -186,15 +190,18 @@ func (s *Store) CreateMeetingFromAgenda(ctx context.Context, caseID int64) (Meet
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(agenda.Lines, func(line AgendaLine) bool { return line.discussed() }) {
+		if len(changes) == 0 && !slices.ContainsFunc(agenda.Lines, func(line AgendaLine) bool { return line.discussed() }) {
 			return fmt.Errorf("%w: nothing on the agenda was discussed", ErrInvalid)
 		}
-		input, err := agenda.minutes(s.today()).normalized()
+		input, err := agenda.minutes(s.today(), changes).normalized()
 		if err != nil {
 			return err
 		}
 		now := s.timestamp()
 		if id, err = insertMeeting(ctx, tx, caseID, input, now); err != nil {
+			return err
+		}
+		if err := forgetMeetingStart(ctx, tx, caseID); err != nil {
 			return err
 		}
 		return agenda.settle(ctx, tx, caseID, now)
@@ -206,10 +213,18 @@ func (s *Store) CreateMeetingFromAgenda(ctx context.Context, caseID int64) (Meet
 }
 
 func (line AgendaLine) discussed() bool {
-	return line.Picked && line.Outcome != AgendaUntouched
+	return line.Picked && (line.Outcome != AgendaUntouched || line.Decision != "")
 }
 
-func (agenda MeetingAgenda) minutes(today string) MeetingInput {
+func (line AgendaLine) decided() string {
+	parts := slices.DeleteFunc([]string{line.chosenInPerson(), line.Decision}, func(part string) bool { return part == "" })
+	if len(parts) == 0 {
+		return talkedWithoutWords
+	}
+	return strings.Join(parts, "。")
+}
+
+func (agenda MeetingAgenda) minutes(today string, changes []string) MeetingInput {
 	input := MeetingInput{HeldOn: today, Title: defaultMeetingTitle, Attendees: agenda.clientName}
 	if agenda.Next != nil && agenda.Next.StartsOn == today {
 		input.Title = agenda.Next.Title
@@ -219,29 +234,26 @@ func (agenda MeetingAgenda) minutes(today string) MeetingInput {
 		if !line.discussed() {
 			continue
 		}
-		switch line.Outcome {
-		case AgendaTalked:
-			decision := line.Decision
-			if decision == "" {
-				decision = talkedWithoutWords
-			}
-			decided = append(decided, fmt.Sprintf("%d. %s%s%s", len(decided)+1, line.Title, meetingNoteSeparator, decision))
-		case AgendaLater:
-			item := "- " + line.Title
-			if line.Decision != "" {
-				item += meetingNoteSeparator + line.Decision
-			}
-			later = append(later, item)
-		case AgendaUntouched:
+		if line.Outcome != AgendaLater {
+			decided = append(decided, fmt.Sprintf("%d. %s%s%s", len(decided)+1, line.Title, meetingNoteSeparator, line.decided()))
+			continue
 		}
+		item := "- " + line.Title
+		if line.Decision != "" {
+			item += meetingNoteSeparator + line.Decision
+		}
+		later = append(later, item)
 	}
 	if len(later) > 0 {
-		if len(decided) > 0 {
-			decided = append(decided, "")
-		}
-		decided = append(append(decided, agendaLaterHeading), later...)
+		later = slices.Insert(later, 0, agendaLaterHeading)
 	}
-	input.Body = strings.Join(decided, "\n")
+	room := maxMeetingBody - len([]rune(strings.Join(slices.Concat(decided, later), "\n"))) - meetingChangesMargin
+	sections := slices.DeleteFunc([][]string{decided, changesSection(changes, room), later}, func(section []string) bool { return len(section) == 0 })
+	texts := make([]string, len(sections))
+	for i, section := range sections {
+		texts[i] = strings.Join(section, "\n")
+	}
+	input.Body = strings.Join(texts, "\n\n")
 	return input
 }
 
@@ -258,13 +270,13 @@ func (agenda MeetingAgenda) settle(ctx context.Context, tx *Tx, caseID int64, no
 	for _, edit := range agenda.edits {
 		switch {
 		case edit.SettledAt != nil:
-		case edit.Outcome == AgendaUntouched && !edit.Dropped && (edit.ownWords() || edit.Decision != ""):
+		case edit.Outcome == AgendaUntouched && !edit.Dropped && !edit.written() && edit.ownWords():
 			kept = append(kept, edit.id)
 		default:
 			settled = append(settled, edit.id)
 		}
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE meeting_agenda_lines SET outcome = CASE WHEN dropped THEN '' ELSE outcome END, picked = FALSE, dropped = FALSE, rank = 0,
+	_, err := tx.ExecContext(ctx, `UPDATE meeting_agenda_lines SET outcome = CASE WHEN settled_at IS NULL AND decision <> '' THEN COALESCE(NULLIF(outcome, ''), 'talked') WHEN dropped THEN '' ELSE outcome END, picked = FALSE, dropped = FALSE, rank = 0,
 			settled_at = CASE WHEN id = ANY(?) THEN CAST(? AS TEXT) WHEN id = ANY(?) THEN NULL ELSE settled_at END
 		WHERE case_id = ?`, settled, now, kept, caseID)
 	if err != nil {

@@ -13,6 +13,7 @@ type clientIntakeView struct {
 	Kind   store.ShareKind        `json:"kind"`
 	Studio *store.Studio          `json:"studio,omitempty"`
 	Logo   *store.StudioLogo      `json:"logo,omitempty"`
+	Color  string                 `json:"color,omitempty"`
 	Intake store.ClientIntakeForm `json:"intake"`
 }
 
@@ -21,6 +22,7 @@ func (a *api) registerClientIntakes(mux *http.ServeMux) {
 		"GET /api/client-intakes":                a.listClientIntakes,
 		"POST /api/client-intakes":               a.createClientIntake,
 		"GET /api/client-intakes/{id}":           a.getClientIntake,
+		"PUT /api/client-intakes/{id}":           a.updateClientIntake,
 		"POST /api/client-intakes/{id}/disable":  a.disableClientIntake,
 		"POST /api/client-intakes/{id}/enable":   a.enableClientIntake,
 		"POST /api/client-intakes/{id}/case":     a.createCaseFromIntake,
@@ -56,6 +58,19 @@ func (a *api) getClientIntake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	intake, err := a.store.GetClientIntake(r.Context(), id)
+	respond(w, http.StatusOK, intake, err)
+}
+
+func (a *api) updateClientIntake(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientIntakeCreateInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	intake, err := a.store.UpdateClientIntake(r.Context(), id, input)
 	respond(w, http.StatusOK, intake, err)
 }
 
@@ -125,12 +140,23 @@ func (a *api) getClientIntakePhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64, photo store.IntakePhoto) {
+	if photoSize, ok := photoSizes[r.URL.Query().Get("size")]; ok {
+		reader, size, err := a.store.OpenIntakePhotoSized(r.Context(), photo, photoSize)
+		if err == nil {
+			writePhoto(w, r, reader, size, store.ThumbContentType, photoFileName(id, store.ThumbContentType))
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenIntakePhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writePhoto(w, reader, size, photo.ContentType, photoFileName(id, photo.ContentType))
+	writePhoto(w, r, reader, size, photo.ContentType, photoFileName(id, photo.ContentType))
 }
 
 func intakeLinkGone(w http.ResponseWriter) {
@@ -148,7 +174,7 @@ func (a *api) buildClientIntakeView(ctx context.Context, token string) (clientIn
 		return clientIntakeView{}, err
 	}
 	view := clientIntakeView{Kind: store.ShareClientIntake, Intake: form}
-	if view.Studio, err = a.crewStudio(ctx); err != nil {
+	if view.Studio, view.Color, err = a.studioWithColor(ctx); err != nil {
 		return clientIntakeView{}, err
 	}
 	view.Logo, err = a.store.GetStudioLogo(ctx)

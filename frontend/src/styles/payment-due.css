@@ -17,6 +17,6 @@
 }
 
 .action-bar__confirm {
-  max-width: 608px;
+  max-width: var(--content-width);
   margin: 0 auto 8px;
 }

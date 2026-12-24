@@ -53,3 +53,13 @@ func answeredAfter(a, b *Selection, aAt, bAt *time.Time) bool {
 	}
 	return aAt.After(*bAt)
 }
+
+func PlacesNeedingNewOptions(selections []Selection) int {
+	count := 0
+	for _, progress := range selectionProgressByPlace(selections) {
+		if progress.needsNewOptions() {
+			count++
+		}
+	}
+	return count
+}

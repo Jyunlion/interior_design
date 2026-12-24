@@ -39,6 +39,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoProposal:    store.ShareProposal,
 
 	todoDesignAgreement: store.ShareDesignAgreement,
+	todoContract:        store.ShareConstructionContract,
 	todoNeeds:           store.ShareNeeds,
 	todoOutlets:         store.ShareOutlets,
 	todoCabinets:        store.ShareCabinets,
@@ -105,13 +106,18 @@ func dateOnlyIn(t time.Time) time.Time {
 }
 
 func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummary) error {
+	_, err := a.countTodosFromSources(ctx, cases)
+	return err
+}
+
+func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithSummary) (map[int64]*clientTodoSources, error) {
 	plain := make([]store.Case, len(cases))
 	for i := range cases {
 		plain[i] = cases[i].Case
 	}
 	sources, err := a.store.ClientTodoSourcesForCases(ctx, plain)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	today := a.todayInTaipei()
 	for i := range cases {
@@ -129,8 +135,9 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 		cases[i].Summary.CabinetRemindsDue = reminds.cabinets
 		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
+		cases[i].Summary.StillDesigning = stillDesigning(cases[i], *sources[cases[i].ID])
 	}
-	return nil
+	return sources, nil
 }
 
 func sentDecisions(todos []clientTodo) []store.OpenDecision {
@@ -193,6 +200,7 @@ type caseDetail struct {
 	store.ConstructionScope
 	Stage       *shareStage        `json:"stage"`
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
+	DesignStage *designStage       `json:"designStage,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
@@ -209,17 +217,33 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		return err
 	}
 	var scope store.ConstructionScope
+	var facts store.DesignStageFacts
 	readScope := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
-		scope, err = a.store.ConstructionScope(ctx, id)
+		scope, facts, err = a.store.ConstructionScopeAndDesignStage(ctx, id)
 		return err
 	}
-	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, a.store.AddProfitDrops, readAssignments, readBudgetQuote, readScope)
+	sources := &clientTodoSources{}
+	countTodos := func(ctx context.Context, cases []store.CaseWithSummary) error {
+		found, err := a.countTodosFromSources(ctx, cases)
+		if len(cases) == 1 && err == nil {
+			sources = found[id]
+		}
+		return err
+	}
+	c, err := a.store.GetCaseWithSummary(ctx, id, countTodos, a.store.AddProfitDrops, readAssignments, readBudgetQuote, readScope)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	today := a.store.Now().In(taipei).Format(time.DateOnly)
-	stage := progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today)
-	return caseDetail{CaseWithSummary: c, ConstructionScope: scope, Stage: stage, BudgetQuote: budgetQuote}, nil
+	today := a.store.Now().In(taipei)
+	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
+	detail.Stage = progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
+	facts.Building = constructionBegan(detail.Stage)
+	design := designStageOf(facts, *sources, c.Summary.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly))
+	if c.AcceptedAt == nil && !sources.ConfirmedQuote() {
+		detail.DesignStage = &design
+	}
+	detail.Stage = progressStageWithDesign(detail.Stage, c.StartOn, design.forClient())
+	return detail, nil
 }
 
 func (a *api) setConstructionFinished(w http.ResponseWriter, r *http.Request) {

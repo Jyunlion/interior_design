@@ -155,4 +155,12 @@ describe('CaseClientRequests', () => {
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/quote-tok')
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('progress-link'))).toBe(false)
   })
+
+  it('folds the questions answered before and keeps the open one in sight', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => json([received, { ...received, id: 4, description: '櫃子加高', status: 'declined', reply: '樑太低', photoIds: [] }])))
+    renderRequests()
+    expect((await screen.findByText('床頭兩側各加一組插座')).closest('details')).toBeNull()
+    expect(screen.getByText('櫃子加高').closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByRole('heading', { name: '回覆過的提問' })).toBeInTheDocument()
+  })
 })

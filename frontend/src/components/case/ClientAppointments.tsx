@@ -1,23 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
 import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
-import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import { useLatestCallback } from '../../lib/useLatestCallback.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 
-
-function emptyInput(today: string): AppointmentInput {
-  return { startsOn: today, startsAt: '', title: '', place: '', note: '', agreed: false }
+function emptyInput(today: string, title: string): AppointmentInput {
+  return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
 }
 
 function toInput(appointment: Appointment): AppointmentInput {
@@ -25,36 +26,43 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed }
 }
 
-function ClientAppointments({ caseData }: { caseData: Case }) {
+function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { caseData: Case; bookMeeting?: boolean; onChanged?: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
-  const rows = useRowEditors()
+  const rows = useRowEditors(bookMeeting ? 'new' : undefined)
+  const [firstTitle, setFirstTitle] = useState(bookMeeting ? '見面' : '')
+  const isEditing = useLatestCallback(() => rows.anyOpen)
   const [showPast, setShowPast] = useState(false)
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState<{ text: string } | null>(null)
+  const section = useRef<HTMLElement>(null)
   const today = todayInTaipei()
 
-  const startRequest = useLatestRequest()
+  useEffect(() => (saved && section.current ? revealWhenSettled(section.current) : undefined), [saved])
 
-  const load = useCallback(() => {
-    const isLatest = startRequest()
-    api
-      .listCaseAppointments(caseData.id)
-      .then((result) => {
-        if (isLatest()) {
-          setAppointments(result.appointments)
-          setProgressToken(result.progressToken)
-        }
-      })
-      .catch((failure) => isLatest() && setError(errorMessage(failure)))
-  }, [caseData.id, startRequest])
+  const { load, changed } = useFreshLoad(
+    caseData.id,
+    () => api.listCaseAppointments(caseData.id),
+    (result) => {
+      setAppointments(result.appointments)
+      setProgressToken(result.progressToken)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
-  useEffect(load, [load])
+  useEffect(() => (bookMeeting && section.current ? revealWhenSettled(section.current) : undefined), [bookMeeting])
+
+  function reload() {
+    void load()
+    onChanged?.()
+  }
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setSaved(null)
     try {
       await action()
       setError('')
-      load()
+      reload()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -65,18 +73,28 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   async function ensureProgressLink() {
     try {
       setProgressToken((await api.progressLink(caseData.id)).token)
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
-  async function save(row: RowKey, action: () => Promise<unknown>): Promise<boolean> {
-    const saved = await run(action)
-    if (saved) {
+  async function save(row: RowKey, verb: string, action: () => Promise<Appointment>): Promise<boolean> {
+    return run(async () => {
+      const stored = await action()
       rows.close(row)
-    }
-    return saved
+      if (isEditing()) {
+        return
+      }
+      setShowPast((shown) => shown || stored.startsOn < today)
+      setSaved({ text: `${verb} ${appointmentWhen(stored)} ${stored.title}` })
+    })
+  }
+
+  function openBlank() {
+    setFirstTitle('')
+    rows.open('new')
   }
 
   const upcoming = upcomingAppointments(appointments, today)
@@ -84,22 +102,27 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   const link = progressToken ? shareUrl(progressToken) : ''
 
   return (
-    <section className="appointments stack" aria-label="業主到場">
+    <section ref={section} className="appointments stack" aria-label="業主到場">
       <div className="row">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
         </h2>
         {!rows.isOpen('new') && (
-          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
+          <button type="button" className="button button--quiet button--small" onClick={openBlank}>
             ＋ 新增
           </button>
         )}
       </div>
       <ErrorText message={error} />
+      {saved && (
+        <p className="notice" role="status">
+          {saved.text}
+        </p>
+      )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm today={today} initial={emptyInput(today)} submitLabel="加入行程" onSubmit={(input) => save('new', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
-      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
+      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">見面、丈量、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>
@@ -111,36 +134,24 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                     initial={toInput(appointment)}
                     submitLabel="儲存"
                     replyNotice={appointment.reply !== null}
-                    onSubmit={(input) => save(appointment.id, () => api.updateAppointment(appointment.id, input))}
+                    onSubmit={(input) => save(appointment.id, '已儲存', () => api.updateAppointment(appointment.id, input))}
                     onCancel={() => rows.close(appointment.id)}
                   />
                 </RowEditor>
               </li>
             ) : (
-              <li key={appointment.id} className="group__item appointment">
-                <AppointmentSummary appointment={appointment} today={today} />
-                <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
-                <div className="appointment__actions">
-                  {link || appointment.agreed ? (
-                    <a
-                      className="button button--line button--small"
-                      href={lineShareUrl(appointmentMessage(caseData, appointment, link))}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      傳 LINE 提醒
-                    </a>
-                  ) : (
-                    <button type="button" className="button button--line button--small" onClick={ensureProgressLink}>
-                      產生進度連結再提醒
-                    </button>
-                  )}
-                  <button type="button" className="button button--secondary button--small" onClick={() => rows.open(appointment.id)}>
-                    修改
-                  </button>
-                  <AppointmentDelete appointment={appointment} run={run} />
-                </div>
-              </li>
+              <AppointmentRow
+                key={appointment.id}
+                caseData={caseData}
+                appointment={appointment}
+                today={today}
+                link={link}
+                leads={appointment === upcoming[0]}
+                run={run}
+                onNeedLink={ensureProgressLink}
+                onEdit={() => rows.open(appointment.id)}
+                onResolved={reload}
+              />
             ),
           )}
         </ul>
@@ -153,13 +164,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
       {showPast && past.length > 0 && (
         <ul className="group">
           {past.map((appointment) => (
-            <li key={appointment.id} className="group__item appointment appointment--past">
-              <AppointmentSummary appointment={appointment} today={today} />
-              <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
-              <div className="appointment__actions">
-                <AppointmentDelete appointment={appointment} run={run} />
-              </div>
-            </li>
+            <PastAppointment key={appointment.id} appointment={appointment} today={today} run={run} onResolved={reload} />
           ))}
         </ul>
       )}
@@ -167,7 +172,55 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   )
 }
 
-function AppointmentSummary({ appointment, today }: { appointment: Appointment; today: string }) {
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+function removalOf(appointment: Appointment, run: Run) {
+  return {
+    label: `行程「${appointment.title}」`,
+    consequence: '業主的進度連結也不會再列出。',
+    onDelete: deleteThenReload(run, () => api.deleteAppointment(appointment.id)),
+  }
+}
+
+type RowProps = { caseData: Case; appointment: Appointment; today: string; link: string; leads: boolean; run: Run; onNeedLink: () => void; onEdit: () => void; onResolved: () => void }
+
+function AppointmentRow({ caseData, appointment, today, link, leads, run, onNeedLink, onEdit, onResolved }: RowProps) {
+  const { menu, confirm } = useRowMenu({ subject: `行程 ${appointment.title}`, actions: [{ label: '修改', onSelect: onEdit }], remove: removalOf(appointment, run) })
+  const tone = `button ${leads ? 'button--line' : 'button--secondary'} button--small`
+  return (
+    <li className="group__item appointment">
+      <AppointmentSummary appointment={appointment} today={today} casePlace={caseData.address} />
+      <AppointmentReplyActions appointment={appointment} onResolved={onResolved} />
+      <div className="card-foot">
+        {link || appointment.agreed ? (
+          <a className={tone} href={lineShareUrl(appointmentMessage(caseData, appointment, link))} target="_blank" rel="noreferrer">
+            傳 LINE 提醒
+          </a>
+        ) : (
+          <button type="button" className={tone} onClick={onNeedLink}>
+            產生進度連結再提醒
+          </button>
+        )}
+        {menu}
+      </div>
+      {confirm}
+    </li>
+  )
+}
+
+function PastAppointment({ appointment, today, run, onResolved }: { appointment: Appointment; today: string; run: Run; onResolved: () => void }) {
+  const { menu, confirm } = useRowMenu({ subject: `行程 ${appointment.title}`, remove: removalOf(appointment, run) })
+  return (
+    <li className="group__item appointment appointment--past">
+      <AppointmentSummary appointment={appointment} today={today} />
+      <AppointmentReplyActions appointment={appointment} onResolved={onResolved} />
+      <div className="card-foot">{menu}</div>
+      {confirm}
+    </li>
+  )
+}
+
+function AppointmentSummary({ appointment, today, casePlace = '' }: { appointment: Appointment; today: string; casePlace?: string }) {
   const dayLabel = appointmentDayLabel(appointment.startsOn, today)
   return (
     <>
@@ -183,7 +236,7 @@ function AppointmentSummary({ appointment, today }: { appointment: Appointment; 
           <AppointmentReplyBadge appointment={appointment} />
         </span>
       )}
-      {appointment.place && <span className="muted">地點：{appointment.place}</span>}
+      {appointment.place && appointment.place !== casePlace && <span className="muted">地點：{appointment.place}</span>}
       {appointment.note && <span className="muted">備註：{appointment.note}</span>}
       {appointment.reply && (
         <p className={`appointment__reply appointment__reply--${appointment.reply.status}`}>
@@ -297,18 +350,6 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
         </button>
       </div>
     </form>
-  )
-}
-
-function AppointmentDelete({ appointment, run }: { appointment: Appointment; run: (action: () => Promise<unknown>) => Promise<boolean> }) {
-  return (
-    <ProposalDelete
-      label={`行程「${appointment.title}」`}
-      action="刪除"
-      actionLabel={`刪除行程：${appointment.title}`}
-      consequence="業主的進度連結也不會再列出。"
-      onDelete={deleteThenReload(run, () => api.deleteAppointment(appointment.id))}
-    />
   )
 }
 

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -62,19 +63,20 @@ type CaseLead struct {
 	ID               int64
 	Name             string
 	ClientName       string
+	Phone            string
+	Address          string
+	AreaPing         float64
 	Budget           int64
 	BudgetText       string
 	MovedAt          time.Time
 	MovedOn          string
-	Measured         bool
 	OpenRequests     int
 	OpenQuote        *Quote
-	Proposals        []ProposalBrief
-	Agreements       []DesignAgreementBrief
-	DraftProposalID  int64
-	DraftAgreementID int64
 	Estimate         *EstimateBrief
-	DraftEstimateID  int64
+	DesignStage      DesignStageFacts
+	Sources          ClientTodoSources
+	DesignStepsDue   []DueDesignStep
+	CrewCame         bool
 	NextAppointment  *LeadAppointment
 	NextDesignStepOn string
 }
@@ -115,23 +117,24 @@ const openQuoteBrief = `(SELECT jsonb_build_object('id', q.id, 'caseId', q.case_
 	FROM quotes q WHERE q.case_id = c.id AND q.status IN ('` + string(QuoteDraft) + `', '` + string(QuoteSent) + `') ORDER BY q.version DESC LIMIT 1)`
 
 type EstimateBrief struct {
-	ID     int64     `json:"id"`
-	Low    int64     `json:"low"`
-	High   int64     `json:"high"`
-	SentAt time.Time `json:"sentAt"`
+	ID      int64     `json:"id"`
+	Low     int64     `json:"low"`
+	High    int64     `json:"high"`
+	GivenAt time.Time `json:"givenAt"`
 }
 
-const sentEstimateBrief = `(SELECT jsonb_build_object('id', e.id, 'low', e.low_total, 'high', e.high_total, 'sentAt', e.sent_at)::text
-	FROM case_estimates e WHERE e.case_id = c.id AND e.sent_at IS NOT NULL ORDER BY e.version DESC LIMIT 1)`
+const givenEstimateBrief = `(SELECT jsonb_build_object('id', e.id, 'low', e.low_total, 'high', e.high_total, 'givenAt', e.given_at)::text
+	FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NOT NULL ORDER BY e.version DESC LIMIT 1)`
+
+const quoteStatusBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', q.id, 'version', q.version, 'status', q.status) ORDER BY q.version DESC), '[]')::text
+	FROM quotes q WHERE q.case_id = c.id)`
+
+const selectionStatusBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ms.id, 'location', ms.location, 'item', ms.item, 'status', ms.status,
+	'confirmedAt', ms.confirmed_at, 'rejectedAt', ms.rejected_at) ORDER BY ms.id), '[]')::text
+	FROM material_selections ms WHERE ms.case_id = c.id)`
 
 var clientLeadLinks = []string{
 	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
-}
-
-func (s *Store) OpenLeads(ctx context.Context) (OpenLeads, error) {
-	var leads OpenLeads
-	err := s.concurrently(ctx, s.openLeadSteps(&leads)...)
-	return leads, err
 }
 
 func (s *Store) LeadBoard(ctx context.Context) (LeadBoard, error) {
@@ -194,7 +197,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 	leads := []CaseLead{}
 	today := s.taipeiToday()
 	err := eachRow(ctx, s.db, "case leads",
-		`SELECT c.id, c.name, c.client_name, c.budget,
+		`SELECT c.id, c.name, c.client_name, c.client_phone, c.address, c.area_ping, c.budget,
 		   COALESCE((SELECT i.budget_text FROM client_intakes i WHERE i.case_id = c.id AND i.budget = c.budget LIMIT 1), ''),
 		   GREATEST(c.updated_at,
 		     (SELECT MAX(l.last_opened_at) FROM share_links l WHERE l.case_id = c.id AND l.kind = ANY(?)),
@@ -202,18 +205,21 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   COALESCE(GREATEST(
 		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
 		     (SELECT MAX(lm.sent_date) FROM line_messages lm WHERE lm.case_id = c.id AND lm.sent_date <= ?)), ''),
-		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
+		   EXISTS (SELECT 1 FROM crew_assignments ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
 		   (SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = c.id AND cr.status = ?),
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
-		   COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
-		   COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
-		   `+sentEstimateBrief+`,
-		   COALESCE((SELECT MAX(e.id) FROM case_estimates e WHERE e.case_id = c.id AND e.status = ?), 0),
+		   `+quoteStatusBriefs+`, `+selectionStatusBriefs+`, `+givenEstimateBrief+`,
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
 		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
-		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), '')
-		 FROM cases c WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
-		[]any{clientLeadLinks, today, today, ClientRequestReceived, ProposalDraft, DesignAgreementDraft, EstimateDraft, today},
+		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), ''),
+		   `+designStepsDueColumn("c")+`, `+designStageColumns+`, sel.token, sel.sent_at,
+		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`
+		 FROM `+realCases+` c
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+`
+		 WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
+		slices.Concat([]any{clientLeadLinks, today, today, today, ClientRequestReceived, today}, s.designStepsDueArgs(), s.designStageArgs(),
+			[]any{ShareSelections, ShareNeeds, ShareOutlets, ShareCabinets}),
 		func(row rowScanner) error {
 			lead, err := scanCaseLead(row)
 			leads = append(leads, lead)
@@ -224,22 +230,36 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 
 func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var lead CaseLead
-	var movedAt, proposals, agreements string
-	var quote, estimate, appointment sql.NullString
-	if err := row.Scan(&lead.ID, &lead.Name, &lead.ClientName, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.Measured, &lead.OpenRequests,
-		&quote, &proposals, &agreements, &lead.DraftProposalID, &lead.DraftAgreementID, &estimate, &lead.DraftEstimateID, &appointment, &lead.NextDesignStepOn); err != nil {
+	var movedAt string
+	var openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
+	var stage designStageScan
+	var needs, outlets, cabinets listShareScan
+	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
+		&openQuote, &proposals, &agreements, &quotes, &selections, &estimate, &appointment, &lead.NextDesignStepOn, &stepsDue}
+	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets())...)
+	if err != nil {
 		return CaseLead{}, err
 	}
 	lead.MovedAt = mustParseTime(movedAt)
+	lead.Sources.NeedsShare, lead.Sources.OutletsShare, lead.Sources.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
+	lead.Sources.SelectionsShare = SelectionsShare{Token: selectionsToken.String, SharedAt: parseTime(selectionsSentAt)}
+	if lead.DesignStage, err = stage.facts(); err != nil {
+		return CaseLead{}, err
+	}
+	if lead.DesignStepsDue, err = parseDueDesignSteps(stepsDue); err != nil {
+		return CaseLead{}, err
+	}
 	for _, stored := range []struct {
 		raw    sql.NullString
 		target any
 	}{
-		{quote, &lead.OpenQuote},
+		{openQuote, &lead.OpenQuote},
 		{estimate, &lead.Estimate},
 		{appointment, &lead.NextAppointment},
-		{sql.NullString{String: proposals, Valid: true}, &lead.Proposals},
-		{sql.NullString{String: agreements, Valid: true}, &lead.Agreements},
+		{proposals, &lead.Sources.Proposals},
+		{agreements, &lead.Sources.DesignAgreements},
+		{quotes, &lead.Sources.Quotes},
+		{selections, &lead.Sources.Selections},
 	} {
 		if !stored.raw.Valid {
 			continue
@@ -258,7 +278,7 @@ func (s *Store) pausedLeads(ctx context.Context) ([]PausedLead, error) {
 		   SELECT CAST(? AS TEXT) AS kind, id, COALESCE(NULLIF(contact_name, ''), label) AS name, pause_reason AS reason, paused_at
 		   FROM client_intakes WHERE paused_at IS NOT NULL AND converted_at IS NULL AND disabled_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, c.archive_reason, c.archived_at FROM cases c WHERE c.archived_at IS NOT NULL AND `+unsignedCase+`
+		   SELECT CAST(? AS TEXT), c.id, c.name, c.archive_reason, c.archived_at FROM `+realCases+` c WHERE c.archived_at IS NOT NULL AND `+unsignedCase+`
 		 ) paused ORDER BY paused_at DESC, kind, id DESC LIMIT ?`,
 		[]any{LeadIntake, LeadCase, pausedLeadLimit},
 		func(row rowScanner) error {
@@ -283,7 +303,7 @@ func (s *Store) leadYear(ctx context.Context) (LeadYear, error) {
 		 FROM (
 		   SELECT i.case_id FROM client_intakes i WHERE i.created_at >= ? AND (i.submitted_at IS NOT NULL OR i.disabled_at IS NULL)
 		   UNION ALL
-		   SELECT c.id FROM cases c WHERE c.created_at >= ? AND NOT EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id)
+		   SELECT c.id FROM `+realCases+` c WHERE c.created_at >= ? AND NOT EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id)
 		 ) came`, DesignAgreementConfirmed, QuoteConfirmed, since, since).Scan(&year.Came, &year.Design, &year.Construction)
 	if err != nil {
 		return LeadYear{}, fmt.Errorf("count leads of the year: %w", err)

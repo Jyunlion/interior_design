@@ -1,5 +1,5 @@
 import type { QuoteDiffItem, QuoteVersionDiff } from '../api/types.ts'
-import { formatMoney, formatQuantity } from './format.ts'
+import { formatMoney, formatQuantity, unbrokenMoney } from './format.ts'
 import { spaceLabel } from './itemSpaces.ts'
 
 const maxAdjustments = 3
@@ -13,6 +13,38 @@ export function totalDeltaText(delta: number): string {
   return `比上一版${delta > 0 ? '多' : '少'} ${formatMoney(Math.abs(delta))}`
 }
 
+export function signedMoney(amount: number): string {
+  return amount > 0 ? `+${unbrokenMoney(amount)}` : unbrokenMoney(amount).replace(/^-/, '−')
+}
+
+export type WordingPiece = { text: string; changed: boolean }
+
+export function wordingPieces(before: string, after: string): { before: WordingPiece[]; after: WordingPiece[] } {
+  const [was, now] = [[...before], [...after]]
+  const shorter = Math.min(was.length, now.length)
+  let head = 0
+  while (head < shorter && was[head] === now[head]) {
+    head++
+  }
+  let tail = 0
+  while (tail < shorter - head && was[was.length - 1 - tail] === now[now.length - 1 - tail]) {
+    tail++
+  }
+  while (head > 0 && /\d/.test(was[head - 1]) && (/\d/.test(was[head] ?? '') || /\d/.test(now[head] ?? ''))) {
+    head--
+  }
+  while (tail > 0 && /\d/.test(was[was.length - tail]) && (/\d/.test(was[was.length - tail - 1] ?? '') || /\d/.test(now[now.length - tail - 1] ?? ''))) {
+    tail--
+  }
+  const pieces = (chars: string[]) =>
+    [
+      { text: chars.slice(0, head).join(''), changed: false },
+      { text: chars.slice(head, chars.length - tail).join(''), changed: true },
+      { text: chars.slice(chars.length - tail).join(''), changed: false },
+    ].filter(({ text }) => text !== '')
+  return { before: pieces(was), after: pieces(now) }
+}
+
 function changedText(before: QuoteDiffItem, after: QuoteDiffItem): string {
   const parts: string[] = []
   if (before.quantityMilli !== after.quantityMilli) {
@@ -23,6 +55,9 @@ function changedText(before: QuoteDiffItem, after: QuoteDiffItem): string {
   }
   if (before.space !== after.space) {
     parts.push(`空間 ${spaceLabel(before.space)}→${spaceLabel(after.space)}`)
+  }
+  if ((before.brandModel ?? '') !== (after.brandModel ?? '')) {
+    parts.push(`品牌型號${after.brandModel ? `改為 ${after.brandModel}` : '拿掉'}`)
   }
   return parts.length > 0 ? `${after.name}${parts.join(' ')}` : `調整 ${after.name}`
 }
@@ -47,12 +82,26 @@ function taxText(diff: QuoteVersionDiff): string {
   return (diff.taxAfter ?? 0) !== 0 ? '加 5% 營業稅' : '改為未稅'
 }
 
+export function installmentsReplanned({ installments }: QuoteVersionDiff): boolean {
+  return Boolean(installments && installments.added.length + installments.removed.length + installments.changed.length > 0)
+}
+
+export function nothingChanged(diff: QuoteVersionDiff): boolean {
+  return !diff.installments && itemAdjustments(diff).length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged && !diff.exclusions
+}
+
 function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
   return [
     ...diff.changed.map(({ before, after }) => ({ text: changedText(before, after), size: Math.abs(after.amount - before.amount) })),
     ...diff.added.map((item) => ({ text: `新增 ${item.name}`, size: Math.abs(item.amount) })),
     ...diff.removed.map((item) => ({ text: `刪除 ${item.name}`, size: Math.abs(item.amount) })),
   ]
+}
+
+function wordingText(diff: QuoteVersionDiff): string {
+  const onlyMoved = diff.exclusions?.moved && !diff.terms
+  const changed = [diff.exclusions && '不含的項目', diff.termsChanged && !onlyMoved && '備註與條款', installmentsReplanned(diff) && '付款分期'].filter(Boolean)
+  return changed.length > 0 ? `改了${changed.join('、')}` : ''
 }
 
 export function quoteDiffSummary(diff: QuoteVersionDiff): string {
@@ -62,12 +111,14 @@ export function quoteDiffSummary(diff: QuoteVersionDiff): string {
   const discount = discountChanged ? [{ text: discountText(diff), size: Math.abs(diff.discountAfter - diff.discountBefore) }] : []
   const credit = designCreditChanged(diff) ? [{ text: designCreditText(diff), size: Math.abs((diff.designCreditAfter ?? 0) - (diff.designCreditBefore ?? 0)) }] : []
   const tax = taxToggled(diff) ? [{ text: taxText(diff), size: Math.abs((diff.taxAfter ?? 0) - (diff.taxBefore ?? 0)) }] : []
+  const wording = wordingText(diff)
+  const alsoWording = wording && `，也${wording}`
   if (items.length === 0) {
     const pricing = [...discount, ...credit, ...tax].map((adjustment) => adjustment.text).join('、')
-    return pricing ? `${head}，${pricing}` : ''
+    return pricing ? `${head}，${pricing}${alsoWording}` : wording && `${head}，${wording}`
   }
   const ranked = [...items, ...discount, ...credit, ...tax].sort((a, b) => b.size - a.size)
   const shown = ranked.slice(0, maxAdjustments).map((adjustment) => adjustment.text).join('、')
   const more = ranked.length > maxAdjustments ? `等 ${ranked.length} 項` : ''
-  return `${head}，主要調整：${shown}${more}`
+  return `${head}，主要調整：${shown}${more}${alsoWording}`
 }

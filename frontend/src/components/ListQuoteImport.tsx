@@ -27,10 +27,7 @@ function ListQuoteImport({ list, listed, items, onChange }: Props) {
 
   return (
     <>
-      <button type="button" className="button button--secondary button--block" onClick={() => setOpen(true)}>
-        從{list.name}加入
-      </button>
-      {missing.length > 0 && <p className="hint">表上還有沒加進報價的：{missing.map(list.countText).join('、')}</p>}
+      {missing.length > 0 && <p className="hint">{list.name}還有沒加進報價的：{missing.map(list.countText).join('、')}</p>}
       {notice && (
         <p className="notice" role="status">
           {notice}

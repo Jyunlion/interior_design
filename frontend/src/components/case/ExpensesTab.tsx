@@ -1,16 +1,16 @@
 import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedPayOnError, expensePayable, grossMargin, missingEstimateLabel, paidBatchOf, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, grossMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { netReceived } from '../../lib/settlement.ts'
-import { formatDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import ActionBar from '../ActionBar.tsx'
 import CaseProfit from '../CaseProfit.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
@@ -19,15 +19,30 @@ import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
+import OpenedForm from '../OpenedForm.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import SavedLine from '../SavedLine.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import PhotoViewer from '../present/PhotoViewer.tsx'
+import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
+import { viewerPhoto } from '../../lib/viewerPhoto.ts'
+import ExpenseList from './ExpenseList.tsx'
+import { sumExpenses } from '../../lib/expenseList.ts'
+import PaidNotice from './PaidNotice.tsx'
+import '../../styles/case-money.css'
+import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
+import type { KeptForm } from '../../lib/keptForm.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
@@ -41,35 +56,45 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
   const contacts = contactsInfo.value ?? []
   const [error, setError] = useState('')
+  const [justPaid, setJustPaid] = useState<{ expense: Expense; paidOn: string } | null>(null)
+  const [notice, setNotice] = useState<PaidBatch | null>(null)
+  const viewing = usePhotoViewing()
+  const savedRow = useSavedRow(
+    'expense',
+    expenses.map(({ id }) => id),
+  )
 
-  const load = useCallback(() => {
-    api
-      .listExpenses(caseData.id)
-      .then((result) => {
-        setExpenses(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .getCaseProfit(caseData.id)
-      .then((loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+  const showFailure = (failure: unknown) => setError(errorMessage(failure))
+  const { load: loadExpenses } = useFreshLoad(
+    caseData.id,
+    () => api.listExpenses(caseData.id),
+    (result) => {
+      setExpenses(result)
+      setLoaded(true)
+    },
+    showFailure,
+  )
+  const { load: loadProfit, changed: profitChanged } = useFreshLoad(caseData.id, () => api.getCaseProfit(caseData.id), (loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null), showFailure)
 
-  useEffect(load, [load])
+  function load() {
+    void loadExpenses()
+    void loadProfit()
+  }
+  useWhenRecorded(caseData.id, load)
 
   const seen = useCallback(
     (seenProfit: Profit | null) => {
       setProfit(seenProfit)
+      profitChanged()
       onChanged()
     },
-    [onChanged],
+    [onChanged, profitChanged],
   )
 
   const run: Run = async (action) => {
+    setError('')
     try {
       await action()
-      setError('')
       load()
       onChanged()
       return true
@@ -77,6 +102,23 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       setError(errorMessage(failure))
       return false
     }
+  }
+
+  async function pay(expense: Expense, paidOn: string): Promise<boolean> {
+    const paid = await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn }))
+    if (paid) {
+      setNotice(null)
+      setJustPaid({ expense, paidOn })
+    }
+    return paid
+  }
+
+  async function undoPay(expense: Expense): Promise<boolean> {
+    const undone = await run(() => api.updateExpense(expense.id, expense))
+    if (undone) {
+      setJustPaid(null)
+    }
+    return undone
   }
 
   const { contractTotal } = caseData.summary
@@ -96,117 +138,134 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     contacts,
     onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
+  const receipts = expenses.flatMap((expense) => expense.photoIds.map((id, index) => viewerPhoto(id, receiptName(expense, index), `${expense.payee} ${formatMoney(expense.amount)}`)))
+  const viewed = receipts.findIndex(({ item }) => item.photoId === viewing.viewed)
   const trades = completed && profit && costs.length > 0 ? profitTrades(profit) : []
+
+  const figures = (
+    <dl className="figure-list" aria-label="收支">
+      <div>
+        <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
+        <dd>
+          <Money amount={contractTotal} />
+          {contractTax > 0 && (
+            <span className="muted">
+              {' '}
+              毛利以未稅 <Money amount={contractTotal - contractTax} /> 計算
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
+        <dd>
+          <Money amount={paidTotal} />
+        </dd>
+      </div>
+      {(caseData.summary.designPaidTotal ?? 0) > 0 && (
+        <div>
+          <dt>另收設計費</dt>
+          <dd>
+            <Money amount={caseData.summary.designPaidTotal ?? 0} />
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>支出合計</dt>
+        <dd>
+          <Money amount={expenseTotal} />
+        </dd>
+      </div>
+      {unpaidTotal > 0 && (
+        <div>
+          <dt>其中還沒付</dt>
+          <dd>
+            <Money amount={unpaidTotal} />
+          </dd>
+        </div>
+      )}
+      {advances.total > 0 && (
+        <div>
+          <dt>代墊款（不算成本）</dt>
+          <dd>
+            <Money amount={advances.total} />
+          </dd>
+        </div>
+      )}
+      {completed && <FinishedMargins revenue={contractTotal - contractTax} spent={expenseTotal} profit={profit} />}
+    </dl>
+  )
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
-      <p className="hint">只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
-      {profit && !completed && <CaseProfit caseId={caseData.id} profit={profit} onSeen={seen} />}
-      <dl className="figure-list" aria-label="收支">
-        <div>
-          <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
-          <dd>
-            <Money amount={contractTotal} />
-            {contractTax > 0 && (
-              <span className="muted">
-                {' '}
-                毛利以未稅 <Money amount={contractTotal - contractTax} /> 計算
-              </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
-          <dd>
-            <Money amount={paidTotal} />
-          </dd>
-        </div>
-        {(caseData.summary.designPaidTotal ?? 0) > 0 && (
-          <div>
-            <dt>另收設計費</dt>
-            <dd>
-              <Money amount={caseData.summary.designPaidTotal ?? 0} />
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>支出合計</dt>
-          <dd>
-            <Money amount={expenseTotal} />
-          </dd>
-        </div>
-        {unpaidTotal > 0 && (
-          <div>
-            <dt>其中還沒付</dt>
-            <dd>
-              <Money amount={unpaidTotal} />
-            </dd>
-          </div>
-        )}
-        {advances.total > 0 && (
-          <div>
-            <dt>代墊款（不算成本）</dt>
-            <dd>
-              <Money amount={advances.total} />
-            </dd>
-          </div>
-        )}
-        {completed && <FinishedMargins revenue={contractTotal - contractTax} spent={expenseTotal} profit={profit} />}
-      </dl>
+      <ErrorText message={error} reveal />
+      {profit && !completed ? (
+        <CaseProfit caseId={caseData.id} profit={profit} spending={{ spent: expenseTotal, unpaidCost: sumExpenses(costs.filter(({ paid }) => !paid)), unpaid: unpaidTotal }} onSeen={seen}>
+          {figures}
+        </CaseProfit>
+      ) : (
+        figures
+      )}
       {completed && profit && <UnrecordedCosts profit={profit} />}
       {advances.unbilled > 0 && (
-        <p className="notice notice--warning" role="status">
-          還有 {advances.unbilledCount} 筆代墊款 <Money amount={advances.unbilled} /> 沒向業主請款。{' '}
-          <Link to={`/cases/${caseData.id}?tab=payments`}>到「業主請款」請款</Link>
-        </p>
+        <Link className="money-reminder" to={`/cases/${caseData.id}?tab=payments`}>
+          <span>
+            代墊款 {advances.unbilledCount} 筆 <Money amount={advances.unbilled} /> 還沒向業主請款
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </Link>
       )}
-      {adding ? (
-        <ExpenseForm
-          caseId={caseData.id}
-          initial={prefill && { ...emptyInput(), ...prefill }}
-          payees={payeeChoices}
-          submitLabel="記下支出"
-          onCancel={() => setAdding(false)}
-          onSubmit={async (input) => {
-            const saved = await run(() => api.createExpense(caseData.id, input))
-            if (saved) {
-              setAdding(false)
-            }
-            return saved
-          }}
-        />
-      ) : (
-        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(true)}>
-          ＋ 記一筆支出
-        </button>
+      {adding && (
+        <OpenedForm label="記一筆支出">
+          <ExpenseForm
+            caseId={caseData.id}
+            initial={prefill && { ...emptyInput(), ...prefill }}
+            payees={payeeChoices}
+            submitLabel="記下支出"
+            onCancel={() => setAdding(false)}
+            onSubmit={async (input) => {
+              const saved = await run(async () => savedRow.mark((await api.createExpense(caseData.id, input)).id, '已記下'))
+              if (saved) {
+                setAdding(false)
+              }
+              return saved
+            }}
+          />
+        </OpenedForm>
       )}
       {trades.length > 0 && <TradeCostVariance trades={trades} />}
-      {payees.length > 1 && (
-        <section className="stack" aria-label="依對象小計">
-          <h2 className="section-title">依對象小計</h2>
-          <ul className="group">
-            {payees.map((p) => (
-              <li key={p.payee} className="group__link">
-                <span className="group__main">
-                  <span className="group__title">{p.payee}</span>
-                  <span className="muted">{p.count} 筆</span>
-                </span>
-                <span className="group__aside">
-                  <Money amount={p.total} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {loaded && expenses.length === 0 && !adding && <p className="empty">還沒有支出紀錄。付工班款、材料款時順手記一筆，完工就知道賺多少。</p>}
+      {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知`} doneLabel="先不用" onDone={() => setNotice(null)} />}
       {expenses.length > 0 && (
-        <ul className="group" aria-label="支出明細">
-          {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} caseData={caseData} expense={expense} payees={payeeChoices} run={run} />
-          ))}
-        </ul>
+        <ExpenseList
+          expenses={expenses}
+          isSaved={(id) => savedRow.textOf(id) !== ''}
+          renderRow={(expense) => (
+            <ExpenseRow key={expense.id} anchor={savedRow.anchorOf(expense.id)} savedText={savedRow.textOf(expense.id)} caseId={caseData.id} expense={expense} payees={payeeChoices} run={run} onPay={(paidOn) => pay(expense, paidOn)} onView={viewing.open} />
+          )}
+        />
+      )}
+      {justPaid && (
+        <PaidNotice
+          key={justPaid.expense.id}
+          {...justPaid}
+          onUndo={() => undoPay(justPaid.expense)}
+          onNotify={() => {
+            setNotice(paidBatchOf([expensePayable(caseData.name, justPaid.expense)], justPaid.paidOn))
+            setJustPaid(null)
+          }}
+          onClose={() => setJustPaid(null)}
+        />
+      )}
+      {viewed >= 0 && <PhotoViewer photos={receipts} start={viewed} photoSrc={photoUrl} onClose={viewing.close} />}
+      {!adding && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+            記一筆支出
+          </button>
+        </ActionBar>
       )}
     </section>
   )
@@ -214,12 +273,13 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
 
 function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: number; profit: Profit | null }) {
   const estimatedCost = (profit?.trades ?? []).reduce((sum, trade) => sum + trade.estimatedCost, 0)
-  const estimate = estimatedCost > 0 ? grossMargin(revenue, estimatedCost) : null
+  const missing = (profit?.trades ?? []).some((trade) => trade.missingCost > 0)
+  const estimate = expectedMargin(revenue, estimatedCost, missing)
   const actual = grossMargin(revenue, spent)
   return (
     <>
       <div>
-        <dt>{estimate ? withPercent('預估毛利', estimate) : '預估毛利'}</dt>
+        <dt>{estimate ? marginTitle(quotedMarginName, estimate) : quotedMarginName}</dt>
         <dd>{estimate ? <Money amount={estimate.amount} /> : <span className="muted">{missingEstimateLabel}</span>}</dd>
       </div>
       <div className="figure-list__total">
@@ -240,7 +300,7 @@ function UnrecordedCosts({ profit }: { profit: Profit }) {
   return (
     <>
       {materials && <p className="notice notice--warning">{materials}，實際毛利會再少一些。</p>}
-      {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本，預估毛利會偏高。</p>}
+      {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本。</p>}
       {unrecorded > 0 && (
         <p className="hint">
           還有 <Money amount={unrecorded} /> 是師傅請款待核對或談好還沒請款，沒記進支出，實際毛利會再少一些。
@@ -328,7 +388,14 @@ export type PayeeChoices = {
   needs?: Needed[]
   contacts: CrewContact[]
   onAliasAdded: (contact: CrewContact) => void
+  suggested?: string[]
 }
+
+type ExpenseField = 'amount' | 'payee' | 'spentOn' | 'invoiceNo'
+
+const missingLabels: Record<Exclude<ExpenseField, 'invoiceNo'>, string> = { amount: '還缺金額', payee: '還缺付給誰', spentOn: '還缺日期' }
+
+const missingErrors: typeof missingLabels = { amount: '請填付了多少', payee: '請點一個對象，或直接打名稱', spentOn: '請選日期' }
 
 type FormProps = {
   caseId: number
@@ -337,37 +404,42 @@ type FormProps = {
   payees: PayeeChoices
   submitLabel: string
   onSubmit: (input: ExpenseInput) => Promise<boolean>
-  onCancel: () => void
+  onCancel?: () => void
+  kept?: KeptForm<ExpenseDraft>
 }
 
-export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel }: FormProps) {
-  const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
-  const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
+export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel, kept }: FormProps) {
+  const [input, setInput] = useState<ExpenseInput>(kept?.initial?.input ?? initial ?? emptyInput())
+  const [amount, setAmount] = useState(kept?.initial?.amount ?? (initial?.amount ? String(initial.amount) : ''))
   const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(0)
-  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? '')
-  const fields = useFieldError<'invoiceNo'>()
+  const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
+  const [invoiceNo, setInvoiceNo] = useState(kept?.initial?.invoiceNo ?? initial?.invoiceNo ?? '')
+  const fields = useFieldError<ExpenseField>()
   const invoices = useInvoiceSetting()
   const showInvoiceNo = invoices.issuesInvoices || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
-  const [tradePending, setTradePending] = useState(false)
+  const [tradePending, setTradePending] = useState(kept?.initial?.tradePending ?? false)
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
 
-  const complete = photosPending === 0 && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
+  const missing = !kept ? null : validAmount === null ? 'amount' : input.payee.trim() === '' ? 'payee' : input.spentOn === '' ? 'spentOn' : null
+  const complete = (photosPending === 0 || kept) && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
 
   function pickPayee(payee: string) {
+    fields.clear('payee')
     const trade = payees.tradeOf(payee, input.trade)
     setTradePending(!trade && input.trade.trim() === '')
     set(trade ? { payee, trade } : { payee })
   }
 
-  const submission = useWhenLoaded(tradePending ? (payees.needs ?? []) : [], () => void store())
+  const submission = useWhenLoaded(tradePending && !kept ? (payees.needs ?? []) : [], () => void store())
   const handling = busy || submission.waiting
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (parseInputInvoiceNo(invoiceNo) === null) {
+    if (missing) {
+      fields.fail(missing, missingErrors[missing])
+    } else if (parseInputInvoiceNo(invoiceNo) === null) {
       fields.fail('invoiceNo', inputInvoiceError)
     } else if (!handling) {
       submission.start()
@@ -391,48 +463,44 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   }
 
   const { form } = useKeepTyping({
-    value: [input, amount, invoiceNo],
+    value: kept ? null : [input, amount, invoiceNo],
     what: ['支出', input.payee.trim()].filter(Boolean).join(' '),
     save: async () => !handling && (!tradePending || allLoaded(payees.needs ?? [])) && store(),
   })
 
-  return (
-    <form ref={form} className="card stack" onSubmit={handleSubmit}>
-      <div className="grid-2">
-        <label className="field">
-          <span>日期</span>
-          <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
-        </label>
-        <MoneyField label="金額（NT$）" placeholder="例：45000" value={amount} disabled={billed} onChange={setAmount} />
-      </div>
-      <MoneyReading text={amount} explained />
-      <div className="grid-2">
-        <label className="field">
-          <span>付給誰</span>
-          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => pickPayee(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>工種（選填）</span>
-          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
-            setTradePending(false)
-            set({ trade: e.target.value })
-          }} />
-        </label>
-      </div>
-      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
-      <datalist id="expense-payees">
-        {payees.options.map((option) => (
-          <option key={option.value} value={option.value} label={option.label || undefined} />
-        ))}
-      </datalist>
-      <label className="field">
-        <span>備註（選填）</span>
-        <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
-      </label>
-      <div className="field">
-        <span>收據／發票（選填）</span>
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
-      </div>
+  useEffect(() => kept?.keep({ input, amount, invoiceNo, tradePending }, photosPending), [kept, input, amount, invoiceNo, tradePending, photosPending])
+
+  const dateField = (
+    <label className="field">
+      <span>日期</span>
+      <input className="input" type="date" value={input.spentOn} {...fields.control('spentOn')} onChange={(e) => set({ spentOn: e.target.value })} />
+    </label>
+  )
+  const { ref: amountRef, ...amountControl } = fields.control('amount')
+  const amountField = (
+    <MoneyField
+      label="金額（NT$）"
+      placeholder="例：45000"
+      value={amount}
+      disabled={billed}
+      inputRef={amountRef}
+      {...amountControl}
+      onChange={(text) => {
+        fields.clear('amount')
+        setAmount(text)
+      }}
+    >
+      {amount.trim() === '' && <ErrorText id={fields.errorId('amount')} message={fields.message('amount')} />}
+    </MoneyField>
+  )
+  const noteField = (
+    <label className="field">
+      <span>備註（選填）</span>
+      <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+    </label>
+  )
+  const details = (
+    <>
       {!showInvoiceNo && <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填進項發票號碼。" />}
       {showInvoiceNo && (
         <label className="field">
@@ -477,33 +545,114 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
           <span className="hint">月報依這天計算</span>
         </label>
       )}
+    </>
+  )
+
+  return (
+    <form ref={form} className="card stack" onSubmit={handleSubmit}>
+      {kept ? (
+        amountField
+      ) : (
+        <div className="grid-2">
+          {dateField}
+          {amountField}
+        </div>
+      )}
+      <MoneyReading text={amount} explained />
+      <div className="grid-2">
+        <label className="field">
+          <span>付給誰</span>
+          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} {...fields.control('payee')} onChange={(e) => pickPayee(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>工種（選填）</span>
+          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
+            setTradePending(false)
+            set({ trade: e.target.value })
+          }} />
+        </label>
+      </div>
+      <ErrorText id={fields.errorId('payee')} message={fields.message('payee')} />
+      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
+      <datalist id="expense-payees">
+        {payees.options.map((option) => (
+          <option key={option.value} value={option.value} label={option.label || undefined} />
+        ))}
+      </datalist>
+      {payees.suggested && payees.suggested.length > 0 && input.payee.trim() === '' && (
+        <div className="chip-row" role="group" aria-label="常付的對象">
+          {payees.suggested.map((payee) => (
+            <button key={payee} type="button" className="chip-link" onClick={() => pickPayee(payee)}>
+              {payee}
+            </button>
+          ))}
+        </div>
+      )}
+      {!kept && noteField}
+      <div className="field">
+        <span>收據／發票（選填）</span>
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} {...kept?.photos} />
+      </div>
+      {kept ? (
+        <details className="quick-more" open={fields.message('invoiceNo') !== '' || fields.message('spentOn') !== '' || undefined}>
+          <summary>更多（日期、備註、代墊、還沒付）</summary>
+          <div className="stack">
+            {dateField}
+            {noteField}
+            {details}
+          </div>
+        </details>
+      ) : (
+        details
+      )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
       <ErrorText message={input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)} />
       {submission.failed && (
         <LoadRetryNotice text="師傅通訊錄沒載入，不知道這位是哪個工種，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || !complete}>
-          {handling ? '處理中…' : submitLabel}
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
+        <button type="submit" className={`button ${missing ? 'button--secondary' : 'button--primary'}`} aria-busy={handling} disabled={handling || !(complete || missing)}>
+          {missing ? missingLabels[missing] : handling && !kept ? '處理中…' : submitLabel}
         </button>
       </div>
     </form>
   )
 }
 
-function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expense: Expense; payees: PayeeChoices; run: Run }) {
-  const [editing, setEditing] = useState(false)
-  const [notice, setNotice] = useState<PaidBatch | null>(null)
-  const [paidOn, setPaidOn] = useState<string | null>(null)
-  const caseId = caseData.id
+function receiptName({ payee }: Expense, index: number): string {
+  return `${payee} 收據 ${index + 1}`
+}
 
-  async function markPaid(on: string) {
-    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn: on }))) {
-      setPaidOn(null)
-      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], on))
+type RowProps = { caseId: number; expense: Expense; payees: PayeeChoices; run: Run; anchor: string; savedText: string; onPay: (paidOn: string) => Promise<boolean>; onView: (photoId: number) => void }
+
+function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, onView }: RowProps) {
+  const [editing, setEditing] = useState(false)
+  const [paidOn, setPaidOn] = useState<string | null>(null)
+  const [paying, setPaying] = useState(false)
+  const subject = `${expense.payee} ${formatMoney(expense.amount)}`
+  const { menu, confirm } = useRowMenu({
+    subject,
+    bare: true,
+    actions: [...(expense.paid ? [] : [{ label: '選付款日', onSelect: () => setPaidOn(todayInTaipei()) }]), { label: '編輯', onSelect: () => setEditing(true) }],
+    remove:
+      expense.advanceId === null
+        ? {
+            label: subject,
+            consequence: '如果是從師傅請款記進來的，那筆請款會變回待處理。',
+            onDelete: deleteThenReload(run, () => api.deleteExpense(expense.id)),
+          }
+        : undefined,
+  })
+
+  async function pay(on: string) {
+    setPaying(true)
+    if (!(await onPay(on))) {
+      setPaying(false)
     }
   }
 
@@ -529,42 +678,38 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
     )
   }
 
+  const [receipt] = expense.photoIds
   return (
-    <li className="group__item">
-      <div className="row">
-        <span className="group__title">
-          {[expense.payee, expense.trade].filter(Boolean).join('・')}
-          {!expense.paid && (
-            <>
-              {' '}
-              <span className="badge badge--warning">未付</span>
-            </>
-          )}
-          {expense.reimbursable && (
-            <>
-              {' '}
-              <span className="badge">{expense.advanceId !== null ? '代墊・已請款' : '代墊・未請款'}</span>
-            </>
+    <li id={anchor} className="group__item saved-row expense-row">
+      <SavedLine text={savedText} />
+      <div className="expense-row__line">
+        <span className="expense-row__main">
+          <span className="group__title">{[expense.payee, expense.trade].filter(Boolean).join('・')}</span>
+          {expense.note && <span className="expense-row__note">{expense.note}</span>}
+          <span className="muted">
+            {formatNearDate(expense.spentOn)}
+            {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatNearDate(expense.paidOn)} 付款`}
+            {!expense.paid && expense.expectedPayOn && `，預計 ${formatNearDate(expense.expectedPayOn)} 付款`}
+            {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
+          </span>
+          {expense.reimbursable && <span className="muted">{expense.advanceId !== null ? '代墊・已請款' : '代墊・未請款'}</span>}
+        </span>
+        {receipt !== undefined && (
+          <button type="button" className="expense-row__receipt" aria-label={`看收據：${subject}`} onClick={() => onView(receipt)}>
+            <img src={thumbUrl(photoUrl(receipt))} alt="" loading="lazy" />
+            {expense.photoIds.length > 1 && <span aria-hidden="true">{expense.photoIds.length} 張</span>}
+          </button>
+        )}
+        <span className="expense-row__aside">
+          <Money amount={expense.amount} />
+          {!expense.paid && paidOn === null && (
+            <button type="button" className="button button--secondary button--small" aria-label={`標記已付：${subject}`} disabled={paying} onClick={() => void pay(todayInTaipei())}>
+              標記已付
+            </button>
           )}
         </span>
-        <Money amount={expense.amount} />
+        {menu}
       </div>
-      <span className="muted">
-        {formatDate(expense.spentOn)}
-        {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatDate(expense.paidOn)} 付款`}
-        {!expense.paid && expense.expectedPayOn && `，預計 ${formatDate(expense.expectedPayOn)} 付款`}
-        {expense.note && `，${expense.note}`}
-        {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
-      </span>
-      {expense.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {expense.photoIds.map((id, index) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${expense.payee} 收據 ${index + 1}`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
       {!expense.paid && paidOn !== null && (
         <div className="stack">
           <PaidOnField value={paidOn} onChange={setPaidOn} />
@@ -572,31 +717,13 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
             <button type="button" className="button button--secondary" onClick={() => setPaidOn(null)}>
               取消
             </button>
-            <button type="button" className="button button--primary" disabled={!validPaidOn(paidOn)} onClick={() => markPaid(paidOn)}>
+            <button type="button" className="button button--primary" disabled={paying || !validPaidOn(paidOn)} onClick={() => void pay(paidOn)}>
               確定已付
             </button>
           </div>
         </div>
       )}
-      <div className="button-row">
-        {!expense.paid && paidOn === null && (
-          <button type="button" className="button button--primary button--small" onClick={() => setPaidOn(todayInTaipei())}>
-            標記已付
-          </button>
-        )}
-        <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
-          編輯
-        </button>
-        {expense.advanceId === null && (
-          <ProposalDelete
-            label={`${expense.payee} ${formatMoney(expense.amount)}`}
-            action="刪除"
-            consequence="如果是從師傅請款記進來的，那筆請款會變回待處理。"
-            onDelete={deleteThenReload(run, () => api.deleteExpense(expense.id))}
-          />
-        )}
-      </div>
-      {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知讓師傅知道`} doneLabel="先不用" onDone={() => setNotice(null)} />}
+      {confirm}
     </li>
   )
 }

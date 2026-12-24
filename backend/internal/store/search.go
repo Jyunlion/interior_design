@@ -1,8 +1,10 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -40,11 +42,14 @@ const (
 	SearchSurface       SearchKind = "surface"
 
 	SearchDesignAgreement SearchKind = "design_agreement"
+
+	SearchConstructionContract SearchKind = "construction_contract"
 )
 
 const (
 	maxSearchQueryRunes  = 100
 	maxSearchTerms       = 5
+	wholePhoneDigits     = 8
 	maxSearchesAtOnce    = 5
 	searchHitsPerKind    = 20
 	snippetRunesBefore   = 12
@@ -57,6 +62,8 @@ type SearchHit struct {
 	CaseID   int64  `json:"caseId"`
 	CaseName string `json:"caseName"`
 	Archived bool   `json:"archived"`
+	Finished bool   `json:"finished"`
+	Phone    string `json:"phone"`
 	Title    string `json:"title"`
 	Snippet  string `json:"snippet"`
 	Date     string `json:"date"`
@@ -92,6 +99,7 @@ type searchSource struct {
 	status  string
 	amount  string
 	order   string
+	phone   string
 }
 
 const digitsOf = `regexp_replace(%s, '[^0-9]', '', 'g')`
@@ -107,8 +115,8 @@ const crewNamesByPayee = `(SELECT n.payee, string_agg(concat_ws(E'\n', k.name, k
 var searchSources = []searchSource{
 	{
 		kind: SearchCase, from: `cases c`, id: `c.id`, title: `c.name`, cased: true,
-		body:   `concat_ws(E'\n', c.client_name, c.client_phone, c.address, c.notes)`,
-		extra:  fmt.Sprintf(digitsOf, `c.client_phone`),
+		body:  `concat_ws(E'\n', c.client_name, c.client_phone, c.address, c.notes)`,
+		extra: fmt.Sprintf(digitsOf, `c.client_phone`), phone: `c.client_phone`,
 		sortAt: `c.updated_at`,
 	},
 	{
@@ -164,6 +172,15 @@ var searchSources = []searchSource{
 		       JOIN cases c ON c.id = a.case_id`,
 		body: `concat_ws(E'\n', (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.deliverables::jsonb) line),
 		         (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.installments::jsonb) line), NULLIF(a.confirmed_by, ''))`,
+		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
+	},
+	{
+		kind: SearchConstructionContract, id: `a.id`, title: `'工程合約書 第 ' || a.version || ' 版'`, cased: true,
+		from: `construction_contracts a
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.confirmed_at IS NOT NULL) AS confirmed
+		             FROM construction_contracts v GROUP BY v.case_id) cv ON cv.case_id = a.case_id AND a.version IN (cv.latest, cv.confirmed)
+		       JOIN cases c ON c.id = a.case_id`,
+		body:   `concat_ws(E'\n', '合約', (SELECT string_agg(clause->>'title', E'\n') FROM jsonb_array_elements(a.content::jsonb->'clauses') clause), NULLIF(a.confirmed_by, ''))`,
 		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
 	},
 	{
@@ -251,14 +268,17 @@ var searchSources = []searchSource{
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,
-		body:   `concat_ws(E'\n', replace(k.trades, E'\n', '、'), replace(k.aliases, E'\n', '、'), k.phone, k.line_id, k.note)`,
-		extra:  fmt.Sprintf(digitsOf, `k.phone`),
+		body:  `concat_ws(E'\n', replace(k.trades, E'\n', '、'), replace(k.aliases, E'\n', '、'), k.phone, k.line_id, k.note)`,
+		extra: fmt.Sprintf(digitsOf, `k.phone`), phone: `k.phone`,
 		sortAt: `k.updated_at`,
 	},
 }
 
 func SearchTerms(query string) ([]string, error) {
 	query = strings.TrimSpace(query)
+	if phone := domain.PhoneOf(query); len(phone) >= wholePhoneDigits {
+		return []string{phone}, nil
+	}
 	if utf8.RuneCountInString(query) > maxSearchQueryRunes {
 		return nil, fmt.Errorf("%w: search query is too long", ErrInvalid)
 	}
@@ -291,9 +311,9 @@ func orDefault(expr, fallback string) string {
 }
 
 func (src searchSource) query(groups [][]string) (string, []any) {
-	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived, '' AS case_text`
+	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived, false AS finished, '' AS case_text`
 	if src.cased {
-		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived, ` + caseSearchText + ` AS case_text`
+		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived, c.accepted_at IS NOT NULL AS finished, ` + caseSearchText + ` AS case_text`
 	}
 	all := make([]string, len(groups))
 	some := []string{}
@@ -309,15 +329,15 @@ func (src searchSource) query(groups [][]string) (string, []any) {
 		}
 		all[i] = `(` + strings.Join(alternatives, " OR ") + `)`
 	}
-	sql := `SELECT id, case_id, case_name, archived, title, body, sort_at, parent_id, version, status, amount FROM (
+	sql := `SELECT id, case_id, case_name, archived, title, body, sort_at, parent_id, version, status, amount, finished, phone FROM (
 	          SELECT ` + src.id + ` AS id, ` + caseColumns + `, ` + src.title + ` AS title, ` + src.body + ` AS body,
 	                 concat_ws(E'\n', ` + src.title + `, ` + src.body + `, ` + orDefault(src.extra, `''`) + `) AS own, ` + src.sortAt + ` AS sort_at,
 	                 ` + orDefault(src.parent, `CAST(0 AS BIGINT)`) + ` AS parent_id, ` + orDefault(src.version, `CAST(0 AS BIGINT)`) + ` AS version,
-	                 ` + orDefault(src.status, `''`) + ` AS status, ` + orDefault(src.amount, `CAST(0 AS BIGINT)`) + ` AS amount
+	                 ` + orDefault(src.status, `''`) + ` AS status, ` + orDefault(src.amount, `CAST(0 AS BIGINT)`) + ` AS amount, ` + orDefault(src.phone, `''`) + ` AS phone
 	          FROM ` + src.from + `
 	        ) hit
 	        WHERE ` + strings.Join(all, " AND ") + ` AND (` + strings.Join(some, " OR ") + `)
-	        ORDER BY sort_at DESC, ` + orDefault(src.order, `id DESC`) + `
+	        ORDER BY archived, finished, sort_at DESC, ` + orDefault(src.order, `id DESC`) + `
 	        LIMIT ?`
 	args := make([]any, 0, len(allArgs)+len(someArgs)+1)
 	args = append(args, allArgs...)
@@ -342,8 +362,11 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 	}
 	for i, term := range terms {
 		groups[i] = ExpandSearchTerm(term)
+		if phone := domain.PhoneOf(term); len(phone) >= phoneSearchDigits && phone != term {
+			groups[i] = append(groups[i], phone)
+		}
 		words = append(words, groups[i]...)
-		for _, synonym := range groups[i][1:] {
+		for _, synonym := range ExpandSearchTerm(term)[1:] {
 			if key := strings.ToLower(synonym); !seen[key] {
 				seen[key] = true
 				results.Synonyms = append(results.Synonyms, synonym)
@@ -362,12 +385,26 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 	if err := s.concurrentlyUpTo(ctx, maxSearchesAtOnce, steps...); err != nil {
 		return SearchResults{}, err
 	}
+	if len(terms) == 1 && len(domain.PhoneOf(terms[0])) >= phoneSearchDigits {
+		slices.SortStableFunc(found, func(a, b SearchGroup) int { return cmp.Compare(phoneOrder(a.Kind), phoneOrder(b.Kind)) })
+	}
 	for _, group := range found {
 		if len(group.Hits) > 0 {
 			results.Groups = append(results.Groups, group)
 		}
 	}
 	return results, nil
+}
+
+func phoneOrder(kind SearchKind) int {
+	switch kind {
+	case SearchCrew:
+		return 0
+	case SearchCase:
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (s *Store) searchSource(ctx context.Context, src searchSource, groups [][]string, words []string) (SearchGroup, error) {
@@ -381,7 +418,7 @@ func (s *Store) searchSource(ctx context.Context, src searchSource, groups [][]s
 	for rows.Next() {
 		var hit SearchHit
 		var body, sortAt string
-		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt, &hit.ParentID, &hit.Version, &hit.Status, &hit.Amount); err != nil {
+		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt, &hit.ParentID, &hit.Version, &hit.Status, &hit.Amount, &hit.Finished, &hit.Phone); err != nil {
 			return SearchGroup{}, fmt.Errorf("scan %s hit: %w", src.kind, err)
 		}
 		if len(group.Hits) == searchHitsPerKind {

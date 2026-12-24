@@ -17,6 +17,7 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   handover: '交屋點交簽收',
   proposal: '看設計提案、選方案',
   design_agreement: '簽設計委託單',
+  construction_contract: '看工程合約書並簽名',
   needs: '確認需求清單',
   outlets: '確認開關插座表',
   cabinets: '確認櫃體表',

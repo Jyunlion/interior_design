@@ -15,7 +15,7 @@ const tomorrow = addDays(today, 1)
 
 const quiet: CaseSummary = {
   confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false, paidTotal: 0,
-  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null, changeWaitingDays: null,
+  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
 }
 
 const expiringWarranty = { startsOn: '2025-01-01', endsOn: tomorrow, daysLeft: 1, status: 'expiring' } as const
@@ -63,6 +63,7 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>,
   clientReplies: { openClientRequests: 1 },
   warrantyCheckin: { warrantyCheckinDue: 1 },
   crewInsurance: { crewInsuranceDue: 1 },
+  weeklyReport: { weeklyReport: { due: true, lastSentOn: '2026-12-10', opened: true } },
   feedback: { feedbackDue: 1 },
   invoiceReady: { invoiceReady: 1 },
   overduePayments: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },
@@ -94,10 +95,10 @@ const notAReminder = 'only a total or a detail of another reminder'
 const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   confirmedQuoteTotal: notAReminder, approvedChangeTotal: notAReminder, contractTotal: notAReminder, contractTax: notAReminder, taxRate: notAReminder, changeOrderPercent: notAReminder,
   paidTotal: notAReminder, signedDocumentsCount: notAReminder, expenseTotal: notAReminder, designFeeTotal: notAReminder, designPaidTotal: notAReminder, depositsOutstanding: notAReminder,
-  refundedTotal: notAReminder, changeOpened: notAReminder, changeWaitingDays: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
-  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
+  refundedTotal: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
+  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, openContractQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, cabinetRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
-  payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder,
+  payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder, waitingSince: notAReminder, stillDesigning: notAReminder,
   pendingChangeTotal: { pendingChangeTotal: 3000, clientTodos: 1 },
   changeOrderWarning: { changeOrderWarning: true },
   overduePaymentsCount: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },
@@ -108,7 +109,6 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   pendingSelections: { pendingSelections: 1, clientTodos: 1 },
   overdueTodos: { overdueTodos: 1 },
   openRepairs: { openRepairs: 1 },
-  quoteOpened: { quoteOpened: true, quoteWaitingDays: 1, clientTodos: 1 },
   quoteWaitingDays: { quoteWaitingDays: 5, clientTodos: 1 },
   quoteExpiresInDays: { quoteExpiresInDays: 2, clientTodos: 1 },
   changeReplyOverdue: { changeReplyOverdue: 1, clientTodos: 1 },
@@ -120,6 +120,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   outletsToReview: { outletsToReview: 1 },
   cabinetsToReview: { cabinetsToReview: 1 },
   listsAsked: { listsAsked: ['cabinets'] },
+  proposalsAsked: { proposalsAsked: [4] },
   sizesToReview: { sizesToReview: 1 },
   overdueDeposits: { overdueDeposits: 1 },
   depositsMissingRefundDate: { depositsMissingRefundDate: 1 },
@@ -137,6 +138,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   materialOrdersLate: { materialOrdersLate: 1 },
   overpaymentDue: homeSamples.overpayments,
   feedbackDue: homeSamples.feedback,
+  weeklyReport: homeSamples.weeklyReport,
   invoiceReady: homeSamples.invoiceReady,
   unpaidLabor: homeSamples.unpaidLabor,
   crewInsuranceDue: homeSamples.crewInsurance,
@@ -263,9 +265,9 @@ describe('one ranking for home and the case page', () => {
     const c = caseWith({ ...working, ...enteredWithoutOrder, ...homeSamples.billing, ...homeSamples.payables, ...homeSamples.designSteps, ...homeSamples.crewClaims, crewReadiness: missingSelection })
     const { all, shown, folded, foldedUrgent } = splitCaseAlerts(caseSummaryAlerts(c, today), today)
     expect(likes(all)).toEqual(['drawingUpdates', 'selectionsToOrder', 'designSteps', 'crewReadiness', 'payables', 'billing', 'crewClaims'])
-    expect(shown).toHaveLength(5)
-    expect(likes(folded)).toEqual(['billing', 'crewClaims'])
-    expect(foldedUrgent).toBe(2)
+    expect(shown).toHaveLength(3)
+    expect(likes(folded)).toEqual(['crewReadiness', 'payables', 'billing', 'crewClaims'])
+    expect(foldedUrgent).toBe(4)
   })
 
   it('puts the same things in the same order on both pages when everything happens at once', () => {
@@ -278,11 +280,12 @@ describe('one ranking for home and the case page', () => {
     expect(alsoHome).toEqual(atHome)
   })
 
-  it('never folds what stands still or goes wrong on site, however much there is', () => {
+  it('counts everything that goes wrong on site as urgent when three rows cannot hold it', () => {
     const site = (n: number): CaseAlert => ({ key: `site-${n}`, title: '', opens: { to: '/' }, onSite: true })
-    const { shown, folded } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
-    expect(shown).toHaveLength(6)
-    expect(folded).toHaveLength(2)
+    const { shown, folded, foldedUrgent } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
+    expect(shown).toHaveLength(3)
+    expect(folded).toHaveLength(5)
+    expect(foldedUrgent).toBe(3)
   })
 })
 
@@ -327,5 +330,14 @@ describe('combineLines', () => {
   it('never combines money or a standstill', () => {
     const rows = caseSummaryAlerts(caseWith({ ...homeSamples.billing, ...homeSamples.unpaidLabor, ...homeSamples.crewIssuesWaiting }), today)
     expect(combineLines(rows, today)).toEqual(rows)
+  })
+})
+
+describe('the weekly update', () => {
+  it('says when the last one was sent and whether it was seen', () => {
+    const lineOf = (weeklyReport: CaseSummary['weeklyReport']) => caseSummaryAlerts(caseWith({ weeklyReport }), today).map(({ title, note, opens }) => [title, note, opens])
+    expect(lineOf({ due: true, lastSentOn: '2026-12-10', opened: true })).toEqual([['本週進度還沒傳', '上次 12/10（四）傳，業主看過了', { to: '/cases/7/weekly' }]])
+    expect(lineOf({ due: true })).toEqual([['本週進度還沒傳', undefined, { to: '/cases/7/weekly' }]])
+    expect(lineOf({ lastSentOn: '2026-12-10' })).toEqual([])
   })
 })

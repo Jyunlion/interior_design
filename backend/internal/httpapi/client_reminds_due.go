@@ -23,6 +23,7 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoProposal:   true,
 
 	todoDesignAgreement: true,
+	todoContract:        true,
 	todoNeeds:           true,
 	todoOutlets:         true,
 	todoCabinets:        true,
@@ -38,7 +39,8 @@ type remindsDue struct {
 }
 
 func withoutBlocked(todos []clientTodo, summary *store.CaseSummary) []clientTodo {
-	blocked := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0 || len(summary.OutdatedCreditQuotes) > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0}
+	blocked := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0 || len(summary.OutdatedCreditQuotes) > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0,
+		todoContract: summary.OpenContractQuestions > 0}
 	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return blocked[todo.Kind] })
 }
 
@@ -71,6 +73,9 @@ func countRemindsDue(todos []clientTodo, today string) remindsDue {
 }
 
 func canRemindClient(todo clientTodo, today time.Time) bool {
+	if todo.SignFrom > today.Format(time.DateOnly) {
+		return false
+	}
 	if expiringKinds[todo.Kind] && todo.DueOn != "" && (todo.Overdue || expiresWithinDays(todo.DueOn, today)) {
 		return true
 	}

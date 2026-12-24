@@ -30,6 +30,20 @@ func encodedPNG(t *testing.T, width, height int) []byte {
 
 func (tc *testClient) uploadPNG(caseID int64, width, height int) store.Photo {
 	tc.t.Helper()
+	var photo store.Photo
+	tc.sendPNGTo(fmt.Sprintf("/api/cases/%d/photos", caseID), width, height, &photo)
+	return photo
+}
+
+func (tc *testClient) sendPNG(path string, width, height int) map[string]int64 {
+	tc.t.Helper()
+	var uploaded map[string]int64
+	tc.sendPNGTo(path, width, height, &uploaded)
+	return uploaded
+}
+
+func (tc *testClient) sendPNGTo(path string, width, height int, uploaded any) {
+	tc.t.Helper()
 	encoded := encodedPNG(tc.t, width, height)
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -42,14 +56,12 @@ func (tc *testClient) uploadPNG(caseID int64, width, height int) store.Photo {
 	}
 	_, _ = part.Write(encoded)
 	_ = writer.Close()
-	request, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/cases/%d/photos", tc.server.URL, caseID), &body)
+	request, err := http.NewRequest(http.MethodPost, tc.server.URL+path, &body)
 	if err != nil {
 		tc.t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	var photo store.Photo
-	tc.send(request, http.StatusCreated, &photo)
-	return photo
+	tc.send(request, http.StatusCreated, uploaded)
 }
 
 func (tc *testClient) fetch(path string) (string, []byte) {
@@ -96,6 +108,31 @@ func TestPhotoThumbnailIsSmallJPEG(t *testing.T) {
 	}
 }
 
+func TestPhotoScreenSizeFillsAPhone(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("手機大圖")
+	photo := tc.uploadPNG(caseID, 1600, 800)
+	path := fmt.Sprintf("/api/photos/%d", photo.ID)
+
+	contentType, data := tc.fetch(path + "?size=screen")
+	screen, err := jpeg.Decode(bytes.NewReader(data))
+	if err != nil || contentType != "image/jpeg" {
+		t.Fatalf("screen size type %q, error %v", contentType, err)
+	}
+	if screen.Bounds().Dx() != 1280 || screen.Bounds().Dy() != 640 {
+		t.Errorf("screen size = %v, want 1280x640", screen.Bounds())
+	}
+	_, thumb := tc.fetch(path + "?size=thumb")
+	if len(thumb) >= len(data) {
+		t.Errorf("thumb has %d bytes, screen size %d", len(thumb), len(data))
+	}
+	if contentType, _ := tc.fetch(path + "?size=huge"); contentType != "image/png" {
+		t.Errorf("unknown size type = %q, want the original", contentType)
+	}
+}
+
 func TestSmallPhotoIsServedAsIs(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
@@ -115,9 +152,10 @@ func TestPhotoThumbnailFallsBackToOriginal(t *testing.T) {
 	tc.login()
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "無法解碼"}, http.StatusCreated, &c)
-	photo := tc.uploadPhoto(c.ID)
-	contentType, data := tc.fetch(fmt.Sprintf("/api/photos/%d?size=thumb", photo.ID))
-	if contentType != "image/jpeg" || !bytes.HasPrefix(data, []byte("\xff\xd8\xff fake")) {
+	broken := []byte("\xff\xd8\xff not a picture")
+	photo := tc.uploadFileTo(fmt.Sprintf("/api/cases/%d/photos", c.ID), "image/jpeg", broken, http.StatusCreated)
+	contentType, data := tc.fetch(fmt.Sprintf("/api/photos/%d?size=thumb", photo))
+	if contentType != "image/jpeg" || !bytes.Equal(data, broken) {
 		t.Errorf("fallback = %q %q", contentType, data)
 	}
 }

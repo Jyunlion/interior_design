@@ -33,8 +33,9 @@ func (s *Store) quoteClientContent(ctx context.Context, id int64) (string, error
 		DesignCredit int64 `json:",omitempty"`
 		TaxRate      int
 		Terms        string
+		Exclusions   []string `json:",omitempty"`
 		Installments []quoteClientInstallment
-	}{ItemsForClient(quote.Items), quote.Discount, quote.DesignCredit, quote.TaxRate, quote.Terms, installments})
+	}{ItemsForClient(quote.Items), quote.Discount, quote.DesignCredit, quote.TaxRate, quote.Terms, quote.Exclusions, installments})
 	if err != nil {
 		return "", fmt.Errorf("encode quote content: %w", err)
 	}

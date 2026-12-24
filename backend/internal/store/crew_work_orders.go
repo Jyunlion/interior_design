@@ -250,9 +250,12 @@ func normalizedWorkOrder(input domain.WorkOrderTerms, extra bool) (domain.WorkOr
 	}
 	switch input.Payment {
 	case domain.WorkOrderPaymentUnset, domain.WorkOrderPaymentOnFinish:
-		input.PaymentNote = ""
+		input.PaymentNote, input.PayStages = "", nil
 	case domain.WorkOrderPaymentInstallments:
-		if input.PaymentNote == "" {
+		if len(input.PayStages) > 0 && !domain.ValidWorkOrderStages(input.PayStages) {
+			return input, fmt.Errorf("%w: the pay stages must add up to 100 percent", ErrInvalid)
+		}
+		if len(input.PayStages) == 0 && input.PaymentNote == "" {
 			return input, fmt.Errorf("%w: write how the installments are split", ErrInvalid)
 		}
 	default:
@@ -304,9 +307,13 @@ func (a CrewAssignment) hasAgreedWorkOrder() bool {
 func (a CrewAssignment) workOrderStates() []domain.WorkOrderState {
 	states := make([]domain.WorkOrderState, len(a.WorkOrders))
 	for i, order := range a.WorkOrders {
-		states[i] = domain.WorkOrderState{Series: order.Series, Total: order.Total, Confirmed: order.ConfirmedAt != nil}
+		states[i] = domain.WorkOrderState{Series: order.Series, Total: order.Total, Confirmed: order.ConfirmedAt != nil, Payment: order.Payment, PayStages: order.PayStages}
 	}
 	return states
+}
+
+func (a CrewAssignment) PaySplit() domain.CrewPaySplit {
+	return domain.AgreedPaySplit(a.workOrderStates())
 }
 
 func (a CrewAssignment) nextWorkOrder(input CrewWorkOrderInput) (series, version int, replaces *CrewWorkOrder, err error) {

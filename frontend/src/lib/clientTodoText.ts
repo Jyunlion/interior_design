@@ -1,6 +1,7 @@
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import { quantityText } from './clientItems.ts'
-import { formatShortDateTime } from './format.ts'
+import { formatShortDateTime, todayInTaipei } from './format.ts'
+import { formatDay } from './schedule.ts'
 import { unsentTodoText } from './unsentShares.ts'
 
 export const clientTodoActions: Record<ClientTodoKind, string> = {
@@ -20,6 +21,7 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   handover: '交屋點交簽收',
   proposal: '看設計提案、選方案',
   design_agreement: '簽設計委託單',
+  construction_contract: '簽工程合約書',
   needs: '確認需求清單',
   outlets: '確認開關插座表',
   cabinets: '確認櫃體表',
@@ -52,6 +54,9 @@ export function waitingText(todo: CaseClientTodo): string {
   const parts: string[] = []
   if (todo.since) {
     parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')
+  }
+  if ((todo.signFrom ?? '') > todayInTaipei()) {
+    parts.push(`${formatDay(todo.signFrom ?? '')} 起可以簽名`)
   }
   if (todo.kind === 'task') {
     parts.push('業主在進度連結按「我完成了」後會通知您')

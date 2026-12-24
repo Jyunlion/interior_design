@@ -130,7 +130,7 @@ func (s *Store) ListConcealedPhotos(ctx context.Context, caseID int64) ([]Concea
 		 FROM crew_photo_items i JOIN photos p ON p.crew_photo_item_id = i.id LEFT JOIN crew_assignments a ON a.id = i.crew_assignment_id
 		 WHERE i.case_id = ? GROUP BY i.id, a.id
 		 UNION ALL
-		 SELECT CAST(? AS TEXT), l.id, '', '', l.summary, l.log_date, CAST(json_agg(p.id ORDER BY p.id) AS TEXT), 1, l.log_date, 0, 0
+		 SELECT CAST(? AS TEXT), l.id, '', '', l.summary, l.log_date, CAST(json_agg(p.id ORDER BY p.log_position, p.id) AS TEXT), 1, l.log_date, 0, 0
 		 FROM site_logs l JOIN photos p ON p.site_log_id = l.id AND p.crew_photo_item_id IS NULL
 		 WHERE l.case_id = ? AND l.concealed_work = 1 GROUP BY l.id
 		 ORDER BY source_order, starts_on, assignment_id, position, id`,
@@ -352,7 +352,7 @@ func (s *Store) SaveCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssig
 	return photo, err
 }
 
-const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL
+const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL AND photo_spot_id IS NULL
 	AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE b.before_photo_id = photos.id OR b.after_photo_id = photos.id)
 	AND NOT EXISTS (SELECT 1 FROM cases uc WHERE uc.id = photos.case_id AND uc.accepted_at >= photos.created_at)
 	AND NOT EXISTS (SELECT 1 FROM crew_assignments ua WHERE ua.done_confirmed_at >= photos.created_at AND ua.id IN (photos.crew_assignment_id, photos.crew_handoff_assignment_id,
