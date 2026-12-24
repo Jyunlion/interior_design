@@ -16,10 +16,14 @@ function answer(method: string, path: string, body: unknown): DrawingPlan {
     plan = { ...plan, marks: plan.marks.map((mark) => (path.endsWith(`/${mark.id}`) ? { ...mark, ...(body as Partial<PlanPin>) } : mark)) }
   } else if (method === 'DELETE') {
     plan = { ...plan, marks: plan.marks.filter((mark) => !path.endsWith(`/${mark.id}`)) }
-  } else if (path.endsWith('/punch-items')) {
+  } else if (method === 'POST' && path.endsWith('/punch-items')) {
     const { location, description } = body as { location: string; description: string }
     plan = { ...plan, items: [...plan.items, { kind: 'punch', id: 55, space: location, title: description }] }
     return { id: 55 } as unknown as DrawingPlan
+  } else if (path.endsWith('/needs')) {
+    return { needs: [] } as unknown as DrawingPlan
+  } else if (/\/cases\/5\/(measurements|punch-items|schedule)$/.test(path)) {
+    return [] as unknown as DrawingPlan
   } else if (path.endsWith('/pins-checked')) {
     plan = { ...plan, unchecked: false }
   }
@@ -132,7 +136,7 @@ it('records a new defect where it was found and places it right there', async ()
   fireEvent.click(screen.getByRole('button', { name: '放在畫面中間' }))
   fireEvent.click(await screen.findByRole('button', { name: '缺失' }))
   fireEvent.click(await screen.findByRole('button', { name: '＋ 記新缺失' }))
-  fireEvent.change(await screen.findByLabelText('位置'), { target: { value: '主臥' } })
+  fireEvent.click(await screen.findByRole('button', { name: '主臥' }))
   fireEvent.change(screen.getByLabelText('缺失說明'), { target: { value: '牆面刮痕' } })
   fireEvent.click(screen.getByRole('button', { name: '記下並標在這裡' }))
   expect(await screen.findByRole('region', { name: '1 號圖釘' })).toHaveTextContent('主臥')
