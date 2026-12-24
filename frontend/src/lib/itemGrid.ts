@@ -1,6 +1,7 @@
+import { computeSum, isSum } from './cellSum.ts'
 import { halfWidth, parseMoney, parseQuantity } from './format.ts'
 import { canMove, moveInSection, type ItemGroup } from './itemGroups.ts'
-import { fieldHints } from './itemIssues.ts'
+import { fieldHints, valueHint } from './itemIssues.ts'
 import { blankItem, insertInSiteOrder, isUntouchedBlank, sectionOf, type DraftItem, type ItemField } from './items.ts'
 
 export type GridField = 'name' | 'brandModel' | 'note' | 'space' | 'quantity' | 'unit' | 'unitPrice' | 'unitCost'
@@ -47,6 +48,21 @@ export function afterEnter(groups: Rows[], key: string): EnterTarget {
   return isUntouchedBlank(group.rows[at]) ? null : { addTo: group.section }
 }
 
+export type TabTarget = GridPlace | { addTo: string } | null
+
+export function cellAfterTab(groups: Rows[], fields: GridField[], { key, field }: GridPlace, step: 1 | -1): TabTarget {
+  const beside = fields[fields.indexOf(field) + step]
+  if (beside) {
+    return { key, field: beside }
+  }
+  const row = rowBeside(groups, key, step)
+  if (row) {
+    return { key: row, field: fields.at(step === 1 ? 0 : -1) ?? field }
+  }
+  const target = step === 1 ? afterEnter(groups, key) : null
+  return target && 'addTo' in target ? target : null
+}
+
 export function cellText(item: DraftItem, field: GridField): string {
   if (field === 'quantity') {
     return item.deduction ? `-${item.quantity}` : item.quantity
@@ -63,6 +79,9 @@ export function cellPatch(field: GridField, text: string, allowDeduction: boolea
 }
 
 export function tidyQuantity(text: string): string {
+  if (isSum(text)) {
+    return computeSum(text, 3) ?? text.trim()
+  }
   const cleaned = halfWidth(text).replace(/[,\s]/g, '').replace(/^\./, '0.').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
   return parseQuantity(cleaned) === null ? text.trim() : cleaned
 }
@@ -70,6 +89,9 @@ export function tidyQuantity(text: string): string {
 const currencyMark = /^(-?)(?:NT\$|NTD|TWD|\$)(-?)/i
 
 export function tidyMoney(text: string): string {
+  if (isSum(text)) {
+    return computeSum(text, 0) ?? text.trim()
+  }
   const compact = halfWidth(text).replace(/[,\s]/g, '')
   if (/^[-–—]*$/.test(compact)) {
     return ''
@@ -101,7 +123,16 @@ export function groupedMoney(text: string): string {
   return amount === null ? text : amountText(amount)
 }
 
-export function cellIssue(item: DraftItem, field: ItemField): string {
+export function settledPatch(item: DraftItem, field: GridField, allowDeduction: boolean): Partial<DraftItem> | null {
+  const text = cellText(item, field)
+  const tidy = tidyCell(field, text)
+  if (field === 'unitPrice' && allowDeduction && (parseMoney(tidy) ?? 0) < 0) {
+    return { unitPrice: tidy.replace('-', ''), deduction: true }
+  }
+  return tidy === text || field === 'name' ? null : cellPatch(field, tidy, allowDeduction)
+}
+
+export function cellIssue(item: DraftItem, field: ItemField, allowDeduction = false): string {
   if (isUntouchedBlank(item)) {
     return ''
   }
@@ -112,8 +143,8 @@ export function cellIssue(item: DraftItem, field: ItemField): string {
   if (!text) {
     return ''
   }
-  const value = field === 'quantity' ? parseQuantity(text) : parseMoney(text)
-  return value === null || value < 0 || (field === 'quantity' && value === 0) ? fieldHints[field] : ''
+  const value = field === 'quantity' ? parseQuantity(tidyQuantity(text)) : parseMoney(isSum(text) ? tidyMoney(text) : text)
+  return value === null || value < 0 || (field === 'quantity' && value === 0) ? valueHint(item, field, allowDeduction) : ''
 }
 
 export const checkedFields: ItemField[] = ['name', 'quantity', 'unit', 'unitPrice', 'unitCost']

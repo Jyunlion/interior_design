@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { gridFields } from './itemGrid.ts'
 import { blankItem, draftAmount, type DraftItem } from './items.ts'
-import { belowHeader, fillCells, findHeader, guessColumns, isSure, parseTable, pasteBase, pastedText, pasteTarget, pasteUndo, pickedAtFirst, readLines, readSetup, undoPaste, addPasted } from './pasteItems.ts'
+import { belowHeader, fillCells, findHeader, guessColumns, isSure, parseTable, pasteBase, pasteTarget, pasteUndo, pickedAtFirst, readLines, readSetup, undoPaste, addPasted } from './pasteItems.ts'
 
 const base = { trade: '木作', trades: ['木作', '水電'], allowDeduction: false }
 
@@ -139,9 +139,12 @@ describe('where a block goes', () => {
     expect(pasteTarget('項目\t單價\n門\t9000', '', 'unitPrice', parseTable('項目\t單價\n門\t9000'))).toBe('rows')
   })
 
-  it('takes the trade and room of the current row', () => {
+  it('takes the trade of the current row, but leaves the space to the pasted block', () => {
     const row = named('水電', '插座', { space: '主臥' })
-    expect(pasteBase([row, named('木作', '櫃')], { key: row.key, field: 'name' }, false)).toEqual({ trade: '水電', trades: ['水電', '木作'], allowDeduction: false, space: '主臥' })
+    const from = pasteBase([row, named('木作', '櫃')], { key: row.key, field: 'name' }, false)
+    expect(from).toEqual({ trade: '水電', trades: ['水電', '木作'], allowDeduction: false })
+    const table = parseTable('項目\t空間\t數量\n開關\t主臥\t1\n迴路\t\t2')
+    expect(readLines(table, readSetup(table), from).map(({ item }) => item.space)).toEqual(['主臥', undefined])
   })
 })
 
@@ -157,7 +160,7 @@ describe('filling cells from the current one', () => {
       ['約2', '組', '9000'],
       ['1', '式', '1000'],
     ])
-    expect(pastedText(items, pasted)).toBe('已貼上 6 格，1 格看不懂，標成紅色，1 列的小計和原表不同')
+    expect(pasteUndo(items, pasted).status(items)?.text).toBe('已貼上 6 格，1 格看不懂，1 列的小計和原表不同')
     const edited = items.map((item, index) => (index === 1 ? { ...item, quantity: '2' } : item))
     expect(undoPaste(edited, pasted)).toEqual([rows[0], { ...rows[1], quantity: '2' }, rows[2]])
   })
@@ -170,7 +173,7 @@ describe('filling cells from the current one', () => {
       ['天花板', '800'],
       ['', '900'],
     ])
-    expect(pastedText(items, pasted)).toContain('多出的 1 列加在最後，還沒有名稱')
+    expect(pasteUndo(items, pasted).status(items)?.text).toContain('多出的 1 列加在最後，還沒有名稱')
     expect(pasteUndo(items, pasted).undo(items)).toEqual(rows)
     const wide = fillCells({ items: rows, rows, at: { key: rows[0].key, field: 'unitPrice' }, fields, table: [['1', '1', '備註']], allowDeduction: false })
     expect(wide.pasted.notes).toContain('右邊 1 欄沒有位置，沒貼上')
@@ -181,6 +184,6 @@ it('puts pasted items after their trade and takes back only what it added', () =
   const items = [named('木作', '天花板'), named('油漆', '刷漆')]
   const { items: next, pasted } = addPasted(items, [named('木作', '櫃體'), named('水電', '插座')])
   expect(next.map(({ name }) => name)).toEqual(['插座', '天花板', '櫃體', '刷漆'])
-  expect(pastedText(next, pasted)).toBe('已貼上 2 項')
+  expect(pasteUndo(next, pasted).status(next)?.text).toBe('已貼上 2 項')
   expect(undoPaste(next, pasted)).toEqual(items)
 })

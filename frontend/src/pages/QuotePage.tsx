@@ -52,7 +52,8 @@ import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
+import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
@@ -64,7 +65,9 @@ import { useListedForQuote } from '../lib/useListedForQuote.ts'
 import { useMissingItems } from '../lib/useMissingItems.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { useSaveKey } from '../lib/useSaveKey.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
+import { isWideScreen } from '../lib/useWideScreen.ts'
 import { allLoaded, useWhenLoaded } from '../lib/useWhenLoaded.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
@@ -138,6 +141,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const discountInput = useRef<HTMLInputElement>(null)
+  const [deskNote, setDeskNote] = useState<HTMLElement | null>(null)
   const pricing = quote?.status === 'draft' || quote?.status === 'sent'
   const paymentsInfo = useLoaded(caseId && pricing ? `payments:${caseId}` : null, () => api.listPayments(caseId ?? 0))
   const payments = paymentsInfo.value
@@ -223,7 +228,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     if (!askingPrices) {
       setItemsKept(updated.items.length > 0)
     }
-    setDrafts(toDraftItems(updated.items))
+    setDrafts(isWideScreen() ? withKeysOf(drafts, toDraftItems(updated.items)) : toDraftItems(updated.items))
     setTerms(updated.terms)
     setDiscount(discountText(updated.discount))
     setTaxRate(updated.taxRate ?? 0)
@@ -248,46 +253,32 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     markEdited()
   }
 
-  function blockUnpriced(): boolean {
-    const unpriced = unpricedItems(drafts)
-    if (unpriced.length === 0) {
-      return false
-    }
-    setError(unpricedMessage(unpriced))
-    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
-    return true
-  }
-
-  function blockWithoutQuantity(): boolean {
-    const [first] = itemsWithoutQuantity(drafts)
-    if (first) {
-      editor.current?.revealItem(first.key, 'quantity')
-    }
-    return first !== undefined
-  }
-
-  async function save(): Promise<boolean> {
-    if (!quote || blockUnpriced()) {
-      return false
-    }
-    const { items, error: conversionError, invalid } = toLineItems(drafts)
-    if (conversionError) {
-      setError(conversionError)
-      if (invalid) {
-        editor.current?.revealItem(invalid.key, invalid.field)
-      }
-      return false
+  function blockWrong(): boolean {
+    const wrong = wrongCells(drafts)
+    if (wrong.length > 0) {
+      setError(wrongCellsMessage(drafts, wrong))
+      editor.current?.revealCells(wrong)
+      return true
     }
     const discountAmount = discount.trim() ? parseMoney(discount) : 0
     if (discountAmount === null || discountAmount < 0) {
       setError(`優惠折讓${moneyExample}`)
+      revealField(discountInput.current)
+      return true
+    }
+    return false
+  }
+
+  async function save(): Promise<boolean> {
+    if (!quote || blockWrong()) {
       return false
     }
+    const { items } = toLineItems(drafts)
     setSaveState({ phase: 'saving' })
     const typedBefore = typed.current
     try {
       const shown = shownAmounts(quote, drafts, discount, taxRate, creditApplied ? agreedDesignCredit(quote) : 0)
-      const updated = await api.updateQuote(quoteId, items, terms, discountAmount, taxRate, creditApplied)
+      const updated = await api.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied)
       if (typed.current !== typedBefore) {
         setQuote(updated)
         setSaveState({ phase: 'saved', at: new Date() })
@@ -329,6 +320,25 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       await refreshPayments(quote.caseId)
     }
   }
+
+  async function saveByKey() {
+    if (saveState.phase === 'saving' || sending.busy) {
+      return
+    }
+    const wrong = wrongCells(drafts).length
+    if (wrong > 0) {
+      setNotice(`還有 ${wrong} 格要改，先暫存在這台裝置`)
+      return
+    }
+    if (!dirty || (await save())) {
+      setNotice('已儲存')
+      if (dirty && quote) {
+        await refreshPayments(quote.caseId)
+      }
+    }
+  }
+
+  useSaveKey(quote?.status === 'draft', () => void saveByKey())
 
   function saveBeforeExcel(event: MouseEvent) {
     if (quote?.status !== 'draft' || !dirty || savedForExcel.current) {
@@ -409,7 +419,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   function requestSend() {
     setSendTaps((taps) => taps + 1)
-    if (!blockUnpriced() && !blockWithoutQuantity()) {
+    if (!blockWrong()) {
       checkThenSend.start()
     }
   }
@@ -569,8 +579,6 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
   const comparison = comparedNow()
-  const unpriced = unpricedItems(drafts)
-  const withoutQuantity = itemsWithoutQuantity(drafts)
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   const pricesFirst = quote.status === 'draft' && itemsKept
@@ -657,6 +665,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           caseId={quote.caseId}
           lists={lists}
           menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
+          deskNote={deskNote}
+          onDiscount={() => revealField(discountInput.current)}
           onChange={changeItems}
         />
       ) : (
@@ -697,6 +707,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             <label className="field">
               <span>優惠折讓（選填）</span>
               <input
+                ref={discountInput}
                 className="input"
                 inputMode="numeric"
                 placeholder="例：抹零 3456"
@@ -805,12 +816,12 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         notice={
           quote.status === 'draft' ? (
             <QuoteBarStatus
-              unpriced={unpriced}
-              withoutQuantity={withoutQuantity}
+              wrong={wrongCells(drafts)}
               missing={missingItems}
               notice={notice}
               save={{ state: saveState, dirty, stashedAt }}
-              onJump={(key, field) => editor.current?.revealItem(key, field)}
+              onJump={(cells) => editor.current?.revealCells(cells)}
+              noteRef={setDeskNote}
             />
           ) : (
             awaitingClient &&

@@ -1,6 +1,7 @@
 import type { CatalogInput, CatalogItem } from '../api/types.ts'
 import { catalogGroupKey, catalogGroups, recentlyUsed, searchCatalog } from './catalogList.ts'
 import { parseMoney } from './format.ts'
+import { tidyMoney } from './itemGrid.ts'
 
 export type CatalogField = 'trade' | 'name' | 'brandModel' | 'unit' | 'unitCost' | 'unitPrice'
 
@@ -28,7 +29,7 @@ export function catalogDraftOf({ trade, name, brandModel, unit, unitCost, unitPr
 export type CatalogProblem = { field: CatalogField; text: string }
 
 function amountOf(text: string): number | null {
-  const amount = text.trim() === '' ? 0 : parseMoney(text)
+  const amount = text.trim() === '' ? 0 : parseMoney(tidyMoney(text))
   return amount !== null && amount >= 0 ? amount : null
 }
 

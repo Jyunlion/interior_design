@@ -115,7 +115,7 @@ func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
 	if rows[0][0] != "木子設計" || !strings.Contains(rows[1][0], "24681357") {
 		t.Errorf("studio header = %q", rows[:2])
 	}
-	if rowLabelled(rows, "案名：王宅/三房") == nil || rowLabelled(rows, "報價版本：第 1 版") == nil {
+	if rowLabelled(rows, "案名：王宅/三房") == nil || rowLabelled(rows, "報價版本：第 1 版") == nil || rowLabelled(rows, "有效期限：送出後起算 30 天") == nil {
 		t.Errorf("case fields missing: %q", rows[:6])
 	}
 	if row := rowLabelled(rows, "系統櫃"); !slices.Equal(row, []string{"1", "木作", "系統櫃", "E1 板", "尺", "12.5", "6500", "81250"}) {
@@ -132,6 +132,11 @@ func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
 	}
 	if rowLabelled(rows, "1. 報價有效期限 30 天。") == nil {
 		t.Error("terms missing")
+	}
+	tc.do(http.MethodPost, path+"/send", nil, http.StatusOK, &quote)
+	sent, _, _ := tc.downloadXLSX(path + "/quote.xlsx")
+	if quote.ValidUntil == "" || rowLabelled(sheetRows(t, sent), "有效期限："+quote.ValidUntil) == nil {
+		t.Errorf("a sent quote should list its last day %q", quote.ValidUntil)
 	}
 	text := unzippedText(t, body)
 	for _, cost := range []string{"4321", "987", "成本", "毛利"} {

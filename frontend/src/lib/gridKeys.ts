@@ -24,3 +24,26 @@ export function gridAction(press: KeyPress): GridAction | null {
   }
   return press.key === 'Escape' ? 'restore' : null
 }
+
+function commandKey(press: KeyPress): string {
+  return !isComposing(press) && (press.ctrlKey || press.metaKey) && !press.altKey ? press.key.toLowerCase() : ''
+}
+
+export function isSaveKey(press: KeyPress): boolean {
+  return commandKey(press) === 's' && !press.shiftKey
+}
+
+export function historyAction(press: KeyPress): 'undo' | 'redo' | null {
+  const key = commandKey(press)
+  if (key === 'z') {
+    return press.shiftKey ? 'redo' : 'undo'
+  }
+  return key === 'y' && !press.shiftKey ? 'redo' : null
+}
+
+export function tabStep(press: KeyPress): 1 | -1 | null {
+  if (press.key !== 'Tab' || isComposing(press) || press.ctrlKey || press.metaKey || press.altKey) {
+    return null
+  }
+  return press.shiftKey ? -1 : 1
+}

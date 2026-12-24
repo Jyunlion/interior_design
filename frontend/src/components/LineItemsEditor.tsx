@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
@@ -7,12 +8,14 @@ import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleH
 import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
+import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
 import { useItemsGrid } from '../lib/useItemsGrid.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import AddItemsSheet, { type ItemSource } from './AddItemsSheet.tsx'
 import BundlePicker from './BundlePicker.tsx'
+import DeskNote from './DeskNote.tsx'
 import DeskGrid from './DeskGrid.tsx'
 import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
@@ -28,6 +31,7 @@ import '../styles/items-editor.css'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
+  revealCells: (cells: Pick<WrongCell, 'key' | 'field'>[]) => void
 }
 
 export type ListSource = { list: QuoteList; listed: ListedForQuote | null }
@@ -46,6 +50,8 @@ type Props = {
   menu?: ItemAction[]
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
+  deskNote?: HTMLElement | null
+  onDiscount?: () => void
 }
 
 type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'order' | QuoteList
@@ -94,6 +100,8 @@ function LineItemsEditor({
   menu = noActions,
   editorRef,
   restored = false,
+  deskNote,
+  onDiscount,
 }: Props) {
   const [firstOpen] = useState(() => (restored ? undefined : items.find((item) => !item.name.trim())))
   const [openKey, setOpenKey] = useState<string | null>(firstOpen?.key ?? null)
@@ -124,6 +132,7 @@ function LineItemsEditor({
   const [cellRequest, setCellRequest] = useState<CellRequest | null>(null)
   const [leftOut, setLeftOut] = useState<string[]>([])
   const [pasted, setPasted] = useState<PasteUndo | null>(null)
+  const [stuck, setStuck] = useState<{ key: string; items: DraftItem[]; text: string } | null>(null)
 
   const openItem = items.find(({ key }) => key === openKey)
   const heldNow = openItem && !desk ? held : null
@@ -193,22 +202,27 @@ function LineItemsEditor({
     }
   }, [openKey, landed, nameFocus])
 
-  useImperativeHandle(editorRef, () => ({
-    revealItem(key: string, field: ItemField) {
-      if (desk) {
-        search('')
-        goToCell(key, field, field)
-        return
-      }
-      if (openKey !== key) {
-        show(key, settled())
-      }
-      setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
-    },
-  }))
+  useImperativeHandle(editorRef, () => ({ revealItem: (key, field) => revealCells([{ key, field }]), revealCells }))
 
-  function goToCell(key: string, field: ItemField, alert: ItemField | null = null) {
-    setCellRequest((current) => ({ key, field, alert, seq: (current?.seq ?? 0) + 1 }))
+  function revealCells(cells: Pick<WrongCell, 'key' | 'field'>[]) {
+    const [first] = cells
+    if (!first) {
+      return
+    }
+    const { key, field } = first
+    if (desk) {
+      search('')
+      goToCell(key, field, Object.fromEntries(cells.toReversed().map((cell) => [cell.key, cell.field])))
+      return
+    }
+    if (openKey !== key) {
+      show(key, settled())
+    }
+    setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
+  }
+
+  function goToCell(key: string, field: ItemField, alerts: Record<string, ItemField> = {}) {
+    setCellRequest((current) => ({ key, field, alerts, seq: (current?.seq ?? 0) + 1 }))
   }
 
   function search(text: string) {
@@ -428,10 +442,74 @@ function LineItemsEditor({
 
   function applyPaste(next: DraftItem[], done: PasteUndo) {
     onChange(next)
+    removal.forget()
     setPasted(done)
     if (done.added.length > 0) {
       land(done.added, next, '')
     }
+  }
+
+  function sayStuck(key: string, offset: 1 | -1) {
+    const item = items.find((candidate) => candidate.key === key)
+    if (item) {
+      setStuck({ key, items, text: `已是${sectionOf(item)}${offset < 0 ? '第一項' : '最後一項'}` })
+    }
+  }
+
+  function forgetNotes() {
+    removal.forget()
+    setPasted(null)
+    setNotice('')
+  }
+
+  function deskNotes() {
+    const status = pasted?.status(items)
+    const isStuck = stuck?.items === items && stuck.key === workingKey
+    if (isStuck) {
+      return (
+        <DeskNote text={stuck.text}>
+          {sectionsOf(items).length > 1 && (
+            <button type="button" className="button button--quiet button--small" onClick={() => setSheet('order')}>
+              移動整個工種
+            </button>
+          )}
+        </DeskNote>
+      )
+    }
+    if (!pasted || !status) {
+      return removal.removedLabel ? <UndoNotice removal={removal} /> : notice && <DeskNote text={notice} />
+    }
+    const [bad] = status.bad
+    return (
+      <>
+        <UndoNotice removal={removal} />
+        <DeskNote text={status.text}>
+          {bad && (bad.negative && onDiscount && status.bad.every(({ negative }) => negative) ? (
+            <button type="button" className="button button--quiet button--small" onClick={onDiscount}>
+              {discountHint} ›
+            </button>
+          ) : (
+            <button type="button" className="button button--quiet button--small" onClick={() => revealCells(status.bad)}>
+              去改
+            </button>
+          ))}
+          <button
+            type="button"
+            className="button button--quiet button--small"
+            aria-label="復原貼上"
+            onClick={() => {
+              onChange(pasted.undo(items))
+              setPasted(null)
+            }}
+          >
+            復原
+          </button>
+          <button type="button" className="button button--quiet button--small" aria-label="關閉貼上的提示" onClick={() => setPasted(null)}>
+            ✕
+          </button>
+        </DeskNote>
+      </>
+    )
   }
 
   function footer(item: DraftItem) {
@@ -557,36 +635,11 @@ function LineItemsEditor({
         onDuplicate={duplicate}
         onRemove={remove}
         onWorkOn={setWorkingKey}
+        onStuck={sayStuck}
+        onTravel={forgetNotes}
+        onDiscount={onDiscount}
       />
-      <div className="items-editor__add">
-        {notice && (
-          <p className="items-editor__notice" role="status">
-            {notice}
-          </p>
-        )}
-        <UndoNotice removal={removal} />
-        {pasted && items.some(({ key }) => pasted.keys.includes(key)) && (
-          <div className="notice notice--action" role="status">
-            <span>{pasted.text}</span>
-            <span className="items-editor__pasted">
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                aria-label="復原貼上"
-                onClick={() => {
-                  onChange(pasted.undo(items))
-                  setPasted(null)
-                }}
-              >
-                復原
-              </button>
-              <button type="button" className="button button--quiet button--small" aria-label="關閉貼上的提示" onClick={() => setPasted(null)}>
-                ✕
-              </button>
-            </span>
-          </div>
-        )}
-      </div>
+      {deskNote ? createPortal(deskNotes(), deskNote) : deskNotes()}
     </>
   )
 

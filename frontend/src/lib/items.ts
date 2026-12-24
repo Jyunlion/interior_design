@@ -112,7 +112,7 @@ export function itemProblem(draft: DraftItem): ItemProblem | null {
   }
   const unitPrice = parseMoney(draft.unitPrice)
   if (unitPrice === null || unitPrice < 0) {
-    return { field: 'unitPrice', message: '：單價要是整數元' }
+    return { field: 'unitPrice', message: unitPrice === null ? '：單價要是整數元' : '：單價不收負數' }
   }
   const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
   if (unitCost === null || unitCost < 0) {
@@ -169,6 +169,15 @@ export function isUntouchedBlank(item: DraftItem): boolean {
 
 export function duplicateItem(item: DraftItem): DraftItem {
   return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, surface: undefined }
+}
+
+export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {
+  const ordered = clientOrder(typed)
+  const filled = ordered.filter((item) => !isUntouchedBlank(item))
+  if (filled.length !== saved.length || filled.some((item, index) => item.name.trim() !== saved[index].name)) {
+    return saved
+  }
+  return ordered.map((item) => (isUntouchedBlank(item) ? item : { ...saved[filled.indexOf(item)], key: item.key }))
 }
 
 export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }

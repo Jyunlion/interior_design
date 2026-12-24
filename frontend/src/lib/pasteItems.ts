@@ -1,6 +1,7 @@
 import { formatMoney, halfWidth, lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { cellPatch, gridFieldNames, tidyCell, tidyMoney, tidyQuantity, type GridField, type GridPlace } from './itemGrid.ts'
-import { blankItem, insertInSiteOrder, isUntouchedBlank, sectionOf, type DraftItem } from './items.ts'
+import { cellPatch, gridFieldNames, settledPatch, tidyCell, tidyMoney, tidyQuantity, type GridField, type GridPlace } from './itemGrid.ts'
+import { isNegative } from './itemIssues.ts'
+import { blankItem, insertInSiteOrder, isUntouchedBlank, sectionOf, type DraftItem, type ItemField } from './items.ts'
 import { maxItemSpace } from './itemSpaces.ts'
 import { sameTrade } from './tradeKey.ts'
 import { commonUnits } from './units.ts'
@@ -166,7 +167,7 @@ export type PasteLine = {
   badFields: GridField[]
 }
 
-export type PasteBase = { trade: string; space?: string; trades: string[]; allowDeduction: boolean }
+export type PasteBase = { trade: string; trades: string[]; allowDeduction: boolean }
 
 const numeral = '[一二三四五六七八九十壹貳參叁肆伍陸柒捌玖拾]+'
 const headingNumber = new RegExp(`^(?:${numeral}|[A-Z]|[IVX]+)$`)
@@ -212,7 +213,7 @@ function pastedItem(cells: Partial<Record<PasteField, string>>, trade: string, b
     unitPrice,
     deduction,
     ...(cells.unitCost ? { unitCost: tidyMoney(cells.unitCost) } : {}),
-    ...((cells.space ?? base.space) ? { space: cells.space ?? base.space } : {}),
+    ...(cells.space ? { space: cells.space } : {}),
   }
   const badFields: GridField[] = []
   const problems: string[] = []
@@ -230,7 +231,7 @@ function pastedItem(cells: Partial<Record<PasteField, string>>, trade: string, b
     bad('quantity', `數量「${quantity}」要是大於 0 的數字`)
   }
   if (unitPrice && (price === null || price < 0)) {
-    bad('unitPrice', `單價「${unitPrice}」要是整數元`)
+    bad('unitPrice', price === null ? `單價「${unitPrice}」要是整數元` : `單價「${formatMoney(price)}」不收負數，折抵請填優惠折讓`)
   }
   if (item.unitCost && (cost === null || cost < 0)) {
     bad('unitCost', `成本「${item.unitCost}」要是整數元`)
@@ -336,6 +337,7 @@ export function fillCells({ items, rows, at, fields, table, allowDeduction }: Fi
       patch = { ...patch, ...cellPatch(field, tidyCell(field, text), allowDeduction) }
       pasted.cells += 1
     })
+    patch = { ...patch, ...('unitPrice' in patch ? settledPatch({ ...start, ...patch }, 'unitPrice', allowDeduction) : null) }
     const next = { ...start, ...patch }
     if (amount && amountOf(next.quantity, next.unitPrice) !== Math.abs(parseMoney(tidyMoney(amount)) ?? NaN)) {
       unlikeAmounts += 1
@@ -363,22 +365,20 @@ export function fillCells({ items, rows, at, fields, table, allowDeduction }: Fi
   return { items: extra.length > 0 ? [...next, ...extra] : next, pasted }
 }
 
-export function unreadableCells(items: DraftItem[], { changed, added }: Pasted): number {
-  const touched = new Set([...added, ...changed.map(({ key }) => key)])
-  return items
-    .filter((item) => touched.has(item.key))
-    .flatMap((item) => [
-      item.quantity.trim() !== '' && (parseQuantity(item.quantity) ?? 0) <= 0,
-      item.unitPrice.trim() !== '' && (parseMoney(item.unitPrice) ?? -1) < 0,
-      Boolean(item.unitCost?.trim()) && (parseMoney(item.unitCost ?? '') ?? -1) < 0,
-    ])
-    .filter(Boolean).length
-}
+export type BadCell = { key: string; field: ItemField; negative: boolean }
 
-export function pastedText(items: DraftItem[], pasted: Pasted): string {
-  const what = pasted.changed.length > 0 ? `已貼上 ${pasted.cells} 格` : `已貼上 ${pasted.added.length} 項`
-  const unread = unreadableCells(items, pasted)
-  return [what, unread > 0 ? `${unread} 格看不懂，標成紅色` : '', ...pasted.notes].filter(Boolean).join('，')
+function badCells(items: DraftItem[], keys: string[]): BadCell[] {
+  const pasted = new Set(keys)
+  return items
+    .filter(({ key }) => pasted.has(key))
+    .flatMap((item) => {
+      const bad: [ItemField, boolean][] = [
+        ['quantity', item.quantity.trim() !== '' && (parseQuantity(item.quantity) ?? 0) <= 0],
+        ['unitPrice', item.unitPrice.trim() !== '' && (parseMoney(item.unitPrice) ?? -1) < 0],
+        ['unitCost', Boolean(item.unitCost?.trim()) && (parseMoney(item.unitCost ?? '') ?? -1) < 0],
+      ]
+      return bad.filter(([, wrong]) => wrong).map(([field]) => ({ key: item.key, field, negative: isNegative(item, field) }))
+    })
 }
 
 export function undoPaste(items: DraftItem[], { added, changed }: Pasted): DraftItem[] {
@@ -418,16 +418,31 @@ export function belowHeader(table: string[][]): string[][] {
 export function pasteBase(items: DraftItem[], at: GridPlace, allowDeduction: boolean): PasteBase {
   const row = items.find(({ key }) => key === at.key)
   const trades = [...new Set(items.filter((item) => !isUntouchedBlank(item)).map(sectionOf))]
-  return { trade: row?.trade.trim() ?? '', trades, allowDeduction, ...(row?.space?.trim() ? { space: row.space.trim() } : {}) }
+  return { trade: row?.trade.trim() ?? '', trades, allowDeduction }
 }
 
-export type PasteUndo = { text: string; added: string[]; keys: string[]; undo: (items: DraftItem[]) => DraftItem[] }
+export type PasteStatus = { text: string; bad: BadCell[] }
+
+export type PasteUndo = { added: string[]; status: (items: DraftItem[]) => PasteStatus | null; undo: (items: DraftItem[]) => DraftItem[] }
 
 export function pasteUndo(next: DraftItem[], pasted: Pasted): PasteUndo {
   return {
-    text: pastedText(next, pasted),
     added: pasted.added,
-    keys: [...pasted.added, ...pasted.changed.map(({ key }) => key)],
+    status: (items) => pasteStatus(items, next, pasted),
     undo: (items) => undoPaste(items, pasted),
   }
+}
+
+function pasteStatus(items: DraftItem[], after: DraftItem[], { added, changed, cells, notes }: Pasted): PasteStatus | null {
+  const keys = [...added, ...changed.map(({ key }) => key)]
+  const what = changed.length > 0 ? `已貼上 ${cells} 格` : `已貼上 ${added.length} 項`
+  const wasBad = badCells(after, keys).length > 0
+  const bad = badCells(items, keys)
+  const negative = bad.filter((cell) => cell.negative).length
+  const nothingLeft = wasBad ? bad.length === 0 : notes.length === 0 && items !== after
+  if (nothingLeft || !items.some(({ key }) => keys.includes(key))) {
+    return null
+  }
+  const wrong = [bad.length > negative ? `${bad.length - negative} 格看不懂` : '', negative > 0 ? `${negative} 格不收負數` : ''].filter(Boolean).join('、')
+  return { text: [what, wrong, ...notes].filter(Boolean).join('，'), bad }
 }

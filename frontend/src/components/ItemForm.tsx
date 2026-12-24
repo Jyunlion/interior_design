@@ -93,7 +93,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
   }
 
   function fieldError(field: ItemField): string {
-    return alert?.field === field ? fieldIssue(item, field) : ''
+    return alert?.field === field ? fieldIssue(item, field, allowDeduction) : ''
   }
 
   function errorProps(field: ItemField) {
