@@ -108,7 +108,8 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **驗收與完工**：`cases.construction_finished_at`（設計師說不用再排工班；是否整案完工由 `store/construction_scope.go` 比對報價、變更單與排程，工種做完後才簽的追加也由它找出，`change_orders.no_visit_trades` 記設計師說不用再排的工種）、`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權；`consent_photos` 是業主勾選的答案，`consent_finish_photos` 為否表示當時的文字只提到前後對照，不能當作完工照的同意）。
 - **同角度拍照**：`photo_spots`（案件的角度）→ `photos.photo_spot_id`、`photos.spot_taken_on`；`before_after_pairs.photo_spot_id` 記由哪個角度做成的一組。階段名稱由 `store/photo_spots.go` 依排程推算，不存。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。 `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。`portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷；`agreement_draft` 是未發布的同意草稿，不算同意。`portfolio_photos.is_before` 單獨占一個位置＝沒配對的施工前照片。`catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。
-- **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
+- **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。
+- **單列設定**：`studio_profile`（`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（三張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
 
 - **設計階段清單**：不存，由 `httpapi/design_stage.go` 的 `designStageOf` 從現有資料算，案件頁與業主進度共用；只有「不需要」的步驟存在 `cases.design_steps_skipped`。洽談中的客人（`/api/leads`）建案後的下一步也用它，需要的狀態都加在 `caseLeads` 那一個查詢裡。
@@ -159,6 +160,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 前端測試檔共用同一個 jsdom（`isolate: false`）。`src/test/setup.ts` 在每個檔案前重置模組，每個測試後卸載畫面、取消還在等的計時器、清掉瀏覽器儲存、標題與 `scrollIntoView`；每個檔案結束後還原假日期與 `vi.stubGlobal`；測試改了其他全域物件（例如 `navigator`、`document.body` 的屬性）要自己還原。懷疑測試互相影響時跑 `npx vitest run --sequence.shuffle.files`。
 - 測試要等「正要檢查的那個結果」（`findBy…`、`waitFor(() => expect(…))`），不能等到別的東西出現就直接檢查：CI 較慢，焦點、捲動、回呼與第二支 API 的結果常晚一拍。檢查「不會發生」用 `test/settle.ts`，要控制回應先後用 `test/heldServer.ts`。
 - 端對端測試操作後不用 `expect(await …)` 讀一次就判斷，改用 `expect(locator)`、`expect.poll` 或 `e2e/journey.ts` 的 `expectLinkText`、`expectNoSidewaysScroll`。
+- 日期文字用 `lib/dateText.ts`，電話與地圖連結用 `lib/contactLinks.ts`，照片縮圖連結用 `components/PhotoLinks.tsx`，不在各畫面另寫。
 - 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時關掉使用者剛打開的下一張。
 - 測試不呼叫真的 AI，一律用假伺服器。
 - 新的分享種類要加進分享頁資料外洩掃描測試，並在 `components/share/shareViews.ts` 與 `share_preload.go` 的 `shareViewNames` 登記畫面；畫面用到的 `styles/*.css` 由該元件自己 import。
