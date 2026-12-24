@@ -104,7 +104,7 @@ describe('CrewClaims', () => {
       }),
     )
     const onUpdated = vi.fn()
-    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 36000, claimed: 36000 } }} onUpdated={onUpdated} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 36000, claimed: 0 } }} onUpdated={onUpdated} />)
 
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '12.5' } })
@@ -308,6 +308,16 @@ describe('CrewClaims pay stages', () => {
     await vi.waitFor(() => expect(amounts).toEqual([15000]))
   })
 
+  it('shows every stage, the reason for less, and an explanation that adds up to the offered amount', () => {
+    const stages = [{ at: 'entry' as const, percent: 30, amount: 30503 }, { at: 'finish' as const, percent: 70, amount: 71172 }]
+    const recorded: ShareCrewClaim = { ...claim, amount: 30503, recordedAmount: 25000, adjustReason: '這期先付一部分', status: 'recorded' }
+    openForm('2026-12-20', { doneAt: '2026-12-16T08:00:00Z', pay: { agreed: 101675, claimed: 25000, recorded: 25000, paid: 0, stages }, claims: [recorded] })
+    expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('76675')
+    expect(screen.getByText('這筆是進場 30% 還差的（NT$ 5,503）＋完工 70%（NT$ 71,172）')).toBeInTheDocument()
+    expect(screen.getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['進場 30%30,50325,000030,503', '完工 70%71,1720071,172', '合計101,67525,0000101,675'])
+    expect(screen.getByText('設計師核對後記 NT$ 25,000：這期先付一部分')).toBeInTheDocument()
+  })
+
   it('counts what the designer recorded and says so on the claim', () => {
     const recorded: ShareCrewClaim = { ...claim, amount: 19500, recordedAmount: 14500, status: 'recorded' }
     openForm('2026-12-15', { pay: { ...staged, claimed: 14500 }, claims: [recorded] })
@@ -356,7 +366,8 @@ describe('CrewClaims pay stages', () => {
 describe('CrewClaims agreed pay', () => {
   it('shows what is left of the agreed pay and warns without blocking a bigger claim', () => {
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)
-    expect(screen.getByText('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '議定工錢 65,000 0 0 65,000' })).toBeInTheDocument()
+    expect(screen.getByText('等設計師核對 NT$ 30,000・還可請 NT$ 35,000')).toBeInTheDocument()
     expect(screen.getByRole('group')).not.toHaveAttribute('open')
     expect(screen.getByText('還可請 NT$ 35,000')).toHaveClass('share-fold__meta')
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
@@ -445,7 +456,11 @@ describe('CrewClaims agreed pay', () => {
 
   it('leaves the claim form empty when nothing is claimable', () => {
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 30000, claimed: 30000 } }} onUpdated={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    expect(screen.queryByRole('button', { name: '回報請款' })).toBeNull()
+    const extra = screen.getByRole('button', { name: '有額外的工作要請款' })
+    expect(extra).toHaveClass('button--quiet')
+    fireEvent.click(extra)
     expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('')
+    expect(screen.getByLabelText('明細（必填）')).toBeRequired()
   })
 })

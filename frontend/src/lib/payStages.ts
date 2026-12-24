@@ -25,12 +25,3 @@ export function stagesText(stages: WorkOrderStage[]): string {
 export function dueBy(stages: CrewPayStage[], reached: CrewPayMoment | null): number {
   return reached === null ? 0 : stages.filter(({ at }) => momentOrder(at) <= momentOrder(reached)).reduce((sum, { amount }) => sum + amount, 0)
 }
-
-export function claimedStages(stages: CrewPayStage[], before: number, amount: number): CrewPayStage[] {
-  let start = 0
-  return stages.filter((stage) => {
-    const [from, to] = [start, start + stage.amount]
-    start = to
-    return amount > 0 && from < before + amount && to > before
-  })
-}

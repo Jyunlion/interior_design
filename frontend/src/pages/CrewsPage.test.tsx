@@ -269,7 +269,7 @@ describe('CrewContactPage', () => {
       payeeSuggestions: [],
       lastPays: [],
       recentPaid: [],
-      claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
+      claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, recorded: 0, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,

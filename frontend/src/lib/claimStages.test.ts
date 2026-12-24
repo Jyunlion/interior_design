@@ -74,9 +74,12 @@ describe('claiming before the time', () => {
 describe('which stage a claim belongs to', () => {
   it.each([
     ['one stage', 0, 19_500, '這筆是進場 30%（NT$ 19,500）'],
-    ['part of a stage', 10_000, 5_000, '這筆是進場 30%（NT$ 19,500）'],
-    ['two stages', 10_000, 20_000, '這筆是進場 30%（NT$ 19,500）、完工 60%（NT$ 39,001）'],
-    ['the next stage', 19_500, 1, '這筆是完工 60%（NT$ 39,001）'],
+    ['part of a stage', 10_000, 5_000, '這筆是進場 30% 的一部分（NT$ 5,000）'],
+    ['the start of a stage', 0, 5_000, '這筆是進場 30% 的一部分（NT$ 5,000）'],
+    ['the rest of a stage', 10_000, 9_500, '這筆是進場 30% 還差的（NT$ 9,500）'],
+    ['the rest of one stage and all of the next', 14_500, 44_001, '這筆是進場 30% 還差的（NT$ 5,000）＋完工 60%（NT$ 39,001）'],
+    ['two stages', 10_000, 20_000, '這筆是進場 30% 還差的（NT$ 9,500）＋完工 60% 的一部分（NT$ 10,500）'],
+    ['the next stage', 19_500, 1, '這筆是完工 60% 的一部分（NT$ 1）'],
     ['beyond everything', 65_001, 500, ''],
     ['no amount', 0, null, ''],
   ])('%s', (_name, before, amount, want) => {

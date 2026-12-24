@@ -60,7 +60,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
   await test.step('the crew sees what was agreed, never the client price, and says what is wrong', async () => {
     await clientPage.goto(link)
     await expect(order.getByText('NT$ 11,000').first()).toBeVisible()
-    await expect(order.getByText('進場 30%、完工 70%')).toBeVisible()
+    await expect(order.getByText(/進場 30%：NT\$.3,300\s完工 70%：NT\$.7,700/)).toBeVisible()
     for (const hidden of ['987', '1,234']) {
       await expect(clientPage.locator('body')).not.toContainText(hidden)
     }
@@ -128,7 +128,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
     await clientPage.reload()
     await expect(clientPage.getByRole('heading', { name: /^追加發包單 NT\$.1,000$/ })).toBeVisible()
     await openFold(clientPage, /^發包單/)
-    await expect(clientPage.getByText(/議定 NT\$.12,800、已請 NT\$.0、還可請 NT\$.12,800/).first()).toBeAttached()
+    await expect(clientPage.locator('.pay-table tfoot').filter({ hasText: '12,800' })).toBeAttached()
     await page.reload()
     await expect(card.getByText(/議定工錢 NT\$ 12,800/)).toBeVisible()
   })

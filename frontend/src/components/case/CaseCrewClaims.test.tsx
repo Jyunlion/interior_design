@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewClaim, CrewPayStage } from '../../api/types.ts'
 import { MemoryRouter } from 'react-router'
@@ -75,7 +75,7 @@ describe('CaseCrewClaims', () => {
     expect(screen.getByText(/2026.*修改後重送$/)).toBeInTheDocument()
     expect(screen.getByText('師傅已修改後重送')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
     expect(screen.getByLabelText('付給誰')).toHaveValue('阿明')
     expect(screen.getByLabelText('備註')).toHaveValue('全室配管第一期')
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '35,000' } })
@@ -87,7 +87,7 @@ describe('CaseCrewClaims', () => {
 
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: false, paidOn: '', expectedPayOn: '2999-12-31' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: false, paidOn: '', expectedPayOn: '2999-12-31', adjustReason: '' })
   })
 
   it('records and marks a claim paid in one step', async () => {
@@ -109,7 +109,7 @@ describe('CaseCrewClaims', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01', expectedPayOn: '' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01', expectedPayOn: '', adjustReason: '' })
   })
 
   it('needs a reason to return a claim', async () => {
@@ -167,12 +167,12 @@ describe('CaseCrewClaims', () => {
     return bodies
   }
 
-  const tooMuch: CrewClaim = { ...pending, amount: 160000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 160000, paid: 0, elsewhere: 0 } }
+  const tooMuch: CrewClaim = { ...pending, amount: 160000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 160000, recorded: 0, paid: 0, elsewhere: 0 } }
 
   it('shows the agreed amount and the excess, and asks which amount to record', async () => {
     const bodies = showOne(tooMuch)
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })
-    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 0還剩NT$ 158,000')
+    expect(check).toHaveTextContent('議定工錢158,00000158,000這筆之前還可請 NT$ 158,000')
     expect(check).toHaveTextContent('這筆超過 NT$ 2,000')
 
     fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
@@ -194,32 +194,55 @@ describe('CaseCrewClaims', () => {
 
   it('says which pay stage the claim belongs to', async () => {
     const stages = [{ at: 'entry' as const, percent: 30, amount: 47400 }, { at: 'finish' as const, percent: 70, amount: 110600 }]
-    showOne({ ...tooMuch, amount: 110600, pay: { ...tooMuch.pay!, charged: 158000, paid: 47400, stages } })
+    showOne({ ...tooMuch, amount: 110600, pay: { ...tooMuch.pay!, charged: 158000, recorded: 47400, paid: 47400, stages } })
     expect(await screen.findByRole('group', { name: '和議定工錢核對' })).toHaveTextContent('這筆是完工 70%（NT$ 110,600）')
   })
 
   it('subtracts what was already charged and mentions pay recorded elsewhere', async () => {
-    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, paid: 90000, elsewhere: 5000 } })
+    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, recorded: 90000, paid: 90000, elsewhere: 5000 } })
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })
-    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 90,000還剩NT$ 48,000')
-    expect(check).toHaveTextContent('還剩的已扣掉先前還沒付的 NT$ 20,000。')
+    expect(check).toHaveTextContent('議定工錢158,00090,00090,00068,000')
+    expect(check).toHaveTextContent('這筆之前還可請 NT$ 48,000，已扣掉先前待核對的 NT$ 20,000')
     expect(check).toHaveTextContent('這筆超過 NT$ 12,000')
     expect(check).toHaveTextContent('支出裡另外記過阿明的水電 NT$ 5,000，沒算在上面，請一起核對。')
   })
 
   it('counts pay recorded for this visit outside the claims', async () => {
     const stages: CrewPayStage[] = [{ at: 'entry', percent: 30, amount: 47400 }, { at: 'finish', percent: 70, amount: 110600 }]
-    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 102400, direct: 5000, paid: 47400, elsewhere: 0, stages } })
+    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 102400, direct: 5000, recorded: 47400, paid: 47400, elsewhere: 0, stages } })
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })
-    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 47,400還剩NT$ 110,600')
-    expect(check).toHaveTextContent('支出裡另外記的阿明的水電 NT$ 5,000 已算在裡面。')
-    expect(check).toHaveTextContent('這筆是完工 70%（NT$ 110,600）')
+    expect(check).toHaveTextContent('合計158,00047,40047,400110,600')
+    expect(check).toHaveTextContent('支出裡另外記的阿明的水電 NT$ 5,000 已算在已記帳裡。')
+    expect(check).toHaveTextContent('這筆是完工 70% 的一部分（NT$ 60,000）')
     expect(check).not.toHaveTextContent('沒算在上面')
-    expect(check).not.toHaveTextContent('先前還沒付')
+    expect(check).not.toHaveTextContent('先前待核對')
+  })
+
+  it('explains the prefilled amount of a claim after less was recorded', async () => {
+    const stages: CrewPayStage[] = [{ at: 'entry', percent: 30, amount: 30503 }, { at: 'finish', percent: 70, amount: 71172 }]
+    showOne({ ...pending, amount: 76675, pay: { agreed: 101675, dayRate: null, workerDays: 0, charged: 101675, recorded: 25000, paid: 0, elsewhere: 0, stages } })
+    const check = await screen.findByRole('group', { name: '和議定工錢核對' })
+    expect(check).toHaveTextContent('這筆是進場 30% 還差的（NT$ 5,503）＋完工 70%（NT$ 71,172）')
+    expect(within(check).getByRole('row', { name: '合計 101,675 25,000 0 101,675' })).toBeInTheDocument()
+  })
+
+  it('asks why only when less than asked is recorded, and sends the reason', async () => {
+    const bodies = showOne({ ...pending, amount: 30503 })
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    const reason = '為什麼少記（選填，師傅看得到）'
+    expect(screen.queryByLabelText(reason)).toBeNull()
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '25000' } })
+    fireEvent.click(screen.getByRole('button', { name: '這期先付一部分' }))
+    expect(screen.getByLabelText(reason)).toHaveValue('這期先付一部分')
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '30503' } })
+    expect(screen.queryByLabelText(reason)).toBeNull()
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '25000' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+    await vi.waitFor(() => expect(bodies.map((body) => JSON.parse(body))).toEqual([expect.objectContaining({ amount: 25000, adjustReason: '這期先付一部分' })]))
   })
 
   it('says when no pay was agreed and still records', async () => {
-    const bodies = showOne({ ...pending, pay: { agreed: null, dayRate: null, workerDays: 0, charged: 36000, paid: 0, elsewhere: 0 } })
+    const bodies = showOne({ ...pending, pay: { agreed: null, dayRate: null, workerDays: 0, charged: 36000, recorded: 0, paid: 0, elsewhere: 0 } })
     expect(await screen.findByText('還沒議定工錢，沒有金額可以核對。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '補上議定工錢' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-9')
     fireEvent.click(screen.getByRole('button', { name: '記成支出' }))

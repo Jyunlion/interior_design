@@ -1,0 +1,120 @@
+.pay-table-frame {
+  container-type: inline-size;
+}
+
+.pay-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-table caption {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.pay-table th,
+.pay-table td {
+  padding: 8px 0 8px 6px;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pay-table th[scope='col'] {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.pay-table th[scope='row'] {
+  padding-left: 0;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.pay-table .pay-table__total th,
+.pay-table .pay-table__total td,
+.pay-table .pay-table__owed {
+  font-weight: 700;
+}
+
+.pay-table .pay-table__total th,
+.pay-table .pay-table__total td {
+  border-bottom: 0;
+}
+
+@container (max-width: 19em) {
+  .pay-table thead {
+    display: none;
+  }
+
+  .pay-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .pay-table th[scope='row'] {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+    font-weight: 700;
+  }
+
+  .pay-table td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+
+  .pay-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}
+
+@container (max-width: 24em) {
+  .pay-table--long thead {
+    display: none;
+  }
+
+  .pay-table--long tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .pay-table--long th[scope='row'] {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+    font-weight: 700;
+  }
+
+  .pay-table--long td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+
+  .pay-table--long td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}

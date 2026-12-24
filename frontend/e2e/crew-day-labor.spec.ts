@@ -63,9 +63,9 @@ test('day-labor crew reports two workers today and both sides see the same worke
 
   await test.step('crew claim section shows worker-days and amount payable', async () => {
     const claims = crewPage.getByRole('region', { name: '請款', exact: true })
-    await expect(claims.getByText('還可請 NT$ 5,600', { exact: true })).toBeVisible()
+    await expect(claims.locator('summary').getByText('還可請 NT$ 5,600', { exact: true })).toBeVisible()
     await claims.getByText('請款', { exact: true }).click()
-    await expect(claims.getByText(/已出工 2 工、應計 NT\$\s5,600、已請 NT\$\s0、還可請 NT\$\s5,600/)).toBeVisible()
+    await expect(claims.getByRole('row', { name: '點工 2 工 5,600 0 0 5,600' })).toBeVisible()
   })
 
   await test.step('designer schedule row shows the acknowledged rate, worker-days and amount payable', async () => {

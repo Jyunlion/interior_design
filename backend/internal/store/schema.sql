@@ -1737,3 +1737,4 @@ CREATE TABLE IF NOT EXISTS first_meeting_questions (
     created_at TEXT NOT NULL
 );
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS first_meeting_done_at TEXT;
+ALTER TABLE crew_claims ADD COLUMN IF NOT EXISTS adjust_reason TEXT NOT NULL DEFAULT '';

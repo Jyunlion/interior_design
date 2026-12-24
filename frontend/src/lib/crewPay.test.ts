@@ -17,6 +17,7 @@ describe('crewPay', () => {
     const pay = { agreed: 65000, claimed: 30000 }
     expect(claimOverAgreed(pay, 35000)).toBe('')
     expect(claimOverAgreed(pay, 36000)).toContain('還可請的 NT$ 35,000 多')
+    expect(claimOverAgreed({ agreed: 65000, claimed: 65000 }, 1)).toContain('議定的工錢都請過了')
     expect(claimOverAgreed(null, 999999)).toBe('')
     expect(claimOverAgreed(pay, null)).toBe('')
   })

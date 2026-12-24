@@ -52,22 +52,8 @@ export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): str
   return claim.crewName.trim() || claim.claimant
 }
 
-export function crewClaimReply(
-  claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'> & Partial<Pick<CrewClaim, 'expensePaid' | 'expenseAmount'>>,
-): string {
-  const greeting = crewGreeting(claim.crewName || claim.claimant, '師傅您好')
-  const asked = `您請款的 ${formatMoney(claim.amount)}`
-  if (claim.status === 'returned') {
-    return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩在連結按「修改後重送」，謝謝！連結：`
-  }
-  const adjusted = claim.expenseAmount != null && claim.expenseAmount !== claim.amount
-  if (adjusted) {
-    return `${greeting}，${asked}，我核對後記 ${formatMoney(claim.expenseAmount ?? 0)}，${claim.expensePaid ? '也付款了' : '付款後連結會顯示「已付款」'}。連結：`
-  }
-  if (claim.expensePaid) {
-    return `${greeting}，${asked} 我核對好也付款了，連結會顯示「已付款」。連結：`
-  }
-  return `${greeting}，${asked} 我核對好也記帳了，付款後連結會顯示「已付款」。連結：`
+export function shortfallReason({ amount, expenseAmount, adjustReason }: Pick<CrewClaim, 'amount' | 'expenseAmount' | 'adjustReason'>): string {
+  return expenseAmount != null && expenseAmount < amount ? (adjustReason ?? '') : ''
 }
 
 export function claimMonthDay(date: string): string {
@@ -115,21 +101,28 @@ export function crewClaimable(crew: { pay?: ShareCrewPay | null; labor?: ShareCr
   return crew.pay ? crewPayRemaining(crew.pay) : 0
 }
 
+export function nothingLeftToClaim(crew: { pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): boolean {
+  return Boolean(crew.pay || crew.labor) && crewClaimable(crew) === 0
+}
+
 export function defaultClaimDescription(crew: { trade: string; pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): string {
+  if (nothingLeftToClaim(crew)) {
+    return ''
+  }
   if (crew.labor) {
     return `${crew.trade}點工工錢`
   }
   return crew.pay ? `${crew.trade}議定工錢` : ''
 }
 
-export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[], claimable = 0): CrewClaimsSummary {
+export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[], claimable = 0, unpaid = 0): CrewClaimsSummary {
   const returned = openReturnedClaims(claims).length
   const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
   const parts = [
     returned > 0 ? `${returned} 筆被退回，請看原因` : '',
     claimable > 0 ? `還可請 ${formatMoney(claimable)}` : '',
     count('pending') > 0 ? `${count('pending')} 筆待核對` : '',
-    count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',
+    unpaid > 0 ? `等付款 ${formatMoney(unpaid)}` : count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',
     count('paid') > 0 ? `已付款 ${count('paid')} 筆` : '',
   ].filter(Boolean)
   return { text: parts.join('・'), returned }

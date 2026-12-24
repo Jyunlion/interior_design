@@ -48,6 +48,7 @@ type CrewClaimRecordInput struct {
 	PaidOn  string `json:"paidOn"`
 
 	ExpectedPayOn string `json:"expectedPayOn"`
+	AdjustReason  string `json:"adjustReason"`
 }
 
 type CrewClaimReturnInput struct {
@@ -65,6 +66,7 @@ type CrewClaim struct {
 	Claimant         string          `json:"claimant"`
 	Status           CrewClaimStatus `json:"status"`
 	ReturnReason     string          `json:"returnReason"`
+	AdjustReason     string          `json:"adjustReason"`
 	ExpenseID        *int64          `json:"expenseId"`
 	ExpensePaid      bool            `json:"expensePaid"`
 	ExpenseAmount    *int64          `json:"expenseAmount"`
@@ -90,6 +92,13 @@ func (claim CrewClaim) AdjustedAmount() *int64 {
 	return claim.ExpenseAmount
 }
 
+func (claim CrewClaim) ShortfallReason() string {
+	if claim.ExpenseAmount == nil || *claim.ExpenseAmount >= claim.Amount {
+		return ""
+	}
+	return claim.AdjustReason
+}
+
 func (claim CrewClaim) Payee() string {
 	if name := strings.TrimSpace(claim.CrewName); name != "" {
 		return name
@@ -97,7 +106,7 @@ func (claim CrewClaim) Payee() string {
 	return claim.Claimant
 }
 
-var crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason,
+var crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason, k.adjust_reason,
 	k.expense_id, COALESCE(e.paid, 0) = 1, e.amount, k.created_at, k.resolved_at, k.resubmitted_from,
 	EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id), ` + crewClaimPayColumns("k.id")
 
@@ -131,7 +140,7 @@ func scanCrewClaim(row interface{ Scan(...any) error }) (CrewClaim, error) {
 	var expenseID, expenseAmount, resubmittedFrom sql.NullInt64
 	var pay crewClaimPayScan
 	if err := row.Scan(append([]any{&claim.ID, &claim.CaseID, &claim.CrewAssignmentID, &claim.Trade, &claim.CrewName, &claim.Amount, &claim.Description,
-		&claim.Claimant, &claim.Status, &claim.ReturnReason, &expenseID, &claim.ExpensePaid, &expenseAmount, &createdAt, &resolvedAt,
+		&claim.Claimant, &claim.Status, &claim.ReturnReason, &claim.AdjustReason, &expenseID, &claim.ExpensePaid, &expenseAmount, &createdAt, &resolvedAt,
 		&resubmittedFrom, &claim.Resubmitted}, pay.targets()...)...); err != nil {
 		return CrewClaim{}, err
 	}
@@ -340,6 +349,13 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 	if err != nil {
 		return CrewClaim{}, Expense{}, err
 	}
+	reason := strings.TrimSpace(input.AdjustReason)
+	if utf8.RuneCountInString(reason) > maxCrewClaimReasonRunes {
+		return CrewClaim{}, Expense{}, fmt.Errorf("%w: adjust reason is too long", ErrInvalid)
+	}
+	if input.Amount >= claim.Amount {
+		reason = ""
+	}
 	note := strings.TrimSpace(input.Note)
 	if note == "" {
 		note = claim.Description
@@ -358,7 +374,7 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 		if err := lockPendingCrewClaim(ctx, tx, id); err != nil {
 			return err
 		}
-		expenseID, err = recordCrewClaimExpense(ctx, tx, claim, expenseInput, s.timestamp())
+		expenseID, err = recordCrewClaimExpense(ctx, tx, claim, expenseInput, reason, s.timestamp())
 		return err
 	})
 	if err != nil {
@@ -372,7 +388,7 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 	return claim, expense, err
 }
 
-func recordCrewClaimExpense(ctx context.Context, tx *Tx, claim CrewClaim, expenseInput ExpenseInput, now string) (int64, error) {
+func recordCrewClaimExpense(ctx context.Context, tx *Tx, claim CrewClaim, expenseInput ExpenseInput, adjustReason, now string) (int64, error) {
 	photoIDs, err := photoIDsFor(ctx, tx, photoOwnerCrewClaim, claim.ID)
 	if err != nil {
 		return 0, err
@@ -382,8 +398,8 @@ func recordCrewClaimExpense(ctx context.Context, tx *Tx, claim CrewClaim, expens
 	if err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = ?, resolved_at = ? WHERE id = ?`,
-		CrewClaimRecorded, expenseID, now, claim.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = ?, adjust_reason = ?, resolved_at = ? WHERE id = ?`,
+		CrewClaimRecorded, expenseID, adjustReason, now, claim.ID); err != nil {
 		return 0, fmt.Errorf("record crew claim: %w", err)
 	}
 	return expenseID, touchCase(ctx, tx, claim.CaseID, now)
@@ -430,7 +446,7 @@ func lockPendingCrewClaim(ctx context.Context, tx *Tx, id int64) error {
 }
 
 func reopenExpenseCrewClaims(ctx context.Context, tx *Tx, expenseID int64) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = NULL, resolved_at = NULL WHERE expense_id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = NULL, adjust_reason = '', resolved_at = NULL WHERE expense_id = ?`,
 		CrewClaimPending, expenseID); err != nil {
 		return fmt.Errorf("reopen expense crew claims: %w", err)
 	}
