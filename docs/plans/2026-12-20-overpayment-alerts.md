@@ -11,7 +11,7 @@
 - 包含：
   - 案件摘要（`CaseSummary`）加 `refundedTotal`（已退款合計）與 `overpaymentDue`（尚未退的溢收），未封存與封存清單、單一案件都算。
   - 新 API `GET /api/overpayments`：所有案件（含封存）還沒退的溢收，`{ total, items: [{ caseId, caseName, amount, archived }] }`。
-  - 首頁「今天要做的事」：「溢收待退 N 案」（明細：案名・共 NT$ X），一案時連到該案結算單的退款卡（`/cases/{id}/settlement#client-refunds`），多案時連到收支頁「溢收待退」區（`/money#overpayments`）；排在「可以請款」之後。
+  - 首頁「今天要做的事」：「溢收待退 N 案」（明細：案名・共 NT$ X），一案時連到該案結算單的退款卡（`/cases/{id}/settlement#client-refunds`），多案時連到收支頁「溢收待退」區（`/money#overpayments`）；順序見 `todayTaskOrder`。
   - 案件卡旗標「溢收 NT$ N 待退」（需要處理）。
   - 案件頁頁首：「已收」皮尺用扣掉退款後的金額，有退款時下方註明「已收已扣掉退給業主的 NT$ Y」；還有溢收時顯示「溢收 NT$ N 待退」與「記錄退款」鈕。帳務分頁的皮尺與支出分頁的「業主已付」同樣扣掉退款。
   - 收支頁新增「溢收待退」區（在押金待退之前），逐案列金額，封存案件標「已封存」。
