@@ -1,0 +1,100 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+)
+
+type TransferBillInput struct {
+	MilestoneID int64 `json:"milestoneId"`
+	Amount      int64 `json:"amount"`
+}
+
+func (s *Store) reportTransferForBills(ctx context.Context, linkMilestoneID int64, input TransferReportInput) error {
+	if err := checkBillSplit(linkMilestoneID, input); err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		var clientName string
+		err := tx.QueryRowContext(ctx,
+			`SELECT c.id, c.client_name FROM payment_milestones m JOIN cases c ON c.id = m.case_id WHERE m.id = ?`, linkMilestoneID).Scan(&caseID, &clientName)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		targets, err := lockedTransferTargets(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		allocations, err := allocateToBills(targets, input.Bills)
+		if err != nil {
+			return err
+		}
+		photoID, err := claimTransferPhoto(ctx, tx, linkMilestoneID, input.PhotoIDs)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		if err := insertTransferBatch(ctx, tx, allocations, input, transferReporter(clientName), now, linkMilestoneID, photoID); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+}
+
+func checkBillSplit(linkMilestoneID int64, input TransferReportInput) error {
+	seen := map[int64]bool{}
+	left := input.Amount
+	for _, bill := range input.Bills {
+		if seen[bill.MilestoneID] || bill.Amount <= 0 || bill.Amount > left {
+			return fmt.Errorf("%w: transfer split does not add up", ErrInvalid)
+		}
+		seen[bill.MilestoneID] = true
+		left -= bill.Amount
+	}
+	if len(seen) < 2 || left != 0 || !seen[linkMilestoneID] {
+		return fmt.Errorf("%w: transfer split does not add up", ErrInvalid)
+	}
+	return nil
+}
+
+func allocateToBills(targets []settlementTarget, bills []TransferBillInput) ([]settlementAllocation, error) {
+	allocations := make([]settlementAllocation, 0, len(bills))
+	for _, bill := range bills {
+		at := slices.IndexFunc(targets, func(target settlementTarget) bool { return target.milestoneID == bill.MilestoneID })
+		if at < 0 || bill.Amount > targets[at].room() {
+			return nil, fmt.Errorf("%w: the bills changed since the page was opened", ErrContentChanged)
+		}
+		allocations = append(allocations, settlementAllocation{milestoneID: bill.MilestoneID, amount: bill.Amount})
+	}
+	return allocations, nil
+}
+
+func lockedTransferTargets(ctx context.Context, tx *Tx, caseID int64) ([]settlementTarget, error) {
+	if _, err := tx.ExecContext(ctx,
+		`SELECT id FROM payment_milestones WHERE case_id = ? AND requested_at IS NOT NULL AND paid_at IS NULL ORDER BY id FOR UPDATE`, caseID); err != nil {
+		return nil, fmt.Errorf("lock requested payments: %w", err)
+	}
+	return settlementTargets(ctx, tx, caseID)
+}
+
+func insertTransferBatch(ctx context.Context, tx *Tx, allocations []settlementAllocation, input TransferReportInput, reporter, now string, photoMilestone int64, photoID sql.NullInt64) error {
+	ids := make([]int64, 0, len(allocations))
+	for _, allocation := range allocations {
+		var photo sql.NullInt64
+		if allocation.milestoneID == photoMilestone {
+			photo = photoID
+		}
+		id, err := insertTransferReport(ctx, tx, allocation.milestoneID, allocation.amount, input, reporter, now, photo)
+		if err != nil {
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE payment_transfer_reports SET batch_id = ? WHERE id = ANY(?)`, ids[0], ids); err != nil {
+		return fmt.Errorf("group transfer reports: %w", err)
+	}
+	return nil
+}

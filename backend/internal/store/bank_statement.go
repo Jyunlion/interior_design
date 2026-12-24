@@ -57,6 +57,12 @@ type RecordedPayment struct {
 	tail   string
 }
 
+type recordedBatch struct {
+	id     int64
+	paidOn string
+	tail   string
+}
+
 type BankStatementMatch struct {
 	Lines        []BankMatchLine `json:"lines"`
 	IgnoredLines int             `json:"ignoredLines"`
@@ -214,7 +220,8 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 		return nil, fmt.Errorf("recorded deposits range: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`
+		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`,
+		   COALESCE((SELECT MAX(r.batch_id) FROM payment_transfer_reports r WHERE r.payment_id = p.id), 0)
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at, p.id`,
 		dates[0], last.AddDate(0, 0, 1).Format(time.DateOnly))
@@ -223,15 +230,24 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 	}
 	defer func() { _ = rows.Close() }()
 	recorded := []RecordedPayment{}
+	batchIndex := map[recordedBatch]int{}
 	for rows.Next() {
 		var paidAt string
+		var batchID int64
 		var r RecordedPayment
-		if err := rows.Scan(&paidAt, &r.amount, &r.tail, &r.CaseID, &r.CaseName, &r.ClientName, &r.Name); err != nil {
+		if err := rows.Scan(&paidAt, &r.amount, &r.tail, &r.CaseID, &r.CaseName, &r.ClientName, &r.Name, &batchID); err != nil {
 			return nil, fmt.Errorf("scan recorded deposit: %w", err)
 		}
 		if parsed, err := time.Parse(time.RFC3339, paidAt); err == nil {
 			r.paidOn = parsed.In(domain.Taipei).Format(time.DateOnly)
 		}
+		batch := recordedBatch{id: batchID, paidOn: r.paidOn, tail: r.tail}
+		if at, ok := batchIndex[batch]; ok && batchID != 0 {
+			recorded[at].amount += r.amount
+			recorded[at].Name += "、" + r.Name
+			continue
+		}
+		batchIndex[batch] = len(recorded)
 		recorded = append(recorded, r)
 	}
 	if err := rows.Err(); err != nil {

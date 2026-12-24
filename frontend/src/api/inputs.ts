@@ -44,7 +44,7 @@ export const milestoneTriggerInput = only<MilestoneTriggerInput>({ kind: true, t
 export const careGuideInput = only<CareGuideInput>({ trade: true, tips: true })
 export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: true, photoIds: true, itemKeys: true })
 export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ itemKeys: true })
-export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true })
+export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true, bills: true })
 export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, includeApprovedChanges: true })
 export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })
 export const paymentDueInput = only<PaymentDueInput>({ dueOn: true })
@@ -316,3 +316,5 @@ export const firstMeetingQuestionInput = only<FirstMeetingQuestionInput>({ text:
 export const firstMeetingRetireInput = only<FirstMeetingRetireInput>({ retired: true })
 const firstMeetingApplyFields = only<FirstMeetingApplyInput>({ needs: true, budget: true, areaPing: true, startOn: true, finishOn: true })
 export const firstMeetingApplyInput = (input: FirstMeetingApplyInput) => firstMeetingApplyFields({ ...input, needs: input.needs.map(needInput) })
+import type { TransferBatchInput } from './types.ts'
+export const transferBatchInput = only<TransferBatchInput>({ amount: true, paidOn: true, accountLast5: true, parts: true })

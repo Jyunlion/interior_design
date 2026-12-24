@@ -6,7 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import ExpenseReconcile from '../components/ExpenseReconcile.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
+import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositBatch, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
@@ -19,7 +19,7 @@ async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate)
       await api.recordTransferReport(candidate.id, depositPayment(line, candidate))
       return
     case 'batch':
-      await api.recordTransferBatch(candidate.id)
+      await api.recordTransferBatch(candidate.id, depositBatch(line, candidate))
   }
 }
 

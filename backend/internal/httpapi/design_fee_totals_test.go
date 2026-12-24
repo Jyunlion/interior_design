@@ -205,3 +205,24 @@ func TestReportedTransferIsNotTrimmedUntilItIsDismissed(t *testing.T) {
 	ledger.check("dismiss report")
 	tc.wantDesignFees(ledger.caseID, "簽約 20000")
 }
+
+func TestRejectingOneTransferForTwoDesignFeesTrimsThemOnce(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	ledger := tc.newDesignLedger("周宅")
+	ledger.sign(100000)
+	planned := tc.designFees(ledger.caseID)
+	first, second := tc.requestPayment(planned[0].ID), tc.requestPayment(planned[1].ID)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+first.ShareToken+"/transfer", store.TransferReportInput{Amount: first.Amount + second.Amount, TransferredOn: "2026-12-01",
+		Bills: []store.TransferBillInput{{MilestoneID: first.ID, Amount: first.Amount}, {MilestoneID: second.ID, Amount: second.Amount}}}, http.StatusCreated, nil)
+	tc.signedAgreement(ledger.caseID, lumpSum(20000))
+	ledger.signed = 20000
+	reported := tc.designFees(ledger.caseID)[0]
+	var dismissal store.TransferBatchDismissal
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-batches/%d/dismiss", *reported.TransferReports[0].BatchID), nil, http.StatusOK, &dismissal)
+	ledger.check("dismiss batch")
+	if left := tc.wantDesignFees(ledger.caseID, "簽約 20000"); dismissal.ShareToken != left[0].ShareToken {
+		t.Fatalf("dismissal = %+v, left %+v", dismissal, left)
+	}
+}

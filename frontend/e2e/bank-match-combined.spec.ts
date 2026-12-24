@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, linkText, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; shareToken: string }[] }
 type Requested = { shareToken: string }
@@ -78,7 +78,7 @@ test('designer pastes a bank statement, sees three match states, confirms one an
   expect(designerFailures).toEqual([])
 })
 
-test('two billable installments are requested together with one confirm and one LINE text', async ({ page }) => {
+test('two installments requested together are paid with one transfer, reported once and confirmed once', async ({ page, browser }) => {
   const caseName = `E2E 一起請款 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
@@ -111,10 +111,43 @@ test('two billable installments are requested together with one confirm and one 
   const text = await linkText(message)
   expect(text).toContain('簽約')
   expect(text).toContain('開工')
-  expect(text.match(/\/s\/[\w-]+/g)).toHaveLength(2)
+  const links: string[] = text.match(/\/s\/[\w-]+/g) ?? []
+  expect(links).toHaveLength(2)
 
   await page.reload()
   await expect(page.getByText('已請款', { exact: true })).toHaveCount(2)
   await expect(page.getByRole('button', { name: /一起請款（\d+ 期）/ })).toHaveCount(0)
+
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await test.step('client reports the total once and sees how it is split', async () => {
+    await clientPage.goto(links[0])
+    await expect(clientPage.getByRole('region', { name: '另外還有已請款、還沒付的' })).toContainText('NT$ 40,000')
+    await clientPage.getByRole('button', { name: '我已匯款' }).click()
+    const form = clientPage.getByRole('form', { name: '回報匯款' })
+    await expect(form.getByLabel('匯款金額')).toHaveValue('40000')
+    await expect(form.getByRole('list', { name: '這筆匯款會算在' }).getByRole('listitem')).toHaveText([/簽約.*24,000/, /開工.*16,000/])
+    await expectNoSidewaysScroll(clientPage)
+    await form.getByLabel('您的帳號末五碼（選填）').fill('67890')
+    await form.getByRole('button', { name: '送出匯款回報' }).click()
+    await expect(clientPage.getByText('您已回報匯款 NT$ 24,000（等待設計師確認），和其他款項一次匯 NT$ 40,000')).toBeVisible()
+    await expect(clientPage.getByText(/共要付/)).toHaveCount(0)
+    await clientPage.goto(links[1])
+    await expect(clientPage.getByText('您已回報匯款 NT$ 16,000（等待設計師確認），和其他款項一次匯 NT$ 40,000')).toBeVisible()
+  })
+
+  await test.step('designer confirms the one transfer and both installments are paid', async () => {
+    await page.reload()
+    const transfer = page.getByRole('group', { name: '一筆匯款付多期' })
+    await expect(transfer).toContainText('回報已匯款 NT$ 40,000（末五碼 67890）')
+    await transfer.getByRole('button', { name: '全部確認收款' }).click()
+    await transfer.getByRole('button', { name: '確定全部收款' }).click()
+    await expect(page.getByRole('group', { name: '合併收款確認' })).toContainText('已記 2 期收款')
+    await expect(page.getByText('已收款', { exact: true })).toHaveCount(2)
+    await clientPage.reload()
+    await expect(clientPage.getByText('已收款', { exact: true })).toBeVisible()
+  })
+
+  await client.close()
+  expect(clientFailures).toEqual([])
   expect(designerFailures).toEqual([])
 })

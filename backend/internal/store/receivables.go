@@ -29,6 +29,8 @@ type Receivable struct {
 	LastRemindedAt   *time.Time `json:"lastRemindedAt"`
 	RemindCount      int        `json:"remindCount"`
 	ShareToken       string     `json:"shareToken"`
+
+	transferBatch int64
 }
 
 type RetentionReceivable struct {
@@ -203,7 +205,8 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
 		   c.client_name, m.last_reminded_at, m.remind_count,
-		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
+		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''),
+		   COALESCE((SELECT MIN(r.batch_id) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''), 0)
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
 		 ORDER BY m.requested_at, m.id`, args...)
@@ -217,7 +220,7 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		var requestedAt, remindedAt sql.NullString
 		var agreedDueOn string
 		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind,
-			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported); err != nil {
+			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported, &r.transferBatch); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
 		requested := parseTime(requestedAt)

@@ -163,7 +163,7 @@ import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { CrewMessageItem, CrewSelectionCount } from './types.ts'
 import type { CrewAgreedPaySaved } from './types.ts'
-import { transferReportDismissInput, transferReportInput } from './inputs.ts'
+import { transferBatchInput, transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
@@ -176,7 +176,7 @@ import { unneededItemsInput } from './inputs.ts'
 import type { QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import type { CaseEstimates, Estimate, EstimateInput, EstimateSuggestion } from './types.ts'
 import type { IntakeMeetingInput, LeadBoard, LeadKind, StaleLead } from './types.ts'
-import type { TransferBatchResult, TransferReportInput } from './types.ts'
+import type { TransferBatchDismissal, TransferBatchInput, TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentDueInput, paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
@@ -485,7 +485,8 @@ export const api = {
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
   dismissTransferReport: (id: number, reason: string) =>
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`, transferReportDismissInput({ reason })),
-  recordTransferBatch: (batchId: number) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`),
+  recordTransferBatch: (batchId: number, input: TransferBatchInput) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`, transferBatchInput(input)),
+  dismissTransferBatch: (batchId: number, reason: string) => request<TransferBatchDismissal>('POST', `/transfer-batches/${batchId}/dismiss`, transferReportDismissInput({ reason })),
   matchBankStatement: (text: string) => request<BankStatementMatch>('POST', '/bank-statements/match', bankStatementInput({ text })),
   matchExpenseStatement: (text: string) => request<ExpenseStatementMatch>('POST', '/bank-statements/match-expenses', bankStatementInput({ text })),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),

@@ -3,12 +3,16 @@ import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import '../../styles/other-due.css'
 
-type Props = { other: ShareOtherDue; paid: boolean }
+export type ThisBill = 'due' | 'partly-reported' | 'done'
 
-function OtherDue({ other, paid }: Props) {
+type Props = { other: ShareOtherDue; thisBill: ThisBill; canReport: boolean }
+
+const totalLabels: Record<ThisBill, string> = { due: '連同這次，共要付', 'partly-reported': '連同這次剩下的，共要付', done: '共要付' }
+
+function OtherDue({ other, thisBill, canReport }: Props) {
   return (
     <section className="other-due stack" aria-labelledby="other-due-title">
-      <h3 id="other-due-title">{paid ? '其他已請款、還沒付的' : '另外還有已請款、還沒付的'}</h3>
+      <h3 id="other-due-title">{thisBill === 'done' ? '其他已請款、還沒付的' : '另外還有已請款、還沒付的'}</h3>
       <ul className="group">
         {other.lines.map((line, index) => (
           <li key={`${line.name}-${index}`} className="group__item other-due__line">
@@ -21,10 +25,10 @@ function OtherDue({ other, paid }: Props) {
         ))}
       </ul>
       <p className="other-due__total">
-        <strong>{paid ? '共要付' : '連同這次，共要付'}</strong>
+        <strong>{totalLabels[thisBill]}</strong>
         <Money amount={other.total} />
       </p>
-      <p className="hint">每一筆都有自己的請款連結，可以分開付。</p>
+      <p className="hint">{thisBill !== 'done' && canReport ? '可以一次匯，在這裡回報一次就好；也可以分開付。' : '每一筆都有自己的請款連結。'}</p>
     </section>
   )
 }

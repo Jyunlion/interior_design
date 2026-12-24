@@ -646,19 +646,20 @@ func (s *Store) withOverduePayments(ctx context.Context, scope caseScope, cases 
 	for i := range cases {
 		summaries[cases[i].ID] = &cases[i].Summary
 	}
+	pending, overdue := transferTally{}, transferTally{}
 	for _, r := range receivables {
 		summary := summaries[r.CaseID]
 		if summary == nil {
 			continue
 		}
 		if r.TransferReported {
-			summary.PendingTransferReports++
+			summary.PendingTransferReports += pending.count(r.transferBatch)
 		}
 		if r.DaysOverdue == 0 {
 			continue
 		}
 		if r.TransferReported {
-			summary.OverdueTransferReported++
+			summary.OverdueTransferReported += overdue.count(r.transferBatch)
 			continue
 		}
 		summary.PaymentOverdueCount++

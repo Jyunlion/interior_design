@@ -104,7 +104,7 @@ function combinedPaymentLines(milestones: CombinedLine[]): string[] {
 
 export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: CombinedLine[]): string {
   const head = `${clientGreeting(caseData)}，「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(combinedPaymentTotal(milestones))}：`
-  return [head, ...combinedPaymentLines(milestones), '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
+  return [head, ...combinedPaymentLines(milestones), '可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好；分開付就每期各自回報，謝謝您！'].join('\n')
 }
 
 type UnpaidRequested = Pick<PaymentMilestone, 'status' | 'shareToken'>
@@ -147,7 +147,7 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
     const late = lateCount > 0 && lateCount < owed.length && m.late ? '，還沒收到，想跟您確認' : ''
     return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
   })
-  const tail = lateCount === 0 ? '匯款後在該期連結按「我已匯款」就好，謝謝您！' : '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！'
+  const tail = `${lateCount === 0 ? '' : '方便的話再麻煩安排，'}可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好，謝謝您！`
   return [head, ...lines, tail].join('\n')
 }
 

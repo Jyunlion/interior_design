@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BankMatchCandidate, BankMatchLine } from '../api/types.ts'
-import { candidateSource, candidateTitle, decodeStatementFile, depositPayment, lineChoices } from './bankStatement.ts'
+import { candidateSource, candidateTitle, decodeStatementFile, depositBatch, depositPayment, lineChoices } from './bankStatement.ts'
 
 const report: BankMatchCandidate = {
   kind: 'report',
@@ -36,5 +36,10 @@ describe('bank statement helpers', () => {
     expect(depositPayment({ ...line, tail: '54321' }, report).accountLast5).toBe('54321')
     expect(lineChoices(line)).toEqual([report, milestone])
     expect(lineChoices({ ...line, suggestion: null, alternatives: [] })).toEqual([])
+  })
+
+  it('records a transfer for several bills with what the bank shows', () => {
+    const batch = { ...report, kind: 'batch' as const, id: 7 }
+    expect(depositBatch(line, batch)).toEqual({ amount: 30000, paidOn: '2026-12-10', accountLast5: '12345', parts: [] })
   })
 })

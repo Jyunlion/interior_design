@@ -149,11 +149,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, `+installmentLabel+` || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(`+installmentLabel+`, '、' ORDER BY r.id) || ' NT$ ' || to_char(SUM(r.amount), 'FM999,999,999,990') ||
 		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
-		          r.reported_by, r.reported_at, r.note, m.id
+		          r.reported_by, r.reported_at, r.note, MIN(m.id)
 		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
 		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, COALESCE(r.batch_id, -r.id), r.account_last5, r.reported_by, r.reported_at, r.note
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅對帳單',
 		          CASE WHEN sr.status = ? THEN '對帳無誤' ELSE '對帳有疑問：' || sr.note END,

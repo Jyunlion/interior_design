@@ -80,12 +80,12 @@ func TestSettlementTransferSpreadsOverRequestedPayments(t *testing.T) {
 	if len(second) != 1 || second[0].Amount != 30000 || second[0].PhotoID != nil || second[0].ReportedBy != "業主" {
 		t.Fatalf("second milestone reports = %+v", second)
 	}
-	if summary := tc.caseSummary(caseID); summary.PendingTransferReports != 2 || summary.OverdueTransferReported != 0 {
+	if summary := tc.caseSummary(caseID); summary.PendingTransferReports != 1 || summary.OverdueTransferReported != 0 {
 		t.Fatalf("summary pending/overdue reported = %d/%d", summary.PendingTransferReports, summary.OverdueTransferReported)
 	}
 	var cases []store.CaseWithSummary
 	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &cases)
-	if len(cases) != 1 || cases[0].Summary.PendingTransferReports != 2 {
+	if len(cases) != 1 || cases[0].Summary.PendingTransferReports != 1 {
 		t.Fatalf("case list summary = %+v", cases)
 	}
 
