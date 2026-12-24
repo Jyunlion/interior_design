@@ -179,17 +179,23 @@ func (s *Store) CreateTodo(ctx context.Context, caseID int64, input TodoInput) (
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_todos (case_id, title, due_on, for_client, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Title, input.DueOn, input.ForClient, s.timestamp()).Scan(&id); err != nil {
-			return fmt.Errorf("insert todo: %w", err)
-		}
-		return nil
+		id, err = s.addTodo(ctx, tx, caseID, input)
+		return err
 	})
 	if err != nil {
 		return Todo{}, err
 	}
 	return s.getTodo(ctx, id)
+}
+
+func (s *Store) addTodo(ctx context.Context, tx *Tx, caseID int64, input TodoInput) (int64, error) {
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO case_todos (case_id, title, due_on, for_client, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Title, input.DueOn, input.ForClient, s.timestamp()).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert todo: %w", err)
+	}
+	return id, nil
 }
 
 func (input TodoBulkInput) normalized() (TodoBulkInput, error) {

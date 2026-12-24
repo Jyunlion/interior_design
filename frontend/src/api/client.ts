@@ -336,9 +336,9 @@ function remembered(auth: { authenticated: boolean }): { authenticated: boolean 
   return auth
 }
 
-function signOut(path: string): Promise<{ authenticated: boolean }> {
+function changeSession(path: string, body?: unknown): Promise<{ authenticated: boolean }> {
   rememberSignedIn(false)
-  return request<{ authenticated: boolean }>('POST', path)
+  return request<{ authenticated: boolean }>('POST', path, body)
 }
 
 export function errorMessage(error: unknown): string {
@@ -351,9 +351,9 @@ export function errorMessage(error: unknown): string {
 export const api = {
   health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
   me: () => request<{ authenticated: boolean }>('GET', '/auth/me').then(remembered),
-  login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }).then(remembered),
-  logout: () => signOut('/auth/logout'),
-  logoutAll: () => signOut('/auth/logout-all'),
+  login: (password: string) => changeSession('/auth/login', { password }).then(remembered),
+  logout: () => changeSession('/auth/logout'),
+  logoutAll: () => changeSession('/auth/logout-all'),
 
   holidayCoverage: () => request<{ throughYear: number }>('GET', '/holiday-coverage'),
   listActivity: () => request<Activity[]>('GET', '/activity'),

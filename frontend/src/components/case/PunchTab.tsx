@@ -1,33 +1,30 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
-import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
+import type { Case, CaseClientTodo, PunchDispatch, PunchItem } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
-import { awaitingConfirmation, openItemsByTrade, punchMessage } from '../../lib/punch.ts'
+import { awaitingConfirmation, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
 import { punchAnchor } from '../../lib/planPins.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
-import type { KeptForm } from '../../lib/keptForm.ts'
+import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
-import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
+import PunchForm from './PunchForm.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
-
-const emptyInput: PunchItemInput = { location: '', description: '', trade: '', photoIds: [] }
 
 function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
@@ -170,9 +167,9 @@ function PunchTab({ caseData, onChanged }: Props) {
         <div className="send-row" role="group" aria-label="把待改善的項目傳給師傅">
           <span className="muted">傳給</span>
           {tradeGroups.map((group) => {
-            const who = `${group.tradeKey ? `${group.trade}師傅` : '師傅'}（${group.items.length}）`
+            const who = `${tradeWho(group)}（${group.items.length}）`
             return (
-              <button key={group.tradeKey} type="button" className="chip-link" aria-label={`傳給${who}`} onClick={() => handleDispatch(group.tradeKey)}>
+              <button key={group.tradeKey} type="button" className="chip-link" aria-label={group.tradeKey ? `傳給${who}` : `傳${who}`} onClick={() => handleDispatch(group.tradeKey)}>
                 {who}
               </button>
             )
@@ -184,7 +181,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           key={dispatched.token}
           reveal
           token={dispatched.token}
-          title={`傳給${dispatched.crewName || (dispatchedGroup.tradeKey ? `${dispatchedGroup.trade}師傅` : '師傅')}`}
+          title={dispatched.crewName || dispatchedGroup.tradeKey ? `傳給${dispatched.crewName || tradeWho(dispatchedGroup)}` : `傳${tradeWho(dispatchedGroup)}`}
           message={punchMessage(caseData.name, caseData.address, dispatchedGroup, dispatched.crewName)}
           previewLabel="預覽師傅畫面"
           onClose={() => setDispatched(null)}
@@ -222,85 +219,6 @@ function PunchTab({ caseData, onChanged }: Props) {
         </ActionBar>
       )}
     </section>
-  )
-}
-
-type FormProps = {
-  caseId: number
-  initial?: PunchItemInput
-  submitLabel: string
-  added?: number
-  onSubmit: (input: PunchItemInput) => Promise<boolean>
-  onCancel?: () => void
-  kept?: KeptForm<PunchItemInput>
-}
-
-const stayOpen = () => undefined
-
-export function PunchForm({ caseId, initial = emptyInput, submitLabel, added, onSubmit, onCancel, kept }: FormProps) {
-  const [opened, setOpened] = useState(kept?.initial ?? initial)
-  const [input, setInput] = useState<PunchItemInput>(kept?.initial ?? initial)
-  const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
-  const [round, setRound] = useState(0)
-  const form = useRef<HTMLFormElement>(null)
-
-  async function store(): Promise<boolean> {
-    setBusy(true)
-    const saved = await onSubmit({ ...input, description: input.description.trim() })
-    setBusy(false)
-    if (saved && added !== undefined) {
-      const next = { ...emptyInput, location: input.location }
-      setOpened(next)
-      setInput(next)
-      setRound((current) => current + 1)
-    }
-    return saved
-  }
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    void store()
-  }
-
-  const complete = photosPending === 0 && input.description.trim() !== ''
-  useUnsavedEdit({ dirty: !kept && differs(input, opened), what: `缺失 ${input.description.trim()}`.trim(), save: async () => complete && !busy && store(), element: form })
-  const close = useGuardedClose(form, onCancel ?? stayOpen)
-  useEffect(() => kept?.keep(input, photosPending), [kept, input, photosPending])
-
-  return (
-    <form ref={form} className="card stack" onSubmit={handleSubmit}>
-      {added !== undefined && added > 0 && (
-        <p className="saved-line" role="status">
-          ✓ 已記下 {added} 項，可以接著記下一項
-        </p>
-      )}
-      <div className="grid-2">
-        <label className="field">
-          <span>位置</span>
-          <input className="input" placeholder="例：主臥" value={input.location} onChange={(e) => setInput({ ...input, location: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>工種</span>
-          <input className="input" placeholder="例：油漆" value={input.trade} onChange={(e) => setInput({ ...input, trade: e.target.value })} />
-        </label>
-      </div>
-      <label className="field">
-        <span>缺失說明</span>
-        <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
-      </label>
-      <PhotoUploader key={round} caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} {...kept?.photos} />
-      <div className="button-row button-row--split">
-        {onCancel && (
-          <button type="button" className="button button--secondary" onClick={close}>
-            {added ? '完成' : '取消'}
-          </button>
-        )}
-        <button type="submit" className="button button--primary" disabled={busy || !complete}>
-          {submitLabel}
-        </button>
-      </div>
-    </form>
   )
 }
 

@@ -49,6 +49,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"a quick record needs a key":                              "這筆還沒存進去，請重新整理後再存一次",
+	"a quick record holds exactly one thing":                  "這筆還沒存進去，請重新整理後再存一次",
 	"the inspiration library is full":                         "靈感圖庫最多 1000 張，先刪掉用不到的再加",
 	"too many unsaved inspiration photos":                     "太多照片上傳後還沒存，先按「存到圖庫」再繼續加",
 	"inspiration text is too long":                            "備註最多 300 字，出處最多 100 字",

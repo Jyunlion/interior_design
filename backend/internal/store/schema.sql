@@ -1790,3 +1790,12 @@ CREATE INDEX IF NOT EXISTS plan_pins_photo ON plan_pins (photo_id) WHERE photo_i
 ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS in_person_at TEXT;
 ALTER TABLE design_proposal_options ADD COLUMN IF NOT EXISTS chosen_in_person BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE design_proposal_items ADD COLUMN IF NOT EXISTS reaction_in_person BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS quick_records (
+    key TEXT PRIMARY KEY,
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    fingerprint TEXT NOT NULL,
+    record_id BIGINT NOT NULL,
+    added_to_log BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quick_records_case ON quick_records (case_id);

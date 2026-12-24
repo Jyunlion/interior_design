@@ -126,25 +126,30 @@ func (s *Store) CreatePunchItem(ctx context.Context, caseID int64, input PunchIt
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO punch_items (case_id, location, description, trade, status, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Location, input.Description, input.Trade, PunchOpen, now).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert punch item: %w", err)
-		}
-		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
-			return err
-		}
-		if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, now)
+		id, err = s.addPunchItem(ctx, tx, caseID, input)
+		return err
 	})
 	if err != nil {
 		return PunchItem{}, err
 	}
 	return s.GetPunchItem(ctx, id)
+}
+
+func (s *Store) addPunchItem(ctx context.Context, tx *Tx, caseID int64, input PunchItemInput) (int64, error) {
+	now := s.timestamp()
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO punch_items (case_id, location, description, trade, status, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Location, input.Description, input.Trade, PunchOpen, now).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert punch item: %w", err)
+	}
+	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
+		return 0, err
+	}
+	if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
+		return 0, err
+	}
+	return id, touchCase(ctx, tx, caseID, now)
 }
 
 func (s *Store) UpdatePunchItem(ctx context.Context, id int64, input PunchItemInput) (PunchItem, error) {

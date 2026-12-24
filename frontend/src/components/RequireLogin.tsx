@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import { whenIdle } from '../lib/lazyPage.ts'
@@ -12,6 +12,7 @@ type Props = { onSignedIn?: () => void }
 function RequireLogin({ onSignedIn }: Props) {
   const [state, setState] = useState<AuthState>('checking')
   const [optimistic] = useState(probablySignedIn)
+  const [Sender, setSender] = useState<ComponentType | null>(null)
   const location = useLocation()
 
   useEffect(() => {
@@ -26,10 +27,16 @@ function RequireLogin({ onSignedIn }: Props) {
   }, [])
 
   useEffect(() => {
-    if (state !== 'in' || !onSignedIn) {
+    if (state !== 'in') {
       return
     }
-    return whenIdle(onSignedIn)
+    return whenIdle(() => {
+      onSignedIn?.()
+      import('./quick/QuickSender.tsx').then(
+        (loaded) => setSender(() => loaded.default),
+        () => undefined,
+      )
+    })
   }, [state, onSignedIn])
 
   if (state === 'checking' && !optimistic) {
@@ -41,6 +48,7 @@ function RequireLogin({ onSignedIn }: Props) {
   return (
     <UnsavedEdits page>
       <Outlet />
+      {Sender && <Sender />}
     </UnsavedEdits>
   )
 }

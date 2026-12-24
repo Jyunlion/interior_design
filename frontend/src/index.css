@@ -5348,3 +5348,26 @@ html.share-large .items-table tfoot tr {
   background: var(--primary-soft);
   color: var(--primary-strong);
 }
+
+.chip-field {
+  display: flex;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chip-field::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-field > .chip-link {
+  flex: none;
+}
+
+.chip-field__other {
+  border-style: dashed;
+  color: var(--primary);
+}

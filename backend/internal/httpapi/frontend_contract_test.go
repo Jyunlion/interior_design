@@ -44,6 +44,8 @@ var frontendInputTypes = map[string]any{
 	"QuoteBundleInput":            store.QuoteBundleInput{},
 	"QuoteBundleNameInput":        store.QuoteBundleNameInput{},
 	"PunchItemInput":              store.PunchItemInput{},
+	"QuickRecordInput":            store.QuickRecordInput{},
+	"SiteLogInput":                store.SiteLogInput{},
 	"PunchDispatchInput":          store.PunchDispatchInput{},
 	"PunchFixInput":               store.PunchFixInput{},
 	"CrewRequestInput":            store.CrewRequestInput{},
