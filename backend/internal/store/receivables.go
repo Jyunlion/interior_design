@@ -148,7 +148,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	var profits map[int64]*CaseProfitReport
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
-			if overview.Receivables, err = s.listReceivables(ctx, everyCase, now); err != nil {
+			if overview.Receivables, err = s.listReceivables(ctx, everyRealCase, now); err != nil {
 				return err
 			}
 			return s.attachReceivableTokens(ctx, overview.Receivables)
@@ -161,11 +161,11 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		}),
 		readInto(&active, s.listActiveCaseMoney),
 		readInto(&overview.RetentionDue, func(ctx context.Context) ([]RetentionReceivable, error) {
-			return s.listRetentionDue(ctx, everyCase, now)
+			return s.listRetentionDue(ctx, everyRealCase, now)
 		}),
 		readInto(&billed, s.billedByCase),
 		readInto(&profits, func(ctx context.Context) (map[int64]*CaseProfitReport, error) {
-			return s.caseProfits(ctx, `c.archived_at IS NULL`)
+			return s.caseProfits(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
 		}),
 		readInto(&overview.Payables, s.listPayables),
 		readInto(&overview.RecentlyPaid, func(ctx context.Context) ([]Payable, error) {
@@ -314,7 +314,7 @@ func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]Re
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at DESC, p.id DESC`, formatTime(from), formatTime(to))
 	if err != nil {
@@ -365,8 +365,9 @@ func (s *Store) moneyByMonth(ctx context.Context, first time.Time, count int) ([
 		`SELECT month, SUM(received)::bigint, SUM(spent)::bigint FROM (
 		   SELECT to_char(paid_at::timestamptz AT TIME ZONE 'Asia/Taipei', 'YYYY-MM') AS month, amount AS received, 0 AS spent
 		     FROM milestone_payments WHERE paid_at >= ? AND paid_at < ?
-		   UNION ALL SELECT LEFT(refunded_on, 7), -amount, 0 FROM client_refunds WHERE refunded_on >= ? AND refunded_on < ?
-		   UNION ALL SELECT LEFT(paid_on, 7), 0, amount FROM case_expenses WHERE paid = 1 AND paid_on >= ? AND paid_on < ?
+		       AND milestone_id NOT IN (SELECT id FROM payment_milestones WHERE case_id = `+sampleCaseID+`)
+		   UNION ALL SELECT LEFT(refunded_on, 7), -amount, 0 FROM client_refunds WHERE refunded_on >= ? AND refunded_on < ? AND `+notOfSample("case_id")+`
+		   UNION ALL SELECT LEFT(paid_on, 7), 0, amount FROM case_expenses WHERE paid = 1 AND paid_on >= ? AND paid_on < ? AND `+notOfSample("case_id")+`
 		 ) moves GROUP BY month`, []any{formatTime(first), formatTime(end), from, to, from, to},
 		func(row rowScanner) error {
 			var m MonthMoney
@@ -384,7 +385,7 @@ func (s *Store) moneyByMonth(ctx context.Context, first time.Time, count int) ([
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	return s.queryPayables(ctx,
 		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 LEFT JOIN crew_claims k ON k.expense_id = e.id
 		 WHERE e.paid = 0
 		 ORDER BY e.spent_on, e.id`)
@@ -410,7 +411,7 @@ func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []st
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
 		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', ''
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
 }
@@ -475,7 +476,7 @@ func (s *Store) listActiveCaseMoney(ctx context.Context) ([]activeCaseMoney, err
 	cases := []activeCaseMoney{}
 	err := eachRow(ctx, s.db, "active case money",
 		`SELECT c.id, c.name, c.accepted_at IS NOT NULL,`+caseMoneyColumns+`
-		 FROM cases c WHERE c.archived_at IS NULL ORDER BY c.updated_at DESC, c.id DESC`, nil,
+		 FROM `+realCases+` c WHERE c.archived_at IS NULL ORDER BY c.updated_at DESC, c.id DESC`, nil,
 		func(row rowScanner) error {
 			var c activeCaseMoney
 			if err := row.Scan(&c.caseID, &c.caseName, &c.completed, &c.contractTotal, &c.contractTax, &c.expenseTotal); err != nil {
@@ -541,7 +542,7 @@ func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
 func (s *Store) listUnbilledAdvances(ctx context.Context) ([]AdvanceDue, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT c.id, c.name, COUNT(*), SUM(e.amount)
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE c.archived_at IS NULL AND e.reimbursable AND e.advance_milestone_id IS NULL
 		 GROUP BY c.id, c.name ORDER BY MIN(e.spent_on), c.id`)
 	if err != nil {

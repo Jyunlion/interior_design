@@ -521,7 +521,7 @@ function CaseFormPage() {
         </section>
       )}
       {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}
-      {existing && (
+      {existing && !existing.sample && (
         <CaseLifecycle
           caseData={existing}
           onChanged={setExisting}

@@ -27,7 +27,7 @@ type UninvoicedPayment struct {
 
 func (s *Store) UninvoicedPayments(ctx context.Context, monthStart *time.Time) ([]UninvoicedPayment, error) {
 	query := `SELECT p.id, m.id, c.id, c.name, m.name, ` + installmentLabel + `, m.kind, p.amount, p.paid_at, p.method, p.account_last5, c.client_name, ` + qualifiedInvoiceInfoColumns + `
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN ` + realCases + ` c ON c.id = m.case_id
 		 WHERE TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed`
 	args := []any{}
 	if monthStart != nil {

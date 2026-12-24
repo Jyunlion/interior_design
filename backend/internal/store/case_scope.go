@@ -1,17 +1,24 @@
 package store
 
 type caseScope struct {
-	all bool
-	id  int64
+	all      bool
+	realOnly bool
+	id       int64
 }
 
 func oneCase(id int64) caseScope {
 	return caseScope{id: id}
 }
 
-var everyCase = caseScope{all: true}
+var (
+	everyCase     = caseScope{all: true}
+	everyRealCase = caseScope{all: true, realOnly: true}
+)
 
 func (c caseScope) filter(column string) (string, []any) {
+	if c.realOnly {
+		return notOfSample(column), nil
+	}
 	if c.all {
 		return "TRUE", nil
 	}

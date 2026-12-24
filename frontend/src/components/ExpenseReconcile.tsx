@@ -6,6 +6,7 @@ import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, state
 import { decodeStatementFile } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
+import { listRealCases } from '../lib/realCases.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
@@ -174,8 +175,7 @@ function ExpenseReconcile() {
   const contacts = contactsInfo.value ?? []
 
   useEffect(() => {
-    api
-      .listCases()
+    listRealCases()
       .then(setCases)
       .catch((failure) => setError(errorMessage(failure)))
   }, [])

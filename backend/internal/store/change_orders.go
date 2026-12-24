@@ -420,7 +420,7 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		}
 		now := s.timestamp()
 		if status == ChangeOrderDraft {
-			if err := learnCatalog(ctx, tx, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
 				return err
 			}
 			if err := applyChangeOrderAmounts(ctx, tx, caseID, id, items); err != nil {

@@ -28,10 +28,10 @@ func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, t
 	err := eachRow(ctx, s.db, "last crew agreed pay",
 		`SELECT COALESCE(a.agreed_pay, a.day_rate), a.trade, a.case_id, c.name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.day_rate IS NOT NULL
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id
-		 WHERE (a.agreed_pay IS NOT NULL OR a.day_rate IS NOT NULL) AND (a.crew_name = ? OR EXISTS (
+		 WHERE (NOT c.is_sample OR c.id = ?) AND (a.agreed_pay IS NOT NULL OR a.day_rate IS NOT NULL) AND (a.crew_name = ? OR EXISTS (
 		   SELECT 1 FROM crew_contacts k WHERE (k.name = ? OR ? = ANY(`+crewAliasesOf+`)) AND `+crewContactMatch+`))
 		 ORDER BY (a.case_id = ?) DESC, a.starts_on DESC, a.id DESC`,
-		[]any{crewName, crewName, crewName, caseID},
+		[]any{caseID, crewName, crewName, crewName, caseID},
 		func(row rowScanner) error {
 			var pay CrewLastPay
 			if err := row.Scan(&pay.Amount, &pay.Trade, &pay.CaseID, &pay.CaseName, scanEntryDay(&pay.StartsOn), &pay.PerDay); err != nil {
@@ -66,7 +66,7 @@ func (s *Store) crewContactLastPays(ctx context.Context, contactID int64) ([]Cre
 	seen := map[string]bool{}
 	err := eachRow(ctx, s.db, "crew contact last pays",
 		`SELECT COALESCE(a.agreed_pay, a.day_rate), TRIM(a.trade), a.case_id, c.name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.day_rate IS NOT NULL
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE k.id = ? AND (a.agreed_pay IS NOT NULL OR a.day_rate IS NOT NULL)
 		 ORDER BY a.starts_on DESC, a.id DESC`,
 		[]any{contactID},

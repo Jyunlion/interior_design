@@ -120,7 +120,7 @@ func (s *Store) expenseMatchCandidates(ctx context.Context, withdrawals []domain
 	unpaidBefore := last.AddDate(0, 0, domain.ExpenseRecordedWindowDays).Format(time.DateOnly)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.id, e.case_id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid, COALESCE(e.paid_on, ''), COALESCE(e.expected_pay_on, '')
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE (e.paid = 1 AND (e.spent_on BETWEEN ? AND ? OR e.paid_on BETWEEN ? AND ?)) OR (e.paid = 0 AND e.spent_on <= ?)
 		 ORDER BY e.spent_on, e.id`,
 		from, to, from, to, unpaidBefore)

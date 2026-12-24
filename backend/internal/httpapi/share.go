@@ -19,6 +19,7 @@ type shareCase struct {
 	ClientName string `json:"clientName"`
 	StartOn    string `json:"startOn,omitempty"`
 	FinishOn   string `json:"finishOn,omitempty"`
+	Sample     bool   `json:"sample,omitempty"`
 
 	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
 
@@ -419,7 +420,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return shareView{}, err
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), c.ID)
-	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Logo: logo, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
+	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Logo: logo, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn, Sample: c.Sample}}
 	if c.AcceptedAt != nil {
 		view.Case.FinishOn = ""
 	}
@@ -559,7 +560,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareCrewPrice:
 		sheet, err := a.store.CrewPriceSheet(ctx, link.TargetID)
-		view.Case, view.CrewPrice, view.Fingerprint = shareCase{}, &sheet, sheet.Fingerprint
+		view.Case, view.CrewPrice, view.Fingerprint = shareCase{Sample: view.Case.Sample}, &sheet, sheet.Fingerprint
 		return view, err
 	case store.ShareDrawingApproval:
 		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)

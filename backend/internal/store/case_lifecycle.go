@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
-	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = COALESCE(archived_at, ?) WHERE id = ?`, s.timestamp())
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = COALESCE(archived_at, ?) WHERE id = ? AND NOT is_sample`, s.timestamp())
 }
 
 func (s *Store) UnarchiveCase(ctx context.Context, id int64) (Case, error) {
@@ -111,26 +111,34 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 		if !archived {
 			return fmt.Errorf("%w: archive the case before deleting it", ErrWrongState)
 		}
-		fileNames, err = casePhotoFiles(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		for _, step := range caseDeleteSteps(id) {
-			if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-				return fmt.Errorf("delete case data: %w", err)
-			}
-		}
-		return nil
+		fileNames, err = deleteCaseRows(ctx, tx, id)
+		return err
 	})
 	if err != nil {
 		return err
 	}
+	s.deleteCaseFiles(ctx, id, fileNames)
+	return nil
+}
+
+func deleteCaseRows(ctx context.Context, tx *Tx, id int64) (fileNames []string, err error) {
+	if fileNames, err = casePhotoFiles(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	for _, step := range caseDeleteSteps(id) {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return nil, fmt.Errorf("delete case data: %w", err)
+		}
+	}
+	return fileNames, nil
+}
+
+func (s *Store) deleteCaseFiles(ctx context.Context, id int64, fileNames []string) {
 	for _, file := range withThumbs(fileNames) {
 		if err := s.photos.Delete(ctx, file); err != nil {
 			slog.Warn("delete photo file", "case", id, "file", file, "error", err)
 		}
 	}
-	return nil
 }
 
 func casePhotoFiles(ctx context.Context, tx *Tx, caseID int64) ([]string, error) {

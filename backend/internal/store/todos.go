@@ -157,7 +157,7 @@ func (s *Store) listTodos(ctx context.Context, scope caseScope) (byCase[Todo], e
 
 func (s *Store) ListDueTodos(ctx context.Context) ([]Todo, error) {
 	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
-	return s.queryTodos(ctx, `c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on <= ?`, today)
+	return s.queryTodos(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on <= ?`, today)
 }
 
 func (s *Store) getTodo(ctx context.Context, id int64) (Todo, error) {

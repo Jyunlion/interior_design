@@ -201,7 +201,7 @@ func dateString(t time.Time) string {
 }
 
 func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	receivables, err := s.listReceivables(ctx, everyCase, now)
+	receivables, err := s.listReceivables(ctx, everyRealCase, now)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 }
 
 func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	pending, err := s.listPendingRetention(ctx, everyCase)
+	pending, err := s.listPendingRetention(ctx, everyRealCase)
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMilestone, []int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, `+installmentLabel+`, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on
-		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 FROM payment_milestones m JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL
 		 ORDER BY c.id, m.position, m.id`)
 	if err != nil {

@@ -319,7 +319,7 @@ func (s *Store) listDepositsDue(ctx context.Context, activeOnly bool) ([]Deposit
 	due := []DepositDue{}
 	err := eachRow(ctx, s.db, "deposits due",
 		`SELECT d.id, c.id, c.name, d.payee, d.amount, d.paid_on, d.expected_refund_on
-		 FROM case_deposits d JOIN cases c ON c.id = d.case_id
+		 FROM case_deposits d JOIN `+realCases+` c ON c.id = d.case_id
 		 WHERE d.refunded_on = '' AND (NOT ? OR c.archived_at IS NULL)
 		 ORDER BY d.expected_refund_on = '', d.expected_refund_on, d.paid_on, d.id`, []any{activeOnly},
 		func(row rowScanner) error {
@@ -338,10 +338,10 @@ func (s *Store) listDepositMoves(ctx context.Context, from, to string) ([]Deposi
 	moves := []DepositMove{}
 	err := eachRow(ctx, s.db, "deposit moves",
 		`SELECT d.id, c.id, c.name, d.payee, d.paid_on, d.amount, FALSE, 0, d.note
-		 FROM case_deposits d JOIN cases c ON c.id = d.case_id WHERE d.paid_on >= ? AND d.paid_on < ?
+		 FROM case_deposits d JOIN `+realCases+` c ON c.id = d.case_id WHERE d.paid_on >= ? AND d.paid_on < ?
 		 UNION ALL
 		 SELECT d.id, c.id, c.name, d.payee, d.refunded_on, d.refunded_amount, TRUE, d.amount - d.refunded_amount, d.note
-		 FROM case_deposits d JOIN cases c ON c.id = d.case_id WHERE d.refunded_on <> '' AND d.refunded_on >= ? AND d.refunded_on < ?
+		 FROM case_deposits d JOIN `+realCases+` c ON c.id = d.case_id WHERE d.refunded_on <> '' AND d.refunded_on >= ? AND d.refunded_on < ?
 		 ORDER BY 5, 7, 1`, []any{from, to, from, to},
 		func(row rowScanner) error {
 			var m DepositMove

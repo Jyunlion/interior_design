@@ -138,7 +138,10 @@ func (s *Store) getCatalogItem(ctx context.Context, id int64) (CatalogItem, erro
 	return item, notFoundIfNoRows(err)
 }
 
-func learnCatalog(ctx context.Context, tx *Tx, items []domain.LineItem, now string) error {
+func learnCatalog(ctx context.Context, tx *Tx, caseID int64, items []domain.LineItem, now string) error {
+	if sample, err := isSampleCase(ctx, tx, caseID); sample || err != nil {
+		return err
+	}
 	for _, item := range items {
 		if item.QuantityMilli < 0 {
 			continue

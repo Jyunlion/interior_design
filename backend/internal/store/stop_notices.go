@@ -192,7 +192,7 @@ func linkStopNoticeCases(ctx context.Context, tx *Tx, noticeID int64, caseIDs []
 	for _, caseID := range caseIDs {
 		var allowed bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT (archived_at IS NULL AND accepted_at IS NULL)
+			`SELECT (NOT is_sample AND archived_at IS NULL AND accepted_at IS NULL)
 			        OR EXISTS (SELECT 1 FROM stop_notice_cases WHERE stop_notice_id = ? AND case_id = cases.id)
 			 FROM cases WHERE id = ?`, noticeID, caseID).Scan(&allowed)
 		if err != nil {

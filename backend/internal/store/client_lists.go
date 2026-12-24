@@ -373,7 +373,7 @@ func (list clientList[I, L]) detail(ctx context.Context, s *Store, caseID int64)
 
 func (list clientList[I, L]) sources(ctx context.Context, s *Store, caseID int64) ([]ListSource, error) {
 	sources := []ListSource{}
-	err := eachRow(ctx, s.db, "list sources", `SELECT c.id, c.name, COUNT(*) FROM `+list.items+` i JOIN cases c ON c.id = i.case_id
+	err := eachRow(ctx, s.db, "list sources", `SELECT c.id, c.name, COUNT(*) FROM `+list.items+` i JOIN `+realCases+` c ON c.id = i.case_id
 		WHERE c.id <> ? GROUP BY c.id, c.name ORDER BY MAX(i.id) DESC LIMIT ?`, []any{caseID, maxListSourceCases}, func(row rowScanner) error {
 		var source ListSource
 		err := row.Scan(&source.CaseID, &source.Name, &source.Count)

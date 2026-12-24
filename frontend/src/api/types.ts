@@ -285,6 +285,7 @@ export type Case = CaseInput & {
   budgetQuote?: BudgetQuote | null
   designStage?: DesignStage | null
   coverPhotoId?: number
+  sample?: boolean
 }
 
 export type BudgetQuote = {
@@ -960,7 +961,7 @@ export type ShareView = {
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
-  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; acceptedAt?: string; workCalendar?: WorkCalendar }
+  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; acceptedAt?: string; workCalendar?: WorkCalendar; sample?: boolean }
   stopNotices?: ShareStopNotice[]
   crewPrice?: CrewPriceSheet
   quote?: Quote

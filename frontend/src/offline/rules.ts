@@ -55,6 +55,22 @@ export function withoutCosts(json: string): string {
   return JSON.stringify(JSON.parse(json, (key, value: unknown) => (costs.has(key) ? undefined : value)))
 }
 
+type AnyCase = { id?: number; sample?: boolean }
+
+const onlyCases = /^\/api\/cases(?:\/\d+)?$/
+
+export function withoutSample(path: string, json: string): { json: string | null; sample?: string } {
+  if (!onlyCases.test(path)) {
+    return { json }
+  }
+  const answer = JSON.parse(json) as AnyCase | AnyCase[]
+  if (!Array.isArray(answer)) {
+    return answer.sample ? { json: null, sample: caseOf(path) } : { json }
+  }
+  const sample = answer.find((c) => c.sample)
+  return sample ? { json: JSON.stringify(answer.filter((c) => c !== sample)), sample: String(sample.id) } : { json }
+}
+
 export function taipeiMinute(at: number): string {
   return new Date(at + 8 * 3_600_000).toISOString().slice(0, 16)
 }

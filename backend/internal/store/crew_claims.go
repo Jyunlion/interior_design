@@ -478,7 +478,7 @@ func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewC
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT cl.id, cl.case_id, c.name, cl.crew_assignment_id, a.crew_name, cl.claimant,
 		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id), a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at, `+crewClaimPayColumns("cl.id")+`
-		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
+		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN `+realCases+` c ON c.id = cl.case_id
 		 JOIN crew_contacts k ON `+crewClaimMatch+`
 		 LEFT JOIN case_expenses e ON e.id = cl.expense_id
 		 WHERE k.id = ?

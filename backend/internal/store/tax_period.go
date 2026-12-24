@@ -129,7 +129,7 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 func (s *Store) addTaxPeriodPayments(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, c.id, c.name, `+installmentLabel+`, m.kind, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(start), formatTime(end))
 	if err != nil {
@@ -180,7 +180,7 @@ func (report *TaxPeriodReport) addRefunds(moves []refundMove) {
 func (s *Store) addTaxPeriodInputs(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.id, c.id, c.name, e.spent_on, e.payee, e.invoice_no, e.reimbursable, e.amount
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE TRIM(e.invoice_no) <> '' AND e.spent_on >= ? AND e.spent_on < ?
 		 ORDER BY e.spent_on, e.id`, start.Format(time.DateOnly), end.Format(time.DateOnly))
 	if err != nil {

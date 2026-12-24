@@ -176,7 +176,7 @@ func (s *Store) ListAppointmentsBetween(ctx context.Context, from, to string) ([
 			return nil, fmt.Errorf("%w: from and to must be YYYY-MM-DD", ErrInvalid)
 		}
 	}
-	return s.queryAppointments(ctx, `c.archived_at IS NULL AND a.starts_on >= ? AND a.starts_on <= ?`, from, to)
+	return s.queryAppointments(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND a.starts_on >= ? AND a.starts_on <= ?`, from, to)
 }
 
 func (s *Store) getAppointment(ctx context.Context, id int64) (Appointment, error) {

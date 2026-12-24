@@ -22,7 +22,7 @@ func (s *Store) ListExpensePayees(ctx context.Context) ([]ExpensePayee, error) {
 	payees := []ExpensePayee{}
 	err := eachRow(ctx, s.db, "expense payees",
 		`SELECT payee, COALESCE((array_agg(trade ORDER BY id DESC) FILTER (WHERE trade <> ''))[1], ''), COUNT(*)
-		 FROM case_expenses WHERE spent_on >= ? GROUP BY payee ORDER BY COUNT(*) DESC, MAX(spent_on) DESC, payee LIMIT ?`, []any{since, usualPayeesShown},
+		 FROM case_expenses WHERE spent_on >= ? AND `+notOfSample("case_id")+` GROUP BY payee ORDER BY COUNT(*) DESC, MAX(spent_on) DESC, payee LIMIT ?`, []any{since, usualPayeesShown},
 		func(row rowScanner) error {
 			var payee ExpensePayee
 			if err := row.Scan(&payee.Payee, &payee.Trade, &payee.Times); err != nil {

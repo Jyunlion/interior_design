@@ -124,7 +124,7 @@ func (s *Store) payeeAnnualExpenses(ctx context.Context, from, to time.Time) ([]
 	expenses := []PayeeAnnualExpense{}
 	err := eachRow(ctx, s.db, "payee annual expenses",
 		`SELECT e.id, c.id, c.name, e.paid_on, e.payee, e.trade, e.note, e.amount, e.reimbursable
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?
 		 ORDER BY e.paid_on, e.spent_on, e.id`, []any{from.Format(time.DateOnly), to.Format(time.DateOnly)},
 		func(row rowScanner) error {

@@ -26,7 +26,7 @@ var (
 			FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = l.target_id)
 	END`)
 	crewVisitFingerprint = fingerprintOf(`json_build_array(` + crewVisitTerms + `)`)
-	statementFingerprint = fingerprintOf(`(SELECT json_agg(json_build_array(e.case_id, e.spent_on, e.trade, e.note, e.amount, e.paid, e.paid_on, e.expected_pay_on) ORDER BY e.id) FROM case_expenses e WHERE ` + crewPayeeMatch + `)`)
+	statementFingerprint = fingerprintOf(`(SELECT json_agg(json_build_array(e.case_id, e.spent_on, e.trade, e.note, e.amount, e.paid, e.paid_on, e.expected_pay_on) ORDER BY e.id) FROM case_expenses e WHERE ` + crewPayeeMatch + ` AND ` + notOfSample("e.case_id") + `)`)
 )
 
 var guardedShareKinds = []string{string(ShareQuote), string(ShareChangeOrder), string(ShareSettlement), string(ShareAcceptance), string(ShareHandover), string(ShareCrew)}

@@ -199,6 +199,23 @@ describe('offline worker', () => {
     expect(caches.paths(keptAnswers)).toEqual(['/api/cases/44'])
   })
 
+  it('keeps nothing of the sample case', async () => {
+    const { caches, get, network, settle } = setUp({
+      '/api/cases/9/todos': json([]),
+      '/api/cases/9': json({ id: 9, sample: true }),
+      '/api/cases/9/schedule': json([]),
+      '/api/cases': json([{ id: 9, sample: true }, { id: 4 }]),
+      '/api/cases/4': json({ id: 4 }),
+    })
+    for (const path of ['/api/cases/9/todos', '/api/cases/9', '/api/cases/9/schedule', '/api/cases', '/api/cases/4']) {
+      await get(path)
+      await settle()
+    }
+    expect(caches.paths(keptAnswers)).toEqual(['/api/cases', '/api/cases/4'])
+    network.up = false
+    expect((await get('/api/cases'))?.body).toBe('[{"id":4}]')
+  })
+
   it('works as before when the phone refuses to store anything', async () => {
     const refused = { open: () => Promise.reject(new DOMException('full', 'QuotaExceededError')), match: () => Promise.reject(new Error('refused')), keys: async () => [], delete: async () => false }
     const { get, settle, worker } = setUp({ ...shellAnswers, '/api/cases': json([]) }, { caches: refused as unknown as FakeCacheStorage })

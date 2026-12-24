@@ -353,7 +353,7 @@ func (s *Store) openOverpayments(ctx context.Context, activeOnly bool) ([]OpenOv
 	archived := map[int64]bool{}
 	refunded := map[int64]int64{}
 	err := eachRow(ctx, s.db, "overpayment cases",
-		`SELECT id, name, archived_at IS NOT NULL,`+refundedTotalColumn+` FROM cases WHERE (NOT ? OR archived_at IS NULL) ORDER BY id`, []any{activeOnly},
+		`SELECT id, name, archived_at IS NOT NULL,`+refundedTotalColumn+` FROM `+realCases+` cases WHERE (NOT ? OR archived_at IS NULL) ORDER BY id`, []any{activeOnly},
 		func(row rowScanner) error {
 			var id, total int64
 			var name string
@@ -404,7 +404,7 @@ func (s *Store) refundMoves(ctx context.Context, from, to string) ([]refundMove,
 		`SELECT r.id, c.id, c.name, c.client_name, r.refunded_on, r.amount, r.method, r.note, r.credit_note_no, r.original_invoice_no,
 		   EXISTS (SELECT 1 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
 		           WHERE m.case_id = r.case_id AND TRIM(p.receipt_no) <> '')
-		 FROM client_refunds r JOIN cases c ON c.id = r.case_id
+		 FROM client_refunds r JOIN `+realCases+` c ON c.id = r.case_id
 		 WHERE r.refunded_on >= ? AND r.refunded_on < ? ORDER BY r.refunded_on, r.id`, []any{from, to},
 		func(row rowScanner) error {
 			var m refundMove

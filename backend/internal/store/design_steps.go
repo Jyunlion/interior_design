@@ -231,7 +231,7 @@ func (s *Store) ClientDesignSchedule(ctx context.Context, caseID int64) (ClientD
 func (s *Store) designStepsBetween(ctx context.Context, from, to string) ([]DatedDesignStep, error) {
 	steps := []DatedDesignStep{}
 	err := eachRow(ctx, s.db, "dated design steps",
-		`SELECT ds.id, c.name, ds.name, ds.due_on FROM design_steps ds JOIN cases c ON c.id = ds.case_id
+		`SELECT ds.id, c.name, ds.name, ds.due_on FROM design_steps ds JOIN `+realCases+` c ON c.id = ds.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NULL AND `+openDesignStep+` AND ds.due_on >= ? AND ds.due_on <= ? ORDER BY ds.due_on, ds.id`,
 		[]any{from, to},
 		func(row rowScanner) error {
