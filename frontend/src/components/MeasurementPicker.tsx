@@ -8,17 +8,20 @@ type Props = {
   spaces: Measurement[]
   unit: string
   onPick: (patch: { quantity: string; unit: string }, rooms: string[]) => void
+  startsOpen?: boolean
+  onClose?: () => void
 }
 
-function MeasurementPicker({ spaces, unit, onPick }: Props) {
+function MeasurementPicker({ spaces, unit, onPick, startsOpen = false, onClose }: Props) {
   const initial = spaces.length === 1 ? [0] : []
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startsOpen)
   const [chosen, setChosen] = useState<number[]>(initial)
   const [picked, setPicked] = useState('')
 
   function close() {
     setOpen(false)
     setChosen(initial)
+    onClose?.()
   }
 
   if (!open) {

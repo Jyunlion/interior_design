@@ -51,6 +51,7 @@ import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
+import '../styles/quote-desk.css'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -408,7 +409,7 @@ function ChangeOrderPage() {
   const handling = studioGate.checking || unitGuard.checking || sending
 
   return (
-    <main className="page page--with-bar">
+    <main className={editable ? 'page page--with-bar page--wide' : 'page page--with-bar'}>
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
       <div className="held-while-sending" inert={sending}>
       {order && awaitingClient && (
@@ -465,37 +466,43 @@ function ChangeOrderPage() {
               {afterSignText(afterSign)}
             </p>
           )}
-          <label className="field">
-            <span>原因說明</span>
-            <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>工期增加（天，選填）</span>
-            <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>請業主回覆期限</span>
-            <select className="input" value={replyDays} onChange={(e) => setReplyDays(Number(e.target.value))}>
-              {replyDayOptions.map((days) => (
-                <option key={days} value={days}>
-                  {days === 0 ? '不設期限' : `送出後 ${days} 天內`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
-          <h2>現場照片</h2>
-          <p className="hint">業主簽認時看得到。</p>
-          {caseId > 0 && (
-            <PhotoUploader
-              key={uploaderRound}
-              caseId={caseId}
-              photoIds={photoIds}
-              onChange={setPhotoIds}
-              onPendingChange={setPhotosPending}
-              persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined}
-            />
-          )}
+          <div className="quote-desk">
+            <div className="quote-desk__column">
+              <label className="field">
+                <span>原因說明</span>
+                <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>工期增加（天，選填）</span>
+                <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>請業主回覆期限</span>
+                <select className="input" value={replyDays} onChange={(e) => setReplyDays(Number(e.target.value))}>
+                  {replyDayOptions.map((days) => (
+                    <option key={days} value={days}>
+                      {days === 0 ? '不設期限' : `送出後 ${days} 天內`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
+            </div>
+            <div className="quote-desk__column">
+              <h2>現場照片</h2>
+              <p className="hint">業主簽認時看得到。</p>
+              {caseId > 0 && (
+                <PhotoUploader
+                  key={uploaderRound}
+                  caseId={caseId}
+                  photoIds={photoIds}
+                  onChange={setPhotoIds}
+                  onPendingChange={setPhotosPending}
+                  persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined}
+                />
+              )}
+            </div>
+          </div>
         </div>
       ) : (
         order && (

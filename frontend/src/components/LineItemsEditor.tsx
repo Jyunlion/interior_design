@@ -6,11 +6,15 @@ import { formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
+import type { PasteUndo } from '../lib/pasteItems.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
+import { useItemsGrid } from '../lib/useItemsGrid.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import AddItemsSheet, { type ItemSource } from './AddItemsSheet.tsx'
 import BundlePicker from './BundlePicker.tsx'
+import DeskGrid from './DeskGrid.tsx'
+import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
 import ItemForm, { type FieldAlert } from './ItemForm.tsx'
 import ListItemsSheet from './ListItemsSheet.tsx'
@@ -115,16 +119,21 @@ function LineItemsEditor({
   const sourcesRequested = useRef(false)
   const reveal = useRef<'open' | 'summary' | 'landed' | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const grid = useItemsGrid()
+  const desk = grid !== null
+  const [cellRequest, setCellRequest] = useState<CellRequest | null>(null)
+  const [leftOut, setLeftOut] = useState<string[]>([])
+  const [pasted, setPasted] = useState<PasteUndo | null>(null)
 
   const openItem = items.find(({ key }) => key === openKey)
-  const heldNow = openItem ? held : null
+  const heldNow = openItem && !desk ? held : null
   const groups = groupItems(items, heldNow)
   const ordered = groups.flatMap((group) => group.items)
   const position = new Map(ordered.map((item, index) => [item.key, index + 1]))
   const long = items.length > openAllUpTo
   const folds = long && !showAll
   const searching = long && query.trim() !== ''
-  const visible = (item: DraftItem) => !searching || item.key === openKey || matchesSearch(item, query)
+  const visible = (item: DraftItem) => !searching || (desk ? !leftOut.includes(item.key) : item.key === openKey || matchesSearch(item, query))
   const shownGroups = groups.map((group) => ({ group, rows: group.items.filter(visible) })).filter(({ rows }) => rows.length > 0)
   const shownItems = shownGroups.flatMap(({ rows }) => rows)
   const headed = groups.length > 1 || sectionsOf(items).some((section) => section !== sectionOf({ trade: '' }))
@@ -135,7 +144,7 @@ function LineItemsEditor({
   const removal = useUndoableRemoval(items, onChange)
 
   useEffect(() => {
-    if ((openKey === null && sheet !== 'add') || catalogRequested.current) {
+    if ((openKey === null && sheet !== 'add' && !desk) || catalogRequested.current) {
       return
     }
     catalogRequested.current = true
@@ -143,7 +152,7 @@ function LineItemsEditor({
       .listCatalog('')
       .then((listed) => Array.isArray(listed) && setCatalog(listed))
       .catch(() => undefined)
-  }, [openKey, sheet])
+  }, [openKey, sheet, desk])
 
   useEffect(() => {
     if (sheet !== 'add' || sourcesRequested.current) {
@@ -169,7 +178,7 @@ function LineItemsEditor({
     }
     reveal.current = null
     if (wanted === 'landed') {
-      root.current?.querySelector('.item-row--landed')?.scrollIntoView?.({ block: 'center' })
+      root.current?.querySelector('.item-row--landed, .items-grid__row--landed')?.scrollIntoView?.({ block: 'center' })
       return
     }
     const row = root.current?.querySelector('.item-row--open')
@@ -186,12 +195,26 @@ function LineItemsEditor({
 
   useImperativeHandle(editorRef, () => ({
     revealItem(key: string, field: ItemField) {
+      if (desk) {
+        search('')
+        goToCell(key, field, field)
+        return
+      }
       if (openKey !== key) {
         show(key, settled())
       }
       setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
     },
   }))
+
+  function goToCell(key: string, field: ItemField, alert: ItemField | null = null) {
+    setCellRequest((current) => ({ key, field, alert, seq: (current?.seq ?? 0) + 1 }))
+  }
+
+  function search(text: string) {
+    setQuery(text)
+    setLeftOut(text.trim() ? items.filter((item) => !matchesSearch(item, text)).map(({ key }) => key) : [])
+  }
 
   function settled(): DraftItem[] {
     return settleHeld(items, heldNow)
@@ -203,12 +226,19 @@ function LineItemsEditor({
     }
   }
 
-  function show(key: string, next: DraftItem[], how: 'open' | 'summary' = 'open') {
+  function show(key: string, next: DraftItem[], how: 'open' | 'summary' = 'open', cell: ItemField = 'name') {
     const item = next.find((candidate) => candidate.key === key)
     if (!item) {
       return
     }
     commit(next)
+    if (desk) {
+      setWorkingKey(key)
+      setLanded([])
+      setNotice('')
+      goToCell(key, cell)
+      return
+    }
     reveal.current = how
     setInherited(null)
     setOpenKey(key)
@@ -325,7 +355,7 @@ function LineItemsEditor({
     const added = items.filter(({ key }) => session.keys.includes(key))
     const unfinished = groupItems(added).flatMap((group) => group.items).find((item) => isUnpriced(item) || lacksQuantity(item))
     if (unfinished) {
-      show(unfinished.key, items)
+      show(unfinished.key, items, 'open', isUnpriced(unfinished) ? 'unitPrice' : 'quantity')
       setLanded(session.keys)
     } else {
       land(session.keys, items, `已加入 ${added.length} 項`)
@@ -380,7 +410,7 @@ function LineItemsEditor({
   const menuActions: ItemAction[] = [
     ...menu,
     ...(sectionsOf(items).length > 1 ? [{ label: '工種順序', onSelect: () => openSheetSettled('order') }] : []),
-    ...(long && !searching ? [{ label: showAll ? '一次只展開一個工種' : '全部展開', onSelect: toggleShowAll }] : []),
+    ...(long && !searching && !desk ? [{ label: showAll ? '一次只展開一個工種' : '全部展開', onSelect: toggleShowAll }] : []),
     ...(canSaveBundle ? [{ label: '存成套組', onSelect: () => openSheetSettled('saveBundle') }] : []),
   ]
 
@@ -394,6 +424,14 @@ function LineItemsEditor({
     setOpenKey(null)
     setNotice('')
     setSheet(next)
+  }
+
+  function applyPaste(next: DraftItem[], done: PasteUndo) {
+    onChange(next)
+    setPasted(done)
+    if (done.added.length > 0) {
+      land(done.added, next, '')
+    }
   }
 
   function footer(item: DraftItem) {
@@ -424,6 +462,10 @@ function LineItemsEditor({
         />
       </>
     )
+  }
+
+  function gapsOf(group: ItemGroup): string[] {
+    return groupGaps(group, needsCheck ? group.items.filter(needsCheck).length : 0)
   }
 
   function row(item: DraftItem) {
@@ -476,66 +518,135 @@ function LineItemsEditor({
     )
   }
 
-  return (
-    <div ref={root} className="items-editor">
-      {(long || (menuActions.length > 0 && items.some((item) => item.name.trim()))) && (
-        <div className="items-editor__head">
-          {long ? (
-            <input className="input" type="search" aria-label="找項目" placeholder={`在 ${items.length} 項裡找項目、工種、空間`} value={query} onChange={(event) => setQuery(event.target.value)} />
-          ) : (
-            <h2>項目</h2>
-          )}
-          {menuActions.length > 0 && <ItemActionsMenu label="項目清單的其他動作" actions={menuActions} bare />}
-        </div>
+  const head = (long || desk || (menuActions.length > 0 && items.some((item) => item.name.trim()))) && (
+    <div className="items-editor__head">
+      {(!long || desk) && <h2>項目</h2>}
+      {long && (
+        <input className="input" type="search" aria-label="找項目" placeholder={`在 ${items.length} 項裡找項目、工種、空間`} value={query} onChange={(event) => search(event.target.value)} />
       )}
-      {shownGroups.map(({ group, rows }) => {
-        const { section } = group
-        const open = !headed || sectionOpen(section)
-        const gaps = groupGaps(group, needsCheck ? group.items.filter(needsCheck).length : 0)
-        return (
-          <section key={section} className="trade-group" aria-label={headed ? section : '項目'}>
-            {headed && (
-              <h3 className="trade-group__head">
-                <button type="button" className="trade-group__toggle" aria-expanded={open} disabled={searching} onClick={(event) => toggleSection(section, event.currentTarget)}>
-                  <span className="trade-group__name">{section}</span>
-                  <span className="trade-group__count">{searching ? `找到 ${rows.length} 項` : `${group.count} 項`}</span>
-                  <Money amount={group.subtotal} />
-                  <span className="trade-group__chevron" aria-hidden="true" />
-                  {gaps.length > 0 && (
-                    <span className="trade-group__gaps">
-                      {gaps.map((gap) => (
-                        <span key={gap} className="badge badge--warning">
-                          {gap}
+      {desk && (
+        <button type="button" className="button button--small" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+          ＋ 加項目
+        </button>
+      )}
+      {menuActions.length > 0 && <ItemActionsMenu label="項目清單的其他動作" actions={menuActions} bare />}
+    </div>
+  )
+
+  const table = desk && (
+    <>
+      <DeskGrid
+        grid={grid}
+        items={items}
+        groups={shownGroups.map(({ group, rows }) => ({ group, rows, gaps: gapsOf(group) }))}
+        position={position}
+        catalog={catalog}
+        units={quickUnits(catalog)}
+        trades={tradeChoices(items, catalog)}
+        rooms={[...spaces.map((space) => space.name), ...needSpaces]}
+        spaces={spaces}
+        allowDeduction={allowDeduction}
+        needsCheck={needsCheck}
+        landed={landed}
+        request={cellRequest}
+        tools={head}
+        empty={searching && shownGroups.length === 0 ? `報價裡沒有「${query.trim()}」` : ''}
+        onChange={onChange}
+        onPasted={applyPaste}
+        onPickCatalog={fillFromCatalog}
+        onDuplicate={duplicate}
+        onRemove={remove}
+        onWorkOn={setWorkingKey}
+      />
+      <div className="items-editor__add">
+        {notice && (
+          <p className="items-editor__notice" role="status">
+            {notice}
+          </p>
+        )}
+        <UndoNotice removal={removal} />
+        {pasted && items.some(({ key }) => pasted.keys.includes(key)) && (
+          <div className="notice notice--action" role="status">
+            <span>{pasted.text}</span>
+            <span className="items-editor__pasted">
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                aria-label="復原貼上"
+                onClick={() => {
+                  onChange(pasted.undo(items))
+                  setPasted(null)
+                }}
+              >
+                復原
+              </button>
+              <button type="button" className="button button--quiet button--small" aria-label="關閉貼上的提示" onClick={() => setPasted(null)}>
+                ✕
+              </button>
+            </span>
+          </div>
+        )}
+      </div>
+    </>
+  )
+
+  return (
+    <div ref={root} className={desk ? 'items-editor items-editor--desk' : 'items-editor'}>
+      {!desk && head}
+      {desk ? (
+        table
+      ) : (
+        <>
+          {shownGroups.map(({ group, rows }) => {
+            const { section } = group
+            const open = !headed || sectionOpen(section)
+            const gaps = gapsOf(group)
+            return (
+              <section key={section} className="trade-group" aria-label={headed ? section : '項目'}>
+                {headed && (
+                  <h3 className="trade-group__head">
+                    <button type="button" className="trade-group__toggle" aria-expanded={open} disabled={searching} onClick={(event) => toggleSection(section, event.currentTarget)}>
+                      <span className="trade-group__name">{section}</span>
+                      <span className="trade-group__count">{searching ? `找到 ${rows.length} 項` : `${group.count} 項`}</span>
+                      <Money amount={group.subtotal} />
+                      <span className="trade-group__chevron" aria-hidden="true" />
+                      {gaps.length > 0 && (
+                        <span className="trade-group__gaps">
+                          {gaps.map((gap) => (
+                            <span key={gap} className="badge badge--warning">
+                              {gap}
+                            </span>
+                          ))}
                         </span>
-                      ))}
-                    </span>
-                  )}
+                      )}
+                    </button>
+                  </h3>
+                )}
+                {open && <ul className="trade-group__items">{rows.map(row)}</ul>}
+                {undoSection === section && <UndoNotice removal={removal} />}
+              </section>
+            )
+          })}
+          {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
+          {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
+          <p className="items-editor__total">
+            合計 <Money amount={total} />
+          </p>
+          {(!openItem || notice) && (
+            <div className="items-editor__add">
+              {notice && (
+                <p className="items-editor__notice" role="status">
+                  {notice}
+                </p>
+              )}
+              {!openItem && (
+                <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+                  ＋ 加項目
                 </button>
-              </h3>
-            )}
-            {open && <ul className="trade-group__items">{rows.map(row)}</ul>}
-            {undoSection === section && <UndoNotice removal={removal} />}
-          </section>
-        )
-      })}
-      {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
-      {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
-      <p className="items-editor__total">
-        合計 <Money amount={total} />
-      </p>
-      {(!openItem || notice) && (
-        <div className="items-editor__add">
-          {notice && (
-            <p className="items-editor__notice" role="status">
-              {notice}
-            </p>
+              )}
+            </div>
           )}
-          {!openItem && (
-            <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
-              ＋ 加項目
-            </button>
-          )}
-        </div>
+        </>
       )}
       {sheet === 'add' && (
         <AddItemsSheet

@@ -14,11 +14,12 @@ type Props = {
   text?: string
   bare?: boolean
   id?: string
+  tabStop?: boolean
 }
 
 const spaceForHeader = 120
 
-function ItemActionsMenu({ label, actions, text, bare = false, id }: Props) {
+function ItemActionsMenu({ label, actions, text, bare = false, id, tabStop = true }: Props) {
   const [open, setOpen] = useState(false)
   const [below, setBelow] = useState(false)
   const menuId = useId()
@@ -92,6 +93,7 @@ function ItemActionsMenu({ label, actions, text, bare = false, id }: Props) {
         ref={triggerRef}
         type="button"
         className={text ? 'button button--secondary button--small' : 'button button--secondary item-menu__trigger'}
+        tabIndex={tabStop ? undefined : -1}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}

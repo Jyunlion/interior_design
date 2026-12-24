@@ -2,6 +2,7 @@ import { uncostedItemsText } from '../lib/caseProfit.ts'
 import { expectedMargin, marginTitle, quotedMarginName } from '../lib/expenses.ts'
 import { type DraftItem, draftMargin } from '../lib/items.ts'
 import { useTargetMargin } from '../lib/targetMargin.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import Money from './Money.tsx'
 
 type Props = { name?: string; drafts: DraftItem[]; discount: number; editable: boolean }
@@ -9,8 +10,9 @@ type Props = { name?: string; drafts: DraftItem[]; discount: number; editable: b
 function QuoteMargin({ name = quotedMarginName, drafts, discount, editable }: Props) {
   const { revenue, cost, missingCost, missingTrades } = draftMargin(drafts, discount)
   const target = useTargetMargin()
+  const wide = useWideScreen()
   if (cost === 0) {
-    return editable ? <p className="hint">點項目填「成本單價」，算出{name}（只有你看得到）。</p> : null
+    return editable ? <p className="hint">{wide ? '打開「成本與毛利」填成本單價' : '點項目填「成本單價」'}，算出{name}（只有你看得到）。</p> : null
   }
   const margin = expectedMargin(revenue, cost, missingCost > 0)
   return (

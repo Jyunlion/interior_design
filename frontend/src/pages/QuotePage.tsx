@@ -78,6 +78,7 @@ import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
 import { useQuoteNote } from '../lib/useQuoteNote.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
+import '../styles/quote-desk.css'
 
 const noEstimates: Estimate[] = []
 
@@ -575,7 +576,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   )
 
   return (
-    <main className="page page--with-bar">
+    <main className={quote.status === 'draft' ? 'page page--with-bar page--wide' : 'page page--with-bar'}>
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
       <div className="held-while-sending" inert={sending.busy}>
       {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
@@ -668,106 +669,112 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       )}
       <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} onWaiting={setWaitingQuestions} />
       {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
-      <QuoteBudget
-        budget={caseData?.budget}
-        budgetText={caseData?.budgetQuote?.budgetText}
-        total={amounts.total}
-        quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
-        note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
-        items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
-      />
-      {comparison && (
-        <div ref={estimateBox} tabIndex={-1}>
-          <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
-        </div>
-      )}
-      {!pricesFirst && crewPrices}
-      <QuoteMargin
-        drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
-        discount={amounts.discount + amounts.designCredit}
-        editable={quote.status === 'draft'}
-      />
-      {quote.status === 'draft' && (
-        <label className="field">
-          <span>優惠折讓（選填）</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            placeholder="例：抹零 3456"
-            value={discount}
-            onChange={(event) => {
-              setDiscount(event.target.value)
-              markEdited()
-            }}
+      <div className="quote-desk">
+        <div className="quote-desk__column">
+          <QuoteBudget
+            budget={caseData?.budget}
+            budgetText={caseData?.budgetQuote?.budgetText}
+            total={amounts.total}
+            quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
+            note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
+            items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
           />
-          <span className="hint">合約金額以折讓後的總計為準。</span>
-        </label>
-      )}
-      {quote.status === 'draft' && <MoneyReading text={discount} />}
-      {quote.status === 'draft' && (
-        <QuoteDesignCredit
-          quote={quote}
-          applied={creditApplied}
-          credit={amounts.designCredit}
-          warning={doubleCreditWarning(drafts, discount, amounts.designCredit)}
-          onChange={changeCredit}
-        />
-      )}
-      {quote.status === 'draft' && (
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={taxRate > 0}
-            onChange={(event) => {
-              setTaxRate(event.target.checked ? BUSINESS_TAX_PERCENT : 0)
-              markEdited()
-            }}
+          {comparison && (
+            <div ref={estimateBox} tabIndex={-1}>
+              <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
+            </div>
+          )}
+          {!pricesFirst && crewPrices}
+          <QuoteMargin
+            drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
+            discount={amounts.discount + amounts.designCredit}
+            editable={quote.status === 'draft'}
           />
-          <span>
-            加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）
-            {taxRate > 0 && (
-              <span className="hint">
-                {' '}
-                營業稅 <Money amount={amounts.tax} />
-                ，請款分期和之後的變更單也含稅。
+          {quote.status === 'draft' && (
+            <label className="field">
+              <span>優惠折讓（選填）</span>
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder="例：抹零 3456"
+                value={discount}
+                onChange={(event) => {
+                  setDiscount(event.target.value)
+                  markEdited()
+                }}
+              />
+              <span className="hint">合約金額以折讓後的總計為準。</span>
+            </label>
+          )}
+          {quote.status === 'draft' && <MoneyReading text={discount} />}
+          {quote.status === 'draft' && (
+            <QuoteDesignCredit
+              quote={quote}
+              applied={creditApplied}
+              credit={amounts.designCredit}
+              warning={doubleCreditWarning(drafts, discount, amounts.designCredit)}
+              onChange={changeCredit}
+            />
+          )}
+          {quote.status === 'draft' && (
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={taxRate > 0}
+                onChange={(event) => {
+                  setTaxRate(event.target.checked ? BUSINESS_TAX_PERCENT : 0)
+                  markEdited()
+                }}
+              />
+              <span>
+                加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）
+                {taxRate > 0 && (
+                  <span className="hint">
+                    {' '}
+                    營業稅 <Money amount={amounts.tax} />
+                    ，請款分期和之後的變更單也含稅。
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-        </label>
-      )}
-      {quote.status === 'draft' ? (
-        <label className="field">
-          <span>備註與條款（業主會看到）</span>
-          <textarea
-            className="input"
-            rows={5}
-            value={terms}
-            onChange={(event) => {
-              setTerms(event.target.value)
-              markEdited()
-            }}
-          />
-          <span className="hint">下一份新報價會沿用這次的內容。</span>
-        </label>
-      ) : (
-        quote.terms && <QuoteTerms terms={quote.terms} />
-      )}
-      {showMilestones && (
-        <QuoteMilestones
-          caseId={quote.caseId}
-          milestones={milestones}
-          isRevision={isRevision}
-          quoteGap={quoteGapText(payments?.reconciliation, { version: quote.version, total: amounts.total })}
-          pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
-          presetsRef={milestonePresets}
-          busy={settingMilestones}
-          onPreset={(preset) => void applyPreset(quote.caseId, preset)}
-        />
-      )}
-      <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
-        下載 Excel
-      </a>
-      {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
+            </label>
+          )}
+        </div>
+        <div className="quote-desk__column">
+          {quote.status === 'draft' ? (
+            <label className="field">
+              <span>備註與條款（業主會看到）</span>
+              <textarea
+                className="input"
+                rows={5}
+                value={terms}
+                onChange={(event) => {
+                  setTerms(event.target.value)
+                  markEdited()
+                }}
+              />
+              <span className="hint">下一份新報價會沿用這次的內容。</span>
+            </label>
+          ) : (
+            quote.terms && <QuoteTerms terms={quote.terms} />
+          )}
+          {showMilestones && (
+            <QuoteMilestones
+              caseId={quote.caseId}
+              milestones={milestones}
+              isRevision={isRevision}
+              quoteGap={quoteGapText(payments?.reconciliation, { version: quote.version, total: amounts.total })}
+              pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
+              presetsRef={milestonePresets}
+              busy={settingMilestones}
+              onPreset={(preset) => void applyPreset(quote.caseId, preset)}
+            />
+          )}
+          <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
+            下載 Excel
+          </a>
+          {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
+        </div>
+      </div>
       </div>
       {quote.status === 'draft' && checkThenSend.failed && (
         <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
