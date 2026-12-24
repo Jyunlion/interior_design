@@ -115,7 +115,7 @@ describe('todayTasks', () => {
     expect(todayTasks(cases, [payable(20000), payable(9000)])).toEqual([
       { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 29,000', to: '/money#payables' },
       { key: 'transferReports', label: '業主已回報匯款，待確認 1 筆', detail: '林宅', to: '/cases/1?tab=payments' },
-      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
+      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money#billable' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅' },
       { key: 'clientReplies', label: '業主回覆待看 2 件', detail: '陳宅', to: '/cases/2?tab=schedule' },

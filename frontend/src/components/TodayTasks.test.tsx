@@ -239,7 +239,7 @@ describe('TodayTasks groups', () => {
     const calls = stubApi([])
     renderTasks(twoCases())
     fireEvent.click(await screen.findByRole('button', { name: '還有 1 案：可以請款 3 期' }))
-    expect(screen.getByRole('link', { name: '可以請款 3 期，一起看 ›' })).toHaveAttribute('href', '/money')
+    expect(screen.getByRole('link', { name: '可以請款 3 期，一起看 ›' })).toHaveAttribute('href', '/money#billable')
     fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：可以請款 2 期（陳宅）' }))
     expect(screen.queryByText('2 案都延後')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：可以請款 2 期（陳宅）$/ }))

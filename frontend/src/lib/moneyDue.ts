@@ -1,68 +1,104 @@
-import type { AdvanceDue, BillingReadyMilestone, Receivable, ReceivablesOverview, RetentionReceivable } from '../api/types.ts'
-import { billingDuePath, installmentPath } from './billingTrigger.ts'
-import { billingByCase, overduePayments } from './payments.ts'
+import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
+import { billingDuePath } from './billingTrigger.ts'
+import { monthDay } from './dateText.ts'
+import { formatMoney, formatNearDate } from './format.ts'
+import { billingByCase, overdueNudgeMessage, paymentMessage, paymentShortfall } from './payments.ts'
+import { shareUrl } from './share.ts'
+import { daysBetween } from './todos.ts'
 
 export type BillableInstallment = Pick<BillingReadyMilestone, 'milestoneId' | 'caseId' | 'caseName' | 'name' | 'amount'> & { clientName: string }
 
 type CaseMoney = { caseId: number; caseName: string; amount: number; to: string }
 
-export type CollectRow =
-  | (CaseMoney & { kind: 'overdue'; items: Receivable[] })
-  | (CaseMoney & { kind: 'reported'; items: Receivable[] })
-  | (CaseMoney & { kind: 'billable'; items: BillableInstallment[] })
-  | (CaseMoney & { kind: 'advance'; count: number })
+export type UnaskedRow = (CaseMoney & { kind: 'billable'; items: BillableInstallment[] }) | (CaseMoney & { kind: 'advance'; count: number })
 
-function sumOf(items: { amount: number }[]): number {
+export type OwedGroup = { anchor: string; title: string; late: boolean; items: Receivable[] }
+
+export function sumOf(items: { amount: number }[]): number {
   return items.reduce((sum, { amount }) => sum + amount, 0)
-}
-
-function paymentsPath(caseId: number, items: { milestoneId: number }[]): string {
-  return installmentPath(caseId, items[0].milestoneId)
 }
 
 export function reportedAmount(receivable: Pick<Receivable, 'amount' | 'reportedAmount'>): number {
   return receivable.reportedAmount || receivable.amount
 }
 
-function overdueRows(overdue: Receivable[]): CollectRow[] {
-  return billingByCase(overdue).map(({ caseId, items }) => ({ kind: 'overdue', caseId, caseName: items[0].caseName, amount: sumOf(items), to: paymentsPath(caseId, items), items }))
+function agreedDay({ dueAgreed, dueOn }: Receivable): string {
+  return dueAgreed === false ? '' : (dueOn ?? '')
 }
 
-function reportedRows(reported: Receivable[]): CollectRow[] {
-  return billingByCase(reported).map(({ caseId, items }) => ({
-    kind: 'reported',
-    caseId,
-    caseName: items[0].caseName,
-    amount: items.reduce((sum, item) => sum + reportedAmount(item), 0),
-    to: paymentsPath(caseId, items),
-    items,
-  }))
+function byDeadline(a: Receivable, b: Receivable): number {
+  const [dayOfA, dayOfB] = [agreedDay(a), agreedDay(b)]
+  return dayOfA && dayOfB ? dayOfA.localeCompare(dayOfB) : Number(!dayOfA) - Number(!dayOfB) || a.requestedAt.localeCompare(b.requestedAt)
 }
 
-function billableRows(ready: BillingReadyMilestone[], retention: RetentionReceivable[]): CollectRow[] {
-  const installments: BillableInstallment[] = [...ready, ...retention.map((r) => ({ ...r, clientName: r.clientName ?? '' }))]
-  return billingByCase(installments).map(({ caseId, items }) => ({ kind: 'billable', caseId, caseName: items[0].caseName, amount: sumOf(items), to: billingDuePath(caseId), items }))
+export function owedGroups(receivables: Receivable[]): OwedGroup[] {
+  const late = [...receivables].filter(isLate).sort((a, b) => (b.daysOverdue ?? 0) - (a.daysOverdue ?? 0))
+  const waiting = receivables.filter((r) => !isLate(r)).sort(byDeadline)
+  return [
+    { anchor: 'overdue', title: '逾期', late: true, items: late },
+    { anchor: 'waiting', title: '還沒到期', late: false, items: waiting },
+  ].filter(({ items }) => items.length > 0)
 }
 
-function advanceRows(advances: AdvanceDue[]): CollectRow[] {
-  return advances.map(({ caseId, caseName, amount, count }) => ({ kind: 'advance', caseId, caseName, amount, count, to: `/cases/${caseId}?tab=payments` }))
+export function isLate({ daysOverdue = 0 }: Pick<Receivable, 'daysOverdue'>): boolean {
+  return daysOverdue > 0
 }
 
-export type MoneyToCollect = { rows: CollectRow[]; waiting: Receivable[] }
-
-export function moneyToCollect({ receivables, billingReady = [], retentionDue, unbilledAdvances = [] }: Pick<ReceivablesOverview, 'receivables' | 'billingReady' | 'retentionDue' | 'unbilledAdvances'>): MoneyToCollect {
-  const reported = receivables.filter((r) => r.transferReported)
-  const overdue = overduePayments(receivables).filter((r) => !r.transferReported)
-  return {
-    rows: [...overdueRows(overdue), ...reportedRows(reported), ...billableRows(billingReady, retentionDue), ...advanceRows(unbilledAdvances)],
-    waiting: receivables.filter((r) => !reported.includes(r) && !overdue.includes(r)),
+export function howLongText(receivable: Receivable, today: string): string {
+  const due = agreedDay(receivable)
+  if (isLate(receivable)) {
+    return `逾期 ${receivable.daysOverdue} 天`
   }
+  if (!due) {
+    return receivable.daysOutstanding > 0 ? `請款 ${receivable.daysOutstanding} 天` : ''
+  }
+  const left = daysBetween(today, due)
+  return left <= 0 ? '今天到期' : `剩 ${left} 天`
 }
 
-const calmRowsShown = 3
+export function deadlineText(receivable: Receivable): string {
+  const due = agreedDay(receivable)
+  return due ? `${monthDay(due)} 到期` : `${formatNearDate(receivable.requestedAt)} 請款，沒寫期限`
+}
 
-export function foldCollectRows(rows: CollectRow[]): { first: CollectRow[]; hidden: number } {
-  const urgent = rows.filter(({ kind }) => kind === 'overdue' || kind === 'reported').length
-  const shown = urgent + calmRowsShown
-  return rows.length > shown + 1 ? { first: rows.slice(0, shown), hidden: rows.length - shown } : { first: rows, hidden: 0 }
+export function shortDeadline(receivable: Receivable): string {
+  const due = agreedDay(receivable)
+  return due ? monthDay(due) : '沒寫'
+}
+
+export function lastContactLines(receivable: Receivable): string[] {
+  const { transferReported, lastOpenedAt, lastRemindedAt, remindCount = 0 } = receivable
+  return [
+    transferReported ? `業主說已匯 ${formatMoney(reportedAmount(receivable))}` : '',
+    lastOpenedAt ? `業主 ${formatNearDate(lastOpenedAt)} 看過` : '業主還沒打開連結',
+    lastRemindedAt ? `${formatNearDate(lastRemindedAt)} 催過${remindCount > 1 ? ` ${remindCount} 次` : ''}` : isLate(receivable) && !transferReported ? '還沒催過' : '',
+  ].filter(Boolean)
+}
+
+export function partPaidText({ paidAmount = 0 }: Pick<Receivable, 'paidAmount'>): string {
+  return paidAmount > 0 ? `已收 ${formatMoney(paidAmount)}` : ''
+}
+
+export function receivableReminder(receivable: Receivable, studio: Studio | null): string {
+  if (isLate(receivable)) {
+    return overdueNudgeMessage(receivable, studio)
+  }
+  const { caseName, clientName = '', name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' } = receivable
+  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn: agreedDay(receivable) && dueOn, status, requestedAt })
+  return `${text}\n${shareUrl(shareToken)}`
+}
+
+export function afterPayment(overview: ReceivablesOverview, paid: Pick<PaymentMilestone, 'id' | 'amount' | 'paidAmount' | 'status'>): ReceivablesOverview {
+  const left = paymentShortfall(paid)
+  const receivables = overview.receivables.flatMap((r) => (r.milestoneId !== paid.id ? [r] : left > 0 ? [{ ...r, amount: left, paidAmount: paid.paidAmount, transferReported: false }] : []))
+  return { ...overview, receivables, outstanding: sumOf(receivables), overdue: sumOf(receivables.filter(isLate)) }
+}
+
+type Unasked = Pick<ReceivablesOverview, 'billingReady' | 'retentionDue' | 'unbilledAdvances'>
+
+export function unaskedRows({ billingReady = [], retentionDue, unbilledAdvances = [] }: Unasked): UnaskedRow[] {
+  const installments: BillableInstallment[] = [...billingReady, ...retentionDue.map((r) => ({ ...r, clientName: r.clientName ?? '' }))]
+  const billable = billingByCase(installments).map(({ caseId, items }) => ({ kind: 'billable' as const, caseId, caseName: items[0].caseName, amount: sumOf(items), to: billingDuePath(caseId), items }))
+  const advances = unbilledAdvances.map(({ caseId, caseName, amount, count }) => ({ kind: 'advance' as const, caseId, caseName, amount, count, to: `/cases/${caseId}?tab=payments` }))
+  return [...billable, ...advances]
 }

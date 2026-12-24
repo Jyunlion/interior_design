@@ -365,7 +365,7 @@ func (s *Store) recentDismissedReports(ctx context.Context, filter string, args 
 		   COALESCE((SELECT SUM(b.amount) FROM payment_transfer_reports b WHERE b.batch_id = r.batch_id AND b.resolution = r.resolution AND b.resolved_at = r.resolved_at), r.amount),
 		   r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
-		 WHERE r.resolution = ? AND r.resolved_at >= ? AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
+		 WHERE r.resolution = ? AND r.resolved_at >= ? AND `+awaitingClientPayment+` AND `+filter+`
 		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports n WHERE n.milestone_id = r.milestone_id AND n.id > r.id)
 		   AND NOT EXISTS (SELECT 1 FROM milestone_payments p WHERE p.milestone_id = r.milestone_id AND p.recorded_at > r.resolved_at)
 		 ORDER BY r.milestone_id, r.resolved_at DESC, r.id DESC`, append([]any{transferReportDismissed, since}, args...),

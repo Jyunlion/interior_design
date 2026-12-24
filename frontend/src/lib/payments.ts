@@ -1,7 +1,7 @@
-import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
+import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentInput, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { monthDay, taipeiDay } from './dateText.ts'
-import { formatDate, formatMoney, formatShortDateTime, todayInTaipei } from './format.ts'
+import { formatDate, formatMoney, formatShortDateTime, moneyExample, parseMoney, todayInTaipei } from './format.ts'
 import { shareDueText } from './paymentDue.ts'
 import { formatDay } from './schedule.ts'
 import { shareUrl } from './share.ts'
@@ -53,7 +53,13 @@ export function latestPayment(milestone: Pick<PaymentMilestone, 'payments'>): Mi
   return payments[payments.length - 1]
 }
 
-export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: PaymentMilestone): string {
+type AskedPayment = Pick<PaymentMilestone, 'name' | 'label' | 'amount' | 'paidAmount' | 'dueOn' | 'dueChangedFrom' | 'status' | 'requestedAt'>
+
+export function newestPayment(milestone: Pick<PaymentMilestone, 'payments'>): MilestonePayment | undefined {
+  return (milestone.payments ?? []).reduce<MilestonePayment | undefined>((newest, payment) => (newest && newest.id > payment.id ? newest : payment), undefined)
+}
+
+export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: AskedPayment): string {
   const greeting = clientGreeting(caseData)
   if (milestone.paidAmount > 0) {
     const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
@@ -152,10 +158,6 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
   return [head, ...lines, tail].join('\n')
 }
 
-export function outstandingDaysText(days: number): string {
-  return days < 0 ? '' : `，已 ${days} 天`
-}
-
 export type CaseBillingGroup<T> = { caseId: number; items: T[] }
 
 export function billingByCase<T extends { caseId: number }>(items: T[]): CaseBillingGroup<T>[] {
@@ -229,6 +231,20 @@ export function paymentMethodText(payment: { method?: PaymentMethod; accountLast
     return label
   }
   return `${label}（末五碼 ${payment.accountLast5}）`
+}
+
+export type TypedPayment = { amount: string; paidOn: string; receiptNo: string; method: PaymentMethod; accountLast5: string }
+
+export function readPayment({ amount, paidOn, receiptNo, method, accountLast5 }: TypedPayment): { input: PaymentInput } | { error: string } {
+  const paidAmount = parseMoney(amount)
+  if (paidAmount === null || paidAmount <= 0) {
+    return { error: `收款金額要大於 0，${moneyExample}` }
+  }
+  const last5 = method === 'transfer' ? accountLast5 : ''
+  if (last5 !== '' && last5.length !== 5) {
+    return { error: '帳號末五碼要填 5 個數字，或留空' }
+  }
+  return { input: { paidAmount, paidOn, receiptNo, method, accountLast5: last5 } }
 }
 
 export const dismissReasons = ['尚未收到這筆款項', '金額不符', '重複回報']
@@ -306,10 +322,6 @@ export function overdueNudgeMessage(receivable: Receivable, studio: Pick<Studio,
       : `${greeting}，再跟您確認一下${subject}${paid > 0 ? `（已收 ${formatMoney(paid)}）` : ''}尚待付款 ${amount}，${due}，目前已超過 ${receivable.daysOverdue ?? 0} 天。想麻煩您這幾天協助安排，若付款上有任何問題，也歡迎直接跟我說，謝謝您！`
   const link = receivable.shareToken ? `\n付款明細請看連結：\n${shareUrl(receivable.shareToken)}` : ''
   return `${body}${bankLine(studio)}${link}`
-}
-
-export function overduePayments(receivables: Receivable[]): Receivable[] {
-  return receivables.filter((r) => (r.daysOverdue ?? 0) > 0).sort((a, b) => (b.daysOverdue ?? 0) - (a.daysOverdue ?? 0))
 }
 
 export type TransferBatchPart = { milestoneName: string; report: TransferReport }

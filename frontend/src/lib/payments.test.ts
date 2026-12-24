@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, unpaidRequested, dismissedReportBrief, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, readPayment, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -308,15 +308,6 @@ describe('overdue payment nudges', () => {
     expect(remindedText({ lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 1 })).toBe('上次提醒 12/10 09:05')
     expect(remindedText({ lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 3 })).toBe('上次提醒 12/10 09:05，共 3 次')
   })
-
-  it('lists only receivables past their due date, longest overdue first', () => {
-    const list = overduePayments([
-      { ...overdue, milestoneId: 1, daysOverdue: 0 },
-      { ...overdue, milestoneId: 2, daysOverdue: 2 },
-      { ...overdue, milestoneId: 3, daysOverdue: 9 },
-    ])
-    expect(list.map((r) => r.milestoneId)).toEqual([3, 2])
-  })
 })
 
 describe('combinedPaymentMessage', () => {
@@ -411,10 +402,20 @@ describe('combinedReminderMessage', () => {
   })
 })
 
-describe('outstandingDaysText', () => {
-  it('shows elapsed days and nothing for a request date in the future', () => {
-    expect(outstandingDaysText(12)).toBe('，已 12 天')
-    expect(outstandingDaysText(0)).toBe('，已 0 天')
-    expect(outstandingDaysText(-47)).toBe('')
+describe('newestPayment', () => {
+  it('is the one recorded last, whatever day it was paid', () => {
+    const payment = (id: number, paidOn: string) => ({ id, paidOn, amount: 1, receiptNo: '' })
+    expect(newestPayment({ payments: [payment(9, '2026-12-01'), payment(4, '2026-12-20')] })?.id).toBe(9)
+    expect(newestPayment({})).toBeUndefined()
+  })
+})
+
+describe('readPayment', () => {
+  const typed = { amount: '12,000', paidOn: '2026-12-20', receiptNo: '', method: 'transfer' as const, accountLast5: '' }
+  it('reads an amount and refuses what the server would refuse', () => {
+    expect(readPayment(typed)).toEqual({ input: { paidAmount: 12000, paidOn: '2026-12-20', receiptNo: '', method: 'transfer', accountLast5: '' } })
+    expect(readPayment({ ...typed, amount: '0' })).toHaveProperty('error')
+    expect(readPayment({ ...typed, accountLast5: '123' })).toEqual({ error: '帳號末五碼要填 5 個數字，或留空' })
+    expect(readPayment({ ...typed, method: 'cash', accountLast5: '123' })).toHaveProperty('input.accountLast5', '')
   })
 })

@@ -647,7 +647,7 @@ export function todayTasks(
       key: 'billing',
       label: `可以請款 ${total(billing)} 期`,
       detail: caseNames(billing.map((entry) => entry.c)),
-      to: only ? billingDuePath(only.id) : '/money',
+      to: only ? billingDuePath(only.id) : '/money#billable',
     })
   }
   if (due.length > 0) {

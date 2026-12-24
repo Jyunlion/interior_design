@@ -176,7 +176,7 @@ function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
           </ul>
         </>
       ) : (
-        <MoneyFold title="應付款，還沒到付款日" count={payables.length} total={sumOf(payables)} open={arrived || undefined}>
+        <MoneyFold title="應付款，還沒到付款日" count={payables.length} total={sumOf(payables)} open>
           <ul className="group">{laterPayees.map(fold)}</ul>
         </MoneyFold>
       )}

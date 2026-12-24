@@ -1,0 +1,291 @@
+.money-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.money-switch__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 12px 10px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.money-switch__side[aria-current] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--primary-soft);
+}
+
+.money-switch__title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.money-switch__total {
+  font-size: 1.125rem;
+}
+
+.owed-group > .section-title {
+  margin-top: 0;
+}
+
+.owed-group .group__main {
+  flex: 1;
+}
+
+.owed__link {
+  align-items: flex-start;
+  padding-bottom: 2px;
+}
+
+.owed__link > .group__main {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.owed__link .group__aside {
+  gap: 2px;
+}
+
+.owed__link > .chevron {
+  align-self: center;
+}
+
+.owed__when {
+  color: var(--ink);
+}
+
+.owed__facts {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.owed__actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 12px;
+}
+
+.owed__actions > .button {
+  flex: 1;
+}
+
+.money-record {
+  padding: 12px 16px;
+  scroll-margin: calc(var(--header-height) + 72px) 0 calc(var(--bar-height) + 16px);
+}
+
+.money-record:focus {
+  outline: none;
+}
+
+.money-kept {
+  position: fixed;
+  inset: auto 12px calc(84px + env(safe-area-inset-bottom)) calc(var(--rail-width) + 12px);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  max-width: 616px;
+  margin: 0 auto;
+  padding: 6px 2px 6px 14px;
+  background: var(--ink);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-group);
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.money-kept > .group__main {
+  flex: 1;
+}
+
+.money-kept__what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.money-kept__action,
+.money-kept__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  color: var(--tape);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.money-kept__close {
+  color: #fff;
+}
+
+.month-result__figures > a {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.month-result__figures > a > .money {
+  color: var(--primary);
+}
+
+@media screen and (min-width: 1024px) {
+  .money-switch {
+    grid-template-columns: repeat(2, minmax(0, 260px));
+    margin-top: 12px;
+  }
+
+  .money-kept {
+    bottom: 16px;
+  }
+
+  .owed-table__frame {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-group);
+    overflow-x: auto;
+  }
+
+  .owed-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.875rem;
+  }
+
+  .owed-table :is(th, td) {
+    padding: 8px 6px;
+    border-top: 1px solid var(--rule);
+    text-align: left;
+  }
+
+  .owed-table :is(th, td):first-child {
+    padding-left: 16px;
+  }
+
+  .owed-table :is(th, td):last-child {
+    padding-right: 12px;
+  }
+
+  .owed-table > thead :is(th, td) {
+    border-top: none;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .owed-table .owed-table__number {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .owed-table td > span:not(.owed__actions) {
+    display: block;
+    font-size: 0.8125rem;
+  }
+
+  .owed-table__col--name {
+    width: 106px;
+  }
+
+  .owed-table__col--amount {
+    width: 126px;
+  }
+
+  .owed-table__col--due {
+    width: 58px;
+  }
+
+  .owed-table__col--late {
+    width: 72px;
+  }
+
+  .owed-table__col--contact {
+    width: 118px;
+  }
+
+  .owed-table__col--actions {
+    width: 140px;
+  }
+
+  .owed-table__short {
+    white-space: nowrap;
+  }
+
+  .owed-table__group > * {
+    background: var(--paper);
+  }
+
+  .owed-table th > a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .owed-table th > a:hover {
+    text-decoration: underline;
+  }
+
+  .owed-table .owed__actions {
+    justify-content: flex-end;
+    padding: 0;
+  }
+
+  .owed-table .owed__actions > .button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .owed-table .money-record {
+    max-width: 520px;
+    padding: 4px 0 12px;
+  }
+
+  .owed-table__more {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+@media screen and (min-width: 1024px) and (pointer: fine) {
+  .owed-table .owed__actions > .button {
+    min-height: 36px;
+    padding-inline: 10px;
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  .page.desk--right:has(> .money-desk) {
+    --desk-side: 320px;
+  }
+
+  .desk--right:has(> .money-desk) .month-result__value {
+    font-size: 1rem;
+  }
+}
+
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  .page.desk--right:has(> .money-desk) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk--right:has(> .money-desk) > .desk__side {
+    grid-column: 1;
+  }
+}
