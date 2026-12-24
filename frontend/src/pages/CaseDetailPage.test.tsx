@@ -99,7 +99,7 @@ describe('CaseDetailPage', () => {
   })
 
   it.each(['schedule', 'documents'])('leads from %s to the final design overview', async (view) => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter initialEntries={[`/cases/1?tab=${view}`]}>
         <Routes>
