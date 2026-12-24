@@ -270,3 +270,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-revision-installment-diff](2026-12-24-quote-revision-installment-diff.md) | 改版比較列出付款分期、改版期間進度連結寫明等設計師、折抵過期改成下一版 | #527 |
 | [construction-contract](2026-12-24-construction-contract.md) | 工程合約書：從簽回的報價帶出，審閱期後業主手寫簽名 | #529 |
 | [round10-speed-and-upgrade](2026-12-24-round10-speed-and-upgrade.md) | 第十輪速度比較與修正、升級與退回測試結果 | #530 |
+| [one-transfer-many-bills](2026-12-24-one-transfer-many-bills.md) | 一次匯款付多期：業主報一次、看得到分到各期多少，設計師整筆確認、修改或刪除 | #531 |
+| [crew-pay-summary](2026-12-24-crew-pay-summary.md) | 師傅與設計師看同一張每期工錢表、少記的原因、發包單每期金額、案名含業主稱呼時提醒 | #532 |
+| [next-step-stays-right](2026-12-24-next-step-stays-right.md) | 下一步的順序、開工後仍提醒報價、存好行程的確認 | #533 |
+| [first-meeting-questions](2026-12-24-first-meeting-questions.md) | 第一次見面的問題清單，問完變成需求與案件資料 | #534 |
+| [tester-round-29-details](2026-12-24-tester-round-29-details.md) | 錯誤寫在按鈕旁、付款節點插入與上移、提案新版寫出改了什麼、詢價時新增師傅 | #535 |
+| [first-load-by-page](2026-12-24-first-load-by-page.md) | 首頁、案件頁與分享連結各自只下載需要的程式，入口 JS 降到 106 kB | #536 |
