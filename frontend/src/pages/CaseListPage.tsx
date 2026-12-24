@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
@@ -21,6 +21,7 @@ import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
   const stage = caseStage(c)
@@ -75,12 +76,7 @@ function CaseListPage() {
   const tasks = useHomeTasks(listed, !archived)
   const ownTasks = useMemo(() => homeTasks({ cases: listed, overpayments: owedRefunds(listed) }, todayInTaipei()), [listed])
 
-  useEffect(() => {
-    api
-      .listCases(archived)
-      .then(setCases)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [archived])
+  const { changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -91,6 +87,7 @@ function CaseListPage() {
     setCases((current) =>
       (current ?? []).map((c) => (c.id === caseId ? { ...c, summary: { ...c.summary, clientRemindsDue: Math.max((c.summary.clientRemindsDue ?? 0) - 1, 0) } } : c)),
     )
+    changed()
   }
 
   const showHomeWidgets = !archived

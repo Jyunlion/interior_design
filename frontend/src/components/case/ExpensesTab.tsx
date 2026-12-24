@@ -27,6 +27,7 @@ import { scrollBehavior } from '../../lib/reveal.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
@@ -42,28 +43,30 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const contacts = contactsInfo.value ?? []
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listExpenses(caseData.id)
-      .then((result) => {
-        setExpenses(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .getCaseProfit(caseData.id)
-      .then((loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+  const showFailure = (failure: unknown) => setError(errorMessage(failure))
+  const { load: loadExpenses } = useFreshLoad(
+    caseData.id,
+    () => api.listExpenses(caseData.id),
+    (result) => {
+      setExpenses(result)
+      setLoaded(true)
+    },
+    showFailure,
+  )
+  const { load: loadProfit, changed: profitChanged } = useFreshLoad(caseData.id, () => api.getCaseProfit(caseData.id), (loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null), showFailure)
 
-  useEffect(load, [load])
+  function load() {
+    void loadExpenses()
+    void loadProfit()
+  }
 
   const seen = useCallback(
     (seenProfit: Profit | null) => {
       setProfit(seenProfit)
+      profitChanged()
       onChanged()
     },
-    [onChanged],
+    [onChanged, profitChanged],
   )
 
   const run: Run = async (action) => {

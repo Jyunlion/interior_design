@@ -46,6 +46,7 @@ import { usePageTitle } from '../lib/pageTitle.ts'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
+import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import '../styles/next-step.css'
 
 const kindLabels: Record<ShareView['kind'], string> = {
@@ -95,18 +96,23 @@ function SharedDocument({ token }: { token: string }) {
   const [closedBy, setClosedBy] = useState<Studio>()
   const [retryable, setRetryable] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const startRequest = useLatestRequest()
 
   useEffect(() => {
+    const isLatest = startRequest()
     api
       .getShare(token)
       .then(withViewLoaded)
-      .then(setView)
+      .then((found) => isLatest() && setView(found))
       .catch((failure) => {
+        if (!isLatest()) {
+          return
+        }
         setError(errorMessage(failure))
         setRetryable(isRetryableError(failure))
         setClosedBy(failure instanceof ApiError ? failure.studio : undefined)
       })
-  }, [token, attempt])
+  }, [token, attempt, startRequest])
 
   function retry() {
     setError('')
@@ -114,6 +120,7 @@ function SharedDocument({ token }: { token: string }) {
   }
 
   function update(next: AnyShare) {
+    startRequest()
     setView(next)
     setChanged(0)
   }
@@ -124,11 +131,15 @@ function SharedDocument({ token }: { token: string }) {
       fingerprint,
       changed,
       reload: async () => {
-        setView(await api.getShare(token))
-        setChanged((times) => times + 1)
+        const isLatest = startRequest()
+        const found = await api.getShare(token)
+        if (isLatest()) {
+          setView(found)
+          setChanged((times) => times + 1)
+        }
       },
     }),
-    [token, fingerprint, changed],
+    [token, fingerprint, changed, startRequest],
   )
 
   if (!view && closedBy) {

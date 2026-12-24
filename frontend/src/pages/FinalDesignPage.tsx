@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, finalDesignApi } from '../api/client.ts'
 import type { Case, FinalDesign, FinalGroup, FinalKind } from '../api/types.ts'
@@ -11,6 +11,7 @@ import { finalDesignMessage, finalHeadline, finalKindNames, gapScreen, groupByCr
 import { todayInTaipei } from '../lib/format.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
 import { agreedDesignPath } from '../lib/share.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/crew-readiness.css'
 import '../styles/final-design.css'
 
@@ -121,17 +122,16 @@ function FinalDesignPage() {
   const [clientLink, setClientLink] = useState('')
   const [error, setError] = useState('')
 
-  const reload = useCallback(() => {
-    Promise.all([api.getCase(caseId), finalDesignApi.get(caseId)])
-      .then(([foundCase, foundDesign]) => {
-        setCaseData(foundCase)
-        setDesign(foundDesign)
-        setError('')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(reload, [reload])
+  const { load: reload } = useFreshLoad(
+    caseId,
+    () => Promise.all([api.getCase(caseId), finalDesignApi.get(caseId)]),
+    ([foundCase, foundDesign]) => {
+      setCaseData(foundCase)
+      setDesign(foundDesign)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   async function share() {
     try {
