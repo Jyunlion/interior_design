@@ -62,7 +62,11 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	var money shareMoneyReads
 	var questions []store.ClientRequest
 	var installmentChanges *domain.QuoteInstallmentDiff
+	var book store.QuoteBook
 	reads := append([]viewRead{
+		readInto(&book, func(ctx context.Context) (store.QuoteBook, error) {
+			return a.store.QuoteBook(ctx, c.ID, link.TargetID)
+		}),
 		readByID(&payments, c.ID, a.store.ListPayments),
 		readByID(&quote, link.TargetID, a.store.QuoteWithoutInstallmentChanges),
 		readByID(&installmentChanges, link.TargetID, a.store.QuoteInstallmentChanges),
@@ -77,7 +81,7 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	view.QuoteRevision = quoteRevision(quote)
 	askable := quoteTakesQuestions(quote)
 	quote = quote.WithInstallmentChanges(installmentChanges).ForClient()
-	view.Quote = &quote
+	view.Quote, view.QuoteBook = &quote, &book
 	view.Case.AcceptedAt = c.AcceptedAt
 	view.Questions = shareQuestionsFor(c, questions, askable)
 	planned := payments

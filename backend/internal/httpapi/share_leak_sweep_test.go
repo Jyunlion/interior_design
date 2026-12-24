@@ -171,7 +171,7 @@ type shareLeakRule struct {
 var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "directPay", "recordedAmount", "payStages", "splitUnknown"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer"}},
+	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "quoteBook", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
 	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTitle, canaryClientWords, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryOutlet, canaryOutletNote, canaryCabinet, canaryCabinetNote, canarySurface, canarySurfaceElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"plans", "surfaces", "spaces", "sizes", "weekAhead", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets"}, deniedKeys: append([]string{"finishes", "wastePercent", "sizesToReview", "sizeAskedAt", "needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "needsReview", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
@@ -791,7 +791,7 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewAItemPhoto), ownItemStatus)
 	pairedStatus := http.StatusNotFound
-	if kind == store.SharePeer || kind == store.ShareProgress {
+	if kind == store.SharePeer || kind == store.ShareProgress || kind == store.ShareQuote {
 		pairedStatus = http.StatusOK
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.pairedPhoto), pairedStatus)

@@ -87,7 +87,7 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderShare()
 
-    expect(await screen.findByText('NT$ 162,500')).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: '合計 NT$ 162,500' })).toBeInTheDocument()
     expect(screen.getByText('本報價未含 5% 營業稅')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText('請輸入您的姓名')).toBeInTheDocument()
@@ -1045,7 +1045,8 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
 
-    expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
+    expect(await screen.findByText('木與光設計', { selector: '.share-top-bar__name' })).toBeInTheDocument()
+    expect(screen.getByText('報價單')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0912-345-678' })).toHaveAttribute('href', 'tel:0912345678')
     expect(screen.getByText('wood.light')).toBeInTheDocument()
     const writeText = vi.fn(() => Promise.resolve())
@@ -1063,8 +1064,8 @@ describe('SharePage', () => {
 
     expect(await screen.findByText('優惠折讓')).toBeInTheDocument()
     expect(screen.getByText('第 1 版・報價日期 2026/12/3')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '小計 NT$ 162,500' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '合計 NT$ 160,000' })).toBeInTheDocument()
   })
 
   it('shows the bank account on an unpaid payment notice', async () => {

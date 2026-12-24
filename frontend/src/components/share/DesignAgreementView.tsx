@@ -11,6 +11,7 @@ import ClientRequestSection from './ClientRequestSection.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import NextStep from './NextStep.tsx'
+import PrintSignatures from './PrintSignatures.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { agreement: ShareDesignAgreement; questions?: ShareQuestions }
@@ -79,6 +80,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
       {billedBefore > 0 && <p className="notice">前一版已請款 {unbrokenMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {awaiting && expired && questions && questions.items.length > 0 && <NextStep />}
+      {awaiting && !expired && <PrintSignatures />}
       {awaiting && !expired && (
         <ConfirmForm
           label="我同意並委託設計"

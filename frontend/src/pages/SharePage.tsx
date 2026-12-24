@@ -50,7 +50,9 @@ import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext, takesNoAnswer } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
+import { usePrintFooter } from '../lib/usePrintFooter.ts'
 import '../styles/next-step.css'
+import '../styles/print-document.css'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -86,6 +88,21 @@ function kindLabel(view: ShareView): string {
 
 function sharedTitle(view: ShareView): string {
   return [kindLabel(view), view.studio?.name].filter(Boolean).join('｜')
+}
+
+function printedName(view: AnyShare): string {
+  if (view.kind === 'quote' && view.quote) {
+    return `報價單 第 ${view.quote.version} 版`
+  }
+  if (view.kind === 'change_order' && view.changeOrder) {
+    return `變更單 #${view.changeOrder.number}`
+  }
+  return view.kind === 'design_agreement' && view.designAgreement ? `設計委託單 第 ${view.designAgreement.version} 版` : ''
+}
+
+function printedFooter(view: AnyShare): string {
+  const name = printedName(view)
+  return name && [view.studio?.name, 'case' in view && view.case.name, name].filter(Boolean).join('　')
 }
 
 function printWithFoldsOpen() {
@@ -173,6 +190,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
   const title = useRef<HTMLHeadingElement>(null)
   useArrival(title)
   usePageTitle('case' in view ? sharedTitle(view) : '')
+  usePrintFooter(printedFooter(view), view.kind === 'quote')
 
   if (view.kind === 'portfolio') {
     return <PortfolioView token={token} view={view} />
@@ -280,6 +298,22 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             >
               {notices}
             </ProgressView>
+          ) : view.kind === 'quote' && view.quote ? (
+            <QuoteView
+              token={token}
+              quote={view.quote}
+              book={view.quoteBook}
+              masthead={{ caseName: view.case.name, address: view.case.address, period, studioName: view.studio?.name, logo: view.logo, titleRef: title }}
+              installments={view.installments}
+              startOn={view.case.startOn}
+              designFee={view.separateDesignFee}
+              questions={view.questions}
+              revision={view.quoteRevision}
+              priorEstimate={view.priorEstimate}
+              onUpdated={setView}
+            >
+              {notices}
+            </QuoteView>
           ) : (
             <>
               <header className="doc-header">
@@ -292,12 +326,10 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
                   {view.case.name}
                 </h1>
                 {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
-                {view.kind === 'quote' && period && <p className="muted">{period}</p>}
               </header>
               {notices}
             </>
           )}
-          {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} revision={view.quoteRevision} priorEstimate={view.priorEstimate} onUpdated={setView} />}
           {view.kind === 'change_order' && view.changeOrder && (
             <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />
           )}
