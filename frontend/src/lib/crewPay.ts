@@ -17,6 +17,9 @@ export function claimOverAgreed(pay: ShareCrewPay | null | undefined, amount: nu
   if (!pay || amount === null || amount <= crewPayRemaining(pay)) {
     return ''
   }
+  if (crewPayRemaining(pay) === 0) {
+    return '議定的工錢都請過了。是額外的工作，請在明細寫清楚，設計師會再跟您核對。'
+  }
   return `這筆比還可請的 ${formatMoney(crewPayRemaining(pay))} 多，確定的話照樣送出，設計師會再跟您核對。`
 }
 

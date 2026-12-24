@@ -247,7 +247,7 @@ describe('a change shown without asking for the list again', () => {
     const arrive = server.delayNext(list)
     view.rerender(<CaseCrewClaims caseId={7} open={false} />)
     view.rerender(<CaseCrewClaims caseId={7} />)
-    fireEvent.click(screen.getByRole('button', { name: '退回' }))
+    fireEvent.click(await screen.findByRole('button', { name: '退回' }))
     fireEvent.change(screen.getByRole('textbox', { name: /原因/ }), { target: { value: '請扣掉材料' } })
     fireEvent.submit(screen.getByRole('form', { name: /退回/ }))
     await waitFor(() => expect(screen.queryByText('（1 筆待核對）')).toBeNull())

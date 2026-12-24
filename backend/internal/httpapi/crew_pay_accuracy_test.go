@@ -82,6 +82,60 @@ func TestCrewClaimedPayCountsWhatWasRecorded(t *testing.T) {
 	}
 }
 
+func TestTheCrewSeesWhatWasRecordedPaidAndWhyLess(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	visit := tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", CrewName: "阿漆", StartsOn: "2026-12-14", EndsOn: "2026-12-16"})
+	token := tc.assignmentLink(visit)
+	tc.agreeWorkOrder(token, visit, inStages(workOrder(101_675), 30, 70))
+	record := func(id int64, input map[string]any, status int) store.CrewClaim {
+		t.Helper()
+		var claim store.CrewClaim
+		input["spentOn"] = "2026-12-01"
+		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", id), input, status, &claim)
+		return claim
+	}
+	check := func(step string, id, recorded, paid int64) {
+		t.Helper()
+		if pay := tc.crewPayOf(token); pay.Recorded != recorded || pay.Paid != paid {
+			t.Errorf("%s: the crew sees %d recorded and %d paid, want %d and %d", step, pay.Recorded, pay.Paid, recorded, paid)
+		}
+		if pay := tc.designerClaim(caseID, id).Pay; pay.Recorded != recorded || pay.Paid != paid {
+			t.Errorf("%s: the designer sees %+v, want %d recorded and %d paid", step, pay, recorded, paid)
+		}
+	}
+	reasonOn := func(id int64) string {
+		t.Helper()
+		return claimByID(t, tc.anonymous().shareView(token).Crew.Claims, id).AdjustReason
+	}
+
+	entry := tc.claimPay(token, 30_503)
+	check("waiting", entry.ID, 0, 0)
+	record(entry.ID, map[string]any{"amount": 25_000, "adjustReason": strings.Repeat("長", 201)}, http.StatusBadRequest)
+	saved := record(entry.ID, map[string]any{"amount": 25_000, "adjustReason": " 這期先付一部分 "}, http.StatusOK)
+	check("less recorded, not paid", entry.ID, 25_000, 0)
+	if saved.AdjustReason != "這期先付一部分" || reasonOn(entry.ID) != "這期先付一部分" {
+		t.Errorf("reason = %q, the crew sees %q", saved.AdjustReason, reasonOn(entry.ID))
+	}
+	rest := tc.claimPay(token, 76_675)
+	record(rest.ID, map[string]any{"amount": 76_675, "paid": true, "adjustReason": "用不到"}, http.StatusOK)
+	check("everything recorded", rest.ID, 101_675, 76_675)
+	if reason := reasonOn(rest.ID); reason != "" {
+		t.Errorf("a claim recorded in full carries the reason %q", reason)
+	}
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿漆", Trade: "油漆", Amount: 2_000, Paid: true})
+	check("recorded outside the claims", rest.ID, 103_675, 78_675)
+
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/expenses/%d", *saved.ExpenseID), nil, http.StatusNoContent, nil)
+	check("waiting again", entry.ID, 78_675, 78_675)
+	record(entry.ID, map[string]any{"amount": 20_000}, http.StatusOK)
+	if reason := reasonOn(entry.ID); reason != "" {
+		t.Errorf("the reason of a deleted expense came back: %q", reason)
+	}
+}
+
 func TestDayLabourCountsWhatWasRecorded(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

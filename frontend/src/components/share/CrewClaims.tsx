@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, nothingLeftToClaim, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, todayInTaipei, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { countedPay } from '../../lib/payBalance.ts'
+import { crewPayRest, crewPayTable, crewUnpaid } from '../../lib/payTable.ts'
 import { claimableOnceDone, claimStagesLine, earlyClaimReason, suggestedClaim } from '../../lib/claimStages.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
+import PayTable from '../PayTable.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
@@ -33,7 +35,12 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
         <Money amount={claim.amount} className="group__title" />
         <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
       </div>
-      {claim.recordedAmount !== undefined && <span>設計師核對後記 {unbrokenMoney(claim.recordedAmount)}</span>}
+      {claim.recordedAmount !== undefined && (
+        <span className="pre-wrap">
+          設計師核對後記 {unbrokenMoney(claim.recordedAmount)}
+          {claim.adjustReason && `：${claim.adjustReason}`}
+        </span>
+      )}
       <span className="pre-wrap">{claim.description}</span>
       <span className="muted">
         {claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmission ? '修改後重送' : '送出'}
@@ -270,7 +277,10 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   const [open, setOpen] = useState(false)
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
-  const summary = crewClaimsSummary(claims, crewClaimable(crew))
+  const table = crewPayTable(crew)
+  const rest = crewPayRest(crew)
+  const allClaimed = nothingLeftToClaim(crew)
+  const summary = crewClaimsSummary(claims, crewClaimable(crew), crewUnpaid(crew))
   const statementLink = crew.statementLink && (
     <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
       看我的對帳單（各案已付、未付合計）
@@ -288,13 +298,13 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       className="crew-claims"
     >
       <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
-      {crew.pay && <p className="notice">{wholeAmounts(crewPayLine(crew.pay))}</p>}
-      {crew.labor && <p className="notice">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
+      {table && <PayTable table={table} />}
+      {rest && !open && <p>{wholeAmounts(rest)}</p>}
       {open ? (
         <ClaimForm token={token} crew={crew} initialAmount={suggestedClaim(crew, todayInTaipei())} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
-        <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
-          回報請款
+        <button type="button" className={`button ${allClaimed ? 'button--quiet' : 'button--secondary button--large'} button--block no-print`} onClick={() => setOpen(true)}>
+          {allClaimed ? '有額外的工作要請款' : '回報請款'}
         </button>
       )}
       {statementLink}

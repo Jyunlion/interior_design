@@ -2,7 +2,7 @@ import type { CrewPayMoment, CrewPayStage, ShareCrew } from '../api/types.ts'
 import { crewClaimable } from './crewClaims.ts'
 import { unbrokenMoney } from './format.ts'
 import { countedPay } from './payBalance.ts'
-import { claimedStages, dueBy, momentOrder, stageLabel } from './payStages.ts'
+import { dueBy, momentOrder, stageLabel } from './payStages.ts'
 import { formatDay } from './schedule.ts'
 
 type PaidCrew = Pick<ShareCrew, 'startsOn' | 'doneAt' | 'pay' | 'labor'>
@@ -40,9 +40,27 @@ export function suggestedClaim(crew: PaidCrew, today: string): number {
   return next === undefined ? 0 : next - counted
 }
 
+type StageShare = CrewPayStage & { claimed: number; part: 'whole' | 'rest' | 'some' }
+
+function claimedStages(stages: CrewPayStage[], before: number, amount: number): StageShare[] {
+  let start = 0
+  return stages.flatMap((stage) => {
+    const [from, to] = [start, start + stage.amount]
+    start = to
+    const claimed = Math.min(to, before + amount) - Math.max(from, before)
+    if (amount <= 0 || claimed <= 0) {
+      return []
+    }
+    const part = claimed === stage.amount ? 'whole' : before + amount >= to ? 'rest' : 'some'
+    return [{ ...stage, claimed, part }]
+  })
+}
+
+const partTexts = { whole: '', rest: ' 還差的', some: ' 的一部分' }
+
 export function claimStagesLine(stages: CrewPayStage[] | undefined, before: number, amount: number | null): string {
   const covered = claimedStages(stages ?? [], before, amount ?? 0)
-  return covered.length > 0 ? `這筆是${covered.map((stage) => `${stageLabel(stage)}（${unbrokenMoney(stage.amount)}）`).join('、')}` : ''
+  return covered.length > 0 ? `這筆是${covered.map((stage) => `${stageLabel(stage)}${partTexts[stage.part]}（${unbrokenMoney(stage.claimed)}）`).join('＋')}` : ''
 }
 
 export function earlyClaimReason(crew: PaidCrew, amount: number, today: string): string {

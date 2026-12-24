@@ -1,25 +1,15 @@
 import { Link } from 'react-router'
 import type { CrewClaim } from '../api/types.ts'
-import { agreedLabel, claimStanding, countedBefore } from '../lib/claimPay.ts'
+import { claimStanding, countedBefore, dayRateText } from '../lib/claimPay.ts'
 import { claimStagesLine } from '../lib/claimStages.ts'
 import { claimPayee } from '../lib/crewClaims.ts'
-import { unbrokenMoney } from '../lib/format.ts'
+import { unbrokenMoney, wholeAmounts } from '../lib/format.ts'
+import { claimPayTable } from '../lib/payTable.ts'
 import { scheduleAnchor } from '../lib/schedule.ts'
 import '../styles/claim-pay.css'
-import Money from './Money.tsx'
+import PayTable from './PayTable.tsx'
 
 export type CheckedClaim = Pick<CrewClaim, 'caseId' | 'crewAssignmentId' | 'amount' | 'trade' | 'crewName' | 'claimant' | 'pay'>
-
-function Figure({ label, amount }: { label: string; amount: number }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        <Money amount={amount} />
-      </dd>
-    </div>
-  )
-}
 
 function NotAgreed({ claim, paid }: { claim: CheckedClaim; paid: number }) {
   return (
@@ -35,22 +25,23 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
   if (!pay) {
     return null
   }
+  const table = claimPayTable(pay)
   const standing = claimStanding(claim)
   const stagesLine = claimStagesLine(pay.stages, countedBefore(pay, claim.amount), claim.amount)
   const direct = pay.direct ?? 0
   const spentOn = `${claimPayee(claim)}的${claim.trade.trim()}`
   return (
     <div className="claim-pay" role="group" aria-label="和議定工錢核對">
-      {standing ? (
+      {standing && table ? (
         <>
-          <dl className="claim-pay__figures">
-            <Figure label={agreedLabel(pay)} amount={standing.agreed} />
-            <Figure label="已付" amount={standing.paid} />
-            <Figure label="還剩" amount={standing.left} />
-          </dl>
+          <PayTable table={table} />
+          {pay.dayRate && <p className="hint">{wholeAmounts(dayRateText(pay))}</p>}
+          <p>
+            這筆之前還可請 {unbrokenMoney(standing.left)}
+            {standing.waiting > 0 && `，已扣掉先前待核對的 ${unbrokenMoney(standing.waiting)}`}
+          </p>
           {stagesLine && <p>{stagesLine}</p>}
-          {standing.unpaid > 0 && <p className="hint">還剩的已扣掉先前還沒付的 {unbrokenMoney(standing.unpaid)}。</p>}
-          {direct > 0 && <p className="hint">支出裡另外記的{spentOn} {unbrokenMoney(direct)} 已算在裡面。</p>}
+          {direct > 0 && <p className="hint">支出裡另外記的{spentOn} {unbrokenMoney(direct)} 已算在已記帳裡。</p>}
           {standing.over > 0 && <p className="claim-pay__over text-danger">這筆超過 {unbrokenMoney(standing.over)}</p>}
         </>
       ) : (

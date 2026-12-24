@@ -15,6 +15,7 @@ import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import { safeReturnPath } from '../lib/studioProfile.ts'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
+import { clientInCaseName } from '../lib/crewCaseName.ts'
 import { estimatePath } from '../lib/estimates.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
@@ -165,6 +166,7 @@ function CaseFormPage() {
     setOpened({ from: prefilledFrom, typed })
   }
 
+  const crewCaseName = clientInCaseName(form)
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
   const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
   const invoiceInfoChanged = issuesInvoices && !sameInvoiceInfo(invoiceInfo, savedInvoiceInfo)
@@ -271,8 +273,18 @@ function CaseFormPage() {
         {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
-          <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />
+          <input className="input" value={form.name} placeholder="例：信義區住宅" onChange={(e) => set('name', e.target.value)} />
         </label>
+        {crewCaseName && (
+          <div className="chip-row">
+            <span className="hint">師傅也看得到案名，裡面有業主的稱呼。</span>
+            {crewCaseName.suggestion && (
+              <button type="button" className="chip-link" onClick={() => set('name', crewCaseName.suggestion)}>
+                改成「{crewCaseName.suggestion}」
+              </button>
+            )}
+          </div>
+        )}
         <div className="grid-2">
           <label className="field">
             <span>業主姓名</span>

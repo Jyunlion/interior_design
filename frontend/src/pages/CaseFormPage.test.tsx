@@ -40,6 +40,24 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('says the crew sees the case name and takes the client out of it in one tap', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ throughYear: 2027 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await act(async () => undefined)
+    const name = screen.getByLabelText('案件名稱')
+    fireEvent.change(name, { target: { value: '王先生 信義區住宅' } })
+    expect(screen.getByText('師傅也看得到案名，裡面有業主的稱呼。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改成「信義區住宅」' }))
+    expect(name).toHaveValue('信義區住宅')
+    expect(screen.queryByText(/師傅也看得到案名/)).toBeNull()
+  })
+
   it('warns near the holiday toggle only when case dates pass the holiday data year', async () => {
     vi.stubGlobal(
       'fetch',

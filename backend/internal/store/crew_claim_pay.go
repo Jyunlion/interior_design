@@ -15,6 +15,7 @@ type CrewClaimPay struct {
 	WorkerDays int64  `json:"workerDays"`
 	Charged    int64  `json:"charged"`
 	Direct     int64  `json:"direct"`
+	Recorded   int64  `json:"recorded"`
 	Paid       int64  `json:"paid"`
 	Elsewhere  int64  `json:"elsewhere"`
 
@@ -25,6 +26,10 @@ const crewChargedPayOf = `(SELECT COALESCE(SUM(COALESCE(charged.amount, asked.am
 	WHERE asked.crew_assignment_id = a.id AND asked.status IN ('` + string(CrewClaimPending) + `', '` + string(CrewClaimRecorded) + `')`
 
 const crewChargedPay = crewChargedPayOf + `)`
+
+const crewRecordedPayOf = `(SELECT COALESCE(SUM(settled.amount), 0) FROM crew_claims asked JOIN case_expenses settled ON settled.id = asked.expense_id WHERE asked.crew_assignment_id = a.id`
+
+const crewRecordedPayColumns = crewRecordedPayOf + `), ` + crewRecordedPayOf + ` AND settled.paid = 1)`
 
 const crewOwnNames = `(ARRAY[a.crew_name] || COALESCE((SELECT ARRAY[k.name] || ` + crewAliasesOf + ` FROM crew_contacts k
 	WHERE a.crew_name = k.name OR a.crew_name = ANY(` + crewAliasesOf + `) LIMIT 1), '{}'))`
@@ -81,7 +86,7 @@ func directPay(raw string, visit tradedVisit) (recorded, paid int64, err error) 
 
 func crewClaimPayColumns(claimID string) string {
 	return `a.agreed_pay, a.day_rate, (SELECT COALESCE(SUM(d.workers), 0) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), ` + crewChargedPayOf + ` AND (asked.status = '` + string(CrewClaimRecorded) + `' OR asked.id <= ` + claimID + `)),
-	(SELECT COALESCE(SUM(settled.amount), 0) FROM crew_claims asked JOIN case_expenses settled ON settled.id = asked.expense_id WHERE asked.crew_assignment_id = a.id AND settled.paid = 1),
+	` + crewRecordedPayColumns + `,
 	COALESCE((SELECT CAST(json_agg(json_build_object('trade', e.trade, 'amount', e.amount)) AS TEXT) FROM case_expenses e
 		WHERE e.case_id = a.case_id AND NOT e.reimbursable AND a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_claims linked WHERE linked.expense_id = e.id)
 			AND (btrim(e.payee) = a.crew_name OR e.payee = ANY(ARRAY(` + crewContactNames + crewContactMatch + `)))), ''), ` + crewDirectExpenses + `,
@@ -112,18 +117,18 @@ func confirmedPayStages(raw string) ([]domain.CrewPayStage, error) {
 }
 
 type crewClaimPayScan struct {
-	agreed, dayRate           sql.NullInt64
-	workerDays, charged, paid int64
-	unlinked, direct          string
-	workOrders                string
+	agreed, dayRate                     sql.NullInt64
+	workerDays, charged, recorded, paid int64
+	unlinked, direct                    string
+	workOrders                          string
 }
 
 func (scan *crewClaimPayScan) targets() []any {
-	return []any{&scan.agreed, &scan.dayRate, &scan.workerDays, &scan.charged, &scan.paid, &scan.unlinked, &scan.direct, &scan.workOrders}
+	return []any{&scan.agreed, &scan.dayRate, &scan.workerDays, &scan.charged, &scan.recorded, &scan.paid, &scan.unlinked, &scan.direct, &scan.workOrders}
 }
 
 func (scan crewClaimPayScan) of(visit tradedVisit) (CrewClaimPay, error) {
-	pay := CrewClaimPay{DayRate: nullableID(scan.dayRate), WorkerDays: scan.workerDays, Charged: scan.charged, Paid: scan.paid}
+	pay := CrewClaimPay{DayRate: nullableID(scan.dayRate), WorkerDays: scan.workerDays, Charged: scan.charged, Recorded: scan.recorded, Paid: scan.paid}
 	terms := CrewAssignmentInput{AgreedPay: nullableID(scan.agreed), DayRate: pay.DayRate}
 	if agreed, known := terms.agreedPayFor(scan.workerDays); known {
 		pay.Agreed = &agreed
@@ -137,7 +142,17 @@ func (scan crewClaimPayScan) of(visit tradedVisit) (CrewClaimPay, error) {
 		return pay, err
 	}
 	pay.Direct, pay.Elsewhere = direct, unlinked-direct
+	pay.Recorded += direct
 	pay.Paid += directPaid
 	pay.Stages, err = confirmedPayStages(scan.workOrders)
 	return pay, err
+}
+
+type CrewPayStanding struct {
+	Recorded int64 `json:"recorded"`
+	Paid     int64 `json:"paid"`
+}
+
+func (a CrewAssignment) PayStanding() CrewPayStanding {
+	return CrewPayStanding{Recorded: a.recordedPay, Paid: a.paidPay}
 }

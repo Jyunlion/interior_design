@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewWorkOrder, ShareWorkOrderTerms, WorkOrderLine } from '../api/types.ts'
 import { crewPayAckPending, payMessageLine, payUnconfirmed } from './crewPay.ts'
+import { stagePaymentText } from './stagePayments.ts'
 import { blankLine, currentWorkOrders, draftForm, editForm, extraForm, extrasHint, formProblem, formTotal, newWorkOrderPath, orderInput, orderStatus, paymentText, pendingWorkOrders, workOrderChanges, workOrderMessage } from './workOrders.ts'
 
 const socket: WorkOrderLine = { name: '雙插座', space: '客廳', unit: '個', quantityMilli: 12_000, unitPrice: 450, sourceKey: 'item:1', changeOrderNumber: 0 }
@@ -160,6 +161,8 @@ describe('pay stages on the form', () => {
     const payStages = [{ at: 'entry' as const, percent: 30 }, { at: 'finish' as const, percent: 70 }]
     expect(editForm({ ...agreed, payStages }).percents).toEqual({ entry: '30', finish: '70', acceptance: '' })
     expect(paymentText({ payment: 'installments', paymentNote: '', payStages })).toBe('分次付：進場 30%、完工 70%')
+    expect(stagePaymentText({ payment: 'installments', paymentNote: '匯款', payStages, total: 101_675 }).replaceAll('\u00a0', ' ')).toBe('分次付\n進場 30%：NT$ 30,503\n完工 70%：NT$ 71,172\n匯款')
+    expect(stagePaymentText({ payment: 'installments', paymentNote: '進場 3 成', total: 100 })).toBe('')
     expect(paymentText({ payment: 'installments', paymentNote: '匯款', payStages })).toBe('分次付：進場 30%、完工 70%（匯款）')
     expect(paymentText({ payment: 'installments', paymentNote: '進場 3 成、完工 7 成' })).toBe('分次付：進場 3 成、完工 7 成')
   })

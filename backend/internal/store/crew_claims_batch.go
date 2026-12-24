@@ -44,7 +44,7 @@ func (s *Store) RecordCrewContactClaims(ctx context.Context, contactID int64, in
 			if err != nil {
 				return err
 			}
-			if _, err := recordCrewClaimExpense(ctx, tx, claim, expenseInput, now); err != nil {
+			if _, err := recordCrewClaimExpense(ctx, tx, claim, expenseInput, "", now); err != nil {
 				return err
 			}
 		}

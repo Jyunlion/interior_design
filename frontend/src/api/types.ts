@@ -1125,6 +1125,8 @@ export type ShareCrewLabor = {
   direct?: number
   days: ShareCrewLaborDay[]
   ack?: CrewPayAck | null
+  recorded?: number
+  paid?: number
 }
 
 export type ShareCrewLaborDay = { workOn: string; workers: number; note: string }
@@ -1134,6 +1136,8 @@ export type ShareCrewPay = {
   claimed: number
   direct?: number
   ack?: CrewPayAck | null
+  recorded?: number
+  paid?: number
   stages?: CrewPayStage[]
   splitUnknown?: boolean
   caseAccepted?: boolean
@@ -2510,6 +2514,7 @@ export type CrewClaimPay = {
   workerDays: number
   charged: number
   direct?: number
+  recorded: number
   paid: number
   elsewhere: number
   stages?: CrewPayStage[]
@@ -2530,6 +2535,7 @@ export type ShareCrewClaim = {
   resubmitted: boolean
   resubmission: boolean
   recordedAmount?: number
+  adjustReason?: string
 }
 
 export type CrewClaim = Omit<ShareCrewClaim, 'status' | 'resubmission' | 'recordedAmount'> & {
@@ -2561,6 +2567,7 @@ export type CrewClaimRecordInput = {
   paid: boolean
   paidOn: string
   expectedPayOn: string
+  adjustReason: string
 }
 
 export type CrewClaimReturnInput = {
