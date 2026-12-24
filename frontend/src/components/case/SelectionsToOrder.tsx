@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { SelectionOrders, SelectionToOrder } from '../../api/types.ts'
@@ -9,6 +9,7 @@ import { selectionTitle } from '../../lib/selections.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import '../../styles/selection-orders.css'
 
 type Edit = { choice?: OrderChoice; vendor?: string; note?: string }
@@ -164,14 +165,12 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
   const open = opened ?? targeted
   const loaded = data !== null
 
-  const load = useCallback(() => {
-    api
-      .listSelectionOrders(caseId)
-      .then((next) => setData(Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load, refresh])
+  const { load } = useFreshLoad(
+    `${caseId}:${refresh}`,
+    () => api.listSelectionOrders(caseId),
+    (next) => setData(Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }),
+    (failure) => setError(errorMessage(failure)),
+  )
 
   useEffect(() => (targeted && loaded && section.current ? revealWhenSettled(section.current) : undefined), [section, targeted, loaded])
 

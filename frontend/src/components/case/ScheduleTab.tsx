@@ -75,6 +75,7 @@ import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
 import { useSettledLoad } from '../../lib/useSettledLoad.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
@@ -117,14 +118,12 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
 
-  const load = useCallback(() => {
-    api
-      .listCaseSchedule(caseData.id)
-      .then(setAssignments)
-      .catch((failure) => {
-        setScheduleFailed(true)
-        setError(errorMessage(failure))
-      })
+  const { load: loadAssignments } = useFreshLoad(caseData.id, () => api.listCaseSchedule(caseData.id), setAssignments, (failure) => {
+    setScheduleFailed(true)
+    setError(errorMessage(failure))
+  })
+
+  const loadNames = useCallback(() => {
     api
       .listCrews()
       .then(setPastCrews)
@@ -133,9 +132,14 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       .listCrewNameDismissals()
       .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
       .catch(() => undefined)
-  }, [caseData.id])
+  }, [])
 
-  useEffect(load, [load])
+  useEffect(loadNames, [loadNames])
+
+  function load() {
+    void loadAssignments()
+    loadNames()
+  }
 
   function reloadSchedule() {
     setScheduleFailed(false)

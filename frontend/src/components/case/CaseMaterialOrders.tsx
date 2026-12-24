@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput } from '../../api/types.ts'
@@ -28,6 +28,7 @@ import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../Material
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
 import { useLoaded } from '../../lib/useLoaded.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import '../../styles/selection-orders.css'
 
@@ -286,17 +287,15 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
     }
   }, [targeted, loaded])
 
-  const load = useCallback(() => {
-    api
-      .listMaterialOrders(caseData.id)
-      .then((next) => {
-        setData(next)
-        setError('')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load, refresh])
+  const { load } = useFreshLoad(
+    `${caseData.id}:${refresh}`,
+    () => api.listMaterialOrders(caseData.id),
+    (next) => {
+      setData(next)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const stopExpensing = (id: number) => setExpensing((current) => current.filter((other) => other !== id))
 

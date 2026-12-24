@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
@@ -8,6 +8,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 
 const maxReply = 200
 
@@ -223,14 +224,7 @@ function CaseClientRequests({ caseId, clientName = '', orders = [], onChanged }:
   const [requests, setRequests] = useState<ClientRequest[]>([])
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listClientRequests(caseId)
-      .then(setRequests)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(caseId, () => api.listClientRequests(caseId), setRequests, (failure) => setError(errorMessage(failure)))
 
   const refresh = () => {
     load()

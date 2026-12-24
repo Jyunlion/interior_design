@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, intakeApi } from '../api/client.ts'
 import type { Appointment, ClientIntake } from '../api/types.ts'
@@ -6,6 +6,7 @@ import { awaitingCase, intakeTitle, longestWaiting, meetingStage, recentlyOpened
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { addDays } from '../lib/schedule.ts'
 import { nextMeetings } from '../lib/nextMeetings.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import HomeFold from './HomeFold.tsx'
 import FirstMeetingLink from './leads/FirstMeetingLink.tsx'
 import MeetingForm from './leads/MeetingForm.tsx'
@@ -30,14 +31,7 @@ function IntakeNotice({ onWaiting }: Props) {
 
   const today = todayInTaipei()
 
-  const load = useCallback(() => {
-    intakeApi
-      .list()
-      .then(setIntakes)
-      .catch(() => setIntakes([]))
-  }, [])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad('intakes', () => intakeApi.list(), setIntakes, () => setIntakes([]))
 
   useEffect(() => onWaiting?.(awaitingCase(intakes).map(({ id }) => id)), [intakes, onWaiting])
 

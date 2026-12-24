@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
@@ -11,6 +11,7 @@ import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -20,17 +21,15 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listDeposits(caseData.id)
-      .then((result) => {
-        setDeposits(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(
+    caseData.id,
+    () => api.listDeposits(caseData.id),
+    (result) => {
+      setDeposits(result)
+      setLoaded(true)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const run: Run = async (action) => {
     try {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../api/types.ts'
@@ -22,6 +22,7 @@ import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/cre
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { schedulePath } from '../lib/schedule.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -41,17 +42,15 @@ function CrewContactPage() {
   const [claimsError, setClaimsError] = useState('')
   const today = todayInTaipei()
 
-  const load = useCallback(() => {
-    api
-      .getCrewContact(id)
-      .then((loaded) => {
-        setDetail(loaded)
-        setResolved(new Map())
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [id])
-
-  useEffect(load, [load])
+  const { load, changed } = useFreshLoad(
+    id,
+    () => api.getCrewContact(id),
+    (loaded) => {
+      setDetail(loaded)
+      setResolved(new Map())
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   async function save(input: CrewContactInput): Promise<boolean> {
     try {
@@ -82,7 +81,10 @@ function CrewContactPage() {
     load()
     setClaimsError(message)
   }
-  const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim.status))
+  const markResolved = (claim: CrewClaim) => {
+    setResolved((current) => new Map(current).set(claim.id, claim.status))
+    changed()
+  }
 
   return (
     <main className="page page--with-bar">

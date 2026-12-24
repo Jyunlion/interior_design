@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewContact, CrewContactInput, CrewPayeeSuggestion } from '../api/types.ts'
@@ -9,6 +9,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { contactsByTrade, importNotice, matchesContact, pastDay, telHref } from '../lib/crews.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 function CrewsPage() {
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
@@ -20,14 +21,7 @@ function CrewsPage() {
   const [addingPayee, setAddingPayee] = useState('')
   const [error, setError] = useState('')
 
-  function load() {
-    api
-      .listCrewContacts()
-      .then(setContacts)
-      .catch((failure) => setError(errorMessage(failure)))
-  }
-
-  useEffect(load, [])
+  const { load } = useFreshLoad('crew-contacts', api.listCrewContacts, setContacts, (failure) => setError(errorMessage(failure)))
 
   async function create(input: CrewContactInput): Promise<boolean> {
     try {
