@@ -147,4 +147,8 @@
 
     padding-inline: calc(var(--desk-edge) + var(--desk-side) + var(--desk-gap)) var(--desk-edge);
   }
+
+  .sheet-page.desk--right .action-bar {
+    padding-inline: var(--desk-edge);
+  }
 }

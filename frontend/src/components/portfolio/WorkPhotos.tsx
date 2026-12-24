@@ -5,6 +5,7 @@ import { coverOf, type DraftPhoto, moved, pairChoices, photoKey, refUrl, type Wo
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import { type UndoableRemoval, useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import UndoNotice from '../UndoNotice.tsx'
+import '../../styles/chip-strip.css'
 import '../../styles/inspirations.css'
 
 type Props = {

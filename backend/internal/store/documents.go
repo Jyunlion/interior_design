@@ -64,10 +64,11 @@ type CaseDocument struct {
 	RevisionTrades   []string          `json:"revisionTrades,omitempty"`
 	PreviousApproval *PreviousApproval `json:"previousApproval,omitempty"`
 	Preview          string            `json:"preview,omitempty"`
+	Page             int               `json:"page,omitempty"`
+	Pages            int               `json:"pages,omitempty"`
 
 	fileName      string
 	planFile      string
-	planPage      int
 	pinsUnchecked bool
 }
 
@@ -105,7 +106,7 @@ func (input DocumentInput) normalized() (DocumentInput, error) {
 	return input, checkDocumentTrades(input.Category, input.Trades)
 }
 
-var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades, plan_file, plan_page, pins_unchecked,
+var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades, plan_file, plan_page, plan_pages, pins_unchecked,
 	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
 	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
 	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
@@ -120,7 +121,7 @@ func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var requestedAt, confirmedAt, remindedAt, sentAt sql.NullString
 	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
-		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.NeedsCrewCheck, &revisionTrades, &document.planFile, &document.planPage, &document.pinsUnchecked, &document.Latest,
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.NeedsCrewCheck, &revisionTrades, &document.planFile, &document.Page, &document.Pages, &document.pinsUnchecked, &document.Latest,
 		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken, &sentAt)
 	if err != nil {
 		return CaseDocument{}, err

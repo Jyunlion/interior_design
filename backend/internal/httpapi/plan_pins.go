@@ -58,7 +58,9 @@ func (a *api) savePlanImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = file.Close() }()
 	page, _ := strconv.Atoi(r.FormValue("page"))
-	plan, err := a.store.SavePlanImage(r.Context(), id, page, header.Header.Get("Content-Type"), file)
+	pages, _ := strconv.Atoi(r.FormValue("pages"))
+	input := store.PlanImageInput{Page: page, Pages: pages, OnlyMissing: r.FormValue("onlyMissing") == "true", ContentType: header.Header.Get("Content-Type")}
+	plan, err := a.store.SavePlanImage(r.Context(), id, input, file)
 	respond(w, http.StatusOK, plan, err)
 }
 

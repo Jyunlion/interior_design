@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
+import { logIn, openDrawing } from './designer.ts'
 import { expect, test } from './fixtures.ts'
 import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
@@ -51,6 +51,7 @@ test('designer pins outlets on the drawing, checks them after a new version, and
 
   await test.step('one tap on the drawing, then what it is', async () => {
     await page.goto(`/cases/${caseId}?tab=documents`)
+    await openDrawing(page, '水電配置圖')
     await page.getByRole('link', { name: '標位置：水電配置圖' }).click()
     await page.getByRole('button', { name: '標位置' }).click()
     const stage = await page.getByRole('application').boundingBox()
@@ -194,4 +195,26 @@ test('a page of a PDF drawing becomes the plan', async ({ page }) => {
   await page.getByRole('button', { name: '標位置' }).click()
   const width = await page.locator('.plan-stage__image').evaluate((image: HTMLImageElement) => image.naturalWidth)
   expect(width).toBe(3400)
+})
+
+test('the cabinet makes the picture of a PDF, and the sheet zooms and turns its pages', async ({ page }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: `E2E 圖櫃 ${uniqueSuffix()}`, clientName: '林小姐' })
+  await upload(page, caseId, { name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(twoPagePdf) }, { title: '平面配置圖' })
+  await page.goto(`/cases/${caseId}?tab=documents`)
+  const picture = page.getByRole('link', { name: /^平面配置圖 第 1 版/ }).locator('img')
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(300)
+  await openDrawing(page, '平面配置圖')
+  const sheet = page.locator('.sheet-stage__image')
+  await expect.poll(async () => Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(page.viewportSize()?.width)
+  await expectNoSidewaysScroll(page)
+  await sheet.dblclick({ force: true })
+  await expect(page.getByRole('button', { name: '全圖' })).toBeVisible()
+  await page.getByRole('button', { name: '全圖' }).click()
+  await page.getByRole('button', { name: '下一頁' }).click()
+  await expect(page.getByText('第 2／2 頁')).toBeVisible()
+  await expect(sheet).toHaveAttribute('src', /^blob:/)
+  await accessibilityChecker(page).check('圖面大圖')
+  expect(failures).toEqual([])
 })

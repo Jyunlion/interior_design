@@ -771,6 +771,8 @@ export type CaseDocument = {
   revisionTrades?: string[]
   previousApproval?: PreviousApproval | null
   preview?: string
+  page?: number
+  pages?: number
 }
 
 export type PreviousApproval = {
@@ -4267,6 +4269,7 @@ export type DrawingPlan = PlanDrawing & {
   contentType: string
   image: string
   page: number
+  pages?: number
   signed: boolean
   marks: PlanPin[]
   items: PlanItem[]

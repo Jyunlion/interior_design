@@ -284,7 +284,7 @@ function CaseDetailPage() {
                 {designView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
                 {designView === 'design-steps' && <DesignScheduleTab caseData={caseData} onChanged={reload} />}
                 {designView === 'proposals' && <ProposalsTab caseData={caseData} />}
-                {designView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} onTodosAdded={todosAdded} />}
+                {designView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} />}
                 {designView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
               </>
             )}
