@@ -152,6 +152,7 @@ func TestSigningTwiceAtTheSameTimeBillsOnce(t *testing.T) {
 	sent := tc.sentAgreement(caseID, agreementInput())
 	signature, _ := signaturePNG(t)
 	client := tc.anonymous()
+	tc.useProductionPool()
 	var signing sync.WaitGroup
 	statuses := make([]int, 4)
 	for i := range statuses {

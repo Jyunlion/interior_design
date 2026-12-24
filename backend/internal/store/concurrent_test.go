@@ -60,7 +60,7 @@ func TestConcurrentlyReturnsTheFirstError(t *testing.T) {
 func TestTogetherLeavesConnectionsForOtherRequests(t *testing.T) {
 	s := &Store{db: &DB{}}
 	var running, peak atomic.Int64
-	reads := make([]func(context.Context) error, 3*maxConns)
+	reads := make([]func(context.Context) error, 3*MaxConns)
 	for i := range reads {
 		reads[i] = func(context.Context) error {
 			now := running.Add(1)
@@ -74,8 +74,8 @@ func TestTogetherLeavesConnectionsForOtherRequests(t *testing.T) {
 	if err := s.Together(context.Background(), reads...); err != nil {
 		t.Fatal(err)
 	}
-	if got := peak.Load(); got < 2 || got > maxViewReadsAtOnce || maxViewReadsAtOnce >= maxConns {
-		t.Fatalf("ran %d reads at once, limit %d of %d connections", got, maxViewReadsAtOnce, maxConns)
+	if got := peak.Load(); got < 2 || got > maxViewReadsAtOnce || maxViewReadsAtOnce >= MaxConns {
+		t.Fatalf("ran %d reads at once, limit %d of %d connections", got, maxViewReadsAtOnce, MaxConns)
 	}
 }
 

@@ -48,41 +48,71 @@ type Store struct {
 	photos blob.Store
 }
 
-const maxConns = 10
+const MaxConns = 10
 
 func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, error) {
+	db, err := connect(databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrate(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return newStore(db, photos), nil
+}
+
+func OpenMigrated(databaseURL string, photos blob.Store) (*Store, error) {
+	db, err := connect(databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return newStore(db, photos), nil
+}
+
+func connect(databaseURL string) (*DB, error) {
 	if databaseURL == "" {
 		return nil, errors.New("database URL is required")
 	}
-	sqlDB, err := sql.Open("pgx", withQueryCounting(databaseURL))
+	db, err := sql.Open("pgx", withQueryCounting(databaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
-	sqlDB.SetMaxOpenConns(maxConns)
-	sqlDB.SetMaxIdleConns(maxConns)
-	sqlDB.SetConnMaxIdleTime(4 * time.Minute)
-	if _, err := sqlDB.ExecContext(ctx, schema); err != nil {
-		_ = sqlDB.Close()
-		return nil, fmt.Errorf("apply schema: %w", err)
+	limitConnections(db, MaxConns)
+	db.SetConnMaxIdleTime(4 * time.Minute)
+	return &DB{DB: db}, nil
+}
+
+func limitConnections(db *sql.DB, count int) {
+	db.SetMaxOpenConns(count)
+	db.SetMaxIdleConns(count)
+}
+
+func newStore(db *DB, photos blob.Store) *Store {
+	return &Store{db: db, now: time.Now, photos: photos}
+}
+
+func migrate(ctx context.Context, db *DB) error {
+	if _, err := db.DB.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("apply schema: %w", err)
 	}
-	db := &DB{DB: sqlDB}
 	if err := fillContentBaselines(ctx, db); err != nil {
-		_ = sqlDB.Close()
-		return nil, err
+		return err
 	}
 	if err := fillSentLists(ctx, db); err != nil {
-		_ = sqlDB.Close()
-		return nil, err
+		return err
 	}
-	if err := fillCrewContentViews(ctx, db); err != nil {
-		_ = sqlDB.Close()
-		return nil, err
-	}
-	return &Store{db: db, now: time.Now, photos: photos}, nil
+	return fillCrewContentViews(ctx, db)
 }
 
 func (s *Store) Close() error {
 	return s.db.Close()
+}
+
+func (s *Store) LimitConnections(count int) {
+	if pool, ok := s.db.(*DB); ok {
+		limitConnections(pool.DB, count)
+	}
 }
 
 func (s *Store) SetClock(now func() time.Time) {

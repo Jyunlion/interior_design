@@ -14,7 +14,10 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const databaseURLEnv = "TEST_DATABASE_URL"
+const (
+	databaseURLEnv = "TEST_DATABASE_URL"
+	connsPerTest   = 2
+)
 
 func Open(t *testing.T) *store.Store {
 	t.Helper()
@@ -27,10 +30,11 @@ func Open(t *testing.T) *store.Store {
 
 func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 	t.Helper()
-	dataStore, err := store.Open(context.Background(), clonedDatabaseURL(t), photos)
+	dataStore, err := store.OpenMigrated(clonedDatabaseURL(t), photos)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
+	dataStore.LimitConnections(connsPerTest)
 	t.Cleanup(func() { _ = dataStore.Close() })
 	return dataStore
 }
@@ -44,7 +48,7 @@ func SchemaURL(t *testing.T) string {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() { _, _ = admin.ExecContext(context.Background(), "DROP SCHEMA "+schemaName+" CASCADE") })
-	return withSearchPath(t, baseURL, schemaName)
+	return withParameter(t, baseURL, "search_path", schemaName)
 }
 
 func requireBaseURL(t *testing.T) string {
@@ -66,14 +70,14 @@ func openAdmin(t *testing.T, baseURL string) *sql.DB {
 	return admin
 }
 
-func withSearchPath(t *testing.T, rawURL, schemaName string) string {
+func withParameter(t *testing.T, rawURL, name, value string) string {
 	t.Helper()
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		t.Fatalf("parse %s: %v", databaseURLEnv, err)
 	}
 	query := parsed.Query()
-	query.Set("search_path", schemaName)
+	query.Set(name, value)
 	parsed.RawQuery = query.Encode()
 	return parsed.String()
 }
