@@ -222,4 +222,46 @@ describe('QuotesTab', () => {
     expect(await screen.findByRole('link', { name: action })).toHaveAttribute('href', '/quotes/5?case=7')
     expect(screen.getByText(badge)).toBeInTheDocument()
   })
+
+  const sentQuote = { id: 5, caseId: 7, version: 2, status: 'sent', total: 50000, confirmedBy: '', confirmedAt: null, sentAt: '2020-01-01T03:00:00Z', validUntil: '2020-01-31', expired: true, shareToken: 'tok' }
+
+  function stubSent(quote: object, older: object[] = []) {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      return Promise.resolve(jsonResponse(url.endsWith('/valid-until') ? { ...quote, expired: false, validUntil: '2999-01-31' } : url.endsWith('/reminded') ? { ...quote, expired: false, lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/quotes') ? [quote, ...older] : []))
+    }))
+    return calls
+  }
+
+  it('extends an expired quote first, then offers the reminder until it was just sent', async () => {
+    const calls = stubSent(sentQuote)
+    render(<MemoryRouter><QuotesTab caseData={{ ...caseData, clientName: '林小姐' }} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: '延長 30 天' }))
+    const reminder = await screen.findByRole('link', { name: 'LINE 提醒業主' })
+    expect(decodeURIComponent(reminder.getAttribute('href') ?? '')).toContain('/s/tok')
+    fireEvent.click(reminder)
+    expect(await screen.findByText(/^上次提醒 .*共 1 次$/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+    expect(calls.filter((call) => !call.startsWith('GET'))).toHaveLength(2)
+  })
+
+  it.each([
+    ['its design credit is out of date', { summary: { outdatedCreditQuotes: [5] } }],
+    ['the case is archived', { archivedAt: '2026-12-01T00:00:00Z' }],
+  ])('does not chase the client when %s', async (_name, changes) => {
+    stubSent(sentQuote)
+    render(<MemoryRouter><QuotesTab caseData={{ ...caseData, ...changes } as Case} /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: '看第 2 版報價' })).toHaveClass('button--primary')
+    expect(screen.queryByRole('button', { name: '延長 30 天' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+  })
+
+  it('folds older versions and says which one is signed', async () => {
+    stubSent(sentQuote, [{ ...sentQuote, id: 4, version: 1, status: 'confirmed', expired: false, total: 48000, confirmedBy: '林小姐', confirmedAt: '2020-01-01T03:00:00Z' }])
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByText(/^第 1 版已簽/)).toHaveTextContent('NT$ 48,000')
+    expect(screen.getByRole('heading', { name: '之前 1 版' }).closest('details')).not.toHaveAttribute('open')
+  })
 })

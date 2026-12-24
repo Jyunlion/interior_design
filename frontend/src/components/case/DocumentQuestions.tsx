@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ClientRequest } from '../../api/types.ts'
 import { type DocumentKind, questionTitle } from '../../lib/clientRequests.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
-import { RequestItem } from './CaseClientRequests.tsx'
+import { RequestItem } from './lazyTabs.ts'
 
 type Props = {
   caseId: number
@@ -53,18 +53,20 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
       </h2>
       <ErrorText message={error} />
       <ul className="group">
-        {shown.map((question) => (
-          <RequestItem
-            key={question.id}
-            request={question}
-            title={questionTitle(question, versions)}
-            context={{ caseId, clientName, orders: [] }}
-            onChanged={() => {
-              load()
-              onChanged?.()
-            }}
-          />
-        ))}
+        <Suspense>
+          {shown.map((question) => (
+            <RequestItem
+              key={question.id}
+              request={question}
+              title={questionTitle(question, versions)}
+              context={{ caseId, clientName, orders: [] }}
+              onChanged={() => {
+                load()
+                onChanged?.()
+              }}
+            />
+          ))}
+        </Suspense>
       </ul>
     </section>
   )

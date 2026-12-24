@@ -117,6 +117,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
 
   await page.goto(`/cases/${caseId}?tab=quotes`)
   await expect(page.getByText('業主已確認')).toBeVisible()
+  await page.getByText('之前 1 版').click()
   await expect(page.getByText('已換新版')).toBeVisible()
   await client.close()
   expect(designerFailures).toEqual([])
