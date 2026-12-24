@@ -69,6 +69,12 @@ describe('SharePage', () => {
     expect(screen.getByText('載入中…')).toBeInTheDocument()
   })
 
+  it('says on every page of the sample case that it is made up', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ ...sentView, case: { ...sentView.case, sample: true } }))))
+    renderShare()
+    expect(await screen.findByText('範例，內容都是虛構的')).toBeInTheDocument()
+  })
+
   it('lets the client confirm a quote with their name and handwritten signature', async () => {
     const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)

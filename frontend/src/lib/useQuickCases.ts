@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.ts'
 import { todayInTaipei } from './format.ts'
+import { listRealCases } from './realCases.ts'
 import { guessCase, lastCaseId, quickCases, rememberCases, rememberedCases, type QuickCase } from './quickCases.ts'
 import { useLatestCallback } from './useLatestCallback.ts'
 import { useLoaded } from './useLoaded.ts'
@@ -18,7 +19,7 @@ export type QuickCaseChoice = {
 export function useQuickCases(pageCase?: { id: number; name: string }): QuickCaseChoice {
   const [today] = useState(todayInTaipei)
   const [remembered] = useState(() => rememberedCases(today))
-  const listed = useLoaded('cases', () => api.listCases())
+  const listed = useLoaded('cases', listRealCases)
   const visits = useLoaded(today, () => api.listAppointments(today, today))
   const crews = useLoaded(today, () => api.listSchedule(today, today))
   const [chosenId, setChosenId] = useState(() => pageCase?.id ?? (remembered.fromToday ? guessCase(remembered.cases, lastCaseId())?.id : undefined))

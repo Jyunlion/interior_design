@@ -56,7 +56,7 @@ type crewVisitReads struct {
 	drawings      map[int64]bool
 }
 
-const scheduleOwnerVisit = `c.archived_at IS NULL AND (a.done_at IS NOT NULL OR a.ends_on >= ?)
+const scheduleOwnerVisit = `NOT c.is_sample AND c.archived_at IS NULL AND (a.done_at IS NOT NULL OR a.ends_on >= ?)
 	AND EXISTS (SELECT 1 FROM crew_contacts k WHERE k.schedule_token = ? AND ` + crewContactMatch + `)`
 
 func (s *Store) AddCrewScheduleNeeds(ctx context.Context, token string, schedule *CrewSchedule) error {

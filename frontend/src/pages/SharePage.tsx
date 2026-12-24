@@ -53,6 +53,7 @@ import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import { usePrintFooter } from '../lib/usePrintFooter.ts'
 import '../styles/next-step.css'
 import '../styles/print-document.css'
+import '../styles/sample-page.css'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -177,6 +178,7 @@ function SharedDocument({ token }: { token: string }) {
 
   return (
     <SharedPageContext.Provider value={page}>
+      {'case' in view && view.case.sample && <p className="sample-page">範例，內容都是虛構的</p>}
       <SharedView token={token} view={view} setView={update} />
     </SharedPageContext.Provider>
   )

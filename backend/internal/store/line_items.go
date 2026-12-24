@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -104,14 +105,28 @@ func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, it
 	if _, err := tx.ExecContext(ctx, `DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID); err != nil {
 		return fmt.Errorf("clear items: %w", err)
 	}
-	for position, item := range items {
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, list_detail)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?)`,
-			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.ListDetail)
-		if err != nil {
-			return fmt.Errorf("insert item: %w", err)
+	position := 0
+	for chunk := range slices.Chunk(items, maxItemsPerInsert) {
+		if err := insertItems(ctx, tx, kind, ownerID, position, chunk); err != nil {
+			return err
 		}
+		position += len(chunk)
+	}
+	return nil
+}
+
+const maxItemsPerInsert = 500
+
+func insertItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, from int, items []domain.LineItem) error {
+	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?)`
+	args := []any{}
+	for i, item := range items {
+		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.ListDetail)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, list_detail)
+		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...); err != nil {
+		return fmt.Errorf("insert items: %w", err)
 	}
 	return nil
 }

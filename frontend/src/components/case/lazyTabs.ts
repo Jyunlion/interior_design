@@ -16,6 +16,7 @@ export const ProposalsTab = lazyPage(() => import('./ProposalsTab.tsx'))
 export const DesignOverview = lazyPage(() => import('./DesignOverview.tsx'))
 export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
 export const SpotStrip = lazyPage(() => import('../spots/SpotStrip.tsx'))
+export const SampleCaseStrip = lazyPage(() => import('./SampleCaseStrip.tsx'))
 export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
 
 const designTabs = { design: DesignOverview, meetings: MeetingsTab, 'design-agreement': DesignAgreementsTab, 'design-steps': DesignScheduleTab, proposals: ProposalsTab, documents: DocumentsTab, selections: SelectionsPanel }

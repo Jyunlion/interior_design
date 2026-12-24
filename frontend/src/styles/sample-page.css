@@ -1,0 +1,7 @@
+.sample-page {
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px dashed var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}

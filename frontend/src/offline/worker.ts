@@ -1,5 +1,5 @@
 import { keptAnswers, keptAtHeader, keptPhotos, mayBeKeptHeader } from './names.ts'
-import { answersToDrop, caseOf, endsLogin, isAppPage, isKeptAnswer, isKeptPhoto, photosToDrop, shellPage, shellPrefix, taipeiMinute, tooOld, withoutCosts, type KeptEntry } from './rules.ts'
+import { answersToDrop, caseOf, endsLogin, isAppPage, isKeptAnswer, isKeptPhoto, photosToDrop, shellPage, shellPrefix, taipeiMinute, tooOld, withoutCosts, withoutSample, type KeptEntry } from './rules.ts'
 
 export type Shell = { id: string; entry: string; files: string[] }
 
@@ -31,6 +31,7 @@ export function createWorker({ shell, origin, caches, fetch, now }: WorkerParts)
   let lastWrite = ''
   let trimming = false
   let hungAt = 0
+  let sampleCase: string | undefined
 
   async function saveShellFile(cache: Cache, file: string) {
     if (await cache.match(file)) {
@@ -109,11 +110,24 @@ export function createWorker({ shell, origin, caches, fetch, now }: WorkerParts)
     await trim()
   }
 
+  async function dropCase(id: string | undefined) {
+    const cache = await caches.open(keptAnswers)
+    const gone = (await entriesOf(cache)).filter((entry) => caseOf(entry.path) === id)
+    await Promise.all(gone.map((entry) => cache.delete(entry.path)))
+  }
+
   async function keepAnswer(path: string, response: Response, startedIn: number) {
     if (response.status === 401) {
       await forget()
     } else if (response.ok) {
-      await keep(keptAnswers, path, withoutCosts(await response.text()), 'application/json; charset=utf-8', startedIn)
+      const { json, sample = sampleCase } = withoutSample(path, await response.text())
+      if (sample !== sampleCase) {
+        sampleCase = sample
+        await dropCase(sample)
+      }
+      if (json !== null && (sample === undefined || caseOf(path) !== sample)) {
+        await keep(keptAnswers, path, withoutCosts(json), 'application/json; charset=utf-8', startedIn)
+      }
     } else if (response.status === 403 || response.status === 404 || response.status === 410) {
       await (await caches.open(keptAnswers)).delete(path)
     }
@@ -179,9 +193,7 @@ export function createWorker({ shell, origin, caches, fetch, now }: WorkerParts)
     }
     lastWrite = taipeiMinute(now())
     if (request.method === 'DELETE' && /^\/api\/cases\/\d+$/.test(pathname)) {
-      const cache = await caches.open(keptAnswers)
-      const gone = (await entriesOf(cache)).filter((entry) => caseOf(entry.path) === caseOf(pathname))
-      await Promise.all(gone.map((entry) => cache.delete(entry.path)))
+      await dropCase(caseOf(pathname))
     }
   }
 

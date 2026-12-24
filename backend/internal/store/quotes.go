@@ -432,7 +432,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 		}
 		now := s.timestamp()
 		if status == QuoteDraft {
-			if err := learnCatalog(ctx, tx, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
 				return err
 			}
 			days, err := quoteValidDays(ctx, tx)
@@ -553,6 +553,9 @@ func quoteState(ctx context.Context, tx *Tx, id int64) (int64, QuoteStatus, erro
 }
 
 func ensureCaseExists(ctx context.Context, tx *Tx, caseID int64) error {
+	if tx.forSample {
+		return nil
+	}
 	var id int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ?`, caseID).Scan(&id); err != nil {
 		return notFoundIfNoRows(err)
@@ -657,7 +660,7 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 		 FROM quotes q
 		 JOIN cases c ON c.id = q.case_id
 		 JOIN line_items li ON li.owner_kind = ? AND li.owner_id = q.id
-		 WHERE q.case_id <> ? AND q.version = (SELECT MAX(version) FROM quotes latest WHERE latest.case_id = q.case_id)
+		 WHERE NOT c.is_sample AND q.case_id <> ? AND q.version = (SELECT MAX(version) FROM quotes latest WHERE latest.case_id = q.case_id)
 		 GROUP BY q.id, c.id
 		 ORDER BY q.created_at DESC, q.id DESC
 		 LIMIT ?`, ChangeOrderApproved, ownerQuote, excludeCaseID, maxQuoteSources)

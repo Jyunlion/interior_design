@@ -239,7 +239,7 @@ func (r *MonthlyReport) summarize() {
 func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, c.client_name, `+installmentLabel+`, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
 	if err != nil {
@@ -290,7 +290,7 @@ func (s *Store) reportUnpaidExpenses(ctx context.Context, from, to time.Time, as
 func (s *Store) queryReportExpenses(ctx context.Context, filter string, args ...any) ([]ReportExpense, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.id, c.id, c.name, e.spent_on, COALESCE(e.paid_on, ''), e.payee, e.trade, e.amount, e.paid, e.reimbursable
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id `+filter, args...)
+		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id `+filter, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list report expenses: %w", err)
 	}
@@ -316,7 +316,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount,
 		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.due_on, m.kind
-		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 FROM payment_milestones m JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.requested_at <= ?
 		   AND (m.paid_at IS NULL OR m.paid_at > ?)
 		 ORDER BY m.requested_at, m.id`, cutoff, cutoff, cutoff)
@@ -352,7 +352,7 @@ func (s *Store) retentionDueAsOf(ctx context.Context, asOf time.Time) ([]Retenti
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount, m.retention_months, c.accepted_at
-		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 FROM payment_milestones m JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
 		   AND (m.requested_at IS NULL OR m.requested_at > ?) AND (m.paid_at IS NULL OR m.paid_at > ?)
 		 ORDER BY c.accepted_at, m.position, m.id`, MilestoneConstruction, cutoff, cutoff)

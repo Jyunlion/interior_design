@@ -98,7 +98,9 @@ func (s *Store) cashFlowOutgoings(ctx context.Context, _ time.Time, window cashF
 	var visits map[int64]payVisit
 	var arrivals orderArrivals
 	err := s.concurrentlyUpTo(ctx, maxFollowUpReadsAtOnce,
-		readInto(&costs, func(ctx context.Context) ([]caseCosts, error) { return s.listCaseCosts(ctx, `c.archived_at IS NULL`) }),
+		readInto(&costs, func(ctx context.Context) ([]caseCosts, error) {
+			return s.listCaseCosts(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
+		}),
 		readInto(&visits, s.listPayVisits),
 		readInto(&arrivals, s.listOpenOrderArrivals))
 	if err != nil {
@@ -260,7 +262,7 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 		`SELECT a.id, a.case_id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at,
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, `+workOrderPayments+`,
 		        (SELECT MIN(k.created_at) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = ?), c.accepted_at, c.finish_on
-		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE c.archived_at IS NULL`, []any{CrewClaimPending},
+		 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id WHERE c.archived_at IS NULL`, []any{CrewClaimPending},
 		func(row rowScanner) error {
 			var id int64
 			var visit payVisit
@@ -305,7 +307,7 @@ func (s *Store) listOpenOrderArrivals(ctx context.Context) (orderArrivals, error
 	arrivals := orderArrivals{}
 	err := eachRow(ctx, s.db, "open material order arrivals",
 		`SELECT mo.case_id, mo.trade, CASE WHEN mo.arrived_on <> '' THEN mo.arrived_on ELSE mo.expected_on END
-		 FROM material_orders mo JOIN cases c ON c.id = mo.case_id WHERE c.archived_at IS NULL AND mo.expense_id IS NULL ORDER BY mo.id`, nil,
+		 FROM material_orders mo JOIN `+realCases+` c ON c.id = mo.case_id WHERE c.archived_at IS NULL AND mo.expense_id IS NULL ORDER BY mo.id`, nil,
 		func(row rowScanner) error {
 			var key caseTrade
 			var arrivesOn string

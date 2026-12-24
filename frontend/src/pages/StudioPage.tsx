@@ -7,6 +7,7 @@ import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import SampleCaseButton from '../components/SampleCaseButton.tsx'
 import StudioLogoField from '../components/StudioLogoField.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
@@ -280,6 +281,10 @@ function StudioPage() {
           </HelpFold>
         </section>
         <CalendarSubscription />
+        <section className="stack">
+          <h2 className="section-title">範例案件</h2>
+          <SampleCaseButton />
+        </section>
         <section className="stack">
           <h2 className="section-title">登入的裝置</h2>
           <p className="hint">這一台也會登出，之後要重新輸入密碼。</p>

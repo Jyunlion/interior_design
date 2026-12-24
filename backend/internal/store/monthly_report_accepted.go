@@ -23,7 +23,7 @@ type ReportAcceptedCase struct {
 func (s *Store) reportAcceptedCases(ctx context.Context, from, to time.Time) ([]ReportAcceptedCase, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT c.id, c.name, c.accepted_at,`+caseMoneyColumns+`
-		 FROM cases c WHERE c.accepted_at >= ? AND c.accepted_at < ?
+		 FROM `+realCases+` c WHERE c.accepted_at >= ? AND c.accepted_at < ?
 		 ORDER BY c.accepted_at, c.id`, formatTime(from), formatTime(to))
 	if err != nil {
 		return nil, fmt.Errorf("list report accepted cases: %w", err)
@@ -52,7 +52,7 @@ func (s *Store) withEstimatedCosts(ctx context.Context, cases []ReportAcceptedCa
 	if len(cases) == 0 {
 		return cases, nil
 	}
-	profits, err := s.caseProfits(ctx, `c.accepted_at >= ? AND c.accepted_at < ?`, formatTime(from), formatTime(to))
+	profits, err := s.caseProfits(ctx, `NOT c.is_sample AND c.accepted_at >= ? AND c.accepted_at < ?`, formatTime(from), formatTime(to))
 	if err != nil {
 		return nil, err
 	}

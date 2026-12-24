@@ -277,6 +277,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   WHERE si.size_at > ? AND si.size_by = ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name
 		 ) activity
+		 WHERE `+notOfSample("case_id")+`
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
 		ActivityQuoteConfirmed, since,

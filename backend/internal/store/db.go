@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type conn interface {
@@ -34,8 +36,35 @@ func (snapshotConn) Close() error {
 	return nil
 }
 
+type sampleConn struct {
+	*Tx
+}
+
+func (c sampleConn) BeginTx(context.Context, *sql.TxOptions) (*Tx, error) {
+	return c.Tx, nil
+}
+
+func (sampleConn) Close() error {
+	return nil
+}
+
 type Tx struct {
 	*sql.Tx
+	forSample bool
+}
+
+func (t *Tx) Commit() error {
+	if t.forSample {
+		return nil
+	}
+	return t.Tx.Commit()
+}
+
+func (t *Tx) Rollback() error {
+	if t.forSample {
+		return nil
+	}
+	return t.Tx.Rollback()
 }
 
 func (d *DB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
@@ -58,16 +87,23 @@ func (d *DB) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
 	return &Tx{Tx: tx}, nil
 }
 
+func (t *Tx) oneTrip(args []any) []any {
+	if !t.forSample {
+		return args
+	}
+	return append([]any{pgx.QueryExecModeExec}, args...)
+}
+
 func (t *Tx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return t.Tx.ExecContext(ctx, rebind(query), args...)
+	return t.Tx.ExecContext(ctx, rebind(query), t.oneTrip(args)...)
 }
 
 func (t *Tx) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return t.Tx.QueryContext(ctx, rebind(query), args...)
+	return t.Tx.QueryContext(ctx, rebind(query), t.oneTrip(args)...)
 }
 
 func (t *Tx) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	return t.Tx.QueryRowContext(ctx, rebind(query), args...)
+	return t.Tx.QueryRowContext(ctx, rebind(query), t.oneTrip(args)...)
 }
 
 func rebind(query string) string {

@@ -194,7 +194,7 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id),
 		        k.insurance_expires_on, k.insurance_note, k.insurance_updated_at, k.insurance_updated_by
-		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id) ON m.contact_id = k.id
+		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id AND `+notOfSample("a.case_id")+`) ON m.contact_id = k.id
 		 WHERE `+where+`
 		 GROUP BY k.id
 		 ORDER BY COALESCE(MAX(a.ends_on), '') DESC, k.name, k.id`, args...)
@@ -425,7 +425,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
 		 LIMIT ?`, id, maxCrewContactHistory)
@@ -454,7 +454,7 @@ func (s *Store) crewContactPayments(ctx context.Context, contactID int64) ([]Cre
 		`SELECT e.case_id, c.name,
 		        COALESCE(SUM(e.amount) FILTER (WHERE e.paid = 1), 0),
 		        COALESCE(SUM(e.amount) FILTER (WHERE e.paid = 0), 0)
-		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN cases c ON c.id = e.case_id
+		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE k.id = ?
 		 GROUP BY e.case_id, c.name
 		 ORDER BY MAX(e.spent_on) DESC, e.case_id DESC`, contactID)
@@ -476,10 +476,10 @@ func (s *Store) crewContactPayments(ctx context.Context, contactID int64) ([]Cre
 	return payments, nil
 }
 
-const unmatchedPayeeSelect = `SELECT e.payee, COUNT(*),
+var unmatchedPayeeSelect = `SELECT e.payee, COUNT(*),
 		        COALESCE(array_to_string(array_agg(DISTINCT e.trade) FILTER (WHERE e.trade <> ''), E'\n'), '')
 		 FROM case_expenses e
-		 WHERE NOT EXISTS (SELECT 1 FROM ` + crewNameKeys + ` n WHERE n.crew_name = e.payee)`
+		 WHERE ` + notOfSample("e.case_id") + ` AND NOT EXISTS (SELECT 1 FROM ` + crewNameKeys + ` n WHERE n.crew_name = e.payee)`
 
 func (s *Store) crewPayeeSuggestions(ctx context.Context, names []string) ([]CrewPayeeSuggestion, error) {
 	return queryPayeeSuggestions(ctx, s.db,
@@ -594,7 +594,7 @@ func knownCrewPhones(ctx context.Context, tx *Tx) (map[string]bool, error) {
 func pastCrewsNotInDirectory(ctx context.Context, tx *Tx) ([]*pastCrew, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT a.crew_name, a.trade, a.crew_phone FROM crew_assignments a
-		 WHERE a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE k.name = a.crew_name OR a.crew_name = ANY(`+crewAliasesOf+`))
+		 WHERE `+notOfSample("a.case_id")+` AND a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE k.name = a.crew_name OR a.crew_name = ANY(`+crewAliasesOf+`))
 		 ORDER BY a.starts_on DESC, a.id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list past crews: %w", err)

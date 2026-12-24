@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { Case, Studio } from '../api/types.ts'
+import SampleCaseButton from './SampleCaseButton.tsx'
 import { firstDaySteps, type FirstDayStep } from '../lib/firstDay.ts'
 
 function StepRow({ step, number }: { step: FirstDayStep; number: number }) {
@@ -40,6 +41,7 @@ function FirstDayGuide({ studio, cases }: { studio: Studio | null; cases: Case[]
           新增第一個案件
         </Link>
       )}
+      {cases.length === 0 && <SampleCaseButton />}
       <ol className="group first-day__steps" aria-label="第一天三步驟">
         {steps.map((step, index) => (
           <StepRow key={step.label} step={step} number={index + 1} />

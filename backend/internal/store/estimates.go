@@ -393,7 +393,7 @@ func (s *Store) SendEstimate(ctx context.Context, id int64) (Estimate, error) {
 			if _, err := tx.ExecContext(ctx, `UPDATE case_estimates SET status = ?, sent_at = ?, updated_at = ? WHERE id = ?`, EstimateSent, now, now, id); err != nil {
 				return fmt.Errorf("send estimate: %w", err)
 			}
-			if err := rememberEstimate(ctx, tx, estimate.EstimateInput, now); err != nil {
+			if err := rememberEstimate(ctx, tx, estimate.CaseID, estimate.EstimateInput, now); err != nil {
 				return err
 			}
 		}

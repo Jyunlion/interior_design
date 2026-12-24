@@ -150,7 +150,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
 		 ORDER BY a.starts_on, a.ends_on, a.id

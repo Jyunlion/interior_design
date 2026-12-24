@@ -328,34 +328,56 @@ func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]Cre
 	if err := checkScheduleRange(from, to); err != nil {
 		return nil, err
 	}
-	return s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from)
+	return s.queryCrewAssignments(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from)
 }
 
 func (s *Store) GetCrewAssignment(ctx context.Context, id int64) (CrewAssignment, error) {
 	var assignment CrewAssignment
-	var photos, handoffPhotos, reworkPhotos []int64
+	var photos crewOwnPhotos
 	var labor []CrewLaborDay
-	ownedPhotos := func(target *[]int64, owner photoOwner) func(context.Context) error {
-		return readInto(target, func(ctx context.Context) ([]int64, error) { return photoIDsFor(ctx, s.db, owner, id) })
-	}
 	err := s.togetherUnlessBesideOthers(ctx,
 		func(ctx context.Context) (err error) {
 			assignment, err = scanCrewAssignment(s.db.QueryRowContext(ctx,
 				`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id))
 			return notFoundIfNoRows(err)
 		},
-		ownedPhotos(&photos, photoOwnerCrew),
-		ownedPhotos(&handoffPhotos, photoOwnerCrewHandoff),
-		ownedPhotos(&reworkPhotos, photoOwnerCrewRework),
+		readOf(&photos, id, s.crewOwnPhotos),
 		readOf(&labor, id, s.laborDaysFor))
 	if err != nil {
 		return CrewAssignment{}, err
 	}
 	assignment.setCoverHolds(s.today())
-	assignment.PhotoIDs, assignment.LaborDays = photos, labor
-	assignment.setHandoffPhotos(handoffPhotos)
-	assignment.setRework(reworkPhotos)
+	assignment.PhotoIDs, assignment.LaborDays = nonNilIDs(photos.done), labor
+	assignment.setHandoffPhotos(photos.handoff)
+	assignment.setRework(nonNilIDs(photos.rework))
 	return assignment, nil
+}
+
+type crewOwnPhotos struct {
+	done, handoff, rework []int64
+}
+
+func (s *Store) crewOwnPhotos(ctx context.Context, id int64) (crewOwnPhotos, error) {
+	var photos crewOwnPhotos
+	owned := []struct {
+		owner photoOwner
+		ids   *[]int64
+	}{{photoOwnerCrew, &photos.done}, {photoOwnerCrewHandoff, &photos.handoff}, {photoOwnerCrewRework, &photos.rework}}
+	parts, args := make([]string, len(owned)), make([]any, len(owned))
+	for i, part := range owned {
+		parts[i] = fmt.Sprintf(`SELECT %d AS part, id FROM photos WHERE %s = ?`, i, photoOwnerColumns[part.owner])
+		args[i] = id
+	}
+	err := eachRow(ctx, s.db, "crew photos", strings.Join(parts, " UNION ALL ")+` ORDER BY part, id`, args, func(row rowScanner) error {
+		var part int
+		var photoID int64
+		if err := row.Scan(&part, &photoID); err != nil {
+			return err
+		}
+		*owned[part].ids = append(*owned[part].ids, photoID)
+		return nil
+	})
+	return photos, err
 }
 
 func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input CrewAssignmentInput) (CrewAssignment, error) {
@@ -534,7 +556,7 @@ func (s *Store) ListCrews(ctx context.Context) ([]Crew, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT DISTINCT ON (crew_name, trade) crew_name, trade, crew_phone, starts_on
 		 FROM crew_assignments
-		 WHERE crew_name <> ''
+		 WHERE crew_name <> '' AND `+notOfSample("case_id")+`
 		 ORDER BY crew_name, trade, starts_on DESC, id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list crews: %w", err)

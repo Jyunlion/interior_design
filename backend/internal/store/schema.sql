@@ -1933,3 +1933,5 @@ CREATE TABLE IF NOT EXISTS weekly_report_photos (
 CREATE INDEX IF NOT EXISTS weekly_report_photos_photo ON weekly_report_photos (photo_id);
 CREATE INDEX IF NOT EXISTS weekly_report_photos_before ON weekly_report_photos (before_photo_id) WHERE before_photo_id IS NOT NULL;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS weekly_report_off BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS cases_only_one_sample ON cases (is_sample) WHERE is_sample;

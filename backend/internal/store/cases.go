@@ -48,6 +48,7 @@ type Case struct {
 	InvoiceInfo           *InvoiceInfo         `json:"invoiceInfo"`
 	WorkCalendar          *domain.WorkCalendar `json:"workCalendar,omitempty"`
 	PaymentOutlookHidden  bool                 `json:"paymentOutlookHidden,omitempty"`
+	Sample                bool                 `json:"sample,omitempty"`
 
 	noticeOffDays []domain.OffDay
 }
@@ -263,7 +264,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, warranty_checkin_sent_at, archive_reason, payment_outlook_hidden, ` + invoiceInfoColumns + `, ` + workCalendarColumns
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, warranty_checkin_sent_at, archive_reason, payment_outlook_hidden, is_sample, ` + invoiceInfoColumns + `, ` + workCalendarColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -273,7 +274,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var invoice invoiceInfoScan
 	var calendar workCalendarScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt, &checkinSentAt, &c.ArchiveReason, &c.PaymentOutlookHidden}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt, &checkinSentAt, &c.ArchiveReason, &c.PaymentOutlookHidden, &c.Sample}
 	targets = append(targets, invoice.targets()...)
 	targets = append(targets, calendar.targets(&c)...)
 	err := row.Scan(append(targets, extra...)...)
@@ -328,24 +329,28 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 		if err := s.recordFinishChange(ctx, tx, id, input.FinishOn, finishChangeReason); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx,
-			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?,
-			 off_weekdays = ?, work_on_holidays = ?, extra_off_dates = ?, work_hours = ?, updated_at = ?,
-			 warranty_checkin_sent_at = CASE WHEN warranty_start = ? AND warranty_months = ? THEN warranty_checkin_sent_at ELSE NULL END
-			 WHERE id = ?`,
-			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
-			encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, s.timestamp(), input.WarrantyStart, input.WarrantyMonths, id)
-		if err != nil {
-			return fmt.Errorf("update case: %w", err)
-		}
-		return nil
+		return updateCaseRow(ctx, tx, id, input, s.timestamp())
 	})
 	if err != nil {
 		return Case{}, err
 	}
 	return s.GetCase(ctx, id)
+}
+
+func updateCaseRow(ctx context.Context, tx *Tx, id int64, input CaseInput, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE cases SET name = `+keptSampleName+`, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
+		 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?,
+		 off_weekdays = ?, work_on_holidays = ?, extra_off_dates = ?, work_hours = ?, updated_at = ?,
+		 warranty_checkin_sent_at = CASE WHEN warranty_start = ? AND warranty_months = ? THEN warranty_checkin_sent_at ELSE NULL END
+		 WHERE id = ?`,
+		input.Name, input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
+		encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, now, input.WarrantyStart, input.WarrantyMonths, id)
+	if err != nil {
+		return fmt.Errorf("update case: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
@@ -708,6 +713,9 @@ func completeSummary(summary CaseSummary) CaseSummary {
 }
 
 func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {
+	if tx.forSample {
+		return nil
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID); err != nil {
 		return fmt.Errorf("touch case: %w", err)
 	}

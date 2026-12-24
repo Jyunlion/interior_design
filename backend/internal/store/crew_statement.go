@@ -117,7 +117,7 @@ func (statement CrewStatement) ContactID() int64 {
 func (s *Store) crewStatementCases(ctx context.Context, contactID int64) ([]CrewStatementCase, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.case_id, c.name, e.spent_on, e.trade, e.note, e.amount, e.paid, COALESCE(e.paid_on, ''), COALESCE(cl.created_at, ''), COALESCE(e.expected_pay_on, ''), COALESCE(cl.resolved_at, '')
-		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN cases c ON c.id = e.case_id
+		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN `+realCases+` c ON c.id = e.case_id
 		 LEFT JOIN crew_claims cl ON cl.expense_id = e.id
 		 WHERE k.id = ?
 		 ORDER BY MAX(e.spent_on) OVER (PARTITION BY e.case_id) DESC, e.case_id DESC, e.spent_on DESC, e.id DESC`, contactID)
@@ -175,7 +175,7 @@ func (s *Store) crewStatementClaims(ctx context.Context, contactID int64) ([]Cre
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT c.name, cl.created_at, cl.amount, cl.description, cl.status, cl.return_reason,
 		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id)
-		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
+		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN `+realCases+` c ON c.id = cl.case_id
 		 JOIN crew_contacts k ON `+crewClaimMatch+`
 		 WHERE k.id = ? AND (cl.status = ? OR (cl.status = ? AND cl.resolved_at > ?))
 		 ORDER BY CASE WHEN cl.status = ? THEN 0 ELSE 1 END, cl.created_at DESC, cl.id DESC

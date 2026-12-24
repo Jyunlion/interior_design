@@ -211,7 +211,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), ''),
 		   `+designStepsDueColumn("c")+`, `+designStageColumns+`, sel.token, sel.sent_at,
 		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`
-		 FROM cases c
+		 FROM `+realCases+` c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+`
 		 WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
@@ -275,7 +275,7 @@ func (s *Store) pausedLeads(ctx context.Context) ([]PausedLead, error) {
 		   SELECT CAST(? AS TEXT) AS kind, id, COALESCE(NULLIF(contact_name, ''), label) AS name, pause_reason AS reason, paused_at
 		   FROM client_intakes WHERE paused_at IS NOT NULL AND converted_at IS NULL AND disabled_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, c.archive_reason, c.archived_at FROM cases c WHERE c.archived_at IS NOT NULL AND `+unsignedCase+`
+		   SELECT CAST(? AS TEXT), c.id, c.name, c.archive_reason, c.archived_at FROM `+realCases+` c WHERE c.archived_at IS NOT NULL AND `+unsignedCase+`
 		 ) paused ORDER BY paused_at DESC, kind, id DESC LIMIT ?`,
 		[]any{LeadIntake, LeadCase, pausedLeadLimit},
 		func(row rowScanner) error {
@@ -300,7 +300,7 @@ func (s *Store) leadYear(ctx context.Context) (LeadYear, error) {
 		 FROM (
 		   SELECT i.case_id FROM client_intakes i WHERE i.created_at >= ? AND (i.submitted_at IS NOT NULL OR i.disabled_at IS NULL)
 		   UNION ALL
-		   SELECT c.id FROM cases c WHERE c.created_at >= ? AND NOT EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id)
+		   SELECT c.id FROM `+realCases+` c WHERE c.created_at >= ? AND NOT EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id)
 		 ) came`, DesignAgreementConfirmed, QuoteConfirmed, since, since).Scan(&year.Came, &year.Design, &year.Construction)
 	if err != nil {
 		return LeadYear{}, fmt.Errorf("count leads of the year: %w", err)

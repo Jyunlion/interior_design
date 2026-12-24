@@ -46,7 +46,7 @@ func (s *Store) OpenMaterialOrders(ctx context.Context) ([]OpenMaterialOrder, er
 	today := s.today()
 	orders := []OpenMaterialOrder{}
 	err := eachRow(ctx, s.db, "open material orders",
-		`SELECT `+materialOrderColumns+`, c.name, c.address FROM material_orders mo JOIN cases c ON c.id = mo.case_id
+		`SELECT `+materialOrderColumns+`, c.name, c.address FROM material_orders mo JOIN `+realCases+` c ON c.id = mo.case_id
 		 WHERE c.archived_at IS NULL AND mo.arrived_on = ''`, nil,
 		func(row rowScanner) error {
 			var open OpenMaterialOrder

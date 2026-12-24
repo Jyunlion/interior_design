@@ -49,7 +49,7 @@ func (s *Store) addShiftClashes(ctx context.Context, plan *CrewShiftPlan) error 
 		first, last = min(first, visit.To.StartsOn), max(last, visit.To.EndsOn)
 		ids = append(ids, visit.ID)
 	}
-	others, err := s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.done_at IS NULL AND a.case_id <> ? AND a.starts_on <= ? AND a.ends_on >= ?`, plan.CaseID, last, first)
+	others, err := s.queryCrewAssignments(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND a.done_at IS NULL AND a.case_id <> ? AND a.starts_on <= ? AND a.ends_on >= ?`, plan.CaseID, last, first)
 	if err != nil {
 		return err
 	}

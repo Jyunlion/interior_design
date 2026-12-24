@@ -67,16 +67,16 @@ func (s *Store) CalendarFeedMatches(ctx context.Context, token string) (bool, er
 func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (CalendarFeedEntries, error) {
 	var entries CalendarFeedEntries
 	var err error
-	if entries.Crews, err = s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from); err != nil {
+	if entries.Crews, err = s.queryCrewAssignments(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	if entries.Cases, err = s.activeCases(ctx); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Receivables, err = s.listReceivables(ctx, everyCase, s.Now()); err != nil {
+	if entries.Receivables, err = s.listReceivables(ctx, everyRealCase, s.Now()); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Retention, err = s.listPendingRetention(ctx, everyCase); err != nil {
+	if entries.Retention, err = s.listPendingRetention(ctx, everyRealCase); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	if entries.BillingReady, err = s.listBillingReady(ctx); err != nil {
@@ -85,7 +85,7 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 	if entries.Deposits, err = s.listDepositsDue(ctx, true); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	entries.Todos, err = s.queryTodos(ctx, `c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on >= ? AND t.due_on <= ?`, from, to)
+	entries.Todos, err = s.queryTodos(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on >= ? AND t.due_on <= ?`, from, to)
 	if err != nil {
 		return CalendarFeedEntries{}, err
 	}
@@ -99,7 +99,7 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 }
 
 func (s *Store) activeCases(ctx context.Context) ([]Case, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE archived_at IS NULL ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM `+realCases+` cases WHERE archived_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list active cases: %w", err)
 	}

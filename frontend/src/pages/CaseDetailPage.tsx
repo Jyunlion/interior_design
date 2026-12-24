@@ -5,7 +5,7 @@ import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
-import { DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
+import { DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseBar from '../components/case/CaseBar.tsx'
@@ -185,6 +185,11 @@ function CaseDetailPage() {
         />
       )}
       {contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
+      {caseData.sample && (
+        <Suspense>
+          <SampleCaseStrip shownTab={shownTab} onShowTab={showTab} />
+        </Suspense>
+      )}
       <div ref={wholeCase} className="case-overview desk__side" hidden={contentFirst} tabIndex={-1}>
         {caseData.archivedAt && (
           <p className="notice notice--warning">

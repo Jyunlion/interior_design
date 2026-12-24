@@ -13,7 +13,6 @@ import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
-import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
@@ -22,12 +21,15 @@ import { answeredIntakeIds } from '../lib/leads.ts'
 import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
+import { realCases } from '../lib/realCases.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/home-desk.css'
 
 const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
+const FirstDayGuide = lazyPage(() => import('../components/FirstDayGuide.tsx'))
+const SampleCaseButton = lazyPage(() => import('../components/SampleCaseButton.tsx'))
 const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
@@ -53,7 +55,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
-        {urgent + waiting + later > 0 && (
+        {!c.sample && urgent + waiting + later > 0 && (
           <span className="case-card__flags">
             {urgent > 0 && <span className="badge">先處理 {urgent} 項</span>}
             {waiting > 0 && <span className="badge">等業主 {waiting} 件</span>}
@@ -82,8 +84,10 @@ function CaseListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const archived = searchParams.get('archived') === 'true'
   const listed = cases ?? noCases
-  const tasks = useHomeTasks(listed, !archived)
-  const ownTasks = useMemo(() => homeTasks({ cases: listed, overpayments: owedRefunds(listed) }, todayInTaipei()), [listed])
+  const real = useMemo(() => cases && realCases(cases), [cases])
+  const own = real ?? noCases
+  const tasks = useHomeTasks(own, !archived)
+  const ownTasks = useMemo(() => homeTasks({ cases: own, overpayments: owedRefunds(own) }, todayInTaipei()), [own])
 
   const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
 
@@ -103,30 +107,39 @@ function CaseListPage() {
 
   const openArchive = () => setSearchParams({ archived: 'true' })
   const showHomeWidgets = !archived
-  const urgentFirst = (c: Case) => (caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
+  const urgentFirst = (c: Case) => (c.sample ? 2 : caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
   const visible = listed.filter((c) => matchesQuery(c, query) && (archived || stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
-  const firstDay = useFirstDay(cases, showHomeWidgets)
+  const firstDay = useFirstDay(real, showHomeWidgets)
 
   return (
     <main className={`page page--with-bar${cases?.length === 0 ? '' : showHomeWidgets ? ' page--wide desk' : ' page--wide'}`}>
       <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
       <ErrorText message={error} />
-      {cases?.length === 0 && (archived || firstDay === null) && (
+      {real?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
-      {cases?.length === 0 && !archived && firstDay === null && (
-        <Link className="button button--primary button--block" to="/cases/new">
-          新增案件
-        </Link>
+      {real?.length === 0 && !archived && firstDay === null && (
+        <>
+          <Link className="button button--primary button--block" to="/cases/new">
+            新增案件
+          </Link>
+          <Suspense>
+            <SampleCaseButton />
+          </Suspense>
+        </>
       )}
       <div className="desk__side home-now">
-        {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
-        {showHomeWidgets && cases && <TodayAgenda cases={listed} />}
+        {firstDay && (
+          <Suspense>
+            <FirstDayGuide studio={firstDay.studio} cases={own} />
+          </Suspense>
+        )}
+        {showHomeWidgets && cases && <TodayAgenda cases={own} />}
         {showHomeWidgets && (
-          <TodayTasks cases={listed} list={tasks} notices={notices} onReminded={markReminded}>
+          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded}>
             {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
             <BackupReminder onShown={setBackupShown} />
           </TodayTasks>
@@ -137,13 +150,13 @@ function CaseListPage() {
           </Suspense>
         )}
         {showHomeWidgets && <TomorrowReminders />}
-        {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
+        {showHomeWidgets && <RecentActivity cases={own} waitingIntakes={waitingIntakes} />}
       </div>
       <div className="desk__main home-cases">
-        {showHomeWidgets && listed.length > 0 && (
+        {showHomeWidgets && own.length > 0 && (
           <div className="all-cases__head">
             <h2 className="section-title">
-              所有案件 <span className="muted">{visible.length} 案</span>
+              所有案件 <span className="muted">{realCases(visible).length} 案</span>
             </h2>
             <Link className="all-cases__new" to="/cases/new">
               ＋ 新增案件

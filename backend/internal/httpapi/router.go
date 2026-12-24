@@ -71,6 +71,7 @@ func NewRouter(cfg Config) http.Handler {
 		shareMetas = a.shareMetaFor
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
+		a.registerSampleCase(mux)
 		a.registerStudioLogo(mux)
 		a.registerShare(mux)
 		a.registerLineChat(mux)

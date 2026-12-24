@@ -109,7 +109,7 @@ func (s *Store) listClientFeedback(ctx context.Context, scope caseScope) (byCase
 func (s *Store) ListStudioFeedback(ctx context.Context) ([]StudioFeedback, error) {
 	list := []StudioFeedback{}
 	err := eachRow(ctx, s.db, "studio feedback",
-		`SELECT `+clientFeedbackColumns+`, c.name, c.archived_at IS NOT NULL FROM client_feedback f JOIN cases c ON c.id = f.case_id ORDER BY f.submitted_at DESC, f.id DESC`, nil,
+		`SELECT `+clientFeedbackColumns+`, c.name, c.archived_at IS NOT NULL FROM client_feedback f JOIN `+realCases+` c ON c.id = f.case_id ORDER BY f.submitted_at DESC, f.id DESC`, nil,
 		func(row rowScanner) error {
 			var item StudioFeedback
 			feedback, err := scanClientFeedback(row, &item.CaseName, &item.CaseArchived)

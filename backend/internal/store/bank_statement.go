@@ -125,7 +125,7 @@ func (s *Store) bankMatchCandidates(ctx context.Context) ([]BankMatchCandidate, 
 	if err != nil {
 		return nil, err
 	}
-	receivables, err := s.listReceivables(ctx, everyCase, s.Now())
+	receivables, err := s.listReceivables(ctx, everyRealCase, s.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -145,11 +145,11 @@ func (s *Store) bankMatchCandidates(ctx context.Context) ([]BankMatchCandidate, 
 func (s *Store) knownCaseTails(ctx context.Context) (map[int64][]string, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT DISTINCT m.case_id, p.account_last5 FROM milestone_payments p
-		 JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.account_last5 <> '' AND c.archived_at IS NULL
 		 UNION
 		 SELECT DISTINCT m.case_id, r.account_last5 FROM payment_transfer_reports r
-		 JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		 JOIN payment_milestones m ON m.id = r.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE r.account_last5 <> '' AND c.archived_at IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("list case account tails: %w", err)
@@ -173,7 +173,7 @@ func (s *Store) knownCaseTails(ctx context.Context) (map[int64][]string, error) 
 func (s *Store) pendingReportCandidates(ctx context.Context, caseTails map[int64][]string) ([]BankMatchCandidate, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT r.id, COALESCE(r.batch_id, 0), r.milestone_id, c.id, c.name, c.client_name, `+installmentLabel+`, r.amount, r.account_last5, r.reported_by
-		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE r.resolution = '' AND m.paid_at IS NULL AND c.archived_at IS NULL
 		 ORDER BY r.reported_at, r.id`)
 	if err != nil {
@@ -222,7 +222,7 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`,
 		   COALESCE((SELECT MAX(r.batch_id) FROM payment_transfer_reports r WHERE r.payment_id = p.id), 0)
-		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at, p.id`,
 		dates[0], last.AddDate(0, 0, 1).Format(time.DateOnly))
 	if err != nil {
