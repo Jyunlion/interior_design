@@ -10,26 +10,31 @@ type Props = {
   clientName?: string
   kind: DocumentKind
   documentId?: number
+  replacedIds?: number[]
   versions?: { id: number; version: number }[]
   onChanged?: () => void
 }
 
-function DocumentQuestions({ caseId, clientName = '', kind, documentId, versions = [], onChanged }: Props) {
+const noneReplaced: number[] = []
+
+function DocumentQuestions({ caseId, clientName = '', kind, documentId, replacedIds = noneReplaced, versions = [], onChanged }: Props) {
+  const askedOn = documentId ? [documentId, ...replacedIds].join() : ''
   const [questions, setQuestions] = useState<ClientRequest[]>([])
   const [shownIds, setShownIds] = useState<number[]>([])
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
+    const documentIds = askedOn.split(',').map(Number)
     api
       .listClientRequests(caseId)
       .then((listed) => {
-        const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!documentId || request.sourceId === documentId))
+        const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
         const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
         setQuestions(asked)
         setShownIds((shown) => [...new Set([...shown, ...waiting])])
       })
       .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId, kind, documentId])
+  }, [caseId, kind, askedOn])
 
   useEffect(load, [load])
 

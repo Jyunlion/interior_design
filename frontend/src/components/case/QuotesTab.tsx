@@ -49,7 +49,8 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       .catch(() => setEstimate(null))
   }, [caseData.id])
 
-  const open = quotes?.find((quote) => quote.status !== 'confirmed')
+  const open = quotes?.find((quote) => quote.status !== 'confirmed' && quote.status !== 'superseded')
+  const revisedVersion = open?.status === 'draft' && !open.sentAt ? open.version - 1 : 0
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
   const canRevise = quotes !== null && hasConfirmed && !open
   const nextStep = useCaseNextStep(caseData, hasConfirmed)
@@ -102,7 +103,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
               <Link className="group__link" to={quotePath(quote.id, caseData.id)}>
                 <span className="group__main">
                   <span className="group__title">
-                    第 {quote.version} 版 <StatusBadge status={quote.status} />
+                    第 {quote.version} 版 <StatusBadge status={quote.status} label={quote.status === 'superseded' && quote.version === revisedVersion ? '改版中' : undefined} />
                     {quote.expired && <span className="badge badge--overdue">已過期</span>}
                   </span>
                   {quote.status === 'sent' && <span className="muted">{openedLabel(findOpen('quote', quote.id))}</span>}

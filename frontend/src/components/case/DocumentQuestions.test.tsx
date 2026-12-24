@@ -52,4 +52,11 @@ describe('DocumentQuestions', () => {
     expect(screen.queryByText('早就回過')).toBeNull()
     expect(screen.queryByText('想加插座')).toBeNull()
   })
+
+  it('keeps the questions asked on the versions this one replaces', async () => {
+    serve()
+    render(<MemoryRouter><DocumentQuestions caseId={7} kind="quote" documentId={5} replacedIds={[4]} /></MemoryRouter>)
+    expect(await screen.findByText('可以分四期付嗎？')).toBeInTheDocument()
+    expect(screen.queryByText('第一版問的')).toBeNull()
+  })
 })

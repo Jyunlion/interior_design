@@ -44,7 +44,7 @@ describe('QuoteVersionDiff', () => {
 
   it('says when nothing changed', () => {
     render(<QuoteVersionDiff diff={{ ...diff, added: [], removed: [], changed: [], discountAfter: 0, totalAfter: 1000000, totalDelta: 0 }} />)
-    expect(screen.getByText('項目、優惠折讓與營業稅都和上一版相同。')).toBeInTheDocument()
+    expect(screen.getByText('項目、金額與條款都和上一版相同。')).toBeInTheDocument()
   })
 
   it('words the difference as 多 or 少', () => {
@@ -57,5 +57,16 @@ describe('QuoteVersionDiff', () => {
     const line = { trade: '油漆', name: '乳膠漆', unit: '坪', quantityMilli: 12000, unitPrice: 1200, amount: 14400 }
     render(<QuoteVersionDiff diff={{ ...diff, added: [], removed: [], changed: [{ before: line, after: { ...line, space: '主臥' } }] }} />)
     expect(screen.getByText('空間 全室／未分 → 主臥')).toBeInTheDocument()
+  })
+
+  it('shows changed brand, note, detail and terms, and can start open', () => {
+    const line = { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 60000, amount: 60000 }
+    const change = { before: { ...line, brandModel: '愛菲爾', listDetail: '寬 240 cm' }, after: { ...line, brandModel: '德國 EGGER', note: '含五金' } }
+    render(<QuoteVersionDiff open diff={{ ...diff, added: [], removed: [], changed: [change], discountAfter: 0, termsChanged: true }} />)
+    expect(screen.getByText('品牌型號 愛菲爾 → 德國 EGGER')).toBeVisible()
+    expect(screen.getByText('備註 沒有 → 含五金')).toBeVisible()
+    expect(screen.getByText('明細 寬 240 cm → 拿掉')).toBeVisible()
+    expect(screen.getByText('備註與條款有修改')).toBeVisible()
+    expect(screen.queryByText(/都和上一版相同。/)).toBeNull()
   })
 })

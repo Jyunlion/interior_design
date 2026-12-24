@@ -1,0 +1,82 @@
+import { expect, test } from './fixtures.ts'
+import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { apiCall, failedApiCalls, linkText, openClient, seedSentQuote, signOnPad, uniqueSuffix } from './journey.ts'
+
+test('a sent quote becomes version 2, and the link the client already has leads there', async ({ page, browser }) => {
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { caseId, shareToken } = await seedSentQuote(page, `E2E 改版 ${uniqueSuffix()}`, [
+    { trade: '木作', name: '系統櫃', unit: '式', quantity: 1, unitPrice: 200000 },
+    { trade: '油漆', name: '乳膠漆', unit: '坪', quantity: 30, unitPrice: 1000 },
+  ])
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await clientPage.goto(`/s/${shareToken}`)
+  await clientPage.getByRole('button', { name: '先問設計師' }).click()
+  await clientPage.getByLabel('想問什麼').fill('櫃子可以小一點嗎？')
+  await clientPage.getByLabel('您的姓名').first().fill('陳小姐')
+  await clientPage.getByRole('button', { name: '送給設計師' }).click()
+  await expect(clientPage.getByText('櫃子可以小一點嗎？')).toBeVisible()
+
+  await test.step('designer turns the sent quote into version 2', async () => {
+    await page.goto(`/cases/${caseId}?tab=quotes`)
+    await page.getByRole('link', { name: '查看第 1 版報價' }).click()
+    await page.getByRole('button', { name: '改成第 2 版' }).click()
+    await expect(page.getByRole('heading', { name: '第 2 版報價' })).toBeVisible()
+    await expect(page.getByText('業主的連結還是第 1 版，現在不能簽')).toBeVisible()
+    await expect(page.getByText('櫃子可以小一點嗎？')).toBeVisible()
+  })
+
+  await test.step('a signature on the page still open is refused and the client sees why', async () => {
+    expect(clientFailures).toEqual([])
+    await clientPage.getByLabel('您的姓名').last().fill('陳小姐')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認這份報價' }).click()
+    await expect(clientPage.getByText(/設計師正在修改這份報價，先不用簽/)).toBeVisible()
+    await expect(clientPage.getByRole('button', { name: '我確認這份報價' })).toHaveCount(0)
+    await expect(clientPage.getByText('NT$ 230,000').first()).toBeVisible()
+    expect(clientFailures).toHaveLength(1)
+  })
+
+  await test.step('designer sends version 2 with a message about the difference', async () => {
+    const id = Number(/quotes\/(\d+)/.exec(page.url())?.[1])
+    await apiCall(page, 'PUT', `/quotes/${id}`, {
+      items: [
+        { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 150000, brandModel: '', note: '' },
+        { trade: '水電', name: '配線', unit: '式', quantityMilli: 1000, unitPrice: 20000, brandModel: '', note: '' },
+      ], terms: '', discount: 0, taxRate: 0,
+    })
+    await page.reload()
+    await page.getByRole('button', { name: '送給業主確認' }).click()
+    const card = page.getByRole('region', { name: '業主連結' })
+    await skipStudioGateIfShown(page, card.or(page.getByRole('button', { name: '照樣傳' })))
+    if (await page.getByRole('button', { name: '照樣傳' }).isVisible()) {
+      await page.getByRole('button', { name: '照樣傳' }).click()
+    }
+    await expect(card).toContainText('業主還沒開啟連結')
+    const message = await linkText(card.getByRole('link', { name: '傳到 LINE' }))
+    expect(message).toContain('第 2 版報價（取代第 1 版，請以這份為準）共 NT$ 170,000')
+    expect(message).toContain('這版比上一版少 NT$ 60,000')
+  })
+
+  await test.step('the old link leads to version 2, which lists the changes and keeps the question', async () => {
+    await clientPage.goto(`/s/${shareToken}`)
+    await expect(clientPage.getByText('這是舊版，設計師已傳第 2 版，請看新版再簽。')).toBeVisible()
+    await clientPage.getByRole('link', { name: '看第 2 版' }).click()
+    await expect(clientPage.getByText('比上一版少 NT$ 60,000').first()).toBeInViewport()
+    await expect(clientPage.getByText('單價 NT$ 200,000 → NT$ 150,000')).toBeVisible()
+    await expect(clientPage.getByText('新增 1 項')).toBeVisible()
+    await expect(clientPage.getByText('移除 1 項')).toBeVisible()
+    await expect(clientPage.getByText('櫃子可以小一點嗎？')).toBeVisible()
+    await clientPage.getByLabel('您的姓名').last().fill('陳小姐')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認這份報價' }).click()
+    await expect(clientPage.getByText(/陳小姐 已於 .* 確認/)).toBeVisible()
+    expect(clientFailures).toHaveLength(1)
+  })
+
+  await page.goto(`/cases/${caseId}?tab=quotes`)
+  await expect(page.getByText('業主已確認')).toBeVisible()
+  await expect(page.getByText('已換新版')).toBeVisible()
+  await client.close()
+  expect(designerFailures).toEqual([])
+})

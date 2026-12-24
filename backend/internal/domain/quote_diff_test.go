@@ -109,3 +109,24 @@ func TestDiffQuotesMentionsTheRoomOnlyWhenNothingElseChanged(t *testing.T) {
 		t.Errorf("total delta = %d, want 2400", diff.TotalDelta)
 	}
 }
+
+func TestDiffQuotesListsBrandNoteDetailAndTerms(t *testing.T) {
+	before := diffLine("木作", "系統櫃", "式", 1000, 60000)
+	before.BrandModel, before.ListDetail = "愛菲爾", "主臥 240 cm"
+	after := before
+	after.BrandModel, after.Note, after.ListDetail = "德國 EGGER", "含五金", ""
+	diff := DiffQuotes(QuoteSide{Version: 1, Items: []LineItem{before}, Terms: "保固一年"}, QuoteSide{Version: 2, Items: []LineItem{after}, Terms: "保固兩年"})
+	line := QuoteDiffItem{Trade: "木作", Name: "系統櫃", Unit: "式", QuantityMilli: 1000, UnitPrice: 60000, Amount: 60000}
+	want := QuoteDiffChange{Before: line, After: line}
+	want.Before.BrandModel, want.Before.ListDetail = "愛菲爾", "主臥 240 cm"
+	want.After.BrandModel, want.After.Note = "德國 EGGER", "含五金"
+	if len(diff.Changed) != 1 || diff.Changed[0] != want || !diff.TermsChanged || diff.TotalDelta != 0 {
+		t.Fatalf("diff = %+v, want %+v", diff, want)
+	}
+	after = before
+	after.UnitPrice = 50000
+	priced := DiffQuotes(QuoteSide{Version: 1, Items: []LineItem{before}}, QuoteSide{Version: 2, Items: []LineItem{after}})
+	if len(priced.Changed) != 1 || priced.Changed[0].Before.BrandModel != "" || priced.TermsChanged {
+		t.Fatalf("an unchanged brand is listed: %+v", priced)
+	}
+}

@@ -105,4 +105,11 @@ describe('NeedsView', () => {
     expect(screen.getByText('新增「廚房：洗碗機」')).toBeTruthy()
     expect(screen.getByText(/^上次確認的第 1 版/)).toBeTruthy()
   })
+
+  it('lists what changed since the list the client last read, before anything was confirmed', () => {
+    render(<Harness needs={{ ...waiting([line(1, '客廳', '大收納櫃'), line(3, '廚房', '洗碗機')]), previous: [line(1, '客廳', '大收納櫃')] }} />)
+    expect(screen.getByText('您上次看過之後，設計師改了：')).toBeTruthy()
+    expect(screen.getByText('新增「廚房：洗碗機」')).toBeTruthy()
+    expect(screen.queryByText(/^上次確認的第/)).toBeNull()
+  })
 })

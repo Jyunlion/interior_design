@@ -103,6 +103,9 @@ func (s *Store) ListPaymentsForQuote(ctx context.Context, quote Quote) ([]Paymen
 }
 
 func (s *Store) PaymentsUnderQuote(ctx context.Context, quote Quote, payments []PaymentMilestone) ([]PaymentMilestone, error) {
+	if quote.Status == QuoteSuperseded {
+		return s.shownInstallments(ctx, quote)
+	}
 	if len(payments) == 0 || quote.Status == QuoteConfirmed {
 		return payments, nil
 	}

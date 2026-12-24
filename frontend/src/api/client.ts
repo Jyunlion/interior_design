@@ -407,6 +407,8 @@ export const api = {
     request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
+  reviseQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/next-version`),
+  dropQuoteRevision: (id: number) => request<Quote>('DELETE', `/quotes/${id}`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
     request<Quote>('PUT', `/quotes/${id}/valid-until`, validUntilInput({ validUntil })),
   recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),

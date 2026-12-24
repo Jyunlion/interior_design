@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
@@ -18,6 +18,7 @@ import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
 import CrewPricePanel from '../components/CrewPricePanel.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
+import { ReplacedQuoteNotice, ReviseSentQuote, UnsentVersionNotice } from '../components/QuoteNextVersion.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
@@ -64,7 +65,7 @@ import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
-import { quoteCaseHint } from '../lib/quoteLinks.ts'
+import { quoteCaseHint, quotePath } from '../lib/quoteLinks.ts'
 import { quoteGapText } from '../lib/moneyLineState.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
@@ -95,6 +96,11 @@ function knownMilestones(payments: Payments | null): Payments['milestones'] | nu
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
+  return <QuoteScreen key={quoteId} quoteId={quoteId} />
+}
+
+function QuoteScreen({ quoteId }: { quoteId: number }) {
+  const navigate = useNavigate()
   const caseHint = quoteCaseHint(useSearchParams()[0].get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -130,6 +136,7 @@ function QuotePage() {
   const payments = paymentsInfo.value
   const typed = useRef(0)
   const sending = useSingleRun()
+  const revising = useSingleRun()
   const [takenBack, setTakenBack] = useState(false)
   const [askingPrices, setAskingPrices] = useState(false)
   const [itemsKept, setItemsKept] = useState(false)
@@ -490,6 +497,21 @@ function QuotePage() {
     }
   }
 
+  async function revise() {
+    try {
+      const next = await api.reviseQuote(quoteId)
+      void navigate(quotePath(next.id, next.caseId), { replace: true })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function dropRevision() {
+    const restored = await api.dropQuoteRevision(quoteId)
+    clearLocalQuote(quoteId)
+    void navigate(quotePath(restored.id, restored.caseId), { replace: true })
+  }
+
   function explainedNow(): string {
     if (!quote || !payments || payments.splitBase?.basis === 'contract') {
       return ''
@@ -535,22 +557,27 @@ function QuotePage() {
     <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
       <div className="held-while-sending" inert={sending.busy}>
-      {quote.status !== 'draft' && <SentDesignCreditNote quote={quote} onWithdraw={() => void withdraw()} />}
+      {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} onWithdraw={() => void withdraw()} />}
       {awaitingClient && explanation && <QuoteEstimateNote note={note} suggested={explanation} />}
       {awaitingClient ? (
         <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} />
       ) : (
         <p className="row">
-          <StatusBadge status={quote.status} />
+          <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
           <span className="muted">
-            {quote.confirmedBy
-              ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
-              : quote.status === 'draft'
-                ? `${caseData?.name ?? ''}，點項目即可修改`
-                : '等業主在 LINE 點連結確認'}
+            {quote.status === 'superseded'
+              ? quote.sentAt && `${formatDateTime(quote.sentAt)} 傳給業主`
+              : quote.confirmedBy
+                ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
+                : quote.status === 'draft'
+                  ? `${caseData?.name ?? ''}，點項目即可修改`
+                  : '等業主在 LINE 點連結確認'}
           </span>
         </p>
       )}
+      {quote.status === 'sent' && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+      {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
+      {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
       {quote.status === 'sent' && (
         <QuoteValidity
@@ -570,7 +597,7 @@ function QuotePage() {
         />
       )}
       <ErrorText message={error || caseInfo.error} reveal />
-      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} />
+      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} />
       {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
       {areaCheck && areaCheckCount > 0 && (
         <div className="notice notice--action notice--warning" role="status">

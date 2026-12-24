@@ -136,6 +136,7 @@ type shareView struct {
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
 	Estimate        *shareEstimate        `json:"estimate,omitempty"`
 	PriorEstimate   *sharePriorEstimate   `json:"priorEstimate,omitempty"`
+	QuoteRevision   *shareQuoteRevision   `json:"quoteRevision,omitempty"`
 	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
 	Outlets         *store.ClientOutlets  `json:"outlets,omitempty"`
 	Cabinets        *store.ClientCabinets `json:"cabinets,omitempty"`

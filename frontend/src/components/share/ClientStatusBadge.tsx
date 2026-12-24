@@ -5,6 +5,7 @@ const clientLabels: Record<string, string> = {
   confirmed: '您已確認',
   approved: '您已同意',
   rejected: '您已退回',
+  superseded: '已換新版',
 }
 
 function ClientStatusBadge({ status }: { status: string }) {

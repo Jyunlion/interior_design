@@ -111,7 +111,7 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, quoteErr := a.store.GetQuote(r.Context(), link.TargetID)
-		unsigned, err = quote.Status == store.QuoteSent, quoteErr
+		unsigned, err = quoteTakesQuestions(quote), quoteErr
 	case store.ShareDesignAgreement:
 		agreement, agreementErr := a.store.GetDesignAgreement(r.Context(), link.TargetID)
 		unsigned, err = agreementOpen(agreement), agreementErr
