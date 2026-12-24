@@ -41,7 +41,7 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
       <span className="group__title">{needTitle(need)}</span> <NeedPriorityBadge priority={need.priority} />
     </p>
   ),
-  fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" onChange={onChange} />,
+  fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" priorityFollowsText onChange={onChange} />,
   confirm: needsApi.confirm,
   askChange: needsApi.askChange,
   read: (view) => view.needs,

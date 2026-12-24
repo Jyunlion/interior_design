@@ -58,11 +58,11 @@ func TestDesignStageRules(t *testing.T) {
 			"todo draft todo todo todo todo todo todo todo", store.StageMeet, ""},
 		{"a later visit does not", store.DesignStageFacts{EstimateDraft: true, NextVisitOn: "2026-12-05"}, clientTodoSources{}, nil,
 			"todo draft todo todo todo todo todo todo todo", store.StageEstimate, ""},
-		{"a sent estimate passes over an unrecorded meeting but not a booked one", store.DesignStageFacts{EstimateSent: true, NextVisitOn: "2026-12-05"}, clientTodoSources{}, nil,
+		{"a sent estimate passes over an unrecorded meeting but not a booked one", store.DesignStageFacts{EstimateGiven: true, NextVisitOn: "2026-12-05"}, clientTodoSources{}, nil,
 			"todo done todo todo todo todo todo todo todo", store.StageMeet, clientTalking},
 		{"measuring does not pass over the agreement", store.DesignStageFacts{Measured: true}, clientTodoSources{}, nil,
 			"passed passed todo done todo todo todo todo todo", store.StageAgreement, clientPlanning},
-		{"while the client reads the agreement the designer goes on", store.DesignStageFacts{EstimateSent: true}, clientTodoSources{DesignAgreements: agreement(store.DesignAgreementSent)}, nil,
+		{"while the client reads the agreement the designer goes on", store.DesignStageFacts{EstimateGiven: true}, clientTodoSources{DesignAgreements: agreement(store.DesignAgreementSent)}, nil,
 			"passed done waiting todo todo todo todo todo todo", store.StageMeasure, clientTalking},
 		{"a signed agreement", store.DesignStageFacts{}, clientTodoSources{DesignAgreements: agreement(store.DesignAgreementConfirmed)}, nil,
 			"passed passed done todo todo todo todo todo todo", store.StageMeasure, clientPlanning},
@@ -100,7 +100,7 @@ func TestDesignStageRules(t *testing.T) {
 			"done skipped skipped todo todo todo todo todo todo", store.StageMeasure, clientTalking},
 		{"a step that was done anyway is not skipped", store.DesignStageFacts{Measured: true, Skipped: []store.DesignStageStep{store.StageMeasure}}, clientTodoSources{}, nil,
 			"passed passed todo done todo todo todo todo todo", store.StageAgreement, clientPlanning},
-		{"a step the design schedule already reminds of is not repeated", store.DesignStageFacts{EstimateSent: true, Skipped: []store.DesignStageStep{store.StageAgreement}}, clientTodoSources{}, []store.DueDesignStep{{Kind: domain.DesignStepMeasure}},
+		{"a step the design schedule already reminds of is not repeated", store.DesignStageFacts{EstimateGiven: true, Skipped: []store.DesignStageStep{store.StageAgreement}}, clientTodoSources{}, []store.DueDesignStep{{Kind: domain.DesignStepMeasure}},
 			"passed done skipped todo todo todo todo todo todo", "", clientTalking},
 	}
 	for _, tt := range cases {

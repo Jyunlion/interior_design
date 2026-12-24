@@ -38,7 +38,7 @@ type DesignStageFacts struct {
 	NextVisitOn      string
 	NextMeasureOn    string
 	Measured         bool
-	EstimateSent     bool
+	EstimateGiven    bool
 	EstimateDraft    bool
 	DraftAgreementID int64
 	DraftProposalID  int64
@@ -50,8 +50,8 @@ const designStageColumns = `c.design_steps_skipped,
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?), ''),
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ''),
 	EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
-	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.sent_at IS NOT NULL),
-	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.status = ?),
+	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NOT NULL),
+	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NULL),
 	COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
 	COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
 	EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL)`
@@ -62,8 +62,8 @@ func (s *Store) ConstructionScopeAndDesignStage(ctx context.Context, caseID int6
 	today := s.today()
 	scope, err := readConstructionScopeWith(ctx, s.db, caseID, extraColumns{
 		selected: ", " + designStageColumns,
-		args:     []any{today, today, today, EstimateDraft, DesignAgreementDraft, ProposalDraft},
-		targets: []any{&skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateSent, &facts.EstimateDraft,
+		args:     []any{today, today, today, DesignAgreementDraft, ProposalDraft},
+		targets: []any{&skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
 			&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered},
 	})
 	if err != nil {

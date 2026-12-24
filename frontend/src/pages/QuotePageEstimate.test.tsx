@@ -14,7 +14,7 @@ const quote = {
 } as Quote
 
 const estimate = {
-  id: 3, version: 1, status: 'sent', sentAt: '2026-12-01T02:00:00Z', taxRate: 0,
+  id: 3, version: 1, status: 'sent', sentAt: '2026-12-01T02:00:00Z', givenAt: '2026-12-01T02:05:00Z', taxRate: 0,
   lines: [{ name: '水電', included: true, low: 310000, high: 400000, basis: 'cases', cases: 3 }, { name: '冷氣', included: false, low: 0, high: 0, basis: '', cases: 0 }],
   subtotal: { low: 310000, high: 400000 }, tax: { low: 0, high: 0 }, total: { low: 310000, high: 400000 },
 }

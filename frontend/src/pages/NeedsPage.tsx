@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { needsApi } from '../api/client.ts'
 import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
@@ -6,9 +7,11 @@ import ListImport from '../components/ListImport.tsx'
 import NeedComposer from '../components/NeedComposer.tsx'
 import NeedPriorityBadge from '../components/NeedPriorityBadge.tsx'
 import NeedRow from '../components/NeedRow.tsx'
+import NeedsLeftOutNotice from '../components/NeedsLeftOutNotice.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
+import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/localDrafts.ts'
 import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 
@@ -16,6 +19,13 @@ function NeedsPage() {
   const caseId = Number(useParams().caseId)
   const [params] = useSearchParams()
   const spacesOf = (list: NeedList) => spaceChoices(list.needs.map((need) => need.space), list.rooms)
+  const [declined, setDeclined] = useState(() => loadDeclinedNeeds(caseId))
+  function decline(needs: NeedInput[]) {
+    const next = [...new Set([...declined, ...needs.map((need) => need.sourceKey)])]
+    saveDeclinedNeeds(caseId, next)
+    setDeclined(next)
+  }
+  const undecided = (list: NeedList) => needSuggestions(list).filter((need) => !declined.includes(need.sourceKey))
   const add = (run: RunChange<NeedList>) => (needs: NeedInput[]) => run(() => needsApi.add(caseId, needs))
 
   return (
@@ -43,9 +53,32 @@ function NeedsPage() {
               {need.text} <NeedPriorityBadge priority={need.priority} />
             </>
           )}
-          onAdd={add(run)}
+          onAdd={async (picked, left) => {
+            const added = await add(run)(picked)
+            if (added) {
+              decline(left)
+            }
+            return added
+          }}
         />
       )}
+      beforeSend={(list, run, send) => {
+        const needs = undecided(list)
+        return needs.length > 0 && (
+          <NeedsLeftOutNotice
+            needs={needs}
+            onAdd={async () => {
+              if (await add(run)(needs)) {
+                send()
+              }
+            }}
+            onSkip={() => {
+              decline(needs)
+              send()
+            }}
+          />
+        )
+      }}
       composer={(list, run) => <NeedComposer needs={list.needs} spaces={spacesOf(list)} onAdd={add(run)} />}
       addLabel="加一項需求"
       row={(need, list, controls, run) => (

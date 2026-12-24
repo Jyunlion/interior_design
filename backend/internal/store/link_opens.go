@@ -21,7 +21,7 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	stamp := formatTime(now)
 	var opened int
 	var kind ShareKind
-	var caseID int64
+	var targetID, caseID int64
 	err := s.db.QueryRowContext(ctx,
 		`WITH opened AS (UPDATE share_links SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ?, sent_at = COALESCE(sent_at, ?)
 		 WHERE token = ? AND revoked_at IS NULL
@@ -32,12 +32,15 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
 		 ), content_shown AS (`+recordCrewContentShown+`)
-		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(case_id), 0) FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened, &kind, &caseID)
+		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(target_id), 0), COALESCE(MAX(case_id), 0) FROM opened`,
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened, &kind, &targetID, &caseID)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}
 	if opened > 0 {
+		if err := recordEstimateGiven(ctx, s.db, kind, targetID, stamp); err != nil {
+			return true, err
+		}
 		return true, s.sendOpenedList(ctx, kind, caseID)
 	}
 	if recorded, err := s.recordCrewStatementOpen(ctx, token); recorded || err != nil {

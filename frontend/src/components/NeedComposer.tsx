@@ -52,6 +52,7 @@ function NeedComposer({ needs, spaces, onAdd }: Props) {
         textLabel="業主說的需求"
         placeholder="例：要放得下掃地機器人"
         textRef={text}
+        priorityFollowsText
         onChange={(value) => {
           setDraft({ ...draft, ...value })
           setError('')

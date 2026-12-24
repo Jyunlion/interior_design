@@ -40,6 +40,16 @@ export function alreadyListed(listed: Placed[], input: Placed): boolean {
   return listed.some((need) => foldNeed(need) === foldNeed({ space: input.space.trim() || wholeHome, text: input.text }))
 }
 
+const problemWords = /漏水|滲水|漏電|跳電|壁癌|發霉|霉味|潮濕|受潮|積水|淹水|倒灌|堵塞|阻塞|塞住|龜裂|裂縫|裂開|剝落|脫落|鬆動|白蟻|蛀蟲|生鏽|鏽蝕|臭味|異味|壞掉|壞了|故障|水壓不足/
+
+export function usualPriority(text: string): NeedPriority {
+  return problemWords.test(text) ? 'must' : 'want'
+}
+
+export function withNeedText<T extends Pick<NeedInput, 'text' | 'priority'>>(need: T, text: string): T {
+  return { ...need, text, priority: need.priority === usualPriority(need.text) ? usualPriority(text) : need.priority }
+}
+
 export const blankNeed: NeedInput = { space: wholeHome, text: '', priority: 'want', sourceKey: '' }
 
 export function unsettledMusts(needs: Need[]): Need[] {

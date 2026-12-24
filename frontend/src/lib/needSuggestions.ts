@@ -1,7 +1,7 @@
 import type { IntakeLifestyle, NeedInput, NeedList, NeedPriority } from '../api/types.ts'
 import { cookingOptions, householdOptions, keepOptions, petOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
 import { wholeHome } from './clientList.ts'
-import { alreadyListed, maxNeedText } from './needs.ts'
+import { alreadyListed, maxNeedText, usualPriority } from './needs.ts'
 import { spaceNames } from './measurements.ts'
 
 const moreSpaces = ['書房', '更衣室', '小孩房', '長輩房', '客房', '主浴', '客浴', '工作陽台', '儲藏室']
@@ -55,7 +55,7 @@ export function needSuggestions({ needs, rooms, intake }: Pick<NeedList, 'needs'
   const spaces = [...new Set([...rooms, ...spaceNames, ...moreSpaces])]
   const written = sentences(intake.spaces).map((sentence) => {
     const { space, text } = placed(sentence, spaces)
-    return suggestion(`spaces:${sentence}`, space, text, 'want')
+    return suggestion(`spaces:${sentence}`, space, text, usualPriority(sentence))
   })
   const fresh: NeedInput[] = []
   for (const candidate of [...written, ...lifestyleNeeds(intake.lifestyle)]) {

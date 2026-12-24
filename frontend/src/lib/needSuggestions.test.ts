@@ -21,6 +21,10 @@ describe('needs suggested from the intake', () => {
     ])
   })
 
+  it('makes a problem a must and a wish a wish', () => {
+    expect(short(needSuggestions(list({ spaces: '浴室會漏水\n主臥牆面有壁癌。廚房想要中島' })))).toEqual(['浴室｜會漏水｜must', '主臥｜牆面有壁癌｜must', '廚房｜想要中島｜want'])
+  })
+
   it('turns the ticked answers into needs in the matching space', () => {
     const lifestyle = { ...emptyLifestyle, adults: 2, elders: 1, pets: ['cat'], cooking: 'daily', storage: ['clothes', 'hidden'], keepItems: ['piano'], keepNote: '祖母的櫃子', stylesLiked: ['nordic', 'cream'], stylesDisliked: ['luxury'], styleNote: '不要太暗' }
     expect(short(needSuggestions(list({ lifestyle })))).toEqual([

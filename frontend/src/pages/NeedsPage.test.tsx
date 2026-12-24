@@ -5,19 +5,26 @@ import type { Need, NeedInput } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import NeedsPage from './NeedsPage.tsx'
 
+let shares = 0
+
+const listed = (text: string): Need => ({ id: 90, space: '客廳', text, priority: 'want', sourceKey: '', clientNote: '', addedByClient: false, status: 'open', skipReason: '', needsReview: false, createdAt: '' })
+
 function showPage(needs: Need[] = []) {
   const added: NeedInput[] = []
-  const list = () => ({ needs, awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: { ...emptyLifestyle, children: 1, pets: ['cat'] } } })
+  shares = 0
+  const list = () => ({ needs, awaiting: true, confirmations: [], shareToken: shares > 0 ? 'tok' : '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: { ...emptyLifestyle, children: 1, pets: ['cat'] } } })
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (init?.method === 'POST') {
+      if (init?.method === 'POST' && url.endsWith('/share')) {
+        shares += 1
+      } else if (init?.method === 'POST') {
         const sent = (JSON.parse(String(init.body)) as { needs: NeedInput[] }).needs
         added.push(...sent)
         needs = [...needs, ...sent.map((need, index) => ({ ...need, id: needs.length + index + 1, clientNote: '', addedByClient: false, status: 'open' as const, skipReason: '', needsReview: false, createdAt: '' }))]
       }
-      const body = url.endsWith('/needs') ? list() : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = /\/needs(\/share)?$/.test(url) ? list() : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -32,7 +39,10 @@ function showPage(needs: Need[] = []) {
 }
 
 describe('NeedsPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('starts every need as 想要 and keeps the spaces where they were', async () => {
     const added = showPage()
@@ -50,6 +60,49 @@ describe('NeedsPage', () => {
     fireEvent.change(form.getByLabelText('業主說的需求'), { target: { value: '貓跳台' } })
     fireEvent.click(form.getByRole('button', { name: '加入清單' }))
     await waitFor(() => expect(added.map(({ space, text, priority }) => [space, text, priority])).toEqual([['陽台', '曬衣桿', 'must'], ['陽台', '貓跳台', 'want']]))
+  })
+
+  it('makes a problem a must while typing, until a level is picked', async () => {
+    showPage()
+    const form = within(await screen.findByRole('form', { name: '加一項需求' }))
+    const type = (value: string) => fireEvent.change(form.getByLabelText('業主說的需求'), { target: { value } })
+    type('會漏水')
+    expect(form.getByRole('button', { name: '一定要', pressed: true })).toBeInTheDocument()
+    type('會')
+    expect(form.getByRole('button', { name: '想要', pressed: true })).toBeInTheDocument()
+    fireEvent.click(form.getByRole('button', { name: '有預算再做' }))
+    type('會漏水')
+    expect(form.getByRole('button', { name: '有預算再做', pressed: true })).toBeInTheDocument()
+  })
+
+  it('asks about survey answers left out before the list goes out, and adds them on request', async () => {
+    const added = showPage([listed('大收納櫃')])
+    fireEvent.click(await screen.findByRole('button', { name: '傳給業主確認' }))
+    const notice = within(await screen.findByRole('alert'))
+    expect(notice.getByText('需求調查裡還有 2 項沒加進清單，業主會看不到：')).toBeInTheDocument()
+    expect(notice.getByText('全室：家裡有養貓')).toBeInTheDocument()
+    expect(shares).toBe(0)
+    fireEvent.click(notice.getByRole('button', { name: '加入再傳' }))
+    await waitFor(() => expect(shares).toBe(1))
+    expect(added).toHaveLength(2)
+    expect(screen.queryByText(/沒加進清單/)).toBeNull()
+  })
+
+  it('sends without them when told to, and does not ask about answers the designer unticked', async () => {
+    const added = showPage([listed('大收納櫃')])
+    fireEvent.click(await screen.findByRole('button', { name: '從需求調查帶入（2 項）' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /家裡有養貓/ }))
+    fireEvent.click(screen.getByRole('button', { name: '先不帶入' }))
+    fireEvent.click(screen.getByRole('button', { name: '傳給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '不加，照樣傳' }))
+    await waitFor(() => expect(shares).toBe(1))
+    expect(added).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '從需求調查帶入（2 項）' }))
+    fireEvent.click(screen.getByRole('button', { name: '加入 1 項' }))
+    await waitFor(() => expect(added).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: '傳給業主確認' }))
+    await waitFor(() => expect(shares).toBe(2))
+    expect(screen.queryByText(/沒加進清單/)).toBeNull()
   })
 
   it('brings in who lives there as facts that need no handling', async () => {

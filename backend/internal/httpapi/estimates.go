@@ -159,7 +159,7 @@ func (a *api) buildShareEstimate(ctx context.Context, link store.ShareLink) (*sh
 		return nil, err
 	}
 	if estimate.Superseded {
-		latest, err := a.store.LatestSentEstimate(ctx, estimate.CaseID)
+		latest, err := a.store.LatestGivenEstimate(ctx, estimate.CaseID)
 		if err != nil {
 			return nil, err
 		}

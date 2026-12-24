@@ -8,7 +8,7 @@ type Props<T> = {
   suggestions: T[]
   keyOf: (suggestion: T) => string
   line: (suggestion: T) => ReactNode
-  onAdd: (picked: T[]) => Promise<boolean>
+  onAdd: (picked: T[], left: T[]) => Promise<boolean>
   onClose?: () => void
   inset?: boolean
 }
@@ -26,7 +26,7 @@ function ListImport<T extends { space: string }>({ name, openLabel, hint, sugges
 
   async function add() {
     setBusy(true)
-    if (await onAdd(picked)) {
+    if (await onAdd(picked, suggestions.filter((suggestion) => !picked.includes(suggestion)))) {
       close()
     }
     setBusy(false)
