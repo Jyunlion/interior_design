@@ -681,6 +681,7 @@ textarea.input {
 }
 
 .badge--rejected,
+.badge--asked,
 .badge--overdue {
   background: var(--danger-soft);
   color: var(--danger);

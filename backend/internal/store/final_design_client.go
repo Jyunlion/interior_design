@@ -36,6 +36,7 @@ type AgreedSize struct {
 type AgreedDocument struct {
 	Kind       FinalKind  `json:"kind"`
 	Title      string     `json:"title"`
+	Detail     string     `json:"detail,omitempty"`
 	Version    int64      `json:"version,omitempty"`
 	At         *time.Time `json:"at"`
 	By         string     `json:"by"`
@@ -161,6 +162,13 @@ func (found finalSources) agreedDocuments() []AgreedDocument {
 		if list.share.ConfirmedAt != nil {
 			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
 				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})
+		}
+	}
+	for _, proposal := range found.Proposals {
+		if proposal.Status == ProposalConfirmed {
+			newer := found.openProposalOf(proposal.GroupID)
+			documents = append(documents, AgreedDocument{Kind: FinalProposal, Title: proposal.namedTitle(), Detail: proposal.Option, Version: int64(proposal.Version), At: proposal.ConfirmedAt, By: proposal.ConfirmedBy,
+				Reopened: newer != nil, Asked: newer != nil && newer.Status == ProposalAsked})
 		}
 	}
 	return append(documents, agreedDrawings(found.documents)...)

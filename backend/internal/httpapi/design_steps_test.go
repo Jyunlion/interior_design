@@ -184,6 +184,11 @@ func TestExistingRecordsOnlySuggestDesignStepsAsDone(t *testing.T) {
 	if proofs := stepProofs(tc.designSchedule(caseID)); proofs[domain.DesignStepRevision] != "" {
 		t.Fatalf("a revision still waiting for the client is not finished: %v", proofs)
 	}
+	tc.askNewProposal(revised, "再淺一點")
+	if proofs := stepProofs(tc.designSchedule(caseID)); proofs[domain.DesignStepRevision] != "" || proofs[domain.DesignStepProposal] != store.DesignProofProposalSent {
+		t.Fatalf("a revision the client wants changed is not finished: %v", proofs)
+	}
+	revised = tc.proposalAction(tc.proposalAction(revised.ID, "revise", http.StatusOK).ID, "send", http.StatusOK)
 	tc.answerProposal(revised, 0)
 	tc.confirmedQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 50000))
 	schedule := tc.designSchedule(caseID)

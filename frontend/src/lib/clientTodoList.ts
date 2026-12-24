@@ -1,6 +1,7 @@
 import type { ClientTodo, DesignDateChange, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
 import { upcomingAppointments } from './appointments.ts'
 import { quantityText } from './clientItems.ts'
+import { type ListKind, listNames } from './clientList.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
 import { unbrokenMoney } from './format.ts'
 import { remainingAfterReports } from './payments.ts'
@@ -106,6 +107,10 @@ export function todosHeading(entries: ClientTodoEntry[], folded: Set<string>, to
   }
   const restCanWait = entries.every((entry) => !folded.has(entry.key) || !['on-site', 'soon'].includes(urgencyOf(entry, today)))
   return `先處理這 ${entries.length - folded.size} 件${restCanWait ? '，其他不急' : ''}`
+}
+
+export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked'>): string {
+  return todo.asked ? `已請設計師修改${todo.kind === 'proposal' ? '設計提案' : listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]
 }
 
 export function clientTodoSubject(todo: ClientTodo): string {

@@ -76,6 +76,8 @@ func TestDesignStageRules(t *testing.T) {
 			"passed passed passed passed passed waiting todo todo todo", store.StageChoices, clientProposal},
 		{"a newer proposal is still waiting", store.DesignStageFacts{}, clientTodoSources{Proposals: proposal(store.ProposalConfirmed, store.ProposalSent)}, nil,
 			"passed passed passed passed passed waiting todo todo todo", store.StageChoices, clientProposal},
+		{"a client who wants another proposal gets a new version first", store.DesignStageFacts{EstimateDraft: true}, clientTodoSources{Proposals: proposal(store.ProposalConfirmed, store.ProposalAsked)}, nil,
+			"passed passed passed passed passed asked todo todo todo", store.StageProposal, clientProposal},
 		{"a chosen proposal", store.DesignStageFacts{}, clientTodoSources{Proposals: proposal(store.ProposalConfirmed)}, nil,
 			"passed passed passed passed passed done todo todo todo", store.StageChoices, clientDetailing},
 		{"every list that exists must be settled", store.DesignStageFacts{}, clientTodoSources{OutletsShare: confirmedList, CabinetsShare: sentList}, nil,

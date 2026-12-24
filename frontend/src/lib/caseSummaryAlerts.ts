@@ -134,6 +134,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你修改',
     })),
+    ...(summary.proposalsAsked ?? []).map((proposalId): CaseAlert => ({
+      key: `proposalAsked-${proposalId}`,
+      title: '業主請你修改設計提案',
+      opens: { to: `/proposals/${proposalId}` },
+      like: 'clientReplies',
+      timing: '等你改新版',
+    })),
     ...onlyWhen(summary.needsToReview, () => ({
       key: 'needsToReview',
       title: `業主補充了需求清單 ${summary.needsToReview} 項`,

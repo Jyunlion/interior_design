@@ -197,6 +197,8 @@ var messages = map[string]string{
 	"an answered proposal cannot be deleted":                  "業主已回覆的提案不能刪除",
 	"only an unanswered proposal can be reminded":             "只有已傳給業主、還沒回覆的提案可以提醒",
 	"choose one proposal option":                              "請選一個方案",
+	"say what to change in the proposal":                      "請點一個想調整的地方，或寫幾個字",
+	"pick a proposal option or ask for changes, not both":     "請選一個方案，或選「都不要，想再調整」",
 	"unknown proposal reaction":                               "照片只能標「喜歡」或「不要」",
 	"unknown proposal photo":                                  "提案內容已更新，請重新整理後再送出",
 	"pick at least one proposal photo":                        "請至少勾一項材料",

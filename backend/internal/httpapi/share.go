@@ -746,6 +746,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OutletRemindsDue = 0
 	summary.CabinetsToReview = 0
 	summary.ListsAsked = nil
+	summary.ProposalsAsked = nil
 	summary.CabinetRemindsDue = 0
 	summary.SizesToReview = 0
 	summary.CrewPricesBack = 0

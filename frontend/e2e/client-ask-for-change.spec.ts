@@ -26,7 +26,7 @@ test('a client who finds a wrong size sends the table back without agreeing, and
     await clientPage.getByLabel('備註（衣櫃）').fill('太寬，門會打到床')
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await expect(clientPage.getByText('您寫了 1 項備註，請選一個：')).toBeVisible()
-    await clientPage.getByRole('button', { name: '先不要做，請設計師修改' }).click()
+    await clientPage.getByRole('button', { name: '這份還要改，請設計師修改' }).click()
     await expect(clientPage.getByRole('status').filter({ hasText: '已請設計師修改，這份還沒確認' })).toBeInViewport()
     await expectNoSidewaysScroll(clientPage)
     await clientPage.goto(`/s/${crewToken}`)

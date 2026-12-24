@@ -90,6 +90,7 @@ export type CaseSummary = {
   outletRemindsDue?: number
   cabinetsToReview?: number
   listsAsked?: ('needs' | 'outlets' | 'cabinets')[]
+  proposalsAsked?: number[]
   cabinetRemindsDue?: number
   sizesToReview?: number
   crewPricesBack?: number
@@ -172,7 +173,7 @@ export type DelayRisk = {
 
 export type ReadinessGap = {
   kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
-    | 'quote' | 'change_order' | 'needs' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review'
+    | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review'
   id?: number
   trade?: string
   names?: string[]
@@ -184,7 +185,7 @@ export type ReadinessGap = {
   reason?: string
 }
 
-export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'drawings' | 'selections' | 'outlets' | 'cabinets' | 'sizes'
+export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'cabinets' | 'sizes'
 
 export type FinalCrew = { assignmentId: number; trade: string; startsOn: string }
 
@@ -205,7 +206,7 @@ export type AgendaOutcome = '' | 'talked' | 'later'
 
 export type AgendaLine = {
   key: string
-  kind: FinalKind | 'need' | 'request' | 'proposal' | 'design_agreement' | 'promise' | 'own' | 'intake'
+  kind: FinalKind | 'need' | 'request' | 'design_agreement' | 'promise' | 'own' | 'intake'
   id?: number
   title: string
   source?: 'quote' | 'design_agreement'
@@ -241,7 +242,7 @@ export type AgreedSelection = { item: string; spec: string; note?: string; photo
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
-export type AgreedDocument = { kind: FinalKind; title: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean }
+export type AgreedDocument = { kind: FinalKind; title: string; detail?: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean }
 
 export type AgreedDesign = {
   spaces: AgreedSpace[]
@@ -1471,7 +1472,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
 
 export type Activity = {
   kind: ActivityKind
@@ -2638,6 +2639,7 @@ export type LeadStep =
   | 'agreement_sent'
   | 'agreement_signed'
   | 'proposal_sent'
+  | 'proposal_asked'
   | 'proposal_chosen'
   | 'quote_sent'
 
@@ -2654,6 +2656,7 @@ export type LeadActionKind =
   | 'start_proposal'
   | 'edit_proposal'
   | 'open_proposal'
+  | 'revise_proposal'
   | 'start_quote'
   | 'edit_quote'
   | 'open_quote'
@@ -3370,12 +3373,14 @@ export type Proposal = {
   latestId?: number
   title: string
   designerNote?: string
-  status: 'draft' | 'sent' | 'confirmed'
+  status: 'draft' | 'sent' | 'confirmed' | 'asked'
   createdAt: string
   updatedAt: string
   sentAt: string | null
   confirmedAt: string | null
   confirmedBy: string
+  askedAt: string | null
+  askedBy: string
   comment: string
   superseded: boolean
   options: ProposalOption[]
@@ -3399,7 +3404,7 @@ export type ProposalSelectionsInput = { items: ProposalSelectionItemInput[] }
 
 export type ProposalSelection = { itemId: number; selectionId: number }
 
-export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }
+export type ProposalReplyInput = { name: string; optionId: number; asksChange: boolean; comment: string; reactions: ProposalReactionInput[] }
 
 export type DesignFeeMode = 'area' | 'lump'
 

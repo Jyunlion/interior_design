@@ -171,7 +171,7 @@ const proposalSectionFields = only<ProposalSectionInput>({ name: true, descripti
 const proposalOptionFields = only<ProposalOptionInput>({ name: true, description: true, sections: true })
 const proposalFields = only<ProposalInput>({ title: true, designerNote: true, options: true })
 const proposalReactionInput = only<ProposalReactionInput>({ itemId: true, reaction: true })
-const proposalReplyFields = only<ProposalReplyInput>({ name: true, optionId: true, comment: true, reactions: true })
+const proposalReplyFields = only<ProposalReplyInput>({ name: true, optionId: true, asksChange: true, comment: true, reactions: true })
 const proposalSelectionItemInput = only<ProposalSelectionItemInput>({ itemId: true, name: true, trade: true })
 const proposalSelectionsFields = only<ProposalSelectionsInput>({ items: true })
 export const proposalSelectionsInput = (input: ProposalSelectionsInput) => proposalSelectionsFields({ items: input.items.map(proposalSelectionItemInput) })
