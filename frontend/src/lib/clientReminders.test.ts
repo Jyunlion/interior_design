@@ -127,6 +127,15 @@ describe('meeting and selections reminders', () => {
     expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(2), '2027-01-01')).toContain('材料要提早訂貨，麻煩您有空時先選')
   })
 
+  it('says how many selections without a day are waiting too, so the count adds up', () => {
+    const dated = { location: '客浴', item: '壁磚 1', by: '2027-01-08' }
+    const unnamed = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'l', [dated], '2027-01-01')
+    expect(unnamed).toContain('還有 3 項等您確認')
+    expect(unnamed).toContain('\n1. 客浴 壁磚 1：1/8（五）\n還有：另外 2 項也請一起看，連結裡都有\n')
+    const both = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'l', [dated, { location: '主臥', item: '地板', by: '' }], '2027-01-01')
+    expect(both).toContain('\n還有：主臥 地板，另外 1 項也請一起看，連結裡都有\n')
+  })
+
   it('writes acceptance and settlement reminders', () => {
     expect(acceptanceReminderMessage({ name: '林宅', clientName: '林先生' }, 3, 'https://x/s/a')).toMatch(/^林先生您好，「林宅」驗收時提到的 3 項缺失都已經改善完成，.*簽認驗收.*\nhttps:\/\/x\/s\/a$/s)
     expect(acceptanceReminderMessage({ name: '林宅', clientName: '' }, 0, 'l')).toContain('您好，「林宅」已經完工，驗收連結之前傳給您了')
