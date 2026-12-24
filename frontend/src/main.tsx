@@ -21,11 +21,15 @@ function renderApp() {
   )
 }
 
-whenIdle(() => {
-  import('./lib/keepPlace.ts').then(
-    ({ keepPlaceOnRotation }) => keepPlaceOnRotation(),
-    () => undefined,
-  )
-})
+const rotatesBetweenLayouts = Math.max(window.screen.width, window.screen.height) >= 1024
+
+if (rotatesBetweenLayouts) {
+  whenIdle(() => {
+    import('./lib/keepPlace.ts').then(
+      ({ keepPlaceOnRotation }) => keepPlaceOnRotation(),
+      () => undefined,
+    )
+  })
+}
 
 void Promise.resolve(firstPage(window.location.pathname)?.preload()).then(renderApp)

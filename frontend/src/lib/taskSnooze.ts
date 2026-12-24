@@ -62,4 +62,3 @@ export function splitSnoozed(tasks: HomeTask[], snoozes: TaskSnooze[], today: st
   }
   return { hidden, snoozed }
 }
-
