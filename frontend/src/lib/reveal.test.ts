@@ -77,6 +77,7 @@ describe('revealWhenSettled', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    Reflect.deleteProperty(document.body, 'scrollHeight')
   })
 
   function setup() {

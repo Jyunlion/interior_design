@@ -1053,6 +1053,7 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '複製 LINE ID wood.light' }))
     expect(await screen.findByRole('button', { name: '已複製 LINE ID wood.light' })).toHaveTextContent('已複製')
     expect(writeText).toHaveBeenCalledWith('wood.light')
+    Reflect.deleteProperty(navigator, 'clipboard')
   })
 
   it('shows the subtotal and discount when the quote has one', async () => {
