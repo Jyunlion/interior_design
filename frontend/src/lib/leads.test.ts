@@ -7,6 +7,8 @@ const base: Lead = {
   kind: 'case', id: 7, name: '林宅', clientName: '林小姐', step: 'measured', waitingFor: 'designer', idleDays: 3, stale: false, action: { kind: 'design_step' }, nextStep: { key: 'agreement', state: 'todo' },
 }
 
+const answered: Lead = { ...base, kind: 'intake', id: 4, name: '王小姐', step: 'intake_submitted', nextStep: undefined, action: { kind: 'create_case', targetId: 4 } }
+
 describe('lead actions', () => {
   it('links every designer step to the screen that does it', () => {
     const screens: [LeadActionKind, string][] = [
@@ -21,7 +23,16 @@ describe('lead actions', () => {
     }
     expect(leadAction({ ...base, step: 'quote_sent', expired: true, action: { kind: 'open_quote', targetId: 5 } })).toMatchObject({ label: '先延長報價期限' })
     expect(leadAction({ ...base, step: 'agreement_sent', expired: true, action: { kind: 'open_agreement', targetId: 5 } })).toEqual({ label: '先延長委託單期限', to: '/design-agreements/5' })
-    expect(leadAction({ ...base, kind: 'intake', id: 4, action: { kind: 'create_case', targetId: 4 } })).toEqual({ label: '建立案件', to: '/cases/new?intake=4' })
+    expect(leadAction({ ...answered, metOn: '2026-12-20' })).toEqual({ label: '建立案件', to: '/cases/new?intake=4' })
+  })
+
+  it('asks for a meeting first, prepares it once arranged and makes the case after it', () => {
+    const ask = leadAction(answered)
+    expect(ask).toMatchObject({ label: 'LINE 約見面', records: false })
+    expect('message' in ask && ask.message).toMatch(/^王小姐您好，謝謝您填了需求調查/)
+    expect(leadAction({ ...answered, waitingFor: 'client', nextAppointment: { startsOn: '2026-12-28', startsAt: '14:00', title: '見面' } })).toEqual({ label: '準備見面要問的', to: '/cases/new?intake=4&then=first-meeting' })
+    expect(leadNextText(answered)).toBe('約見面')
+    expect(leadNextText({ ...answered, metOn: '2026-12-20' })).toBe('建立案件')
   })
 
   it('goes on with the design step of the case page in the same words', () => {
@@ -54,13 +65,13 @@ describe('lead actions', () => {
 })
 
 describe('lead texts', () => {
-  it('lists expiry, the next appointment, the budget and the last reminder', () => {
+  it('lists expiry, the next appointment and the last reminder', () => {
     expect(leadDetails({ ...base, step: 'quote_sent', expired: true, budget: 1800000, budgetText: '150-180', lastRemindedAt: '2026-12-20T02:00:00Z', remindCount: 2,
       nextAppointment: { startsOn: '2026-12-25', startsAt: '10:00', title: '丈量' } })).toEqual([
-      '報價已過期，業主不能簽', '12/25（五） 10:00 丈量', '預算：150-180，最高 NT$ 1,800,000（180 萬）', '上次提醒 12/20・共 2 次',
+      '報價已過期，業主不能簽', '12/25（五） 10:00 丈量', '上次提醒 12/20・共 2 次',
     ])
     expect(leadDetails(base)).toEqual([])
-    expect(leadDetails({ ...base, budget: 1000000, estimate: { low: 745500, high: 997500 } })).toEqual(['預算：約 NT$ 1,000,000（100 萬）', '概算 NT$\u00a0745,500～997,500'])
+    expect(leadDetails({ ...base, budget: 1000000, estimate: { low: 745500, high: 997500 } })).toEqual(['概算 NT$\u00a0745,500～997,500'])
   })
 
   it('says how long nothing moved and hides an empty year', () => {
@@ -78,7 +89,6 @@ describe('lead texts', () => {
     ]
     expect(staleLeads(board).map(({ id }) => id)).toEqual([1])
     expect(answeredIntakeIds(board)).toEqual([2])
-    expect(leadNextText(board[1])).toBe('約見面或建立案件')
   })
 
   it('tells the next meeting after tomorrow, which today and tomorrow do not list', () => {

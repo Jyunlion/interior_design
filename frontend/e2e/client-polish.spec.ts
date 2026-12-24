@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn } from './designer.ts'
+import { createIntakeLink, leadRow, logIn, pickFromMore } from './designer.ts'
 import { failedApiCalls, openClient, seedSentQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('intake accepts 28坪 and 120萬 as typed and the designer gets them as numbers', async ({ page, browser }) => {
@@ -28,7 +28,7 @@ test('intake accepts 28坪 and 120萬 as typed and the designer gets them as num
 
   await test.step('designer gets the area and budget prefilled on the new case', async () => {
     await page.goto('/intakes')
-    await leadRow(page, label).getByRole('link', { name: '建立案件' }).click()
+    await pickFromMore(leadRow(page, label), '建立案件')
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28')
     await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,200,000（120 萬）/)
   })

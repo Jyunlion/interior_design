@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntake, Lead, LeadBoard } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import ClientIntakesPage from './ClientIntakesPage.tsx'
 
 const submitted: ClientIntake = {
@@ -45,6 +46,8 @@ const quoteLead: Lead = {
 
 const emptyBoard: LeadBoard = { leads: [], paused: [], year: { came: 0, design: 0, construction: 0 } }
 
+const blankMeeting = { case: { name: '林宅', siteRules: '', budget: 0, areaPing: 0, startOn: '', finishOn: '' }, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, photos: [] }
+
 type Call = { method: string; url: string; body: unknown }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -63,7 +66,10 @@ function stubApi(boards: LeadBoard[], intakes: ClientIntake[], posted: unknown =
       if (method === 'POST') {
         return url.endsWith('/pause') || url.endsWith('/resume') ? Promise.resolve(new Response(null, { status: 204 })) : jsonResponse(posted, 201)
       }
-      return url.endsWith('/leads') ? jsonResponse(queue.length > 1 ? queue.shift() : queue[0]) : jsonResponse(intakes)
+      if (method === 'PUT') {
+        return jsonResponse({ ...intakes[0], ...(init?.body ? JSON.parse(String(init.body)) : {}) })
+      }
+      return url.endsWith('/first-meeting') ? jsonResponse(blankMeeting) : url.endsWith('/leads') ? jsonResponse(queue.length > 1 ? queue.shift() : queue[0]) : jsonResponse(intakes)
     }),
   )
   return calls
@@ -78,71 +84,108 @@ function renderPage(path = '/intakes') {
 }
 
 describe('ClientIntakesPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
-  it('shows intakes and unsigned cases in one list with the step, the wait and the next action', async () => {
+  it('lists those waiting for the designer first, each with the wish, the stage, the wait and one main button', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
     stubApi([{ ...emptyBoard, leads: [quoteLead, submittedLead], year: { came: 18, design: 7, construction: 5 } }], [submitted])
-    renderPage('/intakes?open=4')
+    renderPage()
+    const yours = within(await screen.findByRole('region', { name: '換你處理' })).getByRole('listitem')
+    const theirs = within(screen.getByRole('region', { name: '等對方' })).getByRole('listitem')
+    expect(yours.compareDocumentPosition(theirs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(yours).toHaveTextContent('32.5 坪・大安區・中古屋・預算 150 萬・北歐')
+    expect(yours).toHaveTextContent('等你 6 天')
+    expect(yours).toHaveTextContent('換你約見面')
+    expect(within(yours).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['王美麗', 'LINE 約見面：王美麗'])
+    expect(decodeURIComponent(within(yours).getByRole('link', { name: /約見面/ }).getAttribute('href') ?? '')).toContain('王美麗您好，謝謝您填了需求調查')
+    fireEvent.click(within(yours).getByRole('button', { name: '更多：王美麗' }))
+    expect(within(yours).getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['約好了，記時間', '建立案件', '建案抓概算', '複製調查連結', '暫不進行'])
 
-    const list = await screen.findByRole('list', { name: '洽談中的客人' })
-    const [quote, intake] = [within(list).getByText('林宅').closest('li'), within(list).getByText('王美麗').closest('li')]
-    expect(quote).toHaveTextContent('等對方')
-    expect(quote).toHaveTextContent('報價等確認・12 天沒動')
-    expect(within(quote as HTMLElement).getByRole('link', { name: '林宅' })).toHaveAttribute('href', '/cases/9')
-    const remind = within(quote as HTMLElement).getByRole('link', { name: 'LINE 提醒業主' })
-    expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('林太太您好，之前傳給您的報價有效到 12/31')
-
-    expect(intake).toHaveTextContent('換你處理')
-    expect(intake).toHaveTextContent('問卷已填・已等你 6 天')
-    const meet = within(intake as HTMLElement).getByRole('link', { name: 'LINE 約見面：王美麗' })
-    expect(decodeURIComponent(meet.getAttribute('href') ?? '')).toContain('王美麗您好，謝謝您填了需求調查')
-    expect(within(quote as HTMLElement).queryByRole('link', { name: /約見面/ })).toBeNull()
-    expect(within(intake as HTMLElement).getByRole('link', { name: '建立案件' })).toHaveAttribute('href', '/cases/new?intake=4')
-    expect(screen.getByText('同住成員：大人 2 位')).toBeInTheDocument()
-    expect(screen.getByText('喜歡的風格：北歐')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: '現況照片' }).closest('a')).toHaveAttribute('href', '/api/client-intake-photos/11')
-    expect(screen.getByRole('img', { name: '參考照片' }).closest('a')).toHaveAttribute('href', '/api/client-intake-photos/12')
-    expect(screen.getByText('看填寫的需求與連結').closest('details')).toHaveAttribute('open')
+    expect(theirs).toHaveTextContent('報價等確認')
+    expect(theirs).toHaveTextContent('12 天沒動')
+    expect(decodeURIComponent(within(theirs).getByRole('link', { name: 'LINE 提醒業主：林宅' }).getAttribute('href') ?? '')).toContain('林太太您好，之前傳給您的報價有效到 12/31')
     expect(screen.getByText('近 12 個月來了 18 位新客，其中 7 位簽了設計委託單，5 位簽了工程報價。')).toBeInTheDocument()
   })
 
-  it('shows the arranged meeting instead of the wait, and asks for the next step after it', async () => {
+  it('opens a prospect as a profile with the next step at the bottom, also from older links', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
-    const meeting = { startsOn: '2026-12-10', startsAt: '', title: '見面' }
-    stubApi([{ ...emptyBoard, leads: [{ ...submittedLead, waitingFor: 'client', nextAppointment: meeting }] }], [{ ...submitted, meetingOn: '2026-12-10' }])
+    stubApi([{ ...emptyBoard, leads: [quoteLead, submittedLead] }], [submitted])
+    renderPage('/intakes?open=4')
+    expect(await screen.findByRole('heading', { level: 1, name: '王美麗' })).toBeInTheDocument()
+    expect(screen.queryByText('林宅')).toBeNull()
+    expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/intakes')
+    expect(screen.getByRole('link', { name: '撥打 0912345678' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(within(screen.getByRole('region', { name: '風格' })).getByText('北歐')).toBeInTheDocument()
+    expect(screen.getByText('大人 2 位')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '現況照片 1' })).toHaveAttribute('src', '/api/client-intake-photos/11?size=screen')
+    expect(screen.getByRole('img', { name: '參考照片 1' })).toHaveAttribute('src', '/api/client-intake-photos/12?size=screen')
+    expect(within(screen.getByRole('region', { name: '要傳的 LINE' })).getByText(/王美麗您好，謝謝您填了需求調查/)).toBeInTheDocument()
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'LINE 約見面：王美麗' })).toBeInTheDocument()
+  })
+
+  it('records the meeting and the note in the profile', async () => {
+    const calls = stubApi([{ ...emptyBoard, leads: [submittedLead] }], [submitted])
+    renderPage('/intakes?open=4')
+    fireEvent.click(await screen.findByRole('button', { name: '約好了，記時間' }))
+    fireEvent.change(screen.getByLabelText('見面日期'), { target: { value: '2026-12-28' } })
+    fireEvent.click(screen.getByRole('button', { name: '記下見面時間' }))
+    await waitFor(() => expect(calls.find(({ method, url }) => method === 'PUT' && url.endsWith('/meeting'))?.body).toEqual({ meetingOn: '2026-12-28', meetingAt: '' }))
+    expect(screen.queryByRole('button', { name: '儲存筆記' })).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: /^筆記/ }), { target: { value: '怕吵' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存筆記' }))
+    await waitFor(() => expect(calls.find(({ method, url }) => method === 'PUT' && url === '/api/client-intakes/4')?.body).toEqual({ label: '王小姐', note: '怕吵' }))
+  })
+
+  it('moves an arranged prospect to those waited for, and asks for the case after the meeting', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
+    const arranged: Lead = { ...submittedLead, waitingFor: 'client', nextAppointment: { startsOn: '2026-12-10', startsAt: '14:00', title: '見面' } }
+    stubApi([{ ...emptyBoard, leads: [arranged] }], [{ ...submitted, meetingOn: '2026-12-10', meetingAt: '14:00' }])
     renderPage()
-    const row = (await screen.findByText('王美麗')).closest('li')
-    expect(row).toHaveTextContent('約好了')
-    expect(row).toHaveTextContent('問卷已填・12/10（四）見面')
-    expect(row).not.toHaveTextContent('已等你')
-    expect(screen.queryByRole('link', { name: /約見面/ })).toBeNull()
-    expect(screen.getByRole('button', { name: '改見面時間：王美麗' })).toBeInTheDocument()
+    const row = within(await screen.findByRole('region', { name: '等對方' })).getByRole('listitem')
+    expect(row).toHaveTextContent('約好 12/10 14:00')
+    expect(row).toHaveTextContent('還有 2 天')
+    expect(within(row).getByRole('link', { name: '準備見面要問的：王美麗' })).toHaveAttribute('href', '/cases/new?intake=4&then=first-meeting')
     cleanup()
 
-    vi.setSystemTime(new Date('2026-12-11T02:00:00Z'))
+    stubApi([{ ...emptyBoard, leads: [{ ...submittedLead, metOn: '2026-12-07' }] }], [submitted])
     renderPage()
-    expect((await screen.findByText('王美麗')).closest('li')).toHaveTextContent('問卷已填・12/10（四）見面，見過了嗎？選下一步')
+    const met = within(await screen.findByRole('region', { name: '換你處理' })).getByRole('listitem')
+    expect(met).toHaveTextContent('見過了')
+    expect(within(met).getByRole('link', { name: '建立案件：王美麗' })).toHaveAttribute('href', '/cases/new?intake=4')
+  })
+
+  it('shows the list and the first prospect side by side on a desk', async () => {
+    stubScreenWidth(1280)
+    stubApi([{ ...emptyBoard, leads: [submittedLead, quoteLead] }], [submitted])
+    renderPage()
+    const profile = await screen.findByRole('region', { name: '王美麗' })
+    expect(within(profile).getByRole('link', { name: 'LINE 約見面：王美麗' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'LINE 約見面：王美麗' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: '王美麗' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('link', { name: '林宅' }))
+    expect(await screen.findByRole('region', { name: '林宅' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '王美麗' })).toBeNull()
   })
 
   it('says whether the prospect opened the portfolio and mentions it when asking again', async () => {
     const link = { id: 3, token: 'ptok', intakeId: 5, workIds: [], updatedAt: '2026-12-10T02:00:00Z', lastOpenedAt: '2026-12-11T02:00:00Z', openCount: 2 }
     const waiting: ClientIntake = { ...submitted, id: 5, status: 'waiting', submittedAt: null, updatedAt: null, portfolio: link }
     const lead: Lead = { ...submittedLead, id: 5, name: '陳先生', clientName: '陳先生', token: 'tok5', step: 'intake_waiting', waitingFor: 'client', action: { kind: 'remind_intake' } }
-    const built: ClientIntake = { ...submitted, id: 6, status: 'converted', caseId: 9, portfolio: { ...link, id: 4, lastOpenedAt: null, openCount: 0 } }
-    stubApi([{ ...emptyBoard, leads: [lead, quoteLead] }], [waiting, built])
+    stubApi([{ ...emptyBoard, leads: [lead] }], [waiting])
     renderPage()
     const row = (await screen.findByText('作品集看過 2 次，12/11 10:00')).closest('li')
-    const message = decodeURIComponent(within(row as HTMLElement).getByRole('link', { name: 'LINE 提醒填寫' }).getAttribute('href') ?? '')
+    const message = decodeURIComponent(within(row as HTMLElement).getByRole('link', { name: /^LINE 提醒填寫/ }).getAttribute('href') ?? '')
     expect(message).toMatch(/作品集也可以再看看：\nhttp.*\/s\/ptok$/)
-    expect(screen.getByText('作品集 12/10 傳過，還沒打開').closest('li')).toHaveTextContent('林宅')
   })
 
   it('records the reminder and shows when it was sent', async () => {
     const reminded = { ...quoteLead, stale: false, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }
     const calls = stubApi([{ ...emptyBoard, leads: [quoteLead] }, { ...emptyBoard, leads: [reminded] }], [])
     renderPage()
-    fireEvent.click(await screen.findByRole('link', { name: 'LINE 提醒業主' }))
+    fireEvent.click(await screen.findByRole('link', { name: /^LINE 提醒業主/ }))
     expect(await screen.findByText('上次提醒 12/15・共 1 次')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'POST')?.url).toBe('/api/quotes/21/reminded')
   })
@@ -157,7 +200,7 @@ describe('ClientIntakesPage', () => {
     const card = await screen.findByRole('region', { name: '需求調查連結已產生' })
     expect(decodeURIComponent(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('陳先生您好')
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ label: '陳先生', note: '' })
-    expect(await screen.findByText('問卷未填・', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByText('調查還沒填')).toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '完成' }))
     expect(screen.getByRole('button', { name: '傳需求調查給新客' })).toBeInTheDocument()
   })
@@ -166,7 +209,8 @@ describe('ClientIntakesPage', () => {
     const paused = { kind: 'case' as const, id: 9, name: '林宅', reason: '預算不夠', pausedAt: '2026-12-15T02:00:00Z' }
     const calls = stubApi([{ ...emptyBoard, leads: [quoteLead] }, { ...emptyBoard, paused: [paused] }, { ...emptyBoard, leads: [quoteLead] }], [])
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '暫不進行：林宅' }))
+    fireEvent.click(await screen.findByRole('button', { name: '更多：林宅' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '暫不進行' }))
     fireEvent.change(screen.getByLabelText(/^原因/), { target: { value: ' 預算不夠 ' } })
     fireEvent.click(screen.getByRole('button', { name: '確定暫不進行' }))
     expect(await screen.findByText('暫不進行 1 位')).toBeInTheDocument()
@@ -177,13 +221,15 @@ describe('ClientIntakesPage', () => {
     expect(calls.some((call) => call.method === 'POST' && call.url === '/api/cases/9/unarchive')).toBe(true)
   })
 
-  it('keeps converted and disabled intakes in a closed section that opens for its link', async () => {
+  it('keeps converted intakes folded and still opens them from their link', async () => {
     const converted: ClientIntake = { ...submitted, status: 'converted', caseId: 12, convertedAt: '2026-12-03T00:00:00Z' }
     stubApi([{ ...emptyBoard, leads: [quoteLead] }], [converted])
     renderPage('/intakes?open=4')
+    expect(await screen.findByRole('link', { name: '看案件：王美麗' })).toHaveAttribute('href', '/cases/12')
+    cleanup()
+    renderPage()
     const closed = (await screen.findByText('已建案與停用的需求調查 1 份')).closest('details')
-    expect(closed).toHaveAttribute('open')
-    expect(screen.getByRole('link', { name: '王美麗' })).toHaveAttribute('href', '/cases/12')
-    expect(screen.getByText('已建案')).toBeInTheDocument()
+    expect(closed).not.toHaveAttribute('open')
+    expect(closed).toHaveTextContent('已建案')
   })
 })

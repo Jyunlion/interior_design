@@ -13,8 +13,12 @@ function withoutClient(name: string, clientName: string): string {
   return surname ? untitled.replaceAll(`${surname}宅`, ' ') : untitled
 }
 
+export function districtOf(address: string): string {
+  return /[市縣](\p{Script=Han}{1,3}[區鄉鎮市])/u.exec(address)?.[1] ?? ''
+}
+
 export function districtHome(address: string): string {
-  const district = /[市縣](\p{Script=Han}{1,3}[區鄉鎮市])/u.exec(address)?.[1]
+  const district = districtOf(address)
   return district ? `${district}住宅` : ''
 }
 

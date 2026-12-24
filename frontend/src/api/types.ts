@@ -2740,6 +2740,10 @@ export type Lead = {
   lastRemindedAt?: string
   remindCount?: number
   nextAppointment?: { startsOn: string; startsAt: string; title: string }
+  metOn?: string
+  phone?: string
+  address?: string
+  areaPing?: number
 }
 
 export type PausedLead = { kind: LeadKind; id: number; name: string; reason: string; pausedAt: string }

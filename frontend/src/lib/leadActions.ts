@@ -1,5 +1,5 @@
 import type { Lead, LeadActionKind } from '../api/types.ts'
-import { intakeMessage, portfolioReminder } from './clientIntakes.ts'
+import { firstMeetingMessage, intakeMessage, portfolioReminder } from './clientIntakes.ts'
 import { intakeReminderMessage } from './clientReminders.ts'
 import { todoReminderMessage } from './clientTodoReminders.ts'
 import { designStepTarget, nextStepText } from './designStage.ts'
@@ -58,8 +58,6 @@ function leadActionLabel({ action, nextStep, intakeAnswered, expired, waitingFor
 function leadScreen(lead: Lead): string {
   const targetId = lead.action.targetId ?? 0
   switch (lead.action.kind) {
-    case 'create_case':
-      return `/cases/new?intake=${lead.id}`
     case 'design_step':
       return designStepScreen(lead)
     case 'open_agreement':
@@ -75,12 +73,25 @@ function leadScreen(lead: Lead): string {
   }
 }
 
+export const newCasePath = (intakeId: number, then: 'estimate' | 'first-meeting' | '' = '') => `/cases/new?intake=${intakeId}${then && `&then=${then}`}`
+
+function answeredAction({ id, name, metOn, nextAppointment }: Lead): LeadActionView {
+  if (nextAppointment) {
+    return { label: '準備見面要問的', to: newCasePath(id, 'first-meeting') }
+  }
+  return metOn ? { label: '建立案件', to: newCasePath(id) } : { label: 'LINE 約見面', message: firstMeetingMessage({ label: name, contactName: '' }), records: false }
+}
+
 export function leadAction(lead: Lead, portfolioLink = ''): LeadActionView {
+  if (lead.step === 'intake_submitted') {
+    return answeredAction(lead)
+  }
   const label = leadActionLabel(lead)
   const message = leadMessage(lead, portfolioLink)
   return message ? { label, message, records: lead.action.kind !== 'send_intake' } : { label, to: leadScreen(lead) }
 }
 
 export function leadNextText(lead: Lead): string {
-  return lead.step === 'intake_submitted' ? '約見面或建立案件' : leadAction(lead).label
+  const { label } = leadAction(lead)
+  return lead.step === 'intake_submitted' ? label.replace('LINE ', '') : label
 }

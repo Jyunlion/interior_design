@@ -16,6 +16,7 @@ import { safeReturnPath } from '../lib/studioProfile.ts'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
+import { firstMeetingPath } from '../lib/agendaPath.ts'
 import { estimatePath } from '../lib/estimates.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
@@ -94,7 +95,7 @@ function CaseFormPage() {
   const returnTo = safeReturnPath(searchParams.get('return'))
   const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
-  const estimateNext = id === null && searchParams.get('then') === 'estimate'
+  const then = id === null ? searchParams.get('then') : null
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
   const [intakeReferenceCount, setIntakeReferenceCount] = useState(0)
   const [intakeMeeting, setIntakeMeeting] = useState('')
@@ -255,8 +256,10 @@ function CaseFormPage() {
 
   function goOn(stored: Case) {
     leaveQuietly(() => {
-      if (estimateNext) {
+      if (then === 'estimate') {
         navigate(estimatePath(stored.id), { replace: true, state: { startEstimate: true } })
+      } else if (then === 'first-meeting') {
+        navigate(firstMeetingPath(stored.id), { replace: true })
       } else {
         navigate(returnTo ?? `/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
       }

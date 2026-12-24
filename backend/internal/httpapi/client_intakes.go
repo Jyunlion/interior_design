@@ -22,6 +22,7 @@ func (a *api) registerClientIntakes(mux *http.ServeMux) {
 		"GET /api/client-intakes":                a.listClientIntakes,
 		"POST /api/client-intakes":               a.createClientIntake,
 		"GET /api/client-intakes/{id}":           a.getClientIntake,
+		"PUT /api/client-intakes/{id}":           a.updateClientIntake,
 		"POST /api/client-intakes/{id}/disable":  a.disableClientIntake,
 		"POST /api/client-intakes/{id}/enable":   a.enableClientIntake,
 		"POST /api/client-intakes/{id}/case":     a.createCaseFromIntake,
@@ -57,6 +58,19 @@ func (a *api) getClientIntake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	intake, err := a.store.GetClientIntake(r.Context(), id)
+	respond(w, http.StatusOK, intake, err)
+}
+
+func (a *api) updateClientIntake(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientIntakeCreateInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	intake, err := a.store.UpdateClientIntake(r.Context(), id, input)
 	respond(w, http.StatusOK, intake, err)
 }
 
@@ -126,6 +140,17 @@ func (a *api) getClientIntakePhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64, photo store.IntakePhoto) {
+	if photoSize, ok := photoSizes[r.URL.Query().Get("size")]; ok {
+		reader, size, err := a.store.OpenIntakePhotoSized(r.Context(), photo, photoSize)
+		if err == nil {
+			writePhoto(w, r, reader, size, store.ThumbContentType, photoFileName(id, store.ThumbContentType))
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenIntakePhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)

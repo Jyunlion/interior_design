@@ -1,14 +1,13 @@
 import type { Lead, LeadStep, LeadYear, StaleLead } from '../api/types.ts'
 import { remindedOnText } from './clientReminders.ts'
 import { rangeText } from './estimates.ts'
-import { intakeBudgetText } from './intakeBudget.ts'
 import { addDays, formatDay } from './schedule.ts'
 
 export const leadsPath = '/intakes'
 
 export const leadStepLabels: Record<LeadStep, string> = {
-  intake_waiting: '問卷未填',
-  intake_submitted: '問卷已填',
+  intake_waiting: '調查還沒填',
+  intake_submitted: '換你約見面',
   case_created: '已建案',
   estimate_sent: '概算已傳',
   measured: '已丈量',
@@ -56,7 +55,6 @@ export function leadDetails(lead: Lead): string[] {
   return [
     lead.expired ? (expiredTexts[lead.step] ?? '') : '',
     nextAppointment ? `${appointmentText(nextAppointment)} ${nextAppointment.title}`.trim() : '',
-    intakeBudgetText({ budget: lead.budget ?? 0, budgetText: lead.budgetText }),
     lead.estimate ? `概算 ${rangeText(lead.estimate)}` : '',
     remindedOnText(lead.lastRemindedAt, lead.remindCount),
   ].filter(Boolean)
