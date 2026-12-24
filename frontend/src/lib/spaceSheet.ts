@@ -34,6 +34,10 @@ export const cabinetUndecided = (cabinet: Cabinet) => isRequested(cabinet) || si
 
 export const outletUndecided = (outlet: Outlet) => outlet.kind === requestedKind || heightUndecided(outlet)
 
+const latinEnd = /[\x21-\x7e]$/
+
+const about = (name: string, what: string) => `${name}${latinEnd.test(name) ? ' ' : ''}${what}`
+
 export const outletName = ({ purpose, kind }: Pick<Outlet, 'purpose' | 'kind'>) => purpose || kind
 
 function surfacePath(caseId: number, room: string, surface: SurfaceKey, finish: SurfaceFinish | null): string {
@@ -100,7 +104,7 @@ export function coverOf({ boards, spots, sitePhotos }: Pick<SpaceSheet, 'boards'
 }
 
 function sizedGaps(caseId: number, items: ClientItem[]): Unsettled[] {
-  return items.filter(({ size }) => size.gaps.length > 0).map((item) => ({ key: 'item', label: '家電家具沒齊', name: item.name, brief: `${item.name}尺寸`, to: itemSizesPath(caseId) }))
+  return items.filter(({ size }) => size.gaps.length > 0).map((item) => ({ key: 'item', label: '家電家具沒齊', name: item.name, brief: about(item.name, '尺寸'), to: itemSizesPath(caseId) }))
 }
 
 export type SpacesAround = Pick<CaseSpaces, 'choices'> & { scheduled: boolean }
@@ -121,14 +125,14 @@ export function viewSpace(caseId: number, { choices, scheduled }: SpacesAround, 
       key: isRequested(cabinet) ? 'cabinet-asked' : 'cabinet',
       label: isRequested(cabinet) ? '業主想加櫃子' : '櫃子缺尺寸',
       name: cabinet.name,
-      brief: isRequested(cabinet) ? cabinet.name : `${cabinet.name}尺寸`,
+      brief: isRequested(cabinet) ? cabinet.name : about(cabinet.name, '尺寸'),
       to: itemPath(caseId, { kind: 'cabinet', id: cabinet.id }),
     })),
     ...sheet.outlets.filter(outletUndecided).map((outlet) => ({
       key: outlet.kind === requestedKind ? 'outlet-asked' : 'outlet',
       label: outlet.kind === requestedKind ? '業主想加插座' : '插座沒定高度',
       name: outletName(outlet),
-      brief: outlet.kind === requestedKind ? outletName(outlet) : `${outletName(outlet)}高度`,
+      brief: outlet.kind === requestedKind ? outletName(outlet) : about(outletName(outlet), '高度'),
       to: itemPath(caseId, { kind: 'outlet', id: outlet.id }),
     })),
     ...sizedGaps(caseId, sized),
@@ -161,6 +165,21 @@ function briefOf({ key, brief }: SpaceGap, { surfaces }: Pick<SpaceView, 'surfac
 export function missingText(view: Pick<SpaceView, 'gaps' | 'surfaces'>, limit = 3): string {
   const names = [...new Set(view.gaps.flatMap((gap) => briefOf(gap, view)))]
   return names.length > limit ? `${names.slice(0, limit).join('、')}等 ${names.length} 項` : names.join('、')
+}
+
+const shortGaps: Record<string, string> = { cabinet: '櫃子尺寸', 'cabinet-asked': '業主想加的櫃子', outlet: '插座高度', 'outlet-asked': '業主想加的插座', item: '家電家具尺寸', need: '需求' }
+
+export function missingInShort(view: Pick<SpaceView, 'gaps' | 'surfaces'>): string {
+  return view.gaps.flatMap((gap) => (gap.names.length > 1 && shortGaps[gap.key] ? [shortGaps[gap.key]] : briefOf(gap, view))).join('、')
+}
+
+export function onlyNamed({ sheet, settled, cover }: Pick<SpaceView, 'sheet' | 'settled' | 'cover'>): boolean {
+  return sheet.kind === 'unplaced' || (sheet.rooms.length === 0 && settled === 0 && cover === null)
+}
+
+export function decidedFirst(views: SpaceView[]): SpaceView[] {
+  const started = ({ settled, cover }: SpaceView) => settled > 0 || cover !== null
+  return [...views].sort((a, b) => Number(started(b)) - Number(started(a)))
 }
 
 export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {

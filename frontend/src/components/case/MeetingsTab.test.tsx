@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, MeetingNote } from '../../api/types.ts'
@@ -32,7 +32,7 @@ describe('MeetingsTab', () => {
           notes = notes.map((note) => ({ ...note, status: 'sent', shareToken: 'tok' }))
           return Promise.resolve(jsonResponse(notes[0]))
         }
-        return Promise.resolve(jsonResponse(notes))
+        return Promise.resolve(jsonResponse(url.endsWith('/appointments') ? { appointments: [], progressToken: '' } : notes))
       }),
     )
     const onChanged = vi.fn()
@@ -63,7 +63,7 @@ describe('MeetingsTab', () => {
       id: 1, caseId: 7, heldOn: '2026-12-10', title: '廚房現場討論', attendees: '王先生', body: '水槽靠窗', status: 'sent',
       createdAt: '', sentAt: '2026-12-12T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: 'mtok',
     }
-    let notes: MeetingNote[] = [base, { ...base, id: 2, title: '浴室討論', sentAt: '2026-12-13T02:00:00Z', shareToken: 'mtok2' }]
+    let notes: MeetingNote[] = [base]
     const posts: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -73,23 +73,56 @@ describe('MeetingsTab', () => {
           notes = notes.map((note) => (note.id === 1 ? { ...note, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 } : note))
           return Promise.resolve(jsonResponse(notes[0]))
         }
-        return Promise.resolve(jsonResponse(notes))
+        return Promise.resolve(jsonResponse(String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : notes))
       }),
     )
     try {
       const onChanged = vi.fn()
       render(<MeetingsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
       const reminder = await screen.findByRole('region', { name: '會議紀錄確認提醒' })
-      expect(screen.getAllByRole('region', { name: '會議紀錄確認提醒' })).toHaveLength(1)
-      expect(reminder).toHaveTextContent('傳出 3 天，業主還沒確認')
+      expect(reminder).toHaveTextContent('1 份等業主確認等了 3 天')
       const link = screen.getByRole('link', { name: 'LINE 提醒業主' })
       const text = decodeURIComponent(link.getAttribute('href') ?? '')
       expect(text).toContain('王先生您好，之前傳給您 12/10（四）「廚房現場討論」的會議紀錄')
       expect(text).toContain('/s/mtok')
       fireEvent.click(link)
-      expect(await screen.findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
+      expect(await screen.findByText('等業主確認 3 天・上次提醒 12/15・共 1 次')).toBeTruthy()
       expect(posts).toEqual(['/api/meetings/1/reminded'])
       expect(onChanged).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts with the next meeting and reminds of several notes in one message', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const note = (id: number, title: string): MeetingNote => ({
+      id, caseId: 7, heldOn: '2026-12-10', title, attendees: '', body: '1. 客廳 地板：選定「橡木」\n\n下次再談\n- 窗簾', status: 'sent',
+      createdAt: '', sentAt: '2026-12-10T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: `tok${id}`,
+    })
+    const visit = { id: 1, startsOn: '2026-12-16', startsAt: '14:00', title: '選材', place: '磁磚行' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = String(input)
+        return Promise.resolve(jsonResponse(path.endsWith('/appointments') ? { appointments: [visit], progressToken: '' } : path.endsWith('/progress-link') ? { token: 'prog' } : [note(1, '廚房'), note(2, '浴室')]))
+      }),
+    )
+    try {
+      render(<MeetingsTab caseData={caseData} />, { wrapper: MemoryRouter })
+      const next = screen.getByRole('region', { name: '下次見面' })
+      expect(await within(next).findByText('明天 12/16（三） 14:00')).toBeInTheDocument()
+      expect(within(next).getByRole('link', { name: '準備這次要談的' })).toHaveAttribute('href', '/cases/7/agenda')
+      const entries = await screen.findAllByRole('listitem')
+      expect(entries[0]).toHaveTextContent('客廳 地板：選定「橡木」')
+      expect(entries[0]).not.toHaveTextContent('窗簾')
+      fireEvent.click(screen.getByRole('button', { name: '看全文：廚房' }))
+      expect(entries[0]).toHaveTextContent('窗簾')
+      fireEvent.click(await screen.findByRole('button', { name: 'LINE 提醒業主' }))
+      const text = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+      expect(text).toContain('1. 確認會議紀錄：12/10（四） 廚房\n2. 確認會議紀錄：12/10（四） 浴室')
+      expect(text).toMatch(/\/s\/prog$/)
     } finally {
       vi.useRealTimers()
     }

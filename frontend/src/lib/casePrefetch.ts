@@ -17,6 +17,7 @@ function designRequests(caseId: number, view: DesignView): void {
     designStepsApi.schedule(caseId)
   } else if (view === 'meetings') {
     api.listMeetings(caseId)
+    api.listCaseAppointments(caseId)
   } else if (view === 'selections') {
     api.listSelections(caseId)
     surfacesApi.get(caseId)

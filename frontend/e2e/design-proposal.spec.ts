@@ -191,7 +191,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
 
   await test.step('designer sees it as unfinished and starts from the reply', async () => {
     await page.goto(`/cases/${caseId}/final`)
-    await expect(page.getByText('業主請你修改設計提案 第 2 版')).toBeVisible()
+    await expect(page.getByRole('region', { name: /^換你/ })).toContainText(/設計提案 第 2 版\s*業主請你修改/)
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('link', { name: /業主請你修改設計提案/ }).click()
     await expect(page.getByText('業主都不要，想再調整')).toBeVisible()
@@ -212,7 +212,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(clientPage.getByText(/何小姐 已於 .+選了「方案 A」/)).toBeInViewport()
     await page.goto(`/cases/${caseId}/final`)
     const settled = page.getByRole('link').filter({ hasText: '設計提案 第 3 版' })
-    await expect(settled).toContainText(/方案 A・何小姐 .+選定/)
+    await expect(settled).toContainText(/方案 A・何小姐 選定\s*\d+\/\d+/)
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}/final`)
     await clientPage.getByText('確認過的文件').click()

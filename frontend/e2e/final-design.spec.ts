@@ -40,7 +40,9 @@ test('the final design overview empties as the client confirms, and the client k
   const { token: approvalToken } = await apiCall<{ token: string }>(page, 'POST', `/documents/${drawingId}/approval`)
   const { token: selectionsToken } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/selections-link`)
   const { token: progressToken } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
-  const electrician = page.getByRole('region', { name: /^水電 .*進場$/ })
+  const designer = page.getByRole('region', { name: /^換你 \d+ 件$/ })
+  const client = page.getByRole('region', { name: /^等業主 \d+ 件$/ })
+  const electrician = designer.getByRole('region', { name: /^水電 .*進場$/ })
   const headline = (text: string) => page.getByRole('heading', { name: text, level: 2 })
 
   await test.step('one row on the case page opens what is still open, by the crew that needs it first', async () => {
@@ -49,7 +51,8 @@ test('the final design overview empties as the client confirms, and the client k
     await page.getByRole('link', { name: /^定案總覽.*還有 4 件沒定/ }).click()
     await expect(headline('還有 4 件沒定')).toBeVisible()
     await expect(page.getByRole('region', { name: /進場$|還沒排到/ })).toHaveCount(3)
-    await expect(page.getByRole('region', { name: /進場$/ }).first()).toContainText('開關插座表還沒傳給業主確認')
+    await expect(page.getByRole('region', { name: /進場$/ }).first()).toContainText('開關插座表')
+    await expect(electrician).toContainText('還沒傳給業主確認')
     await expect(page.getByRole('region', { name: '沒請業主簽名的圖面' })).toContainText('平面圖')
     await expectFits(page, 'overview at 360')
     await accessibilityChecker(page).check('定案總覽')
@@ -65,7 +68,10 @@ test('the final design overview empties as the client confirms, and the client k
   await test.step('the outlet list is sent to LINE from the overview', async () => {
     await electrician.getByRole('button', { name: /^LINE 傳給業主：開關插座表/ }).click()
     await sendToLine(electrician.getByRole('link', { name: '傳到 LINE' }))
-    await expect(electrician).toContainText('業主還沒確認開關插座表')
+    await expect(client).toContainText('開關插座表')
+    await expect(client).toContainText('今天傳的')
+    await expect(client.getByRole('link', { name: 'LINE 提醒業主：開關插座表' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^LINE 一次提醒/ })).toHaveCount(0)
   })
 
   await test.step('what the client confirms moves to settled', async () => {
@@ -77,7 +83,7 @@ test('the final design overview empties as the client confirms, and the client k
     await answerSelections(page, selectionsToken, '林美華', [tiles[1]])
     await page.reload()
     await expect(headline('還有 1 件沒定')).toBeVisible()
-    await expect(page.getByRole('region', { name: '已定案' })).toContainText(/開關插座表 第 1 版\s*林美華 \d+\/\d+ 確認/)
+    await expect(page.getByRole('region', { name: '已定案' })).toContainText(/開關插座表 第 1 版\s*林美華 確認\s*\d+\/\d+/)
   })
 
   await test.step('the designer sends the client page', async () => {
@@ -86,7 +92,7 @@ test('the final design overview empties as the client confirms, and the client k
     await expect(page.getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', new RegExp(`/s/${progressToken}/final$`))
   })
 
-  const { client, clientPage, clientFailures } = await openClient(browser)
+  const { client: clientContext, clientPage, clientFailures } = await openClient(browser)
   await test.step('the client reads the room, keeps large text and prints it', async () => {
     await clientPage.setViewportSize({ width: 360, height: 640 })
     await clientPage.goto(`/s/${progressToken}`)
@@ -107,7 +113,7 @@ test('the final design overview empties as the client confirms, and the client k
     await expect(bathroom).toBeVisible()
   })
 
-  await client.close()
+  await clientContext.close()
   expect(failures).toEqual([])
   expect(clientFailures).toEqual([])
 })

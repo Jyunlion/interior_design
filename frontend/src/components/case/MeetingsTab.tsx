@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
-import { meetingReminderMessage, meetingWaitingDays, waitedTooLong } from '../../lib/clientReminders.ts'
+import { remindedOnText } from '../../lib/clientReminders.ts'
+import { todoReminderMessage } from '../../lib/clientTodoReminders.ts'
+import { meetingTodo } from '../../lib/combinedReminder.ts'
 import { formatNearDate, formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
-import { agendaPath, meetingAnchor } from '../../lib/agendaPath.ts'
+import { meetingAnchor } from '../../lib/agendaPath.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { shareUrl } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
-import ClampedNote from '../ClampedNote.tsx'
-import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import MeetingBody from '../meetings/MeetingBody.tsx'
+import MeetingsWaiting from '../meetings/MeetingsWaiting.tsx'
+import NextMeeting from '../meetings/NextMeeting.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import SavedLine from '../SavedLine.tsx'
 import ShareActions from '../ShareActions.tsx'
-import StatusBadge from '../StatusBadge.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -60,16 +61,20 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
     }
   }
 
-  const today = todayInTaipei()
-  const leading = notes.find((note) => waitedTooLong(meetingWaitingDays(note, today) ?? 0))?.id
+  function reminded() {
+    void load()
+    onChanged?.()
+  }
 
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <NextMeeting caseData={caseData} />
+      <MeetingsWaiting caseData={caseData} notes={notes} onReminded={reminded} />
       {adding ? (
         <OpenedForm label="新增會議紀錄">
           <MeetingForm
-            initial={{ heldOn: today, title: '', attendees: caseData.clientName, body: '' }}
+            initial={{ heldOn: todayInTaipei(), title: '', attendees: caseData.clientName, body: '' }}
             submitLabel="儲存"
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
@@ -83,9 +88,6 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
         </OpenedForm>
       ) : (
         <ActionBar>
-          <Link className="button button--secondary" to={agendaPath(caseData.id)}>
-            準備這次要談的
-          </Link>
           <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
             新增會議紀錄
           </button>
@@ -95,9 +97,9 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
         <p className="empty">現場或電話討論後，把決定的事寫下來傳給業主確認，之後有爭議時就有書面依據。</p>
       )}
       {notes.length > 0 && (
-        <ul className="group">
+        <ul className="meeting-line">
           {notes.map((note) => (
-            <MeetingRow key={note.id} caseData={caseData} note={note} run={run} leads={note.id === leading} savedText={savedRow.textOf(note.id)} />
+            <MeetingRow key={note.id} caseData={caseData} note={note} run={run} savedText={savedRow.textOf(note.id)} />
           ))}
         </ul>
       )}
@@ -109,29 +111,42 @@ type RowProps = {
   caseData: Case
   note: MeetingNote
   run: (action: () => Promise<unknown>) => Promise<boolean>
-  leads: boolean
   savedText: string
 }
 
-function MeetingRow({ caseData, note, run, leads, savedText }: RowProps) {
+type Sharing = 'link' | 'reminder' | null
+
+function statusText(note: MeetingNote, waitingDays: number): string {
+  if (note.status === 'confirmed') {
+    return `✓ ${note.confirmedBy} ${formatNearDateTime(note.confirmedAt)} 確認`
+  }
+  if (note.status === 'draft') {
+    return '草稿，還沒傳給業主'
+  }
+  return [waitingDays > 0 ? `等業主確認 ${waitingDays} 天` : '今天傳給業主，等確認', remindedOnText(note.lastRemindedAt, note.remindCount)].filter(Boolean).join('・')
+}
+
+function MeetingRow({ caseData, note, run, savedText }: RowProps) {
   const [editing, setEditing] = useState(false)
-  const [sharing, setSharing] = useState(false)
+  const [sharing, setSharing] = useState<Sharing>(null)
+  const draft = note.status === 'draft'
   const confirmed = note.status === 'confirmed'
-  const waitingDays = meetingWaitingDays(note, todayInTaipei())
-  const overdue = waitingDays !== null && waitedTooLong(waitingDays)
   const shareable = note.status === 'sent' && note.shareToken !== ''
-  const hasFoot = note.status === 'draft' || (shareable && !overdue && !sharing)
-  const sendAgain = { label: '再傳一次', onSelect: () => setSharing(true) }
+  const todo = meetingTodo(note, todayInTaipei())
+  const sendActions = [
+    { label: '提醒業主這一份', onSelect: () => setSharing('reminder') },
+    { label: '再傳一次', onSelect: () => setSharing('link') },
+  ]
   const { menu, confirm } = useRowMenu({
     subject: note.title,
-    bare: !hasFoot,
-    actions: confirmed ? [] : [...(shareable && overdue && !sharing ? [sendAgain] : []), { label: '修改', onSelect: () => setEditing(true) }],
+    bare: true,
+    actions: confirmed ? [] : [...(shareable ? sendActions : []), { label: '修改', onSelect: () => setEditing(true) }],
     remove: confirmed ? undefined : { label: note.title, linkSent: note.status === 'sent', onDelete: deleteThenReload(run, () => api.deleteMeeting(note.id)) },
   })
 
   if (editing) {
     return (
-      <li className="group__item">
+      <li className="meeting-line__entry">
         <MeetingForm
           initial={note}
           submitLabel={note.status === 'sent' ? '儲存（需重新傳給業主）' : '儲存'}
@@ -149,47 +164,26 @@ function MeetingRow({ caseData, note, run, leads, savedText }: RowProps) {
   }
 
   return (
-    <li id={meetingAnchor(note.id)} className="group__item meeting-note">
+    <li id={meetingAnchor(note.id)} className={`meeting-line__entry${confirmed ? ' meeting-line__entry--confirmed' : ''}`}>
       <SavedLine text={savedText} />
-      <div className="card-head">
-        <span className="group__title">{note.title}</span>
-        <StatusBadge status={note.status} />
-        {!hasFoot && menu}
+      <div className="meeting-line__head">
+        <span className="meeting-line__day">{formatNearDate(note.heldOn)}</span>
+        {menu}
       </div>
-      <span className="muted">
-        {formatNearDate(note.heldOn)}
-        {note.attendees && `・${note.attendees}`}
-        {confirmed && `・${note.confirmedBy} ${formatNearDateTime(note.confirmedAt)} 確認`}
-      </span>
-      <ClampedNote text={note.body} about={note.title} />
-      {overdue && (
-        <ClientWaitReminder
-          inRow
-          leads={leads}
-          label="會議紀錄確認提醒"
-          waiting={`傳出 ${waitingDays} 天，業主還沒確認`}
-          message={meetingReminderMessage(caseData, note, shareUrl(note.shareToken))}
-          lastRemindedAt={note.lastRemindedAt}
-          remindCount={note.remindCount}
-          onRemind={() => void run(() => api.recordMeetingReminder(note.id))}
-        />
-      )}
-      {hasFoot && (
-        <div className="card-foot">
-          {note.status === 'draft' ? (
-            <button type="button" className="button button--primary button--small" onClick={() => run(() => api.sendMeeting(note.id)).then(setSharing)}>
-              傳給業主確認
-            </button>
-          ) : (
-            <button type="button" className="button button--secondary button--small" onClick={() => setSharing(true)}>
-              再傳一次
-            </button>
-          )}
-          {menu}
-        </div>
+      <h3>{note.title}</h3>
+      {note.attendees && <span className="meeting-line__who">{note.attendees}</span>}
+      <MeetingBody body={note.body} about={note.title} />
+      <span className={`meeting-line__status${confirmed ? ' meeting-line__status--confirmed' : ''}`}>{statusText(note, todo.waitingDays)}</span>
+      {draft && (
+        <button type="button" className="button button--primary button--small" onClick={() => run(() => api.sendMeeting(note.id)).then((sent) => setSharing(sent ? 'link' : null))}>
+          傳給業主確認
+        </button>
       )}
       {confirm}
-      {shareable && sharing && <ShareActions reveal token={note.shareToken} message={meetingMessage(caseData, note)} onClose={() => setSharing(false)} />}
+      {shareable && sharing === 'link' && <ShareActions reveal token={note.shareToken} message={meetingMessage(caseData, note)} onClose={() => setSharing(null)} />}
+      {shareable && sharing === 'reminder' && (
+        <ShareActions reveal token={note.shareToken} title="提醒業主確認" message={todoReminderMessage(caseData, todo)} onShared={() => void run(() => api.recordMeetingReminder(note.id))} onClose={() => setSharing(null)} />
+      )}
     </li>
   )
 }

@@ -134,9 +134,11 @@ for (const viewport of [
     })
 
     await test.step('the minutes are a draft to edit and send, and what is left comes back', async () => {
-      const note = page.getByRole('listitem').filter({ hasText: '- 主浴 壁磚：' })
-      await expect(note).toContainText('1. 開關插座表：主浴多一個單插')
+      const note = page.getByRole('listitem').filter({ hasText: '開關插座表：主浴多一個單插' }).first()
+      await expect(note).toContainText('這次改了')
+      await expect(note).not.toContainText('林太太帶樣品回去看')
       await note.getByRole('button', { name: '看全文' }).click()
+      await expect(note).toContainText('1. 開關插座表：主浴多一個單插')
       await expect(note).toContainText('- 主浴 壁磚：林太太帶樣品回去看')
       await expect(note).toContainText('客廳 地板：選定「海島型」，加 NT$12,000')
       await expect(note).toContainText('- 需求清單：新增')
@@ -170,7 +172,7 @@ for (const viewport of [
       await page.getByRole('region', { name: '會議紀錄' }).getByRole('link').click()
       await expect(page.getByRole('tab', { name: '設計' })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('heading', { name: '會議紀錄' })).toBeVisible()
-      await expect(page.getByText('1. 開關插座表：主浴多一個單插')).toBeVisible()
+      await expect(page.getByRole('listitem').filter({ hasText: '開關插座表：主浴多一個單插' }).first()).toBeVisible()
     })
     expect(failures).toEqual([])
   })
