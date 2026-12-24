@@ -19,7 +19,12 @@ import (
 const (
 	viteManifestPath = ".vite/manifest.json"
 	sharePageSource  = "src/pages/SharePage.tsx"
+	casePathPrefix   = "/cases/"
 )
+
+var caseTabSources = map[string]string{
+	"payments": "src/components/case/PaymentsTab.tsx",
+}
 
 var shareViewNames = map[store.ShareKind]string{
 	store.ShareQuote:           "QuoteView",
@@ -57,25 +62,49 @@ type viteChunk struct {
 	CSS            []string `json:"css"`
 }
 
-type shareIndexEntry struct {
+type preloadIndexEntry struct {
 	modTime  time.Time
 	size     int64
 	raw      []byte
 	manifest map[string]viteChunk
-	byView   map[string][]byte
+	byTarget map[string][]byte
 }
 
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
 	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
-	index, ok := s.loadShareIndex(info, shareViewNames[meta.kind])
+	view := shareViewNames[meta.kind]
+	index, ok := s.loadPreloadIndex(info, sharePathPrefix+view, func(manifest map[string]viteChunk) []string {
+		return sharePageAssets(manifest, view)
+	})
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	body := withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage))
+	w.Header().Set("X-Robots-Tag", "noindex")
+	serveIndexBody(w, r, withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage)))
+}
+
+func caseTabSource(r *http.Request) string {
+	if !strings.HasPrefix(r.URL.Path, casePathPrefix) {
+		return ""
+	}
+	return caseTabSources[r.URL.Query().Get("tab")]
+}
+
+func (s *staticSite) serveCaseTabIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo, source string) {
+	index, ok := s.loadPreloadIndex(info, source, func(manifest map[string]viteChunk) []string {
+		return chunkAssets(manifest, source)
+	})
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	serveIndexBody(w, r, index)
+}
+
+func serveIndexBody(w http.ResponseWriter, r *http.Request, body []byte) {
 	etag := fmt.Sprintf("%x", sha256.Sum256(body))[:32]
 	header := w.Header()
-	header.Set("X-Robots-Tag", "noindex")
 	header.Add("Vary", "Accept-Encoding")
 	if acceptsGzip(r.Header.Get("Accept-Encoding")) {
 		if gzipped := compressGzip(body); gzipped != nil {
@@ -87,20 +116,20 @@ func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, inf
 	http.ServeContent(w, r, spaIndex, time.Time{}, bytes.NewReader(body))
 }
 
-func (s *staticSite) loadShareIndex(info os.FileInfo, view string) ([]byte, bool) {
+func (s *staticSite) loadPreloadIndex(info os.FileInfo, target string, assets func(map[string]viteChunk) []string) ([]byte, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.shareIndex.raw == nil || !s.shareIndex.modTime.Equal(info.ModTime()) || s.shareIndex.size != info.Size() {
+	if s.preloadIndex.raw == nil || !s.preloadIndex.modTime.Equal(info.ModTime()) || s.preloadIndex.size != info.Size() {
 		raw, err := s.root.ReadFile(spaIndex)
 		if err != nil {
 			return nil, false
 		}
-		s.shareIndex = shareIndexEntry{modTime: info.ModTime(), size: info.Size(), raw: raw, manifest: s.readManifest(), byView: map[string][]byte{}}
+		s.preloadIndex = preloadIndexEntry{modTime: info.ModTime(), size: info.Size(), raw: raw, manifest: s.readManifest(), byTarget: map[string][]byte{}}
 	}
-	body, ok := s.shareIndex.byView[view]
+	body, ok := s.preloadIndex.byTarget[target]
 	if !ok {
-		body = withPreloadLinks(s.shareIndex.raw, sharePageAssets(s.shareIndex.manifest, view))
-		s.shareIndex.byView[view] = body
+		body = withPreloadLinks(s.preloadIndex.raw, assets(s.preloadIndex.manifest))
+		s.preloadIndex.byTarget[target] = body
 	}
 	return body, true
 }

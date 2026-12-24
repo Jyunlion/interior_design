@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +25,7 @@ const shareFixtureManifest = `{
   "src/components/share/CrewView.tsx": {"file": "assets/CrewView-w9.js", "name": "CrewView", "isDynamicEntry": true, "css": ["assets/CrewView-w9.css"]},
   "_ItemsTable-d3.js": {"file": "assets/ItemsTable-d3.js", "imports": ["index.html", "_peer-e4.js"]},
   "_peer-e4.js": {"file": "assets/peer-e4.js"},
+  "src/components/case/PaymentsTab.tsx": {"file": "assets/PaymentsTab-p5.js", "isDynamicEntry": true, "imports": ["index.html", "_peer-e4.js"]},
   "src/pages/CatalogPage.tsx": {"file": "assets/CatalogPage-g6.js", "isDynamicEntry": true}
 }`
 
@@ -68,7 +71,7 @@ func TestSPAHandlerPreloadsSharePageChunksOnShareLinks(t *testing.T) {
 		t.Fatalf("headers %v", gzipped.Header())
 	}
 
-	for _, path := range []string{"/", "/cases/1", "/s", "/share/x"} {
+	for _, path := range []string{"/", "/cases/1", "/cases/1?tab=quotes", "/money?tab=payments", "/s", "/share/x"} {
 		if got := fetchStatic(t, handler, path, "").Body.String(); got != shareFixtureIndex {
 			t.Fatalf("%s: designer index changed: %s", path, got)
 		}
@@ -128,10 +131,33 @@ func gunzipOrPlain(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	return recorder.Body.String()
 }
 
-func TestSharePageSourceExistsInFrontend(t *testing.T) {
+func TestPreloadedSourcesExistInFrontend(t *testing.T) {
 	t.Parallel()
-	if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(sharePageSource))); err != nil {
-		t.Fatalf("share page source moved, update sharePageSource: %v", err)
+	for _, source := range append(slices.Collect(maps.Values(caseTabSources)), sharePageSource) {
+		if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(source))); err != nil {
+			t.Errorf("preloaded source moved, update its path: %v", err)
+		}
+	}
+}
+
+func TestCaseLinksToTheBillingTabPreloadItsChunk(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": shareFixtureManifest}
+	page := fetchStatic(t, NewRouter(Config{StaticDir: writeStaticFixture(t, files)}), "/cases/7?tab=payments", "gzip")
+	want := strings.Replace(shareFixtureIndex, "</head>", `<link rel="modulepreload" crossorigin href="/assets/PaymentsTab-p5.js">
+<link rel="modulepreload" crossorigin href="/assets/peer-e4.js">
+</head>`, 1)
+	if page.Code != http.StatusOK || gunzipOrPlain(t, page) != want {
+		t.Fatalf("status %d body %s", page.Code, gunzipOrPlain(t, page))
+	}
+	if page.Header().Get("X-Robots-Tag") != "" || page.Header().Get("Cache-Control") != "no-cache" || page.Header().Get("ETag") == "" {
+		t.Fatalf("headers %v", page.Header())
+	}
+
+	delete(files, ".vite/manifest.json")
+	plain := fetchStatic(t, NewRouter(Config{StaticDir: writeStaticFixture(t, files)}), "/cases/7?tab=payments", "")
+	if plain.Code != http.StatusOK || plain.Body.String() != shareFixtureIndex {
+		t.Fatalf("without a manifest: status %d body %s", plain.Code, plain.Body.String())
 	}
 }
 
