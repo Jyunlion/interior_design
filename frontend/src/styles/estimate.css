@@ -182,7 +182,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  max-width: 608px;
+  max-width: var(--content-width);
   margin: 0 auto 4px;
   font-size: 0.875rem;
 }
