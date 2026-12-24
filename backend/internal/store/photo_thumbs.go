@@ -20,30 +20,38 @@ import (
 
 const (
 	ThumbContentType = "image/jpeg"
-	thumbMaxEdge     = 480
-	thumbQuality     = 75
-	thumbSuffix      = ".thumb.jpg"
 	maxDecodedBytes  = 96 << 20
+)
+
+type PhotoSize struct {
+	suffix  string
+	maxEdge int
+	quality int
+}
+
+var (
+	ThumbSize  = PhotoSize{suffix: ".thumb.jpg", maxEdge: 480, quality: 75}
+	ScreenSize = PhotoSize{suffix: ".screen.jpg", maxEdge: 1280, quality: 78}
 )
 
 var ErrNoThumbnail = errors.New("photo has no thumbnail")
 
 var thumbnailing sync.Mutex
 
-func thumbName(fileName string) string {
-	return fileName + thumbSuffix
+func (size PhotoSize) nameOf(fileName string) string {
+	return fileName + size.suffix
 }
 
 func withThumbs(fileNames []string) []string {
-	files := make([]string, 0, 2*len(fileNames))
+	files := make([]string, 0, 3*len(fileNames))
 	for _, name := range fileNames {
-		files = append(files, name, thumbName(name))
+		files = append(files, name, ThumbSize.nameOf(name), ScreenSize.nameOf(name))
 	}
 	return files
 }
 
-func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
-	return s.openThumb(ctx, photo.fileName, func() (io.ReadCloser, int64, error) { return s.OpenPhoto(ctx, photo) })
+func (s *Store) OpenPhotoSized(ctx context.Context, photo Photo, size PhotoSize) (io.ReadCloser, int64, error) {
+	return s.openSized(ctx, photo.fileName, size, func() (io.ReadCloser, int64, error) { return s.OpenPhoto(ctx, photo) })
 }
 
 func (s *Store) OpenDocumentThumb(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
@@ -52,11 +60,11 @@ func (s *Store) OpenDocumentThumb(ctx context.Context, document CaseDocument) (i
 	} else if !strings.HasPrefix(document.ContentType, "image/") {
 		return nil, 0, ErrNoThumbnail
 	}
-	return s.openThumb(ctx, document.fileName, func() (io.ReadCloser, int64, error) { return s.OpenDocument(ctx, document) })
+	return s.openSized(ctx, document.fileName, ThumbSize, func() (io.ReadCloser, int64, error) { return s.OpenDocument(ctx, document) })
 }
 
-func (s *Store) openThumb(ctx context.Context, fileName string, openOriginal func() (io.ReadCloser, int64, error)) (io.ReadCloser, int64, error) {
-	reader, size, err := s.openServableBlob(ctx, thumbName(fileName))
+func (s *Store) openSized(ctx context.Context, fileName string, photoSize PhotoSize, openOriginal func() (io.ReadCloser, int64, error)) (io.ReadCloser, int64, error) {
+	reader, size, err := s.openServableBlob(ctx, photoSize.nameOf(fileName))
 	if err == nil {
 		return reader, size, nil
 	}
@@ -67,18 +75,18 @@ func (s *Store) openThumb(ctx context.Context, fileName string, openOriginal fun
 	if err != nil {
 		return nil, 0, err
 	}
-	data, err := makeThumbnail(original)
+	data, err := makeThumbnail(original, photoSize)
 	_ = original.Close()
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := s.photos.Put(ctx, thumbName(fileName), ThumbContentType, data); err != nil {
+	if err := s.photos.Put(ctx, photoSize.nameOf(fileName), ThumbContentType, data); err != nil {
 		return nil, 0, fmt.Errorf("save thumbnail: %w", err)
 	}
 	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
 }
 
-func makeThumbnail(source io.Reader) ([]byte, error) {
+func makeThumbnail(source io.Reader, photoSize PhotoSize) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(source, MaxDocumentBytes))
 	if err != nil {
 		return nil, fmt.Errorf("read photo: %w", err)
@@ -93,23 +101,23 @@ func makeThumbnail(source io.Reader) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %w", ErrNoThumbnail, err)
 	}
 	bounds := img.Bounds()
-	if max(bounds.Dx(), bounds.Dy()) <= thumbMaxEdge {
+	if max(bounds.Dx(), bounds.Dy()) <= photoSize.maxEdge {
 		return nil, fmt.Errorf("%w: photo is already small", ErrNoThumbnail)
 	}
-	width, height := thumbSize(bounds.Dx(), bounds.Dy())
+	width, height := photoSize.fit(bounds.Dx(), bounds.Dy())
 	thumb := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(thumb, thumb.Bounds(), image.White, image.Point{}, draw.Src)
 	draw.CatmullRom.Scale(thumb, thumb.Bounds(), img, bounds, draw.Over, nil)
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, applyOrientation(thumb, jpegOrientation(data)), &jpeg.Options{Quality: thumbQuality}); err != nil {
+	if err := jpeg.Encode(&out, applyOrientation(thumb, jpegOrientation(data)), &jpeg.Options{Quality: photoSize.quality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)
 	}
 	return out.Bytes(), nil
 }
 
-func thumbSize(width, height int) (int, int) {
+func (size PhotoSize) fit(width, height int) (int, int) {
 	longest := max(width, height)
-	return max(1, width*thumbMaxEdge/longest), max(1, height*thumbMaxEdge/longest)
+	return max(1, width*size.maxEdge/longest), max(1, height*size.maxEdge/longest)
 }
 
 func checkDecodedSize(data []byte) error {

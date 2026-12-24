@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
+import { photoUrl } from '../../api/client.ts'
 import type { Proposal, ProposalItem, ProposalReaction } from '../../api/types.ts'
 import { captionOf } from '../../lib/proposalCaptions.ts'
-import { reactionLabels, reactions } from '../../lib/proposals.ts'
 import { firstPhoto, type Slide } from '../../lib/proposalSlides.ts'
 import ChooseSlide from './ChooseSlide.tsx'
+import Marks from './Marks.tsx'
+import PresentPhoto from './PresentPhoto.tsx'
 import Swatches from './Swatches.tsx'
 
 type Props = {
@@ -20,8 +21,7 @@ type Props = {
 }
 
 function Photo({ item, label }: { item: ProposalItem; label: string }) {
-  const src = photoUrl(item.photoId)
-  return <img src={src} alt={label} draggable={false} style={{ backgroundImage: `url("${thumbUrl(src)}")` }} />
+  return <PresentPhoto url={photoUrl(item.photoId)} label={label} />
 }
 
 function Cover({ proposal, caseName, edges, onStart }: Pick<Props, 'proposal' | 'caseName' | 'edges' | 'onStart'>) {
@@ -50,21 +50,6 @@ function Cover({ proposal, caseName, edges, onStart }: Pick<Props, 'proposal' | 
   )
 }
 
-function Marks({ item, label, editable, onMark }: { item: ProposalItem; label: string } & Pick<Props, 'editable' | 'onMark'>) {
-  if (!editable) {
-    return item.reaction ? <span className={`badge ${item.reaction === 'like' ? 'badge--confirmed' : 'badge--rejected'}`}>{reactionLabels[item.reaction]}</span> : null
-  }
-  return (
-    <div className="present__marks" role="group" aria-label={label}>
-      {reactions.map((reaction) => (
-        <button key={reaction} type="button" className={`proposal-mark proposal-mark--${reaction}`} aria-pressed={item.reaction === reaction} onClick={() => onMark(item, reaction)}>
-          {reactionLabels[reaction]}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function SpaceSlide({ slide, editable, edges, onMark }: { slide: Extract<Slide, { kind: 'space' }> } & Pick<Props, 'editable' | 'edges' | 'onMark'>) {
   const { option, section, item, photo, opensOption } = slide
   const label = item?.title || `${option.name}${section.name}照片 ${photo}`
@@ -85,7 +70,7 @@ function SpaceSlide({ slide, editable, edges, onMark }: { slide: Extract<Slide, 
         )}
         {item && introduction && <p className="pre-wrap">{introduction}</p>}
         <Swatches section={section} />
-        {item && <Marks item={item} label={label} editable={editable} onMark={onMark} />}
+        {item && <Marks label={label} reaction={item.reaction} onMark={editable ? (reaction) => onMark(item, reaction) : undefined} />}
       </div>
     </>
   )

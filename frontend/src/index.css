@@ -4970,33 +4970,6 @@ html.share-large .items-table tfoot tr {
   display: none;
 }
 
-.proposal-option {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  scroll-margin-top: calc(var(--header-height) + 8px);
-}
-
-.proposal-option + .proposal-option {
-  margin-top: 12px;
-  padding-top: 20px;
-  border-top: 2px solid var(--rule);
-}
-
-.proposal-option h2,
-.proposal-option h3,
-.proposal-option p {
-  margin: 0;
-}
-
-.proposal-option h2 {
-  font-size: 1.25rem;
-}
-
-.proposal-option h3 {
-  font-size: 1.0625rem;
-}
-
 .proposal-nav .chip-link {
   padding-block: 8px;
   white-space: normal;
@@ -5044,54 +5017,13 @@ html.share-large .items-table tfoot tr {
   border-radius: 6px;
 }
 
-.proposal-photos,
 .proposal-thumbs {
   display: grid;
-  gap: 16px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.proposal-photos {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
-}
-
-.proposal-photo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  break-inside: avoid;
-}
-
-.proposal-photo > a {
-  width: 100%;
-}
-
-.proposal-photo img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 8px;
-  background: var(--rule);
-}
-
-.proposal-photo__caption {
-  display: flex;
-  align-self: stretch;
-  flex-direction: column;
-  overflow-wrap: anywhere;
-}
-
-.proposal-photo__marks {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  width: 100%;
-  margin-top: auto;
 }
 
 .proposal-mark {
@@ -5117,11 +5049,6 @@ html.share-large .items-table tfoot tr {
   background: var(--danger);
   color: #fff;
   font-weight: 700;
-}
-
-.proposal-thumbs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
 }
 
 .proposal-thumb {
@@ -5194,12 +5121,6 @@ html.share-large .items-table tfoot tr {
   padding: 0 16px;
   color: var(--primary);
   font-size: 0.875rem;
-}
-
-@media print {
-  .proposal-photos {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .measure-pick__option {

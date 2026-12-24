@@ -988,9 +988,11 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 	a.servePhoto(w, r, photo)
 }
 
+var photoSizes = map[string]store.PhotoSize{"thumb": store.ThumbSize, "screen": store.ScreenSize}
+
 func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
-	if r.URL.Query().Get("size") == "thumb" {
-		reader, size, err := a.store.OpenPhotoThumb(r.Context(), photo)
+	if photoSize, ok := photoSizes[r.URL.Query().Get("size")]; ok {
+		reader, size, err := a.store.OpenPhotoSized(r.Context(), photo, photoSize)
 		if err == nil {
 			writePhoto(w, reader, size, store.ThumbContentType, photoFileName(photo.ID, store.ThumbContentType))
 			return

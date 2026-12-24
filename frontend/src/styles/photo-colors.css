@@ -1,0 +1,137 @@
+.photo-colors__photos {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 3px 16px;
+  overflow-x: auto;
+}
+
+.photo-colors__photos > button {
+  flex: 0 0 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--rule);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.photo-colors__photos > button[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.photo-colors__photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-colors__stage {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  min-height: 36dvh;
+  margin: 0 -16px;
+}
+
+.photo-colors__photo {
+  position: relative;
+  align-self: flex-start;
+}
+
+.photo-colors__photo > canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 42dvh;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.photo-colors__spot {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(28 43 45 / 55%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.photo-colors__main {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.photo-colors__main > button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.photo-colors__main > button:focus-visible {
+  outline-offset: -4px;
+}
+
+.photo-colors__main span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.photo-colors__picks {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-colors__picks > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.photo-colors__picks .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-colors__drop {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+
+.photo-colors__bar {
+  position: sticky;
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--paper);
+}

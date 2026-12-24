@@ -113,6 +113,7 @@ export function emptyOption(draft: ProposalDraft): DraftOption | undefined {
 }
 
 export function previewOptions(draft: ProposalDraft): ProposalOption[] {
+  let itemId = 0
   return draft.options.map((option, optionIndex) => ({
     id: option.key,
     name: option.name.trim() || `方案 ${optionLetter(optionIndex)}`,
@@ -123,7 +124,7 @@ export function previewOptions(draft: ProposalDraft): ProposalOption[] {
       name: section.name,
       description: section.description,
       colors: section.colors,
-      items: section.items.map((item) => ({ ...item, id: item.photoId, reaction: '' })),
+      items: section.items.map((item) => ({ ...item, id: ++itemId, reaction: '' })),
     })),
   }))
 }

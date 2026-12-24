@@ -1,24 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 import { api, sharePhotoUrl } from '../../api/client.ts'
-import type { ProposalReaction, ShareProposal } from '../../api/types.ts'
+import type { ProposalReaction, ShareProposal, StudioLogo } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { clearLocalProposalReply, loadLocalProposalReply, saveLocalProposalReply } from '../../lib/localDrafts.ts'
 import { changeComment, chosenOptionName, noneFits, proposalOptionAnchor, reactionSummary, revisionCountText } from '../../lib/proposals.ts'
+import { coverPhoto } from '../../lib/proposalSpread.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ProposalBoard from '../ProposalBoard.tsx'
+import ProposalHero from '../ProposalHero.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 import NextStep from './NextStep.tsx'
 import ProposalSinceNote from './ProposalSinceNote.tsx'
 import ProposalChoice, { type ProposalAnswer, type ProposalField } from './ProposalChoice.tsx'
+import ShareTopBar from './ShareTopBar.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/selections.css'
 
-type Props = UpdateProps & { proposal: ShareProposal }
+export type Masthead = { caseName: string; address: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
 
-function ProposalView({ token, proposal, onUpdated }: Props) {
+type Props = UpdateProps & { proposal: ShareProposal; masthead: Masthead; children?: ReactNode }
+
+function ProposalView({ token, proposal, masthead, children, onUpdated }: Props) {
   const { options, superseded, latestVersion, latestToken } = proposal
   const answering = proposal.status === 'sent' && !superseded
   const [saved] = useState(() => (answering ? loadLocalProposalReply(token) : null))
@@ -79,13 +84,19 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
     sections: option.sections.map((section) => ({ ...section, items: section.items.map((item) => ({ ...item, reaction: marks[item.id] ?? '' })) })),
   })))
   const chosen = chosenOptionName(proposal)
+  const photoSrc = (id: number) => sharePhotoUrl(token, id)
+  const { caseName, address, studioName, logo, titleRef } = masthead
 
   return (
-    <section className="stack">
-      <div className="row">
-        <h2>{proposal.title}</h2>
-        <span className="badge">第 {proposal.version} 版</span>
-      </div>
+    <section className="stack proposal-share">
+      <ProposalHero title={proposal.title} options={options} photoSrc={photoSrc} headingRef={titleRef} top={<ShareTopBar logo={logo} studioName={studioName} namesStudio />}>
+        <p>{caseName}</p>
+        <p className="proposal-hero__small">
+          {address && !caseName.includes(address) && <span>{address}</span>}
+          <span>第 {proposal.version} 版</span>
+        </p>
+      </ProposalHero>
+      {children}
       {proposal.revision && <p className="muted">{revisionCountText(proposal.revision)}</p>}
       {superseded && (
         <div className="notice notice--warning stack">
@@ -131,7 +142,7 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
           </nav>
         </>
       )}
-      <ProposalBoard options={options} photoSrc={(id) => sharePhotoUrl(token, id)} marks={marks} onMark={answering ? mark : undefined} chosenLabel="您選這個" />
+      <ProposalBoard options={options} coverId={coverPhoto(options)?.id} photoSrc={photoSrc} marks={marks} onMark={answering ? mark : undefined} chosenLabel="您選這個" />
       {answering && (
         <div className="stack no-print">
           <ProposalChoice options={options} answer={answer} marked={marked} field={field} onChange={(change) => setAnswer((current) => ({ ...current, ...change }))} />
