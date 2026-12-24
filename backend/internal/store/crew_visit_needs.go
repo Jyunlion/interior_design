@@ -238,7 +238,7 @@ func (links crewVisitLinks) claimable(assignment CrewAssignment) int64 {
 	if stages := assignment.PaySplit().Stages; len(stages) > 0 && !links.caseAccepted {
 		agreed = domain.CrewPayDueBy(stages, domain.CrewPayAtFinish)
 	}
-	return agreed - assignment.ClaimedPay - links.recordedPay
+	return agreed - assignment.ChargedPay - max(assignment.DirectPay, links.recordedPay)
 }
 
 func (a CrewAssignment) photosOwed() int {

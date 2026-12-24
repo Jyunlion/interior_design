@@ -5,6 +5,7 @@ import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescript
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, todayInTaipei, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
+import { countedPay } from '../../lib/payBalance.ts'
 import { claimableOnceDone, claimStagesLine, earlyClaimReason, suggestedClaim } from '../../lib/claimStages.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -32,6 +33,7 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
         <Money amount={claim.amount} className="group__title" />
         <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
       </div>
+      {claim.recordedAmount !== undefined && <span>設計師核對後記 {unbrokenMoney(claim.recordedAmount)}</span>}
       <span className="pre-wrap">{claim.description}</span>
       <span className="muted">
         {claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmission ? '修改後重送' : '送出'}
@@ -82,7 +84,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const defaultDescription = defaultClaimDescription(crew)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
   const overAgreed = wholeAmounts(claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount)))
-  const stagesLine = claimStagesLine(crew.pay?.stages, crew.pay?.claimed ?? 0, parseClaimAmount(amount))
+  const stagesLine = claimStagesLine(crew.pay?.stages, crew.pay ? countedPay(crew.pay) : 0, parseClaimAmount(amount))
 
   function changeAmount(text: string) {
     setAmount(text)

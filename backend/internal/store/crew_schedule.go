@@ -53,6 +53,7 @@ type CrewAssignment struct {
 	DoneChange     *CrewDoneChange        `json:"doneChange,omitempty"`
 	ClaimedPay     int64                  `json:"claimedPay"`
 	ChargedPay     int64                  `json:"chargedPay"`
+	DirectPay      int64                  `json:"directPay"`
 	PayAck         *CrewPayAck            `json:"payAck"`
 	LaborDays      []CrewLaborDay         `json:"laborDays"`
 	WorkHours      string                 `json:"workHours"`
@@ -94,7 +95,7 @@ const (
 
 var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
-	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status NOT IN ('returned', 'withdrawn')), ` + crewChargedPay + `,
+	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status NOT IN ('returned', 'withdrawn')), ` + crewChargedPay + `, ` + crewDirectExpenses + `,
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
 	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn + `, ` + crewWorkOrderColumns
 
@@ -171,13 +172,13 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var payAckedPerDay bool
 	var calendar crewCalendarScan
 	var handoffHiddenAt, doneConfirmedAt sql.NullString
-	var openPunchTrades, photoItems, photosWaiting, standards string
+	var openPunchTrades, photoItems, photosWaiting, standards, directExpenses string
 	var content sql.NullString
 	var dates crewDateChangeScan
 	var workOrders crewWorkOrderScan
 	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
-		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay, &a.ChargedPay,
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay, &a.ChargedPay, &directExpenses,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
 		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
@@ -191,6 +192,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount, payAckedPerDay)
 	if err == nil {
 		a.Unfinished, err = decodeUnfinished(unfinished)
+	}
+	if err == nil {
+		a.DirectPay, _, err = directPay(directExpenses, tradedVisit{ID: a.ID, Trade: a.Trade})
 	}
 	if err == nil {
 		a.OpenPunchItems, err = countSameTrade(a.Trade, openPunchTrades)

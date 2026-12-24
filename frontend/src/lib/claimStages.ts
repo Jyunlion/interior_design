@@ -1,6 +1,7 @@
 import type { CrewPayMoment, CrewPayStage, ShareCrew } from '../api/types.ts'
 import { crewClaimable } from './crewClaims.ts'
 import { unbrokenMoney } from './format.ts'
+import { countedPay } from './payBalance.ts'
 import { claimedStages, dueBy, momentOrder, stageLabel } from './payStages.ts'
 import { formatDay } from './schedule.ts'
 
@@ -18,7 +19,7 @@ export function reachedMoment({ startsOn, doneAt, pay }: Pick<PaidCrew, 'startsO
 
 function claimableAt(crew: Pick<PaidCrew, 'pay' | 'labor'>, reached: CrewPayMoment | null): number {
   const stages = crew.pay?.stages ?? []
-  return crew.pay && stages.length > 0 ? Math.max(0, dueBy(stages, reached) - crew.pay.claimed) : crewClaimable(crew)
+  return crew.pay && stages.length > 0 ? Math.max(0, dueBy(stages, reached) - countedPay(crew.pay)) : crewClaimable(crew)
 }
 
 export function claimableOnceDone(crew: Pick<PaidCrew, 'pay' | 'labor'>): number {
@@ -34,8 +35,9 @@ export function suggestedClaim(crew: PaidCrew, today: string): number {
   if (due > 0 || !crew.pay || stages.length === 0) {
     return due
   }
-  const next = stages.map(({ at }) => dueBy(stages, at)).find((covered) => covered > (crew.pay?.claimed ?? 0))
-  return next === undefined ? 0 : next - crew.pay.claimed
+  const counted = countedPay(crew.pay)
+  const next = stages.map(({ at }) => dueBy(stages, at)).find((covered) => covered > counted)
+  return next === undefined ? 0 : next - counted
 }
 
 export function claimStagesLine(stages: CrewPayStage[] | undefined, before: number, amount: number | null): string {
@@ -49,7 +51,7 @@ export function earlyClaimReason(crew: PaidCrew, amount: number, today: string):
     return `還沒進場，進場日是 ${formatDay(crew.startsOn)}。`
   }
   const stages = crew.pay?.stages ?? []
-  const early = claimedStages(stages, crew.pay?.claimed ?? 0, amount).find(({ at }) => momentOrder(at) > momentOrder(reached))
+  const early = claimedStages(stages, crew.pay ? countedPay(crew.pay) : 0, amount).find(({ at }) => momentOrder(at) > momentOrder(reached))
   if (!early) {
     return ''
   }

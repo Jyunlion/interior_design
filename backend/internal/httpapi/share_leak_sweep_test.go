@@ -156,7 +156,7 @@ type shareLeakRule struct {
 	deniedKeys  []string
 }
 
-var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "payStages", "splitUnknown"}
+var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "directPay", "recordedAmount", "payStages", "splitUnknown"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer"}},

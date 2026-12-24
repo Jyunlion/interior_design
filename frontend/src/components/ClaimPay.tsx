@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { CrewClaim } from '../api/types.ts'
-import { agreedLabel, claimStanding } from '../lib/claimPay.ts'
+import { agreedLabel, claimStanding, countedBefore } from '../lib/claimPay.ts'
 import { claimStagesLine } from '../lib/claimStages.ts'
 import { claimPayee } from '../lib/crewClaims.ts'
 import { unbrokenMoney } from '../lib/format.ts'
@@ -36,7 +36,9 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
     return null
   }
   const standing = claimStanding(claim)
-  const stagesLine = claimStagesLine(pay.stages, pay.charged - claim.amount, claim.amount)
+  const stagesLine = claimStagesLine(pay.stages, countedBefore(pay, claim.amount), claim.amount)
+  const direct = pay.direct ?? 0
+  const spentOn = `${claimPayee(claim)}的${claim.trade.trim()}`
   return (
     <div className="claim-pay" role="group" aria-label="和議定工錢核對">
       {standing ? (
@@ -47,7 +49,8 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
             <Figure label="還剩" amount={standing.left} />
           </dl>
           {stagesLine && <p>{stagesLine}</p>}
-          {standing.unpaid > 0 && <p className="hint">還剩的已扣掉先前還沒付的請款 {unbrokenMoney(standing.unpaid)}。</p>}
+          {standing.unpaid > 0 && <p className="hint">還剩的已扣掉先前還沒付的 {unbrokenMoney(standing.unpaid)}。</p>}
+          {direct > 0 && <p className="hint">支出裡另外記的{spentOn} {unbrokenMoney(direct)} 已算在裡面。</p>}
           {standing.over > 0 && <p className="claim-pay__over text-danger">這筆超過 {unbrokenMoney(standing.over)}</p>}
         </>
       ) : (
@@ -55,7 +58,7 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
       )}
       {pay.elsewhere > 0 && (
         <p className="text-warning">
-          支出裡另外記過{claimPayee(claim)}的{claim.trade.trim()} {unbrokenMoney(pay.elsewhere)}，沒算在上面，請一起核對。
+          支出裡另外記過{spentOn} {unbrokenMoney(pay.elsewhere)}，沒算在上面，請一起核對。
         </p>
       )}
     </div>

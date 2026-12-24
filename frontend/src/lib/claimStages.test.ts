@@ -25,6 +25,12 @@ describe('the amount offered for the next claim', () => {
     ['accepted', crew({ claimed: 19_500, caseAccepted: true }, done), 45_501],
     ['everything claimed', crew({ claimed: 65_001 }, done), 0],
     ['more than everything claimed', crew({ claimed: 70_000 }, done), 0],
+    ['the designer recorded 5,000 less than asked', crew({ claimed: 14_500 }), 5_000],
+    ['part was recorded outside the claims', crew({ claimed: 10_000, direct: 4_000 }), 5_500],
+    ['paid outside the claims past the entry share', crew({ direct: 20_000 }), 38_501],
+    ['everything recorded outside the claims', crew({ direct: 70_000 }, done), 0],
+    ['recorded outside the claims without a split', crew({ stages: undefined, claimed: 5_000, direct: 1 }), 60_000],
+    ['less recorded, then an addition paid when done', crew({ agreed: 70_001, claimed: 14_500, stages: [{ at: 'entry', percent: 0, amount: 19_500 }, { at: 'finish', percent: 0, amount: 44_001 }, { at: 'acceptance', percent: 0, amount: 6_500 }] }, done), 49_001],
     ['an addition after the entry share was claimed', crew({ agreed: 75_001, claimed: 19_500, stages: [{ at: 'entry', percent: 30, amount: 22_500 }, { at: 'finish', percent: 70, amount: 52_501 }] }), 3_000],
     ['only words say how it is split', crew({ stages: undefined, splitUnknown: true, claimed: 5_000 }), 0],
     ['no split at all keeps offering the rest', crew({ stages: undefined, claimed: 5_000 }), 60_001],
@@ -37,6 +43,7 @@ describe('the amount offered for the next claim', () => {
     const labor = { dayRate: 3_000, claimed: 3_000, days: [{ workOn: '2026-12-14', workers: 3, note: '' }] }
     expect(suggestedClaim({ ...crew(null), labor }, today)).toBe(6_000)
     expect(claimableOnceDone({ pay: null, labor })).toBe(6_000)
+    expect(suggestedClaim({ ...crew(null), labor: { ...labor, direct: 1_000 } }, today)).toBe(5_000)
   })
 
   it('leaves the acceptance share out when the crew is done', () => {
@@ -53,6 +60,7 @@ describe('claiming before the time', () => {
     ['before entry without agreed pay', crew(null, null, later), 500, '還沒進場，進場日是 12/28（一）。'],
     ['on the entry day', crew({}, null, today), 19_500, ''],
     ['a dollar over the entry share', crew({}), 19_501, '裡面有完工 60%那期，您還沒回報完工。'],
+    ['a dollar over the entry share with pay recorded directly', crew({ direct: 19_500 }), 1, '裡面有完工 60%那期，您還沒回報完工。'],
     ['the finish share when done', crew({ claimed: 19_500 }, done), 39_001, ''],
     ['the acceptance share when done', crew({ claimed: 58_501 }, done), 6_500, '裡面有驗收後 10%那期，業主還沒驗收。'],
     ['the acceptance share when accepted', crew({ claimed: 58_501, caseAccepted: true }, done), 6_500, ''],

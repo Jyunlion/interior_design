@@ -8,8 +8,8 @@
 }
 
 .claim-pay__figures {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 12px;
   margin: 0;
