@@ -6,6 +6,7 @@ import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimsAnchor, designerClaimStatus, shortfallReason } from '../../lib/crewClaims.ts'
 import { formatNearDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
+import { needsNetworkMessage } from '../../lib/network.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -79,7 +80,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
 
   const folded = !open && claims.some((claim) => claim.status === 'pending')
   if (claims.length === 0) {
-    return <ErrorText message={error} />
+    return open || error !== needsNetworkMessage ? <ErrorText message={error} /> : null
   }
   const pending = claims.filter((claim) => claim.status === 'pending')
   const done = claims.filter((claim) => claim.status !== 'pending')

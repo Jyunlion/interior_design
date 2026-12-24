@@ -21,6 +21,7 @@ type Config struct {
 	Summarizer    linechat.Summarizer
 	JobToken      string
 	SiteLabel     string
+	OfflineOff    bool
 
 	DrawingReviewer drawingreview.Reviewer
 }
@@ -76,7 +77,7 @@ func NewRouter(cfg Config) http.Handler {
 		a.registerAutoBackup(mux)
 	}
 	if cfg.StaticDir != "" {
-		mux.Handle("/", spaHandler(cfg.StaticDir, shareMetas))
+		mux.Handle("/", spaHandler(cfg.StaticDir, shareMetas, cfg.OfflineOff))
 	}
 	var handler http.Handler = mux
 	if a.dataVersion != nil {

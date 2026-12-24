@@ -90,7 +90,7 @@ function UnsavedEdits({ children, page = false }: { children: ReactNode; page?: 
       }
       open('leave', lost, leave)
       return true
-    })
+    }, () => dirtyOnes().length > 0)
     const warn = (event: BeforeUnloadEvent) => {
       if (dirtyOnes().length > 0 && leavesSite()) {
         event.preventDefault()

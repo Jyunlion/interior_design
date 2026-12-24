@@ -1,9 +1,13 @@
-import { Suspense, useEffect, useState, type ComponentType } from 'react'
+import { Fragment, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { sessionApi } from '../api/request.ts'
 import { lazyPage, whenIdle } from '../lib/lazyPage.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
+import { useOnline } from '../lib/network.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
+import { leaveKept, useKept } from '../offline/keptData.ts'
+import { NeedsNetworkPage } from '../offline/lazy.ts'
+import { useNeedsNetwork } from '../offline/pages.ts'
 import UnsavedEdits from './UnsavedEdits.tsx'
 
 const SideNav = lazyPage(() => import('./SideNav.tsx'))
@@ -18,17 +22,22 @@ function RequireLogin({ onSignedIn }: Props) {
   const [Sender, setSender] = useState<ComponentType | null>(null)
   const wide = useWideScreen()
   const location = useLocation()
+  const online = useOnline()
+  const visit = useKept('visit')
+  const needsNetwork = useNeedsNetwork(location.pathname, online)
 
   useEffect(() => {
     let active = true
     sessionApi
       .me()
       .then((me) => active && setState(me.authenticated ? 'in' : 'out'))
-      .catch(() => active && setState('out'))
+      .catch(() => active && setState((current) => (current === 'in' || probablySignedIn() ? 'in' : 'out')))
     return () => {
       active = false
     }
-  }, [])
+  }, [online, visit])
+
+  useEffect(() => leaveKept, [location.pathname])
 
   useEffect(() => {
     if (state !== 'in') {
@@ -51,12 +60,14 @@ function RequireLogin({ onSignedIn }: Props) {
   }
   return (
     <UnsavedEdits page>
-      {wide && (
-        <Suspense fallback={<div className="side-nav" />}>
-          <SideNav />
-        </Suspense>
-      )}
-      <Outlet />
+      <Fragment key={visit}>
+        {wide && (
+          <Suspense fallback={<div className="side-nav" />}>
+            <SideNav />
+          </Suspense>
+        )}
+        {needsNetwork ? <NeedsNetworkPage /> : <Outlet />}
+      </Fragment>
       {Sender && <Sender />}
     </UnsavedEdits>
   )

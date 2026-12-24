@@ -91,7 +91,7 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
         <SpotStrip caseData={caseData} />
       </Suspense>
       <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
-      {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
+      {logs.length === 0 && !error && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
       {logs.length > 0 && (
         <ul className="group">
           {logs.map((log) => (

@@ -1,9 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { firstLoadGroups } from './codeSplitting.ts'
+import { offlineShell } from './offlineShell.ts'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlineShell()],
   build: {
     manifest: true,
     rolldownOptions: { output: { codeSplitting: { groups: firstLoadGroups() } } },

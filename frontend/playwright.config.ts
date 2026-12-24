@@ -50,6 +50,7 @@ export default defineConfig({
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
+    serviceWorkers: 'block',
   },
   projects: process.env.E2E_BROWSER === 'webkit' ? webkitProjects : chromiumProjects,
   webServer: {

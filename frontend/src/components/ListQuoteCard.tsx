@@ -5,6 +5,7 @@ import type { Quote } from '../api/types.ts'
 import { toDraftItems, type DraftItem } from '../lib/items.ts'
 import { loadLocalQuote } from '../lib/localDrafts.ts'
 import { changeOrderFor, changesSince, hasLinesFrom, type ListedForQuote, missingFrom, type QuoteList } from '../lib/listQuote.ts'
+import { needsNetworkMessage } from '../lib/network.ts'
 import { listSheetPath, quotePath } from '../lib/quoteLinks.ts'
 import ErrorText from './ErrorText.tsx'
 import NoticeRow from './sheet/NoticeRow.tsx'
@@ -50,7 +51,7 @@ function ListQuoteCard({ list, caseId, listed: { counts, note }, main = false, o
     return null
   }
   if (!shown) {
-    return <ErrorText message={error} />
+    return error === needsNetworkMessage ? null : <ErrorText message={error} />
   }
   const { quote, items } = shown
   if (!quote) {

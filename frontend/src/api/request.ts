@@ -1,6 +1,8 @@
 import type { Studio } from './types.ts'
-import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
+import { isOnline, isRetryableStatus, needsNetworkMessage, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
+import { kept, tellKept } from '../offline/keptData.ts'
+import { keptAtHeader, mayBeKeptHeader } from '../offline/names.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -27,7 +29,11 @@ async function fetchApi(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(`/api${path}`, init)
   } catch {
-    throw new ApiError(0, 'network', networkErrorMessage)
+    const reading = init.method === 'GET' && !/^\/(?:auth|health)/.test(path)
+    if (reading) {
+      kept.missed = true
+    }
+    throw new ApiError(0, 'network', reading && !isOnline() ? needsNetworkMessage : networkErrorMessage)
   }
 }
 
@@ -87,17 +93,22 @@ function sharedGet<T>(path: string): Promise<T> {
   return promise
 }
 
+const addsOnly = /^\/auth\/|\/(?:quick-records|photos)$/
+
 export function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (method === 'GET') {
     return sharedGet<T>(path)
   }
   sharedGets.clear()
-  return send<T>(method, path, body).finally(() => sharedGets.clear())
+  const sent = kept.since && !addsOnly.test(path) ? kept.check().then(() => send<T>(method, path, body)) : send<T>(method, path, body)
+  return sent.finally(() => sharedGets.clear())
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin', keepalive: /\/(sent|pins-finished)$/.test(path) }
-  if (body instanceof FormData) {
+  if (method === 'GET') {
+    init.headers = { [mayBeKeptHeader]: '1' }
+  } else if (body instanceof FormData) {
     init.body = body
   } else if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' }
@@ -112,6 +123,15 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     const failure = (data ?? {}) as { error?: string; message?: string; studio?: Studio }
     const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
     throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback, failure.studio)
+  }
+  if (method === 'GET') {
+    const at = response.headers?.get(keptAtHeader)
+    if (at) {
+      kept.answers.set(path, { at, data })
+      tellKept()
+    } else if (kept.answers.delete(path)) {
+      tellKept()
+    }
   }
   return data as T
 }

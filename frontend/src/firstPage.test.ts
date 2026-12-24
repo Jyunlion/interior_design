@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { firstPage } from './firstPage.ts'
-import { CaseDetailPage, CaseListPage } from './homePages.ts'
+import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
 import { SharePage } from './sharePage.ts'
 
 describe('firstPage', () => {
   it('names the page whose code must be ready before the first render', () => {
     expect(firstPage('/')).toBe(CaseListPage)
-    expect(firstPage('/login')).toBe(CaseListPage)
+    expect(firstPage('/login')).toBe(LoginPage)
     expect(firstPage('/cases/12')).toBe(CaseDetailPage)
     expect(firstPage('/cases/12/')).toBe(CaseDetailPage)
     expect(firstPage('/s/abc')).toBe(SharePage)

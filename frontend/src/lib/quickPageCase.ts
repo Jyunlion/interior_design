@@ -19,11 +19,13 @@ export function showQuickPageCase(pageCase: QuickPageCase): () => void {
   }
 }
 
-function onShown(listener: () => void): () => void {
+export function onShown(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
+export const shownQuickPageCase = () => shown
+
 export function useQuickPageCase(): QuickPageCase | undefined {
-  return useSyncExternalStore(onShown, () => shown)
+  return useSyncExternalStore(onShown, shownQuickPageCase)
 }
