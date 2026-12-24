@@ -21,6 +21,7 @@ import NextStep from './NextStep.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
 import { itemTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
+import PrintSignatures from './PrintSignatures.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
@@ -172,6 +173,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
       {order.status === 'sent' && !readOnly && (
         <>
           {order.replyBy && <p className="notice notice--warning">請於 {formatDay(order.replyBy)}前回覆，以免影響工期</p>}
+          <PrintSignatures />
           {mode === 'approve' ? (
             <>
               <ConfirmForm

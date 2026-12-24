@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { Quote, ShareView } from '../../api/types.ts'
@@ -100,7 +100,48 @@ describe('QuoteView of a quote changed before signing', () => {
 
   it.each([['sent', true], ['confirmed', false]] as const)('shows the changes of a %s version open: %s', (status, open) => {
     renderRevision(undefined, { status, version: 2, versionDiff: diff })
-    expect(screen.getByText('比上一版少 NT$ 2,000').closest('details')?.open).toBe(open)
+    expect(screen.getByText('和上一版比較（第 1 版）').closest('details')?.open).toBe(open)
     expect(screen.getByText('優惠折讓 NT$ 0 → NT$ 2,000')).toBeInTheDocument()
+  })
+})
+
+describe('QuoteView as a book', () => {
+  const masthead = { caseName: '林宅', address: '台北市大安區', period: '', studioName: '木與光設計' }
+
+  function renderBook(photo: boolean, change: Partial<Quote> = {}) {
+    const { container } = render(
+      <MemoryRouter>
+        <QuoteView token="tok" quote={{ ...quote, ...change }} masthead={masthead} book={photo ? { photo: { id: 9, state: 'scheme', scheme: '留白' } as never } : {}} onUpdated={() => undefined} />
+      </MemoryRouter>,
+    )
+    return container.querySelector('.quote-cover')
+  }
+
+  it('opens with the home when there is a photo', () => {
+    const cover = renderBook(true)
+    expect(screen.getByRole('heading', { level: 1, name: '林宅' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /看大圖/ })).toBeInTheDocument()
+    expect(cover).not.toHaveClass('quote-cover--cloth')
+    fireEvent.error(cover!.querySelector('img')!)
+    expect(cover).toHaveClass('quote-cover--cloth')
+    expect(cover!.querySelector('img')).toBeNull()
+  })
+
+  it('has a cover without an empty frame when there is none', () => {
+    const cover = renderBook(false)
+    expect(cover).toHaveClass('quote-cover--cloth')
+    expect(cover!.querySelector('img')).toBeNull()
+  })
+
+  it('leads to the signature only while it can be signed', () => {
+    renderBook(false)
+    fireEvent.click(screen.getByRole('button', { name: '看完了，去簽名' }))
+    expect(screen.getByRole('heading', { name: '確認簽名' })).toHaveFocus()
+  })
+
+  it.each([{ expired: true, validUntil: '2026-12-01' }, { status: 'confirmed' as const, confirmedBy: '林小姐' }, { designCreditOutdated: true }])('offers no signature for %o', (change) => {
+    renderBook(false, change)
+    expect(screen.queryByRole('button', { name: '看完了，去簽名' })).toBeNull()
+    expect(screen.queryByText('您的簽名')).toBeNull()
   })
 })

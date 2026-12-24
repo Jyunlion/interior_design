@@ -966,6 +966,7 @@ export type ShareView = {
   stopNotices?: ShareStopNotice[]
   crewPrice?: CrewPriceSheet
   quote?: Quote
+  quoteBook?: QuoteBook
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
   installments?: ShareInstallments
@@ -4354,6 +4355,10 @@ export type FirstMeetingPhotosInput = { photos: FirstMeetingPhoto[]; replace: bo
 export type ClientPhotoSource = 'scheme' | 'finished' | 'drawing' | 'upload' | 'site'
 
 export type ClientPhoto = { id: number; source: ClientPhotoSource; label: string; caption?: string }
+
+export type QuoteSample = { space: string; photoId: number; state: 'scheme' | 'agreed' | 'proposed'; name: string; spec?: string }
+
+export type QuoteBook = { photo?: ClientPhoto; samples?: QuoteSample[] }
 
 export type ClientPhotoInput = { photoId?: number | null; documentId?: number }
 

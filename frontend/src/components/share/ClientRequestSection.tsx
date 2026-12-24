@@ -203,7 +203,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
   if (beforeSigning) {
     return (
       <>
-        <h2 ref={title} tabIndex={-1}>
+        <h2 ref={title} tabIndex={-1} className={requests.length === 0 ? 'no-print' : undefined}>
           簽名前想問的
         </h2>
         {body}

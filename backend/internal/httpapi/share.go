@@ -148,6 +148,7 @@ type shareView struct {
 
 	PriorEstimate *sharePriorEstimate   `json:"priorEstimate,omitempty"`
 	QuoteRevision *shareQuoteRevision   `json:"quoteRevision,omitempty"`
+	QuoteBook     *store.QuoteBook      `json:"quoteBook,omitempty"`
 	Needs         *store.ClientNeeds    `json:"needs,omitempty"`
 	Outlets       *store.ClientOutlets  `json:"outlets,omitempty"`
 	Cabinets      *store.ClientCabinets `json:"cabinets,omitempty"`
