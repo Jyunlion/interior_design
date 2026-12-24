@@ -52,6 +52,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return listPath(todo.kind, caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`
+    case 'construction_contract':
+      return `/construction-contracts/${todo.targetId}`
     case 'acceptance':
     case 'feedback':
       return `/cases/${caseId}?tab=punch`

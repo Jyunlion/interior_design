@@ -42,6 +42,7 @@ const (
 	ActivityProposalReplied     ActivityKind = "proposal_replied"
 
 	ActivityDesignAgreementSigned ActivityKind = "design_agreement_signed"
+	ActivityContractSigned        ActivityKind = "construction_contract_signed"
 	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
@@ -76,7 +77,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
-	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
 	ActivityCabinetsConfirmed: true, ActivityProposalChangeAsked: true,
 }
 
@@ -143,7 +144,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
@@ -241,6 +242,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM design_agreements da JOIN cases c ON c.id = da.case_id
 		   WHERE da.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '工程合約書第 ' || co.version || ' 版 NT$ ' || to_char(co.total, 'FM999,999,999,990'),
+		          co.confirmed_by, co.confirmed_at, '', co.id
+		   FROM construction_contracts co JOIN cases c ON c.id = co.case_id
+		   WHERE co.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name,
 		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END
 		            || COALESCE((SELECT '，變更單 #' || o.number || ' 草稿已拿掉這一行' FROM change_orders o WHERE o.id = tb.change_order_id), ''),
@@ -301,6 +307,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityProposalReplied, since,
 		ActivityProposalChangeAsked, since,
 		ActivityDesignAgreementSigned, since,
+		ActivityContractSigned, since,
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,

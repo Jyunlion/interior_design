@@ -2,6 +2,7 @@ import type { AgendaLine, AgendaLineInput, FinalKind, MeetingAgenda, ReadinessGa
 import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
 import { listPath } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
 import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
 import { addDays, formatDay } from './schedule.ts'
 
@@ -125,7 +126,7 @@ function lineStatus(line: AgendaLine): string {
   }
   switch (line.kind) {
     case 'request':
-      return line.source ? `業主問${line.source === 'quote' ? '報價單' : '設計委託單'}` : '業主想調整'
+      return line.source ? `業主問${clientRequestSourceName({ sourceKind: line.source })}` : '業主想調整'
     case 'need':
       return '「一定要」，還沒安排'
     case 'design_agreement':
@@ -166,7 +167,7 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     case 'promise':
       return null
     case 'request': {
-      const tab = line.source === 'quote' ? 'quotes' : line.source === 'design_agreement' ? 'design-agreement' : 'changes'
+      const tab = line.source ? questionTabs[line.source] : 'changes'
       return { to: `/cases/${caseId}?tab=${tab}`, label: '去回覆業主' }
     }
     case 'intake':

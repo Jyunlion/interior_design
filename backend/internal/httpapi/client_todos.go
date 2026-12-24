@@ -39,6 +39,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoProposal:    store.ShareProposal,
 
 	todoDesignAgreement: store.ShareDesignAgreement,
+	todoContract:        store.ShareConstructionContract,
 	todoNeeds:           store.ShareNeeds,
 	todoOutlets:         store.ShareOutlets,
 	todoCabinets:        store.ShareCabinets,

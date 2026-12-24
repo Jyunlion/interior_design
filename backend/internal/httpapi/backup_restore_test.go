@@ -266,6 +266,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.anonymous().do(http.MethodPost, "/api/share/"+agreement.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "王太太"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/design-agreements/%d/reminded", agreement.ID), nil, http.StatusOK, nil)
 	tc.signAgreement(agreement.ShareToken, http.StatusOK)
+	contract := tc.sentContract(tc.contractCase("曾先生"), 0)
+	tc.contractAction(contract.ID, "reminded", http.StatusOK)
+	tc.signAgreement(contract.ShareToken, http.StatusOK)
 	tc.sentEstimate(caseID, estimateInput(manualLine("水電", 310_000, 400_000)))
 	tc.seedConfirmedNeeds(caseID)
 	tc.seedConfirmedOutlets(caseID)
@@ -544,6 +547,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["design_agreements"], "confirmed_at") || !anyRowHas(t, tables["payment_milestones"], "design_agreement_id") {
 		t.Fatal("seed data must include a signed design agreement with its billing milestones")
+	}
+	if !anyRowHas(t, tables["construction_contracts"], "confirmed_at") || !anyRowHas(t, tables["construction_contracts"], "facts") {
+		t.Fatal("seed data must include a signed construction contract with its snapshot")
 	}
 	if !anyRowHas(t, tables["design_steps"], "done_at") || !anyRowHas(t, tables["design_steps"], "first_due_on") {
 		t.Fatal("seed data must include a finished design step and one whose date changed")

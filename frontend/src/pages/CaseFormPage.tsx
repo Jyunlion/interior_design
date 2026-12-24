@@ -12,6 +12,7 @@ import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
+import { safeReturnPath } from '../lib/studioProfile.ts'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { estimatePath } from '../lib/estimates.ts'
@@ -87,6 +88,7 @@ function CaseFormPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const intakeParam = searchParams.get('intake')
+  const returnTo = safeReturnPath(searchParams.get('return'))
   const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const estimateNext = id === null && searchParams.get('then') === 'estimate'
@@ -240,7 +242,7 @@ function CaseFormPage() {
       if (estimateNext) {
         navigate(estimatePath(stored.id), { replace: true, state: { startEstimate: true } })
       } else {
-        navigate(`/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
+        navigate(returnTo ?? `/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
       }
     })
   }
@@ -264,7 +266,7 @@ function CaseFormPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : intakeId !== null ? '/intakes' : '/'} />
       <form ref={page} className="stack" onSubmit={handleSubmit}>
         {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">

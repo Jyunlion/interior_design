@@ -17,6 +17,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   agenda: '會前準備',
   proposal: '設計提案',
   design_agreement: '設計委託單',
+  construction_contract: '工程合約書',
   client_request: '業主需求',
   punch: '驗收缺失',
   repair: '報修',
@@ -77,7 +78,7 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'quote_item') {
     return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
   }
-  if (kind === 'design_agreement') {
+  if (kind === 'design_agreement' || kind === 'construction_contract') {
     return agreementStatusLabels[hit.status] ?? hit.status
   }
   if (kind === 'need') {
@@ -119,6 +120,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/proposals/${hit.id}`
     case 'design_agreement':
       return `/design-agreements/${hit.id}`
+    case 'construction_contract':
+      return `/construction-contracts/${hit.id}`
     case 'client_request':
       return `/cases/${hit.caseId}?tab=changes`
     case 'punch':

@@ -23,18 +23,40 @@ function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareVie
 type DocumentListProps = {
   lists: ShareConfirmedList[]
   designAgreement?: ShareSignedDesignAgreement
+  constructionContract?: ShareSignedDesignAgreement
   proposals?: ShareAgreedProposal[]
   quote: Quote | null
   changeOrders: ChangeOrder[]
   onOpen: (document: OpenedDocument) => void
 }
 
-export function ClientDocumentList({ lists, designAgreement, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
+function SignedDocumentRow({ name, signed }: { name: string; signed: ShareSignedDesignAgreement }) {
+  return (
+    <li>
+      <DocumentLink className="group__link" token={signed.token}>
+        <span className="group__main">
+          <span className="group__title">
+            {name}（第 {signed.version} 版）
+          </span>
+          <span className="muted">{formatDate(signed.confirmedAt)} 簽名</span>
+        </span>
+        <span className="client-doc__aside">
+          <Money amount={signed.total} />
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+      </DocumentLink>
+    </li>
+  )
+}
+
+export function ClientDocumentList({ lists, designAgreement, constructionContract, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
   const hasDesign = proposals.length > 0 || Boolean(designAgreement) || lists.length > 0
-  if (!hasDesign && !quote && changeOrders.length === 0) {
+  if (!hasDesign && !constructionContract && !quote && changeOrders.length === 0) {
     return null
   }
-  const count = lists.length + proposals.length + changeOrders.length + (designAgreement ? 1 : 0) + (quote ? 1 : 0)
+  const count = lists.length + proposals.length + changeOrders.length + (designAgreement ? 1 : 0) + (constructionContract ? 1 : 0) + (quote ? 1 : 0)
   return (
     <ShareFold id={clientDocumentListId} title={hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'} meta={`${count} 份`}>
       <ul className="group">
@@ -51,22 +73,7 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
             </DocumentLink>
           </li>
         ))}
-        {designAgreement && (
-          <li>
-            <DocumentLink className="group__link" token={designAgreement.token}>
-              <span className="group__main">
-                <span className="group__title">設計委託單（第 {designAgreement.version} 版）</span>
-                <span className="muted">{formatDate(designAgreement.confirmedAt)} 簽名</span>
-              </span>
-              <span className="client-doc__aside">
-                <Money amount={designAgreement.total} />
-                <span className="chevron" aria-hidden="true">
-                  ›
-                </span>
-              </span>
-            </DocumentLink>
-          </li>
-        )}
+        {designAgreement && <SignedDocumentRow name="設計委託單" signed={designAgreement} />}
         {proposals.map((proposal) => (
           <li key={`proposal-${proposal.id}`}>
             <DocumentLink className="group__link" token={proposal.token}>
@@ -96,6 +103,7 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
             </button>
           </li>
         )}
+        {constructionContract && <SignedDocumentRow name="工程合約書" signed={constructionContract} />}
         {changeOrders.map((order) => (
           <li key={order.id}>
             <button type="button" className="group__link" onClick={() => onOpen({ kind: 'change', id: order.id })}>

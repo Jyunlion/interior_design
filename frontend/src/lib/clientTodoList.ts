@@ -3,7 +3,7 @@ import { upcomingAppointments } from './appointments.ts'
 import { quantityText } from './clientItems.ts'
 import { type ListKind, listNames } from './clientList.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
-import { unbrokenMoney } from './format.ts'
+import { todayInTaipei, unbrokenMoney } from './format.ts'
 import { remainingAfterReports } from './payments.ts'
 import { addDays, compareDue, formatDay } from './schedule.ts'
 
@@ -173,6 +173,9 @@ export function stepsLeft({ todos, appointments, designDateChanges }: ShareTodos
 }
 
 export function clientTodoDueText(todo: ClientTodo): string {
+  if ((todo.signFrom ?? '') > todayInTaipei()) {
+    return `可以先看，${formatDay(todo.signFrom ?? '')}起簽名`
+  }
   if (!todo.dueOn) {
     return ''
   }

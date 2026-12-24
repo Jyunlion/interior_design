@@ -60,6 +60,8 @@ type shareProgress struct {
 
 	DesignAgreement *shareSignedAgreement `json:"designAgreement,omitempty"`
 
+	ConstructionContract *shareSignedAgreement `json:"constructionContract,omitempty"`
+
 	DesignSteps       []shareDesignStep       `json:"designSteps,omitempty"`
 	OpenDesignSteps   []shareDesignStep       `json:"openDesignSteps,omitempty"`
 	DesignDateChanges []shareDesignDateChange `json:"designDateChanges,omitempty"`
@@ -135,12 +137,15 @@ type shareView struct {
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
 	Estimate        *shareEstimate        `json:"estimate,omitempty"`
-	PriorEstimate   *sharePriorEstimate   `json:"priorEstimate,omitempty"`
-	QuoteRevision   *shareQuoteRevision   `json:"quoteRevision,omitempty"`
-	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
-	Outlets         *store.ClientOutlets  `json:"outlets,omitempty"`
-	Cabinets        *store.ClientCabinets `json:"cabinets,omitempty"`
-	CrewPrice       *store.CrewPriceSheet `json:"crewPrice,omitempty"`
+
+	ConstructionContract *shareConstructionContract `json:"constructionContract,omitempty"`
+
+	PriorEstimate *sharePriorEstimate   `json:"priorEstimate,omitempty"`
+	QuoteRevision *shareQuoteRevision   `json:"quoteRevision,omitempty"`
+	Needs         *store.ClientNeeds    `json:"needs,omitempty"`
+	Outlets       *store.ClientOutlets  `json:"outlets,omitempty"`
+	Cabinets      *store.ClientCabinets `json:"cabinets,omitempty"`
+	CrewPrice     *store.CrewPriceSheet `json:"crewPrice,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -495,6 +500,13 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		view.Questions, err = a.shareQuestions(ctx, c, link, agreementOpen(view.DesignAgreement.DesignAgreement))
 		return view, err
+	case store.ShareConstructionContract:
+		view.ConstructionContract, err = a.buildShareConstructionContract(ctx, link)
+		if err != nil {
+			return view, err
+		}
+		view.Questions, err = a.shareQuestions(ctx, c, link, contractOpen(view.ConstructionContract.ConstructionContract))
+		return view, err
 	case store.ShareEstimate:
 		view.Estimate, err = a.buildShareEstimate(ctx, link)
 		return view, err
@@ -708,7 +720,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -728,6 +740,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenClientRequests = 0
 	summary.OpenQuoteQuestions = 0
 	summary.OpenAgreementQuestions = 0
+	summary.OpenContractQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
 	summary.OpenCrewIssues = 0
@@ -876,6 +889,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		err = a.store.ConfirmDocumentApproval(r.Context(), link.TargetID, by)
 	case store.ShareDesignAgreement:
 		err = a.store.SignDesignAgreement(r.Context(), link.TargetID, by)
+	case store.ShareConstructionContract:
+		err = a.store.SignConstructionContract(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

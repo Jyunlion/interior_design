@@ -299,7 +299,7 @@ function sharedGet<T>(path: string): Promise<T> {
   return promise
 }
 
-function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (method === 'GET') {
     return sharedGet<T>(path)
   }
@@ -907,7 +907,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover' | 'design_agreement'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover' | 'design_agreement' | 'construction_contract'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

@@ -15,6 +15,8 @@ var closedDocumentNames = map[store.ShareKind]string{
 	store.ShareQuote:       "報價",
 	store.ShareChangeOrder: "變更單",
 	store.ShareMeeting:     "會議紀錄",
+
+	store.ShareConstructionContract: "工程合約書",
 }
 
 func closedLinkMessage(link store.ClosedShareLink) string {

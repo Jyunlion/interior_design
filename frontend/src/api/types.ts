@@ -100,6 +100,7 @@ export type CaseSummary = {
   profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
+  openContractQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number
@@ -209,7 +210,7 @@ export type AgendaLine = {
   kind: FinalKind | 'need' | 'request' | 'design_agreement' | 'promise' | 'own' | 'intake'
   id?: number
   title: string
-  source?: 'quote' | 'design_agreement'
+  source?: 'quote' | 'design_agreement' | 'construction_contract'
   gap?: ReadinessGap
   crew: FinalCrew | null
   dueOn?: string
@@ -882,7 +883,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price'
 
 export type PeerCase = {
   case: Case
@@ -899,7 +900,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'needs' | 'outlets' | 'cabinets' | 'item_sizes'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'needs' | 'outlets' | 'cabinets' | 'item_sizes'
 
 export type ShareTodosLeft = {
   todos: ClientTodo[]
@@ -914,6 +915,7 @@ export type ClientTodo = {
   label?: string
   amount?: number
   dueOn?: string
+  signFrom?: string
   dueChangedFrom?: string
   overdue: boolean
   count?: number
@@ -991,6 +993,7 @@ export type ShareView = {
     outlets?: ShareConfirmedList
     cabinets?: ShareConfirmedList
     designAgreement?: ShareSignedDesignAgreement
+    constructionContract?: ShareSignedDesignAgreement
     designSteps?: ShareDesignStep[]
     openDesignSteps?: ShareDesignStep[]
     designDateChanges?: DesignDateChange[]
@@ -1009,6 +1012,7 @@ export type ShareView = {
   meeting?: MeetingNote
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
+  constructionContract?: ShareConstructionContract
   estimate?: ShareEstimate
   priorEstimate?: PriorEstimate
   needs?: ClientNeeds
@@ -1477,7 +1481,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
 
 export type Activity = {
   kind: ActivityKind
@@ -1899,7 +1903,7 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
-  sourceKind?: 'quote' | 'design_agreement'
+  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract'
   sourceId?: number
   sourceToken?: string
 }
@@ -2016,7 +2020,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet' | 'surface'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'construction_contract' | 'need' | 'outlet' | 'cabinet' | 'surface'
 
 export type SearchHit = {
   id: number
@@ -4025,3 +4029,70 @@ export type QuoteInstallmentDiff = {
   changed: { before: QuoteDiffInstallment; after: QuoteDiffInstallment; moved?: boolean }[]
   rescaled?: number
 }
+
+export type ContractClause = { title: string; body: string }
+
+export type ConstructionContractInput = {
+  reviewDays: number
+  payDays: number
+  delayBasisPoints: number
+  delayCapPercent: number
+  clientAddress: string
+  clauses: ContractClause[]
+}
+
+export type ContractParty = { name: string; taxId?: string; phone: string; address?: string }
+
+export type ContractInstallment = {
+  name: string
+  amount: number
+  after: '' | MilestoneTrigger['kind']
+  trade: string
+  retentionMonths: number
+  expectedOn?: string
+}
+
+export type ContractAttachment = { kind: FinalKind; title: string; version?: number; count?: number; at: string | null }
+
+export type ContractFacts = {
+  studio: ContractParty
+  client: ContractParty
+  siteAddress: string
+  quoteVersion: number
+  quoteConfirmedAt: string | null
+  quoteTotal: number
+  taxRate: number
+  signedChanges: number
+  total: number
+  installments: ContractInstallment[]
+  startOn: string
+  finishOn: string
+  offWeekdays: number[]
+  workOnHolidays: boolean
+  workHours: string
+  warrantyMonths: number
+  attachments: ContractAttachment[]
+}
+
+export type ConstructionContract = ConstructionContractInput & {
+  id: number
+  caseId: number
+  version: number
+  status: 'draft' | 'sent' | 'confirmed'
+  facts: ContractFacts
+  createdAt: string
+  updatedAt: string
+  sentAt: string | null
+  signableFrom: string
+  confirmedAt: string | null
+  confirmedBy: string
+  superseded: boolean
+  quoteOutdated: boolean
+  shareToken?: string
+  quoteToken?: string
+  latestId?: number
+  lastRemindedAt?: string | null
+  remindCount?: number
+}
+
+export type ShareConstructionContract = ConstructionContract & { latestVersion: number; latestSigned: boolean; latestToken?: string }

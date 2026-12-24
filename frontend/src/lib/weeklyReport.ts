@@ -89,6 +89,7 @@ export function todoLine(todo: ClientTodo): string {
     case 'cabinets':
       return '・櫃體表，請看尺寸和材質並確認'
     case 'design_agreement':
+    case 'construction_contract':
       return `・${todo.title}${amount}，請簽名`
     case 'acceptance':
       return '・完工驗收簽名'

@@ -12,6 +12,7 @@ export const HandoverView = lazyPage(() => import('./HandoverView.tsx'))
 export const MeetingView = lazyPage(() => import('./MeetingView.tsx'))
 export const ProposalView = lazyPage(() => import('./ProposalView.tsx'))
 export const DesignAgreementView = lazyPage(() => import('./DesignAgreementView.tsx'))
+export const ConstructionContractView = lazyPage(() => import('./ConstructionContractView.tsx'))
 export const EstimateView = lazyPage(() => import('./EstimateView.tsx'))
 export const NeedsView = lazyPage(() => import('./NeedsView.tsx'))
 export const OutletsView = lazyPage(() => import('./OutletsView.tsx'))
@@ -38,6 +39,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   meeting: MeetingView,
   proposal: ProposalView,
   design_agreement: DesignAgreementView,
+  construction_contract: ConstructionContractView,
   estimate: EstimateView,
   needs: NeedsView,
   outlets: OutletsView,

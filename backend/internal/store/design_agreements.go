@@ -13,13 +13,15 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
-type DesignAgreementStatus string
+type DesignAgreementStatus = DocumentStatus
 
 const (
-	DesignAgreementDraft     DesignAgreementStatus = "draft"
-	DesignAgreementSent      DesignAgreementStatus = "sent"
-	DesignAgreementConfirmed DesignAgreementStatus = "confirmed"
+	DesignAgreementDraft     = DocumentDraft
+	DesignAgreementSent      = DocumentSent
+	DesignAgreementConfirmed = DocumentConfirmed
 )
+
+var designAgreementDocument = versionedDocument{table: "design_agreements", name: "design agreement", share: ShareDesignAgreement, signature: SignDesignAgreement, withdrawReset: "valid_until = ''"}
 
 const (
 	maxDesignAreaMilli     = 10_000 * 1000
@@ -277,30 +279,21 @@ func (agreement DesignAgreement) readyToSend() error {
 	return nil
 }
 
-const newerSentAgreement = `EXISTS (SELECT 1 FROM design_agreements newer WHERE newer.case_id = a.case_id AND newer.version > a.version AND newer.sent_at IS NOT NULL)`
-
 const replaceableDesignFee = `(m.requested_at IS NULL AND m.paid_at IS NULL AND m.paid_amount = 0
 	AND NOT EXISTS (SELECT 1 FROM deleted_milestone_payments d WHERE d.milestone_id = m.id))`
 
 const billedDesignFeeTotal = `COALESCE((SELECT SUM(GREATEST(m.amount, m.paid_amount)) FROM payment_milestones m WHERE m.case_id = a.case_id AND m.design_agreement_id IS NOT NULL AND NOT ` + replaceableDesignFee + `), 0)`
 
-const designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode, a.area_milli, a.unit_price, a.lump_sum, a.tax_rate, a.deliverables, a.included_revisions,
+var designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode, a.area_milli, a.unit_price, a.lump_sum, a.tax_rate, a.deliverables, a.included_revisions,
 	a.extra_revision_fee, a.expected_days, a.terms, a.valid_until, a.installments, a.fee, a.tax, a.total,
 	a.credit_mode, a.credit_percent, a.credit_amount, a.credit,
 	CASE WHEN a.confirmed_at IS NULL THEN ` + billedDesignFeeTotal + ` ELSE a.billed_before END,
-	a.created_at, a.updated_at, a.sent_at, a.confirmed_at, a.confirmed_by, a.last_reminded_at, a.remind_count, ` + newerSentAgreement + `,
-	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareDesignAgreement) + `' AND l.target_id = a.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
-	(SELECT id FROM design_agreements latest WHERE latest.case_id = a.case_id ORDER BY latest.version DESC LIMIT 1),
+	a.created_at, a.updated_at, a.sent_at, a.confirmed_at, a.confirmed_by, a.last_reminded_at, a.remind_count, ` + designAgreementDocument.newerSent() + `,
+	` + designAgreementDocument.shareToken() + `, ` + designAgreementDocument.latestID() + `,
 	CASE WHEN a.confirmed_at IS NOT NULL THEN '[]' ELSE (SELECT COALESCE(jsonb_agg(jsonb_build_object('name', m.name, 'amount', m.amount) ORDER BY m.position, m.id), '[]')::text
 	  FROM payment_milestones m WHERE m.case_id = a.case_id AND m.kind = '` + string(MilestoneDesign) + `' AND m.design_agreement_id IS NULL) END`
 
-const clientDesignAgreementBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', a.id, 'version', a.version, 'status', a.status, 'total', a.total, 'sentAt', a.sent_at,
-	'confirmedAt', a.confirmed_at, 'lastRemindedAt', a.last_reminded_at, 'remindCount', a.remind_count, 'shareToken', al.token, 'validUntil', a.valid_until) ORDER BY a.version), '[]')::text
-	FROM design_agreements a
-	JOIN LATERAL (SELECT token FROM share_links WHERE kind = '` + string(ShareDesignAgreement) + `' AND target_id = a.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) al ON true
-	WHERE a.case_id = c.id AND ((a.status = '` + string(DesignAgreementSent) + `' AND NOT ` + newerSentAgreement + `)
-	   OR (a.status = '` + string(DesignAgreementConfirmed) + `' AND NOT EXISTS (SELECT 1 FROM design_agreements later
-	        WHERE later.case_id = a.case_id AND later.version > a.version AND later.confirmed_at IS NOT NULL))))`
+var clientDesignAgreementBriefs = designAgreementDocument.clientBriefs(`'validUntil', a.valid_until`)
 
 func scanDesignAgreement(row rowScanner) (DesignAgreement, error) {
 	var agreement DesignAgreement
@@ -421,10 +414,7 @@ func (s *Store) StartDesignAgreement(ctx context.Context, caseID int64) (DesignA
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, err)
 }
 
 func firstDesignAgreement(ctx context.Context, tx *Tx, areaPing float64) (DesignAgreementInput, error) {
@@ -466,29 +456,21 @@ func saveDesignAgreementContent(ctx context.Context, tx *Tx, id int64, input Des
 	return nil
 }
 
-func lockDesignAgreement(ctx context.Context, tx *Tx, id int64) (DesignAgreement, error) {
-	var caseID int64
-	if err := tx.QueryRowContext(ctx, `SELECT case_id FROM design_agreements WHERE id = ?`, id).Scan(&caseID); err != nil {
-		return DesignAgreement{}, notFoundIfNoRows(err)
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT id FROM design_agreements WHERE case_id = ? ORDER BY id FOR UPDATE`, caseID); err != nil {
-		return DesignAgreement{}, fmt.Errorf("lock design agreements: %w", err)
-	}
-	return getDesignAgreement(ctx, tx, id)
-}
-
 func (s *Store) changeDesignAgreement(ctx context.Context, id int64, change func(tx *Tx, agreement DesignAgreement, now string) error) error {
-	return s.inTx(ctx, func(tx *Tx) error {
-		agreement, err := lockDesignAgreement(ctx, tx, id)
+	return designAgreementDocument.change(ctx, s, id, func(tx *Tx, _ versionedState, now string) error {
+		agreement, err := getDesignAgreement(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		now := s.timestamp()
-		if err := change(tx, agreement, now); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, agreement.CaseID, now)
+		return change(tx, agreement, now)
 	})
+}
+
+func (s *Store) designAgreementAfter(ctx context.Context, id int64, err error) (DesignAgreement, error) {
+	if err != nil {
+		return DesignAgreement{}, err
+	}
+	return s.GetDesignAgreement(ctx, id)
 }
 
 func (s *Store) UpdateDesignAgreement(ctx context.Context, id int64, input DesignAgreementInput) (DesignAgreement, error) {
@@ -502,10 +484,7 @@ func (s *Store) UpdateDesignAgreement(ctx context.Context, id int64, input Desig
 		}
 		return saveDesignAgreementContent(ctx, tx, id, input, now)
 	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, err)
 }
 
 func (s *Store) SendDesignAgreement(ctx context.Context, id int64) (DesignAgreement, error) {
@@ -529,54 +508,15 @@ func (s *Store) SendDesignAgreement(ctx context.Context, id int64) (DesignAgreem
 		_, err := ensureShareLink(ctx, tx, agreement.CaseID, ShareDesignAgreement, id, now)
 		return err
 	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, err)
 }
 
 func (s *Store) WithdrawDesignAgreement(ctx context.Context, id int64) (DesignAgreement, error) {
-	err := s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
-		if agreement.LatestID != id {
-			return fmt.Errorf("%w: a newer design agreement version exists", ErrWrongState)
-		}
-		if agreement.Status != DesignAgreementSent {
-			return fmt.Errorf("%w: only an unsigned design agreement can be withdrawn", ErrWrongState)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE design_agreements SET status = ?, sent_at = NULL, valid_until = '', last_reminded_at = NULL, remind_count = 0, updated_at = ? WHERE id = ?`,
-			DesignAgreementDraft, now, id); err != nil {
-			return fmt.Errorf("withdraw design agreement: %w", err)
-		}
-		return revokeUnsignedAgreementLinks(ctx, tx, agreement.CaseID, now)
-	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
-}
-
-func revokeUnsignedAgreementLinks(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE share_links SET revoked_at = ? WHERE kind = ? AND revoked_at IS NULL
-		   AND target_id IN (SELECT id FROM design_agreements WHERE case_id = ? AND confirmed_at IS NULL)`, now, ShareDesignAgreement, caseID)
-	if err != nil {
-		return fmt.Errorf("revoke unsigned design agreement links: %w", err)
-	}
-	return nil
+	return s.designAgreementAfter(ctx, id, designAgreementDocument.withdraw(ctx, s, id))
 }
 
 func (s *Store) StopDesignAgreement(ctx context.Context, id int64) (DesignAgreement, error) {
-	err := s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
-		if agreement.Status != DesignAgreementSent || agreement.Superseded {
-			return fmt.Errorf("%w: only an unsigned design agreement can be stopped", ErrWrongState)
-		}
-		return revokeShareLinks(ctx, tx, ShareDesignAgreement, id, now)
-	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, designAgreementDocument.stop(ctx, s, id))
 }
 
 func (s *Store) SetDesignAgreementValidUntil(ctx context.Context, id int64, input ValidUntilInput) (DesignAgreement, error) {
@@ -592,68 +532,22 @@ func (s *Store) SetDesignAgreementValidUntil(ctx context.Context, id int64, inpu
 		}
 		return nil
 	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, err)
 }
 
 func (s *Store) DeleteDesignAgreement(ctx context.Context, id int64) error {
-	return s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
-		if agreement.Status == DesignAgreementConfirmed {
-			return fmt.Errorf("%w: a signed design agreement cannot be deleted", ErrWrongState)
-		}
-		if agreement.LatestID != id {
-			return fmt.Errorf("%w: a newer design agreement version exists", ErrWrongState)
-		}
-		if agreement.Status == DesignAgreementSent {
-			if err := revokeUnsignedAgreementLinks(ctx, tx, agreement.CaseID, now); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM design_agreements WHERE id = ?`, id); err != nil {
-			return fmt.Errorf("delete design agreement: %w", err)
-		}
-		return nil
-	})
+	return designAgreementDocument.remove(ctx, s, id)
 }
 
 func (s *Store) RecordDesignAgreementReminder(ctx context.Context, id int64) (DesignAgreement, error) {
-	err := s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
-		if agreement.Status != DesignAgreementSent || agreement.Superseded {
-			return fmt.Errorf("%w: only an unsigned design agreement can be reminded", ErrWrongState)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE design_agreements SET last_reminded_at = ?, remind_count = remind_count + 1 WHERE id = ?`, now, id); err != nil {
-			return fmt.Errorf("record design agreement reminder: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
-		return DesignAgreement{}, err
-	}
-	return s.GetDesignAgreement(ctx, id)
+	return s.designAgreementAfter(ctx, id, designAgreementDocument.recordReminder(ctx, s, id))
 }
 
 func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester) error {
-	name, err := signerName(by.Name)
-	if err != nil {
-		return err
-	}
-	if by.Signature == "" {
-		return fmt.Errorf("%w: signature is required", ErrInvalid)
-	}
-	if err := validateSignature(by.Signature); err != nil {
-		return err
-	}
-	return s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
-		if agreement.Superseded {
-			return fmt.Errorf("%w: a newer design agreement version has been sent", ErrWrongState)
-		}
-		if agreement.Status != DesignAgreementSent {
-			return fmt.Errorf("%w: design agreement is already signed", ErrWrongState)
-		}
-		if agreement.ShareToken == "" {
-			return fmt.Errorf("%w: design agreement is no longer open for signing", ErrWrongState)
+	return designAgreementDocument.sign(ctx, s, id, by, func(tx *Tx, now string) error {
+		agreement, err := getDesignAgreement(ctx, tx, id)
+		if err != nil {
+			return err
 		}
 		if agreement.ExpiredOn(s.today()) {
 			return fmt.Errorf("%w: design agreement has expired", ErrWrongState)
@@ -662,12 +556,10 @@ func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE design_agreements SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, billed_before = ? WHERE id = ?`,
-			DesignAgreementConfirmed, now, name, by.IP, by.UserAgent, billedBefore, id); err != nil {
-			return fmt.Errorf("sign design agreement: %w", err)
+		if _, err := tx.ExecContext(ctx, `UPDATE design_agreements SET billed_before = ? WHERE id = ?`, billedBefore, id); err != nil {
+			return fmt.Errorf("save design fees billed before signing: %w", err)
 		}
-		return saveSignature(ctx, tx, SignDesignAgreement, id, agreement.CaseID, by.Signature, now)
+		return nil
 	})
 }
 

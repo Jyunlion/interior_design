@@ -40,6 +40,8 @@ const (
 	SearchSurface       SearchKind = "surface"
 
 	SearchDesignAgreement SearchKind = "design_agreement"
+
+	SearchConstructionContract SearchKind = "construction_contract"
 )
 
 const (
@@ -164,6 +166,15 @@ var searchSources = []searchSource{
 		       JOIN cases c ON c.id = a.case_id`,
 		body: `concat_ws(E'\n', (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.deliverables::jsonb) line),
 		         (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.installments::jsonb) line), NULLIF(a.confirmed_by, ''))`,
+		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
+	},
+	{
+		kind: SearchConstructionContract, id: `a.id`, title: `'工程合約書 第 ' || a.version || ' 版'`, cased: true,
+		from: `construction_contracts a
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.confirmed_at IS NOT NULL) AS confirmed
+		             FROM construction_contracts v GROUP BY v.case_id) cv ON cv.case_id = a.case_id AND a.version IN (cv.latest, cv.confirmed)
+		       JOIN cases c ON c.id = a.case_id`,
+		body:   `concat_ws(E'\n', '合約', (SELECT string_agg(clause->>'title', E'\n') FROM jsonb_array_elements(a.content::jsonb->'clauses') clause), NULLIF(a.confirmed_by, ''))`,
 		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
 	},
 	{

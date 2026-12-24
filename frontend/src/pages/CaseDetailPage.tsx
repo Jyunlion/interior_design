@@ -68,7 +68,7 @@ const sectionNames: Record<CaseSection, string> = {
 
 function tabDotLabel(caseData: Case, key: CaseTabKey): string {
   const { summary } = caseData
-  const questions = (summary.openQuoteQuestions ?? 0) + (summary.openAgreementQuestions ?? 0)
+  const questions = (summary.openQuoteQuestions ?? 0) + (summary.openAgreementQuestions ?? 0) + (summary.openContractQuestions ?? 0)
   if (key === 'quotes' && questions > 0) {
     return `業主簽名前的提問 ${questions} 則待回覆`
   }

@@ -58,6 +58,8 @@ type CaseRecords struct {
 
 	CrewPrices []CrewPriceRequest `json:"crewPrices"`
 
+	ConstructionContracts []ConstructionContract `json:"constructionContracts"`
+
 	MeetingAgenda []AgendaEdit `json:"meetingAgenda"`
 }
 
@@ -96,6 +98,7 @@ type caseRecordSets struct {
 	proposals      byCase[Proposal]
 
 	designAgreements byCase[DesignAgreement]
+	contracts        byCase[ConstructionContract]
 	designSteps      byCase[DesignStep]
 	estimates        byCase[Estimate]
 
@@ -188,6 +191,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
 		func() (err error) { sets.proposals, err = s.listProposals(ctx, scope); return err },
 		func() (err error) { sets.designAgreements, err = s.listDesignAgreements(ctx, scope); return err },
+		func() (err error) { sets.contracts, err = s.listConstructionContracts(ctx, scope); return err },
 		func() (err error) { sets.designSteps, err = s.listDesignSteps(ctx, scope); return err },
 		func() (err error) { sets.estimates, err = s.listEstimates(ctx, scope); return err },
 		func() (err error) { sets.needs, err = s.listNeeds(ctx, scope); return err },
@@ -269,5 +273,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 		CrewPrices:         sets.crewPrices.of(caseID),
 		MeetingAgenda:      sets.meetingAgenda.of(caseID),
+
+		ConstructionContracts: sets.contracts.of(caseID),
 	}
 }

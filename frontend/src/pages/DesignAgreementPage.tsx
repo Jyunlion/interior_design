@@ -91,7 +91,7 @@ function DesignAgreementPage() {
           <StatusBadge status="draft" />
           <span className="muted">{caseData?.name}</span>
         </p>
-        {open && <OpenAgreementNotice key={open.id} agreement={open} />}
+        {open && <OpenAgreementNotice key={open.id} agreement={open} onStop={api.stopDesignAgreement} />}
         {!open && signed && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
         {signed && signed.credit > 0 && (
           <p className="hint">第 {signed.version} 版約定折抵工程款 {formatMoney(signed.credit)}。改了折抵，業主簽過的報價不變；還沒簽的報價要更新後重新傳。</p>
@@ -180,7 +180,7 @@ function DesignAgreementPage() {
       )}
       <ErrorText message={error || caseInfo.error} />
       <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
-      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} />}
+      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} onStop={api.stopDesignAgreement} />}
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/design-agreements/${newerId}`}>
           這份有較新的版本，去看最新版
