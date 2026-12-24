@@ -10,6 +10,7 @@ const handler = /on(?:Click|Select)(?:=\{|: )/
 const undoable = /^(?:\(\) => )?\w*[rR]emoval\.remove\(/
 const opensConfirm = /^\(\) => (?:set[A-Z]\w*|deleting\.open)\((?:true|'\w+'|\w+(?:\.id)?)\)$/
 const offersUndoElsewhere: readonly string[] = [
+  '../pages/PhotoSpotPage.tsx: () => void removeShown()',
   './LineItemsEditor.tsx: () => remove(item)',
   './PhotoUploader.tsx: () => removePhoto(id, index)',
   './PhotoUploader.tsx: () => removePending(item)',

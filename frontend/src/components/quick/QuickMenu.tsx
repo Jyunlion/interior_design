@@ -5,10 +5,11 @@ import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import { draftText, dropQuickDraft, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { canSendLater, onQuickSend, sendAgain, sendingDraft } from '../../lib/quickSend.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
+import SpotReminder from '../spots/SpotReminder.tsx'
 import QuickIcon, { type QuickShape } from './QuickIcon.tsx'
 
 type Props = {
-  caseId: number | undefined
+  chosen: { id: number; name: string } | undefined
   today: string
   onStart: (kind: QuickKind, files?: File[]) => void
   onContinue: (draft: QuickDraft) => void
@@ -35,7 +36,7 @@ function DraftState({ draft, sending }: { draft: QuickDraft; sending: boolean })
   if (canSendLater() && sendsByItself(draft)) {
     return <span className="quick-unsaved__state">連上網路就自動存</span>
   }
-  return draft.pressed && canSendLater() ? <span className="quick-unsaved__state">登出過，要打開再存一次</span> : null
+  return draft.pressed && canSendLater() ? <span className="quick-unsaved__state">{draft.kind === 'spot' ? '登出過，要再存一次' : '登出過，要打開再存一次'}</span> : null
 }
 
 function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'>) {
@@ -57,14 +58,16 @@ function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'
               <span className="muted quick-unsaved__detail">{draftDetail(draft, today)}</span>
               <DraftState draft={draft} sending={sending === draft.id} />
             </span>
-            {draft.refused && (
-              <button type="button" className="button button--secondary button--small" aria-label={`再試一次：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => sendAgain(draft.id)}>
-                再試一次
+            {(draft.refused || (draft.kind === 'spot' && !sendsByItself(draft))) && (
+              <button type="button" className="button button--secondary button--small" aria-label={`${draft.refused ? '再試一次' : '再存一次'}：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => sendAgain(draft.id)}>
+                {draft.refused ? '再試一次' : '再存一次'}
               </button>
             )}
-            <button type="button" disabled={sending === draft.id} className="button button--secondary button--small" aria-label={`繼續：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => onContinue(draft)}>
-              繼續
-            </button>
+            {draft.kind !== 'spot' && (
+              <button type="button" disabled={sending === draft.id} className="button button--secondary button--small" aria-label={`繼續：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => onContinue(draft)}>
+                繼續
+              </button>
+            )}
             <ProposalDelete
               label={`還沒存的${quickKinds[draft.kind]}`}
               action="刪除"
@@ -79,8 +82,8 @@ function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'
   )
 }
 
-function QuickMenu({ caseId, today, onStart, onContinue }: Props) {
-  const waiting = caseId === undefined
+function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
+  const waiting = chosen === undefined
 
   function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])]
@@ -109,12 +112,13 @@ function QuickMenu({ caseId, today, onStart, onContinue }: Props) {
           </button>
         ))}
         {!waiting && (
-          <Link className="quick-tile" to={`/cases/${caseId}/change-orders/new`} replace>
+          <Link className="quick-tile" to={`/cases/${chosen.id}/change-orders/new`} replace>
             <QuickIcon shape="change" />
             開變更單
           </Link>
         )}
       </div>
+      {chosen && <SpotReminder key={chosen.id} of={{ id: chosen.id, name: chosen.name, archivedAt: null }} today={today} />}
       <Link className="button button--quiet button--block" to="/cases/new" replace>
         ＋ 新增案件
       </Link>

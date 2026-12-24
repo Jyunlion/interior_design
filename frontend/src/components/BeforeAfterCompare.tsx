@@ -3,19 +3,20 @@ import { thumbUrl } from '../api/client.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import '../styles/before-after-compare.css'
 
-type Props = { before: string; after: string; space: string }
+type Props = { before: string; after: string; space: string; tags?: [string, string] }
 
-function BeforeAfterCompare({ before, after, space }: Props) {
+function BeforeAfterCompare({ before, after, space, tags = ['改造前', '改造後'] }: Props) {
   const [at, setAt] = useState(50)
+  const [beforeTag, afterTag] = tags
   return (
     <div className="compare" style={{ '--at': `${at}%` } as CSSProperties}>
-      <img src={screenUrl(after)} style={{ backgroundImage: `url("${thumbUrl(after)}")` }} alt={`${space}改造後`} loading="lazy" />
-      <img className="compare__before" src={screenUrl(before)} alt={`${space}改造前`} loading="lazy" />
+      <img src={screenUrl(after)} style={after.startsWith('blob:') ? undefined : { backgroundImage: `url("${thumbUrl(after)}")` }} alt={`${space}${afterTag}`} loading="lazy" />
+      <img className="compare__before" src={screenUrl(before)} alt={`${space}${beforeTag}`} loading="lazy" />
       <span className="compare__tag" aria-hidden="true">
-        改造前
+        {beforeTag}
       </span>
       <span className="compare__tag compare__tag--after" aria-hidden="true">
-        改造後
+        {afterTag}
       </span>
       <span className="compare__tape" aria-hidden="true" />
       <input
@@ -23,8 +24,8 @@ function BeforeAfterCompare({ before, after, space }: Props) {
         min="0"
         max="100"
         value={at}
-        aria-label={`左右拖曳，比較${space}改造前後`}
-        aria-valuetext={`改造前 ${at}%`}
+        aria-label={`左右拖曳，比較${space}${beforeTag === '改造前' ? '改造前後' : `${beforeTag}和${afterTag}`}`}
+        aria-valuetext={`${beforeTag} ${at}%`}
         onChange={(event) => setAt(Number(event.target.value))}
       />
     </div>

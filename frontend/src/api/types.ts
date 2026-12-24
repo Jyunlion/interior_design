@@ -2938,7 +2938,7 @@ export type TaxPeriodReport = {
 export type BeforeAfterPairInput = { space: string; beforePhotoId: number; afterPhotoId: number }
 export type BeforeAfterOrderInput = { pairIds: number[] }
 export type BeforeAfterPair = BeforeAfterPairInput & { id: number; caseId: number; position: number }
-export type PairablePhotoSource = 'site_log' | 'change_order' | 'punch_item' | 'punch_fix' | 'selection' | 'crew'
+export type PairablePhotoSource = 'site_log' | 'change_order' | 'punch_item' | 'punch_fix' | 'selection' | 'crew' | 'photo_spot'
 export type PairablePhoto = { id: number; source: PairablePhotoSource; label: string; takenOn: string }
 export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
 export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }
@@ -4264,6 +4264,7 @@ export type QuickRecordInput = {
   expense: ExpenseInput | null
   todo: TodoInput | null
   punchItem: PunchItemInput | null
+  spotPhoto?: SpotPhotoInput
 }
 
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
@@ -4415,3 +4416,17 @@ export type SharedPortfolioWork = {
 }
 
 export type PortfolioShare = { kind: 'portfolio'; studio?: Studio; logo?: StudioLogo; works: SharedPortfolioWork[]; intakeToken?: string }
+
+export type SpotPhotoInput = { spotId: number; name: string; photoId: number; takenOn: string }
+
+export type PhotoSpotInput = { name: string; photoId: number }
+
+export type PhotoSpotNameInput = { name: string }
+
+export type PhotoSpotPhotoInput = { photoId: number }
+
+export type SpotPhoto = { id: number; takenOn: string; stage?: string }
+
+export type SpotPair = { id: number; beforePhotoId: number; afterPhotoId: number }
+
+export type PhotoSpot = { id: number; caseId: number; name: string; photos: SpotPhoto[]; pair: SpotPair | null }

@@ -3,9 +3,11 @@ import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SiteLog } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { newQuickDraft, saveQuickDraft } from '../../lib/quickDrafts.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
 import { rememberSignedIn } from '../../lib/sessionHint.ts'
 import { stubLocks } from '../../test/locks.ts'
+import { settleEffects } from '../../test/settle.ts'
 import GuardedRouter from '../GuardedRouter.tsx'
 import QuickCaptureButton from './QuickCaptureButton.tsx'
 import { QuickCaptureSheet } from './lazySheet.ts'
@@ -19,12 +21,13 @@ const cases = [
 type Sent = { method: string; path: string; body: unknown }
 
 let sent: Sent[]
-let server: { cases: unknown[]; crews: unknown[]; logs: SiteLog[]; progressToken: string; payees: unknown[]; offline: boolean; nextPhoto: number }
+let server: { cases: unknown[]; crews: unknown[]; logs: SiteLog[]; progressToken: string; payees: unknown[]; offline: boolean; nextPhoto: number; spots: unknown[] }
 let unlock: () => void
 
 function answer(path: string, method: string): unknown {
   if (path.endsWith('/photos')) return { id: server.nextPhoto++ }
   if (path === '/cases') return server.cases
+  if (path.endsWith('/photo-spots')) return server.spots
   if (path.startsWith('/schedule?')) return server.crews
   if (path.endsWith('/site-logs')) return server.logs
   if (path.endsWith('/quick-records')) return { id: 50, addedToLog: server.logs.length > 0, changed: false }
@@ -77,7 +80,7 @@ describe('quick capture', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
     sent = []
-    server = { cases, crews: [], logs: [], progressToken: '', payees: [], offline: false, nextPhoto: 11 }
+    server = { cases, crews: [], logs: [], progressToken: '', payees: [], offline: false, nextPhoto: 11, spots: [] }
     rememberSignedIn(true)
     unlock = stubLocks()
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -279,6 +282,32 @@ describe('quick capture', () => {
     expect(await screen.findByText('先新增案件，才能記日誌、支出和待辦。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '新增案件' })).toHaveAttribute('href', '/cases/new')
     expect(screen.queryByRole('button', { name: '記支出' })).toBeNull()
+  })
+
+  it('leads to the angles not photographed today, only in a case that has some', async () => {
+    const angle = (id: number, name: string, takenOn: string) => ({ id, caseId: 1, name, photos: [{ id: id * 10, takenOn }], pair: null })
+    server.spots = [angle(1, '客廳', '2020-01-02'), angle(2, '主臥', today), angle(3, '廚房', '2020-01-02')]
+    const { unmount } = openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    const reminder = await screen.findByRole('link', { name: '同角度拍照客廳、廚房2 個還沒拍' })
+    expect(reminder).toHaveAttribute('href', '/cases/1/spots/shoot')
+    unmount()
+    server.spots = [angle(2, '主臥', today)]
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    await settleEffects()
+    expect(screen.queryByText('同角度拍照')).toBeNull()
+  })
+
+  it('offers to send a waiting angle photo again, because there is nothing to fill in', async () => {
+    saveQuickDraft({ ...newQuickDraft('spot', { id: 1, name: '大安陳宅' }, today), value: { spotId: 5, name: '客廳', photoIds: [31] }, pressed: { login: 'an earlier sign-in' } })
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    expect(screen.getByText('登出過，要再存一次')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^繼續/ })).toBeNull()
+    press('再存一次：大安陳宅 同角度照片')
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ path: '/cases/1/quick-records', body: { spotPhoto: { spotId: 5, name: '客廳', photoId: 31, takenOn: today } } }))
+    await waitFor(() => expect(screen.queryByText('還沒存進系統')).toBeNull())
   })
 
   it('asks before throwing away an unsaved record', async () => {

@@ -253,6 +253,9 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/punch-items/%d/fix", punchDispatch.Token, tile.ID), store.PunchFixInput{Name: "阿泥", Note: "重新貼好", PhotoIDs: []int64{fixPhoto["id"]}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", tile.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/before-after", caseID), store.BeforeAfterPairInput{Space: "客浴", BeforePhotoID: photo.ID, AfterPhotoID: fixPhoto["id"]}, http.StatusCreated, nil)
+	bathSpot := tc.addSpotPhoto(caseID, store.SpotPhotoInput{Name: "客浴角落", TakenOn: "2026-11-02"})
+	tc.addSpotPhoto(caseID, store.SpotPhotoInput{SpotID: bathSpot, Name: "客浴角落", TakenOn: "2026-12-01"})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-spots/%d/before-after", bathSpot), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Place: "建材行"}, http.StatusCreated, &appointment)
@@ -468,6 +471,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["before_after_pairs"], "space", "客浴") {
 		t.Fatal("seed data must include a before-after pair")
+	}
+	if !anyRowContains(t, tables["photo_spots"], "name", "客浴角落") || !anyRowContains(t, tables["photos"], "spot_taken_on", "2026-11-02") || !anyRowHas(t, tables["before_after_pairs"], "photo_spot_id") {
+		t.Fatal("seed data must include a photo spot whose first and last photos became a before-after pair")
 	}
 	if !anyRowHas(t, tables["client_supplied_items"], "status_at") || !anyRowContains(t, tables["client_supplied_items"], "status_by", store.ClientItemByClient) {
 		t.Fatal("seed data must include a client supplied item the client marked bought")

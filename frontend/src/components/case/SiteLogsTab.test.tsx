@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -10,6 +10,10 @@ const caseData = { id: 7, name: '王宅', clientName: '王先生' } as Case
 
 function LogsTab() {
   return <SiteLogsTab caseData={caseData} progressLink={useProgressLink(caseData.id)} />
+}
+
+function Asked() {
+  return <p>{useLocation().search}</p>
 }
 
 function jsonResponse(body: unknown) {
@@ -66,6 +70,24 @@ describe('SiteLogsTab', () => {
     await screen.findByText('補寫拆除')
     await waitFor(() => expect(scrolled).toEqual(['site-log-2']))
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  it('opens a site photo in the app and offers to keep photographing that angle', async () => {
+    const log = { id: 1, caseId: 7, logDate: '2026-12-21', summary: '泥作打底', concealedWork: false, photoIds: [3, 4], createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [log] : []))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=logs']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<LogsTab />} />
+          <Route path="/cases/:caseId/spots/new" element={<Asked />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click((await screen.findAllByRole('img', { name: '2026-12-21 施工照片' }))[1])
+    const viewer = await screen.findByRole('dialog', { name: '看大圖' })
+    expect(viewer).toHaveTextContent('2／2')
+    fireEvent.click(within(viewer).getByRole('button', { name: '之後都從這個角度拍' }))
+    expect(await screen.findByText('?photo=4')).toBeInTheDocument()
   })
 
   it('offers all photos as a zip once logs have photos', async () => {

@@ -23,6 +23,7 @@ type QuickRecordInput struct {
 	Expense   *ExpenseInput   `json:"expense"`
 	Todo      *TodoInput      `json:"todo"`
 	PunchItem *PunchItemInput `json:"punchItem"`
+	SpotPhoto *SpotPhotoInput `json:"spotPhoto,omitempty"`
 }
 
 type QuickRecord struct {
@@ -111,6 +112,9 @@ func (s *Store) quickInsertFor(input QuickRecordInput) (quickInsert, error) {
 		add(recordedAs(func(ctx context.Context, tx *Tx, caseID int64) (int64, error) {
 			return s.addPunchItem(ctx, tx, caseID, item)
 		}), err)
+	}
+	if input.SpotPhoto != nil {
+		add(s.quickSpotPhoto(*input.SpotPhoto))
 	}
 	if len(inserts) != 1 {
 		return nil, fmt.Errorf("%w: a quick record holds exactly one thing", ErrInvalid)

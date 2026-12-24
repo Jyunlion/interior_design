@@ -1,3 +1,3 @@
 export function screenUrl(url: string): string {
-  return `${url}?size=screen`
+  return url.startsWith('blob:') ? url : `${url}?size=screen`
 }

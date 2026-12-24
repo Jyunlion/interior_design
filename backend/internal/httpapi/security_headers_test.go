@@ -37,3 +37,20 @@ func TestHSTSBehindHTTPSProxy(t *testing.T) {
 		t.Error("HSTS missing behind HTTPS proxy")
 	}
 }
+
+func TestOnlyDesignerPagesMayUseTheCamera(t *testing.T) {
+	t.Parallel()
+	handler := NewRouter(Config{StaticDir: t.TempDir()})
+	for path, want := range map[string]string{
+		"/":                    "camera=(self)",
+		"/cases/1/spots/shoot": "camera=(self)",
+		"/s/some-token":        "camera=()",
+		"/api/health":          "camera=()",
+	} {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if policy := recorder.Header().Get("Permissions-Policy"); !strings.HasPrefix(policy, want+",") {
+			t.Errorf("%s: Permissions-Policy = %q, want %s", path, policy, want)
+		}
+	}
+}

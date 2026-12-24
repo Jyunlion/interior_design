@@ -52,6 +52,7 @@ type CaseRecords struct {
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
+	PhotoSpots     []PhotoSpot         `json:"photoSpots"`
 	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
 
 	SelectionTakeBacks []SelectionTakeBack `json:"selectionTakeBacks"`
@@ -114,6 +115,7 @@ type caseRecordSets struct {
 	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
+	photoSpots           byCase[PhotoSpot]
 	drawingViews         byCase[CrewDrawingView]
 
 	selectionTakeBacks byCase[SelectionTakeBack]
@@ -187,6 +189,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.crewClaims, err = s.listCrewClaims(ctx, scope); return err },
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
 		func() (err error) { sets.beforeAfter, err = s.listBeforeAfterPairs(ctx, scope); return err },
+		func() (err error) { sets.photoSpots, err = s.listPhotoSpots(ctx, scope); return err },
 		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
 		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
 		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
@@ -272,6 +275,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
+		PhotoSpots:           sets.photoSpots.of(caseID),
 		DrawingViews:         sets.drawingViews.of(caseID),
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),

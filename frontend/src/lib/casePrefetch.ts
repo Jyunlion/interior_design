@@ -1,5 +1,6 @@
 import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
+import { photoSpotsApi } from '../api/photoSpots.ts'
 import { plansApi } from '../api/plans.ts'
 import { resolveCaseTab, type CaseTabState, type DesignView } from './caseTabs.ts'
 
@@ -73,6 +74,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
+    photoSpotsApi.list(caseId)
     keptPhotosApi.listOfCase(caseId)
     api.concealedPhotos(caseId)
   } else if (tab === 'punch') {

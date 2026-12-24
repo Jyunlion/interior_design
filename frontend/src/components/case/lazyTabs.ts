@@ -15,13 +15,14 @@ export const DesignAgreementsTab = lazyPage(() => import('./DesignAgreementsTab.
 export const ProposalsTab = lazyPage(() => import('./ProposalsTab.tsx'))
 export const DesignOverview = lazyPage(() => import('./DesignOverview.tsx'))
 export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
+export const SpotStrip = lazyPage(() => import('../spots/SpotStrip.tsx'))
 export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
 
 const designTabs = { design: DesignOverview, meetings: MeetingsTab, 'design-agreement': DesignAgreementsTab, 'design-steps': DesignScheduleTab, proposals: ProposalsTab, documents: DocumentsTab, selections: SelectionsPanel }
 const moneyTabs = { payments: PaymentsTab, expenses: ExpensesTab, deposits: DepositsTab }
-const siteTabs = { logs: null, schedule: ScheduleTab }
+const siteTabs = { logs: SpotStrip, schedule: ScheduleTab }
 
-export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab]
+export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab, SpotStrip]
 
 export function preloadCaseTab(param: string | null): void {
   const { tab, designView, moneyView, siteView } = resolveCaseTab(param)
@@ -30,7 +31,7 @@ export function preloadCaseTab(param: string | null): void {
   } else if (tab === 'payments') {
     void moneyTabs[moneyView].preload()
   } else if (tab === 'site') {
-    void siteTabs[siteView]?.preload()
+    void siteTabs[siteView].preload()
   } else if (tab === 'punch') {
     void PunchPanel.preload()
   }
