@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
+import { type CrewNews, crewNewsMessage, crewNewsTitle, newsAfterSaving } from '../../lib/crewChanges.ts'
+import { sameDates } from '../../lib/crewDateChange.ts'
+import { rescheduleConflictNotice } from '../../lib/crews.ts'
+import { movedDates, type VisitDates } from '../../lib/scheduleBoard.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
+import { shareUrl } from '../../lib/share.ts'
+import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
+import ErrorText from '../ErrorText.tsx'
+import LookupNote from '../LookupNote.tsx'
+import ShareActions from '../ShareActions.tsx'
+
+type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void }
+
+type Moved = { dates: VisitDates; news: CrewNews | null }
+
+const maxDays = 60
+
+function MoveVisit({ crew, calendar, today, onMoved }: Props) {
+  const [days, setDays] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [moved, setMoved] = useState<Moved | null>(null)
+  const dates = movedDates(crew, calendar, days)
+  const changed = days !== 0
+  const conflicts = useBookingConflicts({ crewName: changed ? crew.crewName : '', ...dates, sundayWork: crew.sundayWork }, calendar, crew.id)
+
+  async function save() {
+    setBusy(true)
+    setError('')
+    try {
+      const fresh = (await api.listCaseSchedule(crew.caseId)).find((visit) => visit.id === crew.id)
+      if (!fresh || !sameDates(fresh, crew) || fresh.doneAt !== null || fresh.reschedule !== null) {
+        setError('這筆排程剛剛改過，還沒存。關閉後再看一次最新的日期。')
+        onMoved()
+        return
+      }
+      const saved = await api.updateCrewAssignment(crew.id, { ...fresh, ...dates })
+      setMoved({ dates, news: newsAfterSaving(fresh, saved) })
+      onMoved(saved)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (moved) {
+    return (
+      <>
+        <p className="notice notice--done" role="status">
+          ✓ 已改到 {formatDayRange(moved.dates.startsOn, moved.dates.endsOn)}
+        </p>
+        {moved.news ? (
+          <ShareActions token={moved.news.token} title={crewNewsTitle(moved.news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(moved.news, shareUrl(moved.news.token))} />
+        ) : (
+          <p className="muted">還沒傳連結給師傅，到這筆排程按「傳給師傅」。</p>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <div className="visit-move stack" role="group" aria-label="改日期">
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary button--small" disabled={busy || days <= -maxDays || movedDates(crew, calendar, days - 1).startsOn < today} onClick={() => setDays(days - 1)}>
+          提早一天
+        </button>
+        <button type="button" className="button button--secondary button--small" disabled={busy || days >= maxDays} onClick={() => setDays(days + 1)}>
+          延後一天
+        </button>
+      </div>
+      {changed && (
+        <>
+          <p role="status">
+            改到 <strong>{formatDayRange(dates.startsOn, dates.endsOn)}</strong>
+          </p>
+          {crew.confirmedAt && <p className="hint">師傅要重新確認進場。</p>}
+          <LookupNote need={conflicts} loading="正在查這位師傅有沒有撞期…" failed="沒查到這位師傅那幾天有沒有別的工地。" />
+          {conflicts.conflicts.length > 0 && (
+            <p className="notice notice--danger" role="alert">
+              {rescheduleConflictNotice(crew.crewName, conflicts.conflicts).replace('再採用', '再存')}
+            </p>
+          )}
+          <button type="button" className="button button--primary button--block" disabled={busy || conflicts.phase === 'loading'} aria-busy={busy || conflicts.phase === 'loading'} onClick={() => void save()}>
+            {busy || conflicts.phase === 'loading' ? '處理中…' : '儲存新日期'}
+          </button>
+        </>
+      )}
+      <ErrorText message={error} />
+    </div>
+  )
+}
+
+export default MoveVisit

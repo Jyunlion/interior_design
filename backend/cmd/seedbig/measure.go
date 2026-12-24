@@ -274,6 +274,7 @@ func benchPaths(t benchTargets) []string {
 		"/api/client-intakes",
 		"/api/day-reminders?day=" + now.AddDate(0, 0, 1).Format(time.DateOnly),
 		"/api/appointments?from=" + weekAgo + "&to=" + inFiveWeeks,
+		"/api/schedule/sites?from=" + weekAgo + "&to=" + inFiveWeeks,
 		"/api/backup-status",
 		"/api/studio",
 		"/api/receivables",

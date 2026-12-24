@@ -198,6 +198,7 @@ import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemSizeInput,
 import { materialOrderInput } from './inputs.ts'
 import { selectionCrewSuppliedInput, selectionDecideByInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
 import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
+import type { ScheduleSite } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
@@ -659,6 +660,8 @@ export const api = {
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>
     request<ScheduledCrew[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listScheduleSites: (from: string, to: string) =>
+    request<ScheduleSite[]>('GET', `/schedule/sites?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
   crewLastPay: (caseId: number, crewName: string, trade: string) =>
     request<{ last: CrewLastPay | null }>('GET', `/cases/${caseId}/crew-last-pay?${new URLSearchParams({ crewName, trade })}`),

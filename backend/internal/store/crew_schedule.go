@@ -315,11 +315,18 @@ func (s *Store) listCaseSchedules(ctx context.Context, scope caseScope) (byCase[
 	return groupByCase(assignments, func(a CrewAssignment) int64 { return a.CaseID }), nil
 }
 
-func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]CrewAssignment, error) {
+func checkScheduleRange(from, to string) error {
 	fromDay, errFrom := time.Parse(time.DateOnly, from)
 	toDay, errTo := time.Parse(time.DateOnly, to)
 	if errFrom != nil || errTo != nil || toDay.Before(fromDay) || toDay.Sub(fromDay) > maxScheduleRangeDays*24*time.Hour {
-		return nil, fmt.Errorf("%w: schedule range must be YYYY-MM-DD and at most 62 days", ErrInvalid)
+		return fmt.Errorf("%w: schedule range must be YYYY-MM-DD and at most 62 days", ErrInvalid)
+	}
+	return nil
+}
+
+func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]CrewAssignment, error) {
+	if err := checkScheduleRange(from, to); err != nil {
+		return nil, err
 	}
 	return s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from)
 }

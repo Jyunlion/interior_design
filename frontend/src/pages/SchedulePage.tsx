@@ -1,34 +1,43 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Appointment, ScheduledCrew } from '../api/types.ts'
+import type { Appointment, CrewAssignment, ScheduledCrew, ScheduleSite } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import AppointmentList from '../components/AppointmentList.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { uninsuredOnDay } from '../lib/crewInsurance.ts'
+import ClashNotice from '../components/schedule/ClashNotice.tsx'
+import CrewVisitDetails from '../components/schedule/CrewVisitDetails.tsx'
+import ScheduleBoard, { type BoardChoice } from '../components/schedule/ScheduleBoard.tsx'
+import ScheduleDayList from '../components/schedule/ScheduleDayList.tsx'
+import VisitSheet from '../components/schedule/VisitSheet.tsx'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, doneOnDay, formatDay, offCasesOnDay, scheduledCrewsOnDay, schedulePath } from '../lib/schedule.ts'
+import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
+import { addDays, formatDay } from '../lib/schedule.ts'
+import { rememberScheduleView, rememberedScheduleView, type ScheduleView } from '../lib/scheduleView.ts'
 
 const spanDays = 14
-
-function dayLabel(day: string, today: string): string {
-  if (day === today) {
-    return `今天 ${formatDay(day)}`
-  }
-  if (day === addDays(today, 1)) {
-    return `明天 ${formatDay(day)}`
-  }
-  return formatDay(day)
-}
+const views: { key: ScheduleView; label: string }[] = [
+  { key: 'board', label: '看板' },
+  { key: 'list', label: '逐日清單' },
+]
 
 function SchedulePage() {
   const today = todayInTaipei()
   const [from, setFrom] = useState(today)
+  const [view, setView] = useState(rememberedScheduleView)
   const [assignments, setAssignments] = useState<ScheduledCrew[] | null>(null)
   const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [sites, setSites] = useState<ScheduleSite[] | null>(null)
+  const [sitesFailed, setSitesFailed] = useState(false)
+  const [reads, setReads] = useState(0)
+  const [choice, setChoice] = useState<BoardChoice | null>(null)
+  const [shownDay, setShownDay] = useState<{ day: string } | null>(null)
   const [error, setError] = useState('')
+  const opener = useRef<HTMLElement>(null)
   const to = addDays(from, spanDays - 1)
+  const onBoard = view === 'board'
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual'
@@ -42,7 +51,12 @@ function SchedulePage() {
     let current = true
     api
       .listSchedule(from, to)
-      .then((result) => current && setAssignments(result))
+      .then((result) => {
+        if (current) {
+          setAssignments(result)
+          setError('')
+        }
+      })
       .catch((failure) => current && setError(errorMessage(failure)))
     api
       .listAppointments(from, to)
@@ -51,17 +65,52 @@ function SchedulePage() {
     return () => {
       current = false
     }
-  }, [from, to])
+  }, [from, to, reads])
 
-  const days = Array.from({ length: spanDays }, (_, index) => addDays(from, index))
-    .map((day) => ({
-      day,
-      crews: scheduledCrewsOnDay(assignments ?? [], day),
-      offCases: offCasesOnDay(assignments ?? [], day),
-      visits: appointments.filter((a) => a.startsOn === day),
-    }))
-    .filter((entry) => entry.day === today || entry.crews.length > 0 || entry.visits.length > 0 || entry.offCases)
-  const nothingPlanned = days.every((entry) => entry.crews.length === 0 && entry.visits.length === 0 && !entry.offCases)
+  useEffect(() => {
+    if (!onBoard) {
+      return undefined
+    }
+    let current = true
+    api
+      .listScheduleSites(from, to)
+      .then((result) => {
+        if (current) {
+          setSites(result)
+          setSitesFailed(false)
+        }
+      })
+      .catch(() => current && setSitesFailed(true))
+    return () => {
+      current = false
+    }
+  }, [onBoard, from, to, reads])
+
+  const reload = useCallback(() => setReads((count) => count + 1), [])
+  const close = useCallback(() => setChoice(null), [])
+  const dates = useMemo(() => boardDates(from, spanDays), [from])
+  const clashes = useMemo(() => crewClashes(assignments ?? [], dates, today), [assignments, dates, today])
+  const rows = useMemo(
+    () => (onBoard && assignments ? boardRows({ from, today, days: spanDays, sites: sites ?? [], crews: assignments, appointments, clashes }) : []),
+    [onBoard, assignments, from, today, sites, appointments, clashes],
+  )
+
+  function show(next: ScheduleView) {
+    setView(next)
+    rememberScheduleView(next)
+  }
+
+  function open(next: BoardChoice, from: HTMLElement) {
+    opener.current = from
+    setChoice(next)
+  }
+
+  function moved(crew: ScheduledCrew, saved?: CrewAssignment) {
+    if (saved) {
+      setChoice({ crew: { ...crew, ...saved } })
+    }
+    reload()
+  }
 
   return (
     <main className="page page--with-bar">
@@ -75,6 +124,13 @@ function SchedulePage() {
         }
       />
       <ErrorText message={error} />
+      <div className="segmented segmented--4" role="group" aria-label="看法">
+        {views.map(({ key, label }) => (
+          <button key={key} type="button" className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} aria-pressed={view === key} onClick={() => show(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="row">
         <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, -spanDays))}>
           ‹ 前兩週
@@ -86,51 +142,30 @@ function SchedulePage() {
           後兩週 ›
         </button>
       </div>
-      {assignments && nothingPlanned && <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>}
-      {assignments && !nothingPlanned && days.map(({ day, crews, offCases, visits }) => (
-        <section key={day} className="stack" aria-label={dayLabel(day, today)}>
-          <h2 className="section-title">
-            {dayLabel(day, today)} {crews.length > 0 && <span className="muted">{crews.length} 組</span>}
-          </h2>
-          {crews.length === 0 && visits.length === 0 && !offCases && <p className="muted">沒有排工班</p>}
-          {visits.length > 0 && <AppointmentList appointments={visits} />}
-          {offCases && <p className="muted">不能施工：{offCases}</p>}
-          {crews.length > 0 && (
-            <ul className="group">
-              {crews.map((crew) => (
-                <li key={crew.id} className="crew-row">
-                  <Link className="group__link" to={schedulePath(crew.caseId, crew.id)}>
-                    <span className="group__main">
-                      <span className="group__title">
-                        {crew.trade}
-                        {crew.crewName && `・${crew.crewName}`}
-                      </span>
-                      <span className="muted">{crew.caseName}</span>
-                      {doneOnDay(crew, day) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
-                      {crew.reschedule && <span className="text-danger">師傅要求改期</span>}
-                      {uninsuredOnDay(crew, day) && <span className="text-danger">意外險已過期</span>}
-                    </span>
-                    <span className="chevron" aria-hidden="true">
-                      ›
-                    </span>
-                  </Link>
-                  {crew.crewPhone && (
-                    <span className="crew-row__actions">
-                      <a
-                        className="button button--secondary button--small"
-                        href={`tel:${crew.crewPhone.replace(/[^\d+]/g, '')}`}
-                        aria-label={`撥打給${crew.crewName || crew.trade}`}
-                      >
-                        撥打
-                      </a>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <ClashNotice clashes={clashes} onShow={onBoard ? (day) => setShownDay({ day }) : undefined} />
+      {onBoard && sitesFailed && <LoadRetryNotice text="工地沒載入完，還沒排人的工地和不能施工的日子可能沒列出來。" onRetry={reload} />}
+      {assignments && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={assignments} appointments={appointments} clashes={clashes} />}
+      {assignments && onBoard && (sites || sitesFailed) && (rows.length > 0 ? (
+        <ScheduleBoard rows={rows} dates={dates} today={today} clashes={clashes} shownDay={shownDay} onOpen={open} />
+      ) : (
+        <p className="empty">這兩週沒有施工中的工地。到案件的「工地 → 工班排程」安排進場日。</p>
       ))}
+      {choice && 'crew' in choice && (
+        <VisitSheet title={[choice.crew.trade, choice.crew.crewName].filter(Boolean).join('・')} opener={opener} onClose={close}>
+          <CrewVisitDetails
+            crew={choice.crew}
+            calendar={sites?.find((site) => site.caseId === choice.crew.caseId)?.workCalendar}
+            clashes={clashes.filter((clash) => clash.crews.some((crew) => crew.id === choice.crew.id))}
+            today={today}
+            onMoved={(saved) => moved(choice.crew, saved)}
+          />
+        </VisitSheet>
+      )}
+      {choice && 'appointment' in choice && (
+        <VisitSheet title={choice.appointment.intakeId ? '新客見面' : '業主到場'} opener={opener} onClose={close}>
+          <AppointmentList appointments={[choice.appointment]} />
+        </VisitSheet>
+      )}
       <AppNav />
     </main>
   )

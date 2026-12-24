@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
 import SchedulePage from './SchedulePage.tsx'
 
@@ -9,7 +9,9 @@ function assignment(id: number, trade: string, startsOn: string, endsOn: string,
 }
 
 describe('SchedulePage', () => {
+  beforeEach(() => localStorage.setItem('scheduleView', JSON.stringify({ view: 'list' })))
   afterEach(() => {
+    localStorage.clear()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -97,5 +99,112 @@ describe('SchedulePage', () => {
     )
     expect(await screen.findByRole('link', { name: /水電/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-1')
     expect(screen.getAllByRole('region').map((day) => day.textContent)).toEqual(['今天 12/21（一） 沒有排工班', expect.stringContaining('12/23（三）')])
+  })
+})
+
+function jsonResponse(body: unknown): Promise<Response> {
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
+describe('SchedulePage board', () => {
+  const calendar = { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] }
+  const sites = [
+    { caseId: 1, caseName: '王宅', workCalendar: calendar },
+    { caseId: 2, caseName: '林宅', workCalendar: calendar },
+    { caseId: 3, caseName: '陳宅', workCalendar: calendar },
+  ]
+  const ming = { ...assignment(1, '水電', '2026-12-23', '2026-12-24'), crewName: '阿明', crewPhone: '0912-345-678', confirmedAt: '2026-12-20T02:00:00Z' }
+  const saved = { ...ming, startsOn: '2026-12-24', endsOn: '2026-12-26', confirmedAt: null, shareToken: 'abc', dateChange: { startsOn: '2026-12-23', endsOn: '2026-12-24' } }
+  let puts: unknown[]
+  let fresh: object
+
+  function show() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          puts.push(JSON.parse(String(init.body)))
+          return jsonResponse(saved)
+        }
+        if (url.includes('/schedule/sites')) {
+          return jsonResponse(sites)
+        }
+        if (url.includes('/cases/1/schedule')) {
+          return jsonResponse([fresh])
+        }
+        const visit = { id: 5, caseId: 2, caseName: '林宅', startsOn: '2026-12-22', startsAt: '10:00', title: '選材', place: '', note: '', createdAt: '' }
+        return jsonResponse(url.includes('/appointments?') ? [visit] : [puts.length > 0 ? saved : ming, { ...assignment(2, '木作', '2026-12-24', '2026-12-24', '林宅'), crewName: '阿明' }])
+      }),
+    )
+    return render(
+      <MemoryRouter>
+        <SchedulePage />
+      </MemoryRouter>,
+    )
+  }
+
+  beforeEach(() => {
+    puts = []
+    fresh = ming
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('shows one row per site, names the double booking and leads from an empty day to booking a crew', async () => {
+    const { container } = show()
+    const board = await screen.findByRole('list', { name: '各工地這兩週的行程' })
+    expect([...board.querySelectorAll('.board__name')].map((name) => name.textContent)).toEqual(['王宅', '林宅', '陳宅'])
+    expect(await screen.findByRole('button', { name: '業主 10:00，選材，林宅，12/22（二） 10:00' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '水電，阿明，王宅，12/23（三）～12/24（四），師傅已確認，撞期，也排在林宅' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '撞期' })).toHaveTextContent('撞期：阿明 12/24王宅、林宅')
+    expect(screen.getByRole('link', { name: '陳宅 12/22（二）排工班' })).toHaveAttribute('href', '/cases/3?tab=schedule&add=crew&on=2026-12-22')
+    expect(screen.queryByRole('link', { name: '王宅 12/23（三）排工班' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '陳宅 12/25（五）排工班' })).not.toBeInTheDocument()
+    expect(container.querySelector('[data-day="2026-12-25"]')).toHaveTextContent('五 休')
+  })
+
+  it('remembers the chosen view', async () => {
+    const first = show()
+    await screen.findByRole('list', { name: '各工地這兩週的行程' })
+    fireEvent.click(screen.getByRole('button', { name: '逐日清單' }))
+    expect(screen.getByRole('region', { name: '12/24（四）' })).toHaveTextContent('撞期：同一天也排在林宅')
+    first.unmount()
+    show()
+    expect(await screen.findByRole('region', { name: '12/24（四）' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '逐日清單' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens a visit, moves it past the days off and offers the message for the crew', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
+    const sheet = within(screen.getByRole('dialog', { name: '水電・阿明' }))
+    expect(sheet.getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(sheet.getByRole('link', { name: '看這筆排程 ›' })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-1')
+    fireEvent.click(sheet.getByRole('button', { name: '延後一天' }))
+    expect(sheet.getByText('12/24（四）～12/26（六）')).toBeInTheDocument()
+    expect(sheet.getByText('師傅要重新確認進場。')).toBeInTheDocument()
+    fireEvent.click(await sheet.findByRole('button', { name: '儲存新日期' }))
+    expect(await sheet.findByText('✓ 已改到 12/24（四）～12/26（六）')).toBeInTheDocument()
+    expect(puts).toEqual([expect.objectContaining({ trade: '水電', crewName: '阿明', startsOn: '2026-12-24', endsOn: '2026-12-26' })])
+    expect(decodeURIComponent(sheet.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('原本 12/23（三）～12/24（四），改成 12/24（四）～12/26（六）')
+    fireEvent.click(sheet.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('does not overwrite a visit that changed in the meantime', async () => {
+    show()
+    fresh = { ...ming, startsOn: '2026-12-28', endsOn: '2026-12-29' }
+    fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
+    fireEvent.click(screen.getByRole('button', { name: '延後一天' }))
+    fireEvent.click(await screen.findByRole('button', { name: '儲存新日期' }))
+    expect(await screen.findByText(/這筆排程剛剛改過，還沒存/)).toBeInTheDocument()
+    expect(puts).toEqual([])
   })
 })
