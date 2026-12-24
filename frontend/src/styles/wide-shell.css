@@ -59,10 +59,6 @@
     content: none;
   }
 
-  .sheet[aria-modal] > :is(.group, .unit-picks) {
-    flex: none;
-  }
-
   .page.desk {
     --desk-side: clamp(328px, 29vw, 392px);
     --desk-gap: 24px;
