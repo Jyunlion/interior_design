@@ -1,0 +1,52 @@
+.keep-photo-spot,
+.proposal-photo {
+  position: relative;
+}
+
+.keep-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.proposal-photo > .keep-photo {
+  width: 44px;
+}
+
+.keep-photo svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgb(28 43 45 / 62%);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.keep-photo--kept svg {
+  fill: var(--tape);
+  stroke: var(--tape);
+}
+
+.keep-photo-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.keep-photo-notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}

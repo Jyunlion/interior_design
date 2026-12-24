@@ -1,0 +1,147 @@
+import { useState, type ChangeEvent } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { inspirationsApi } from '../api/inspirations.ts'
+import type { Inspiration, InspirationLibrary } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import AppNav from '../components/AppNav.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import InspirationBoard from '../components/InspirationBoard.tsx'
+import InspirationFilters from '../components/InspirationFilters.tsx'
+import InspirationTagSheet from '../components/InspirationTagSheet.tsx'
+import InspirationViewer from '../components/InspirationViewer.tsx'
+import LibrarySwitch from '../components/LibrarySwitch.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { handOverChosenPhotos } from '../lib/inspirationBatch.ts'
+import { inspirationPath, newInspirationsPath } from '../lib/inspirationPlaces.ts'
+import { everyInspiration, filterInspirations, type InspirationFilter } from '../lib/inspirations.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+
+type PageState = { notice?: string; opened?: boolean } | null
+
+const nearlyFull = 0.9
+
+function InspirationsPage() {
+  const library = useLoaded('inspirations', inspirationsApi.list)
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const state = useLocation().state as PageState
+  const [filter, setFilter] = useState(everyInspiration)
+  const [selected, setSelected] = useState<number[] | null>(null)
+  const [tagging, setTagging] = useState(false)
+  const [notice, setNotice] = useState(state?.notice ?? '')
+  const photos = library.value?.photos ?? []
+  const limit = library.value?.limit ?? 0
+  const matching = filterInspirations(photos, filter)
+  const openId = Number(params.get('photo'))
+  const opened = photos.find(({ id }) => id === openId)
+  const browsed = matching.some(({ id }) => id === openId) ? matching : photos
+  const place = browsed.findIndex(({ id }) => id === openId)
+
+  function show(photo: Inspiration) {
+    navigate(inspirationPath(photo.id), { replace: opened !== undefined, state: { opened: opened ? state?.opened : true } })
+  }
+
+  function close() {
+    if (state?.opened) {
+      navigate(-1)
+    } else {
+      setParams({}, { replace: true })
+    }
+  }
+
+  function replacePhotos(change: (current: Inspiration[]) => Inspiration[]) {
+    if (library.value) {
+      library.set({ ...library.value, photos: change(library.value.photos) })
+    }
+  }
+
+  function toggle({ id }: Inspiration) {
+    setSelected((current) => (current?.includes(id) ? current.filter((other) => other !== id) : [...(current ?? []), id]))
+  }
+
+  function refilter(next: InspirationFilter) {
+    setNotice('')
+    setFilter(next)
+  }
+
+  function tagged(updated: InspirationLibrary) {
+    library.set(updated)
+    setNotice(`✓ ${selected?.length} 張加好標籤`)
+    setTagging(false)
+    setSelected(null)
+  }
+
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    handOverChosenPhotos(Array.from(event.target.files ?? []))
+    navigate(newInspirationsPath)
+  }
+
+  return (
+    <main className="page page--with-bar inspirations">
+      <PageHeader title="靈感圖庫" />
+      <LibrarySwitch />
+      {library.phase === 'loading' && <p className="muted">載入中…</p>}
+      <ErrorText message={library.error} />
+      {photos.length > 0 && (
+        <>
+          <InspirationFilters photos={photos} filter={filter} onChange={refilter} />
+          <div className="inspirations__count">
+            <span className="muted" role="status">
+              {notice || (selected ? '點照片來選' : limit > 0 && photos.length >= limit * nearlyFull ? `${photos.length} 張，最多 ${limit} 張` : `${matching.length} 張`)}
+            </span>
+            {!selected && (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => {
+                  setNotice('')
+                  setSelected([])
+                }}
+              >
+                選取
+              </button>
+            )}
+          </div>
+          {matching.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={matching} selected={selected ?? undefined} onTap={selected ? toggle : show} />}
+        </>
+      )}
+      {library.value && photos.length === 0 && <p className="empty">把平常存的參考圖和完工照放進來，做提案時直接挑。</p>}
+      {selected ? (
+        <ActionBar>
+          <button type="button" className="button button--secondary" onClick={() => setSelected(null)}>
+            取消
+          </button>
+          <button type="button" className="button button--primary" disabled={selected.length === 0} onClick={() => setTagging(true)}>
+            {selected.length > 0 ? `${selected.length} 張加標籤` : '加標籤'}
+          </button>
+        </ActionBar>
+      ) : (
+        <>
+          <label className="button button--primary inspirations__add">
+            ＋ 加照片
+            <input className="visually-hidden" type="file" accept="image/*" multiple onChange={choose} />
+          </label>
+          <AppNav />
+        </>
+      )}
+      {tagging && selected && <InspirationTagSheet ids={selected} onTagged={tagged} onClose={() => setTagging(false)} />}
+      {opened && (
+        <InspirationViewer
+          key={opened.id}
+          photo={opened}
+          previous={browsed[place - 1]}
+          next={browsed[place + 1]}
+          onShow={show}
+          onChanged={(changed) => replacePhotos((current) => current.map((photo) => (photo.id === changed.id ? changed : photo)))}
+          onDeleted={(gone) => {
+            close()
+            replacePhotos((current) => current.filter(({ id }) => id !== gone.id))
+          }}
+          onClose={close}
+        />
+      )}
+    </main>
+  )
+}
+
+export default InspirationsPage

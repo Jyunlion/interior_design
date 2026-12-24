@@ -4176,3 +4176,32 @@ export type DesignOverview = {
   measuredSpaces: number
   surfaceSpaces: number
 }
+
+export type InspirationInput = { room: string; styles: string[]; note: string; source: string; favourite: boolean }
+
+export type InspirationBatchInput = Omit<InspirationInput, 'favourite'> & { photoIds: number[] }
+
+export type InspirationTagsInput = { ids: number[]; room: string; styles: string[] }
+
+export type InspirationFromPhotoInput = { room: string }
+
+export type InspirationPicksInput = { ids: number[] }
+
+export type Inspiration = InspirationInput & {
+  id: number
+  createdAt: string
+  sourceCaseId?: number
+  sourceCaseName?: string
+  withoutConsent: boolean
+  proposedCases: number
+  likedByCases: number
+  dislikedByCases: number
+}
+
+export type InspirationLibrary = { photos: Inspiration[]; limit: number }
+
+export type InspirationBatchResult = { added: number; duplicate: number }
+
+export type SavedInspiration = { id: number; created: boolean }
+
+export type CaseInspirationPhoto = { photoId: number; inspirationId: number; liked: boolean; disliked: boolean }

@@ -19,6 +19,7 @@ import {
   type ProposalDraft,
 } from '../lib/proposals.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
+import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -48,6 +49,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const needsGate = useNeedsGate(proposal.caseId)
+  const kept = useKeptPhotos(proposal.caseId)
 
   const save = useCallback((value: ProposalDraft) => api.updateProposal(proposal.id, toProposalInput(value)), [proposal.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
@@ -203,6 +205,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
                 key={section.key}
                 caseId={proposal.caseId}
                 section={section}
+                kept={kept}
                 first={index === 0}
                 onChange={(update) => changeSection(option.key, section.key, update)}
                 onMoveUp={() => changeOption(option.key, (current) => ({ ...current, sections: movedEarlier(current.sections, current.sections.findIndex((other) => other.key === section.key)) }))}

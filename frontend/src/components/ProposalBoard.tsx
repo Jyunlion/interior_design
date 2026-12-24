@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { thumbUrl } from '../api/client.ts'
 import type { ProposalOption, ProposalReaction } from '../api/types.ts'
 import { proposalOptionAnchor } from '../lib/proposals.ts'
@@ -8,13 +9,14 @@ type Props = {
   marks?: Record<string, ProposalReaction>
   onMark?: (itemId: number, reaction: ProposalReaction) => void
   chosenLabel?: string
+  photoAction?: (photoId: number, label: string, space: string) => ReactNode
 }
 
 const reactionLabels: Record<ProposalReaction, string> = { like: '喜歡', dislike: '不要' }
 
 const reactions: ProposalReaction[] = ['like', 'dislike']
 
-function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '業主選這個' }: Props) {
+function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '業主選這個', photoAction }: Props) {
   return options.map((option) => (
     <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name}>
       <div className="row">
@@ -45,6 +47,7 @@ function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '�
                     <a href={photoSrc(item.photoId)} target="_blank" rel="noreferrer">
                       <img src={thumbUrl(photoSrc(item.photoId))} alt={label} loading="lazy" />
                     </a>
+                    {photoAction?.(item.photoId, label, section.name)}
                     {(item.title || item.spec) && (
                       <p className="proposal-photo__caption">
                         {item.title && <strong>{item.title}</strong>}

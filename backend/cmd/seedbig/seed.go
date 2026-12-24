@@ -465,6 +465,16 @@ var seedStatements = []string{
 
 	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
 
+	`INSERT INTO inspirations (file_name, content_type, content_hash, room, styles, note, source, favourite, source_case_id, created_at, updated_at, saved_at)
+	 SELECT 'inspiration-' || n || '.jpg', 'image/jpeg', md5('inspiration-' || n), (ARRAY['living','dining','kitchen','master','second','kids','study','bath','entry','balcony','detail',''])[n % 12 + 1],
+	        CASE WHEN n % 5 = 0 THEN '[]' ELSE jsonb_build_array((ARRAY['modern','nordic','japanese','cream','wabisabi','industrial','luxury'])[n % 7 + 1]) END,
+	        CASE WHEN n % 4 = 0 THEN '電視牆收邊 ' || n ELSE '' END, CASE WHEN n % 3 = 0 THEN '設計雜誌 ' || n ELSE '' END, n % 40 = 0,
+	        CASE WHEN n % 6 = 0 THEN (SELECT MIN(id) FROM cases) + n % 4 END, :now, :now, :now
+	 FROM generate_series(1, 400) n`,
+
+	`UPDATE photos SET inspiration_id = (SELECT MIN(id) FROM inspirations) + photos.id % 400
+	 WHERE id IN (SELECT photo_id FROM design_proposal_items) AND id % 3 = 0`,
+
 	`UPDATE site_log_phrases SET created_at = :now`,
 }
 

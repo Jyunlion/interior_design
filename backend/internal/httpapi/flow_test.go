@@ -105,6 +105,11 @@ func (tc *testClient) uploadPhoto(caseID int64) store.Photo {
 
 func (tc *testClient) uploadPhotoTo(path string, wantStatus int, out any) {
 	tc.t.Helper()
+	tc.uploadContentTo(path, "fake jpeg", wantStatus, out)
+}
+
+func (tc *testClient) uploadContentTo(path, content string, wantStatus int, out any) {
+	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
 	header := textproto.MIMEHeader{}
@@ -114,7 +119,7 @@ func (tc *testClient) uploadPhotoTo(path string, wantStatus int, out any) {
 	if err != nil {
 		tc.t.Fatalf("create part: %v", err)
 	}
-	_, _ = part.Write([]byte("\xff\xd8\xff fake jpeg"))
+	_, _ = part.Write([]byte("\xff\xd8\xff " + content))
 	_ = writer.Close()
 	request, err := http.NewRequest(http.MethodPost, tc.server.URL+path, &buffer)
 	if err != nil {

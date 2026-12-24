@@ -96,6 +96,8 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	materialUnsaved := uploadedPhotoID(env.testClient, "/api/material-photos")
 	env.fetchStatus(fmt.Sprintf("/api/material-photos/%d?size=thumb", materialUnsaved), http.StatusOK)
 	material := env.newMaterial(store.MaterialInput{Name: "地磚", PhotoIDs: []int64{uploadedPhotoID(env.testClient, "/api/material-photos")}})
+	inspirationUnsaved := env.uploadInspiration("never saved")
+	inspirationSaved := env.newInspiration("saved", store.InspirationBatchInput{Room: "living"})
 	intakeUnkept := uploadedPhotoID(visitor, "/api/share/"+intake.Token+"/intake-photos")
 
 	stale := []trackedUpload{
@@ -107,6 +109,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("concealed work photo the designer removed", "photos", detached),
 		env.track("intake photo never submitted", "client_intake_photos", intakeUnkept),
 		env.track("library photo never saved", "material_photos", materialUnsaved),
+		env.track("inspiration never saved", "inspirations", inspirationUnsaved),
 	}
 	kept := []trackedUpload{
 		env.track("designer stray upload", "photos", designerStray.ID),
@@ -116,6 +119,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("crew issue photo", "photos", crewIssueReported),
 		env.track("concealed work photo", "photos", concealed),
 		env.track("library material photo", "material_photos", material.PhotoIDs[0]),
+		env.track("saved inspiration", "inspirations", inspirationSaved.ID),
 	}
 
 	*env.clock = env.clock.Add(6 * 24 * time.Hour)
@@ -127,7 +131,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 
 	*env.clock = env.clock.Add(24*time.Hour + time.Minute)
 	result := env.runBackupJob(testJobToken, http.StatusOK)
-	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1}
+	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1, Inspirations: 1}
 	if result.ShareUploads == nil || *result.ShareUploads != want {
 		t.Fatalf("cleanup summary: %+v, want %+v", result.ShareUploads, want)
 	}

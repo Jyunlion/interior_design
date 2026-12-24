@@ -9,7 +9,7 @@
 
 設計師把參考照片、材質說明與配色整理成一頁，用 LINE 傳給業主挑方向，風格定了再報價。
 
-不做：AI 生圖、3D。修改次數與委託單對照見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)，轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)。
+不做：AI 生圖、3D。修改次數與委託單對照見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)，轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)，從靈感圖庫挑照片見 [inspiration-library](2026-12-24-inspiration-library.md)。
 
 ## 畫面
 

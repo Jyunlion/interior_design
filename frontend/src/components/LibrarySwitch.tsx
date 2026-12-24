@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { inspirationsPath } from '../lib/inspirationPlaces.ts'
 import { materialsPath } from '../lib/materials.ts'
 import '../styles/materials.css'
 
@@ -12,6 +13,9 @@ function LibrarySwitch() {
       </NavLink>
       <NavLink className={optionClass} to={materialsPath}>
         材料
+      </NavLink>
+      <NavLink className={optionClass} to={inspirationsPath}>
+        靈感
       </NavLink>
     </nav>
   )

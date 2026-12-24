@@ -3,8 +3,12 @@ import { materialsApi, photoUrl, thumbUrl } from '../api/client.ts'
 import type { ProposalItemInput } from '../api/types.ts'
 import { movedEarlier } from '../lib/movedEarlier.ts'
 import type { DraftSection } from '../lib/proposals.ts'
+import { roomOfSpace } from '../lib/roomOfSpace.ts'
+import type { KeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useUndoableUpdate } from '../lib/useUndoableRemoval.ts'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
+import InspirationPicker from './InspirationPicker.tsx'
+import ErrorText from './ErrorText.tsx'
 import MaterialPicker from './MaterialPicker.tsx'
 import PhotoUploader from './PhotoUploader.tsx'
 import ProposalColors from './ProposalColors.tsx'
@@ -13,6 +17,7 @@ import UndoNotice from './UndoNotice.tsx'
 type Props = {
   caseId: number
   section: DraftSection
+  kept: KeptPhotos
   first: boolean
   onChange: (update: (section: DraftSection) => DraftSection) => void
   onMoveUp: () => void
@@ -20,12 +25,13 @@ type Props = {
   onPendingChange: (pending: number) => void
 }
 
-function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRemove, onPendingChange }: Props) {
+function ProposalSectionCard({ caseId, section, kept, first, onChange, onMoveUp, onRemove, onPendingChange }: Props) {
   const [openPhoto, setOpenPhoto] = useState<number | null>(null)
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<'inspiration' | 'material' | null>(null)
   const label = section.name.trim() || '這個區塊'
   const openIndex = section.items.findIndex((item) => item.photoId === openPhoto)
   const opened = section.items[openIndex]
+  const inLibrary = opened && kept.idOf(opened.photoId) !== undefined
 
   function changeItems(update: (items: ProposalItemInput[]) => ProposalItemInput[]) {
     onChange((current) => ({ ...current, items: update(current.items) }))
@@ -35,6 +41,11 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
 
   function changePhoto(photoId: number, change: Partial<ProposalItemInput>) {
     changeItems((items) => items.map((item) => (item.photoId === photoId ? { ...item, ...change } : item)))
+  }
+
+  function addInspirations(picked: ProposalItemInput[]) {
+    changeItems((items) => [...items, ...picked.filter(({ photoId }) => !items.some((item) => item.photoId === photoId))])
+    kept.refresh()
   }
 
   async function addFromLibrary(materialId: number) {
@@ -104,6 +115,14 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
               完成
             </button>
           </div>
+          {inLibrary ? (
+            <p className="muted">✓ 在靈感圖庫裡</p>
+          ) : (
+            <button type="button" className="button button--quiet button--small" onClick={() => void kept.keep(opened.photoId, roomOfSpace(section.name))}>
+              存到靈感圖庫
+            </button>
+          )}
+          <ErrorText message={kept.last?.photoId === opened.photoId ? kept.last.error : ''} />
         </div>
       )}
       <UndoNotice removal={removal} />
@@ -114,10 +133,16 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
         addLabel="加照片（可一次選多張）"
         waitingAction="傳給業主"
       />
-      <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
-        從材料庫加入
-      </button>
-      {picking && <MaterialPicker onPick={(material) => addFromLibrary(material.id)} onClose={() => setPicking(false)} />}
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={() => setPicking('inspiration')}>
+          從靈感圖庫挑
+        </button>
+        <button type="button" className="button button--secondary" onClick={() => setPicking('material')}>
+          從材料庫加入
+        </button>
+      </div>
+      {picking === 'inspiration' && <InspirationPicker caseId={caseId} space={section.name} placed={section.items.map(({ photoId }) => photoId)} onAdd={addInspirations} onClose={() => setPicking(null)} />}
+      {picking === 'material' && <MaterialPicker onPick={(material) => addFromLibrary(material.id)} onClose={() => setPicking(null)} />}
       <label className="field">
         <span>說明（選填）</span>
         <textarea

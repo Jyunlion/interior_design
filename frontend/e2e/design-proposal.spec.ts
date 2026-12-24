@@ -1,8 +1,28 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+async function drawnPhotos(page: Page, count: number) {
+  const drawn = await page.evaluate((amount) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 48
+    const pen = canvas.getContext('2d') as CanvasRenderingContext2D
+    return Array.from({ length: amount }, () => {
+      for (let x = 0; x < 8; x++) {
+        for (let y = 0; y < 6; y++) {
+          pen.fillStyle = `hsl(${Math.random() * 360} 60% 60%)`
+          pen.fillRect(x * 8, y * 8, 8, 8)
+        }
+      }
+      return canvas.toDataURL('image/png').split(',')[1]
+    })
+  }, count)
+  return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
+}
 
 test('designer sends a design proposal, the client picks an option, and that version is locked', async ({ page, browser }) => {
   const caseName = `E2E 何宅提案 ${uniqueSuffix()}`
@@ -91,6 +111,22 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await page.goBack()
   })
 
+  const credit = `設計雜誌 ${uniqueSuffix()}`
+
+  await test.step('designer keeps reference photos in the inspiration library, tagged together', async () => {
+    const proposalUrl = page.url()
+    await page.goto('/catalog/materials')
+    await page.getByRole('link', { name: '靈感', exact: true }).click()
+    await page.getByLabel('＋ 加照片').setInputFiles(await drawnPhotos(page, 2))
+    await expect(page.getByRole('button', { name: '存 2 張到圖庫' })).toBeEnabled()
+    await page.getByRole('button', { name: '客廳', exact: true }).click()
+    await page.getByRole('button', { name: '北歐', exact: true }).click()
+    await page.getByLabel('出處（選填）').fill(credit)
+    await page.getByRole('button', { name: '存 2 張到圖庫' }).click()
+    await expect(page.getByText('✓ 已加 2 張')).toBeVisible()
+    await page.goto(proposalUrl)
+  })
+
   await test.step('a new draft leaves the old link alone until it is sent', async () => {
     await page.getByRole('button', { name: '改成第 2 版' }).click()
     await expect(page.getByRole('heading', { name: '設計提案（第 2 版）' })).toBeVisible()
@@ -100,12 +136,42 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await clientPage.goto(oldPath)
     await expect(clientPage.getByText(/選了「方案 B 深色」/)).toBeVisible()
     await expect(clientPage.getByText(/這是舊版/)).toHaveCount(0)
+    await page.getByRole('button', { name: '從靈感圖庫挑' }).click()
+    const picker = page.getByRole('dialog', { name: '從靈感圖庫挑' })
+    await picker.getByRole('button', { name: '搜尋', exact: true }).click()
+    await picker.getByLabel('搜尋靈感圖庫').fill(credit)
+    await picker.getByRole('button', { name: '照片 2，客廳、北歐', exact: true }).click()
+    await picker.getByRole('button', { name: '照片 1，客廳、北歐', exact: true }).click()
+    await picker.getByRole('button', { name: '加入 2 張' }).click()
+    await expect(page.getByRole('button', { name: /^整體風格照片 5：/ })).toBeVisible()
     await page.getByRole('button', { name: '傳給業主' }).click()
     await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
     await clientPage.reload()
     await expect(clientPage.getByText(/這是舊版/)).toBeVisible()
     await clientPage.getByRole('link', { name: '看第 2 版' }).click()
     await expect(clientPage.getByRole('button', { name: '送出我的選擇' })).toBeVisible()
+    const picked = clientPage.getByRole('img', { name: '整體風格照片 5' })
+    await picked.scrollIntoViewIfNeeded()
+    await expect.poll(() => picked.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(clientPage.getByText(credit)).toHaveCount(0)
+    await expect(clientPage.getByText('北歐')).toHaveCount(0)
+  })
+
+  await test.step('deleting a library photo keeps it in the sent proposal', async () => {
+    await page.goto('/catalog/inspiration')
+    await page.getByRole('button', { name: '搜尋', exact: true }).click()
+    await page.getByLabel('搜尋靈感圖庫').fill(credit)
+    await page.getByRole('button', { name: '照片 1，客廳、北歐', exact: true }).click()
+    const viewer = page.getByRole('dialog', { name: '靈感照片' })
+    await expect(viewer.getByText('提案用過 1 案')).toBeVisible()
+    await viewer.getByRole('button', { name: '刪除' }).click()
+    await viewer.getByRole('button', { name: '確定刪除' }).click()
+    await expect(viewer).toHaveCount(0)
+    await expect(page.getByRole('list', { name: '靈感照片' }).getByRole('listitem')).toHaveCount(1)
+    await clientPage.reload()
+    const kept = clientPage.getByRole('img', { name: '整體風格照片 5' })
+    await kept.scrollIntoViewIfNeeded()
+    await expect.poll(() => kept.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   })
 
   const secondPath = new URL(clientPage.url()).pathname

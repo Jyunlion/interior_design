@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, Case, CaseBeforeAfter as CaseBeforeAfterData, PairablePhoto } from '../../api/types.ts'
 import { groupPairablePhotos, maxBeforeAfterPairs, maxSpaceLength, movedIds, spaceChips } from '../../lib/beforeAfter.ts'
+import { roomOfSpace } from '../../lib/roomOfSpace.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
+import { type KeptPhotos, useKeptPhotos } from '../../lib/useKeptPhotos.ts'
 
 type Side = 'before' | 'after'
 type Draft = {
@@ -180,6 +183,7 @@ function PairForm({
 
 type RowProps = {
   pair: BeforeAfterPair
+  kept: KeptPhotos
   readOnly: boolean
   first: boolean
   last: boolean
@@ -188,19 +192,25 @@ type RowProps = {
   onDelete: () => void
 }
 
-function PairRow({ pair, readOnly, first, last, onMove, onEdit, onDelete }: RowProps) {
+function PairRow({ pair, kept, readOnly, first, last, onMove, onEdit, onDelete }: RowProps) {
   const [confirming, setConfirming] = useState(false)
   return (
     <li className="group__item stack">
       <span className="group__title">{pair.space}</span>
       <div className="before-after-pick">
-        {(['before', 'after'] as Side[]).map((side) => (
-          <figure key={side} className="before-after-pick__slot">
-            <img src={thumbUrl(photoUrl(side === 'before' ? pair.beforePhotoId : pair.afterPhotoId))} alt={`${pair.space}${sideLabels[side]}`} loading="lazy" />
-            <figcaption>{sideLabels[side]}</figcaption>
-          </figure>
-        ))}
+        {(['before', 'after'] as Side[]).map((side) => {
+          const photoId = side === 'before' ? pair.beforePhotoId : pair.afterPhotoId
+          const label = `${pair.space}${sideLabels[side]}`
+          return (
+            <figure key={side} className="before-after-pick__slot keep-photo-spot">
+              <img src={thumbUrl(photoUrl(photoId))} alt={label} loading="lazy" />
+              <KeepPhoto kept={kept} photoId={photoId} label={label} room={roomOfSpace(pair.space)} />
+              <figcaption>{sideLabels[side]}</figcaption>
+            </figure>
+          )
+        })}
       </div>
+      <KeepPhotoNotice kept={kept} photoIds={[pair.beforePhotoId, pair.afterPhotoId]} />
       {!readOnly && (
         <div className="button-row">
           <button type="button" className="button button--quiet button--small" disabled={first} aria-label={`上移：${pair.space}`} onClick={() => onMove(-1)}>
@@ -232,6 +242,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
   const rows = useRowEditors()
   const [error, setError] = useState('')
   const startRequest = useLatestRequest()
+  const kept = useKeptPhotos(caseData.id)
 
   const load = useCallback(() => {
     const isLatest = startRequest()
@@ -307,6 +318,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
               <PairRow
                 key={pair.id}
                 pair={pair}
+                kept={kept}
                 readOnly={Boolean(caseData.archivedAt)}
                 first={index === 0}
                 last={index === data.pairs.length - 1}
