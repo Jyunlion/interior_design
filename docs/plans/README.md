@@ -306,3 +306,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [portfolio-follow-ups](2026-12-24-portfolio-follow-ups.md) | 作品集補強：照片順序、同意草稿、施工前照片、有沒有打開、搜尋找功能 | #564 |
 | [progress-page-like-home](2026-12-24-progress-page-like-home.md) | 業主進度頁更像家的進度：封面文字、急件與一行待辦、日期改了的說明 | #563 |
 | [proposal-from-liked-photos](2026-12-24-proposal-from-liked-photos.md) | 用業主喜歡的照片長出提案初稿，提案編輯改成排版 | #565 |
+| [one-page-per-space](2026-12-24-one-page-per-space.md) | 空間總覽與一個空間一頁：定了多少、還差什麼、直接加、上一間／下一間 | #568 |
+| [open-offline](2026-12-24-open-offline.md) | 沒網路也能打開 App 看今天的案件，登出就清掉 | #570 |
+| [quote-book](2026-12-24-quote-book.md) | 報價連結與列印版像報價書：先看家與花費分配，再看明細 | #567 |
+| [small-gaps-round-10](2026-12-24-small-gaps-round-10.md) | 返回準備單、提醒語氣、照片打包去掉地點、iPad 橫放等小缺口 | #571 |
+| [weekly-home-report](2026-12-24-weekly-home-report.md) | 新家週報：挑好照片與初稿、放上進度頁、每一週可回顧、沒傳會提醒 | #569 |
