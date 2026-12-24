@@ -10,7 +10,7 @@ describe('plainTerms', () => {
   })
 
   it('says nothing about words everyone knows or model numbers that only look alike', () => {
-    expect(found('米白壁磚', '型號 E10')).toEqual([])
+    expect(found('米白壁磚', '型號 E10', '白 mrq1e1x', 'HE0 把手', '編號 A1B')).toEqual([])
   })
 
   it('explains wall thickness and the units a quote is priced in', () => {
