@@ -5,9 +5,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
-  type Booking,
-  bookingConflicts,
-  bookingRange,
   conflictNotice,
   contactPatch,
   contactsByTrade,
@@ -34,7 +31,7 @@ import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
 import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
@@ -75,7 +72,7 @@ import '../../styles/crew-card.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
-import { useSettledLoad } from '../../lib/useSettledLoad.ts'
+import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 
@@ -162,6 +159,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const asksToAdd = params.get('add') === 'crew'
   const [adding, setAdding] = useState(false)
   const [addArrival, setAddArrival] = useState('')
+  const [addingOn, setAddingOn] = useState('')
   const [dismissedStart, setDismissedStart] = useState('')
   const [booking, setBooking] = useState('')
   if (asksToBook && booking !== arrival) {
@@ -169,11 +167,12 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }
   if (asksToAdd && addArrival !== arrival) {
     setAddArrival(arrival)
+    setAddingOn(params.get('on') ?? '')
     setAdding(true)
   }
   useEffect(() => {
     if (asksToBook || asksToAdd) {
-      setParams((current) => new URLSearchParams([...current].filter(([name]) => name !== 'visit' && name !== 'add')), { replace: true })
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['visit', 'add', 'on'].includes(name))), { replace: true })
     }
   }, [asksToBook, asksToAdd, setParams])
   const loaded = assignments !== null
@@ -214,6 +213,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   function startAdding() {
     setCreated(null)
+    setAddingOn('')
     setAdding(true)
   }
 
@@ -244,10 +244,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ErrorText message={error} reveal />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
       {showsForm && (
-        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : 'add'} label="排工班">
+        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : `add-${addingOn}`} label="排工班">
           {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
           <AssignmentForm
-            startWith={startWith}
+            startWith={startWith ?? (addingOn ? { startsOn: addingOn } : undefined)}
             caseId={caseData.id}
             calendar={caseData.workCalendar}
             crews={crews}
@@ -341,17 +341,6 @@ function leadingCrew(assignments: CaseCrewAssignment[], today: string): number |
   return (coming.find((assignment) => unseenChangeText(assignment) !== '') ?? coming[0])?.id
 }
 
-type BookingCheck = Needed & { conflicts: CrewAssignment[] }
-
-function useBookingConflicts(booking: Booking, calendar: WorkCalendar | undefined, excludeId?: number): BookingCheck {
-  const { crewName, startsOn, endsOn } = booking
-  const range = bookingRange({ crewName, startsOn, endsOn })
-  const from = range?.from ?? ''
-  const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : (range?.to ?? '')
-  const nearby = useSettledLoad(range ? `bookings:${from}:${to}` : null, () => api.listSchedule(from, to))
-  return { phase: nearby.phase, reload: nearby.reload, conflicts: bookingConflicts(nearby.value ?? [], booking, calendar, excludeId) }
-}
-
 type FormProps = {
   caseId?: number
   calendar?: WorkCalendar
@@ -363,7 +352,7 @@ type FormProps = {
   needs: Needed[]
   editingId?: number
   initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
-  startWith?: Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone'>
+  startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn'>>
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   onCancel?: () => void

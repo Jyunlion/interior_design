@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { focusIsLost, focusRegion } from '../../lib/focus.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { newQuickDraft, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
+import { useModalFocus } from '../../lib/useModalFocus.ts'
 import { useQuickCases } from '../../lib/useQuickCases.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import QuickCaseBar from './QuickCaseBar.tsx'
@@ -22,26 +22,6 @@ export type QuickCaptureSheetProps = {
 type Step = { draft: QuickDraft; files: File[] }
 
 const titles: Record<QuickKind, string> = { log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失' }
-
-function useModalFocus(sheet: RefObject<HTMLElement | null>, opener: RefObject<HTMLElement | null>, content: unknown) {
-  useEffect(() => {
-    const page = document.getElementById('root')
-    const button = opener.current
-    page?.setAttribute('inert', '')
-    document.body.style.overflow = 'hidden'
-    return () => {
-      page?.removeAttribute('inert')
-      document.body.style.overflow = ''
-      button?.focus({ preventScroll: true })
-    }
-  }, [opener])
-
-  useEffect(() => {
-    if (focusIsLost() || !sheet.current?.contains(document.activeElement)) {
-      focusRegion(sheet.current)
-    }
-  }, [sheet, content])
-}
 
 function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureSheetProps) {
   const [today] = useState(todayInTaipei)

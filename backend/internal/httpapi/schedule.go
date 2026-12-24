@@ -9,6 +9,7 @@ import (
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/schedule":                               a.listSchedule,
+		"GET /api/schedule/sites":                         a.listScheduleSites,
 		"GET /api/crews":                                  a.listCrews,
 		"GET /api/cases/{id}/crew-last-pay":               a.crewLastPay,
 		"GET /api/cases/{id}/schedule":                    a.listCaseSchedule,
@@ -44,6 +45,12 @@ func (a *api) listSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	entries, err := a.withCrewInsurance(r.Context(), assignments)
 	respond(w, http.StatusOK, entries, err)
+}
+
+func (a *api) listScheduleSites(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	sites, err := a.store.ListScheduleSites(r.Context(), query.Get("from"), query.Get("to"))
+	respond(w, http.StatusOK, sites, err)
 }
 
 func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {

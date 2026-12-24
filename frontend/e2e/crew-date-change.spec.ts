@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-').map(Number)
@@ -87,4 +87,45 @@ test('crew sees what the date was after the designer moves it, confirms again, f
   await crew.close()
   expect(designerFailures).toEqual([])
   expect(crewFailures).toEqual([])
+})
+
+test('designer moves a visit on the two-week board and the crew sees the new date', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const crewName = `阿土${suffix}`
+  const [starts, moved] = [taipeiDaysFromToday(1), taipeiDaysFromToday(2)]
+  await logIn(page)
+  const ids: number[] = []
+  for (const site of ['甲', '乙']) {
+    const { id } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `看板${site}${suffix}`, ...worksEveryDay })
+    ids.push(id)
+  }
+  const visit = { trade: '泥作', crewName, crewPhone: '', startsOn: starts, endsOn: starts, note: '', sundayWork: true, agreedPay: null, dayRate: null }
+  const first = await apiCall<{ id: number }>(page, 'POST', `/cases/${ids[0]}/schedule`, visit)
+  await apiCall(page, 'POST', `/cases/${ids[1]}/schedule`, visit)
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${first.id}/link`)
+  const { client, clientPage } = await openClient(browser)
+  await clientPage.goto(`/s/${token}`)
+  await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
+  await expect(clientPage.getByText('已確認進場')).toBeVisible()
+
+  await page.goto('/schedule')
+  const bar = page.getByRole('button', { name: new RegExp(`^泥作，${crewName}，看板甲`) })
+  await expect(bar).toHaveAccessibleName(new RegExp(`撞期，也排在看板乙${suffix}`))
+  await expectNoSidewaysScroll(page)
+  await bar.click()
+  const sheet = page.getByRole('dialog', { name: `泥作・${crewName}` })
+  await sheet.getByRole('button', { name: '延後一天' }).click()
+  await sheet.getByRole('button', { name: '儲存新日期' }).click()
+  await expect(sheet.getByText(/^✓ 已改到/)).toBeVisible()
+  await expectLinkText(sheet.getByRole('link', { name: '傳到 LINE' }), '重新確認')
+  await sheet.getByRole('button', { name: '關閉' }).click()
+  await expect(bar).toBeFocused()
+  await expect(bar).not.toHaveAccessibleName(/撞期/)
+
+  await clientPage.reload()
+  await expect(clientPage.getByText(`日期改了：原本 ${monthDay(starts)}，改成 ${monthDay(moved)}，請重新確認`)).toBeVisible()
+  await client.close()
+
+  await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}`, exact: false }).click()
+  await expect(page.getByRole('group', { name: '排工班' }).getByLabel('進場日')).toHaveValue(moved)
 })

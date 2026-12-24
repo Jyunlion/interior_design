@@ -4241,3 +4241,5 @@ export type DrawingPlan = PlanDrawing & {
 export type PlanSpots = { drawings: PlanDrawing[]; spots: PlanSpot[]; unplaced: number }
 
 export type SharedPlan = { documentId: number; image: string; marks: PlanPin[]; items: PlanItem[] }
+
+export type ScheduleSite = { caseId: number; caseName: string; workCalendar: WorkCalendar }

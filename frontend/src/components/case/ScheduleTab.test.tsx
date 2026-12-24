@@ -99,6 +99,21 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678' })
   })
 
+  it('opens the form with the day picked on the board', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=schedule&add=crew&on=2027-03-09']}>
+        <ScheduleTab caseData={caseData} />
+        <Address />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByLabelText('進場日')).toHaveValue('2027-03-09')
+    expect(screen.queryByText(/先把/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '排工班' }))
+    expect(screen.getByLabelText('進場日')).not.toHaveValue('2027-03-09')
+  })
+
   it('shows who comes when first and opens the form from the next step link', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
     render(
