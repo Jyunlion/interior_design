@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Jyunlion/interior_design/backend/internal/photometa/photometatest"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -60,7 +61,7 @@ func TestPublicUploadsRejectFilesThatAreNotTheDeclaredImage(t *testing.T) {
 		client.uploadFileTo(path, "image/jpeg", []byte("<html><script>alert(1)</script></html>"), http.StatusBadRequest)
 		client.uploadFileTo(path, "image/png", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), http.StatusBadRequest)
 		client.uploadFileTo(path, "text/html", []byte("\xff\xd8\xff fake jpeg"), http.StatusBadRequest)
-		client.uploadFileTo(path, "image/jpeg", []byte("\xff\xd8\xff fake jpeg"), http.StatusCreated)
+		client.uploadFileTo(path, "image/jpeg", photometatest.JPEG(4, 3), http.StatusCreated)
 	}
 }
 

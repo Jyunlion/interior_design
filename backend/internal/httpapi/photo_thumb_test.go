@@ -140,9 +140,10 @@ func TestPhotoThumbnailFallsBackToOriginal(t *testing.T) {
 	tc.login()
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "無法解碼"}, http.StatusCreated, &c)
-	photo := tc.uploadPhoto(c.ID)
-	contentType, data := tc.fetch(fmt.Sprintf("/api/photos/%d?size=thumb", photo.ID))
-	if contentType != "image/jpeg" || !bytes.HasPrefix(data, []byte("\xff\xd8\xff fake")) {
+	broken := []byte("\xff\xd8\xff not a picture")
+	photo := tc.uploadFileTo(fmt.Sprintf("/api/cases/%d/photos", c.ID), "image/jpeg", broken, http.StatusCreated)
+	contentType, data := tc.fetch(fmt.Sprintf("/api/photos/%d?size=thumb", photo))
+	if contentType != "image/jpeg" || !bytes.Equal(data, broken) {
 		t.Errorf("fallback = %q %q", contentType, data)
 	}
 }

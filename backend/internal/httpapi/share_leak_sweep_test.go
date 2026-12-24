@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/photometa/photometatest"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -961,6 +962,9 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 					if other != token && !own && !slices.Contains(rule.tokenKinds, otherKind) && strings.Contains(body, other) {
 						t.Errorf("GET %s leaks a %s link token", path, otherKind)
 					}
+				}
+				if strings.Contains(body, photometatest.Place) {
+					t.Errorf("GET %s tells where a photo was taken", path)
 				}
 				if strings.Contains(body, seed.otherCaseLink) {
 					t.Errorf("GET %s leaks another case's progress link", path)

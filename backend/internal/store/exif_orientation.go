@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+
+	"github.com/Jyunlion/interior_design/backend/internal/photometa"
 )
 
 func jpegOrientation(data []byte) int {
@@ -21,43 +23,9 @@ func jpegOrientation(data []byte) int {
 		}
 		segment := data[offset+4 : offset+2+length]
 		if marker == 0xE1 && bytes.HasPrefix(segment, []byte("Exif\x00\x00")) {
-			return tiffOrientation(segment[6:])
+			return photometa.Orientation(segment[6:])
 		}
 		offset += 2 + length
-	}
-	return 1
-}
-
-func tiffOrientation(tiff []byte) int {
-	if len(tiff) < 8 {
-		return 1
-	}
-	var order binary.ByteOrder
-	switch string(tiff[:2]) {
-	case "II":
-		order = binary.LittleEndian
-	case "MM":
-		order = binary.BigEndian
-	default:
-		return 1
-	}
-	ifd := int(order.Uint32(tiff[4:8]))
-	if ifd+2 > len(tiff) {
-		return 1
-	}
-	count := int(order.Uint16(tiff[ifd : ifd+2]))
-	for i := range count {
-		entry := ifd + 2 + i*12
-		if entry+12 > len(tiff) {
-			return 1
-		}
-		if order.Uint16(tiff[entry:entry+2]) == 0x0112 {
-			value := int(order.Uint16(tiff[entry+8 : entry+10]))
-			if value >= 1 && value <= 8 {
-				return value
-			}
-			return 1
-		}
 	}
 	return 1
 }
