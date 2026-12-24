@@ -291,3 +291,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [pin-changes-tell-crew](2026-12-24-pin-changes-tell-crew.md) | 圖釘改了會告訴師傅、號碼各自連號、圖上當場記缺失、圖面清單有縮圖 | #550 |
 | [case-tabs-content-first](2026-12-24-case-tabs-content-first.md) | 點分頁先看到內容、黃點只標最急的事、「設計中」階段、封面自動挑選 | #551 |
 | [home-waiting-days](2026-12-24-home-waiting-days.md) | 首頁寫等了幾天、新增案件先問業主、洽談中的客人與素材庫好找 | #552 |
+| [one-notice-per-sheet](2026-12-24-one-notice-per-sheet.md) | 需求、插座、櫃體與提案頁的提醒收成一張卡，入口 JS 降到 98 kB | #556 |
+| [portfolio-link](2026-12-24-portfolio-link.md) | 作品集：完工案件做成作品，一條連結傳給新客，發布前確認業主同意 | #547 |
+| [progress-page-hero](2026-12-24-progress-page-hero.md) | 業主進度頁先看到新家 | #553 |
+| [shift-later-trades](2026-12-24-shift-later-trades.md) | 一個工種延後，後面的一起順延並逐位通知；看板顯示材料到貨 | #555 |
+| [style-chat-with-photos](2026-12-24-style-chat-with-photos.md) | 第一次見面和業主一起看照片挑風格 | #554 |
