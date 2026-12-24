@@ -70,6 +70,8 @@ describe('searchHitStatus', () => {
     expect(searchHitStatus('design_agreement', { ...hit, status: 'sent' })).toBe('等業主簽名')
     expect(searchHitStatus('site_log', hit)).toBe('')
     expect(searchHitStatus('need', { ...hit, status: 'skipped' })).toBe('這次不做')
+    expect(searchHitStatus('need', { ...hit, title: '不要開放式廚房', status: 'planned' })).toBe('已避開')
+    expect(searchHitStatus('need', { ...hit, status: '' })).toBe('')
     expect(searchHitStatus('crew_request', { ...hit, status: 'handled' })).toBe('已處理')
     expect(searchHitStatus('appointment', { ...hit, status: 'ok' })).toBe('業主可以到')
     expect(searchHitStatus('appointment', { ...hit, status: '' })).toBe('')

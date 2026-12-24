@@ -819,7 +819,7 @@ function DueRequestBar({ milestone, unpaid, plannedDue, disabled, checking, onRe
   return (
     <ActionBar status={status || undefined} statusTone={unpaid ? 'due' : 'done'}>
       <button type="button" className="button button--primary" disabled={disabled} aria-busy={checking} onClick={onRequest}>
-        {checking ? '處理中…' : <>請款：{installmentLabel(milestone)} {unbrokenMoney(milestone.amount)}</>}
+        {checking ? '處理中…' : <span className="action-bar__installment"><span>請款：{installmentLabel(milestone)}</span> {unbrokenMoney(milestone.amount)}</span>}
       </button>
     </ActionBar>
   )

@@ -3,7 +3,7 @@ import { agendaPath, meetingAnchor } from './agendaPath.ts'
 import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
-import { needStatuses } from './needs.ts'
+import { isNeedStatus, needStatusLabel } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
@@ -82,7 +82,7 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
     return agreementStatusLabels[hit.status] ?? hit.status
   }
   if (kind === 'need') {
-    return needStatuses.find(({ key }) => key === hit.status)?.label ?? hit.status
+    return isNeedStatus(hit.status) ? needStatusLabel({ text: hit.title, priority: 'want' }, hit.status) : hit.status
   }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status

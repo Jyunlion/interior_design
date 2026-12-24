@@ -13,7 +13,7 @@ function AppNav() {
         </NavLink>
         <QuickCaptureButton />
         <NavLink className="app-nav__link" to="/catalog">
-          項目庫
+          素材庫
         </NavLink>
         <NavLink className="app-nav__link" to="/search">
           搜尋

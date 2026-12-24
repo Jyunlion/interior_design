@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../api/client.ts'
 import type { ClientIntake, LeadBoard } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import CreateIntake from '../components/leads/CreateIntake.tsx'
 import IntakeDetails from '../components/leads/IntakeDetails.tsx'
@@ -79,7 +80,7 @@ function ClientIntakesPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page page--with-bar">
       <PageHeader title="洽談中的客人" backTo="/" />
       {creating || empty ? (
         <CreateIntake onCreated={showCreated} onClose={creating ? () => setCreating(false) : undefined} />
@@ -107,6 +108,7 @@ function ClientIntakesPage() {
       {board && leadYearText(board.year) && <p className="muted">{leadYearText(board.year)}</p>}
       {board && <PausedLeads paused={board.paused} intakes={intakes} onChanged={refresh} />}
       <ClosedIntakes intakes={intakes.filter((intake) => intake.status === 'converted' || intake.status === 'disabled')} openId={openId} onChanged={refresh} />
+      <AppNav />
     </main>
   )
 }

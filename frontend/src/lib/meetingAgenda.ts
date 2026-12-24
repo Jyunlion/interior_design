@@ -3,6 +3,7 @@ import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
 import { listPath } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
+import { isAvoided } from './needs.ts'
 import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
 import { addDays, formatDay } from './schedule.ts'
 
@@ -44,7 +45,7 @@ const agendaGroupLabels = {
   prices: '選材價差',
   documents: '報價、圖面與簽名',
   lists: '清單與尺寸',
-  needs: '「一定要」的需求',
+  needs: '還沒安排的需求',
   talked: '上次談過，還沒定案',
   own: '自己加的',
 } as const
@@ -128,7 +129,7 @@ function lineStatus(line: AgendaLine): string {
     case 'request':
       return line.source ? `業主問${clientRequestSourceName({ sourceKind: line.source })}` : '業主想調整'
     case 'need':
-      return '「一定要」，還沒安排'
+      return isAvoided({ text: line.title.slice(line.title.indexOf(' ') + 1), priority: 'must' }) ? '業主不要，還沒避開' : '「一定要」，還沒安排'
     case 'design_agreement':
       return '業主還沒簽'
     case 'intake':

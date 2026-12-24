@@ -179,6 +179,8 @@ type CaseSummary struct {
 
 	ProfitDrop *ProfitDrop `json:"profitDrop,omitempty"`
 
+	WaitingSince map[string]string `json:"waitingSince,omitempty"`
+
 	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 }

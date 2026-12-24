@@ -177,7 +177,7 @@ import { estimateInput } from './inputs.ts'
 import { unneededItemsInput } from './inputs.ts'
 import type { QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import type { CaseEstimates, Estimate, EstimateInput, EstimateSuggestion } from './types.ts'
-import type { IntakeMeetingInput, LeadBoard, LeadKind, StaleLead } from './types.ts'
+import type { IntakeMeetingInput, LeadBoard, LeadKind } from './types.ts'
 import type { TransferBatchDismissal, TransferBatchInput, TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentDueInput, paymentInput } from './inputs.ts'
@@ -966,7 +966,6 @@ const leadPaths: Record<LeadKind, { path: string; resume: string }> = {
 
 export const leadApi = {
   board: () => request<LeadBoard>('GET', '/leads'),
-  stale: () => request<StaleLead[]>('GET', '/leads/stale'),
   pause: (kind: LeadKind, id: number, reason: string) => request<void>('POST', `${leadPaths[kind].path}/${id}/pause`, leadPauseInput({ reason })),
   resume: (kind: LeadKind, id: number) => request<void>('POST', `${leadPaths[kind].path}/${id}/${leadPaths[kind].resume}`),
 }

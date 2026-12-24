@@ -12,7 +12,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   await logIn(page)
 
   await test.step('add a catalog item', async () => {
-    await page.getByRole('link', { name: '項目庫' }).click()
+    await page.getByRole('link', { name: '素材庫' }).click()
     await page.getByRole('button', { name: '＋ 新增項目' }).click()
     await page.getByLabel('工種').fill('水電')
     await page.getByLabel('單位').fill('處')

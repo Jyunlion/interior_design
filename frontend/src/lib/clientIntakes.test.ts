@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
-import { caseDraftFromIntake, intakeMessage, parseAreaPing, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+import { caseDraftFromIntake, intakeMessage, parseAreaPing, intakeStatus, intakeSummary, intakeTitle } from './clientIntakes.ts'
 import { formatBudget, intakeBudgetPreview, parseBudget, readIntakeBudget, wanFromBudget } from './intakeBudget.ts'
 import { emptyLifestyle, toggleStyle } from './intakeLifestyle.ts'
 
@@ -100,12 +100,9 @@ describe('clientIntakes', () => {
   it('marks a link the prospect opened but has not filled', () => {
     const waiting: ClientIntake = { ...intake, status: 'waiting', submittedAt: null, updatedAt: null }
     const opened: ClientIntake = { ...waiting, id: 2, lastOpenedAt: '2026-12-14T00:00:00Z', openCount: 1 }
-    const stale: ClientIntake = { ...opened, id: 3, lastOpenedAt: '2026-12-01T00:00:00Z' }
-    const disabled: ClientIntake = { ...opened, id: 4, status: 'disabled' }
     expect(intakeStatus(waiting).text).toBe('未填')
     expect(intakeStatus(opened).text).toBe('已看過、未填')
     expect(intakeStatus({ ...opened, status: 'submitted' }).text).toBe('已填')
-    expect(recentlyOpenedUnfilled([waiting, opened, stale, disabled, intake], new Date('2026-12-15T00:00:00Z')).map((item) => item.id)).toEqual([2])
   })
 
   it('reads budgets written with units, commas or full-width digits', () => {

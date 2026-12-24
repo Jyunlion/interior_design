@@ -30,7 +30,7 @@ test('intake accepts 28坪 and 120萬 as typed and the designer gets them as num
     await page.goto('/intakes')
     await leadRow(page, label).getByRole('link', { name: '建立案件' }).click()
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28')
-    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,200,000（120 萬）/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,200,000（120 萬）/)
   })
 
   await prospect.close()

@@ -1,7 +1,7 @@
 import { needsApi } from '../../api/client.ts'
 import type { ClientNeeds, NeedAdditionInput, NeedLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
-import { alreadyListed, needChanges, needTitle } from '../../lib/needs.ts'
+import { alreadyListed, needChanges, needTitle, skippedLabel } from '../../lib/needs.ts'
 import NeedFields from '../NeedFields.tsx'
 import NeedPriorityBadge from '../NeedPriorityBadge.tsx'
 import NeedVersion from '../NeedVersion.tsx'
@@ -22,9 +22,9 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   line: (line) => (
     <>
       <p className="need-line">
-        <span className="group__title">{line.text}</span> <NeedPriorityBadge priority={line.priority} />
+        <span className="group__title">{line.text}</span> <NeedPriorityBadge need={line} />
       </p>
-      {line.skipReason && <p className="muted">這次不做：{line.skipReason}</p>}
+      {line.skipReason && <p className="muted">{skippedLabel(line)}：{line.skipReason}</p>}
     </>
   ),
   version: (lines) => <NeedVersion lines={lines} />,
@@ -38,7 +38,7 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   additionTitle: needTitle,
   addition: (need) => (
     <p className="need-line">
-      <span className="group__title">{needTitle(need)}</span> <NeedPriorityBadge priority={need.priority} />
+      <span className="group__title">{needTitle(need)}</span> <NeedPriorityBadge need={need} />
     </p>
   ),
   fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" priorityFollowsText onChange={onChange} />,

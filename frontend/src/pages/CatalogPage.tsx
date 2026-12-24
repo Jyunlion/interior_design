@@ -140,7 +140,7 @@ function CatalogPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="項目庫" />
+      <PageHeader title="報價項目庫" />
       <LibrarySwitch />
       <div className="catalog-find">
         <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />

@@ -85,16 +85,8 @@ export function intakeTime(intake: ClientIntake): string {
   return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
 }
 
-export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
-  return intakes.filter((intake) => intake.status === 'submitted' && !intake.pausedAt)
-}
-
 export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, today: string): number {
   return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
-}
-
-export function longestWaiting(intakes: ClientIntake[], today: string): number {
-  return Math.max(0, ...intakes.map((intake) => daysAwaitingDesigner(intake, today)))
 }
 
 export type MeetingStage = 'none' | 'ahead' | 'passed'
@@ -115,17 +107,10 @@ export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contac
   return `${name ? `${name}您好` : '您好'}，謝謝您填了需求調查，內容我都看過了！想跟您約時間見面，聊聊您的想法，也看看房子的現況。請問最近哪幾天、什麼時段您比較方便呢？`
 }
 
-export const openedNoticeDays = 7
-
 export function openedUnfilled(intake: ClientIntake): boolean {
   return intake.status === 'waiting' && intake.lastOpenedAt !== null
 }
 
 export function intakeStatus(intake: ClientIntake): { text: string; badge: string } {
   return openedUnfilled(intake) ? { text: '已看過、未填', badge: 'requested' } : statusLabels[intake.status]
-}
-
-export function recentlyOpenedUnfilled(intakes: ClientIntake[], now: Date): ClientIntake[] {
-  const since = now.getTime() - openedNoticeDays * 24 * 60 * 60 * 1000
-  return intakes.filter((intake) => openedUnfilled(intake) && !intake.pausedAt && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
 }

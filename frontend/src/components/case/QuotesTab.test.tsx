@@ -64,8 +64,8 @@ describe('QuotesTab', () => {
   const requested = { ...signing, status: 'requested', trigger: undefined }
 
   it.each([
-    ['the signing payment', { milestones: [signing] }, [], /^去請款：工程款（簽約）\sNT\$\s475,833$/, '/cases/7?tab=payments#billing-due'],
-    ['the design fee together with the signing payment', { milestones: [signing], designFees: [designFee] }, [], /^去一起請款（2 期）NT\$\s525,833$/, '/cases/7?tab=payments#billing-due'],
+    ['the signing payment', { milestones: [signing] }, [], /^去請款 NT\$\s475,833：工程款（簽約）$/, '/cases/7?tab=payments#billing-due'],
+    ['the design fee together with the signing payment', { milestones: [signing], designFees: [designFee] }, [], /^去請款 2 期 NT\$\s525,833：/, '/cases/7?tab=payments#billing-due'],
     ['the payment plan when none is set', {}, [], /^設定付款分期，才能請款$/, '/cases/7?tab=payments'],
     ['the crew schedule once the signing payment is requested', { milestones: [requested] }, [], /^排工班$/, '/cases/7?tab=schedule&add=crew'],
   ])('puts %s first after the client signs, not a new version', async (_name, payments, schedule, label, to) => {
@@ -115,7 +115,7 @@ describe('QuotesTab', () => {
   it('puts a due design fee before the quote still being written', async () => {
     stubCase(['draft'], { designFees: [designFee] })
     render(<MemoryRouter><QuotesTab caseData={{ ...caseData, summary: { billingReady: 1 } } as Case} /></MemoryRouter>)
-    expect(await screen.findByRole('link', { name: /^去請款：設計費\sNT\$\s50,000$/ })).toHaveClass('button--primary')
+    expect(await screen.findByRole('link', { name: /^去請款 NT\$\s50,000：設計費$/ })).toHaveClass('button--primary')
     expect(screen.getByRole('link', { name: '繼續編輯第 1 版報價' })).toHaveClass('button--secondary')
   })
 

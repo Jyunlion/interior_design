@@ -50,6 +50,11 @@ export function filterInspirations(photos: Inspiration[], { room, styles, favour
   })
 }
 
+export function newestFirst(photos: Inspiration[], added: number[]): Inspiration[] {
+  const isNew = ({ id }: Inspiration) => added.includes(id)
+  return added.length > 0 ? [...photos.filter(isNew), ...photos.filter((photo) => !isNew(photo))] : photos
+}
+
 export function filterChoices(photos: Inspiration[], likedStyles: string[] = []): { rooms: IntakeOption[]; styles: IntakeOption[]; favourite: boolean; untagged: boolean } {
   const styles = styleOptions.filter(({ key }) => photos.some((photo) => photo.styles.includes(key)))
   return {

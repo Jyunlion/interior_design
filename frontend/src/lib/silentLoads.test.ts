@@ -8,8 +8,6 @@ const loads = /\b\w*[aA]pi\s*\.((?:get|list|crew[LS]|quoteU|concealed|clientT|ho
 
 const nothingDependsOnThese: readonly string[] = [
   'components/ClientListPage.tsx: clientTodos',
-  'components/IntakeNotice.tsx: list',
-  'components/IntakeNotice.tsx: listAppointments',
   'components/ItemNameField.tsx: listCatalog',
   'components/LineItemsEditor.tsx: listCatalog',
   'components/PhrasePicker.tsx: listSiteLogPhrases',

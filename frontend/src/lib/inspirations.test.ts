@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inspiration } from '../test/inspirations.ts'
-import { everyInspiration, filterChoices, filterInspirations, tagText, usageText } from './inspirations.ts'
+import { everyInspiration, filterChoices, filterInspirations, newestFirst, tagText, usageText } from './inspirations.ts'
 
 const photos = [
   inspiration(1, { room: 'living', styles: ['nordic'], note: '電視牆 收邊', favourite: true }),
@@ -47,5 +47,10 @@ describe('texts', () => {
     expect(tagText(photos[3])).toBe('')
     expect(usageText(photos[0])).toBe('')
     expect(usageText({ proposedCases: 3, likedByCases: 2, dislikedByCases: 1 })).toBe('提案用過 3 案，2 案的業主喜歡，1 案的業主不要')
+  })
+
+  it('shows the photos just added first and keeps the order of the rest', () => {
+    expect(newestFirst(photos, [3, 4]).map(({ id }) => id)).toEqual([3, 4, 1, 2])
+    expect(newestFirst(photos, [])).toBe(photos)
   })
 })

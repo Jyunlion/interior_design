@@ -20,6 +20,12 @@
   font-weight: 700;
 }
 
+.need-badge--avoid {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .need-badge--want {
   border-color: var(--primary);
   color: var(--primary-strong);

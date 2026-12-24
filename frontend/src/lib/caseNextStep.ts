@@ -1,9 +1,9 @@
 import type { Payments } from '../api/types.ts'
 import { billingDuePath, billingReadyMilestones } from './billingTrigger.ts'
 import { formatMoney } from './format.ts'
-import { combinedRequestLabel, installmentLabel } from './payments.ts'
+import { combinedPaymentTotal, installmentLabel } from './payments.ts'
 
-export type NextStep = { label: string; to: string }
+export type NextStep = { label: string; about?: string; to: string }
 
 type Progress = {
   caseId: number
@@ -16,7 +16,8 @@ type Progress = {
 export function nextStepAfterSigning({ caseId, payments: { designFees, milestones }, confirmed, accepted, scheduled }: Progress): NextStep | null {
   const due = billingReadyMilestones([...designFees, ...milestones])
   if (due.length > 0) {
-    return { label: due.length === 1 ? `去請款：${installmentLabel(due[0])} ${formatMoney(due[0].amount)}` : `去${combinedRequestLabel(due)}`, to: billingDuePath(caseId) }
+    const periods = due.length > 1 ? ` ${due.length} 期` : ''
+    return { label: `去請款${periods} ${formatMoney(combinedPaymentTotal(due))}`, about: due.map(installmentLabel).join('、'), to: billingDuePath(caseId) }
   }
   if (!confirmed || accepted) {
     return null

@@ -143,7 +143,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
             </button>
           )}
           {nextStep && (
-            <Link className="button button--primary" to={nextStep.to}>
+            <Link className="button button--primary" to={nextStep.to} aria-label={nextStep.about && `${wholeAmounts(nextStep.label)}：${nextStep.about}`}>
               {wholeAmounts(nextStep.label)}
             </Link>
           )}

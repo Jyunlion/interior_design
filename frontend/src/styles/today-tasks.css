@@ -14,6 +14,11 @@
   padding-right: 8px;
 }
 
+.today-tasks__row > .group__link .group__title,
+.today-tasks__row > .group__link .muted {
+  text-wrap: pretty;
+}
+
 .today-tasks__row > .case-card__remind {
   flex: 1 0 100%;
 }
@@ -33,24 +38,40 @@
 
 .today-tasks__later {
   align-self: stretch;
-  min-width: 64px;
-  margin-left: 8px;
-  border-left: 1px solid var(--rule);
+  margin-right: 4px;
+}
+
+.today-tasks__later > span {
+  font-size: 1.25rem;
 }
 
 .today-tasks__others {
-  flex: 1 0 100%;
+  flex: none;
+  align-self: stretch;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 8px;
   background: transparent;
   border: none;
-  border-top: 1px solid var(--rule);
   color: var(--primary);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 700;
-  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.today-tasks__others:not(:has(+ .today-tasks__later)) {
+  margin-right: 8px;
+}
+
+.today-tasks__waited {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.today-tasks__waited:not(.text-warning) {
+  color: var(--ink);
 }
 
 .today-tasks__snooze-options {

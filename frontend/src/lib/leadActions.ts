@@ -80,3 +80,7 @@ export function leadAction(lead: Lead): LeadActionView {
   const message = leadMessage(lead)
   return message ? { label, message, records: lead.action.kind !== 'send_intake' } : { label, to: leadScreen(lead) }
 }
+
+export function leadNextText(lead: Lead): string {
+  return lead.step === 'intake_submitted' ? '約見面或建立案件' : leadAction(lead).label
+}

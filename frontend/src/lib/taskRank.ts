@@ -53,11 +53,12 @@ export function compareRank(a: Ranked, b: Ranked, today: string): number {
   const urgency = urgencyOf(a, today)
   const other = urgencyOf(b, today)
   const byGroup = groupOrder(a) - groupOrder(b)
+  const byWait = (b.waitingDays ?? 0) - (a.waitingDays ?? 0)
   return (
     urgencies.indexOf(urgency) - urgencies.indexOf(other) ||
-    (ranksByKind(urgency) ? byGroup : 0) ||
+    (ranksByKind(urgency) ? byWait || byGroup : 0) ||
     dayOrder(a, urgency, today).localeCompare(dayOrder(b, other, today)) ||
     byGroup ||
-    (b.waitingDays ?? 0) - (a.waitingDays ?? 0)
+    byWait
   )
 }

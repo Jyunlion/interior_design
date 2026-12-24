@@ -13,7 +13,7 @@ import (
 var homeQueryBudgets = map[string]int64{
 	"/api/cases":        24,
 	"/api/overpayments": 6,
-	"/api/leads/stale":  3,
+	"/api/leads":        5,
 }
 
 const (
@@ -24,7 +24,7 @@ const (
 var homeRoundTripBudgets = map[string]int{
 	"/api/cases":        4,
 	"/api/overpayments": 3,
-	"/api/leads/stale":  2,
+	"/api/leads":        2,
 	"/api/activity":     4,
 
 	"/api/appointments?from=2026-12-01&to=2026-12-31": 2,
