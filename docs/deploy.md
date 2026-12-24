@@ -201,3 +201,4 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="interior-design" AND severity>=WARNING' --freshness=1d --limit=50
 ```
 
+啟動失敗且日誌有 `apply schema`：新版沒有開始服務，舊版照常；重新部署會從沒做完的地方接著做。
