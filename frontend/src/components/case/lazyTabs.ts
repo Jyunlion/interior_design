@@ -1,6 +1,9 @@
 import { resolveCaseTab } from '../../lib/caseTabs.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 
+export const ChangeOrdersTab = lazyPage(() => import('./ChangeOrdersTab.tsx'))
+export const QuoteSourcePicker = lazyPage(() => import('./QuoteSourcePicker.tsx'))
+export const RequestItem = lazyPage(() => import('./RequestItem.tsx'))
 export const PaymentsTab = lazyPage(() => import('./PaymentsTab.tsx'))
 export const ExpensesTab = lazyPage(() => import('./ExpensesTab.tsx'))
 export const DepositsTab = lazyPage(() => import('./DepositsTab.tsx'))
@@ -24,12 +27,14 @@ const designTabs = { design: DesignOverview, meetings: MeetingsTab, 'design-agre
 const moneyTabs = { payments: PaymentsTab, expenses: ExpensesTab, deposits: DepositsTab }
 const siteTabs = { logs: SiteLogsTab, schedule: ScheduleTab }
 
-export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab, SiteLogsTab, SpotStrip]
+export const lazyCaseTabs = [DesignOverview, ChangeOrdersTab, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab, SiteLogsTab, SpotStrip]
 
 export function preloadCaseTab(param: string | null): void {
-  const { tab, designView, moneyView, siteView } = resolveCaseTab(param)
+  const { tab, designView, moneyView, quoteView, siteView } = resolveCaseTab(param)
   if (tab === 'design' || param === null) {
     void designTabs[designView].preload()
+  } else if (tab === 'quotes' && quoteView === 'changes') {
+    void ChangeOrdersTab.preload()
   } else if (tab === 'payments') {
     void moneyTabs[moneyView].preload()
   } else if (tab === 'site') {

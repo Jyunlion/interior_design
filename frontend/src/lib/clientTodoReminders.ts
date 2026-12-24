@@ -61,7 +61,7 @@ export function canRemindTodo(todo: CaseClientTodo, today: string): boolean {
   return todo.kind === 'change_order' && todo.overdue
 }
 
-export function remindedRecently(todo: CaseClientTodo, today: string): boolean {
+export function remindedRecently(todo: Pick<CaseClientTodo, 'lastRemindedAt'>, today: string): boolean {
   return Boolean(todo.lastRemindedAt) && daysWaitingSince(todo.lastRemindedAt ?? '', today) < remindAgainDays
 }
 

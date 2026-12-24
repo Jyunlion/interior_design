@@ -207,7 +207,7 @@ describe('CaseDetailPage', () => {
     fireEvent.click(within(line).getByRole('button', { name: /看變更單/ }))
     await settleEffects()
     expect(screen.getByRole('tab', { name: /報價變更/, selected: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^變更單/, pressed: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^變更單/, pressed: true })).toBeInTheDocument()
   })
 
   it('shows no budget line when the case has no budget comparison', async () => {
