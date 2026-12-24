@@ -124,6 +124,14 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await test.step('designer pages', async () => {
     await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('首頁', '/')
+    await page.getByRole('button', { name: '快速新增' }).click()
+    await expect(page.getByRole('button', { name: '寫日誌' })).toBeEnabled()
+    await designer.check('快速新增')
+    await page.getByRole('button', { name: '寫日誌' }).click()
+    await designer.check('快速新增記日誌')
+    await page.getByRole('button', { name: '回到快速新增' }).click()
+    await page.getByRole('button', { name: '記支出' }).click()
+    await designer.check('快速新增記支出')
     for (const tab of ['design', 'quotes', 'design-agreement', 'design-steps', 'proposals', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }

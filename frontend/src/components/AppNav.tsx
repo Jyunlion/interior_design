@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import QuickCaptureButton from './quick/QuickCaptureButton.tsx'
 
 function AppNav() {
   return (
@@ -7,12 +8,10 @@ function AppNav() {
         <NavLink className="app-nav__link" to="/" end>
           案件
         </NavLink>
-        <NavLink className="button button--primary" to="/cases/new">
-          新增案件
-        </NavLink>
         <NavLink className="app-nav__link" to="/money">
           收支
         </NavLink>
+        <QuickCaptureButton />
         <NavLink className="app-nav__link" to="/catalog">
           項目庫
         </NavLink>

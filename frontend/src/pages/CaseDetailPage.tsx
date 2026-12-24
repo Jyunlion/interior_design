@@ -36,6 +36,8 @@ import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import QuickCaptureButton from '../components/quick/QuickCaptureButton.tsx'
+import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/case-tabs.css'
 
 const tabLoading = <p className="muted">載入中…</p>
@@ -108,6 +110,8 @@ function CaseDetailPage() {
   }
 
   const { load: reload } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
+
+  useWhenRecorded(caseId, reload)
 
   useEffect(() => preloadCaseTab(firstParam), [firstParam])
   useEffect(() => prefetchCasePage(caseId, firstParam), [caseId, firstParam])
@@ -236,6 +240,7 @@ function CaseDetailPage() {
           {tab === 'punch' && <PunchPanel caseData={caseData} onChanged={reload} />}
         </Suspense>
       </div>
+      {!caseData.archivedAt && <QuickCaptureButton pageCase={caseData} />}
     </main>
   )
 }

@@ -24,10 +24,12 @@ type Props = {
   alt?: string
   markup?: boolean
   persistKey?: string
+  initialFiles?: File[]
   waitingAction?: string
 }
 
 const noPhotos: number[] = []
+const noFiles: File[] = []
 
 const nothingRemoved = { label: '', removals: 0, restore: () => {} }
 
@@ -78,10 +80,13 @@ function PhotoUploader({
   alt = '已上傳照片',
   markup = upload === undefined,
   persistKey,
+  initialFiles = noFiles,
   waitingAction = '儲存',
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
+  const [preparing, setPreparing] = useState(initialFiles.length)
+  const [restoring, setRestoring] = useState(Boolean(persistKey))
   const [marking, setMarking] = useState<number | null>(null)
   const [removed, setRemoved] = useState(nothingRemoved)
   const online = useOnline()
@@ -92,6 +97,7 @@ function PhotoUploader({
   const keptIds = useRef(new Map<number, Promise<number | null>>())
   const savedHere = useRef<Promise<number | null>[]>([])
   const previews = useRef(new Map<number, string>())
+  const startedWith = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -120,7 +126,11 @@ function PhotoUploader({
     void loadPendingPhotos(persistKey).then(async (photos) => {
       const own = new Set(await Promise.all(savedHere.current))
       const earlier = photos.filter(({ id }) => !own.has(id))
-      if (active && earlier.length > 0) {
+      if (!active) {
+        return
+      }
+      setRestoring(false)
+      if (earlier.length > 0) {
         restore(earlier)
       }
     })
@@ -129,9 +139,21 @@ function PhotoUploader({
     }
   }, [persistKey])
 
+  const enqueueInitial = useEffectEvent(() => void enqueue(initialFiles))
+
   useEffect(() => {
-    onPendingChange?.(pending.length)
-  }, [pending.length, onPendingChange])
+    if (initialFiles.length > 0 && !startedWith.current) {
+      startedWith.current = true
+      enqueueInitial()
+    }
+  }, [initialFiles])
+
+  const waiting = pending.length + preparing
+  useEffect(() => {
+    if (!restoring) {
+      onPendingChange?.(waiting)
+    }
+  }, [waiting, restoring, onPendingChange])
 
   function update(key: number, change: Partial<PendingUpload>) {
     setPending((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
@@ -223,8 +245,13 @@ function PhotoUploader({
     event.target.value = ''
     if (chosen.length > 0) {
       forgetRemoved()
-      await enqueue(chosen)
+      await add(chosen)
     }
+  }
+
+  function add(chosen: File[]) {
+    setPreparing((count) => count + chosen.length)
+    return enqueue(chosen)
   }
 
   async function enqueue(chosen: File[]) {
@@ -238,6 +265,7 @@ function PhotoUploader({
         return { item: track(original.name, file, kept), kept }
       }),
     )
+    setPreparing((count) => count - chosen.length)
     setPending((current) => [...current, ...added.map(({ item }) => ({ ...item, kept: false }))])
     added.forEach(({ item, kept }) => {
       void kept?.then((id) => {
@@ -266,7 +294,7 @@ function PhotoUploader({
     const file = files.current.get(key)
     finish(key)
     if (file) {
-      offerUndo(`照片 ${name}`, () => void enqueue([file]))
+      offerUndo(`照片 ${name}`, () => void add([file]))
     }
   }
 

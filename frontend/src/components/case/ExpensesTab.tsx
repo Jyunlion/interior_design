@@ -35,6 +35,8 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import type { KeptForm } from '../../lib/keptForm.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
@@ -78,6 +80,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     void loadExpenses()
     void loadProfit()
   }
+  useWhenRecorded(caseData.id, load)
 
   const seen = useCallback(
     (seenProfit: Profit | null) => {
@@ -369,7 +372,10 @@ export type PayeeChoices = {
   needs?: Needed[]
   contacts: CrewContact[]
   onAliasAdded: (contact: CrewContact) => void
+  suggested?: string[]
 }
+
+export type ExpenseDraft = { input: ExpenseInput; amount: string; invoiceNo: string }
 
 type FormProps = {
   caseId: number
@@ -378,15 +384,16 @@ type FormProps = {
   payees: PayeeChoices
   submitLabel: string
   onSubmit: (input: ExpenseInput) => Promise<boolean>
-  onCancel: () => void
+  onCancel?: () => void
+  kept?: KeptForm<ExpenseDraft>
 }
 
-export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel }: FormProps) {
-  const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
-  const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
+export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel, kept }: FormProps) {
+  const [input, setInput] = useState<ExpenseInput>(kept?.initial?.input ?? initial ?? emptyInput())
+  const [amount, setAmount] = useState(kept?.initial?.amount ?? (initial?.amount ? String(initial.amount) : ''))
   const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(0)
-  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? '')
+  const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
+  const [invoiceNo, setInvoiceNo] = useState(kept?.initial?.invoiceNo ?? initial?.invoiceNo ?? '')
   const fields = useFieldError<'invoiceNo'>()
   const invoices = useInvoiceSetting()
   const showInvoiceNo = invoices.issuesInvoices || Boolean(initial?.invoiceNo)
@@ -432,48 +439,28 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   }
 
   const { form } = useKeepTyping({
-    value: [input, amount, invoiceNo],
+    value: kept ? null : [input, amount, invoiceNo],
     what: ['支出', input.payee.trim()].filter(Boolean).join(' '),
     save: async () => !handling && (!tradePending || allLoaded(payees.needs ?? [])) && store(),
   })
 
-  return (
-    <form ref={form} className="card stack" onSubmit={handleSubmit}>
-      <div className="grid-2">
-        <label className="field">
-          <span>日期</span>
-          <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
-        </label>
-        <MoneyField label="金額（NT$）" placeholder="例：45000" value={amount} disabled={billed} onChange={setAmount} />
-      </div>
-      <MoneyReading text={amount} explained />
-      <div className="grid-2">
-        <label className="field">
-          <span>付給誰</span>
-          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => pickPayee(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>工種（選填）</span>
-          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
-            setTradePending(false)
-            set({ trade: e.target.value })
-          }} />
-        </label>
-      </div>
-      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
-      <datalist id="expense-payees">
-        {payees.options.map((option) => (
-          <option key={option.value} value={option.value} label={option.label || undefined} />
-        ))}
-      </datalist>
-      <label className="field">
-        <span>備註（選填）</span>
-        <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
-      </label>
-      <div className="field">
-        <span>收據／發票（選填）</span>
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
-      </div>
+  useEffect(() => kept?.keep({ input, amount, invoiceNo }, photosPending), [kept, input, amount, invoiceNo, photosPending])
+
+  const dateField = (
+    <label className="field">
+      <span>日期</span>
+      <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
+    </label>
+  )
+  const amountField = <MoneyField label="金額（NT$）" placeholder="例：45000" value={amount} disabled={billed} onChange={setAmount} />
+  const noteField = (
+    <label className="field">
+      <span>備註（選填）</span>
+      <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+    </label>
+  )
+  const details = (
+    <>
       {!showInvoiceNo && <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填進項發票號碼。" />}
       {showInvoiceNo && (
         <label className="field">
@@ -518,15 +505,76 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
           <span className="hint">月報依這天計算</span>
         </label>
       )}
+    </>
+  )
+
+  return (
+    <form ref={form} className="card stack" onSubmit={handleSubmit}>
+      {kept ? (
+        amountField
+      ) : (
+        <div className="grid-2">
+          {dateField}
+          {amountField}
+        </div>
+      )}
+      <MoneyReading text={amount} explained />
+      <div className="grid-2">
+        <label className="field">
+          <span>付給誰</span>
+          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => pickPayee(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>工種（選填）</span>
+          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
+            setTradePending(false)
+            set({ trade: e.target.value })
+          }} />
+        </label>
+      </div>
+      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
+      <datalist id="expense-payees">
+        {payees.options.map((option) => (
+          <option key={option.value} value={option.value} label={option.label || undefined} />
+        ))}
+      </datalist>
+      {payees.suggested && payees.suggested.length > 0 && input.payee.trim() === '' && (
+        <div className="chip-row" role="group" aria-label="常付的對象">
+          {payees.suggested.map((payee) => (
+            <button key={payee} type="button" className="chip-link" onClick={() => pickPayee(payee)}>
+              {payee}
+            </button>
+          ))}
+        </div>
+      )}
+      {!kept && noteField}
+      <div className="field">
+        <span>收據／發票（選填）</span>
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} {...kept?.photos} />
+      </div>
+      {kept ? (
+        <details className="quick-more" open={fields.message('invoiceNo') !== '' || undefined}>
+          <summary>更多（日期、備註、代墊、還沒付）</summary>
+          <div className="stack">
+            {dateField}
+            {noteField}
+            {details}
+          </div>
+        </details>
+      ) : (
+        details
+      )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
       <ErrorText message={input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)} />
       {submission.failed && (
         <LoadRetryNotice text="師傅通訊錄沒載入，不知道這位是哪個工種，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
         <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || !complete}>
           {handling ? '處理中…' : submitLabel}
         </button>

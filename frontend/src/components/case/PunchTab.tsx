@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
@@ -9,6 +9,8 @@ import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, openItemsByTrade, punchMessage } from '../../lib/punch.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import type { KeptForm } from '../../lib/keptForm.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
@@ -43,6 +45,7 @@ function PunchTab({ caseData, onChanged }: Props) {
     },
     (failure) => setError(errorMessage(failure)),
   )
+  useWhenRecorded(caseData.id, loadItems)
   const { load: loadAcceptance, changed: acceptanceChanged } = useFreshLoad(
     caseData.id,
     () => api.clientTodos(caseData.id),
@@ -217,14 +220,17 @@ type FormProps = {
   submitLabel: string
   added?: number
   onSubmit: (input: PunchItemInput) => Promise<boolean>
-  onCancel: () => void
+  onCancel?: () => void
+  kept?: KeptForm<PunchItemInput>
 }
 
-function PunchForm({ caseId, initial = emptyInput, submitLabel, added, onSubmit, onCancel }: FormProps) {
-  const [opened, setOpened] = useState(initial)
-  const [input, setInput] = useState<PunchItemInput>(initial)
+const stayOpen = () => undefined
+
+export function PunchForm({ caseId, initial = emptyInput, submitLabel, added, onSubmit, onCancel, kept }: FormProps) {
+  const [opened, setOpened] = useState(kept?.initial ?? initial)
+  const [input, setInput] = useState<PunchItemInput>(kept?.initial ?? initial)
   const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(0)
+  const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
   const [round, setRound] = useState(0)
   const form = useRef<HTMLFormElement>(null)
 
@@ -247,8 +253,9 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, added, onSubmit,
   }
 
   const complete = photosPending === 0 && input.description.trim() !== ''
-  useUnsavedEdit({ dirty: differs(input, opened), what: `缺失 ${input.description.trim()}`.trim(), save: async () => complete && !busy && store(), element: form })
-  const close = useGuardedClose(form, onCancel)
+  useUnsavedEdit({ dirty: !kept && differs(input, opened), what: `缺失 ${input.description.trim()}`.trim(), save: async () => complete && !busy && store(), element: form })
+  const close = useGuardedClose(form, onCancel ?? stayOpen)
+  useEffect(() => kept?.keep(input, photosPending), [kept, input, photosPending])
 
   return (
     <form ref={form} className="card stack" onSubmit={handleSubmit}>
@@ -271,11 +278,13 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, added, onSubmit,
         <span>缺失說明</span>
         <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
       </label>
-      <PhotoUploader key={round} caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
+      <PhotoUploader key={round} caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} {...kept?.photos} />
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={close}>
-          {added ? '完成' : '取消'}
-        </button>
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={close}>
+            {added ? '完成' : '取消'}
+          </button>
+        )}
         <button type="submit" className="button button--primary" disabled={busy || !complete}>
           {submitLabel}
         </button>

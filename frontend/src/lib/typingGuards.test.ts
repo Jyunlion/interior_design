@@ -15,11 +15,11 @@ const theParentHoldsTheValue: readonly string[] = [
 const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/CashFlowPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/quick/QuickLogForm.tsx', 'pages/CashFlowPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/CatalogPicker.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
+  'components/CatalogPicker.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
 ]
 
