@@ -75,13 +75,15 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
         {record ? (
           <div className="quick-done">
             <div role="status">
-              <p className="quick-done__case">✓ 已存到 {record.caseName}</p>
+              <p className={`quick-done__case${record.to ? '' : ' quick-done__case--waiting'}`}>{record.to ? `✓ 已存到 ${record.caseName}` : `先記在手機，連上網路就自動存到 ${record.caseName}`}</p>
               <p className="muted">{record.detail}</p>
             </div>
             <div className="button-row button-row--split">
-              <Link className="button button--secondary" to={record.to} replace onClick={onLeave}>
-                看這筆
-              </Link>
+              {record.to && (
+                <Link className="button button--secondary" to={record.to} replace onClick={onLeave}>
+                  看這筆
+                </Link>
+              )}
               <button type="button" className="button button--primary" onClick={() => show(null)}>
                 再記一筆
               </button>
@@ -109,7 +111,7 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
             />
             <div className="quick__body" hidden={picking}>
               {step && target ? (
-                <QuickStep key={step.draft.id} draft={step.draft} files={step.files} target={target} today={today} onSaved={setRecord} />
+                <QuickStep key={step.draft.id} draft={step.draft} files={step.files} target={target} onSaved={setRecord} />
               ) : (
                 <QuickMenu
                   caseId={chosen?.id}

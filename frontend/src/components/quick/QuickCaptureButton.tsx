@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { useBackLayer } from '../../lib/backLayer.ts'
 import { store } from '../../lib/localDrafts.ts'
-import { lastCaseKey, quickDraftKeys } from '../../lib/quickDraftKeys.ts'
+import { lastCaseKey, useUnsavedCount } from '../../lib/quickDraftKeys.ts'
 import { QuickCaptureSheet } from './lazySheet.ts'
 import '../../styles/quick-button.css'
 
@@ -9,7 +9,7 @@ type Props = { pageCase?: { id: number; name: string } }
 
 function QuickCaptureButton({ pageCase }: Props) {
   const { open, show, close, hide } = useBackLayer()
-  const unsaved = quickDraftKeys().length
+  const unsaved = useUnsavedCount()
   const caseId = pageCase?.id
   const button = useRef<HTMLButtonElement>(null)
 

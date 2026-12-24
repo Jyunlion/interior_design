@@ -173,16 +173,22 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		now := s.timestamp()
-		if id, err = insertExpense(ctx, tx, caseID, input, now); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, now)
+		id, err = s.addExpense(ctx, tx, caseID, input)
+		return err
 	})
 	if err != nil {
 		return Expense{}, err
 	}
 	return s.getExpense(ctx, id)
+}
+
+func (s *Store) addExpense(ctx context.Context, tx *Tx, caseID int64, input ExpenseInput) (int64, error) {
+	now := s.timestamp()
+	id, err := insertExpense(ctx, tx, caseID, input, now)
+	if err != nil {
+		return 0, err
+	}
+	return id, touchCase(ctx, tx, caseID, now)
 }
 
 func (s *Store) newExpenseInput(input ExpenseInput) (ExpenseInput, error) {

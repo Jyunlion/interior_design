@@ -95,6 +95,15 @@ describe('PunchTab', () => {
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/punch-dispatch'), expect.anything())
   })
 
+  it('never names a crew for a defect without a trade', async () => {
+    stubApi([{ ...crack, trade: '' }], (url) => (url.endsWith('/punch-dispatch') ? { kind: 'punch', token: 'tok123', trade: '', crewName: '' } : undefined))
+    render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByRole('button', { name: '傳沒填工種的缺失（1）' })).toHaveTextContent('沒填工種的缺失（1）')
+    expect(screen.queryByText(/^師傅（/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '傳沒填工種的缺失（1）' }))
+    expect(await screen.findByText('傳沒填工種的缺失')).toBeInTheDocument()
+  })
+
   it('shows a crew fix report and lets the designer confirm or send it back', async () => {
     const calls: string[] = []
     stubApi([door], (url, init) => {
@@ -147,6 +156,7 @@ describe('PunchTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '新增缺失' }))
     const form = within(screen.getByRole('group', { name: '新增缺失' }))
+    fireEvent.click(form.getByRole('button', { name: '其他位置' }))
     fireEvent.change(form.getByLabelText('位置'), { target: { value: '客浴' } })
     fireEvent.change(form.getByLabelText('缺失說明'), { target: { value: '磁磚空心' } })
     fireEvent.click(form.getByRole('button', { name: '新增缺失' }))

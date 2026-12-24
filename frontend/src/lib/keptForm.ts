@@ -3,6 +3,7 @@ export type KeptPhotos = {
   persistKey: string
   initialFiles: File[]
   markup: boolean
+  saveFirst: boolean
 }
 
 export type KeptForm<T> = {

@@ -266,6 +266,10 @@
   color: var(--ok);
 }
 
+.quick-done__case--waiting {
+  color: var(--ink);
+}
+
 .quick textarea.input {
   min-height: 76px;
 }
@@ -273,4 +277,92 @@
 .quick .photo-grid__actions .button {
   padding-inline: 6px;
   white-space: nowrap;
+}
+
+.quick-unsaved__state {
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.quick-notice {
+  position: fixed;
+  inset: auto 12px calc(84px + env(safe-area-inset-bottom));
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  max-width: 616px;
+  margin: 0 auto;
+  padding: 6px 2px 6px 14px;
+  background: var(--ink);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-group);
+  color: #fff;
+  font-size: 0.875rem;
+  animation: slide-up 0.22s ease-out;
+}
+
+.quick-notice__list {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-notice__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.quick-notice__row + .quick-notice__row {
+  border-top: 1px solid rgb(255 255 255 / 20%);
+}
+
+.quick-notice__row .group__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-notice__row strong {
+  overflow-wrap: anywhere;
+}
+
+.quick-notice__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-notice__link,
+.quick-notice__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: var(--tape);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quick-notice__close {
+  justify-content: center;
+  width: 44px;
+  color: #fff;
+}
+
+.quick-notice .button--secondary {
+  flex: none;
+}
+
+@media print {
+  .quick-notice {
+    display: none;
+  }
 }

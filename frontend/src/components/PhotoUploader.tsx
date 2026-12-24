@@ -27,6 +27,7 @@ type Props = {
   initialFiles?: File[]
   takeChosen?: () => File[]
   waitingAction?: string
+  saveFirst?: boolean
 }
 
 const noPhotos: number[] = []
@@ -84,6 +85,7 @@ function PhotoUploader({
   initialFiles = noFiles,
   takeChosen,
   waitingAction = '儲存',
+  saveFirst = false,
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
@@ -367,7 +369,7 @@ function PhotoUploader({
       {busy > 0 && (
         <p className="hint" role="status">
           {online
-            ? `照片上傳中（${busy} 張），完成後才能${waitingAction}`
+            ? `照片上傳中（${busy} 張），${saveFirst ? '可以先按儲存' : `完成後才能${waitingAction}`}`
             : allKept
               ? `目前離線，${busy} 張照片已暫存在這支手機，恢復連線後會自動上傳`
               : `目前離線，${busy} 張照片會在恢復連線後自動上傳，請先不要關閉頁面`}

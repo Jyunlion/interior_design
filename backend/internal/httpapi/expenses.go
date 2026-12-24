@@ -17,6 +17,7 @@ func (a *api) registerExpenses(mux *http.ServeMux) {
 		"DELETE /api/expenses/{id}":        a.deleteExpense,
 		"POST /api/expenses/paid":          a.markExpensesPaid,
 		"GET /api/payables/due":            a.listDuePayables,
+		"GET /api/expense-payees":          a.listExpensePayees,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -41,6 +42,11 @@ func (a *api) caseProfitWith(read func(context.Context, int64) (*store.CaseProfi
 		report, err := read(r.Context(), id)
 		respond(w, http.StatusOK, report, err)
 	}
+}
+
+func (a *api) listExpensePayees(w http.ResponseWriter, r *http.Request) {
+	payees, err := a.store.ListExpensePayees(r.Context())
+	respond(w, http.StatusOK, payees, err)
 }
 
 func (a *api) createExpense(w http.ResponseWriter, r *http.Request) {

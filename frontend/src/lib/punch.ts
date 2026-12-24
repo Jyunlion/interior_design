@@ -1,8 +1,30 @@
-import type { PunchItem } from '../api/types.ts'
+import type { PunchItem, PunchItemInput } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeKey } from './tradeKey.ts'
 
+const photoOnlyDescription = '見照片'
+
+export function describedPunch(input: PunchItemInput): PunchItemInput {
+  return { ...input, description: input.description.trim() || photoOnlyDescription }
+}
+
+export type MissingPunchField = 'description' | 'location'
+
+export function missingInPunch(input: PunchItemInput, photos: number): MissingPunchField | null {
+  if (input.description.trim() !== '') {
+    return null
+  }
+  if (photos === 0) {
+    return 'description'
+  }
+  return input.location.trim() === '' && input.trade.trim() === '' ? 'location' : null
+}
+
 export type TradeGroup = { trade: string; tradeKey: string; items: PunchItem[] }
+
+export function tradeWho({ trade, tradeKey }: TradeGroup): string {
+  return tradeKey ? `${trade}師傅` : '沒填工種的缺失'
+}
 
 export function openItemsByTrade(items: PunchItem[]): TradeGroup[] {
   const groups = new Map<string, TradeGroup>()

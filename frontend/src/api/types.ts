@@ -4251,3 +4251,15 @@ export type ScheduleSite = { caseId: number; caseName: string; workCalendar: Wor
 export type ProposalInPersonMarkInput = { itemId: number; reaction: ProposalReaction | '' }
 
 export type ProposalInPersonChoiceInput = { optionId: number }
+
+export type QuickRecordInput = {
+  key: string
+  siteLog: SiteLogInput | null
+  expense: ExpenseInput | null
+  todo: TodoInput | null
+  punchItem: PunchItemInput | null
+}
+
+export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
+
+export type ExpensePayee = { payee: string; trade: string; times: number }

@@ -35,6 +35,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
 
@@ -375,7 +376,11 @@ export type PayeeChoices = {
   suggested?: string[]
 }
 
-export type ExpenseDraft = { input: ExpenseInput; amount: string; invoiceNo: string }
+type ExpenseField = 'amount' | 'payee' | 'spentOn' | 'invoiceNo'
+
+const missingLabels: Record<Exclude<ExpenseField, 'invoiceNo'>, string> = { amount: '還缺金額', payee: '還缺付給誰', spentOn: '還缺日期' }
+
+const missingErrors: typeof missingLabels = { amount: '請填付了多少', payee: '請點一個對象，或直接打名稱', spentOn: '請選日期' }
 
 type FormProps = {
   caseId: number
@@ -394,28 +399,32 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
   const [invoiceNo, setInvoiceNo] = useState(kept?.initial?.invoiceNo ?? initial?.invoiceNo ?? '')
-  const fields = useFieldError<'invoiceNo'>()
+  const fields = useFieldError<ExpenseField>()
   const invoices = useInvoiceSetting()
   const showInvoiceNo = invoices.issuesInvoices || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
-  const [tradePending, setTradePending] = useState(false)
+  const [tradePending, setTradePending] = useState(kept?.initial?.tradePending ?? false)
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
 
-  const complete = photosPending === 0 && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
+  const missing = !kept ? null : validAmount === null ? 'amount' : input.payee.trim() === '' ? 'payee' : input.spentOn === '' ? 'spentOn' : null
+  const complete = (photosPending === 0 || kept) && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
 
   function pickPayee(payee: string) {
+    fields.clear('payee')
     const trade = payees.tradeOf(payee, input.trade)
     setTradePending(!trade && input.trade.trim() === '')
     set(trade ? { payee, trade } : { payee })
   }
 
-  const submission = useWhenLoaded(tradePending ? (payees.needs ?? []) : [], () => void store())
+  const submission = useWhenLoaded(tradePending && !kept ? (payees.needs ?? []) : [], () => void store())
   const handling = busy || submission.waiting
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (parseInputInvoiceNo(invoiceNo) === null) {
+    if (missing) {
+      fields.fail(missing, missingErrors[missing])
+    } else if (parseInputInvoiceNo(invoiceNo) === null) {
       fields.fail('invoiceNo', inputInvoiceError)
     } else if (!handling) {
       submission.start()
@@ -444,15 +453,31 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
     save: async () => !handling && (!tradePending || allLoaded(payees.needs ?? [])) && store(),
   })
 
-  useEffect(() => kept?.keep({ input, amount, invoiceNo }, photosPending), [kept, input, amount, invoiceNo, photosPending])
+  useEffect(() => kept?.keep({ input, amount, invoiceNo, tradePending }, photosPending), [kept, input, amount, invoiceNo, tradePending, photosPending])
 
   const dateField = (
     <label className="field">
       <span>日期</span>
-      <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
+      <input className="input" type="date" value={input.spentOn} {...fields.control('spentOn')} onChange={(e) => set({ spentOn: e.target.value })} />
     </label>
   )
-  const amountField = <MoneyField label="金額（NT$）" placeholder="例：45000" value={amount} disabled={billed} onChange={setAmount} />
+  const { ref: amountRef, ...amountControl } = fields.control('amount')
+  const amountField = (
+    <MoneyField
+      label="金額（NT$）"
+      placeholder="例：45000"
+      value={amount}
+      disabled={billed}
+      inputRef={amountRef}
+      {...amountControl}
+      onChange={(text) => {
+        fields.clear('amount')
+        setAmount(text)
+      }}
+    >
+      {amount.trim() === '' && <ErrorText id={fields.errorId('amount')} message={fields.message('amount')} />}
+    </MoneyField>
+  )
   const noteField = (
     <label className="field">
       <span>備註（選填）</span>
@@ -522,7 +547,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
       <div className="grid-2">
         <label className="field">
           <span>付給誰</span>
-          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => pickPayee(e.target.value)} />
+          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} {...fields.control('payee')} onChange={(e) => pickPayee(e.target.value)} />
         </label>
         <label className="field">
           <span>工種（選填）</span>
@@ -532,6 +557,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
           }} />
         </label>
       </div>
+      <ErrorText id={fields.errorId('payee')} message={fields.message('payee')} />
       <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
       <datalist id="expense-payees">
         {payees.options.map((option) => (
@@ -553,7 +579,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} {...kept?.photos} />
       </div>
       {kept ? (
-        <details className="quick-more" open={fields.message('invoiceNo') !== '' || undefined}>
+        <details className="quick-more" open={fields.message('invoiceNo') !== '' || fields.message('spentOn') !== '' || undefined}>
           <summary>更多（日期、備註、代墊、還沒付）</summary>
           <div className="stack">
             {dateField}
@@ -575,8 +601,8 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || !complete}>
-          {handling ? '處理中…' : submitLabel}
+        <button type="submit" className={`button ${missing ? 'button--secondary' : 'button--primary'}`} aria-busy={handling} disabled={handling || !(complete || missing)}>
+          {missing ? missingLabels[missing] : handling && !kept ? '處理中…' : submitLabel}
         </button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { draftText, dropQuickDraft, listQuickDrafts, newQuickDraft, photoCount, saveQuickDraft } from './quickDrafts.ts'
+import { draftText, dropQuickDraft, listQuickDrafts, loadQuickDraft, newQuickDraft, photoCount, saveQuickDraft, sendsByItself } from './quickDrafts.ts'
+import { currentLogin, rememberSignedIn } from './sessionHint.ts'
 
 const target = { id: 7, name: '大安陳宅' }
 
@@ -29,5 +30,27 @@ describe('quick records that are not saved yet', () => {
   it('ignores broken entries', () => {
     localStorage.setItem('quickDraft:1', '{"id":"1","kind":"nothing"}')
     expect(listQuickDrafts()).toEqual([])
+  })
+})
+
+describe('a record saved without a connection', () => {
+  it('is sent by itself only for the sign-in it was saved under and until it is refused', () => {
+    rememberSignedIn(true)
+    const draft = { ...newQuickDraft('todo', target, '2026-12-24'), value: { title: '問磁磚' } }
+    const pressed = { ...draft, pressed: { login: currentLogin() } }
+    expect(sendsByItself(draft)).toBe(false)
+    expect(sendsByItself(pressed)).toBe(true)
+    expect(sendsByItself({ ...pressed, refused: '找不到資料' })).toBe(false)
+    rememberSignedIn(false)
+    expect(sendsByItself(pressed)).toBe(false)
+    rememberSignedIn(true)
+    expect(sendsByItself(pressed)).toBe(false)
+  })
+
+  it('reads drafts kept by an earlier version as not saved yet', () => {
+    const { key, pressed, refused, ...earlier } = { ...newQuickDraft('todo', target, '2026-12-24'), value: { title: '問磁磚' } }
+    localStorage.setItem(`quickDraft:${earlier.id}`, JSON.stringify(earlier))
+    expect([key.length, pressed, refused]).toEqual([32, null, ''])
+    expect(loadQuickDraft(earlier.id)).toMatchObject({ pressed: null, refused: '', key: expect.stringMatching(/^[0-9a-f]{32}$/) })
   })
 })

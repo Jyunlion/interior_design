@@ -1,6 +1,8 @@
 import { clear, isFields, load, store } from './localDrafts.ts'
 import { clearPendingPhotos } from './pendingPhotos.ts'
-import { quickDraftKeys, quickDraftPrefix } from './quickDraftKeys.ts'
+import { announceDrafts, quickDraftKeys, quickDraftPrefix } from './quickDraftKeys.ts'
+import { randomKey } from './randomKey.ts'
+import { currentLogin } from './sessionHint.ts'
 
 export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失' } as const
 
@@ -16,13 +18,16 @@ export type QuickDraft = {
   photosWaiting: number
   photoCases: Record<string, number>
   savedAt: string
+  key: string
+  pressed: { login: string | null } | null
+  refused: string
 }
 
 let lastId = 0
 
 export function newQuickDraft(kind: QuickKind, target: { id: number; name: string }, day: string, now = Date.now()): QuickDraft {
   lastId = Math.max(now, lastId + 1)
-  return { id: String(lastId), kind, caseId: target.id, caseName: target.name, day, value: null, photosWaiting: 0, photoCases: {}, savedAt: '' }
+  return { id: String(lastId), kind, caseId: target.id, caseName: target.name, day, value: null, photosWaiting: 0, photoCases: {}, savedAt: '', key: randomKey(), pressed: null, refused: '' }
 }
 
 export function photoScopeOf(draftId: string): string {
@@ -43,13 +48,17 @@ const contentOf: Record<QuickKind, (value: Record<string, unknown>) => unknown[]
   punch: ({ location, trade, description }) => [location, trade, description],
 }
 
-function photoIdsOf(value: Record<string, unknown>): unknown[] {
-  const holder = isFields(value.input) ? value.input : value
-  return Array.isArray(holder.photoIds) ? holder.photoIds : []
+export function photoIdsOf(value: QuickDraft['value']): number[] {
+  const holder = isFields(value?.input) ? value.input : value
+  return Array.isArray(holder?.photoIds) ? holder.photoIds : []
+}
+
+export function withPhotoIds(value: QuickDraft['value'], photoIds: number[]): QuickDraft['value'] {
+  return isFields(value?.input) ? { ...value, input: { ...value.input, photoIds } } : { ...value, photoIds }
 }
 
 export function photoCount({ value, photosWaiting }: Pick<QuickDraft, 'value' | 'photosWaiting'>): number {
-  return photosWaiting + (value ? photoIdsOf(value).length : 0)
+  return photosWaiting + photoIdsOf(value).length
 }
 
 export function draftText({ kind, value }: Pick<QuickDraft, 'kind' | 'value'>): string {
@@ -66,10 +75,12 @@ export function saveQuickDraft(draft: QuickDraft, now = new Date()): void {
   } else {
     clear(quickDraftPrefix + draft.id)
   }
+  announceDrafts()
 }
 
 export function dropQuickDraft(id: string): Promise<void> {
   clear(quickDraftPrefix + id)
+  announceDrafts()
   return clearPendingPhotos(photoScopeOf(id))
 }
 
@@ -88,9 +99,22 @@ function isQuickDraft(value: Record<string, unknown>): boolean {
   )
 }
 
+function loadFrom(key: string): QuickDraft | null {
+  const draft = load<QuickDraft>(key, isQuickDraft)
+  return draft && { ...draft, key: draft.key || randomKey(), pressed: draft.pressed ?? null, refused: draft.refused ?? '' }
+}
+
+export function loadQuickDraft(id: string): QuickDraft | null {
+  return loadFrom(quickDraftPrefix + id)
+}
+
 export function listQuickDrafts(): QuickDraft[] {
   return quickDraftKeys()
-    .map((key) => load<QuickDraft>(key, isQuickDraft))
+    .map(loadFrom)
     .filter((draft) => draft !== null)
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+}
+
+export function sendsByItself({ pressed, refused }: QuickDraft): boolean {
+  return pressed !== null && pressed.login !== null && pressed.login === currentLogin() && refused === ''
 }

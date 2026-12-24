@@ -332,3 +332,6 @@ export const planPinChangeInput = only<PlanPinChangeInput>({ note: true, x: true
 import type { ProposalInPersonChoiceInput, ProposalInPersonMarkInput } from './types.ts'
 export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemId: true, reaction: true })
 export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })
+import type { QuickRecordInput, SiteLogInput } from './types.ts'
+export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true })
+export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true })
