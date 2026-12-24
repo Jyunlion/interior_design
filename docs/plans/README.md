@@ -311,3 +311,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-book](2026-12-24-quote-book.md) | 報價連結與列印版像報價書：先看家與花費分配，再看明細 | #567 |
 | [small-gaps-round-10](2026-12-24-small-gaps-round-10.md) | 返回準備單、提醒語氣、照片打包去掉地點、iPad 橫放等小缺口 | #571 |
 | [weekly-home-report](2026-12-24-weekly-home-report.md) | 新家週報：挑好照片與初稿、放上進度頁、每一週可回顧、沒傳會提醒 | #569 |
+| [sample-case](2026-12-24-sample-case.md) | 範例案件：一鍵建立、不混進真的資料、五個建議先看的地方、一鍵刪除 | #572 |
+| [material-board](2026-12-24-material-board.md) | 材質板：把已定的照片、材料與配色排成一張圖 | #573 |
+| [studio-look](2026-12-24-studio-look.md) | 工作室主色：業主連結、作品集與列印換上自己的顏色，對比一定夠 | #574 |
+| [upright-tablet](2026-12-24-upright-tablet.md) | 直放平板（768～1023px）用滿寬度，轉向留在原位 | #575 |
+| [tidy-round-10](2026-12-24-tidy-round-10.md) | 整理第十輪：共用的日期、電話與照片連結，刪掉沒用到的程式 | #576 |

@@ -109,6 +109,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 ### 響應式與無障礙
 
 - 手機以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。1024px 以上是書桌版面：左側導覽（`SideNav`，176px），一般頁面維持 640px，`page--wide` 為 1200px，兩欄用 `desk`＋`desk__side`／`desk__main`；固定在畫面上的列要留 `--rail-width`，側欄在右邊再加 `desk--right`（[desk-layout](plans/2026-12-24-desk-layout.md)、[desk-money-library](plans/2026-12-24-desk-money-library.md)）。
+- 768～1023px（直放平板）用手機的標記與底部導覽：頁寬 `--page-width` 最多 832px，面板是置中對話框；分享頁滿版區塊寫 `calc(-1 * var(--bleed))`，不要寫死 -16px。轉向時由 `lib/keepPlace.ts` 留在原位（[upright-tablet](plans/2026-12-24-upright-tablet.md)）。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。
 - 焦點外框 3px 墨綠；文字對比 ≥ 4.5:1；黃色只當底色或圖形，不當文字色；選單支援方向鍵與 Escape。
 - 有 `aria-label` 的按鈕，名稱要包含畫面上的字（畫面「LINE 告訴師傅」，名稱「LINE 告訴師傅：水電 阿明改了什麼」）。
@@ -185,7 +186,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。
 - 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
 - 一起看照片（`PhotoDeck`，[style-chat-with-photos](plans/2026-12-24-style-chat-with-photos.md)）：業主拿著手機用的全螢幕，一次一張，右滑喜歡、左滑不喜歡，兩顆 68px 按鈕寫字加圖示，略過與回上一張在下面，捲尺寫看到第幾張。從一張照片不替業主下結論，結果先列張數再讓設計師改。
-- 業主進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：新家照片、標題與一句話（設計師可寫）、離完工幾天與目前階段 → 急件最多 2 件 → 本週的家（傳過才有，10 天內）→ 現場照片橫向滑動 → 其餘待辦收成一行 → 這次要付；驗收後以前後對比、保固、結案資料優先。沒有合適照片時用一般頁首。1000px 以上放寬到 1080px，封面左圖右字、收合區塊兩欄。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
+- 業主進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：新家照片、標題與一句話（設計師可寫）、離完工幾天與目前階段 → 急件最多 2 件 → 本週的家（傳過才有，10 天內）→ 現場照片橫向滑動 → 其餘待辦收成一行 → 這次要付；驗收後以前後對比、保固、結案資料優先。沒有合適照片時用一般頁首。1024px 以上放寬到 1080px，封面左圖右字、收合區塊兩欄。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
 - 週報（[weekly-home-report](plans/2026-12-24-weekly-home-report.md)）：設計師編輯頁與業主看到的用同一個 `WeekPhotos` 與版面，照片滿版橫滑、一句話當標題；付款、缺失與責任不進故事。
 - 報價連結（[quote-book](plans/2026-12-24-quote-book.md)）：封面（家的照片，沒有就用主色配大字案名）→ 總額與現在要做什麼 → 錢花在哪裡（小計與明細同一張表，每段一條捲尺）→ 條款、分期、簽名。超過 10 項手機先收合，不含／另計的字樣要留在外面。業主文件列印共用 `styles/print-document.css`、`PrintSignatures`、`usePrintFooter`。
 - 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
@@ -194,6 +195,8 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 當面簡報（[proposal-present-mode](plans/2026-12-24-proposal-present-mode.md)）只放業主可以看的內容，照片在上、按鈕在拇指區，橫式改左右排。設計師替業主記的決定一律寫「當面」，不寫成業主已確認，不算簽認文件。
 - 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。
 - 提案草稿編輯（[proposal-from-liked-photos](plans/2026-12-24-proposal-from-liked-photos.md)）：照業主頁的節奏排大照片，點照片才出現動作與文字；文字欄用只有底線的 `ink-input`。1024px 以上左欄是業主看到的即時預覽，可拖曳照片與圖檔，每種拖曳都要有按鈕的做法。
+- 材質板（[material-board](plans/2026-12-24-material-board.md)）：入口一律用 `BoardLink`，放在頁首或標題旁。預覽與輸出是同一張 canvas，版面只改 `lib/boardLayout.ts`；不放價格、廠商、業主與地址。
+- 範例案件（[sample-case](plans/2026-12-24-sample-case.md)）：首頁排最後、不計件數、不寫提醒；案件頁最上面是虛線框 `SampleCaseStrip`，分享頁最上面一行說明。虛線框只用來表示「不是真的」；列出可選案件用 `listRealCases`。
 - 一件一件處理的清單（`AgendaTalk`，[meeting-wrap-up](plans/2026-12-24-meeting-wrap-up.md)）：同類放一起，一次只開一件，做完收成一行寫結果；有寫字的狀態再按一次只收起，不取消。加清單項目不先選空間（`useListSpace`）：文字有空間名稱就建議，加入後寫出加到哪裡。
 - 業主請款已收款和還不能請的期別收成一列（`InstallmentFoldHead`），現在要處理的展開；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 自動建議（例如網銀對帳）：一筆一按確認，不自動記錄；分不清是哪一筆就不預選；可略過也可復原。
@@ -245,6 +248,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
   - `--surface #FFFFFF` 清單與表單底色
   - `--rule #D3DAD6` 分隔線、框線
   - `--primary #0E5E57` 主要操作（墨綠），白字對比 7.6:1
+  - 業主連結與作品集可換成工作室主色（[studio-look](plans/2026-12-24-studio-look.md)）：`lib/studioLook.ts` 算出 `--primary*`、`--cover`、`--on-cover`，對比保證 4.5:1；設計師畫面、師傅連結、警告、完成、捲尺黃與 LINE 綠不變。新的業主畫面用這些變數，不寫死墨綠
   - `--tape #F5B800` 捲尺黃：收款刻度條、需要處理的提示底色與分頁圓點（文字一律用 `--ink`）
   - `--danger #B42318` 逾期、刪除；`--ok #1F7A4D` 已確認／已收款；`--line #06C755` 只用在「傳到 LINE」，按鈕文字用 `--ink`（白字對比只有 2.3:1，不到 WCAG AA）
   - 不做深色模式：主要在戶外強光與列印情境使用，淺色可讀性較好。
