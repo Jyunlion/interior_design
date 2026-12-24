@@ -60,7 +60,7 @@ describe('DesignStageBlock', () => {
   it('lists a later visit under the next step', () => {
     show({ ...stage, steps: stage.steps.map((step) => (step.key === 'meet' ? { key: 'meet', state: 'todo', on: '2026-12-30' } : step)) })
     expect(screen.getByRole('link', { name: /下一步：丈量現場/ })).toBeVisible()
-    expect(screen.getByRole('link', { name: /已約：12\/30 見面，挑要談的/ })).toHaveAttribute('href', '/cases/7/agenda')
+    expect(screen.getByRole('link', { name: /已約：12\/30 見面，看要問的問題/ })).toHaveAttribute('href', '/cases/7/first-meeting')
   })
 
   it('asks for the contract while trades work, and leaves for good once it is not needed', () => {
