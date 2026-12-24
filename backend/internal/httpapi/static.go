@@ -67,8 +67,8 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveShareIndex(w, r, info)
 		return
 	}
-	if source := caseTabSource(r); name == spaIndex && source != "" {
-		s.serveCaseTabIndex(w, r, info, source)
+	if name == spaIndex {
+		s.serveDesignerIndex(w, r, info)
 		return
 	}
 	if compressibleExtensions[path.Ext(name)] {
