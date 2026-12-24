@@ -14,7 +14,7 @@ describe('CrewSelections', () => {
     expect(within(section).getByText('1 項先不要施作')).toBeTruthy()
     const [waiting, confirmed] = within(section).getAllByRole('listitem')
     expect(waiting).toHaveTextContent('主浴・壁磚待確認還在等業主確認，先不要施作')
-    expect(confirmed).toHaveTextContent('客浴・地磚業主已確認霧面灰 60x60錯縫 1/3')
+    expect(confirmed).toHaveTextContent('客浴・地磚業主已選定霧面灰 60x60錯縫 1/3')
     expect(within(confirmed).getByAltText('客浴・地磚 樣品照片')).toHaveAttribute('src', expect.stringContaining('/api/share/tok/photos/4'))
   })
 
@@ -23,7 +23,7 @@ describe('CrewSelections', () => {
     expect(screen.getByText('1 項先不要施作')).toBeTruthy()
     const [row] = screen.getAllByRole('listitem')
     expect(row).toHaveTextContent('客浴・地磚價錢還沒簽款式定了，價錢還沒簽，先等設計師通知霧面灰 60x60')
-    expect(row).not.toHaveTextContent('業主已確認')
+    expect(row).not.toHaveTextContent('業主已選定')
     expect(row).not.toHaveTextContent('NT$')
   })
 

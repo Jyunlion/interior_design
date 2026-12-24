@@ -147,3 +147,16 @@
 .settled-selection__rows > li + li {
   border-top: 1px solid var(--rule);
 }
+
+.selection-in-person {
+  flex: none;
+  align-self: flex-start;
+}
+
+.row > .selection-in-person {
+  margin-left: auto;
+}
+
+.group__item[id^='selection-'] {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

@@ -5,12 +5,12 @@ import { selectionTitle } from '../../lib/selections.ts'
 
 type Props = { takeBacks: SelectionTakeBack[]; titled?: boolean }
 
-function answerText({ answer, spec, priceDelta }: SelectionTakeBack): string {
+function answerText({ answer, answeredBy, spec, priceDelta }: SelectionTakeBack): string {
   if (answer === 'rejected') {
     return `回覆都不喜歡（${spec}）`
   }
   const price = priceDeltaText(priceDelta)
-  return `確認「${spec}」${price && `（${price}）`}`
+  return `${answeredBy ? '確認' : '當面選定'}「${spec}」${price && `（${price}）`}`
 }
 
 function TakenBackAnswers({ takeBacks, titled = false }: Props) {
@@ -23,7 +23,8 @@ function TakenBackAnswers({ takeBacks, titled = false }: Props) {
         <li key={entry.id}>
           <p>
             {titled && <strong>{selectionTitle(entry)} </strong>}
-            {entry.answeredBy} 於 {formatNearDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
+            {entry.answeredBy && `${entry.answeredBy} 於 `}
+            {formatNearDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
             {formatNearDateTime(entry.takenBackAt)} 收回{entry.changeOrderNumber ? `，變更單 #${entry.changeOrderNumber} 草稿已拿掉這一行` : ''}
           </p>
           {entry.clientComment && <p className="pre-wrap">當時留言：{entry.clientComment}</p>}

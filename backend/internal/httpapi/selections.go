@@ -14,6 +14,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"PUT /api/selections/{id}":                 a.updateSelection,
 		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
+		"POST /api/selections/{id}/in-person":      listInput(a.store.ChooseSelectionInPerson),
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 
@@ -53,6 +54,9 @@ func (a *api) listSelections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selections, err := a.store.ListSelections(r.Context(), id)
+	if err == nil {
+		selections, err = a.store.WithInPersonUndo(r.Context(), id, selections)
+	}
 	respond(w, http.StatusOK, selections, err)
 }
 

@@ -267,6 +267,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: agendaLine(tc.t, kept, "窗簾").Key, Title: "窗簾", Move: store.AgendaMoveFirst})
 	tc.addAgendaLine(caseID, "地毯")
 	tc.pickAgenda(caseID, false, "地毯")
+	tc.startMeeting(caseID)
+	tc.selectionInPerson(tc.addSelection(caseID, store.SelectionInput{Location: "玄關", Item: "地磚", Spec: "六角磚"}).ID, true, http.StatusOK)
 	tc.addFirstMeetingQuestion("有沒有神明桌")
 	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "household", Picked: []string{"adults:2"}, Note: "老大國小"})
 	tc.applyFirstMeeting(caseID, store.FirstMeetingApplyInput{})

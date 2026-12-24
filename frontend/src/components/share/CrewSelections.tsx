@@ -23,7 +23,7 @@ function selectionBadge(selection: ShareCrewSelection): string {
   if (selection.waiting) {
     return '待確認'
   }
-  return selection.priceUnsigned ? '價錢還沒簽' : '業主已確認'
+  return selection.priceUnsigned ? '價錢還沒簽' : '業主已選定'
 }
 
 function CrewSelections({ token, selections }: { token: string; selections: ShareCrewSelection[] }) {

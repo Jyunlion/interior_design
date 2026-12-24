@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import type { Appointment } from '../api/types.ts'
+import { meetsSoon } from '../lib/agendaPath.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { meetsSoon } from '../lib/meetingAgenda.ts'
 import AgendaLink from './AgendaLink.tsx'
 
 function AppointmentList({ appointments }: { appointments: Appointment[] }) {

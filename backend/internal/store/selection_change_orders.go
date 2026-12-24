@@ -14,7 +14,8 @@ import (
 
 const (
 	selectionChangeTitleRunes = 30
-	selectionChangeReason     = "業主確認的選材和原報價有價差：\n%s"
+	selectionReasonHeading    = "業主確認的選材和原報價有價差："
+	inPersonReasonHeading     = "見面選定的選材和原報價有價差："
 )
 
 type SelectionChangeOrderInput struct {
@@ -129,7 +130,7 @@ func (o ChangeOrder) hasGeneratedTitle(selections []Selection) bool {
 }
 
 func ownReason(reason string, selections []Selection) string {
-	generated := []string{strings.TrimSpace(fmt.Sprintf(selectionChangeReason, ""))}
+	generated := []string{selectionReasonHeading, inPersonReasonHeading}
 	for _, selection := range selections {
 		generated = append(generated, selectionReasonLine(selection))
 	}
@@ -216,11 +217,15 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 		items[i] = domain.LineItem{Trade: selection.Trade, Space: space, Name: selectionLineName(place, selection.Item), Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
 		lines[i] = selectionReasonLine(selection)
 	}
+	heading := selectionReasonHeading
+	if slices.ContainsFunc(selections, func(selection Selection) bool { return selection.InPersonAt != nil }) {
+		heading = inPersonReasonHeading
+	}
 	title := fmt.Sprintf("選材價差 %d 項", len(selections))
 	if len(selections) == 1 {
 		title = selectionLineTitle(selections[0].Location, selections[0].Item)
 	}
-	return ChangeOrderInput{Title: title, Reason: fmt.Sprintf(selectionChangeReason, strings.Join(lines, "\n")), Items: items, PhotoIDs: []int64{}}
+	return ChangeOrderInput{Title: title, Reason: heading + "\n" + strings.Join(lines, "\n"), Items: items, PhotoIDs: []int64{}}
 }
 
 func selectionReasonLine(selection Selection) string {
@@ -295,7 +300,7 @@ func (s *Store) dropSelectionFromDraft(ctx context.Context, tx *Tx, orderID int6
 		title = selectionChangeOrderInput(left).Title
 	}
 	reason := strings.Join(slices.DeleteFunc(strings.Split(order.Reason, "\n"), func(line string) bool { return line == selectionReasonLine(dropped) }), "\n")
-	if reason == strings.TrimSpace(fmt.Sprintf(selectionChangeReason, "")) {
+	if reason == selectionReasonHeading || reason == inPersonReasonHeading {
 		reason = ""
 	}
 	if len(items) == 0 && reason == "" {

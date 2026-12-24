@@ -111,6 +111,7 @@ describe('CabinetsPage', () => {
     const composer = screen.getByRole('region', { name: '加櫃子' })
     const field = (name: string) => within(composer).getByLabelText(name)
     const add = () => fireEvent.click(within(composer).getByRole('button', { name: '加入清單' }))
+    fireEvent.click(within(composer).getByRole('button', { name: '主臥' }))
     fireEvent.change(field('櫃子名稱'), { target: { value: '衣櫃' } })
     fireEvent.change(field('寬（cm）'), { target: { value: '1800' } })
     fireEvent.change(field('深（cm）'), { target: { value: '600' } })

@@ -189,10 +189,8 @@ func (s *Store) TakeBackSelection(ctx context.Context, caseID, selectionID int64
 			return ErrNotFound
 		}
 		answer := selections[index]
-		if answer.ChangeOrderID != nil {
-			if _, answer.ChangeOrderStatus, err = changeOrderState(ctx, tx, *answer.ChangeOrderID); err != nil {
-				return err
-			}
+		if err := refreshChangeOrderStatus(ctx, tx, &answer); err != nil {
+			return err
 		}
 		if err := s.ensureTakeBackAllowed(ctx, tx, answer, selections); err != nil {
 			return err
@@ -201,22 +199,35 @@ func (s *Store) TakeBackSelection(ctx context.Context, caseID, selectionID int64
 		if err := insertSelectionTakeBack(ctx, tx, answer, answeredOptions(selections, answer), name, by, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET status = ?, confirmed_at = NULL, confirmed_by = '', confirmed_ip = '', confirmed_user_agent = '',
-			   rejected_at = NULL, rejected_by = '', client_comment = '', answer_id = NULL, taken_back_at = ? WHERE case_id = ? AND answer_id = ?`,
-			SelectionDraft, now, caseID, answer.AnswerID); err != nil {
-			return fmt.Errorf("reopen taken back selection: %w", err)
-		}
-		if answer.ChangeOrderID != nil {
-			if err := s.dropSelectionFromDraft(ctx, tx, *answer.ChangeOrderID, answer, selections); err != nil {
-				return err
-			}
-		}
-		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
+		return s.reopenAnswer(ctx, tx, answer, selections, now)
+	})
+}
+
+func (s *Store) reopenAnswer(ctx context.Context, tx *Tx, answer Selection, selections []Selection, now string) error {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE material_selections SET status = ?, confirmed_at = NULL, confirmed_by = '', confirmed_ip = '', confirmed_user_agent = '',
+		   rejected_at = NULL, rejected_by = '', client_comment = '', answer_id = NULL, in_person_at = NULL, taken_back_at = ? WHERE case_id = ? AND answer_id = ?`,
+		SelectionDraft, now, answer.CaseID, answer.AnswerID); err != nil {
+		return fmt.Errorf("reopen taken back selection: %w", err)
+	}
+	if answer.ChangeOrderID != nil {
+		if err := s.dropSelectionFromDraft(ctx, tx, *answer.ChangeOrderID, answer, selections); err != nil {
 			return err
 		}
-		return touchCase(ctx, tx, caseID, now)
-	})
+	}
+	if err := clearSelectionsReminder(ctx, tx, answer.CaseID); err != nil {
+		return err
+	}
+	return touchCase(ctx, tx, answer.CaseID, now)
+}
+
+func refreshChangeOrderStatus(ctx context.Context, tx *Tx, answer *Selection) error {
+	if answer.ChangeOrderID == nil {
+		return nil
+	}
+	var err error
+	_, answer.ChangeOrderStatus, err = changeOrderState(ctx, tx, *answer.ChangeOrderID)
+	return err
 }
 
 func (s *Store) ensureTakeBackAllowed(ctx context.Context, tx *Tx, answer Selection, selections []Selection) error {

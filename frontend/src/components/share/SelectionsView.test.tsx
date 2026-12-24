@@ -270,6 +270,17 @@ describe('SelectionsView', () => {
     expect(list.parentElement).toHaveFocus()
   })
 
+  it('says the designer recorded what was chosen in person, and offers to choose again', () => {
+    const chosen: Selection = { ...selection(1, '客廳', '地板', '超耐磨'), ...answered, confirmedBy: '', inPersonAt: '2026-12-09T04:00:00Z', takeBackUntil: new Date(Date.now() + 3_600_000).toISOString() }
+    render(<SelectionsView token="tok" selections={[chosen]} onUpdated={vi.fn()} />)
+    const row = within(screen.getByRole('list', { name: '已確認的選材' })).getByRole('listitem')
+    expect(row).toHaveTextContent('見面時選的')
+    expect(row).toHaveTextContent('設計師 2026/12/9 12:00 記下您見面時選的')
+    expect(row).not.toHaveTextContent('已確認')
+    fireEvent.click(within(row).getByRole('button', { name: '我要改選：客廳・地板' }))
+    expect(within(row).getByRole('button', { name: '確定收回' })).toBeInTheDocument()
+  })
+
   it('explains why an answer can no longer be taken back', () => {
     const billed: Selection = { ...selection(1, '廚房', '檯面', '石英石'), ...answered, takeBackBlocked: 'change_order' }
     const ordered: Selection = { ...selection(2, '客廳', '地板', '超耐磨'), ...answered, takeBackBlocked: 'arranged' }

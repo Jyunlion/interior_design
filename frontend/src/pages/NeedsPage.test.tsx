@@ -62,6 +62,28 @@ describe('NeedsPage', () => {
     await waitFor(() => expect(added.map(({ space, text, priority }) => [space, text, priority])).toEqual([['陽台', '曬衣桿', 'must'], ['陽台', '貓跳台', 'want']]))
   })
 
+  it('chooses no space until the text names one or she taps one, and says where the need went', async () => {
+    const added = showPage()
+    const form = within(await screen.findByRole('form', { name: '加一項需求' }))
+    const type = (value: string) => fireEvent.change(form.getByLabelText('業主說的需求'), { target: { value } })
+    const send = () => fireEvent.click(form.getByRole('button', { name: '加入清單' }))
+    const chosen = () => within(form.getByRole('group', { name: '空間' })).queryAllByRole('button', { pressed: true }).map((chip) => chip.textContent)
+    expect(chosen()).toEqual([])
+    type('放得下掃地機器人')
+    send()
+    expect(form.getByText('請選空間')).toBeInTheDocument()
+    expect(added).toEqual([])
+    type('玄關要放得下穿鞋椅')
+    expect(chosen()).toEqual(['玄關'])
+    send()
+    expect(await form.findByText('已加入玄關：玄關要放得下穿鞋椅')).toBeInTheDocument()
+    fireEvent.click(form.getByRole('button', { name: '主臥' }))
+    type('陽台看得到的位置要有梳妝台')
+    expect(chosen()).toEqual(['主臥'])
+    send()
+    await waitFor(() => expect(added.map(({ space }) => space)).toEqual(['玄關', '主臥']))
+  })
+
   it('makes a problem a must while typing, until a level is picked', async () => {
     showPage()
     const form = within(await screen.findByRole('form', { name: '加一項需求' }))

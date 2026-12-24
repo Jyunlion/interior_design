@@ -1,21 +1,16 @@
-import type { AgendaLine, AgendaLineInput, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
+import type { AgendaLine, AgendaLineInput, AgendaOption, AgendaOutcome, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
 import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
 import { listPath } from './clientList.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
 import { isAvoided } from './needs.ts'
 import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay } from './schedule.ts'
 
 export const agendaTitleLimit = 200
 export const agendaDecisionLimit = 300
 
 export function agendaBackPath(params: URLSearchParams, caseId: number): string {
   return params.get('from') === 'home' ? '/' : `/cases/${caseId}?tab=meetings`
-}
-
-export function meetsSoon(day: string | undefined, today: string): boolean {
-  return day === today || day === addDays(today, 1)
 }
 
 export function agendaEdit({ key, title, outcome, decision }: AgendaLine, change: Partial<AgendaLineInput> = {}): AgendaLineInput {
@@ -26,6 +21,33 @@ export function withTyped(line: AgendaLine, decision: string): AgendaLine {
   return { ...line, decision, outcome: line.outcome || (decision.trim() ? 'talked' : '') }
 }
 
+export function isWritten(line: Pick<AgendaLine, 'decision'>): boolean {
+  return line.decision.trim() !== ''
+}
+
+export function isDiscussed(line: AgendaLine): boolean {
+  return line.outcome !== '' || isWritten(line)
+}
+
+export function withOutcome(line: AgendaLine, outcome: AgendaOutcome): AgendaLine {
+  const undone = line.outcome === outcome && !isWritten(line) && !line.inPersonAt
+  return { ...line, outcome: undone ? '' : outcome }
+}
+
+export function chosenOption(line: AgendaLine): AgendaOption | undefined {
+  return line.inPersonAt ? line.options?.find(({ chosen }) => chosen) : undefined
+}
+
+export function choosable(line: AgendaLine): boolean {
+  const options = line.options ?? []
+  return line.inPersonAt ? Boolean(line.inPersonUndo) : options.length > 0 && !options.some(({ chosen }) => chosen)
+}
+
+export function lineResult(line: AgendaLine): string {
+  const said = [chosenOption(line)?.spec, line.decision.trim()].filter(Boolean).join('，')
+  return line.outcome === 'later' ? ['下次再談', said].filter(Boolean).join('：') : said || '談過了，還沒有決定'
+}
+
 export type AgendaView = 'pick' | 'record'
 
 export function askedAgendaView(params: URLSearchParams): AgendaView | null {
@@ -34,7 +56,7 @@ export function askedAgendaView(params: URLSearchParams): AgendaView | null {
 }
 
 export function firstAgendaView(lines: AgendaLine[]): AgendaView {
-  return lines.some(({ picked, outcome }) => picked && outcome) ? 'record' : 'pick'
+  return lines.some((line) => line.picked && isDiscussed(line)) ? 'record' : 'pick'
 }
 
 const agendaGroupLabels = {
@@ -58,12 +80,15 @@ function groupOf(line: AgendaLine): AgendaGroupKey {
   if (line.talked) {
     return 'talked'
   }
-  if (line.deferred || line.kind === 'promise') {
-    return 'unfinished'
-  }
+  return line.deferred ? 'unfinished' : kindGroupOf(line)
+}
+
+function kindGroupOf(line: AgendaLine): AgendaGroupKey {
   switch (line.kind) {
     case 'request':
       return 'asked'
+    case 'promise':
+      return 'unfinished'
     case 'intake':
       return 'intake'
     case 'selections':
@@ -85,6 +110,13 @@ function groupOf(line: AgendaLine): AgendaGroupKey {
 export function agendaGroups(lines: AgendaLine[]): AgendaGroup[] {
   const keys = Object.keys(agendaGroupLabels) as AgendaGroupKey[]
   return keys.map((key) => ({ key, label: agendaGroupLabels[key], lines: lines.filter((line) => groupOf(line) === key) })).filter((group) => group.lines.length > 0)
+}
+
+const talkLabels: Partial<Record<AgendaGroupKey, string>> = { selections: '建材', needs: '需求', intake: '需求調查' }
+
+export function talkGroups(lines: AgendaLine[]): AgendaGroup[] {
+  const keys = [...new Set(lines.map(kindGroupOf))]
+  return keys.map((key) => ({ key, label: talkLabels[key] ?? agendaGroupLabels[key], lines: lines.filter((line) => kindGroupOf(line) === key) }))
 }
 
 const signedKinds: ReadinessGap['kind'][] = ['drawing', 'change_order']
@@ -119,6 +151,9 @@ function gapStatus(gap: ReadinessGap): string {
 }
 
 function lineStatus(line: AgendaLine): string {
+  if (line.inPersonAt) {
+    return '當面選定'
+  }
   if (line.closed) {
     return '已經更新好了'
   }
@@ -147,6 +182,12 @@ export function lineDetail(line: AgendaLine, today: string): string {
   return [before, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
 }
 
+export function lineInShort(line: AgendaLine, today: string): string {
+  const count = line.options?.length ?? 0
+  const due = line.dueOn && line.kind !== 'design_agreement' && `${formatDay(line.dueOn)}前要決定`
+  return count > 0 ? [`${count} 款`, due].filter(Boolean).join('・') : lineDetail({ ...line, crew: null }, today)
+}
+
 function intakeScreen(caseId: number, key: string): { to: string; label: string } | null {
   switch (key) {
     case 'intake:house':
@@ -160,7 +201,7 @@ function intakeScreen(caseId: number, key: string): { to: string; label: string 
 }
 
 export function lineScreen(caseId: number, line: AgendaLine): { to: string; label: string } | null {
-  if (line.closed) {
+  if (line.closed && !line.inPersonAt) {
     return null
   }
   switch (line.kind) {
@@ -169,7 +210,7 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
       return null
     case 'request': {
       const tab = line.source ? questionTabs[line.source] : 'changes'
-      return { to: `/cases/${caseId}?tab=${tab}`, label: '去回覆業主' }
+      return { to: `/cases/${caseId}?tab=${tab}&via=agenda`, label: '去回覆業主' }
     }
     case 'intake':
       return intakeScreen(caseId, line.key)
@@ -186,16 +227,12 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     }
     default: {
       const kind: FinalKind = line.kind
-      return { to: recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections'), label: `去${finalKindNames[kind]}` }
+      const screen = recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')
+      return { to: screen.startsWith(`/cases/${caseId}?`) ? screen.replace('?', '?via=agenda&') : screen, label: `去${finalKindNames[kind]}` }
     }
   }
 }
 
 export function agendaWhen(next: MeetingAgenda['next'], today: string): string {
   return next ? [appointmentDayLabel(next.startsOn, today), appointmentWhen(next)].filter(Boolean).join(' ') : ''
-}
-
-export function agendaMessage(caseData: MessageCase, next: MeetingAgenda['next'], titles: string[], today: string): string {
-  const when = next ? `${agendaWhen(next, today)}見面` : '這次見面'
-  return [`${clientGreeting(caseData)}，「${caseData.name}」${when}想跟您談這幾件事：`, ...titles.map((title, index) => `${index + 1}. ${title}`), '您有別的想談，直接回我就好。'].join('\n')
 }

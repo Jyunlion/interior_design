@@ -1890,3 +1890,10 @@ ALTER TABLE design_proposal_items ADD COLUMN IF NOT EXISTS cover BOOLEAN NOT NUL
 
 ALTER TABLE portfolio_works ADD COLUMN IF NOT EXISTS agreement_draft JSONB;
 ALTER TABLE portfolio_works ADD COLUMN IF NOT EXISTS agreement_draft_at TEXT;
+
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS in_person_at TEXT;
+CREATE TABLE IF NOT EXISTS meeting_starts (
+    case_id BIGINT PRIMARY KEY REFERENCES cases(id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL,
+    lists TEXT NOT NULL
+);

@@ -108,7 +108,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, `+selectionComments+`, 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
-		   WHERE s.confirmed_at > ? AND c.archived_at IS NULL
+		   WHERE s.confirmed_at > ? AND s.in_person_at IS NULL AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0

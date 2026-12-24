@@ -19,7 +19,9 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 		"POST /api/cases/{id}/meeting-agenda/lines":    listInput(a.store.AddAgendaLine),
 		"PUT /api/cases/{id}/meeting-agenda/lines":     listInput(a.store.SaveAgendaLine),
 		"PUT /api/cases/{id}/meeting-agenda/picks":     listInput(a.store.PickAgendaLines),
-		"POST /api/cases/{id}/meeting-agenda/meetings": listAction(a.store.CreateMeetingFromAgenda),
+		"POST /api/cases/{id}/meeting-agenda/meetings": a.createMeetingFromAgenda,
+
+		"POST /api/cases/{id}/meeting-agenda/start": listAction(a.store.StartMeeting),
 
 		"GET /api/cases/{id}/first-meeting":         listAction(a.store.CaseFirstMeeting),
 		"PUT /api/cases/{id}/first-meeting/answers": listInput(a.store.SaveFirstMeetingAnswer),
@@ -31,6 +33,19 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+}
+
+func (a *api) createMeetingFromAgenda(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.AgendaMinutesInput
+	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
+		return
+	}
+	note, err := a.store.CreateMeetingFromAgenda(r.Context(), id, input)
+	respond(w, http.StatusOK, note, err)
 }
 
 func (a *api) addFirstMeetingQuestion(w http.ResponseWriter, r *http.Request) {

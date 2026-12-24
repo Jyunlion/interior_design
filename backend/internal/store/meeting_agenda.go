@@ -66,6 +66,11 @@ type AgendaLine struct {
 	Talked   bool          `json:"talked,omitempty"`
 	Closed   bool          `json:"closed,omitempty"`
 
+	Options      []AgendaOption `json:"options,omitempty"`
+	InPersonAt   *time.Time     `json:"inPersonAt,omitempty"`
+	InPersonUndo bool           `json:"inPersonUndo,omitempty"`
+	Token        string         `json:"token,omitempty"`
+
 	Picked  bool `json:"picked"`
 	Leaving bool `json:"leaving,omitempty"`
 
@@ -154,6 +159,9 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 		return MeetingAgenda{}, err
 	}
 	sources.finalSources = final
+	if sources.selections, err = s.WithInPersonUndo(ctx, caseID, final.selections); err != nil {
+		return MeetingAgenda{}, err
+	}
 	agenda := sources.agenda()
 	agenda.clientName = c.ClientName
 	return agenda, nil
@@ -219,6 +227,7 @@ func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[Ag
 }
 
 func (sources agendaSources) agenda() MeetingAgenda {
+	places := sources.materialPlaces()
 	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, FirstMeeting: !sources.metBefore(), edits: sources.edits}
 	if len(sources.meetings) > 0 {
 		last := sources.meetings[0]
@@ -235,13 +244,13 @@ func (sources agendaSources) agenda() MeetingAgenda {
 			continue
 		}
 		derived[line.Key] = true
-		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent))
+		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent).withMaterials(places))
 	}
 	for _, edit := range sources.edits {
 		if derived[edit.Key] || !edit.shownWithoutSource() {
 			continue
 		}
-		agenda.Lines = append(agenda.Lines, edit.line().with(edit, urgent))
+		agenda.Lines = append(agenda.Lines, edit.line().with(edit, urgent).withMaterials(places))
 	}
 	agenda.Lines = append(agenda.Lines, sources.promises()...)
 	slices.SortStableFunc(agenda.Lines, func(a, b AgendaLine) int { return cmp.Compare(a.rank, b.rank) })
@@ -258,7 +267,7 @@ func (line AgendaLine) with(edit AgendaEdit, urgent string) AgendaLine {
 		line.Deferred, line.LastNote = true, edit.Decision
 	}
 	line.Picked = edit.picks(line, urgent)
-	line.Leaving = edit.Dropped && edit.ownWords()
+	line.Leaving = !line.Picked && edit.Dropped && edit.ownWords()
 	return line
 }
 
@@ -276,11 +285,13 @@ func (sources agendaSources) urgentUntil() string {
 
 func (edit AgendaEdit) picks(line AgendaLine, urgent string) bool {
 	switch {
+	case edit.written():
+		return true
 	case edit.Dropped:
 		return false
 	case edit.Picked:
 		return true
-	case edit.SettledAt == nil && (edit.Outcome != AgendaUntouched || edit.Decision != "" || edit.rank != 0):
+	case edit.SettledAt == nil && (edit.Outcome != AgendaUntouched || edit.rank != 0):
 		return true
 	case line.Talked:
 		return false
@@ -290,17 +301,22 @@ func (edit AgendaEdit) picks(line AgendaLine, urgent string) bool {
 	return line.DueOn != "" && line.DueOn <= urgent
 }
 
+func (edit AgendaEdit) written() bool {
+	return edit.SettledAt == nil && edit.Decision != ""
+}
+
 func (edit AgendaEdit) shownWithoutSource() bool {
 	if edit.ownWords() {
 		return edit.SettledAt == nil || edit.Outcome == AgendaLater
 	}
-	return edit.SettledAt == nil && !edit.Dropped && (edit.Outcome != AgendaUntouched || edit.Decision != "")
+	return edit.written() || edit.SettledAt == nil && !edit.Dropped && edit.Outcome != AgendaUntouched
 }
 
 func (edit AgendaEdit) line() AgendaLine {
-	kind := AgendaOwn
-	if strings.HasPrefix(edit.Key, agendaPromisePrefix) {
-		kind = AgendaPromise
+	prefix, _, _ := strings.Cut(edit.Key, agendaKeySeparator)
+	kind := AgendaKind(prefix)
+	if kind == AgendaKind(GapSelectionPrice) {
+		kind = AgendaKind(FinalSelections)
 	}
 	return AgendaLine{Key: edit.Key, Kind: kind, Title: edit.Title, Closed: !edit.ownWords()}
 }
@@ -354,7 +370,7 @@ func (sources agendaSources) documentLines() []AgendaLine {
 	for _, agreement := range sources.DesignAgreements {
 		if agreement.Status == DesignAgreementSent {
 			lines = append(lines, AgendaLine{Key: agendaKey(string(AgendaDesignAgreement), agreement.ID), Kind: AgendaDesignAgreement, ID: agreement.ID,
-				Title: versionedTitle("設計委託單", int64(agreement.Version)), DueOn: agreement.ValidUntil, ForClient: true})
+				Title: versionedTitle("設計委託單", int64(agreement.Version)), DueOn: agreement.ValidUntil, ForClient: true, Token: agreement.ShareToken})
 		}
 	}
 	return lines
@@ -379,6 +395,7 @@ func (sources agendaSources) finalLines() []AgendaLine {
 	for _, thing := range sources.openThings() {
 		line := thing.agendaLine()
 		line.Crew = sources.firstCrew(thing)
+		line.Token = sources.tokenOf(thing)
 		if thing.gap.Kind == GapSelections {
 			line.DueOn = decideBy[thing.gap.Names[0]]
 		}

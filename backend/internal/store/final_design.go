@@ -437,7 +437,7 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 	}
 	for _, selection := range agreedSelections(found.selections) {
 		if !selection.progress.undecided() && !selection.priceUnsigned() {
-			settled[FinalSelections] = append(settled[FinalSelections], FinalRecord{ID: selection.ID, Title: selection.placeName(), Detail: selection.Spec, At: selection.ConfirmedAt, By: selection.ConfirmedBy})
+			settled[FinalSelections] = append(settled[FinalSelections], FinalRecord{ID: selection.ID, Title: selection.placeName(), Detail: selection.Spec, At: selection.ConfirmedAt, By: selection.ConfirmedBy, InPerson: selection.InPersonAt != nil})
 		}
 	}
 	for _, item := range found.items {

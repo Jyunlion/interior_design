@@ -40,6 +40,7 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
     <>
       <span className="group__title">{selection.item}</span>
       <span>{selection.spec}</span>
+      {selection.inPerson && <span className="muted">見面時選的，設計師記下</span>}
       {selection.surfaces && <span className="muted">用在：{selection.surfaces.join('、')}</span>}
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
       {selection.photoIds.length > 0 && (
@@ -185,7 +186,7 @@ function AgreedDesign({ token, agreed: found, progress }: { token: string; agree
       ) : (
         <section className="agreed-settled" aria-labelledby="agreed-settled-title">
           <h2 id="agreed-settled-title">已經定案的</h2>
-          <p className="hint">這裡都是您確認過的，點一個空間看內容；金額以報價單和變更單為準。</p>
+          <p className="hint">這裡都是您確認過{spaces.some(({ selections }) => selections.some(({ inPerson }) => inPerson)) && '或見面時選'}的，點一個空間看內容；金額以報價單和變更單為準。</p>
           <PlainTerms texts={[...cabinets.flatMap(cabinetTexts), ...materials]} />
           {spaces.map((space, index) => (
             <SpaceSection key={space.space} id={`agreed-space-${index}`} token={token} space={space} open={spaces.length === 1} />
