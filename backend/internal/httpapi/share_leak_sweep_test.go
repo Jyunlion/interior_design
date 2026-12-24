@@ -200,7 +200,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.SharePortfolio:       {allowedKeys: []string{"styles"}, tokenKinds: []store.ShareKind{store.ShareClientIntake}, shownKeys: []string{"works", "items", "intakeToken", "district"}, deniedKeys: []string{"caseId", "caseName", "consent", "casePhotoId", "inspirationId"}},
 	store.SharePeer: {
 		visible: []leakCanary{
-			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
+			canaryUnitCost, canaryExclusion, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAIssue, canaryCrewBIssue, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
