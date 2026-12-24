@@ -8,13 +8,14 @@ import '../../styles/case-alerts.css'
 
 type Props = {
   alerts: CaseAlert[]
+  startUnfolded?: boolean
   openSection: CaseSection | null
   onOpenSection: (section: CaseSection) => void
   onCloseSection: () => void
   onShowTab: (tab: string) => void
 }
 
-type RowProps = Omit<Props, 'alerts'> & { alert: CaseAlert; today: string; brief: boolean }
+type RowProps = Omit<Props, 'alerts' | 'startUnfolded'> & { alert: CaseAlert; today: string; brief: boolean }
 
 function AlertRow({ alert, today, brief, openSection, onOpenSection, onCloseSection, onShowTab }: RowProps) {
   const { opens } = alert
@@ -61,8 +62,8 @@ function AlertRow({ alert, today, brief, openSection, onOpenSection, onCloseSect
   )
 }
 
-function CaseAlerts({ alerts, ...actions }: Props) {
-  const [unfolded, setUnfolded] = useState(false)
+function CaseAlerts({ alerts, startUnfolded = false, ...actions }: Props) {
+  const [unfolded, setUnfolded] = useState(startUnfolded)
   const today = todayInTaipei()
   if (alerts.length === 0) {
     return null

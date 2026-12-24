@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openWholeCase } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
@@ -92,12 +92,14 @@ test('a new case shows the next design step in one row, skips what it does not n
     await visits.getByRole('button', { name: '加入行程' }).click()
     await expect(visits.getByRole('status').filter({ hasText: /^已加入 .+ 第一次見面$/ })).toBeInViewport()
     await expect(visits.getByRole('listitem').filter({ hasText: '第一次見面' })).toBeInViewport()
+    await openWholeCase(page)
     await expect(block.getByRole('link', { name: /下一步：抓概算/ })).toHaveCount(1)
     await expect(block.getByRole('link', { name: /已約：.+ 見面/ })).toHaveCount(1)
   })
 
   await test.step('steps she does not need are passed over and can come back', async () => {
     await page.getByRole('tab', { name: '設計' }).click()
+    await openWholeCase(page)
     await page.getByText('這案不用做的步驟').click()
     await unneeded.getByRole('button', { name: '見面', exact: true }).click()
     await expect(block.getByRole('link', { name: /下一步：抓概算/ })).toBeVisible()

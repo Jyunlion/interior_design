@@ -50,8 +50,8 @@ function CoverSheet({ caseId, coverPhotoId, onClose, onSaved }: Props) {
           <>
             {choices.photos.length > 0 && (
               <div className="segmented" role="group" aria-label="封面怎麼選">
-                <button type="button" aria-pressed={choices.mode === 'newest'} className={`segmented__option${choices.mode === 'newest' ? ' segmented__option--active' : ''}`} disabled={busy} onClick={() => void save(null)}>
-                  用最新的照片
+                <button type="button" aria-pressed={choices.mode === 'auto'} className={`segmented__option${choices.mode === 'auto' ? ' segmented__option--active' : ''}`} disabled={busy} onClick={() => void save(null)}>
+                  自動挑選
                 </button>
                 <button type="button" aria-pressed={choices.mode === 'none'} className={`segmented__option${choices.mode === 'none' ? ' segmented__option--active' : ''}`} disabled={busy} onClick={() => void save(noCover)}>
                   不放封面

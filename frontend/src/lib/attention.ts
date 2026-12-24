@@ -57,6 +57,10 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'design-steps', when: (s) => Boolean(s.designStepsDue?.length) },
 ]
 
+export type CaseView = { whole: 'head' | 'alerts' }
+
+export const wholeCase: CaseView = { whole: 'head' }
+
 export function caseCardPath(c: Case): string {
   const destination = cardDestinations.find((d) => d.when(c.summary))
   return `/cases/${c.id}?tab=${destination && destination.tab !== 'top' ? destination.tab : landingTab(c)}`
@@ -70,10 +74,11 @@ export function matchesQuery(c: Case, query: string): boolean {
   return [c.name, c.clientName, c.address, c.clientPhone].some((field) => field.toLowerCase().includes(needle))
 }
 
-export type CaseStage = 'quoting' | 'building' | 'done'
+export type CaseStage = 'designing' | 'quoting' | 'building' | 'done'
 
 export const caseStages: { key: CaseStage | 'all'; label: string }[] = [
   { key: 'all', label: '全部' },
+  { key: 'designing', label: '設計中' },
   { key: 'quoting', label: '報價中' },
   { key: 'building', label: '施工中' },
   { key: 'done', label: '已完工' },
@@ -87,9 +92,16 @@ export function caseStage(c: Case): CaseStage {
   if (c.acceptedAt) {
     return 'done'
   }
-  return c.summary.confirmedQuoteTotal > 0 ? 'building' : 'quoting'
+  if (c.summary.confirmedQuoteTotal > 0) {
+    return 'building'
+  }
+  return c.summary.stillDesigning ? 'designing' : 'quoting'
+}
+
+export function beforeSigning(c: Case): boolean {
+  return !c.acceptedAt && c.summary.confirmedQuoteTotal <= 0
 }
 
 export function landingTab(c: Case): LandingTab {
-  return caseStage(c) === 'quoting' ? 'design' : 'quotes'
+  return beforeSigning(c) ? 'design' : 'quotes'
 }

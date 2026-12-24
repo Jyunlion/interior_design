@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { addBlankItem, logIn, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, logIn, openWholeCase, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
 
 async function fillOpenItem(page: Page, name: string, unitPrice: string) {
@@ -56,6 +56,7 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await expect(page.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
     await page.getByRole('link', { name: '返回' }).click()
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await openWholeCase(page)
     await expect(page.getByRole('img', { name: /合約 NT\$ 89,000/ })).toBeVisible()
     await page.getByRole('region', { name: '進度與收款' }).locator('summary').click()
     await expect(page.getByText(/^追加減 NT\$ 9,000/)).toBeVisible()

@@ -184,3 +184,40 @@ func TestTheFirstMeetingLeadsTheAgendaAndTheDesignStage(t *testing.T) {
 		t.Fatalf("export answers = %+v", export.FirstMeetingAnswers)
 	}
 }
+
+func TestDesignOverviewTellsHowMuchOfTheFirstMeetingIsAnswered(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	progress := func() store.FirstMeetingOverview {
+		t.Helper()
+		var overview store.DesignOverview
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusOK, &overview)
+		return overview.FirstMeeting
+	}
+	answer := func(input store.FirstMeetingAnswer) {
+		t.Helper()
+		tc.do(http.MethodPut, firstMeetingURL(caseID)+"/answers", input, http.StatusOK, nil)
+	}
+	usual := len(store.FirstMeetingQuestions) - 2
+	if got, want := progress(), (store.FirstMeetingOverview{Asked: usual}); got != want {
+		t.Fatalf("new case = %+v, want %+v", got, want)
+	}
+	answer(store.FirstMeetingAnswer{Key: "household", Picked: []string{"adults:2", "elders:1"}})
+	answer(store.FirstMeetingAnswer{Key: "decider", Skipped: true})
+	if got, want := progress(), (store.FirstMeetingOverview{Asked: usual + 1, Settled: 2, Answered: 1}); got != want {
+		t.Fatalf("with an elder = %+v, want %+v", got, want)
+	}
+	for _, key := range store.FirstMeetingQuestions {
+		answer(store.FirstMeetingAnswer{Key: key, Note: "有"})
+	}
+	all := len(store.FirstMeetingQuestions)
+	if got, want := progress(), (store.FirstMeetingOverview{Asked: all, Settled: all, Answered: all}); got != want {
+		t.Fatalf("everything answered = %+v, want %+v", got, want)
+	}
+	tc.do(http.MethodPost, "/api/first-meeting-questions", store.FirstMeetingQuestionInput{Text: "有沒有祭祀需求？"}, http.StatusOK, nil)
+	if got := progress(); got.Asked != all+1 || got.Done {
+		t.Fatalf("with an own question = %+v", got)
+	}
+}

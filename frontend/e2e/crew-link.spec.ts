@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm } from './designer.ts'
+import { logIn, openCrewForm, openWholeCase } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
@@ -133,6 +133,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   })
 
   await test.step('designer handles the material request with a reply', async () => {
+    await openWholeCase(page)
     await page.getByRole('button', { name: /^4 分 PVC 管（20 支）/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })
     const request = requests.getByRole('listitem').filter({ hasText: '4 分 PVC 管（20 支）' })

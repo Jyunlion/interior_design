@@ -111,3 +111,7 @@ export async function fillItemTrade(page: Page, trade: string) {
 export async function openInstallment(page: Page, name: string) {
   await page.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
 }
+
+export async function openWholeCase(page: Page) {
+  await page.getByRole('button', { name: /打開案件概況$/ }).click()
+}

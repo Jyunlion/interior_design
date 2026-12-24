@@ -1,0 +1,77 @@
+.case-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.case-overview[hidden] {
+  display: none;
+}
+
+.case-overview:focus-visible {
+  outline: none;
+}
+
+.case-bar__case {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template: 1fr 1fr / 36px 1fr;
+  column-gap: 8px;
+  align-content: center;
+  min-width: 0;
+  height: 44px;
+}
+
+.case-bar__case .case-cover {
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: 0.9375rem;
+}
+
+.page-header.case-bar h1 {
+  align-self: end;
+  padding-left: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.case-bar__open {
+  position: absolute;
+  inset: 0;
+  padding: 22px 0 0 44px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.case-bar__open--urgent::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--tape);
+  content: '';
+}
+
+.case-bar__open:active {
+  background: rgb(14 94 87 / 8%);
+}
+
+.case-bar .chip-link {
+  padding-inline: 10px;
+}
+
+.case-head__where .case-card__stage {
+  margin-right: 2px;
+}

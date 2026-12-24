@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, openWholeCase } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
@@ -32,7 +32,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   await expect(page.locator('.timeline__step--due').filter({ hasText: '設計費（設計簽約）' })).toBeInViewport()
   await expect(page.locator('.timeline__step--due').filter({ hasText: '工程款（簽約）' })).toBeVisible()
 
-  await alerts.getByRole('button', { name: /^還有 1 件/ }).click()
+  await openWholeCase(page)
   await alerts.getByRole('button', { name: /^待辦：矽利康 10 件/ }).click()
   await expect(page.getByRole('region', { name: '待辦' }).getByRole('checkbox', { name: /矽利康/ })).toHaveCount(10)
 

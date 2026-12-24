@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
@@ -8,7 +8,9 @@ import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import { DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import CaseBar from '../components/case/CaseBar.tsx'
 import CaseHead from '../components/case/CaseHead.tsx'
+import CaseProgressLink from '../components/case/CaseProgressLink.tsx'
 import CaseStatus from '../components/case/CaseStatus.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
 import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
@@ -20,17 +22,18 @@ import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
-import { landingTab, waitingClientAnchor } from '../lib/attention.ts'
+import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
-import type { CaseSection } from '../lib/caseAlerts.ts'
+import { urgentAlerts, type CaseSection } from '../lib/caseAlerts.ts'
 import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
-import { useCaseSection } from '../lib/useCaseSection.ts'
+import { sectionInHash, useCaseSection } from '../lib/useCaseSection.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import { warrantyCheckinAnchor } from '../lib/warranty.ts'
 import { caseTabParam, caseTabs, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
-import { quoteViewDot, siteViewDot, tabDotLabel } from '../lib/caseTabDots.ts'
+import { caseDots } from '../lib/caseTabDots.ts'
 import { visibleDesignStage } from '../lib/designStage.ts'
+import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
@@ -78,6 +81,25 @@ function CaseDetailPage() {
   const [firstParam] = useState(() => searchParams.get('tab'))
 
   const shownTab = searchParams.get('tab') ?? ''
+  const opened = (state as Partial<CaseView> | null)?.whole
+  const contentFirst = shownTab !== '' && !opened && !sectionInHash(hash)
+  const wasContentFirst = useRef(contentFirst)
+  const wholeCase = useRef<HTMLDivElement>(null)
+  const goingBack = useNavigationType() === 'POP'
+
+  useLayoutEffect(() => {
+    if (wasContentFirst.current === contentFirst) {
+      return
+    }
+    wasContentFirst.current = contentFirst
+    if (!goingBack) {
+      window.scrollTo(0, 0)
+    }
+    if (!contentFirst) {
+      wholeCase.current?.focus({ preventScroll: true })
+    }
+  }, [contentFirst, goingBack])
+
   useEffect(() => {
     if (askedTab.current === shownTab) {
       askedTab.current = null
@@ -86,7 +108,7 @@ function CaseDetailPage() {
   }, [shownTab])
 
   function showTab(param: string) {
-    if (param === shownTab) {
+    if (param === shownTab && contentFirst) {
       revealTabs(tabsAnchor.current)
       return
     }
@@ -97,6 +119,10 @@ function CaseDetailPage() {
   function openDesignView(param: string) {
     askedTab.current = param
     setSearchParams({ tab: param }, { state: { overview: shownTab } })
+  }
+
+  function showWholeCase(whole: CaseView['whole']) {
+    setSearchParams({ tab: shownTab }, { replace: true, state: { whole } })
   }
 
   function backToOverview() {
@@ -129,63 +155,75 @@ function CaseDetailPage() {
   const { tab, designView, siteView, moneyView, quoteView } = resolveCaseTab(shownTab, landingTab(caseData))
   const designStage = visibleDesignStage(caseData)
   const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
+  const today = todayInTaipei()
+  const dots = caseDots(alerts, today)
+  const urgent = urgentAlerts(alerts, today).length
+  const backTo = caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)
   return (
     <main className="page page--with-bar">
-      <PageHeader
-        title={caseData.name}
-        backTo={caseData.archivedAt ? '/?archived=true' : '/'}
-        actions={
-          <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
-            編輯
-          </Link>
-        }
-      />
-      {caseData.archivedAt && (
-        <p className="notice notice--warning">
-          此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit`}>到編輯頁還原或永久刪除</Link>
-        </p>
-      )}
-      <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />
-      <CaseAlerts alerts={shownAlerts} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />
-      {!caseData.archivedAt && (
-        <>
-          <SettlementPrompt caseData={caseData} onAlerts={report} />
-          <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
-          <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
-          <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
-        </>
-      )}
-      {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
-        <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
-      )}
-      {section && section !== caseTodosAnchor && hasContent(section) && (
-        <button type="button" className="button button--quiet button--small" onClick={closeSection}>
-          收起{sectionNames[section]}
-        </button>
-      )}
-      {designStage && (
-        <Suspense fallback={<div className="design-stage-space" />}>
-          <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
-        </Suspense>
-      )}
-      <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
-      {!caseData.archivedAt && (
-        <CaseTodos
-          caseId={caseData.id}
-          refresh={todosVersion}
-          startOn={caseData.startOn}
-          finishOn={caseData.finishOn}
-          open={section === caseTodosAnchor}
-          onOpenChange={(open) => toggleInPlace(caseTodosAnchor, open)}
-          onChanged={reload}
-          onAlerts={report}
+      {contentFirst ? (
+        <CaseBar caseData={caseData} backTo={backTo} urgent={urgent} onOpen={() => showWholeCase(urgent > 0 ? 'alerts' : 'head')} />
+      ) : (
+        <PageHeader
+          title={caseData.name}
+          backTo={backTo}
+          actions={
+            <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
+              編輯
+            </Link>
+          }
         />
       )}
+      {contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} />}
+      <div ref={wholeCase} className="case-overview" hidden={contentFirst} tabIndex={-1}>
+        {caseData.archivedAt && (
+          <p className="notice notice--warning">
+            此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit`}>到編輯頁還原或永久刪除</Link>
+          </p>
+        )}
+        <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />
+        {!contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} />}
+        {!contentFirst && <CaseAlerts alerts={shownAlerts} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
+        {!caseData.archivedAt && (
+          <>
+            <SettlementPrompt caseData={caseData} onAlerts={report} />
+            <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
+            <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
+            <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
+          </>
+        )}
+        {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
+          <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
+        )}
+        {section && section !== caseTodosAnchor && hasContent(section) && (
+          <button type="button" className="button button--quiet button--small" onClick={closeSection}>
+            收起{sectionNames[section]}
+          </button>
+        )}
+        {designStage && (
+          <Suspense fallback={<div className="design-stage-space" />}>
+            <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
+          </Suspense>
+        )}
+        <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
+        {!caseData.archivedAt && (
+          <CaseTodos
+            caseId={caseData.id}
+            refresh={todosVersion}
+            startOn={caseData.startOn}
+            finishOn={caseData.finishOn}
+            open={section === caseTodosAnchor}
+            onOpenChange={(open) => toggleInPlace(caseTodosAnchor, open)}
+            onChanged={reload}
+            onAlerts={report}
+          />
+        )}
+      </div>
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs tabs--case" role="tablist">
         {caseTabs.map((t) => {
-          const dot = tabDotLabel(caseData, t.key)
+          const dot = dots.tab(t.key)
           return (
             <button
               key={t.key}
@@ -193,7 +231,7 @@ function CaseDetailPage() {
               role="tab"
               aria-selected={tab === t.key}
               className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-              onClick={() => (tab === t.key && t.key !== 'design' ? revealTabs(tabsAnchor.current) : showTab(caseTabParam(t.key, summary.confirmedQuoteTotal > 0)))}
+              onClick={() => showTab(tab === t.key && t.key !== 'design' && shownTab ? shownTab : caseTabParam(t.key, summary.confirmedQuoteTotal > 0))}
             >
               {t.label}
               {dot && <span className="tabs__dot" role="img" aria-label={dot} />}
@@ -217,13 +255,13 @@ function CaseDetailPage() {
           )}
           {tab === 'quotes' && (
             <>
-              <ViewBar label="報價與變更" views={quoteViews} shown={quoteView} dot={(view) => quoteViewDot(caseData, view)} onShow={showTab} />
+              <ViewBar label="報價與變更" views={quoteViews} shown={quoteView} dot={dots.view} onShow={showTab} />
               {quoteView === 'quotes' ? <QuotesTab caseData={caseData} onChanged={reload} /> : <ChangeOrdersTab caseData={caseData} onChanged={reload} />}
             </>
           )}
           {tab === 'payments' && (
             <>
-              <ViewBar label="帳務" views={moneyViews} shown={moneyView} dot={(view) => (view === 'deposits' && (summary.overdueDeposits ?? 0) > 0 ? '有到期未退的押金' : '')} onShow={showTab} />
+              <ViewBar label="帳務" views={moneyViews} shown={moneyView} dot={dots.view} onShow={showTab} />
               {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
               {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
               {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
@@ -231,7 +269,7 @@ function CaseDetailPage() {
           )}
           {tab === 'site' && (
             <>
-              <ViewBar label="工地" views={siteViews} shown={siteView} dot={(view) => siteViewDot(caseData, view)} onShow={showTab} />
+              <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
               <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />
               {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}

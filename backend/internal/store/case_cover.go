@@ -17,7 +17,7 @@ const (
 type CaseCoverMode string
 
 const (
-	CoverNewest CaseCoverMode = "newest"
+	CoverAuto   CaseCoverMode = "auto"
 	CoverNone   CaseCoverMode = "none"
 	CoverPicked CaseCoverMode = "picked"
 )
@@ -42,18 +42,36 @@ const viewablePhoto = `p.content_type <> 'image/heic'`
 
 const isCover = `EXISTS (SELECT 1 FROM cases c WHERE c.id = p.case_id AND c.cover_photo_id = p.id)`
 
+const decidedOption = `(o.chosen OR (dp.status = '` + string(ProposalSent) + `' AND o.chosen_in_person))`
+
+const decidedAgain = `EXISTS (SELECT 1 FROM design_proposals newer JOIN design_proposal_options no ON no.proposal_id = newer.id
+	WHERE newer.group_id = dp.group_id AND newer.version > dp.version AND (no.chosen OR (newer.status = '` + string(ProposalSent) + `' AND no.chosen_in_person)))`
+
+const casePhotoOfScheme = `SELECT p.id FROM design_proposals dp
+	JOIN design_proposal_options o ON o.proposal_id = dp.id
+	JOIN design_proposal_sections ps ON ps.option_id = o.id
+	JOIN design_proposal_items pi ON pi.section_id = ps.id
+	JOIN photos p ON p.id = pi.photo_id
+	WHERE dp.case_id = cases.id AND ` + viewablePhoto
+
+const firstPhotoOfScheme = ` ORDER BY dp.group_id, dp.version DESC, pi.reaction = '` + ProposalDisliked + `', o.position, ps.position, pi.position LIMIT 1`
+
+const coverWorthy = viewablePhoto + ` AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL AND ` + pairablePhotoFilter
+
 const coverPhotoColumn = `
 	COALESCE(CASE WHEN cases.cover_photo_id = 0 THEN 0 END,
 		(SELECT p.id FROM photos p WHERE p.id = cases.cover_photo_id AND p.case_id = cases.id),
-		(SELECT MAX(p.id) FROM photos p WHERE p.case_id = cases.id AND p.site_log_id IS NOT NULL AND NOT p.is_reference AND ` + viewablePhoto + `),
-		(SELECT MAX(p.id) FROM photos p WHERE p.case_id = cases.id AND ` + viewablePhoto + ` AND ` + inProposal + `), 0)`
+		(` + casePhotoOfScheme + ` AND ` + decidedOption + ` AND NOT ` + decidedAgain + firstPhotoOfScheme + `),
+		(SELECT p.id FROM before_after_pairs ba JOIN photos p ON p.id = ba.after_photo_id WHERE ba.case_id = cases.id AND ` + coverWorthy + ` ORDER BY ba.position, ba.id LIMIT 1),
+		(` + casePhotoOfScheme + ` AND NOT EXISTS (SELECT 1 FROM design_proposals dp JOIN design_proposal_options o ON o.proposal_id = dp.id WHERE dp.case_id = cases.id AND ` + decidedOption + `)` + firstPhotoOfScheme + `),
+		(SELECT MIN(p.id) FROM photos p JOIN site_logs l ON l.id = p.site_log_id WHERE p.case_id = cases.id AND l.concealed_work = 0 AND ` + coverWorthy + `), 0)`
 
 func (s *Store) CaseCoverChoices(ctx context.Context, caseID int64) (CaseCoverChoices, error) {
 	var chosen sql.NullInt64
 	if err := s.db.QueryRowContext(ctx, `SELECT cover_photo_id FROM cases WHERE id = ?`, caseID).Scan(&chosen); err != nil {
 		return CaseCoverChoices{}, notFoundIfNoRows(err)
 	}
-	choices := CaseCoverChoices{Mode: CoverNewest, Photos: []CoverPhoto{}}
+	choices := CaseCoverChoices{Mode: CoverAuto, Photos: []CoverPhoto{}}
 	if chosen.Valid && chosen.Int64 == noCover {
 		choices.Mode = CoverNone
 	}

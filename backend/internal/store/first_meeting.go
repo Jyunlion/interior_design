@@ -26,6 +26,16 @@ var FirstMeetingQuestions = []string{
 	"cooking", "storage", "workHome", "stylesLiked", "stylesDisliked", "building", "decider",
 }
 
+var alwaysAsked = strconv.Itoa(len(FirstMeetingQuestions) - 2)
+
+var firstMeetingAskedColumn = alwaysAsked + ` + CASE WHEN asked.elders THEN 1 ELSE 0 END + CASE WHEN asked.children THEN 1 ELSE 0 END
+	+ (SELECT COUNT(*) FROM first_meeting_questions q WHERE q.retired_at IS NULL OR EXISTS (SELECT 1 FROM first_meeting_answers a WHERE a.case_id = c.id AND a.question_key = '` + ownQuestionPrefix + `' || q.id))`
+
+const firstMeetingAnswerCounts = `SELECT COUNT(*) AS settled, COUNT(*) FILTER (WHERE NOT a.skipped) AS answered,
+	COALESCE(bool_or(a.question_key = 'elderCare' OR (a.question_key = 'household' AND NOT a.skipped AND a.picked LIKE '%"elders:%')), false) AS elders,
+	COALESCE(bool_or(a.question_key = 'childCare' OR (a.question_key = 'household' AND NOT a.skipped AND a.picked LIKE '%"children:%')), false) AS children
+	FROM first_meeting_answers a WHERE a.case_id = c.id`
+
 var firstMeetingPick = regexp.MustCompile(`^[A-Za-z]{1,30}(:\d{1,2})?$`)
 
 type FirstMeetingAnswer struct {

@@ -79,7 +79,7 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered, Building: facts.Building,
 		quoteRevising: store.QuoteBeingRevised(sources.Quotes) != nil}
 	reached := -1
-	quoteSent := slices.ContainsFunc(sources.Quotes, func(quote store.Quote) bool { return quote.SentAt != nil })
+	quoteSent := quoteEverSent(sources.Quotes)
 	for _, step := range stageStepOrder {
 		found := stageStepFrom(step.key, facts, sources)
 		found.Key = step.key
@@ -109,6 +109,18 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 	stage.Dismissed = stage.step(store.StageQuote).State == stepSkipped && stage.step(store.StageSign).State == stepTodo
 	stage.ClientTurn = stage.Next == "" && len(due) == 0 && stage.has(stepWaiting) && !stage.has(stepAsked) && !stage.has(stepUnsent)
 	return stage
+}
+
+func quoteEverSent(quotes []store.Quote) bool {
+	return slices.ContainsFunc(quotes, func(quote store.Quote) bool { return quote.SentAt != nil })
+}
+
+func stillDesigning(c store.CaseWithSummary, sources clientTodoSources) bool {
+	if c.AcceptedAt != nil || c.CrewCame || quoteEverSent(sources.Quotes) || sources.ConfirmedQuote() {
+		return false
+	}
+	proposal := stageStepFrom(store.StageProposal, store.DesignStageFacts{}, sources).State
+	return quoteStep(sources.Quotes).State == stepTodo || proposal == stepWaiting || proposal == stepAsked
 }
 
 func (step stageStep) reached() bool {

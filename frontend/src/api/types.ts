@@ -98,6 +98,7 @@ export type CaseSummary = {
   workOrdersQuestioned?: number[]
   addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
+  stillDesigning?: boolean
   openQuoteQuestions?: number
   openAgreementQuestions?: number
   openContractQuestions?: number
@@ -4173,9 +4174,10 @@ export type ProposalSince = {
 
 export type CaseCoverInput = { photoId: number | null }
 
-export type CaseCoverChoices = { mode: 'newest' | 'none' | 'picked'; photos: { id: number; takenOn: string }[] }
+export type CaseCoverChoices = { mode: 'auto' | 'none' | 'picked'; photos: { id: number; takenOn: string }[] }
 
 export type DesignOverview = {
+  firstMeeting: { asked: number; settled: number; answered: number; done?: boolean }
   final: FinalDesign
   nextVisit: { startsOn: string; startsAt: string; title: string } | null
   meetings: number
