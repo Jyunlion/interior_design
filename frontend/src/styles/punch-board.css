@@ -61,8 +61,7 @@
   cursor: pointer;
 }
 
-.punch-tile > .marked-photo,
-.punch-tile__words {
+.punch-tile > .marked-photo {
   margin-bottom: 6px;
   border-radius: 6px;
 }
@@ -71,16 +70,27 @@
   --ring: 40px;
 }
 
-.punch-tile__words {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  padding: 16px;
-  overflow: hidden;
+.punch-tiles__bare {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--rule);
-  font-size: 1.125rem;
-  text-align: center;
+  border-radius: 6px;
+}
+
+.punch-tiles__bare + .punch-tiles__bare {
+  margin-top: -8px;
+}
+
+.punch-tiles__bare .punch-tile {
+  min-height: 44px;
+}
+
+.punch-tiles__bare .punch-tile__state {
+  position: static;
+  align-self: flex-start;
+  margin-bottom: 4px;
+  border-radius: 6px;
 }
 
 .punch-tile > strong {
