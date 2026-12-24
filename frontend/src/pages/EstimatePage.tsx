@@ -13,7 +13,7 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
-import { clientEstimate, estimateMessage, rangeText } from '../lib/estimates.ts'
+import { clientEstimate, estimateMessage, estimateStatus, rangeText } from '../lib/estimates.ts'
 import { formatDate } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
@@ -30,7 +30,7 @@ function OlderEstimates({ estimates }: { estimates: Estimate[] }) {
         {estimates.map((estimate) => (
           <li key={estimate.id} className="group__item">
             <span className="group__title">
-              第 {estimate.version} 版・{formatDate(estimate.sentAt)}
+              第 {estimate.version} 版・{estimate.givenAt ? formatDate(estimate.givenAt) : '沒傳給業主'}
             </span>
             <span>{rangeText(estimate.total)}</span>
           </li>
@@ -81,6 +81,10 @@ function EstimatePage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function recordGiven(token: string) {
+    return act(() => api.recordShareLinkSent(token))
   }
 
   function takeBack(id: number) {
@@ -142,11 +146,20 @@ function EstimatePage() {
   }
 
   const token = latest.shareToken ?? ''
+  const given = estimateStatus(latest)
   const message = estimateMessage(caseData ?? { name: '', clientName: '' }, latest)
   return (
     <main className="page page--with-bar">
       <PageHeader title={title} backTo={backTo} />
-      <SentShareCard statusLabel="已傳給業主" token={token} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('estimate', latest.id))} />
+      <SentShareCard
+        status={given.status}
+        statusLabel={given.label}
+        token={token}
+        message={message}
+        needs={[caseInfo]}
+        opened={latest.givenAt ? openedLabel(findOpen('estimate', latest.id)) : ''}
+        onShared={() => void recordGiven(token)}
+      />
       <ErrorText message={error || caseInfo.error} />
       <EstimateBudget total={latest.total} taxRate={latest.taxRate} budget={loaded.budget} budgetText={loaded.budgetText} />
       <EstimateSheet estimate={clientEstimate(latest)} />
@@ -156,7 +169,7 @@ function EstimatePage() {
         <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
           改成第 {latest.version + 1} 版
         </button>
-        <LineShareLink className="button button--line" message={messageWithLink(message, token)} needs={[caseInfo]}>
+        <LineShareLink className="button button--line" message={messageWithLink(message, token)} needs={[caseInfo]} onShared={() => void recordGiven(token)}>
           傳到 LINE
         </LineShareLink>
       </ActionBar>

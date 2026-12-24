@@ -184,11 +184,14 @@ func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
 		var kind ShareKind
-		var caseID int64
-		if err := tx.QueryRowContext(ctx, `SELECT kind, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &caseID); err != nil {
+		var targetID, caseID int64
+		if err := tx.QueryRowContext(ctx, `SELECT kind, target_id, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &targetID, &caseID); err != nil {
 			return notFoundIfNoRows(err)
 		}
 		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
+			return err
+		}
+		if err := recordEstimateGiven(ctx, tx, kind, targetID, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ?`, now, token); err != nil {

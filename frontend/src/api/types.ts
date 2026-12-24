@@ -3561,6 +3561,7 @@ export type Estimate = EstimateInput & {
   createdAt: string
   updatedAt: string
   sentAt: string | null
+  givenAt: string | null
   superseded: boolean
   latestId: number
   shareToken?: string

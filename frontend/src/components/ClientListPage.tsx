@@ -46,6 +46,7 @@ type Props<S, I, L> = {
   row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
   version: (lines: L[]) => ReactNode
   onListed?: (list: S) => void
+  beforeSend?: (list: S, run: RunChange<S>, send: () => void) => ReactNode
   notice?: ReactNode
   extraAction?: ReactNode
 }
@@ -60,6 +61,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const rows = useRowEditors(linkedId)
   const linkedItem = useRef(linkedId)
   const [sharing, setSharing] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseId)
@@ -126,11 +128,15 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     }
   }
 
-  const share = useGuardedSend(async () => {
+  async function openLink() {
+    setAsking(false)
     if (await run(() => calls.share(caseId))) {
       setSharing(true)
     }
-  })
+  }
+
+  const question = list?.awaiting ? props.beforeSend?.(list, run, () => void openLink()) : null
+  const share = useGuardedSend(() => (question ? setAsking(true) : void openLink()))
   const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
@@ -179,6 +185,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         onReviewed={() => void run(() => calls.markReviewed(caseId))}
         onRemind={() => void remind()}
       />
+      {asking && question}
       {(props.itemsOf(list).length > 0 || editedSinceSent(list)) && (
         <ActionBar>
           <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => share()}>

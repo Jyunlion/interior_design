@@ -1690,3 +1690,6 @@ ALTER TABLE case_need_lists ADD COLUMN IF NOT EXISTS seen_lines TEXT NOT NULL DE
 ALTER TABLE case_outlet_lists ADD COLUMN IF NOT EXISTS seen_lines TEXT NOT NULL DEFAULT '';
 ALTER TABLE case_cabinet_lists ADD COLUMN IF NOT EXISTS seen_lines TEXT NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS design_steps_skipped TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE case_estimates ADD COLUMN IF NOT EXISTS given_at TEXT DEFAULT '';
+ALTER TABLE case_estimates ALTER COLUMN given_at DROP DEFAULT;
+UPDATE case_estimates SET given_at = sent_at WHERE given_at = '';

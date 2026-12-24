@@ -21,7 +21,7 @@ const input: EstimateInput = {
 
 const estimateOf = (over: Partial<Estimate>, content = input): Estimate => {
   const { subtotal, tax, total } = clientEstimate(content)
-  return { ...content, id: 3, caseId: 7, version: 1, status: 'draft', subtotal, tax, total, createdAt: '2026-12-10T02:00:00Z', updatedAt: '2026-12-10T02:00:00Z', sentAt: null, superseded: false, latestId: 3, ...over }
+  return { ...content, id: 3, caseId: 7, version: 1, status: 'draft', subtotal, tax, total, createdAt: '2026-12-10T02:00:00Z', updatedAt: '2026-12-10T02:00:00Z', sentAt: null, givenAt: null, superseded: false, latestId: 3, ...over }
 }
 
 const suggestionOf = (low: number, high: number): EstimateSuggestion => ({
@@ -47,6 +47,10 @@ function stubServer(estimates: Estimate[], budget = 600000) {
     if (path === '/api/estimates/3/send') {
       current = [{ ...current[0], status: 'sent', sentAt: '2026-12-11T02:00:00Z', shareToken: 'tok3' }]
       return current[0]
+    }
+    if (path === '/api/share-links/tok3/sent') {
+      current = [{ ...current[0], givenAt: '2026-12-11T02:05:00Z' }]
+      return {}
     }
     if (path === '/api/cases/7/estimates') {
       if (method === 'POST') {
@@ -177,6 +181,18 @@ describe('EstimatePage', () => {
     expect(calls.findIndex((call) => call.path.endsWith('/send'))).toBeGreaterThan(calls.findLastIndex((call) => call.method === 'PUT'))
     expect(screen.getByText('這是概算，不是報價')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '改成第 2 版' })).toBeInTheDocument()
+  })
+
+  it('says it was given to the client only after the link left for LINE', async () => {
+    const calls = stubServer([estimateOf({ status: 'sent', sentAt: '2026-12-11T02:00:00Z', shareToken: 'tok3' })])
+    renderPage()
+    const card = within(await screen.findByRole('region', { name: '業主連結' }))
+    expect(card.getByText('還沒傳給業主')).toBeInTheDocument()
+    expect(card.queryByText('業主還沒開啟連結')).toBeNull()
+    fireEvent.click(await card.findByRole('link', { name: '傳到 LINE' }))
+    expect(await card.findByText('已傳給業主')).toBeInTheDocument()
+    expect(card.getByText('業主還沒開啟連結')).toBeInTheDocument()
+    expect(calls.filter((call) => call.path.endsWith('/tok3/sent'))).toHaveLength(1)
   })
 
   it('switches a group off and adds a line that is not included', async () => {

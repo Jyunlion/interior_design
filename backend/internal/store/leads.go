@@ -115,14 +115,14 @@ const openQuoteBrief = `(SELECT jsonb_build_object('id', q.id, 'caseId', q.case_
 	FROM quotes q WHERE q.case_id = c.id AND q.status IN ('` + string(QuoteDraft) + `', '` + string(QuoteSent) + `') ORDER BY q.version DESC LIMIT 1)`
 
 type EstimateBrief struct {
-	ID     int64     `json:"id"`
-	Low    int64     `json:"low"`
-	High   int64     `json:"high"`
-	SentAt time.Time `json:"sentAt"`
+	ID      int64     `json:"id"`
+	Low     int64     `json:"low"`
+	High    int64     `json:"high"`
+	GivenAt time.Time `json:"givenAt"`
 }
 
-const sentEstimateBrief = `(SELECT jsonb_build_object('id', e.id, 'low', e.low_total, 'high', e.high_total, 'sentAt', e.sent_at)::text
-	FROM case_estimates e WHERE e.case_id = c.id AND e.sent_at IS NOT NULL ORDER BY e.version DESC LIMIT 1)`
+const givenEstimateBrief = `(SELECT jsonb_build_object('id', e.id, 'low', e.low_total, 'high', e.high_total, 'givenAt', e.given_at)::text
+	FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NOT NULL ORDER BY e.version DESC LIMIT 1)`
 
 var clientLeadLinks = []string{
 	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
@@ -207,7 +207,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
 		   COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
 		   COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
-		   `+sentEstimateBrief+`,
+		   `+givenEstimateBrief+`,
 		   COALESCE((SELECT MAX(e.id) FROM case_estimates e WHERE e.case_id = c.id AND e.status = ?), 0),
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
 		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),

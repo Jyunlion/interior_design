@@ -248,7 +248,7 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 }
 
 func clientReadsEstimate(c store.CaseLead, today time.Time) bool {
-	return c.Estimate != nil && c.DraftEstimateID == 0 && taipeiDaysBetween(c.Estimate.SentAt, today) < clientWaitReminderDays
+	return c.Estimate != nil && c.DraftEstimateID == 0 && taipeiDaysBetween(c.Estimate.GivenAt, today) < clientWaitReminderDays
 }
 
 func caseLeadStep(c store.CaseLead, day time.Time) (leadStep, *clientTodo) {

@@ -135,7 +135,7 @@ func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sour
 	case store.StageMeasure:
 		return bookedStep(facts.Measured, facts.NextMeasureOn)
 	case store.StageEstimate:
-		return documentStep(facts.EstimateSent, false, facts.EstimateDraft, 0)
+		return documentStep(facts.EstimateGiven, false, facts.EstimateDraft, 0)
 	case store.StageAgreement:
 		waiting := slices.ContainsFunc(sources.DesignAgreements, func(brief store.DesignAgreementBrief) bool { return brief.Status == store.DesignAgreementSent })
 		return documentStep(anyAgreementSigned(sources.DesignAgreements), waiting, facts.DraftAgreementID != 0, facts.DraftAgreementID)
