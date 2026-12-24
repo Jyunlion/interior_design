@@ -6,7 +6,7 @@
 CI 新增 `govulncheck` 後，正式映像（`golang:1.24-alpine`，最新為 1.24.13）被找出 33 個程式實際會呼叫到的漏洞：多數在標準函式庫 `net/http`、`crypto/tls`、`crypto/x509`（只修在 Go 1.25／1.26），另有 `pgx/v5`（修在 v5.9.2）與 `golang.org/x/text`（修在 v0.41.0）。Go 1.24 已停止維護，不會再修。
 
 ## 決策（重大決策，已照建議處理）
-原規則「`go.mod` 維持在 lint 工具支援的 1.24，不升級會拉高版本的套件」是為了 golangci-lint v2.5.0（以 Go 1.25 建置）能跑。改為同時升級：
+原規則「`go.mod` 維持在 lint 工具支援的 1.24，不升級會拉高版本的套件」是為了 golangci-lint v2.5.0（以 Go 1.25 建置）能跑。改為同時升級（以下是當時版本，現在的看 `go.mod`，之後的升級規則見 `AGENTS.md`）：
 - `go.mod`：`go 1.26.0`、`toolchain go1.26.11`；Dockerfile 改 `golang:1.26-alpine`
 - golangci-lint v2.5.0 → v2.16.0（以 Go 1.26 建置）
 - `pgx/v5` v5.8.0 → v5.13.0、`golang.org/x/text` v0.29.0 → v0.45.0

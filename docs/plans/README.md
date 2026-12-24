@@ -43,7 +43,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [e2e-money-flows](2026-12-13-e2e-money-flows.md) | 端對端測試涵蓋變更單簽認與匯款回報、CI 快取與失敗紀錄 | #198 |
 | [client-onsite-appointments](2026-12-13-client-onsite-appointments.md) | 業主需要到場的行程 | #189 |
 | [overdue-payment-nudge](2026-12-13-overdue-payment-nudge.md) | 逾期請款列表與一鍵催款 LINE | #196 |
-| [tomorrow-reminders](2026-12-13-tomorrow-reminders.md) | 首頁「明天」前一晚一次提醒與工地分頁叫料紅點 | #195 |
+| [tomorrow-reminders](2026-12-13-tomorrow-reminders.md) | 首頁「明天」前一晚一次提醒與工地分頁叫料圓點 | #195 |
 | [measurements-in-changes](2026-12-13-measurements-in-changes.md) | 變更單帶入丈量、丈量合計設為案件坪數 | #197 |
 | [client-appointment-reply](2026-12-13-client-appointment-reply.md) | 業主回覆到場行程（可以到／想改時間） | #194 |
 | [search-new-records](2026-12-13-search-new-records.md) | 搜尋叫料、到場行程、押金與丈量；編輯頁顯示丈量合計 | #202 |

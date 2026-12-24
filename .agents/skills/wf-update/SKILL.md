@@ -18,7 +18,7 @@ The owner's request covers the whole update, including the merge into `develop`,
    ```
 
    Use the printed path as `<kit>` below. `<old>` is the commit in `.agents/.ai-workflow-version`.
-2. **See what is new** — `git -C <kit> log --oneline <old>..HEAD -- template scripts/doctor.sh`. If it lists nothing, tell the owner the project is up to date and stop. If `docs/autopilot.md` says 執行中 and a batch is under way, finish that batch first.
+2. **See what is new** — `git -C <kit> log --oneline <old>..HEAD -- template scripts/doctor.sh`. If it lists nothing, tell the owner the project is up to date and stop. If `docs/autopilot.md` says 執行中 and items are in progress, start no new ones and close the current batch first.
 3. **Branch and look for local edits** — create `chore/sync-ai-workflow` from the latest `origin/develop`; leave other branches alone. Then compare the project with the version it was synced from:
 
    ```bash

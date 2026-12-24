@@ -6,7 +6,7 @@
 唯一的設計師帳號只靠一組密碼保護，原本只有每次錯誤延遲 0.5 秒，可以被慢慢暴力猜。
 
 ## 做法
-- 新資料表 `login_failures (client_ip, failed_at)`，存在 PostgreSQL，Cloud Run 多個執行個體共用。
+- 新資料表 `login_failures (client_ip, failed_at)`，存在 PostgreSQL，重新啟動後仍有效。
 - 同一 IP 在 15 分鐘內錯 5 次，之後的登入（即使密碼正確）回 `429 too_many_attempts`，附 `Retry-After` 秒數，訊息「密碼錯誤次數過多，請 N 分鐘後再試」。登入頁原本就會顯示後端訊息，前端不用改。
 - 登入成功清除該 IP 的錯誤紀錄；每次寫入時順便刪掉 15 分鐘以前的紀錄，資料表不會長大。
 - 用戶端 IP 取 `X-Forwarded-For` 最後一個值（Cloud Run 前端會把真實來源附加在最後，前面的值可被偽造），沒有時用連線位址。

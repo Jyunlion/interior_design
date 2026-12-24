@@ -5,7 +5,7 @@
 - 來源：自主開發 #314（接 #307 [crew-labor-followup](2026-12-19-crew-labor-followup.md)、#303 [crew-day-rate-ack](2026-12-19-crew-day-rate-ack.md)、#263 [crew-pay-quick-edit](2026-12-15-crew-pay-quick-edit.md)）
 
 ## 目標
-#307 只讓點工「記工資」帶金額；首頁今天／明天與案件排程的「還沒講好工錢・填上」只能填包工。補齊後兩種算法在這兩個入口行為一致。
+#307 只讓點工「記工資」帶金額；首頁「明天」與案件排程的「還沒講好工錢・填上」只能填包工。補齊後兩種算法在這兩個入口行為一致。
 
 ## 範圍
 - 包含：包工排程「記工資」帶入 議定工錢－師傅已請；就地填工錢加「包工／點工（每工）」切換並存成 `dayRate`；`PUT /api/schedule/{id}/agreed-pay` 多收 `dayRate`。
@@ -22,7 +22,7 @@
 
 ## 技術設計
 - 後端：`store.CrewAgreedPayInput.DayRate`、`setCrewDayRate`；`crew_pay_quick_edit_test.go`。
-- 前端：`types.ts`／`inputs.ts` 的 `CrewAgreedPayInput` 加 `dayRate`；`api.setCrewAgreedPay(id, agreedPay, dayRate?)`；`lib/expensePrefill.ts` `crewPayExpense`（`ScheduleTab` 的 `expenseLink` 改用）；`lib/crewLabor.ts` `parseDayRate`；`lib/crewPay.ts` `lastPayPerDay`；`CrewPayQuickEdit` 加切換；`TomorrowReminders`、`UpcomingCrews` 存後同步 `dayRate`。
+- 前端：`types.ts`／`inputs.ts` 的 `CrewAgreedPayInput` 加 `dayRate`；`api.setCrewAgreedPay(id, agreedPay, dayRate?)`；`lib/expensePrefill.ts` `crewPayExpense`（`ScheduleTab` 的 `expenseLink` 改用）；`lib/crewLabor.ts` `parseDayRate`；`lib/crewPay.ts` `lastPayPerDay`；`CrewPayQuickEdit` 加切換；`TomorrowReminders` 存後同步 `dayRate`。
 
 ## 風險
 - 包工分期付款時「記工資」帶的是剩餘全額，設計師需改成這期金額；金額欄可改，備註寫明議定與已扣。

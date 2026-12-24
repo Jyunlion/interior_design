@@ -26,6 +26,13 @@ Every workflow sets `concurrency` with `cancel-in-progress: true`, per the owner
 3. Write the deploy workflows for the project's hosting. Deploy credentials are an always-ask item: write the workflow referencing `secrets.<NAME>`, and list each secret the owner must add (name, where to get it) under 「需要你執行或核准」.
 4. Validate the YAML (`actionlint` if available) and ship with `wf-ship`. Workflows only run on GitHub, so say which parts could not be run locally.
 
+## Keep the test suite fast
+
+Agents and CI run the tests many times per change, so a slow suite slows everything. When a suite takes more than about a minute, measure where the time goes before changing anything.
+
+- **Vitest with jsdom:** by default every test file builds its own environment. Sharing it (`isolate: false`) can remove most of that time, but tests then see what earlier files left behind. In the setup file, reset modules before each file, clear leftover timers, storage and mocks after each test, and restore faked clocks, dates and stubbed globals after each file (`afterAll`); never rely on each test file to do it. Fix the tests that leak; keep a file isolated if it cannot share.
+- **Prove it is stable** before merging: several full runs in random order (`--sequence.shuffle`), all green, with the same number of tests. A leak only shows when two files happen to meet in one worker, so also run once with a temporary check at the start of each file that the date and globals such as `fetch` are the real ones. If it stays flaky, keep the isolation. Never gain speed by skipping tests, deleting them or adding retries.
+
 ## `ci.yml` template
 
 ```yaml
@@ -84,7 +91,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npx tsc --noEmit
+      - run: npx tsc -b --noEmit
       - run: npm test -- --run
       - run: npm run build
       - if: github.base_ref == 'main'
@@ -100,7 +107,7 @@ jobs:
           push: false
 ```
 
-Keep only one of `backend-go` / `backend-rust`. Drop `docker` when there is no `Dockerfile`.
+Keep `-b` in the typecheck: Vite's root `tsconfig.json` only references other configs, so plain `tsc --noEmit` checks nothing and always passes. Keep only one of `backend-go` / `backend-rust`. Drop `docker` when there is no `Dockerfile`.
 
 ## Deploy workflow shape
 
