@@ -16,7 +16,6 @@ import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
-import { revealWhenSettled } from '../../lib/reveal.ts'
 
 function emptyInput(today: string, title: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
