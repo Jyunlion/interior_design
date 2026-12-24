@@ -1,5 +1,5 @@
 import type { Lead, LeadActionKind } from '../api/types.ts'
-import { intakeMessage } from './clientIntakes.ts'
+import { intakeMessage, portfolioReminder } from './clientIntakes.ts'
 import { intakeReminderMessage } from './clientReminders.ts'
 import { todoReminderMessage } from './clientTodoReminders.ts'
 import { designStepTarget, nextStepText } from './designStage.ts'
@@ -23,13 +23,13 @@ const actionLabels: Record<LeadActionKind, string> = {
   answer_client: '回覆業主提問',
 }
 
-function leadMessage(lead: Lead): string {
+function leadMessage(lead: Lead, portfolioLink: string): string {
   const link = shareUrl(lead.token ?? '')
   switch (lead.action.kind) {
     case 'send_intake':
-      return intakeMessage(lead.clientName ?? '', link)
+      return intakeMessage(lead.clientName ?? '', link, portfolioLink)
     case 'remind_intake':
-      return intakeReminderMessage(lead.clientName ?? '', link)
+      return intakeReminderMessage(lead.clientName ?? '', link) + portfolioReminder(portfolioLink)
     case 'remind_client':
       return lead.reminder ? todoReminderMessage({ name: lead.name, clientName: lead.clientName ?? '' }, lead.reminder) : ''
     default:
@@ -75,9 +75,9 @@ function leadScreen(lead: Lead): string {
   }
 }
 
-export function leadAction(lead: Lead): LeadActionView {
+export function leadAction(lead: Lead, portfolioLink = ''): LeadActionView {
   const label = leadActionLabel(lead)
-  const message = leadMessage(lead)
+  const message = leadMessage(lead, portfolioLink)
   return message ? { label, message, records: lead.action.kind !== 'send_intake' } : { label, to: leadScreen(lead) }
 }
 

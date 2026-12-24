@@ -5,6 +5,7 @@ import { screenUrl } from '../../lib/photoSizes.ts'
 import { comparedPhotos, workBoard, workFacts } from '../../lib/portfolio.ts'
 import BeforeAfterCompare from '../BeforeAfterCompare.tsx'
 import ProposalBoard from '../ProposalBoard.tsx'
+import WorkBefores from './WorkBefores.tsx'
 import '../../styles/proposal-hero.css'
 import '../../styles/portfolio-share.css'
 
@@ -27,7 +28,7 @@ export function WorkFacts({ work }: { work: SharedPortfolioWork }) {
 function WorkSpread({ work, photoSrc, top }: Props) {
   const cover = photoSrc(work.coverPhotoId)
   const board = workBoard(work)
-  const coverHasCompany = work.items.length > 1
+  const coverHasCompany = work.items.filter(({ isBefore }) => !isBefore).length > 1
   const sections = board.sections.map((section) => ({ ...section, items: coverHasCompany ? section.items.filter(({ photoId }) => photoId !== work.coverPhotoId) : [] })).filter(({ items }) => items.length > 0)
   return (
     <article className="work-spread" aria-label={work.title}>
@@ -43,12 +44,13 @@ function WorkSpread({ work, photoSrc, top }: Props) {
       </header>
       {work.story && <p className="work-spread__story pre-wrap">{work.story}</p>}
       {comparedPhotos(work).map(({ photoId, beforePhotoId, space }) => (
-        <section key={photoId} className="work-spread__compare" aria-label={`${space}改造前後`}>
+        <section key={photoId} className="work-spread__compare" aria-label={`${space}施工前後`}>
           {space && <h3>{space}</h3>}
-          <BeforeAfterCompare before={photoSrc(beforePhotoId)} after={photoSrc(photoId)} space={space} />
+          <BeforeAfterCompare before={photoSrc(beforePhotoId)} after={photoSrc(photoId)} space={space} tags={['施工前', '完工後']} />
         </section>
       ))}
       {sections.length > 0 && <ProposalBoard options={[{ ...board, sections }]} photoSrc={photoSrc} />}
+      <WorkBefores work={work} photoSrc={photoSrc} />
     </article>
   )
 }

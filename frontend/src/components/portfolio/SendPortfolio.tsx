@@ -4,7 +4,7 @@ import { errorMessage, intakeApi, thumbUrl } from '../../api/client.ts'
 import { portfolioApi, portfolioPhotoUrl } from '../../api/portfolio.ts'
 import type { ClientIntake, Portfolio, PortfolioLink, PortfolioWork } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'
-import { portfolioMessage, seenText } from '../../lib/portfolio.ts'
+import { portfolioMessage, seenText, sentText } from '../../lib/portfolio.ts'
 import { portfolioPath } from '../../lib/portfolioPlaces.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
@@ -103,7 +103,7 @@ function CloseLink({ link, onReset, onClosed }: { link: PortfolioLink; onReset?:
 
 function SendForm({ portfolio, prospects, to, onSent }: Loaded & Pick<Props, 'to' | 'onSent'>) {
   const works = portfolio.works.filter(({ visible }) => visible)
-  const linkFor = (receiver: Receiver) => (typeof receiver === 'number' ? portfolio.sends.find(({ intakeId }) => intakeId === receiver) : undefined)
+  const linkFor = (receiver: Receiver) => (typeof receiver === 'number' ? portfolio.sends.find(({ intakeId }) => intakeId === receiver) : receiver === 'everyone' ? (portfolio.link ?? undefined) : undefined)
   const leftOut = (link?: PortfolioLink) => (link && link.workIds.length > 0 ? works.filter(({ id }) => !link.workIds.includes(id)).map(({ id }) => id) : [])
   const [receiver, setReceiver] = useState<Receiver>(to === 0 ? 'everyone' : (to ?? 'new'))
   const [name, setName] = useState('')
@@ -162,6 +162,7 @@ function SendForm({ portfolio, prospects, to, onSent }: Loaded & Pick<Props, 'to
     )
   }
   const existing = linkFor(receiver)
+  const sentBefore = receiver !== 'everyone' && existing !== undefined
   const intakeWaits = receiver === 'new' || prospects.some(({ id, status }) => id === receiver && status === 'waiting')
   return (
     <form ref={form} className="stack" noValidate onSubmit={submit}>
@@ -185,14 +186,14 @@ function SendForm({ portfolio, prospects, to, onSent }: Loaded & Pick<Props, 'to
         </label>
       )}
       {!link && receiver !== 'everyone' && <WorkChoices key={receiver} works={works} left={left} onChange={setLeft} />}
-      {existing && !link && <p className="muted">{seenText(existing)}</p>}
+      {existing && <p className="send-portfolio__seen">{sentBefore ? sentText(existing) : seenText(existing)}</p>}
       <ErrorText message={error} />
       {link ? (
         <ShareActions
           key={link.token}
           token={link.token}
           title={link.name ? `傳給${link.name}` : '這條連結誰都能看'}
-          message={portfolioMessage(link.name ?? '', receiver !== 'everyone' && intakeWaits)}
+          message={portfolioMessage(link.name ?? '', receiver !== 'everyone' && intakeWaits, sentBefore)}
           previewLabel="預覽對方畫面"
           after={<CloseLink link={link} onReset={receiver === 'everyone' ? resetLink : undefined} onClosed={closeLink} />}
         />

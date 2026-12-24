@@ -69,7 +69,7 @@
   cursor: pointer;
 }
 
-.work-form > .work-photos {
+.work-form__photos > .work-photos {
   margin-top: -8px;
 }
 
@@ -171,7 +171,7 @@
 .work-photo-sheet__photos > img {
   flex: 1;
   width: 0;
-  max-height: 34dvh;
+  max-height: 26dvh;
   aspect-ratio: 4 / 3;
   background: var(--rule);
   object-fit: cover;
@@ -264,4 +264,110 @@
 
 .send-works__work[aria-pressed='false'] > img {
   opacity: 40%;
+}
+
+.send-portfolio__seen {
+  margin: 0;
+}
+
+.work-photo-sheet {
+  max-height: 92dvh;
+}
+
+.work-photo-sheet > * {
+  flex-shrink: 0;
+}
+
+.work-photos__mark--earlier {
+  background: var(--tape);
+  color: var(--ink);
+}
+
+.work-photo-sheet__split {
+  align-self: flex-start;
+  margin-left: -12px;
+}
+
+.work-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.work-pairing > .chip-strip {
+  gap: 4px;
+}
+
+.work-pairing button {
+  flex: none;
+  width: 84px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.work-pairing img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.work-pairing button:focus-visible {
+  outline-offset: -3px;
+}
+
+.work-form__photos,
+.work-form__facts,
+.portfolio-list,
+.portfolio-list__works {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media screen and (min-width: 1024px) {
+  .page--wide > .library-switch {
+    width: min(640px, 100%);
+  }
+
+  .page--wide > .inspirations__add {
+    right: max(16px, calc((100% - var(--rail-width) - var(--page-width)) / 2 + 16px));
+  }
+
+  .portfolio-list--sent {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+    gap: 32px;
+  }
+
+  .portfolio-list--sent > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .portfolio-list .work-cards {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 28px 16px;
+  }
+
+  .work-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 384px;
+    align-items: start;
+    gap: 0 32px;
+    padding-top: 12px;
+  }
+
+  .work-form > .action-bar {
+    grid-column: 1 / -1;
+  }
+
+  .work-form__photos > .work-photos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-inline: 0;
+  }
 }

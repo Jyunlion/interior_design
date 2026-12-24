@@ -62,7 +62,7 @@ function IntakeDetails({ intake, open, onChanged }: Props) {
             <ShareActions
               token={intake.token}
               title={intake.submittedAt ? '對方建案前都能再修改' : '傳給對方填寫'}
-              message={intakeMessage(intake.label, shareUrl(intake.token))}
+              message={intakeMessage(intake.label, shareUrl(intake.token), intake.portfolio && shareUrl(intake.portfolio.token))}
               previewLabel="預覽對方畫面"
               onRevoke={busy ? undefined : () => void run(() => intakeApi.disable(intake.id))}
             />

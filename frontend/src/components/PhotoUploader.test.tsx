@@ -26,13 +26,22 @@ function choosePhotos(...names: string[]) {
 
 function heldUploads() {
   const releases = new Map<string, () => void>()
+  const released = new Set<string>()
   let nextId = 0
   return {
     waiting: () => releases.size,
-    release: (name: string) => releases.get(name)?.(),
+    release: (name: string) => {
+      released.add(name)
+      releases.get(name)?.()
+    },
     upload: (file: File) => {
       const id = ++nextId
-      return new Promise<{ id: number }>((resolve) => releases.set(file.name, () => resolve({ id })))
+      return new Promise<{ id: number }>((resolve) => {
+        releases.set(file.name, () => resolve({ id }))
+        if (released.has(file.name)) {
+          resolve({ id })
+        }
+      })
     },
   }
 }
@@ -122,6 +131,55 @@ describe('PhotoUploader', () => {
     await flush()
     expect(uploaded).toEqual([1, 2, 3])
     expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument()
+  })
+
+  it('sends one photo at a time so the server also numbers them in the order they were picked', async () => {
+    const started: string[] = []
+    const answers: (() => void)[] = []
+    const upload = (file: File) =>
+      new Promise<{ id: number }>((resolve) => {
+        const id = started.push(file.name)
+        answers.push(() => resolve({ id }))
+      })
+    render(<PhotoUploader upload={upload} />)
+    choosePhotos('a.jpg', 'b.jpg')
+    choosePhotos('c.jpg')
+    await flush()
+    expect(started).toEqual(['a.jpg'])
+    answers[0]()
+    await flush()
+    answers[1]()
+    await flush()
+    expect(started).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+  })
+
+  it('keeps the picking order when an earlier photo finishes last', async () => {
+    const failing = new Set(['b.jpg'])
+    const numbers: Record<string, number> = { 'a.jpg': 1, 'b.jpg': 2, 'c.jpg': 3, 'd.jpg': 4 }
+    const upload = async (file: File) => {
+      if (failing.delete(file.name)) {
+        throw new TypeError('Failed to fetch')
+      }
+      return { id: numbers[file.name] }
+    }
+    const placed: number[] = []
+    function Owner() {
+      const [ids, setIds] = useState([90])
+      return (
+        <>
+          <PhotoUploader upload={upload} photoIds={ids} onChange={setIds} onUploaded={(id, placeIn) => placed.splice(placeIn(placed), 0, id)} />
+          <output data-testid="ids">{ids.join(',')}</output>
+        </>
+      )
+    }
+    render(<Owner />)
+    choosePhotos('a.jpg', 'b.jpg', 'c.jpg')
+    await flush()
+    expect(screen.getByTestId('ids')).toHaveTextContent('90,1,3')
+    choosePhotos('d.jpg')
+    await flush(5000)
+    expect(screen.getByTestId('ids')).toHaveTextContent('90,1,2,3,4')
+    expect(placed).toEqual([1, 2, 3, 4])
   })
 
   it('does not retry a rejected photo but offers manual retry and removal', async () => {
@@ -265,7 +323,7 @@ describe('PhotoUploader when several photos finish almost together', () => {
     const uploads = heldUploads()
     render(<BusyOwner uploads={uploads} />)
     choosePhotos('a.jpg', 'b.jpg', 'c.jpg')
-    await waitFor(() => expect(uploads.waiting()).toBe(3))
+    await waitFor(() => expect(uploads.waiting()).toBe(1))
     uploads.release('a.jpg')
     await waitFor(() => expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3'))
     await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())
@@ -278,7 +336,7 @@ describe('PhotoUploader when several photos finish almost together', () => {
     }
     const uploads = heldUploads()
     render(<BusyOwner uploads={uploads} persistKey="siteLog:7" />)
-    await waitFor(() => expect(uploads.waiting()).toBe(3))
+    await waitFor(() => expect(uploads.waiting()).toBe(1))
     uploads.release('a.jpg')
     await waitFor(() => expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3'))
     await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())

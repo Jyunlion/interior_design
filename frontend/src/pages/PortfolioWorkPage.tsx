@@ -18,7 +18,7 @@ import { blankAgreement, workStatus } from '../lib/portfolio.ts'
 import { countPhotos, draftFromCase, draftFromWork, draftProblem, emptyWork, maxWorkPhotos, previewOf, type WorkDraft, workInput } from '../lib/portfolioDraft.ts'
 import { portfolioPath } from '../lib/portfolioPlaces.ts'
 import { revealPanel } from '../lib/reveal.ts'
-import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { differs, useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/portfolio.css'
 
@@ -32,7 +32,7 @@ async function startOf(workId: number, caseId: number): Promise<Start> {
   return { work, draft, caseId: sourceId, casePhotos: source?.photos ?? [], consent: work?.consent ?? source?.consent ?? { state: 'unknown' } }
 }
 
-const startingAgreement = ({ state }: PortfolioConsent) => (state === 'unknown' ? blankAgreement() : null)
+const startingAgreement = ({ state }: PortfolioConsent, work?: PortfolioWork | null) => work?.agreementDraft ?? (state === 'unknown' ? blankAgreement() : null)
 
 function WorkEditor({ start }: { start: Start }) {
   const navigate = useNavigate()
@@ -41,7 +41,8 @@ function WorkEditor({ start }: { start: Start }) {
   const [draft, setDraft] = useState(start.draft)
   const [saved, setSaved] = useState(start.draft)
   const [consent, setConsent] = useState(start.consent)
-  const [agreement, setAgreement] = useState<PortfolioAgreementInput | null>(() => startingAgreement(start.consent))
+  const [agreement, setAgreement] = useState<PortfolioAgreementInput | null>(() => startingAgreement(start.consent, start.work))
+  const [savedAgreement, setSavedAgreement] = useState(agreement)
   const [mode, setMode] = useState<'edit' | 'adding' | 'preview' | 'deleting'>('edit')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -57,7 +58,9 @@ function WorkEditor({ start }: { start: Start }) {
   function show(changed: PortfolioWork) {
     setWork(changed)
     setConsent(changed.consent)
-    setAgreement(startingAgreement(changed.consent))
+    const next = startingAgreement(changed.consent, changed)
+    setAgreement(next)
+    setSavedAgreement(next)
   }
 
   async function store(): Promise<PortfolioWork | null> {
@@ -66,7 +69,9 @@ function WorkEditor({ start }: { start: Start }) {
       setError(problem)
       return null
     }
-    const kept = work ? await portfolioApi.update(work.id, workInput(draft)) : await portfolioApi.create(caseId, workInput(draft))
+    const input = workInput(draft, !agreed && differs(agreement, savedAgreement) ? agreement : null)
+    const kept = work ? await portfolioApi.update(work.id, input) : await portfolioApi.create(caseId, input)
+    setSavedAgreement(agreement)
     setWork(kept)
     setDraft(draftFromWork(kept))
     setSaved(draftFromWork(kept))
@@ -128,7 +133,7 @@ function WorkEditor({ start }: { start: Start }) {
     })
   }
 
-  const { form } = useKeepTyping({ value: draft, saved, what: '作品', save: () => attempt('儲存中…', async () => (await store()) !== null) })
+  const { form } = useKeepTyping({ value: { draft, agreement }, saved: { draft: saved, agreement: savedAgreement }, what: '作品', save: () => attempt('儲存中…', async () => (await store()) !== null) })
 
   const primary = published && agreed ? { label: '儲存', act: saveDraft } : { label: '發布', act: publish }
   const bar = (
@@ -151,7 +156,7 @@ function WorkEditor({ start }: { start: Start }) {
   if (mode === 'preview') {
     const { work: shown, photoSrc } = previewOf(draft)
     return (
-      <main className="page page--with-bar share-page portfolio-share">
+      <main className="page page--with-bar page--wide share-page portfolio-share">
         <WorkSpread work={{ ...shown, title: shown.title || '作品名稱' }} photoSrc={photoSrc} />
         {bar}
       </main>
@@ -161,42 +166,44 @@ function WorkEditor({ start }: { start: Start }) {
   const status = work && workStatus(work)
   const count = countPhotos(draft.photos)
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar page--wide">
       <PageHeader title={work ? '編輯作品' : '新作品'} backTo={portfolioPath} actions={status && <span className={`badge badge--${status.badge}`}>{status.text}</span>} />
       <form ref={form} className="stack work-form" noValidate onSubmit={(event) => event.preventDefault()}>
-        <WorkPhotos draft={draft} onChange={change} onAdd={() => setMode('adding')} />
-        <p className="muted work-form__count">
-          {count > 0 ? `${count} 張，點照片可以設封面、標空間、換順序` : `最多 ${maxWorkPhotos} 張`}
-        </p>
-        <WorkTextFields draft={draft} onChange={change} />
-        <ConsentBlock ref={consentBox} consent={consent} agreement={agreement} onChange={setAgreement} onWithdraw={work ? () => changeWork(portfolioApi.withdrawConsent) : undefined} />
-        <div className="work-form__more">
-          {!(published && agreed) && (
-            <button type="button" className="button button--quiet button--small" disabled={busy !== ''} onClick={saveDraft}>
-              先存草稿
-            </button>
-          )}
-          {work?.visible && (
-            <button type="button" className="button button--quiet button--small" disabled={busy !== ''} onClick={() => void changeWork(portfolioApi.unpublish)}>
-              先下架
-            </button>
-          )}
-          {work && mode !== 'deleting' && (
-            <button type="button" className="button button--danger-text button--small" onClick={() => setMode('deleting')}>
-              刪除作品
-            </button>
+        <div className="work-form__photos">
+          <WorkPhotos draft={draft} onChange={change} onAdd={() => setMode('adding')} />
+          <p className="muted work-form__count">{count > 0 ? `${count} 張，點照片可以設封面、標施工前、換順序` : `最多 ${maxWorkPhotos} 張`}</p>
+        </div>
+        <div className="work-form__facts">
+          <WorkTextFields draft={draft} onChange={change} />
+          <ConsentBlock ref={consentBox} consent={consent} agreement={agreement} onChange={setAgreement} onWithdraw={work ? () => changeWork(portfolioApi.withdrawConsent) : undefined} />
+          <div className="work-form__more">
+            {!(published && agreed) && (
+              <button type="button" className="button button--quiet button--small" disabled={busy !== ''} onClick={saveDraft}>
+                先存草稿
+              </button>
+            )}
+            {work?.visible && (
+              <button type="button" className="button button--quiet button--small" disabled={busy !== ''} onClick={() => void changeWork(portfolioApi.unpublish)}>
+                先下架
+              </button>
+            )}
+            {work && mode !== 'deleting' && (
+              <button type="button" className="button button--danger-text button--small" onClick={() => setMode('deleting')}>
+                刪除作品
+              </button>
+            )}
+          </div>
+          {work && mode === 'deleting' && (
+            <DeleteConfirm
+              label={`「${work.title}」`}
+              onDelete={async () => {
+                await portfolioApi.remove(work.id)
+                back(`已刪除「${work.title}」`)
+              }}
+              onCancel={() => setMode('edit')}
+            />
           )}
         </div>
-        {work && mode === 'deleting' && (
-          <DeleteConfirm
-            label={`「${work.title}」`}
-            onDelete={async () => {
-              await portfolioApi.remove(work.id)
-              back(`已刪除「${work.title}」`)
-            }}
-            onCancel={() => setMode('edit')}
-          />
-        )}
         {bar}
       </form>
       {mode === 'adding' && (

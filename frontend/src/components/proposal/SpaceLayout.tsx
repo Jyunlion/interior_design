@@ -110,6 +110,10 @@ function SpaceLayout({ caseId, section, optionPhotos, coverId, first, last, wide
     onChange((current) => ({ ...current, items: [...current.items, ...added.filter(({ photoId }) => !current.items.some((item) => item.photoId === photoId))] }))
   }
 
+  function addUploaded(photoId: number, placeIn: (photoIds: number[]) => number) {
+    onChange((current) => ({ ...current, items: current.items.toSpliced(placeIn(current.items.map((item) => item.photoId)), 0, { photoId, title: '', spec: '' }) }))
+  }
+
   function countPending(uploader: number, count: number) {
     waiting.current.set(uploader, count)
     onPendingChange([...waiting.current.values()].reduce((sum, one) => sum + one, 0))
@@ -213,14 +217,14 @@ function SpaceLayout({ caseId, section, optionPhotos, coverId, first, last, wide
       {samples.length > 0 && <ul className="spread__samples">{samples.map(tile)}</ul>}
       <UndoNotice removal={removal} />
       <div className="layout-add">
-        <PhotoUploader caseId={caseId} onUploaded={(photoId) => addItems([{ photoId, title: '', spec: '' }])} onPendingChange={(count) => countPending(0, count)} addLabel="＋ 照片" inputLabel={`＋ 照片：加到${label}`} waitingAction="傳給業主" />
+        <PhotoUploader caseId={caseId} onUploaded={addUploaded} onPendingChange={(count) => countPending(0, count)} addLabel="＋ 照片" inputLabel={`＋ 照片：加到${label}`} waitingAction="傳給業主" />
         {dropped.map(({ key, files }) => (
           <PhotoUploader
             key={key}
             full
             caseId={caseId}
             initialFiles={files}
-            onUploaded={(photoId) => addItems([{ photoId, title: '', spec: '' }])}
+            onUploaded={addUploaded}
             onPendingChange={(count) => {
               countPending(key, count)
               if (count === 0) {

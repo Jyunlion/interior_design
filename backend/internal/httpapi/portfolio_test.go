@@ -411,3 +411,124 @@ func TestPortfolioAsksAgainWhenTheClientOnlyAgreedToBeforeAndAfterPhotos(t *test
 		t.Fatalf("work = %+v", work)
 	}
 }
+
+func TestPortfolioDraftRemembersWhoAgreedWithoutCountingAsConsent(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	finished := tc.finishedCase()
+	input := workInput("信義區 28 坪", finished.after)
+	unfinished := store.PortfolioAgreementInput{AgreedBy: " 王小姐 ", AgreedHow: "line"}
+	input.AgreementDraft = &unfinished
+	work := tc.newWork(finished.id, input)
+	if work.Consent.State != store.PortfolioNotAsked || work.AgreementDraft == nil || *work.AgreementDraft != (store.PortfolioAgreementInput{AgreedBy: "王小姐", AgreedHow: "line"}) {
+		t.Fatalf("draft = %+v, consent = %+v", work.AgreementDraft, work.Consent)
+	}
+	tc.publishWork(work.ID, store.PortfolioAgreementInput{}, http.StatusConflict)
+	update := func(input store.PortfolioWorkInput, wantStatus int) store.PortfolioWork {
+		var changed store.PortfolioWork
+		tc.do(http.MethodPut, fmt.Sprintf("/api/portfolio/works/%d", work.ID), input, wantStatus, &changed)
+		return changed
+	}
+	input.Items[0].Photo = store.PortfolioPhotoRef{ID: work.CoverPhotoID}
+	input.AgreementDraft = nil
+	if kept := update(input, http.StatusOK).AgreementDraft; kept == nil || kept.AgreedBy != "王小姐" {
+		t.Fatalf("a save without the draft forgot it: %+v", kept)
+	}
+	input.AgreementDraft = &store.PortfolioAgreementInput{AgreedHow: "guess"}
+	update(input, http.StatusBadRequest)
+	input.AgreementDraft = &store.PortfolioAgreementInput{AgreedOn: "yesterday"}
+	update(input, http.StatusBadRequest)
+	if source := tc.caseSource(finished.id); source.Consent.State != store.PortfolioNotAsked {
+		t.Fatalf("the case counts a draft as consent: %+v", source.Consent)
+	}
+
+	*tc.clock = tc.clock.Add(time.Hour)
+	tc.giveFeedback(finished.id, false)
+	if declined := tc.portfolio().Works[0]; declined.Consent.State != store.PortfolioDeclined || declined.AgreementDraft != nil {
+		t.Fatalf("a draft from before the client declined comes back: %+v", declined)
+	}
+	*tc.clock = tc.clock.Add(48 * time.Hour)
+	later := store.PortfolioAgreementInput{AgreedBy: "王小姐", AgreedOn: "2026-12-15", AgreedHow: "phone"}
+	input.AgreementDraft = &later
+	if work = update(input, http.StatusOK); work.AgreementDraft == nil || *work.AgreementDraft != later || work.Consent.State != store.PortfolioDeclined {
+		t.Fatalf("a newer draft = %+v", work)
+	}
+	if work = tc.publishWork(work.ID, later, http.StatusOK); work.AgreementDraft != nil || !work.Visible {
+		t.Fatalf("published = %+v", work)
+	}
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/portfolio/works/%d/consent", work.ID), nil, http.StatusOK, &work)
+	if work.AgreementDraft != nil || work.Consent.State != store.PortfolioWithdrawn {
+		t.Fatalf("withdrawn = %+v", work)
+	}
+}
+
+func TestPortfolioMarksAPhotoFromBeforeTheWork(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	finished := tc.finishedCase()
+	tc.giveFeedback(finished.id, true)
+	input := workInput("信義區 28 坪", finished.before, finished.after)
+	input.Items[0].IsBefore = true
+	work := tc.newWork(finished.id, input)
+	if len(work.Items) != 2 || !work.Items[0].IsBefore || work.Items[1].IsBefore || work.CoverPhotoID != work.Items[1].PhotoID {
+		t.Fatalf("work = %+v", work)
+	}
+	tc.publishWork(work.ID, store.PortfolioAgreementInput{}, http.StatusOK)
+	if items := tc.sharedWorks(tc.portfolioLink()).Works[0].Items; !items[0].IsBefore || items[1].IsBefore {
+		t.Fatalf("shared = %+v", items)
+	}
+	refuse := func(change func(*store.PortfolioWorkInput)) {
+		t.Helper()
+		refused := workInput("信義區 28 坪", finished.before, finished.after)
+		refused.Items[0].IsBefore = true
+		change(&refused)
+		tc.do(http.MethodPost, "/api/portfolio/works", store.PortfolioWorkCreateInput{CaseID: finished.id, PortfolioWorkInput: refused}, http.StatusBadRequest, nil)
+	}
+	refuse(func(input *store.PortfolioWorkInput) { input.Items[0].Cover = true })
+	refuse(func(input *store.PortfolioWorkInput) { input.Items = input.Items[:1] })
+	refuse(func(input *store.PortfolioWorkInput) {
+		input.Items[0].Before = &store.PortfolioPhotoRef{CasePhotoID: finished.finish[0]}
+	})
+
+	input.Items = []store.PortfolioItemInput{{Photo: store.PortfolioPhotoRef{ID: work.Items[1].PhotoID}, Before: &store.PortfolioPhotoRef{ID: work.Items[0].PhotoID}}}
+	var paired store.PortfolioWork
+	tc.do(http.MethodPut, fmt.Sprintf("/api/portfolio/works/%d", work.ID), input, http.StatusOK, &paired)
+	if len(paired.Items) != 1 || paired.Items[0].BeforePhotoID == 0 || paired.Items[0].IsBefore {
+		t.Fatalf("paired = %+v", paired)
+	}
+}
+
+func TestIntakesSayWhetherTheProspectOpenedThePortfolio(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	finished := tc.finishedCase()
+	tc.giveFeedback(finished.id, true)
+	tc.publishWork(tc.newWork(finished.id, workInput("客廳改造", finished.after)).ID, store.PortfolioAgreementInput{}, http.StatusOK)
+	tc.do(http.MethodPost, "/api/client-intakes", store.ClientIntakeCreateInput{Label: "沒傳過"}, http.StatusCreated, nil)
+	var sent store.PortfolioLink
+	tc.do(http.MethodPost, "/api/portfolio/sends", store.PortfolioSendInput{Label: "張小姐"}, http.StatusOK, &sent)
+	portfolioOf := func(label string) *store.PortfolioLink {
+		t.Helper()
+		var intakes []store.ClientIntake
+		tc.do(http.MethodGet, "/api/client-intakes", nil, http.StatusOK, &intakes)
+		index := slices.IndexFunc(intakes, func(intake store.ClientIntake) bool { return intake.Label == label })
+		return intakes[index].Portfolio
+	}
+	if portfolioOf("沒傳過") != nil {
+		t.Fatal("a prospect without the portfolio shows one")
+	}
+	if link := portfolioOf("張小姐"); link == nil || link.Token != sent.Token || link.LastOpenedAt != nil {
+		t.Fatalf("sent = %+v", link)
+	}
+	tc.sharedWorks(sent.Token)
+	if link := portfolioOf("張小姐"); link.OpenCount != 1 || link.LastOpenedAt == nil {
+		t.Fatalf("opened = %+v", link)
+	}
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/portfolio/sends/%d", sent.ID), nil, http.StatusNoContent, nil)
+	if portfolioOf("張小姐") != nil {
+		t.Fatal("a closed link is still listed")
+	}
+}

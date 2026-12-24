@@ -2660,6 +2660,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   pauseReason?: string
   meetingOn?: string
   meetingAt?: string
+  portfolio?: PortfolioLink
 }
 
 export type IntakeMeetingInput = { meetingOn: string; meetingAt: string }
@@ -4354,9 +4355,9 @@ export type ClientPhotoChoices = {
 
 export type PortfolioPhotoRef = { id: number; casePhotoId: number; inspirationId: number }
 
-export type PortfolioItemInput = { photo: PortfolioPhotoRef; before: PortfolioPhotoRef | null; space: string; cover: boolean }
+export type PortfolioItemInput = { photo: PortfolioPhotoRef; before: PortfolioPhotoRef | null; space: string; cover: boolean; isBefore: boolean }
 
-export type PortfolioWorkInput = { title: string; styles: string[]; areaPing: number; district: string; story: string; items: PortfolioItemInput[] }
+export type PortfolioWorkInput = { title: string; styles: string[]; areaPing: number; district: string; story: string; items: PortfolioItemInput[]; agreementDraft: PortfolioAgreementInput | null }
 
 export type PortfolioWorkCreateInput = PortfolioWorkInput & { caseId: number }
 
@@ -4370,7 +4371,7 @@ export type PortfolioSendInput = { intakeId: number; label: string; workIds: num
 
 export type PortfolioConsent = { state: 'agreed' | 'unknown' | 'declined' | 'withdrawn'; by?: string; on?: string; how?: PortfolioAgreedHow | 'feedback' | '' }
 
-export type PortfolioItem = { photoId: number; beforePhotoId?: number; space: string; casePhotoId?: number; beforeCasePhotoId?: number; inspirationId?: number }
+export type PortfolioItem = { photoId: number; beforePhotoId?: number; space: string; casePhotoId?: number; beforeCasePhotoId?: number; inspirationId?: number; isBefore?: boolean }
 
 export type PortfolioWork = {
   id: number
@@ -4387,6 +4388,7 @@ export type PortfolioWork = {
   published: boolean
   visible: boolean
   updatedAt: string
+  agreementDraft?: PortfolioAgreementInput
 }
 
 export type PortfolioLink = { id: number; token: string; intakeId?: number; name?: string; workIds: number[]; updatedAt: string; lastOpenedAt: string | null; openCount: number }
@@ -4413,7 +4415,7 @@ export type SharedPortfolioWork = {
   district?: string
   story?: string
   coverPhotoId: number
-  items: { photoId: number; beforePhotoId?: number; space?: string }[]
+  items: { photoId: number; beforePhotoId?: number; space?: string; isBefore?: boolean }[]
 }
 
 export type PortfolioShare = { kind: 'portfolio'; studio?: Studio; logo?: StudioLogo; works: SharedPortfolioWork[]; intakeToken?: string }

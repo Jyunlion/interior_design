@@ -27,6 +27,7 @@ import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/home-desk.css'
 
+const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
 const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
@@ -100,9 +101,10 @@ function CaseListPage() {
     changed()
   }
 
+  const openArchive = () => setSearchParams({ archived: 'true' })
   const showHomeWidgets = !archived
   const urgentFirst = (c: Case) => (caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
-  const visible = listed.filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
+  const visible = listed.filter((c) => matchesQuery(c, query) && (archived || stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
@@ -168,9 +170,14 @@ function CaseListPage() {
             )}
           </>
         )}
-        {cases && cases.length > 0 && visible.length === 0 && (
-          <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
-        )}
+        {cases && cases.length > 0 && visible.length === 0 &&
+          (stage === 'done' && !query.trim() ? (
+            <Suspense>
+              <WhereFinishedCases onOpen={openArchive} />
+            </Suspense>
+          ) : (
+            <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
+          ))}
         {query.trim() && (
           <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
             在日誌、變更單、待辦等所有紀錄搜尋「{query.trim()}」
@@ -187,7 +194,7 @@ function CaseListPage() {
         )}
         <div className={`button-row button-row--split button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
           {!archived && (
-            <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
+            <button type="button" className="button button--quiet" onClick={openArchive}>
               已封存案件
             </button>
           )}

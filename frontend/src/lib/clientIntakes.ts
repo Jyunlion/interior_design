@@ -26,13 +26,17 @@ export function intakeTitle(intake: Pick<ClientIntake, 'label' | 'contactName'>)
   return intake.contactName || intake.label || '未命名的新客'
 }
 
-export function intakeMessage(label: string, link: string): string {
+export function portfolioReminder(link: string): string {
+  return link && `\n之前傳給您的作品集也可以再看看：\n${link}`
+}
+
+export function intakeMessage(label: string, link: string, portfolioLink = ''): string {
   const greeting = label ? `${label}您好` : '您好'
   return [
     `${greeting}，謝謝您找我們討論裝修！見面前想先了解您的需求，麻煩花 3 分鐘填一下預算、坪數、屋況、空間需求和希望完工時間，方便的話附幾張現況照片：`,
     link,
     '填完之後還可以再改，見面時我們就能直接討論細節，謝謝！',
-  ].join('\n')
+  ].join('\n') + portfolioReminder(portfolioLink)
 }
 
 const maxAreaPing = 10000

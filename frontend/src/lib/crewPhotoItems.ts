@@ -4,8 +4,9 @@ export type PhotoItemChanges = { added: Record<number, number[]>; removed: numbe
 
 export const noPhotoItemChanges: PhotoItemChanges = { added: {}, removed: [] }
 
-export function withPhotoAdded(changes: PhotoItemChanges, itemId: number, photoId: number): PhotoItemChanges {
-  return { ...changes, added: { ...changes.added, [itemId]: [...(changes.added[itemId] ?? []), photoId] } }
+export function withPhotoAdded(changes: PhotoItemChanges, itemId: number, photoId: number, placeIn = (ids: number[]) => ids.length): PhotoItemChanges {
+  const added = changes.added[itemId] ?? []
+  return { ...changes, added: { ...changes.added, [itemId]: added.toSpliced(placeIn(added), 0, photoId) } }
 }
 
 export function withPhotoRemoved(changes: PhotoItemChanges, photoId: number): PhotoItemChanges {

@@ -1,23 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
-import type { ClientIntake, Lead } from '../../api/types.ts'
+import type { ClientIntake, Lead, PortfolioLink } from '../../api/types.ts'
 import { recordTodoReminder } from '../../lib/clientTodoReminders.ts'
 import { daysAwaitingDesigner, meetingStage, meetingText } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { leadAction } from '../../lib/leadActions.ts'
 import { leadDetails, leadIdleText, leadStepLabels, leadTitle } from '../../lib/leads.ts'
-import { lineShareUrl } from '../../lib/share.ts'
+import { sentText } from '../../lib/portfolio.ts'
+import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import FirstMeetingLink from './FirstMeetingLink.tsx'
 import IntakeDetails from './IntakeDetails.tsx'
 import MeetingForm from './MeetingForm.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
-type Props = { lead: Lead; intake?: ClientIntake; open: boolean; onChanged: () => void }
+type Props = { lead: Lead; intake?: ClientIntake; portfolio?: PortfolioLink; open: boolean; onChanged: () => void }
 
-function LeadActionButton({ lead, onReminded }: { lead: Lead; onReminded: () => void }) {
-  const action = leadAction(lead)
+function LeadActionButton({ lead, portfolio, onReminded }: { lead: Lead; portfolio?: PortfolioLink; onReminded: () => void }) {
+  const action = leadAction(lead, portfolio && shareUrl(portfolio.token))
   if ('to' in action) {
     return (
       <Link className={`button button--small ${lead.waitingFor === 'designer' ? 'button--primary' : 'button--secondary'}`} to={action.to}>
@@ -72,7 +73,7 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
   )
 }
 
-function LeadRow({ lead, intake, open, onChanged }: Props) {
+function LeadRow({ lead, intake, portfolio, open, onChanged }: Props) {
   const [pausing, setPausing] = useState(false)
   const [arranging, setArranging] = useState(false)
   const [error, setError] = useState('')
@@ -117,6 +118,7 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         )}
       </span>
       {details.length > 0 && <span className="muted">{details.join('・')}</span>}
+      {portfolio && <span className="muted">{sentText(portfolio)}</span>}
       <ErrorText message={error} />
       {arranging && answered ? (
         <MeetingForm intake={answered} onSaved={() => { setArranging(false); onChanged() }} onCancel={() => setArranging(false)} />
@@ -124,7 +126,7 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         <PauseForm lead={lead} onPaused={onChanged} onCancel={() => setPausing(false)} />
       ) : (
         <div className="lead-row__actions">
-          <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
+          <LeadActionButton lead={lead} portfolio={portfolio} onReminded={() => void recordReminder()} />
           {answered && meeting === 'none' && <FirstMeetingLink intake={answered} />}
           {answered && (
             <Link className="button button--secondary button--small" to={`/cases/new?intake=${lead.id}&then=estimate`} aria-label={`建案抓概算：${title}`}>

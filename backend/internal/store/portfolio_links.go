@@ -36,6 +36,7 @@ type SharePortfolioItem struct {
 	PhotoID       int64  `json:"photoId"`
 	BeforePhotoID int64  `json:"beforePhotoId,omitempty"`
 	Space         string `json:"space,omitempty"`
+	IsBefore      bool   `json:"isBefore,omitempty"`
 }
 
 type SharePortfolioWork struct {
@@ -268,7 +269,7 @@ func (s *Store) SharedPortfolio(ctx context.Context, token string) (SharePortfol
 func (work PortfolioWork) shared() SharePortfolioWork {
 	items := make([]SharePortfolioItem, 0, len(work.Items))
 	for _, item := range work.Items {
-		items = append(items, SharePortfolioItem{PhotoID: item.PhotoID, BeforePhotoID: item.BeforePhotoID, Space: item.Space})
+		items = append(items, SharePortfolioItem{PhotoID: item.PhotoID, BeforePhotoID: item.BeforePhotoID, Space: item.Space, IsBefore: item.IsBefore})
 	}
 	return SharePortfolioWork{ID: work.ID, Title: work.Title, Styles: work.Styles, AreaPing: work.AreaPing, District: work.District,
 		Story: work.Story, CoverPhotoID: work.CoverPhotoID, Items: items}

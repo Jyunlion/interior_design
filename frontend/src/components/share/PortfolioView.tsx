@@ -29,7 +29,7 @@ function WorkTeaser({ work, photoId, photoSrc }: Photos & { work: SharedPortfoli
         <div className="work-teaser__plate">
           <h2>{work.title}</h2>
           <WorkFacts work={work} />
-          {comparedPhotos(work).length > 0 && <p className="work-teaser__compare">有改造前後對照</p>}
+          {comparedPhotos(work).length > 0 && <p className="work-teaser__compare">有施工前後對照</p>}
         </div>
       </Link>
     </li>

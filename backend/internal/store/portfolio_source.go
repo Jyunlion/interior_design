@@ -92,7 +92,8 @@ func (s *Store) portfolioCaseConsent(ctx context.Context, caseID int64) (Portfol
 		return PortfolioConsent{}, fmt.Errorf("load portfolio consent: %w", err)
 	}
 	records.agreedAt, records.withdrawnAt, records.feedbackAt = parseTime(agreedAt), parseTime(withdrawnAt), parseTime(feedbackAt)
-	return records.latest(), nil
+	consent, _ := records.latest()
+	return consent, nil
 }
 
 func (s *Store) addPortfolioCaseWorks(ctx context.Context, source *PortfolioSource) error {

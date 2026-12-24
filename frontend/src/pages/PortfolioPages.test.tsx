@@ -99,6 +99,16 @@ describe('傳作品集', () => {
     expect(sent.find(({ method }) => method === 'POST')?.body).toMatchObject({ workIds: [2] })
   })
 
+  it('傳過的新客看得到打開幾次，再傳的文字說是再傳一次', async () => {
+    const intake = { id: 4, label: '張小姐', contactName: '', status: 'waiting' }
+    serve({ portfolio: portfolioOf(works, { sends: [portfolioLink(9, { intakeId: 4, name: '張小姐', openCount: 2, lastOpenedAt: '2026-12-11T02:00:00Z' })] }), intakes: [intake] })
+    open('/catalog/portfolio?send=4')
+    expect(await screen.findByText('作品集看過 2 次，12/11 10:00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '準備連結' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('張小姐您好，再傳一次我們的作品集')
+  })
+
   it('不指定人的連結要確認後才停用', async () => {
     const sent = serve({ portfolio: portfolioOf(works, { link: portfolioLink(1) }) })
     open('/catalog/portfolio?send=0')
@@ -115,7 +125,7 @@ describe('作品編輯', () => {
     const sent = serve()
     open('/catalog/portfolio/new?case=7')
     const photos = await screen.findByRole('list', { name: '作品照片' })
-    expect(within(photos).getByRole('button', { name: '照片 1，封面 客廳，有改造前' })).toBeInTheDocument()
+    expect(within(photos).getByRole('button', { name: '照片 1，封面 客廳，有施工前' })).toBeInTheDocument()
     expect(screen.getByLabelText('作品名稱')).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: '發布' }))
     expect(await screen.findByText('請先寫作品名稱')).toBeInTheDocument()
@@ -171,12 +181,48 @@ describe('作品編輯', () => {
     fireEvent.click(screen.getByRole('button', { name: '主臥' }))
     fireEvent.click(screen.getByRole('button', { name: '好了' }))
     expect(screen.getByRole('button', { name: '照片 2，封面 主臥' })).toHaveTextContent('封面 主臥')
-    fireEvent.click(screen.getByRole('button', { name: '照片 1，客廳，有改造前' }))
+    fireEvent.click(screen.getByRole('button', { name: '照片 1，客廳，有施工前' }))
     fireEvent.click(screen.getByRole('button', { name: '不放這張' }))
-    expect(screen.queryByRole('button', { name: /有改造前/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /有施工前/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '看成品' }))
     expect(screen.getByRole('heading', { name: '作品名稱' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '回去編輯' }))
     expect(screen.getByLabelText('作品名稱')).toBeInTheDocument()
+  })
+
+  it('草稿記得誰同意的，再打開還在，但不算已經同意', async () => {
+    const draft = { agreedBy: '王先生', agreedOn: '2026-11-30', agreedHow: 'line' as const }
+    const sent = serve({ portfolio: portfolioOf([portfolioWork(1, { published: false, visible: false, consent: { state: 'unknown' }, agreementDraft: draft })]) })
+    open('/catalog/portfolio/1')
+    expect(await screen.findByLabelText('誰同意的')).toHaveValue('王先生')
+    expect(screen.getByLabelText('哪一天')).toHaveValue('2026-11-30')
+    expect(screen.getByText('這筆同意在發布時記下')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '電話' }))
+    fireEvent.click(screen.getByRole('button', { name: '先存草稿' }))
+    await waitFor(() => expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({ agreementDraft: { ...draft, agreedHow: 'phone' } }))
+    expect(sent.some(({ url }) => url.endsWith('/publish'))).toBe(false)
+  })
+
+  it('沒動過同意欄位時，存草稿不留下空的紀錄', async () => {
+    const sent = serve({ source: portfolioSource({ consent: { state: 'unknown' } }) })
+    open('/catalog/portfolio/new?case=7')
+    fireEvent.change(await screen.findByLabelText('作品名稱'), { target: { value: '有光的家' } })
+    fireEvent.click(screen.getByRole('button', { name: '先存草稿' }))
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')?.body).toMatchObject({ agreementDraft: null }))
+  })
+
+  it('照片標成施工前，配一張完工照變成對照，也能拆開', async () => {
+    serve()
+    open('/catalog/portfolio/new?case=7')
+    fireEvent.click(await screen.findByRole('button', { name: '照片 1，封面 客廳，有施工前' }))
+    fireEvent.click(screen.getByRole('button', { name: '拆開這組對照' }))
+    fireEvent.click(screen.getByRole('button', { name: '好了' }))
+    fireEvent.click(screen.getByRole('button', { name: '照片 3' }))
+    fireEvent.click(screen.getByRole('button', { name: '施工前' }))
+    expect(screen.getByRole('button', { name: '設成封面' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '和第 1 張（客廳）做成對照' }))
+    expect(screen.getByRole('dialog', { name: '照片 1，封面 客廳，有施工前' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '好了' }))
+    expect(screen.getByRole('button', { name: '照片 2，施工前 客廳' })).toHaveTextContent('施工前 客廳')
   })
 })

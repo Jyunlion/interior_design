@@ -4,6 +4,7 @@ import { errorMessage, leadApi } from '../../api/client.ts'
 import type { ClientIntake, PausedLead } from '../../api/types.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { leadTitle } from '../../lib/leads.ts'
+import { sentText } from '../../lib/portfolio.ts'
 import ErrorText from '../ErrorText.tsx'
 import { IntakeAnswers } from './IntakeDetails.tsx'
 
@@ -36,6 +37,7 @@ function PausedLeadRow({ lead, intake, onChanged }: { lead: PausedLead; intake?:
           ) : (
             <span className="group__title">{title}</span>
           )}
+          {intake?.portfolio && <span className="muted">{sentText(intake.portfolio)}</span>}
           <span className="muted">{[`${formatShortDateTime(lead.pausedAt)} ${lead.kind === 'case' ? '封存' : '暫停'}`, lead.reason].filter(Boolean).join('・')}</span>
         </span>
         <button type="button" className="button button--secondary button--small" aria-label={`恢復洽談：${title}`} disabled={busy} onClick={() => void resume()}>

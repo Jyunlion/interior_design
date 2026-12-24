@@ -196,4 +196,15 @@ describe('SearchPage', () => {
     expect(measurement).toHaveAttribute('href', '/cases/5/measurements')
     expect(measurement).toHaveTextContent('主臥含衣櫃王公館')
   })
+
+  it('finds a feature by name, apart from the records', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ terms: ['作品集'], synonyms: [], groups: [] }))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=作品集']}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    expect(within(screen.getByRole('region', { name: '功能' })).getByRole('link', { name: '作品集' })).toHaveAttribute('href', '/catalog/portfolio')
+    expect(await screen.findByText('其他紀錄裡沒有「作品集」。')).toBeInTheDocument()
+  })
 })
