@@ -94,6 +94,23 @@ describe('DocumentsTab', () => {
     expect(screen.getByLabelText('業主可在進度連結看到')).toBeChecked()
   })
 
+  it('asks which one it is when a new name is already taken', async () => {
+    const sent = serveDrawings({ documents: [drawing(1, '天花板圖')], answer: () => drawing(1, '天花板圖') })
+    openCabinet()
+    await screen.findByText('天花板圖')
+    fireEvent.click(screen.getByRole('button', { name: '上傳圖面或合約' }))
+    fireEvent.change(screen.getByLabelText(picker), { target: { files: [new File(['x'], 'IMG_0412.png', { type: 'image/png' })] } })
+    fireEvent.change(screen.getByLabelText('名稱'), { target: { value: '天花板圖' } })
+    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
+    expect(await screen.findByText('已經有「天花板圖」，請先選存成新版還是新的一張')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+    expect(screen.getByRole('button', { name: '新的一張' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: '第 2 版' }))
+    fireEvent.click(screen.getByRole('button', { name: '上傳' }))
+    expect(await screen.findByText('✓ 已上傳')).toBeInTheDocument()
+    expect((sent[0].body as FormData).get('groupId')).toBe('1')
+  })
+
   it('uploads several files at once, a matching name as the next version of that drawing', async () => {
     const known = drawing(1, '水電配置圖', { trades: ['水電'], clientVisible: false })
     let failing = '主臥立面'

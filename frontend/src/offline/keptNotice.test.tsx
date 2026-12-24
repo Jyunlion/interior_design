@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forgetSharedRequests, request } from '../api/request.ts'
 import OfflineBanner from '../components/OfflineBanner.tsx'
@@ -49,7 +50,7 @@ describe('kept data on a page', () => {
   })
 
   async function showKept() {
-    render(<OfflineBanner />)
+    render(<OfflineBanner />, { wrapper: MemoryRouter })
     await act(async () => {
       await request('GET', '/cases')
       await request('GET', '/cases/1')

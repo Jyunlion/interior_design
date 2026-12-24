@@ -4,7 +4,7 @@ import type { CaseDocument, DocumentCategory } from '../../api/types.ts'
 import { documentCategories, type DocumentGroup } from '../../lib/documents.ts'
 import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
 import { revisionNote } from '../../lib/drawingUpdates.ts'
-import { type PickedFile, pickedFiles } from '../../lib/fileMatches.ts'
+import { nameTaken, type PickedFile, pickedFiles, renamed } from '../../lib/fileMatches.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { RevisionKindChips, RevisionTradesField } from '../case/RevisionFields.tsx'
 import DrawingTradesField from '../DrawingTradesField.tsx'
@@ -53,7 +53,8 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
   }
 
   function chooseVersion(picked: PickedFile, revises: boolean) {
-    change(picked.key, { revises })
+    change(picked.key, { revises, unsure: false })
+    setError('')
     startFrom(revises ? picked.known : undefined)
   }
 
@@ -85,6 +86,11 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
 
   async function store(): Promise<boolean> {
     if (sending.length === 0 || nameless) {
+      return false
+    }
+    const undecided = sending.find(({ unsure }) => unsure)
+    if (undecided) {
+      setError(nameTaken(undecided))
       return false
     }
     const uploaded: number[] = []
@@ -126,12 +132,12 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
         <span>{revising ? '檔案（PDF 或照片，20 MB 以內）' : '檔案（PDF 或照片，20 MB 以內，可一次選多個）'}</span>
         <input className="input" type="file" accept={acceptTypes} multiple={!revising} onChange={(e) => pick([...(e.target.files ?? [])])} />
       </label>
-      {only?.known && !revising && <VersionOrNew known={only.known} revises={only.revises} onChange={(revises) => chooseVersion(only, revises)} />}
+      {only?.known && !revising && <VersionOrNew known={only.known} revises={only.unsure ? undefined : only.revises} onChange={(revises) => chooseVersion(only, revises)} />}
       {only && !target && (
         <>
           <label className="field">
             <span>名稱</span>
-            <input className="input" placeholder="例：水電配置圖" value={only.title} onChange={(e) => change(only.key, { title: e.target.value })} />
+            <input className="input" placeholder="例：水電配置圖" value={only.title} onChange={(e) => change(only.key, renamed(e.target.value, groups))} />
           </label>
           <label className="field">
             <span>類別</span>
@@ -152,7 +158,9 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
               key={picked.key}
               picked={picked}
               onChange={(changes) => change(picked.key, changes)}
-              onChooseVersion={(revises) => chooseVersion(picked, revises)}            />
+              onRename={(title) => change(picked.key, renamed(title, groups))}
+              onChooseVersion={(revises) => chooseVersion(picked, revises)}
+            />
           ))}
         </ul>
       )}
