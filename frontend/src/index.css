@@ -491,6 +491,10 @@ textarea.input {
   white-space: normal;
 }
 
+.sheet[aria-modal] > :is(.group, .unit-picks) {
+  flex: none;
+}
+
 .group {
   list-style: none;
   margin: 0;

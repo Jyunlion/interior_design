@@ -97,8 +97,8 @@ describe('photos from the same angle', () => {
     unlock = stubLocks()
     online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
     rememberSignedIn(true)
-    URL.createObjectURL = () => 'blob:shot'
-    URL.revokeObjectURL = () => undefined
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shot')
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input).replace(/^\/api/, '')
       const method = init?.method ?? 'GET'
@@ -123,8 +123,6 @@ describe('photos from the same angle', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     Reflect.deleteProperty(navigator, 'mediaDevices')
-    Reflect.deleteProperty(URL, 'createObjectURL')
-    Reflect.deleteProperty(URL, 'revokeObjectURL')
     window.history.replaceState(null, '', '/')
   })
 
