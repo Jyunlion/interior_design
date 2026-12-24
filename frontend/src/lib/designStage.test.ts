@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DesignStage, DesignStageStep, DesignStageStepKey } from '../api/types.ts'
+import type { DesignStageStep, DesignStageStepKey } from '../api/types.ts'
 import { designStepStatus, designStepTarget, nextStepText, noNextStepText } from './designStage.ts'
 
 const step = (key: DesignStageStepKey, extra: Partial<DesignStageStep> = {}): DesignStageStep => ({ key, state: 'todo', ...extra })
@@ -35,9 +35,7 @@ describe('design stage', () => {
   })
 
   it('waits for the client, or points at the reminders above, when nothing is open', () => {
-    const waiting: DesignStage = { steps: [step('quote', { state: 'done' }), step('sign', { state: 'waiting' })] }
-    expect(noNextStepText(waiting, false)).toBe('等業主回覆')
-    expect(noNextStepText(waiting, true)).toBe('先處理上面列的事')
-    expect(noNextStepText({ steps: [...waiting.steps, step('needs', { state: 'asked' })] }, false)).toBe('先處理上面列的事')
+    expect(noNextStepText({ clientTurn: true })).toBe('等業主回覆')
+    expect(noNextStepText({})).toBe('先處理上面列的事')
   })
 })

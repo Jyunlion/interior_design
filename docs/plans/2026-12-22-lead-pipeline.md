@@ -21,7 +21,7 @@
 ## 規則與決策
 - **進度只由現有資料推導**，取最後面的一步：問卷未填 → 問卷已填 → 已建案 → [概算](2026-12-22-rough-estimate.md)已傳 → 已丈量 → 設計委託單等簽／已簽 → 提案等回覆／已選定 → 報價等確認。
 - **輪到誰**：等客人回覆的單據是客人；報價或委託單過期（客人簽不了）、客人有未回覆的提問，都算設計師。
-- **下一步**：單據傳出滿 3 天（或快到期）、問卷滿 2 天才給 LINE 提醒，沿用原本的提醒文字與紀錄；之前是看單據或再傳一次連結。
+- **下一步**：單據傳出滿 3 天（或快到期）、問卷滿 2 天才給 LINE 提醒，沿用原本的提醒文字與紀錄。建案後的其他下一步和案件頁的設計階段卡同一份定義（[規則](2026-12-24-designer-daily-small-fixes.md)）。
 - **沒動天數**從最後一次動靜算：案件更新、業主打開連結、預約建立與回覆、已過的預約日、匯入的 LINE 對話日期、問卷建立／看過／填寫／恢復。設計師傳提醒不算動靜。
 - **停住**＝超過 7 天沒動，且 7 天內沒提醒過、沒有接下來的預約或未到期的設計步驟（[設計時程](2026-12-22-design-schedule.md)）。排序：需要處理的在前，再依沒動天數由多到少。
 - **暫不進行**：案件沿用封存（離開清單與所有提醒、隨時可還原，語意相同），只多存原因；已簽工程報價或已驗收的不能用（409）。沒簽約就從案件頁封存的也列在「暫不進行」。需求調查另記 `paused_at`，連結不關；對方後來填了就自動回到清單。
@@ -33,7 +33,7 @@
 ## 技術設計
 - 欄位：`client_intakes.paused_at`／`pause_reason`／`resumed_at`／`meeting_on`／`meeting_at`、`cases.archive_reason`；沒有新表。
 - `GET /api/leads`（4 個查詢同時跑）、`GET /api/leads/stale`（首頁用，2 個查詢）；`POST /api/client-intakes/{id}/pause|resume`、`POST /api/cases/{id}/pause`；`PUT /api/client-intakes/{id}/meeting`（日期空白＝清掉）；`GET /api/appointments` 併入見面，以 `intakeId` 分辨；案件恢復用原本的 `/unarchive`。
-- 資料在 `store/leads.go`，進度與下一步在 `httpapi/leads.go`，文字與連結在 `lib/leads.ts`。
+- 資料在 `store/leads.go`，進度在 `httpapi/leads.go`，建案後的下一步在 `httpapi/design_stage.go` 的 `designStageOf`，文字在 `lib/leads.ts`，按鈕與連結在 `lib/leadActions.ts`。
 
 ## 風險
 - 沒匯入 LINE 對話時，只在 LINE 談過的進展系統不知道，天數會偏多。

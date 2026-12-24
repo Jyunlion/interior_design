@@ -97,7 +97,6 @@ export function nextStepText(step: DesignStageStep, intakeAnswered = false): str
   return (step.state === 'draft' && sendTexts[step.key]) || startTexts[step.key]
 }
 
-export function noNextStepText({ steps }: DesignStage, remindedAbove: boolean): string {
-  const hasState = (...states: DesignStageStepState[]) => steps.some(({ state }) => states.includes(state))
-  return hasState('waiting') && !remindedAbove && !hasState('asked', 'unsent') ? '等業主回覆' : '先處理上面列的事'
+export function noNextStepText({ clientTurn }: Pick<DesignStage, 'clientTurn'>): string {
+  return clientTurn ? '等業主回覆' : '先處理上面列的事'
 }

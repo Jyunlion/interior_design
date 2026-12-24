@@ -318,25 +318,25 @@ func TestLeadWaitsForTheClientToReadTheEstimateThenMovesOn(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeet)
 	draft := tc.startEstimate(caseID)
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadEditEstimate)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageEstimate)
 	tc.saveEstimate(draft.ID, estimateInput(manualLine("水電", 100_000, 200_000)), http.StatusOK)
 	tc.giveEstimate(caseID, draft.ID)
-	waiting := tc.wantLead("林宅", leadEstimateSent, leadWaitsForClient, leadOpenEstimate)
+	waiting := tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForClient, store.StageAgreement)
 	if waiting.Estimate == nil || *waiting.Estimate != (domain.EstimateRange{Low: 100_000, High: 200_000}) || waiting.needsAttention || waiting.Reminder != nil {
 		t.Fatalf("waiting lead = %+v", waiting)
 	}
 	tc.passDays(3)
-	tc.wantLead("林宅", leadEstimateSent, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForDesigner, store.StageAgreement)
 	tc.saveMeasurement(caseID)
-	tc.wantLead("林宅", leadMeasured, leadWaitsForDesigner, leadStartAgreement)
+	tc.wantLeadNext("林宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement)
 	next := tc.startEstimate(caseID)
-	tc.wantLead("林宅", leadMeasured, leadWaitsForDesigner, leadEditEstimate)
+	tc.wantLeadNext("林宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement)
 	tc.giveEstimate(caseID, next.ID)
-	tc.wantLead("林宅", leadEstimateSent, leadWaitsForClient, leadOpenEstimate)
+	tc.wantLeadNext("林宅", leadEstimateSent, leadWaitsForClient, store.StageAgreement)
 	tc.sentAgreement(caseID, agreementInput())
-	tc.wantLead("林宅", leadAgreementSent, leadWaitsForClient, leadOpenAgreement)
+	tc.wantLeadNext("林宅", leadAgreementSent, leadWaitsForClient, store.StageNeeds)
 }
 
 func TestEstimateCountsAsGivenOnlyAfterItReachedTheClient(t *testing.T) {
@@ -361,6 +361,7 @@ func TestEstimateCountsAsGivenOnlyAfterItReachedTheClient(t *testing.T) {
 	if view := client.shareView(quote.ShareToken); view.PriorEstimate != nil {
 		t.Fatalf("the quote mentions an estimate the client never got: %+v", view.PriorEstimate)
 	}
+	tc.wantLead("林宅", leadQuoteSent, leadWaitsForClient, leadOpenQuote)
 	client.shareView(linked.ShareToken)
 	if got := estimateStep(); got != stepDone {
 		t.Fatalf("the client opened it: step %s", got)

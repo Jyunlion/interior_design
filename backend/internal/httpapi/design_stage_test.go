@@ -50,8 +50,6 @@ func TestDesignStageRules(t *testing.T) {
 			"todo todo todo todo todo todo todo todo todo", store.StageMeet, ""},
 		{"a visit in the past counts as met", store.DesignStageFacts{Visited: true}, clientTodoSources{}, nil,
 			"done todo todo todo todo todo todo todo todo", store.StageEstimate, clientTalking},
-		{"meeting minutes count as met", store.DesignStageFacts{}, clientTodoSources{Meetings: []store.MeetingNote{{}}}, nil,
-			"done todo todo todo todo todo todo todo todo", store.StageEstimate, clientTalking},
 		{"a draft is finished before something new is started", store.DesignStageFacts{EstimateDraft: true}, clientTodoSources{}, nil,
 			"todo draft todo todo todo todo todo todo todo", store.StageEstimate, ""},
 		{"tomorrow's visit comes before a draft", store.DesignStageFacts{EstimateDraft: true, NextVisitOn: "2026-12-02"}, clientTodoSources{}, nil,
@@ -108,6 +106,9 @@ func TestDesignStageRules(t *testing.T) {
 			stage := designStageOf(tt.facts, tt.sources, tt.due, "2026-12-02")
 			if got := stageStates(stage); got != tt.want {
 				t.Errorf("states = %s\nwant     %s", got, tt.want)
+			}
+			if wantTurn := strings.HasSuffix(tt.want, "done waiting"); stage.ClientTurn != wantTurn {
+				t.Errorf("client turn = %v, want %v", stage.ClientTurn, wantTurn)
 			}
 			if stage.Next != tt.next {
 				t.Errorf("next = %q, want %q", stage.Next, tt.next)
@@ -166,6 +167,7 @@ func (tc *testClient) wantDesignStage(caseID int64, token, states string, next s
 	if got := stageStates(*detail.DesignStage); got != states || detail.DesignStage.Next != next {
 		tc.t.Fatalf("stage = %s, next %q\nwant    %s, next %q", got, detail.DesignStage.Next, states, next)
 	}
+	tc.wantSameNextStep(tc.leadNamed(detail.Name))
 	shared := tc.shareView(token).Progress.Stage
 	for side, stage := range map[string]*shareStage{"case page": detail.Stage, "progress link": shared} {
 		if (stage == nil && client != "") || (stage != nil && stage.Design != client) {
@@ -254,6 +256,7 @@ func TestConstructionWithoutASignedQuoteIsNotTheDesignStage(t *testing.T) {
 	if detail := tc.caseDetail(caseID); detail.DesignStage != nil {
 		t.Fatalf("design stage = %+v", detail.DesignStage)
 	}
+	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadOpenCase)
 }
 
 func TestAgendaBringsUpTheIntakeAnswersBeforeTheFirstMeeting(t *testing.T) {

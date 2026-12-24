@@ -46,7 +46,7 @@ type DesignStageFacts struct {
 }
 
 const designStageColumns = `c.design_steps_skipped,
-	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
+	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?) OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id),
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?), ''),
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ''),
 	EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
@@ -56,23 +56,41 @@ const designStageColumns = `c.design_steps_skipped,
 	COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
 	EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL)`
 
-func (s *Store) ConstructionScopeAndDesignStage(ctx context.Context, caseID int64) (ConstructionScope, DesignStageFacts, error) {
-	var facts DesignStageFacts
-	var skipped string
+func (s *Store) designStageArgs() []any {
 	today := s.today()
+	return []any{today, today, today, DesignAgreementDraft, ProposalDraft}
+}
+
+type designStageScan struct {
+	found   DesignStageFacts
+	skipped string
+}
+
+func (scan *designStageScan) targets() []any {
+	facts := &scan.found
+	return []any{&scan.skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
+		&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered}
+}
+
+func (scan *designStageScan) facts() (DesignStageFacts, error) {
+	if err := json.Unmarshal([]byte(scan.skipped), &scan.found.Skipped); err != nil {
+		return scan.found, fmt.Errorf("decode skipped design steps: %w", err)
+	}
+	return scan.found, nil
+}
+
+func (s *Store) ConstructionScopeAndDesignStage(ctx context.Context, caseID int64) (ConstructionScope, DesignStageFacts, error) {
+	var stage designStageScan
 	scope, err := readConstructionScopeWith(ctx, s.db, caseID, extraColumns{
 		selected: ", " + designStageColumns,
-		args:     []any{today, today, today, DesignAgreementDraft, ProposalDraft},
-		targets: []any{&skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
-			&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered},
+		args:     s.designStageArgs(),
+		targets:  stage.targets(),
 	})
 	if err != nil {
-		return ConstructionScope{}, facts, err
+		return ConstructionScope{}, DesignStageFacts{}, err
 	}
-	if err := json.Unmarshal([]byte(skipped), &facts.Skipped); err != nil {
-		return ConstructionScope{}, facts, fmt.Errorf("decode skipped design steps: %w", err)
-	}
-	return scope, facts, nil
+	facts, err := stage.facts()
+	return scope, facts, err
 }
 
 func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input DesignStageSkipInput) error {
