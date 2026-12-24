@@ -7,7 +7,7 @@ import { todayInTaipei } from './format.ts'
 import { isOnline, isRetryableStatus, uploadRetryDelays } from './network.ts'
 import { deletePendingPhoto, loadPendingPhotos, type PendingPhoto } from './pendingPhotos.ts'
 import { contentToSend, describeDraft, recordPath } from './quickContent.ts'
-import { dropQuickDraft, listQuickDrafts, loadQuickDraft, photoIdsOf, photoScopeOf, saveQuickDraft, sendsByItself, withPhotoIds, type QuickDraft } from './quickDrafts.ts'
+import { dropQuickDraft, listQuickDrafts, loadQuickDraft, opensInForm, photoIdsOf, photoScopeOf, saveQuickDraft, sendsByItself, withPhotoIds, type QuickDraft } from './quickDrafts.ts'
 import { announceRecorded } from './recorded.ts'
 import { currentLogin } from './sessionHint.ts'
 
@@ -57,7 +57,7 @@ export async function deliver(draft: QuickDraft, keep: Keep, wanted: () => boole
   if (current.photosWaiting > 0) {
     const photos = await keptPhotos(current)
     if (photos.length < current.photosWaiting) {
-      if (current.kind === 'spot') {
+      if (!opensInForm(current.kind)) {
         throw new Refused('照片沒有留在這台裝置，請刪掉這筆再拍一次')
       }
       throw new Refused(`有 ${current.photosWaiting - photos.length} 張照片沒有留在這台裝置，請按「繼續」重新加入`)
@@ -215,7 +215,7 @@ async function sendKept(draftId: string): Promise<boolean> {
       },
       wanted,
     )
-    closeSaved(draft, saved, true)
+    closeSaved(draft, saved, !draft.quiet)
   } catch (failure) {
     if (failure instanceof NoLongerWanted || (failure instanceof ApiError && failure.status === 401)) {
       return true

@@ -691,6 +691,7 @@ export type PunchItemInput = {
   description: string
   trade: string
   photoIds: number[]
+  mark?: PunchMark
 }
 
 export type PunchItem = PunchItemInput & {
@@ -700,6 +701,7 @@ export type PunchItem = PunchItemInput & {
   createdAt: string
   fixedAt: string | null
   fixReport?: PunchFixReport | null
+  recheck?: PunchRecheck
 }
 
 export type PunchFixReport = {
@@ -722,6 +724,8 @@ export type SharePunchItem = {
   photoIds: number[]
   fixReport: PunchFixReport | null
   createdAt: string
+  mark?: PunchMark
+  recheck?: PunchRecheck
 }
 
 export type SharePunch = { trade: string; crewName: string; items: SharePunchItem[] }
@@ -4308,6 +4312,8 @@ export type QuickRecordInput = {
   todo: TodoInput | null
   punchItem: PunchItemInput | null
   spotPhoto?: SpotPhotoInput
+  punchRoom?: PunchRoomInput
+  punchRecheck?: PunchRecheckInput
 }
 
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
@@ -4593,3 +4599,13 @@ export type SearchAnswer = {
 }
 
 export type SearchAnswers = { answers: SearchAnswer[] }
+
+export type PunchMark = { photoId: number; x: number; y: number }
+
+export type PunchRecheck = { note: string; at: string }
+
+export type PunchRoomInput = { room: string; clear: boolean }
+
+export type PunchRecheckInput = { itemId: number; passed: boolean; note: string; photoIds: number[]; mark?: PunchMark }
+
+export type PunchRoom = { name: string; kind: 'room' | 'whole' | 'unplaced'; itemIds: number[]; clearedAt: string | null }

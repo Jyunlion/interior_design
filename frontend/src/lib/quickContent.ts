@@ -1,8 +1,10 @@
-import type { ExpenseInput, PunchItemInput, QuickRecord, QuickRecordInput, TodoInput } from '../api/types.ts'
+import type { ExpenseInput, PunchItemInput, PunchRoomInput, QuickRecord, QuickRecordInput, TodoInput } from '../api/types.ts'
 import type { ExpenseDraft } from './expenseDraft.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { describedPunch } from './punch.ts'
+import type { RecheckDraft } from './punchWalk.ts'
 import type { SpotDraft } from './photoSpots.ts'
+import { punchAnchor } from './planPins.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
 import { parseInputInvoiceNo } from './receiptNo.ts'
@@ -36,6 +38,14 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
     const { spotId, name, photoIds } = draft.value as SpotDraft
     return { ...record, spotPhoto: { spotId, name, photoId: photoIds[0], takenOn: draft.day } }
   }
+  if (draft.kind === 'room') {
+    const { room, clear } = draft.value as PunchRoomInput
+    return { ...record, punchRoom: { room, clear } }
+  }
+  if (draft.kind === 'recheck') {
+    const { itemId, passed, note, photoIds, mark } = draft.value as RecheckDraft
+    return { ...record, punchRecheck: { itemId, passed, note, photoIds, mark } }
+  }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
 
@@ -55,11 +65,18 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
   if (draft.kind === 'spot') {
     return `${(draft.value as SpotDraft).name}的同角度照片`
   }
+  if (draft.kind === 'room') {
+    return `${(draft.value as PunchRoomInput).room}看過了`
+  }
+  if (draft.kind === 'recheck') {
+    const { what, passed } = draft.value as RecheckDraft
+    return `複驗：${what}${passed ? '通過' : '還要改'}`
+  }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`
 }
 
 export function recordPath(draft: QuickDraft, record: QuickRecord): string {
-  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}` }
+  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}` }
   return `/cases/${draft.caseId}${places[draft.kind]}`
 }

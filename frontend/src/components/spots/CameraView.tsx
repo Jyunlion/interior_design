@@ -1,4 +1,4 @@
-import { type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { thumbUrl } from '../../api/client.ts'
 import { centreCrop } from '../../lib/photoSpots.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
@@ -16,6 +16,11 @@ type Props = {
   ratio: number | null
   onShot: (file: File) => Promise<void>
   onSkip?: () => void
+  skipLabel?: string
+  blank?: string
+  strip?: ReactNode
+  aside?: ReactNode
+  swipe?: HTMLAttributes<HTMLDivElement>
   onClose: () => void
 }
 
@@ -23,7 +28,7 @@ type Size = { width: number; height: number }
 
 const holdKeys = [' ', 'Enter']
 
-function CameraView({ camera: { phase, stream, supported, restart }, title, place, references, ratio, onShot, onSkip, onClose }: Props) {
+function CameraView({ camera: { phase, stream, supported, restart }, title, place, references, ratio, onShot, onSkip, skipLabel, blank = '選這個角度的第一張照片', strip, aside, swipe, onClose }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const [size, setSize] = useState<Size | null>(null)
   const [chosen, setChosen] = useState(0)
@@ -91,8 +96,8 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
 
   return (
     <main className="spot-camera">
-      <CameraBar title={title} place={place} onClose={onClose} onSkip={onSkip} />
-      <div className="spot-camera__stage">
+      <CameraBar title={title} place={place} onClose={onClose} onSkip={onSkip} skipLabel={skipLabel} />
+      <div className={`spot-camera__stage${swipe ? ' spot-camera__stage--swipe' : ''}`} {...swipe}>
         {live || reference ? (
           <div className="spot-camera__frame" style={{ '--ratio': shown } as CSSProperties} {...(live && reference ? hold : {})}>
             {live && <video ref={video} aria-label="相機畫面" autoPlay playsInline muted />}
@@ -107,7 +112,7 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
             {turned && <p className="spot-camera__hint">{ratio > 1 ? '手機轉橫拍' : '手機轉直拍'}</p>}
           </div>
         ) : (
-          <p className="spot-camera__blank">{supported ? '相機沒有打開' : '選這個角度的第一張照片'}</p>
+          <p className="spot-camera__blank">{supported ? '相機沒有打開' : blank}</p>
         )}
         {taking && (
           <p className="spot-camera__hint" role="status">
@@ -116,6 +121,7 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
         )}
       </div>
       <div className="spot-camera__controls">
+        {strip}
         {references.length > 1 && (
           <div className="spot-camera__references" role="group" aria-label="疊哪一張">
             {references.map(({ url, label }, index) => (
@@ -144,7 +150,7 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
                 按住對照
               </button>
             ) : (
-              <span />
+              (aside ?? <span />)
             )}
           </div>
         ) : (
@@ -159,6 +165,7 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
               選照片
               <input className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event)} />
             </label>
+            {aside}
             {supported && (
               <button type="button" className="spot-camera__text-button" onClick={restart}>
                 再開一次相機

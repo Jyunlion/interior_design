@@ -63,6 +63,7 @@ var tableLabels = map[string]string{
 	"selection_take_backs":       "業主收回的選材回覆",
 	"punch_items":                "缺失",
 	"punch_dispatches":           "缺失派給師傅",
+	"punch_room_checks":          "驗收看過沒問題的空間",
 	"case_todos":                 "待辦",
 	"case_appointments":          "業主到場行程",
 	"design_steps":               "設計時程",

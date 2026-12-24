@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { todayInTaipei } from '../../lib/format.ts'
-import { newQuickDraft, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
+import { newQuickDraft, quickKinds, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
 import { useQuickCases } from '../../lib/useQuickCases.ts'
@@ -21,7 +21,7 @@ export type QuickCaptureSheetProps = {
 
 type Step = { draft: QuickDraft; files: File[] }
 
-const titles: Record<QuickKind, string> = { log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失', spot: '同角度照片' }
+const titles: Record<QuickKind, string> = { ...quickKinds, log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失' }
 
 function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureSheetProps) {
   const [today] = useState(todayInTaipei)
