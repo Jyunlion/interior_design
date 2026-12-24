@@ -30,7 +30,7 @@ func TestListsSentBeforeVersionsWereKeptStayValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.ExecContext(ctx, `
+	if _, err := db.ExecContext(ctx, storetest.StartOfOlderServer+`
 		ALTER TABLE case_outlet_lists DROP COLUMN sent_lines, DROP COLUMN unsent;
 		ALTER TABLE crew_content_views DROP COLUMN done;
 		INSERT INTO cases (id, name, created_at, updated_at) SELECT id, '王宅', '', '' FROM generate_series(1, 5) id;

@@ -30,7 +30,7 @@ func TestEarlierConfirmationsAndOpensBecomeTheDatesTheCrewKnows(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.ExecContext(ctx, `
+	if _, err := db.ExecContext(ctx, storetest.StartOfOlderServer+`
 		ALTER TABLE crew_assignments DROP COLUMN known_starts_on, DROP COLUMN known_ends_on, DROP COLUMN known_confirmed, DROP COLUMN dates_changed_at, DROP COLUMN dates_seen_at;
 		INSERT INTO cases (id, name, created_at, updated_at) VALUES (1, '王宅', '', '');
 		INSERT INTO crew_assignments (id, case_id, trade, starts_on, ends_on, created_at, confirmed_at) VALUES

@@ -30,7 +30,7 @@ func TestEstimatesSentBeforeTheColumnExistedStayGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.ExecContext(ctx, `
+	if _, err := db.ExecContext(ctx, storetest.StartOfOlderServer+`
 		ALTER TABLE case_estimates DROP COLUMN given_at;
 		INSERT INTO cases (id, name, created_at, updated_at) VALUES (1, '王宅', '', '');
 		INSERT INTO case_estimates (id, case_id, version, status, level, created_at, updated_at, sent_at) VALUES

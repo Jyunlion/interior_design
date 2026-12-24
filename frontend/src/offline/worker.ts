@@ -86,13 +86,21 @@ export function createWorker({ shell, origin, caches, fetch, now }: WorkerParts)
       return
     }
     trimming = true
+    const startedIn = session
     await pause(waits.trim)
     trimming = false
     for (const [name, toDrop] of [
       [keptAnswers, answersToDrop],
       [keptPhotos, photosToDrop],
     ] as const) {
+      if (startedIn !== session) {
+        return
+      }
       const cache = await caches.open(name)
+      if (startedIn !== session) {
+        await caches.delete(name)
+        return
+      }
       await Promise.all(toDrop(await entriesOf(cache), now()).map((path) => cache.delete(path)))
     }
   }

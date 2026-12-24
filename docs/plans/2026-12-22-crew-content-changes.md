@@ -23,7 +23,7 @@
 
 ## 重大決策（已照建議處理）
 - **打開進場連結就算設計師那邊「看過」，師傅那邊要按按鈕才清掉。** 設計師要知道訊息有沒有傳到；師傅可能只是滑過，標示留著比較安全。
-- **一張表取代原本的 `crew_outlet_views` 與 `confirmed_standards`**，不留兩套；兩者沒上過正式站，`schema.sql` 啟動時直接移除。
+- **一張表取代原本的 `crew_outlet_views` 與 `confirmed_standards`**，不留兩套；兩者沒上過正式站，`schema.sql` 啟動時直接移除。`crew_outlet_views` 這個名稱後來用來放結構版本的記號（[schema-start-locks](2026-12-24-schema-start-locks.md)）。
 - **升級前已開過連結的師傅，當成看過現在的內容**，避免一更新就跳出一堆提醒。
 - 師傅打開連結之後才建立的開關插座表也算修改，會提醒。
 

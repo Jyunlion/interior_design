@@ -30,7 +30,7 @@ func TestOrdersFilledFromASelectionAreLinkedToIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.ExecContext(ctx, `
+	if _, err := db.ExecContext(ctx, storetest.StartOfOlderServer+`
 		ALTER TABLE material_orders DROP COLUMN selection_id;
 		INSERT INTO cases (id, name, created_at, updated_at) VALUES (1, '王宅', '', '');
 		INSERT INTO material_selections (id, case_id, location, item, spec, status, confirmed_at, created_at) VALUES

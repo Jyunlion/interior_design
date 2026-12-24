@@ -158,6 +158,7 @@ test('a new build is used on the next open, a rollback without a worker still wo
     await server.stop()
     server.deploy()
     await server.start({ OFFLINE_APP: 'off' })
+    await coldStart(context, 'about:blank')
     const opened = await coldStart(context, '/')
     await home(opened)
     await expect.poll(() => cacheNames(opened), { timeout: 30_000 }).toEqual([])
