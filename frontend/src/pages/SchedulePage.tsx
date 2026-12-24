@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import { crewShiftApi } from '../api/crewShift.ts'
 import type { Appointment, CrewAssignment, OpenMaterialOrder, ScheduledCrew, ScheduleSite } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import AppointmentList from '../components/AppointmentList.tsx'
@@ -22,7 +23,8 @@ import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
 import { addDays, formatDay } from '../lib/schedule.ts'
 import { rememberScheduleView, rememberedScheduleView, type ScheduleView } from '../lib/scheduleView.ts'
 import { changedDates, type ProposedVisit } from '../lib/scheduleDrag.ts'
-import { keptShiftNotices } from '../lib/shiftNotices.ts'
+import { shiftNoticesFailed, unfinishedNotices } from '../lib/shiftNotices.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/schedule-desk.css'
 
@@ -47,7 +49,7 @@ function SchedulePage() {
   const [choice, setChoice] = useState<{ opened: number; shown: BoardChoice } | null>(null)
   const [proposed, setProposed] = useState<ProposedVisit | null>(null)
   const [shifting, setShifting] = useState<ShiftStart | null>(null)
-  const [untold, setUntold] = useState(keptShiftNotices)
+  const untold = useLoaded('shift-notices', () => crewShiftApi.notices())
   const [shownDay, setShownDay] = useState<{ day: string } | null>(null)
   const [error, setError] = useState('')
   const opener = useRef<HTMLElement>(null)
@@ -152,12 +154,12 @@ function SchedulePage() {
   function shifted() {
     setProposed(null)
     reload()
+    untold.reload()
   }
 
   function stopShifting() {
     setShifting(null)
     setProposed(null)
-    setUntold(keptShiftNotices())
   }
 
   function moved(crew: ScheduledCrew, saved?: CrewAssignment) {
@@ -211,12 +213,13 @@ function SchedulePage() {
         </div>
       </div>
       <ShiftPending
-        notices={untold}
+        notices={unfinishedNotices(untold.value)}
         onOpen={(notice, from) => {
           opener.current = from
           shift({ notice })
         }}
       />
+      {untold.phase === 'failed' && <LoadRetryNotice text={shiftNoticesFailed} onRetry={untold.reload} />}
       <ClashNotice clashes={clashes} onShow={onBoard ? (day) => setShownDay({ day }) : undefined} />
       {onBoard && sitesFailed && <LoadRetryNotice text="工地沒載入完，還沒排人的工地和不能施工的日子可能沒列出來。" onRetry={reload} />}
       {deliveriesFailed && <LoadRetryNotice text="材料到貨沒載入完，到貨的日子可能沒列出來。" onRetry={reload} />}
@@ -258,7 +261,7 @@ function SchedulePage() {
       )}
       {shifting && (
         <Suspense fallback={null}>
-          <ShiftSheet start={shifting} today={today} opener={opener} onChanged={shifted} onClose={stopShifting} />
+          <ShiftSheet start={shifting} today={today} opener={opener} onChanged={shifted} onTold={untold.reload} onClose={stopShifting} />
         </Suspense>
       )}
       <AppNav />

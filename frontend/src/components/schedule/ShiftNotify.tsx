@@ -1,28 +1,30 @@
 import { type ReactNode, type RefObject, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { ShiftedCrewVisit } from '../../api/types.ts'
+import type { ShiftedCrewVisit, ShiftNotice } from '../../api/types.ts'
 import { sameDates, shortRange } from '../../lib/crewDateChange.ts'
 import { type CrewToTell, crewsToTell, withCurrentVisits } from '../../lib/crewShift.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { messageWithLink } from '../../lib/share.ts'
 import { clientRowText, shiftClientMessage } from '../../lib/shiftClientMessage.ts'
 import { crewShiftMessage } from '../../lib/shiftMessages.ts'
-import { clientKey, forgetShiftNotice, keepShiftNotice, leftToTell, type ShiftNotice } from '../../lib/shiftNotices.ts'
+import { clientKey, leftToTell } from '../../lib/shiftNotices.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { type Needed, useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
 
-type Props = { notice: ShiftNotice; today: string; typing: RefObject<HTMLElement | null>; onChanged: () => void; onClose: () => void }
+type Props = { notice: ShiftNotice; today: string; typing: RefObject<HTMLElement | null>; onChanged: () => void; onTold: () => void; onClose: () => void }
+
+const notRecorded = '「已傳」沒記到，下次打開還會列出來。'
 
 function olderDatesNote(visits: ShiftedCrewVisit[]): string {
   const older = visits.find(({ dateChange, movedFrom }) => dateChange && !sameDates(dateChange, movedFrom))
   return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅上次看的` : ''
 }
 
-function ShiftNotify({ notice, today, typing, onChanged, onClose }: Props) {
+function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Props) {
   const { caseId } = notice
   const [sent, setSent] = useState(notice.sent)
   const [tokens, setTokens] = useState<Record<number, string>>({})
@@ -51,19 +53,24 @@ function ShiftNotify({ notice, today, typing, onChanged, onClose }: Props) {
   }
 
   function markSent(key: string) {
-    const told = sent.includes(key) ? sent : [...sent, key]
-    setSent(told)
-    if (leftToTell({ visits, finishChange: notice.finishChange, sent: told }) > 0) {
-      keepShiftNotice({ ...notice, visits, sent: told })
-    } else {
-      forgetShiftNotice(caseId)
+    if (sent.includes(key)) {
+      return
     }
+    setSent([...sent, key])
+    setError('')
+    crewShiftApi.told(caseId, notice.key, key).then(onTold, () => setError(notRecorded))
   }
+
+  const skipRest = () =>
+    run('skip', async () => {
+      await crewShiftApi.done(caseId, notice.key)
+      onTold()
+      onClose()
+    })
 
   const undo = () =>
     run('undo', async () => {
       await crewShiftApi.undo(caseId, notice.key)
-      forgetShiftNotice(caseId)
       setUndone(true)
       onChanged()
     })
@@ -157,10 +164,8 @@ function ShiftNotify({ notice, today, typing, onChanged, onClose }: Props) {
         <button
           type="button"
           className="button button--quiet button--small shift-skip"
-          onClick={() => {
-            forgetShiftNotice(caseId)
-            onClose()
-          }}
+          disabled={busy !== ''}
+          onClick={() => void skipRest()}
         >
           其他的不用傳
         </button>

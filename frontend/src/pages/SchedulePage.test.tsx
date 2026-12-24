@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
@@ -25,7 +25,7 @@ describe('SchedulePage', () => {
       vi.fn((input: RequestInfo | URL) => {
         urls.push(String(input))
         const visit = { id: 5, caseId: 3, caseName: '陳宅', startsOn: '2026-12-12', startsAt: '10:00', title: '選材', place: '建材行', note: '', createdAt: '' }
-        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -41,7 +41,7 @@ describe('SchedulePage', () => {
     expect(await screen.findByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
     expect(screen.getByText('業主到場：選材')).toBeInTheDocument()
     expect(screen.getByText('陳宅・12/12（六） 10:00・建材行')).toBeInTheDocument()
-    expect(urls[0]).toContain('from=2026-12-10&to=2026-12-23')
+    expect(urls.find((url) => url.includes('/schedule?'))).toContain('from=2026-12-10&to=2026-12-23')
     fireEvent.click(screen.getByRole('button', { name: '後兩週 ›' }))
     await vi.waitFor(() => expect(urls.at(-1)).toContain('from=2026-12-24&to=2027-01-06'))
   })
@@ -57,7 +57,7 @@ describe('SchedulePage', () => {
           { date: '2026-12-25', reason: '行憲紀念日' },
           { date: '2026-12-27', reason: '週日' },
         ]
-        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -89,7 +89,7 @@ describe('SchedulePage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(new Response(JSON.stringify(String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
+        Promise.resolve(new Response(JSON.stringify(String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
       ),
     )
     render(
@@ -121,6 +121,8 @@ describe('SchedulePage board', () => {
   let undone: unknown[]
   let fresh: object
   let later: object[]
+  let untold: object[]
+  let untoldFails: boolean
   let orders: object[]
   let deliveriesFail: boolean
 
@@ -134,6 +136,13 @@ describe('SchedulePage board', () => {
         if (init?.method === 'PUT') {
           puts.push(JSON.parse(String(init.body)))
           return jsonResponse(saved)
+        }
+        if (url.endsWith('/cases/1/shift-notice')) {
+          untold = []
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        if (url.endsWith('/shift-notices')) {
+          return untoldFails ? Promise.resolve(new Response('{}', { status: 500 })) : jsonResponse(untold)
         }
         if (url.includes('/cases/1/shift-undo')) {
           undone.push(JSON.parse(String(init?.body)))
@@ -168,6 +177,8 @@ describe('SchedulePage board', () => {
     undone = []
     fresh = ming
     later = []
+    untold = []
+    untoldFails = false
     orders = []
     deliveriesFail = false
   })
@@ -294,14 +305,20 @@ describe('SchedulePage board', () => {
   })
 
   it('leads back to the crews not told yet', async () => {
-    localStorage.setItem('crewShift:1', JSON.stringify({ caseId: 1, caseName: '王宅', key: 'k', savedAt: new Date('2026-12-21T01:00:00Z').getTime(), visits: [{ ...saved, movedFrom: saved.dateChange }], finishChange: null, appointments: [], deliveries: [], sent: [] }))
+    untold = [{ caseId: 1, caseName: '王宅', key: 'k', visits: [{ ...saved, movedFrom: saved.dateChange }], finishChange: null, appointments: [], deliveries: [], sent: [], reason: '' }]
     fresh = saved
     show()
     expect(await screen.findByText('王宅順延，還有 1 位沒通知')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '繼續通知：王宅' }))
     const sheet = within(await screen.findByRole('dialog', { name: '通知新日期' }))
     fireEvent.click(sheet.getByRole('button', { name: '其他的不用傳' }))
-    expect(screen.queryByText('王宅順延，還有 1 位沒通知')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('王宅順延，還有 1 位沒通知')).not.toBeInTheDocument())
+  })
+
+  it('says when the crews not told yet could not be read', async () => {
+    untoldFails = true
+    show()
+    expect(await screen.findByText('順延後還沒通知的名單沒載入完，可能沒列出來。')).toBeInTheDocument()
   })
 
   describe('at the desk', () => {

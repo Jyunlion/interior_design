@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -25,6 +26,7 @@ type CrewShiftInput struct {
 	Version      string               `json:"version"`
 	FinishOn     string               `json:"finishOn"`
 	FinishReason string               `json:"finishReason"`
+	Reason       string               `json:"reason"`
 	Visit        *CrewAssignmentInput `json:"visit"`
 }
 
@@ -65,18 +67,6 @@ type CrewShiftPlan struct {
 	visits  []CrewShiftVisit
 }
 
-type ShiftedCrewVisit struct {
-	CrewAssignment
-	ShareToken string    `json:"shareToken"`
-	MovedFrom  CrewDates `json:"movedFrom"`
-}
-
-type CrewShiftResult struct {
-	Key          string             `json:"key"`
-	Visits       []ShiftedCrewVisit `json:"visits"`
-	FinishChange *FinishChange      `json:"finishChange"`
-}
-
 func (v CrewShiftVisit) span(dates CrewDates) domain.VisitSpan {
 	return domain.VisitSpan{ID: v.ID, StartsOn: dates.StartsOn, EndsOn: dates.EndsOn, SundayWork: v.SundayWork}
 }
@@ -106,6 +96,19 @@ func (s *Store) PreviewCrewShift(ctx context.Context, id int64, query CrewShiftQ
 	if err := s.addShiftClashes(ctx, &plan); err != nil {
 		return CrewShiftPlan{}, err
 	}
+	return s.withShiftEffects(ctx, plan)
+}
+
+func (s *Store) previewShiftEffects(ctx context.Context, id int64, query CrewShiftQuery) (CrewShiftPlan, error) {
+	plan, err := s.crewShiftPlan(ctx, s.db, id, query)
+	if err != nil {
+		return CrewShiftPlan{}, err
+	}
+	return s.withShiftEffects(ctx, plan)
+}
+
+func (s *Store) withShiftEffects(ctx context.Context, plan CrewShiftPlan) (CrewShiftPlan, error) {
+	var err error
 	if plan.Appointments, err = s.shiftedAppointments(ctx, &plan); err != nil {
 		return CrewShiftPlan{}, err
 	}
@@ -260,14 +263,17 @@ func (p *CrewShiftPlan) fingerprint() (string, error) {
 	return textFingerprint(p.FinishOn + string(content)), nil
 }
 
-func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftInput) (CrewShiftResult, error) {
+func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftInput) (ShiftNotice, error) {
+	if utf8.RuneCountInString(input.Reason) > maxShiftReasonRunes {
+		return ShiftNotice{}, fmt.Errorf("%w: the reason is too long", ErrInvalid)
+	}
 	var edited *CrewAssignmentInput
 	if input.Visit != nil {
 		visit := *input.Visit
 		visit.StartsOn, visit.EndsOn = input.StartsOn, input.EndsOn
 		visit, err := visit.normalized()
 		if err != nil {
-			return CrewShiftResult{}, err
+			return ShiftNotice{}, err
 		}
 		edited = &visit
 	}
@@ -275,17 +281,19 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 	if edited != nil {
 		query.SundayWork = &edited.SundayWork
 	}
-	var plan CrewShiftPlan
-	var finishChangeID int64
-	err := s.inTx(ctx, func(tx *Tx) error {
+	effects, err := s.previewShiftEffects(ctx, id, query)
+	if err != nil {
+		return ShiftNotice{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := lockCaseVisits(ctx, tx, `SELECT case_id FROM crew_assignments WHERE id = ?`, id); err != nil {
 			return err
 		}
-		var err error
-		if plan, err = s.crewShiftPlan(ctx, tx, id, query); err != nil {
+		plan, err := s.crewShiftPlan(ctx, tx, id, query)
+		if err != nil {
 			return err
 		}
-		if plan.Version != input.Version {
+		if plan.Version != input.Version || effects.Version != input.Version {
 			return errScheduleChanged
 		}
 		if edited != nil {
@@ -304,7 +312,8 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 				return err
 			}
 		}
-		if finishChangeID, err = s.moveFinishWithShift(ctx, tx, plan, input); err != nil {
+		finishChangeID, err := s.moveFinishWithShift(ctx, tx, plan, input)
+		if err != nil {
 			return err
 		}
 		if finishChangeID != 0 {
@@ -313,12 +322,23 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 		if err := before.save(ctx, tx, groupShifts, plan.CaseID, plan.Version, now); err != nil {
 			return err
 		}
+		plan.Appointments, plan.Deliveries = effects.Appointments, effects.Deliveries
+		if err := newKeptNotice(plan, input.Reason, finishChangeID != 0).save(ctx, tx, plan.CaseID); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, plan.CaseID, now)
 	})
 	if err != nil {
-		return CrewShiftResult{}, err
+		return ShiftNotice{}, err
 	}
-	return s.crewShiftResult(ctx, plan, finishChangeID)
+	notices, err := s.CaseShiftNotices(ctx, effects.CaseID)
+	if err != nil {
+		return ShiftNotice{}, err
+	}
+	if len(notices) == 0 {
+		return ShiftNotice{}, errScheduleChanged
+	}
+	return notices[0], nil
 }
 
 func lockCaseVisits(ctx context.Context, tx *Tx, caseIDQuery string, id int64) error {
@@ -368,43 +388,4 @@ func (s *Store) moveFinishWithShift(ctx context.Context, tx *Tx, plan CrewShiftP
 		return 0, fmt.Errorf("find finish change: %w", err)
 	}
 	return id, nil
-}
-
-func (s *Store) crewShiftResult(ctx context.Context, plan CrewShiftPlan, finishChangeID int64) (CrewShiftResult, error) {
-	result := CrewShiftResult{Key: plan.Version, Visits: []ShiftedCrewVisit{}}
-	from := map[int64]CrewDates{}
-	ids := []int64{}
-	for _, visit := range plan.moving() {
-		from[visit.ID] = visit.From
-		ids = append(ids, visit.ID)
-	}
-	assignments, err := s.queryCrewAssignments(ctx, `a.id = ANY(?)`, ids)
-	if err != nil {
-		return result, err
-	}
-	tokens := map[int64]string{}
-	err = eachRow(ctx, s.db, "shifted crew links", `SELECT target_id, token FROM share_links WHERE kind = ? AND target_id = ANY(?) AND revoked_at IS NULL ORDER BY created_at`, []any{ShareCrew, ids},
-		func(row rowScanner) error {
-			var id int64
-			var token string
-			err := row.Scan(&id, &token)
-			tokens[id] = token
-			return err
-		})
-	if err != nil {
-		return result, err
-	}
-	for _, assignment := range assignments {
-		result.Visits = append(result.Visits, ShiftedCrewVisit{CrewAssignment: assignment, ShareToken: tokens[assignment.ID], MovedFrom: from[assignment.ID]})
-	}
-	if finishChangeID != 0 {
-		changes, err := s.ListFinishChanges(ctx, plan.CaseID)
-		if err != nil {
-			return result, err
-		}
-		if index := slices.IndexFunc(changes, func(change FinishChange) bool { return change.ID == finishChangeID }); index >= 0 {
-			result.FinishChange = &changes[index]
-		}
-	}
-	return result, nil
 }

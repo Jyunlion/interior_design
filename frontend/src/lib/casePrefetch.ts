@@ -1,4 +1,5 @@
 import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
+import { crewShiftApi } from '../api/crewShift.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
 import { photoSpotsApi } from '../api/photoSpots.ts'
 import { plansApi } from '../api/plans.ts'
@@ -72,6 +73,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.listCrewNameDismissals()
     api.listPhotoLists()
     api.listWorkStandards()
+    crewShiftApi.notices(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)

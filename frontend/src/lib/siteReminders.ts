@@ -1,9 +1,9 @@
-import type { AddedWork, Case, CaseCrewAssignment, CrewContactInput, DelayRisk, ScheduledCrew, WorkCalendar } from '../api/types.ts'
+import type { AddedWork, Case, CaseCrewAssignment, CrewContactInput, DelayRisk, ScheduledCrew, ShiftNotice, WorkCalendar } from '../api/types.ts'
 import { unseenChangeText } from './crewChanges.ts'
 import { shortRange } from './crewDateChange.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
 import { startsSoon } from './crewReadiness.ts'
-import { leftToTell, type ShiftNotice } from './shiftNotices.ts'
+import { leftToTell } from './shiftNotices.ts'
 import { sharedSiteDays } from './siteOverlap.ts'
 
 export type SilentCrew = { visit: CaseCrewAssignment; reason: string }

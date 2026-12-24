@@ -1,4 +1,5 @@
-import { leftToTell, type ShiftNotice } from '../../lib/shiftNotices.ts'
+import type { ShiftNotice } from '../../api/types.ts'
+import { leftToTell } from '../../lib/shiftNotices.ts'
 
 function ShiftPending({ notices, onOpen }: { notices: ShiftNotice[]; onOpen: (notice: ShiftNotice, opener: HTMLElement) => void }) {
   return notices.map((notice) => (

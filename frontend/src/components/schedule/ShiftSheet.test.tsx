@@ -2,8 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useRef } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CrewShiftInput, CrewShiftPlan, CrewShiftVisit } from '../../api/types.ts'
-import { keptShiftNotices } from '../../lib/shiftNotices.ts'
+import type { CrewShiftInput, CrewShiftPlan, CrewShiftVisit, ShiftNoticeInput } from '../../api/types.ts'
 import UnsavedEdits from '../UnsavedEdits.tsx'
 import ShiftSheet from './ShiftSheet.tsx'
 
@@ -42,13 +41,16 @@ describe('ShiftSheet', () => {
   let applied: CrewShiftInput[]
   let undone: unknown[]
   let conflict: boolean
+  let recorded: ShiftNoticeInput[]
+  let recordFails: boolean
   const onShifted = vi.fn()
   const onChanged = vi.fn()
+  const onTold = vi.fn()
   const onClose = vi.fn()
 
   function Host() {
     const opener = useRef<HTMLElement | null>(null)
-    return <ShiftSheet start={{ target: { visit: { id: 1, caseId: 1, caseName: '王宅' }, dates: dates('2026-12-28') }, onShifted }} today={today} opener={opener} onChanged={onChanged} onClose={onClose} />
+    return <ShiftSheet start={{ target: { visit: { id: 1, caseId: 1, caseName: '王宅' }, dates: dates('2026-12-28') }, onShifted }} today={today} opener={opener} onChanged={onChanged} onTold={onTold} onClose={onClose} />
   }
 
   const show = () =>
@@ -65,8 +67,11 @@ describe('ShiftSheet', () => {
     applied = []
     undone = []
     conflict = false
+    recorded = []
+    recordFails = false
     onShifted.mockClear()
     onChanged.mockClear()
+    onTold.mockClear()
     onClose.mockClear()
     vi.stubGlobal(
       'fetch',
@@ -76,6 +81,10 @@ describe('ShiftSheet', () => {
           undone.push(JSON.parse(String(init?.body)))
           return json(null, 204)
         }
+        if (url.endsWith('/cases/1/shift-notice')) {
+          recorded.push(JSON.parse(String(init?.body)))
+          return recordFails ? json({ error: 'internal', message: '伺服器忙線中' }, 500) : json(null, 204)
+        }
         if (url.includes('/schedule/1/shift') && init?.method === 'POST') {
           const input = JSON.parse(String(init.body)) as CrewShiftInput
           applied.push(input)
@@ -83,7 +92,18 @@ describe('ShiftSheet', () => {
             return json({ error: 'wrong_state', message: '排程剛剛改過，日期都還沒改。請看過最新的內容再按一次' }, 409)
           }
           const visits = [plan.moved, ...plan.later.filter(({ id }) => input.picked.includes(id))].map(shiftedVisit)
-          return json({ key: 'k1', visits, finishChange: input.finishOn ? { id: 1, fromOn: plan.finishOn, toOn: input.finishOn, reason: input.finishReason } : null })
+          return json({
+            caseId: 1,
+            caseName: '王宅',
+            key: 'k1',
+            visits,
+            finishChange: input.finishOn ? { id: 1, fromOn: plan.finishOn, toOn: input.finishOn, reason: input.finishReason } : null,
+            appointments: plan.appointments,
+            deliveries: plan.deliveries,
+            sent: [],
+            reason: input.reason,
+            late: !input.finishOn,
+          })
         }
         if (url.includes('/schedule/1/shift')) {
           const query = new URL(url, 'http://localhost').searchParams
@@ -139,7 +159,7 @@ describe('ShiftSheet', () => {
     expect(previews.at(-1)).toBe('3')
     fireEvent.click(await screen.findByRole('button', { name: '改 2 組的日期' }))
     expect(await screen.findByText('✓ 王宅已改 2 組的日期')).toBeInTheDocument()
-    expect(applied).toEqual([{ startsOn: '2026-12-28', endsOn: '2026-12-28', picked: [3], version: 'v2', finishOn: '', finishReason: '', visit: null }])
+    expect(applied).toEqual([{ startsOn: '2026-12-28', endsOn: '2026-12-28', picked: [3], version: 'v2', finishOn: '', finishReason: '', reason: '泥作晚 2 個工作天，後面的工種一起順延', visit: null }])
     expect(onShifted).toHaveBeenCalledOnce()
     expect(onChanged).toHaveBeenCalledOnce()
     const list = within(screen.getByRole('region', { name: '通知名單' }))
@@ -204,12 +224,31 @@ describe('ShiftSheet', () => {
     expect(list.getByText('還有 2 位沒傳')).toBeInTheDocument()
     expect(list.getByRole('link', { name: '傳 LINE給阿華' })).toHaveClass('button--line')
     expect(screen.queryByRole('button', { name: '復原' })).not.toBeInTheDocument()
-    expect(keptShiftNotices(1)[0].sent).toEqual(['crew-阿明'])
+    expect(recorded).toEqual([{ key: 'k1', sent: 'crew-阿明', done: false }])
+    await waitFor(() => expect(onTold).toHaveBeenCalledOnce())
     fireEvent.click(list.getByRole('button', { name: '產生連結給阿漆' }))
     fireEvent.click(await list.findByRole('link', { name: '傳 LINE給阿漆' }))
     fireEvent.click(list.getByRole('link', { name: '傳 LINE給阿華' }))
     expect(list.getByText('都通知了')).toBeInTheDocument()
-    expect(keptShiftNotices(1)).toEqual([])
+    expect(recorded.map(({ sent }) => sent)).toEqual(['crew-阿明', 'crew-阿漆', 'crew-阿華'])
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+
+  it('says when the server did not hear who was told, and closes the list only once it did', async () => {
+    recordFails = true
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '改 3 組的日期' }))
+    fireEvent.click(await screen.findByRole('link', { name: '傳 LINE給阿明' }))
+    expect(await screen.findByText('「已傳」沒記到，下次打開還會列出來。')).toBeInTheDocument()
+    expect(onTold).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '其他的不用傳' }))
+    expect(await screen.findByText('伺服器忙線中')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    recordFails = false
+    fireEvent.click(screen.getByRole('button', { name: '其他的不用傳' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(recorded.at(-1)).toEqual({ key: 'k1', sent: '', done: true })
+    expect(onTold).toHaveBeenCalledOnce()
   })
 
   it('takes everything back with one tap', async () => {
@@ -218,7 +257,6 @@ describe('ShiftSheet', () => {
     fireEvent.click(await screen.findByRole('button', { name: '復原' }))
     expect(await screen.findByText('✓ 已復原，日期都改回來了')).toBeInTheDocument()
     expect(undone).toEqual([{ key: 'k1' }])
-    expect(keptShiftNotices(1)).toEqual([])
     expect(onChanged).toHaveBeenCalledTimes(2)
   })
 

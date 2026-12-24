@@ -2,7 +2,6 @@ import { keptAnswers, keptPhotos } from '../offline/names.ts'
 
 const signedInKey = 'signed-in'
 export const recentsKey = 'recents'
-export const shiftNoticePrefix = 'crewShift:'
 
 export function currentLogin(): string | null {
   try {
@@ -30,9 +29,6 @@ export function rememberSignedIn(signedIn: boolean): void {
     if (!signedIn) {
       localStorage.removeItem(signedInKey)
       localStorage.removeItem(recentsKey)
-      Object.keys(localStorage)
-        .filter((key) => key.startsWith(shiftNoticePrefix))
-        .forEach((key) => localStorage.removeItem(key))
     } else if (currentLogin() === null) {
       localStorage.setItem(signedInKey, String(Math.random()))
     }
