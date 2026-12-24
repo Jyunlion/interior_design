@@ -32,7 +32,7 @@ func (list clientList[I, L]) changeIn(ctx context.Context, tx *Tx, caseID int64,
 	if err != nil {
 		return err
 	}
-	after.sent, after.everSent = changed.sent, changed.everSent
+	after.sent, after.everSent, after.replaced = changed.sent, changed.everSent, changed.replaced
 	slices.SortStableFunc(after.sent, func(a, b L) int { return cmp.Compare(a.lineID(), b.lineID()) })
 	newRound := before.clientAwaited() != after.clientAwaited() || before.everSent != after.everSent || !sameAgreement(before.sent, after.sent)
 	if err := list.saveState(ctx, tx, caseID, after, newRound, now); err != nil {
@@ -50,13 +50,17 @@ func (list clientList[I, L]) saveState(ctx context.Context, tx *Tx, caseID int64
 		}
 		sent = string(lines)
 	}
+	replaced, err := json.Marshal(append([]L{}, state.replaced...))
+	if err != nil {
+		return fmt.Errorf("encode replaced list: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO `+list.states+` AS st (case_id, awaiting, unsent, sent_lines, changed_at) VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT (case_id) DO UPDATE SET awaiting = excluded.awaiting, unsent = excluded.unsent, sent_lines = excluded.sent_lines,
+		`INSERT INTO `+list.states+` AS st (case_id, awaiting, unsent, sent_lines, seen_lines, changed_at) VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (case_id) DO UPDATE SET awaiting = excluded.awaiting, unsent = excluded.unsent, sent_lines = excluded.sent_lines, seen_lines = excluded.seen_lines,
 			changed_at = CASE WHEN ? THEN excluded.changed_at ELSE st.changed_at END,
 			reminded_at = CASE WHEN ? THEN NULL ELSE st.reminded_at END,
 			remind_count = CASE WHEN ? THEN 0 ELSE st.remind_count END`,
-		caseID, state.clientAwaited(), state.unsent(), sent, now, newRound, newRound, newRound); err != nil {
+		caseID, state.clientAwaited(), state.unsent(), sent, string(replaced), now, newRound, newRound, newRound); err != nil {
 		return fmt.Errorf("save list state: %w", err)
 	}
 	return nil
@@ -68,11 +72,28 @@ func (state *clientListState[I, L]) send() {
 
 func (list clientList[I, L]) markSent(ctx context.Context, tx *Tx, caseID int64, now string) error {
 	return list.changeIn(ctx, tx, caseID, now, func(tx *Tx, state *clientListState[I, L], now string) error {
+		if state.everSent && state.unsent() {
+			if err := list.replaceSeen(ctx, tx, caseID, state); err != nil {
+				return err
+			}
+		}
 		if len(state.items) > 0 || state.everSent {
 			state.send()
 		}
 		return list.answerAsk(ctx, tx, caseID, now)
 	})
+}
+
+func (list clientList[I, L]) replaceSeen(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L]) error {
+	var opened bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL AND first_opened_at IS NOT NULL)`, list.share, caseID).Scan(&opened); err != nil {
+		return fmt.Errorf("check list opens: %w", err)
+	}
+	if !opened {
+		return nil
+	}
+	state.replaced = state.sent
+	return forgetOpens(ctx, tx, list.share, caseID)
 }
 
 func (list clientList[I, L]) sendIfNeverSent(ctx context.Context, s *Store, caseID int64) error {

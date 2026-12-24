@@ -1,7 +1,7 @@
 import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
 import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
 import { spaceLabel } from '../lib/itemSpaces.ts'
-import { designCreditChanged, taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
+import { designCreditChanged, nothingChanged, totalDeltaText } from '../lib/quoteDiff.ts'
 
 function itemLabel(item: QuoteDiffItem): string {
   return item.trade ? `${item.trade}・${item.name}` : item.name
@@ -28,6 +28,16 @@ function changeParts({ before, after }: { before: QuoteDiffItem; after: QuoteDif
   if (before.amount !== after.amount) {
     parts.push(`小計 ${unbrokenMoney(before.amount)} → ${unbrokenMoney(after.amount)}`)
   }
+  const texts: [string, string, string][] = [
+    ['品牌型號', before.brandModel ?? '', after.brandModel ?? ''],
+    ['備註', before.note ?? '', after.note ?? ''],
+    ['明細', before.listDetail ?? '', after.listDetail ?? ''],
+  ]
+  for (const [label, was, now] of texts) {
+    if (was !== now) {
+      parts.push(`${label} ${was || '沒有'} → ${now || '拿掉'}`)
+    }
+  }
   return parts
 }
 
@@ -50,17 +60,15 @@ function DiffList({ title, items }: { title: string; items: QuoteDiffItem[] }) {
   )
 }
 
-function QuoteVersionDiff({ diff }: { diff: Diff }) {
-  const nothingChanged =
-    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff)
+function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }) {
   return (
-    <details className="quote-diff">
+    <details className="quote-diff" open={open}>
       <summary className="quote-diff__summary">
         <span>和上一版比較（第 {diff.previousVersion} 版）</span>
         <strong className="quote-diff__delta">{wholeAmounts(totalDeltaText(diff.totalDelta))}</strong>
       </summary>
       <div className="stack quote-diff__body">
-        {nothingChanged && <p className="muted">項目、優惠折讓與營業稅都和上一版相同。</p>}
+        {nothingChanged(diff) && <p className="muted">項目、金額與條款都和上一版相同。</p>}
         <DiffList title={`新增 ${diff.added.length} 項`} items={diff.added} />
         <DiffList title={`移除 ${diff.removed.length} 項`} items={diff.removed} />
         {diff.changed.length > 0 && (
@@ -95,6 +103,7 @@ function QuoteVersionDiff({ diff }: { diff: Diff }) {
             營業稅 {unbrokenMoney(diff.taxBefore ?? 0)} → {unbrokenMoney(diff.taxAfter ?? 0)}
           </p>
         )}
+        {diff.termsChanged && <p>備註與條款有修改</p>}
         <p className="quote-diff__total">
           總計 {unbrokenMoney(diff.totalBefore)} → {unbrokenMoney(diff.totalAfter)}，{wholeAmounts(totalDeltaText(diff.totalDelta))}
         </p>

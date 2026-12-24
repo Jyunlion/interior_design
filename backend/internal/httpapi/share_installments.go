@@ -70,10 +70,12 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 		return err
 	}
 	view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
+	view.QuoteRevision = quoteRevision(quote)
+	askable := quoteTakesQuestions(quote)
 	quote = quote.ForClient()
 	view.Quote = &quote
 	view.Case.AcceptedAt = c.AcceptedAt
-	view.Questions = shareQuestionsFor(c, questions, quote.Status == store.QuoteSent)
+	view.Questions = shareQuestionsFor(c, questions, askable)
 	planned := payments
 	if err := a.store.Together(ctx,
 		readInto(&view.PriorEstimate, func(ctx context.Context) (*sharePriorEstimate, error) { return a.priorEstimate(ctx, quote) }),
@@ -88,6 +90,26 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	}
 	view.Installments = a.quoteInstallments(c, quote, planned, money)
 	return nil
+}
+
+type shareQuoteRevision struct {
+	LatestVersion int64  `json:"latestVersion,omitempty"`
+	LatestSigned  bool   `json:"latestSigned,omitempty"`
+	LatestToken   string `json:"latestToken,omitempty"`
+}
+
+func quoteRevision(quote store.Quote) *shareQuoteRevision {
+	if quote.Status != store.QuoteSuperseded {
+		return nil
+	}
+	if !quote.Newer.ReachedClient() {
+		return &shareQuoteRevision{}
+	}
+	return &shareQuoteRevision{LatestVersion: quote.Newer.Version, LatestSigned: quote.Newer.Status == store.QuoteConfirmed, LatestToken: quote.Newer.ShareToken}
+}
+
+func quoteTakesQuestions(quote store.Quote) bool {
+	return quote.Status == store.QuoteSent || (quote.Status == store.QuoteSuperseded && !quote.Newer.ReachedClient())
 }
 
 func (a *api) quoteInstallments(c store.Case, quote store.Quote, payments []store.PaymentMilestone, reads shareMoneyReads) *shareInstallments {

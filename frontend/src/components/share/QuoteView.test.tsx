@@ -64,3 +64,43 @@ describe('QuoteView', () => {
     expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 })
+
+describe('QuoteView of a quote changed before signing', () => {
+  const diff = { previousVersion: 1, added: [], removed: [], changed: [], discountBefore: 0, discountAfter: 2000, totalBefore: 32000, totalAfter: 30000, totalDelta: -2000 }
+
+  function renderRevision(revision: ShareView['quoteRevision'], change: Partial<Quote> = {}) {
+    render(
+      <MemoryRouter>
+        <QuoteView token="tok" quote={{ ...quote, status: 'superseded', ...change }} revision={revision} questions={{ canAsk: !revision?.latestVersion, items: [] }} onUpdated={() => undefined} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('keeps the old version readable but not signable while the designer edits', () => {
+    renderRevision({})
+    expect(screen.getByText('修改中')).toBeInTheDocument()
+    expect(screen.getByText(/先不用簽/)).toHaveTextContent('從這個連結就能看到第 2 版')
+    expect(screen.getByText('天花板')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
+  })
+
+  it('leads the old link to the newest version', () => {
+    renderRevision({ latestVersion: 3, latestToken: 'new' })
+    expect(screen.getByText('已換新版')).toBeInTheDocument()
+    expect(screen.getByText('這是舊版，設計師已傳第 3 版，請看新版再簽。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '看第 3 版' })).toHaveAttribute('href', '/s/new')
+    expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
+  })
+
+  it('says the newer version is already signed', () => {
+    renderRevision({ latestVersion: 2, latestSigned: true, latestToken: 'new' })
+    expect(screen.getByText('這是舊版，您已確認第 2 版。')).toBeInTheDocument()
+  })
+
+  it.each([['sent', true], ['confirmed', false]] as const)('shows the changes of a %s version open: %s', (status, open) => {
+    renderRevision(undefined, { status, version: 2, versionDiff: diff })
+    expect(screen.getByText('比上一版少 NT$ 2,000').closest('details')?.open).toBe(open)
+    expect(screen.getByText('優惠折讓 NT$ 0 → NT$ 2,000')).toBeInTheDocument()
+  })
+})

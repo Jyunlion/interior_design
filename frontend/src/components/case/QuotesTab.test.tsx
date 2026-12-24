@@ -211,4 +211,16 @@ describe('QuotesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '複製成新草稿' }))
     await waitFor(() => expect(bodies).toEqual([{ copyFromQuoteId: 3, includeApprovedChanges: true }]))
   })
+
+  it.each([
+    ['the draft being edited', { status: 'draft', sentAt: null }, '改版中', '繼續編輯第 2 版報價'],
+    ['the version that was sent', { status: 'sent', sentAt: '2026-12-12T03:00:00Z' }, '已換新版', '查看第 2 版報價'],
+  ])('opens %s, not the version it replaces', async (_name, newest, badge, action) => {
+    const base = { caseId: 7, total: 50000, confirmedBy: '', confirmedAt: null }
+    const quotes = [{ ...base, id: 5, version: 2, ...newest }, { ...base, id: 4, version: 1, status: 'superseded', sentAt: '2026-12-10T03:00:00Z' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/quotes') ? quotes : []))))
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: action })).toHaveAttribute('href', '/quotes/5?case=7')
+    expect(screen.getByText(badge)).toBeInTheDocument()
+  })
 })

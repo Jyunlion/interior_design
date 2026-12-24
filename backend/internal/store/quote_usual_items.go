@@ -70,10 +70,10 @@ func quotedCases(ctx context.Context, q queryer, exceptCaseID int64) ([]domain.Q
 	err := eachRow(ctx, q, "quoted cases",
 		`SELECT q.id, `+caseHouseType+`
 		 FROM (SELECT DISTINCT ON (case_id) id, case_id, COALESCE(confirmed_at, sent_at, created_at) AS quoted_at FROM quotes
-		       WHERE status IN (?, ?) AND case_id <> ? ORDER BY case_id, version DESC) q
+		       WHERE status IN (?, ?, ?) AND case_id <> ? ORDER BY case_id, version DESC) q
 		 JOIN cases c ON c.id = q.case_id
 		 `+caseHouseJoins+`
-		 ORDER BY q.quoted_at DESC, q.id DESC LIMIT ?`, []any{QuoteSent, QuoteConfirmed, exceptCaseID, maxComparedQuotes},
+		 ORDER BY q.quoted_at DESC, q.id DESC LIMIT ?`, []any{QuoteSent, QuoteConfirmed, QuoteSuperseded, exceptCaseID, maxComparedQuotes},
 		func(row rowScanner) error {
 			var quote domain.QuotedCase
 			if err := row.Scan(&quote.QuoteID, &quote.HouseType); err != nil {

@@ -24,6 +24,9 @@ function changedText(before: QuoteDiffItem, after: QuoteDiffItem): string {
   if (before.space !== after.space) {
     parts.push(`空間 ${spaceLabel(before.space)}→${spaceLabel(after.space)}`)
   }
+  if ((before.brandModel ?? '') !== (after.brandModel ?? '')) {
+    parts.push(`品牌型號${after.brandModel ? `改為 ${after.brandModel}` : '拿掉'}`)
+  }
   return parts.length > 0 ? `${after.name}${parts.join(' ')}` : `調整 ${after.name}`
 }
 
@@ -47,6 +50,10 @@ function taxText(diff: QuoteVersionDiff): string {
   return (diff.taxAfter ?? 0) !== 0 ? '加 5% 營業稅' : '改為未稅'
 }
 
+export function nothingChanged(diff: QuoteVersionDiff): boolean {
+  return itemAdjustments(diff).length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged
+}
+
 function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
   return [
     ...diff.changed.map(({ before, after }) => ({ text: changedText(before, after), size: Math.abs(after.amount - before.amount) })),
@@ -62,12 +69,13 @@ export function quoteDiffSummary(diff: QuoteVersionDiff): string {
   const discount = discountChanged ? [{ text: discountText(diff), size: Math.abs(diff.discountAfter - diff.discountBefore) }] : []
   const credit = designCreditChanged(diff) ? [{ text: designCreditText(diff), size: Math.abs((diff.designCreditAfter ?? 0) - (diff.designCreditBefore ?? 0)) }] : []
   const tax = taxToggled(diff) ? [{ text: taxText(diff), size: Math.abs((diff.taxAfter ?? 0) - (diff.taxBefore ?? 0)) }] : []
+  const terms = diff.termsChanged ? '，也改了備註與條款' : ''
   if (items.length === 0) {
     const pricing = [...discount, ...credit, ...tax].map((adjustment) => adjustment.text).join('、')
-    return pricing ? `${head}，${pricing}` : ''
+    return pricing ? `${head}，${pricing}${terms}` : diff.termsChanged ? `${head}，改了備註與條款` : ''
   }
   const ranked = [...items, ...discount, ...credit, ...tax].sort((a, b) => b.size - a.size)
   const shown = ranked.slice(0, maxAdjustments).map((adjustment) => adjustment.text).join('、')
   const more = ranked.length > maxAdjustments ? `等 ${ranked.length} 項` : ''
-  return `${head}，主要調整：${shown}${more}`
+  return `${head}，主要調整：${shown}${more}${terms}`
 }

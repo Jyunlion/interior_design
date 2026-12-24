@@ -103,3 +103,14 @@ describe('design credit in the version diff', () => {
     expect(summary).toBe('這版比上一版少 NT$ 50,000，設計費折抵 NT$ 0→NT$ 50,000')
   })
 })
+
+describe('quoteDiffSummary of wording changes', () => {
+  const line = { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 60000, amount: 60000 }
+  const same = { previousVersion: 1, added: [], removed: [], changed: [], discountBefore: 0, discountAfter: 0, totalBefore: 60000, totalAfter: 60000, totalDelta: 0 }
+
+  it('names a changed brand and changed terms', () => {
+    const changed = [{ before: { ...line, brandModel: '愛菲爾' }, after: { ...line, brandModel: '德國 EGGER' } }]
+    expect(quoteDiffSummary({ ...same, changed, termsChanged: true })).toBe('這版總計和上一版相同，主要調整：系統櫃品牌型號改為 德國 EGGER，也改了備註與條款')
+    expect(quoteDiffSummary({ ...same, termsChanged: true })).toBe('這版總計和上一版相同，改了備註與條款')
+  })
+})
