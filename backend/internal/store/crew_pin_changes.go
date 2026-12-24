@@ -227,14 +227,8 @@ func (s *Store) FinishPlacingPins(ctx context.Context, documentID int64) error {
 	return releaseCrewPins(ctx, s.db, document.GroupID)
 }
 
-func fillCrewPinBaselines(ctx context.Context, db *DB) error {
-	if _, err := db.ExecContext(ctx,
-		`UPDATE crew_content_views v SET
+var fillCrewPinBaselines = `UPDATE crew_content_views v SET
 		   known = CASE WHEN v.known = '' THEN '' ELSE (jsonb_build_object('pins', content.now::jsonb->'pins') || v.known::jsonb)::text END,
 		   shown = CASE WHEN v.shown = '' THEN '' ELSE (jsonb_build_object('pins', content.now::jsonb->'pins') || v.shown::jsonb)::text END
-		 FROM crew_assignments a CROSS JOIN LATERAL `+crewContentOnce+` content
-		 WHERE a.id = v.crew_assignment_id AND ((v.known <> '' AND NULLIF(v.known, '')::jsonb->'pins' IS NULL) OR (v.shown <> '' AND NULLIF(v.shown, '')::jsonb->'pins' IS NULL))`); err != nil {
-		return fmt.Errorf("fill pins crews have seen: %w", err)
-	}
-	return nil
-}
+		 FROM crew_assignments a CROSS JOIN LATERAL ` + crewContentOnce + ` content
+		 WHERE a.id = v.crew_assignment_id AND ((v.known <> '' AND NULLIF(v.known, '')::jsonb->'pins' IS NULL) OR (v.shown <> '' AND NULLIF(v.shown, '')::jsonb->'pins' IS NULL))`

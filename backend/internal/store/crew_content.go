@@ -334,24 +334,26 @@ func (s *Store) noteCrewSawChanges(ctx context.Context, assignmentID int64, show
 	return nil
 }
 
-func fillCrewContentViews(ctx context.Context, db *DB) error {
-	_, err := db.ExecContext(ctx,
-		`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
-		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL `+crewContentOnce+` content
-		 WHERE EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.first_opened_at IS NOT NULL)
+var (
+	fillOpenedCrewContent = `INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
+		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL ` + crewContentOnce + ` content
+		 WHERE EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.first_opened_at IS NOT NULL AND l.revoked_at IS NULL)
 		   AND NOT EXISTS (SELECT 1 FROM crew_content_views v WHERE v.crew_assignment_id = a.id)
-		 ON CONFLICT (crew_assignment_id) DO NOTHING`, ShareCrew)
-	if err != nil {
+		 ON CONFLICT (crew_assignment_id) DO NOTHING`
+	fillCrewContentAtCompletion = `INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
+		 SELECT a.id, a.case_id, '', '', ` + crewContentPlanned + ` FROM crew_assignments a
+		 WHERE a.done_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM crew_content_views filled WHERE filled.crew_assignment_id = a.id AND filled.done <> '')
+		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = excluded.done`
+)
+
+func fillCrewContentViews(ctx context.Context, tx *Tx) error {
+	if _, err := tx.ExecContext(ctx, fillOpenedCrewContent, ShareCrew); err != nil {
 		return fmt.Errorf("fill crew content views: %w", err)
 	}
-	if err := fillCrewPinBaselines(ctx, db); err != nil {
-		return err
+	if _, err := tx.ExecContext(ctx, fillCrewPinBaselines); err != nil {
+		return fmt.Errorf("fill pins crews have seen: %w", err)
 	}
-	if _, err := db.ExecContext(ctx,
-		`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
-		 SELECT a.id, a.case_id, '', '', `+crewContentPlanned+` FROM crew_assignments a
-		 WHERE a.done_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM crew_content_views filled WHERE filled.crew_assignment_id = a.id AND filled.done <> '')
-		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = excluded.done`); err != nil {
+	if _, err := tx.ExecContext(ctx, fillCrewContentAtCompletion); err != nil {
 		return fmt.Errorf("fill content at completion: %w", err)
 	}
 	return nil

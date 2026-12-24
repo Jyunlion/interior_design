@@ -176,6 +176,20 @@ describe('offline worker', () => {
     expect(caches.paths(keptAnswers)).toEqual([])
   })
 
+  it.each([0, 1, 2, 3, 4, 5, 6])('tidying up that is under way when signing out leaves no store behind (%i steps in)', async (steps) => {
+    const { caches, get, settle, wrote } = setUp({ '/api/cases': json([]), '/api/photos/3?size=thumb': () => new Response('photo') })
+    await get('/api/cases')
+    await get('/api/photos/3?size=thumb')
+    await vi.advanceTimersByTimeAsync(waits.trim - 1)
+    vi.advanceTimersByTime(1)
+    for (let step = 0; step < steps; step++) {
+      await Promise.resolve()
+    }
+    await wrote('POST', '/api/auth/logout')
+    await settle()
+    expect(await caches.keys()).toEqual([])
+  })
+
   it('forgets everything when the server says the login ended', async () => {
     let status = 200
     const { caches, get, settle } = setUp({ '/api/cases': () => new Response('[]', { status }) })

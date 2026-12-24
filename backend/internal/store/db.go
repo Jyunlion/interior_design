@@ -50,7 +50,8 @@ func (sampleConn) Close() error {
 
 type Tx struct {
 	*sql.Tx
-	forSample bool
+	forSample  bool
+	unprepared bool
 }
 
 func (t *Tx) Commit() error {
@@ -88,7 +89,7 @@ func (d *DB) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
 }
 
 func (t *Tx) oneTrip(args []any) []any {
-	if !t.forSample {
+	if !t.forSample && !t.unprepared {
 		return args
 	}
 	return append([]any{pgx.QueryExecModeExec}, args...)

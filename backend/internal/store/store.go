@@ -3,11 +3,8 @@ package store
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
-	_ "embed"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -15,14 +12,6 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
 	"github.com/jackc/pgx/v5/pgconn"
 )
-
-//go:embed schema.sql
-var schema string
-
-func SchemaFingerprint() string {
-	sum := sha256.Sum256([]byte(schema))
-	return hex.EncodeToString(sum[:6])
-}
 
 var (
 	ErrNotFound   = errors.New("not found")
@@ -90,19 +79,6 @@ func limitConnections(db *sql.DB, count int) {
 
 func newStore(db *DB, photos blob.Store) *Store {
 	return &Store{db: db, now: time.Now, photos: photos}
-}
-
-func migrate(ctx context.Context, db *DB) error {
-	if _, err := db.DB.ExecContext(ctx, schema); err != nil {
-		return fmt.Errorf("apply schema: %w", err)
-	}
-	if err := fillContentBaselines(ctx, db); err != nil {
-		return err
-	}
-	if err := fillSentLists(ctx, db); err != nil {
-		return err
-	}
-	return fillCrewContentViews(ctx, db)
 }
 
 func (s *Store) Close() error {
