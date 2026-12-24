@@ -56,29 +56,36 @@ for (const chunk of ['SharePage', 'QuoteView']) {
   })
 }
 
-test('a case tab chunk gone after a deploy reloads once and lands on the tapped tab', async ({ page }) => {
-  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
-  expect(loggedIn.status()).toBe(200)
-  const created = await page.request.post('/api/cases', { data: { name: `舊版案件分頁 ${uniqueSuffix()}`, clientName: '林小姐' } })
-  expect(created.ok()).toBe(true)
-  const caseId = ((await created.json()) as { id: number }).id
-  let documentRequests = 0
-  await page.route('**/assets/PunchPanel-*.js', async (route) => {
-    if (documentRequests > 1) {
-      await route.continue()
-      return
-    }
-    await route.continue({ url: new URL('/assets/PunchPanel-removed.js', route.request().url()).href })
-  })
-  page.on('request', (request) => {
-    if (request.isNavigationRequest()) {
-      documentRequests += 1
-    }
-  })
+for (const { chunk, tab, opensDirectly, content } of [
+  { chunk: 'PunchPanel', tab: '驗收', opensDirectly: false, content: '#case-handover-title' },
+  { chunk: 'PaymentsTab', tab: '帳務', opensDirectly: true, content: '.case-tab-panel h2' },
+]) {
+  test(`a ${chunk} chunk gone after a deploy reloads once and lands on the ${opensDirectly ? 'linked' : 'tapped'} tab`, async ({ page }) => {
+    const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+    expect(loggedIn.status()).toBe(200)
+    const created = await page.request.post('/api/cases', { data: { name: `舊版案件分頁 ${uniqueSuffix()}`, clientName: '林小姐' } })
+    expect(created.ok()).toBe(true)
+    const caseId = ((await created.json()) as { id: number }).id
+    let documentRequests = 0
+    await page.route(`**/assets/${chunk}-*.js`, async (route) => {
+      if (documentRequests > 1) {
+        await route.continue()
+        return
+      }
+      await route.continue({ url: new URL(`/assets/${chunk}-removed.js`, route.request().url()).href })
+    })
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) {
+        documentRequests += 1
+      }
+    })
 
-  await page.goto(`/cases/${caseId}`)
-  await page.getByRole('tab', { name: '驗收' }).click()
-  await expect(page.getByRole('tab', { name: '驗收' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('#case-handover-title')).toBeVisible()
-  expect(documentRequests).toBe(2)
-})
+    await page.goto(`/cases/${caseId}${opensDirectly ? '?tab=payments' : ''}`)
+    if (!opensDirectly) {
+      await page.getByRole('tab', { name: tab }).click()
+    }
+    await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator(content).first()).toBeVisible()
+    expect(documentRequests).toBe(2)
+  })
+}

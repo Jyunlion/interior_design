@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const budgetsKB = { js: 250, css: 20 }
+const budgetsKB = { js: 235, css: 20 }
 const distDir = process.argv[2] ?? 'dist'
 
 function entryAssets(html) {
