@@ -44,13 +44,14 @@ backend/
   internal/blob     照片儲存介面（本機目錄、GCS、加前綴）
   internal/ical     行事曆 .ics 輸出（日期事件可跳過不施工日，拆成連續可施工日事件）
   internal/quotexlsx 報價單／變更單 Excel（.xlsx）版面輸出（excelize）
+  internal/photometa 去掉照片的 EXIF、GPS 等中繼資料（JPEG、PNG、WebP、HEIC），只依賴標準函式庫
   internal/applog   slog JSON 日誌格式
   internal/storetest 測試用資料庫建立
   internal/repocheck Go／golangci-lint 版本一致檢查
 frontend/
   src/api         API client、型別、送出欄位白名單（inputs.ts，作品集在 portfolioInputs.ts）；入口元件只匯入 request.ts，不匯入整個 client.ts
   src/pages       路由頁面
-  src/components  共用元件；case/ 案件頁分頁、share/ 業主與師傅連結頁、quick/ 快速新增、plan/ 圖面標位置
+  src/components  共用元件；case/ 案件頁分頁、share/ 業主與師傅連結頁、quick/ 快速新增、plan/ 圖面標位置、desk/ 只在寬螢幕延遲載入的畫面
   src/lib         純函式（金額、提醒判斷、文字產生等），與測試放一起
   src/styles      單一功能的 CSS，由該元件 import；共用樣式與變數在 src/index.css
   e2e/            Playwright 端對端測試；標 `@iphone` 的關鍵流程另外用 WebKit（iPhone）跑一次
@@ -75,7 +76,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 資料模型
 
-111 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
+112 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
 
 - **報價與金流**：
   - `quotes`（版本；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期與請款時機，`installment_changes` 存簽名或被取代當下和上一版的分期差異，之後不重算）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
@@ -102,6 +103,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **請款時間估計**：`domain.EstimateBillingDays` 是唯一定義，業主連結、帳務分頁與現金流共用；`cases.payment_outlook_hidden` 只決定業主看不看得到。
 - **工種成本**：`domain/case_profit.go` 是唯一定義，預估毛利與現金流共用；`domain/case_outgoings.go` 把還沒付的部分拆成待核對請款、談好未請款與還沒談好，`store/cash_flow_outgoings.go` 只決定日期。
 - **驗收與完工**：`cases.construction_finished_at`（設計師說不用再排工班；是否整案完工由 `store/construction_scope.go` 比對報價、變更單與排程，工種做完後才簽的追加也由它找出，`change_orders.no_visit_trades` 記設計師說不用再排的工種）、`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權；`consent_photos` 是業主勾選的答案，`consent_finish_photos` 為否表示當時的文字只提到前後對照，不能當作完工照的同意）。
+- **同角度拍照**：`photo_spots`（案件的角度）→ `photos.photo_spot_id`、`photos.spot_taken_on`；`before_after_pairs.photo_spot_id` 記由哪個角度做成的一組。階段名稱由 `store/photo_spots.go` 依排程推算，不存。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。 `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。`portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷。`catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。
 - **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（三張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
@@ -109,9 +111,10 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **設計階段清單**：不存，由 `httpapi/design_stage.go` 的 `designStageOf` 從現有資料算，案件頁與業主進度共用；只有「不需要」的步驟存在 `cases.design_steps_skipped`。洽談中的客人（`/api/leads`）建案後的下一步也用它，需要的狀態都加在 `caseLeads` 那一個查詢裡。
 - **工班看板**：`GET /api/schedule/sites?from&to` 回傳要列的工地與施工行事曆（最多 62 天）。
 - **設計總覽**：`GET /api/cases/{id}/design-overview` 一次讀完各列的狀態，和定案總覽共用平行讀取。封面 `cases.cover_photo_id`（null＝自動、0＝不放、其他＝選的照片）跟著案件列表一起回傳。
-- **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；同一把鑰匙再送只回答先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。
+- **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；同一把鑰匙再送只回答先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。
 - **等了幾天**：`summary.waitingSince`（`store/waiting_since.go`）以待辦種類為鍵記最早等待時間，分享連結一律清掉。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。
+- **分享的圖片**：`/api/share/` 底下的圖片一律用 `writePhoto`／`writeImage` 送出，會先去掉拍攝地點等中繼資料；設計師的原檔不動。新的 GET 分享路由要列進 `photo_metadata_test.go`，漏列測試會失敗；測試上傳要用真的圖片（`photometatest`）。相機只開給設計師頁（`Permissions-Policy: camera=(self)`），分享連結與 API 一律 `camera=()`。
 - **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`shared`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
 
 ## 資料庫規範
