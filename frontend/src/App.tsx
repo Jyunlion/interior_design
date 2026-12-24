@@ -6,6 +6,7 @@ import SiteBanner from './components/SiteBanner.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
 import ScrollToTop from './components/ScrollToTop.tsx'
 import LoginPage from './pages/LoginPage.tsx'
+import PageLoading from './components/PageLoading.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { QuickCaptureSheet } from './components/quick/lazySheet.ts'
@@ -77,7 +78,7 @@ function App() {
         <SiteBanner />
         <OfflineBanner />
       </div>
-      <Suspense fallback={<p className="page muted">載入中…</p>}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/s/:token" element={<SharePage />} />

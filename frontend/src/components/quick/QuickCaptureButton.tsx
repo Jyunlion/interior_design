@@ -1,43 +1,30 @@
-import { Suspense, useEffect, useRef } from 'react'
-import { useBackLayer } from '../../lib/backLayer.ts'
+import { useEffect } from 'react'
 import { store } from '../../lib/localDrafts.ts'
-import { lastCaseKey, useUnsavedCount } from '../../lib/quickDraftKeys.ts'
-import { QuickCaptureSheet } from './lazySheet.ts'
-import '../../styles/quick-button.css'
+import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
+import { showQuickPageCase, type QuickPageCase } from '../../lib/quickPageCase.ts'
+import { useWideScreen } from '../../lib/useWideScreen.ts'
+import QuickButton from './QuickButton.tsx'
 
-type Props = { pageCase?: { id: number; name: string } }
+type Props = { pageCase?: QuickPageCase }
 
 function QuickCaptureButton({ pageCase }: Props) {
-  const { open, show, close, hide } = useBackLayer()
-  const unsaved = useUnsavedCount()
+  const inSideNav = useWideScreen()
   const caseId = pageCase?.id
-  const button = useRef<HTMLButtonElement>(null)
+  const caseName = pageCase?.name ?? ''
 
   useEffect(() => {
     if (caseId) {
       store(lastCaseKey, { id: caseId })
+      return showQuickPageCase({ id: caseId, name: caseName })
     }
-  }, [caseId])
+  }, [caseId, caseName])
 
+  if (inSideNav) {
+    return null
+  }
   return (
     <div className={pageCase && 'quick-bar'}>
-      <button
-        ref={button}
-        type="button"
-        className="button button--primary quick-button"
-        aria-label={unsaved > 0 ? `快速新增，${unsaved} 筆還沒存` : '快速新增'}
-        aria-haspopup="dialog"
-        onClick={show}
-      >
-        <span className="quick-button__plus" aria-hidden="true" />
-        {pageCase && <span className="quick-bar__text">快速新增</span>}
-        {unsaved > 0 && <span className="quick-button__count">{unsaved}</span>}
-      </button>
-      {open && (
-        <Suspense fallback={<div className="sheet-backdrop" />}>
-          <QuickCaptureSheet opener={button} pageCase={pageCase} onClose={close} onLeave={hide} />
-        </Suspense>
-      )}
+      <QuickButton pageCase={pageCase} labelled={pageCase !== undefined} />
     </div>
   )
 }

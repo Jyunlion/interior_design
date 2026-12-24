@@ -1,0 +1,55 @@
+@media screen and (min-width: 1024px) {
+  .desk > .home-cases {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, auto);
+  }
+
+  .home-cases > * {
+    grid-column: 1 / -1;
+  }
+
+  .home-cases > .input[type='search'] {
+    grid-column: 1;
+  }
+
+  .home-cases > .segmented {
+    grid-column: 2;
+  }
+
+  .case-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  }
+
+  .case-grid > li,
+  .case-grid > li + li {
+    margin: 0 -1px -1px 0;
+    border: solid var(--rule);
+    border-width: 0 1px 1px 0;
+  }
+
+  .case-grid .case-card {
+    height: 100%;
+  }
+
+  .case-grid .case-cover {
+    width: 72px;
+    height: 72px;
+  }
+
+  .case-grid .chevron {
+    display: none;
+  }
+
+  .case-grid .case-card:hover {
+    background: var(--paper);
+  }
+
+  .home-links > :is([href='/studio'], [href='/crews']) {
+    display: none;
+  }
+
+  .home-links--waiting {
+    visibility: hidden;
+  }
+}

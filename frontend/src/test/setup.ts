@@ -29,6 +29,8 @@ vi.useRealTimers = () => {
   return realUseRealTimers.call(vi)
 }
 
+Reflect.deleteProperty(window, 'matchMedia')
+
 HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
 
 afterEach(async () => {

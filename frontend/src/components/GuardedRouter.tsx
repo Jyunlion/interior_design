@@ -33,7 +33,7 @@ function GuardedRouter({ children }: { children: ReactNode }) {
           history.go(-delta)
           return
         }
-        const onlyLayer = createPath(place.current) === createPath(location) && movesOnlyLayer(place.current.state, location.state)
+        const onlyLayer = movesOnlyLayer(place.current.state, location.state) && createPath(place.current) === createPath(location)
         place.current = location
         if (onlyLayer) {
           return

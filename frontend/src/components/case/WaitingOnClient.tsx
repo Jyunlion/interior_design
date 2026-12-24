@@ -23,7 +23,7 @@ import { quotePath } from '../../lib/quoteLinks.ts'
 import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { lineShareUrl } from '../../lib/share.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { bringIntoView, scrollBehavior } from '../../lib/reveal.ts'
 import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -209,8 +209,8 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   }, [caseData, open, hasTodos])
 
   useEffect(() => {
-    if (targeted && hasTodos) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    if (targeted && hasTodos && section.current) {
+      bringIntoView(section.current, 'start', scrollBehavior())
     }
   }, [targeted, hasTodos])
 
