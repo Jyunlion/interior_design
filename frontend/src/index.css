@@ -5465,3 +5465,7 @@ html.share-large .items-table tfoot tr {
   scroll-margin-top: 72px;
 }
 }
+
+.design-stage-space {
+  min-height: 54px;
+}

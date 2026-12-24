@@ -7,13 +7,14 @@ import DesignScheduleTab from './DesignScheduleTab.tsx'
 const caseData = { id: 3, name: '林宅', clientName: '王太太' } as Case
 
 function step(id: number, name: string, dueOn: string, extra: Partial<DesignStep> = {}): DesignStep {
-  return { id, caseId: 3, kind: '', name, dueOn, doneAt: null, createdAt: '2026-12-01T00:00:00Z', ...extra }
+  return { id, caseId: 3, kind: '', name, dueOn, doneAt: null, finished: false, createdAt: '2026-12-01T00:00:00Z', ...extra }
 }
 
 const planned: DesignSchedule = {
-  steps: [step(1, '丈量', '2026-12-09', { kind: 'measure', proof: 'measured' }), step(2, '平面配置', '2026-12-14'), step(3, '提案與風格', '2026-12-19', { kind: 'proposal', proof: 'proposal_sent' })],
+  steps: [step(1, '丈量', '2026-12-09', { kind: 'measure', proof: 'measured', finished: true }), step(2, '平面配置', '2026-12-14'), step(3, '提案與風格', '2026-12-19', { kind: 'proposal', proof: 'proposal_sent', finished: true })],
   startOn: '2026-12-09',
   started: false,
+  signed: false,
   progressToken: '',
 }
 
@@ -117,7 +118,7 @@ describe('DesignScheduleTab', () => {
     const link = await screen.findByRole('link', { name: '傳到 LINE' })
     await vi.waitFor(() => expect(revealed).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' })))
     const text = decodeURIComponent(link.getAttribute('href') ?? '')
-    expect(text).toContain('▶ 丈量：預計 12/9（三）')
+    expect(text).toContain('✓ 丈量：已完成\n▶ 平面配置：')
     expect(text).toContain('/s/tok123')
     link.addEventListener('click', (event) => event.preventDefault())
     fireEvent.click(link)
@@ -135,6 +136,12 @@ describe('DesignScheduleTab', () => {
     rerender(<DesignScheduleTab caseData={{ ...caseData, acceptedAt: '2026-12-08T00:00:00Z' }} />)
     expect(screen.getByText(/已經驗收/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+  })
+
+  it('says that only unfinished steps stay on the client link once the client signed', async () => {
+    stubApi({ ...planned, signed: true })
+    render(<DesignScheduleTab caseData={caseData} />)
+    expect(await screen.findByText(/業主已經簽約，進度連結只列還沒做完的步驟/)).toBeInTheDocument()
   })
 
   it('marks a step as not needed and restores it', async () => {

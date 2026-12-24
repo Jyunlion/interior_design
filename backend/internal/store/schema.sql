@@ -1685,3 +1685,4 @@ CREATE INDEX IF NOT EXISTS case_surfaces_selection ON case_surfaces (selection_i
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS surface_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS surface_amount BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS no_visit_trades TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS design_steps_skipped TEXT NOT NULL DEFAULT '[]';

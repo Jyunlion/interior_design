@@ -52,6 +52,7 @@ var frontendInputTypes = map[string]any{
 	"PaymentOutlookInput":         store.PaymentOutlookInput{},
 	"ConstructionFinishedInput":   store.ConstructionFinishedInput{},
 	"NoVisitNeededInput":          store.NoVisitNeededInput{},
+	"DesignStageSkipInput":        store.DesignStageSkipInput{},
 	"CrewPhotoItemWaivedInput":    store.CrewPhotoItemWaivedInput{},
 	"WorkStandardListInput":       store.WorkStandardListInput{},
 	"PhotoListInput":              store.PhotoListInput{},
@@ -260,6 +261,11 @@ func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, key := range store.IntakeKeepOptions {
+		if label := store.IntakeKeepLabels[key]; label == "" || !strings.Contains(string(source), "{ key: '"+key+"', label: '"+label+"' }") {
+			t.Errorf("keep option %s is labelled %q in the backend only", key, label)
+		}
 	}
 	for name, want := range map[string][]string{
 		"petOptions": store.IntakePetOptions, "cookingOptions": store.IntakeCookingOptions, "storageOptions": store.IntakeStorageOptions,

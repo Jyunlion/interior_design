@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -21,6 +21,7 @@ const (
 	AgendaDesignAgreement AgendaKind = "design_agreement"
 	AgendaPromise         AgendaKind = "promise"
 	AgendaOwn             AgendaKind = "own"
+	AgendaIntake          AgendaKind = "intake"
 )
 
 type AgendaOutcome string
@@ -115,6 +116,7 @@ type agendaSources struct {
 	meetings []MeetingNote
 	edits    []AgendaEdit
 	next     *AgendaAppointment
+	intake   *ClientIntakeAnswers
 	today    string
 }
 
@@ -143,7 +145,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			sources.next, err = s.nextAppointment(ctx, caseID)
+			sources.next, sources.intake, err = s.nextAppointmentAndIntake(ctx, caseID)
 			return err
 		})
 	if err != nil {
@@ -173,17 +175,28 @@ func (s *Store) readOpenRequests(ctx context.Context, caseID int64, requests *[]
 		})
 }
 
-func (s *Store) nextAppointment(ctx context.Context, caseID int64) (*AgendaAppointment, error) {
-	var next AgendaAppointment
-	err := s.db.QueryRowContext(ctx, `SELECT title, starts_on, starts_at FROM case_appointments WHERE case_id = ? AND starts_on >= ? ORDER BY starts_on, starts_at, id LIMIT 1`,
-		caseID, s.today()).Scan(&next.Title, &next.StartsOn, &next.StartsAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*AgendaAppointment, *ClientIntakeAnswers, error) {
+	var next *AgendaAppointment
+	var intake *ClientIntakeAnswers
+	var rawNext, rawIntake []byte
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE((SELECT jsonb_build_object('title', ap.title, 'startsOn', ap.starts_on, 'startsAt', ap.starts_at)
+		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
+		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
+		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null')
+		 FROM cases c WHERE c.id = ?`, s.today(), caseID).Scan(&rawNext, &rawIntake)
 	if err != nil {
-		return nil, fmt.Errorf("load the next appointment: %w", err)
+		return nil, nil, fmt.Errorf("load the next appointment and the intake: %w", notFoundIfNoRows(err))
 	}
-	return &next, nil
+	for _, stored := range []struct {
+		raw    []byte
+		target any
+	}{{rawNext, &next}, {rawIntake, &intake}} {
+		if err := json.Unmarshal(stored.raw, stored.target); err != nil {
+			return nil, nil, fmt.Errorf("decode the next appointment and the intake: %w", err)
+		}
+	}
+	return next, intake, nil
 }
 
 func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[AgendaEdit], error) {
@@ -214,6 +227,9 @@ func (sources agendaSources) agenda() MeetingAgenda {
 	derived := map[string]bool{}
 	urgent := sources.urgentUntil()
 	for _, line := range sources.derivedLines() {
+		if line.Kind == AgendaIntake && sources.metBefore() && !edits[line.Key].deferred() {
+			continue
+		}
 		derived[line.Key] = true
 		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent))
 	}
@@ -264,7 +280,7 @@ func (edit AgendaEdit) picks(line AgendaLine, urgent string) bool {
 		return true
 	case line.Talked:
 		return false
-	case line.Kind == AgendaRequest || line.Kind == AgendaOwn || line.Deferred:
+	case line.Kind == AgendaRequest || line.Kind == AgendaOwn || line.Kind == AgendaIntake || line.Deferred:
 		return true
 	}
 	return line.DueOn != "" && line.DueOn <= urgent
@@ -286,7 +302,7 @@ func (edit AgendaEdit) line() AgendaLine {
 }
 
 func (sources agendaSources) derivedLines() []AgendaLine {
-	lines := slices.Concat(sources.requestLines(), sources.documentLines(), sources.finalLines(), sources.needLines())
+	lines := slices.Concat(sources.requestLines(), sources.intakeLines(), sources.documentLines(), sources.finalLines(), sources.needLines())
 	for i := range lines {
 		lines[i].Title = shortened(lines[i].Title, maxAgendaTitleRunes)
 	}

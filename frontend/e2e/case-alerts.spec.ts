@@ -63,3 +63,47 @@ test('a case with many alerts keeps its tabs within about one screen, leads with
   })
   expect(failures).toEqual([])
 })
+
+test('a new case shows the next design step in one row, skips what it does not need, and drops the row once the quote is confirmed', async ({ page }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 設計階段 ${uniqueSuffix()}`, clientName: '林太太', clientPhone: '0912-000-111', address: '台北市大安區和平東路一段 1 號' })
+  const block = page.getByRole('region', { name: '設計階段' })
+  const toggle = block.getByRole('button', { name: /全部步驟$/ })
+
+  await test.step('the row stays small and leads to booking the first meeting', async () => {
+    await page.goto(`/cases/${caseId}`)
+    await expect(toggle).toHaveAccessibleName('設計階段 0/9，全部步驟')
+    await page.waitForLoadState('networkidle')
+    expect((await block.boundingBox())?.height).toBeLessThan(80)
+    await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
+    await block.getByRole('button', { name: /下一步：約見面/ }).click()
+    await expect(page.getByRole('region', { name: '業主到場' })).toBeVisible()
+  })
+
+  await test.step('steps she does not need are passed over and can come back', async () => {
+    await toggle.click()
+    await expect(block.getByRole('listitem')).toHaveCount(9)
+    await block.getByRole('button', { name: '見面不需要' }).click()
+    await expect(block.getByRole('link', { name: /下一步：抓概算/ })).toBeVisible()
+    await expect(block.getByRole('button', { name: '恢復見面' })).toBeVisible()
+    await accessibilityChecker(page).check('案件頁設計階段展開')
+    await expectNoSidewaysScroll(page)
+  })
+
+  await test.step('a sent quote waits for the client, and a confirmed one ends the design stage', async () => {
+    const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
+    await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [{ trade: '水電', name: '配管', unit: '式', quantityMilli: 1000, unitPrice: 50000, unitCost: 0, brandModel: '', note: '' }], terms: '', discount: 0 })
+    await page.reload()
+    await expect(block.getByRole('link', { name: /下一步：把報價單傳給業主/ })).toHaveAttribute('href', new RegExp(`/quotes/${quote.id}`))
+    const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
+    await page.reload()
+    await expect(toggle).toHaveAccessibleName('設計階段 8/9，全部步驟')
+    await expect(block.getByText('等業主回覆')).toBeVisible()
+    await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
+    await page.reload()
+    await expect(page.getByRole('img', { name: /^已收工程款/ })).toBeVisible()
+    await expect(block).toHaveCount(0)
+  })
+  expect(failures).toEqual([])
+})

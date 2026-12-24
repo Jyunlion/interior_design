@@ -634,12 +634,16 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		appointments  []store.Appointment
 		beforeAfter   []shareBeforeAfterPair
 		feedback      *shareFeedback
+		stageFacts    store.DesignStageFacts
 	)
 	reads := append([]viewRead{
 		readByID(&milestones, caseID, a.store.ListCaseMilestones),
 		readByID(&quotes, caseID, a.store.ListQuotes),
 		readInto(&plan, func(ctx context.Context) (progressSchedule, error) { return a.caseSchedule(ctx, c) }),
-		readByID(&scope, caseID, a.store.ConstructionScope),
+		func(ctx context.Context) (err error) {
+			scope, stageFacts, err = a.store.ConstructionScopeAndDesignStage(ctx, caseID)
+			return err
+		},
 		readByID(&summary, caseID, a.store.ClientCaseSummary),
 		readByID(&design, caseID, a.store.ClientDesignSchedule),
 		readByID(&orders, caseID, a.store.ListChangeOrders),
@@ -680,9 +684,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	todos = withFeedbackTodo(todos, feedback)
 	designSteps, openDesignSteps := shareDesignSteps(design.Steps), []shareDesignStep(nil)
-	if design.Started {
+	if design.OpenOnly {
 		designSteps, openDesignSteps = nil, designSteps
 	}
+	stage := progressStage(c, plan.assignments, scope.UnscheduledTrades, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei())
+	stage = progressStageWithDesign(stage, c.StartOn, designStageOf(stageFacts, sources, nil, "").forClient())
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {
 		sharedItems = withoutOpenQuestions(sharedItems)
@@ -693,7 +699,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, scope.UnscheduledTrades, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
