@@ -1,6 +1,7 @@
 import type { FinishChange, ShiftedAppointment, ShiftedCrewVisit, ShiftedDelivery } from '../api/types.ts'
 import { crewsToTell } from './crewShift.ts'
 import { clear, load, store } from './localDrafts.ts'
+import { shiftNoticePrefix } from './sessionHint.ts'
 
 export type ShiftNotice = {
   caseId: number
@@ -18,15 +19,14 @@ export type ShiftNotice = {
 
 export const clientKey = 'client'
 
-const keyPrefix = 'crewShift:'
 const keptMs = 7 * 24 * 60 * 60 * 1000
 
 export function keepShiftNotice(notice: ShiftNotice): void {
-  store(keyPrefix + notice.caseId, notice)
+  store(shiftNoticePrefix + notice.caseId, notice)
 }
 
 export function forgetShiftNotice(caseId: number): void {
-  clear(keyPrefix + caseId)
+  clear(shiftNoticePrefix + caseId)
 }
 
 function readNotice(key: string): ShiftNotice | null {
@@ -41,7 +41,7 @@ function readNotice(key: string): ShiftNotice | null {
 export function keptShiftNotices(caseId?: number): ShiftNotice[] {
   try {
     return Object.keys(localStorage)
-      .filter((key) => (caseId === undefined ? key.startsWith(keyPrefix) : key === keyPrefix + caseId))
+      .filter((key) => (caseId === undefined ? key.startsWith(shiftNoticePrefix) : key === shiftNoticePrefix + caseId))
       .flatMap((key) => readNotice(key) ?? [])
       .filter((notice) => leftToTell(notice) > 0)
   } catch {
