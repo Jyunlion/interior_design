@@ -1,5 +1,6 @@
 import type { PortfolioAgreedHow, PortfolioAgreementInput, PortfolioConsent, PortfolioLink, PortfolioWork, ProposalOption, SharedPortfolioWork } from '../api/types.ts'
-import { formatDate, formatShortDateTime, todayInTaipei } from './format.ts'
+import type { SpreadPhoto } from './proposalSpread.ts'
+import { formatDate, formatShortDate, formatShortDateTime, todayInTaipei } from './format.ts'
 import { styleOptions } from './intakeLifestyle.ts'
 
 export const agreedWays: { key: PortfolioAgreedHow; label: string }[] = [
@@ -41,8 +42,12 @@ export function seenText({ openCount, lastOpenedAt }: Pick<PortfolioLink, 'openC
   return lastOpenedAt ? `看過 ${openCount} 次，${formatShortDateTime(lastOpenedAt)}` : '還沒打開'
 }
 
-export function portfolioMessage(name: string, asksNeeds: boolean): string {
-  return [`${name ? `${name}您好` : '您好'}，這是我們做過的作品，給您參考：`, asksNeeds ? '看完有喜歡的感覺，頁面最下面可以直接填您家的需求。' : ''].filter(Boolean).join('\n')
+export function sentText(link: Pick<PortfolioLink, 'openCount' | 'lastOpenedAt' | 'updatedAt'>): string {
+  return link.lastOpenedAt ? `作品集${seenText(link)}` : `作品集 ${formatShortDate(link.updatedAt)} 傳過，還沒打開`
+}
+
+export function portfolioMessage(name: string, asksNeeds: boolean, sentBefore = false): string {
+  return [`${name ? `${name}您好` : '您好'}，${sentBefore ? '再傳一次我們的作品集，有空可以看看：' : '這是我們做過的作品，給您參考：'}`, asksNeeds ? '看完有喜歡的感覺，頁面最下面可以直接填您家的需求。' : ''].filter(Boolean).join('\n')
 }
 
 export type ComparedPhoto = { photoId: number; beforePhotoId: number; space: string }
@@ -52,7 +57,7 @@ export function comparedPhotos({ items }: SharedPortfolioWork): ComparedPhoto[] 
 }
 
 export function workBoard({ items }: SharedPortfolioWork): ProposalOption {
-  const plain = items.filter(({ beforePhotoId }) => !beforePhotoId)
+  const plain = items.filter(({ beforePhotoId, isBefore }) => !beforePhotoId && !isBefore)
   const spaces = [...new Set(plain.map(({ space = '' }) => space))]
   const ordered = [...spaces.filter(Boolean), ...spaces.filter((space) => !space)]
   return {
@@ -70,6 +75,15 @@ export function workBoard({ items }: SharedPortfolioWork): ProposalOption {
   }
 }
 
+export function earlierPhotos({ items }: SharedPortfolioWork): SpreadPhoto[] {
+  return items
+    .filter(({ isBefore }) => isBefore)
+    .map(({ photoId, space = '' }) => {
+      const title = [space, '施工前'].filter(Boolean).join(' ')
+      return { item: { id: photoId, photoId, title, spec: '', reaction: '' }, label: title, title, spec: '', place: '施工前' }
+    })
+}
+
 export function openingPhoto(work: SharedPortfolioWork): number {
-  return work.items.find(({ photoId }) => photoId !== work.coverPhotoId)?.photoId ?? work.coverPhotoId
+  return work.items.find(({ photoId, isBefore }) => photoId !== work.coverPhotoId && !isBefore)?.photoId ?? work.coverPhotoId
 }

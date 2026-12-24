@@ -5,6 +5,7 @@ import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { type AppFeature, findFeatures } from '../lib/appFeatures.ts'
 import { formatMoney } from '../lib/format.ts'
 import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
 
@@ -89,6 +90,26 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
   )
 }
 
+function FeatureLinks({ features }: { features: AppFeature[] }) {
+  return (
+    <section className="stack" aria-label="功能">
+      <h2 className="section-title">功能</h2>
+      <ul className="group search-features">
+        {features.map(({ name, to }) => (
+          <li key={to}>
+            <Link className="group__link" to={to}>
+              <span className="group__title">{name}</span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 type Answer = { query: string; results: SearchResults | null; error: string }
 
 function SearchPage() {
@@ -137,6 +158,7 @@ function SearchPage() {
   }
 
   const synonyms = results?.synonyms ?? []
+  const features = findFeatures(trimmed)
   const terms = [...(results?.terms ?? []), ...synonyms]
   return (
     <main className="page page--with-bar">
@@ -161,12 +183,13 @@ function SearchPage() {
       <ErrorText message={error} />
       {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
       {!trimmed && <p className="hint">用空白分開多個關鍵字，例如「王公館 浴室」或「林小姐 天花」。</p>}
+      {features.length > 0 && <FeatureLinks features={features} />}
       {trimmed && loading && !results && (
         <p className="muted" role="status">
           搜尋中…
         </p>
       )}
-      {trimmed && results && results.groups.length === 0 && !loading && <p className="empty">找不到符合「{trimmed}」的紀錄。</p>}
+      {trimmed && results && results.groups.length === 0 && !loading && <p className="empty">{features.length > 0 ? '其他紀錄裡沒有' : '找不到符合'}「{trimmed}」{features.length > 0 ? '' : '的紀錄'}。</p>}
       {trimmed && results?.groups.map((group) => <SearchGroupList key={group.kind} group={group} terms={terms} />)}
       <AppNav />
     </main>

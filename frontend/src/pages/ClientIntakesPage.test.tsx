@@ -125,6 +125,19 @@ describe('ClientIntakesPage', () => {
     expect((await screen.findByText('王美麗')).closest('li')).toHaveTextContent('問卷已填・12/10（四）見面，見過了嗎？選下一步')
   })
 
+  it('says whether the prospect opened the portfolio and mentions it when asking again', async () => {
+    const link = { id: 3, token: 'ptok', intakeId: 5, workIds: [], updatedAt: '2026-12-10T02:00:00Z', lastOpenedAt: '2026-12-11T02:00:00Z', openCount: 2 }
+    const waiting: ClientIntake = { ...submitted, id: 5, status: 'waiting', submittedAt: null, updatedAt: null, portfolio: link }
+    const lead: Lead = { ...submittedLead, id: 5, name: '陳先生', clientName: '陳先生', token: 'tok5', step: 'intake_waiting', waitingFor: 'client', action: { kind: 'remind_intake' } }
+    const built: ClientIntake = { ...submitted, id: 6, status: 'converted', caseId: 9, portfolio: { ...link, id: 4, lastOpenedAt: null, openCount: 0 } }
+    stubApi([{ ...emptyBoard, leads: [lead, quoteLead] }], [waiting, built])
+    renderPage()
+    const row = (await screen.findByText('作品集看過 2 次，12/11 10:00')).closest('li')
+    const message = decodeURIComponent(within(row as HTMLElement).getByRole('link', { name: 'LINE 提醒填寫' }).getAttribute('href') ?? '')
+    expect(message).toMatch(/作品集也可以再看看：\nhttp.*\/s\/ptok$/)
+    expect(screen.getByText('作品集 12/10 傳過，還沒打開').closest('li')).toHaveTextContent('林宅')
+  })
+
   it('records the reminder and shows when it was sent', async () => {
     const reminded = { ...quoteLead, stale: false, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }
     const calls = stubApi([{ ...emptyBoard, leads: [quoteLead] }, { ...emptyBoard, leads: [reminded] }], [])

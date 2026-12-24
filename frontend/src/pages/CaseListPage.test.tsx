@@ -35,6 +35,9 @@ function stubApi(cases: Case[], todos: Record<number, CaseClientTodo[]>, extra: 
     if (url.includes('/reminded') && init?.method === 'POST') {
       return Promise.resolve(jsonResponse({ lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }))
     }
+    if (url.includes('/api/cases?archived=true') && extra.archived) {
+      return Promise.resolve(jsonResponse(extra.archived))
+    }
     if (url.match(/\/api\/cases(\?|$)/)) {
       return Promise.resolve(jsonResponse(cases))
     }
@@ -225,5 +228,17 @@ describe('CaseListPage today tasks', () => {
     fireEvent.click(within(today).getByRole('button', { name: /^其他提醒 2 件/ }))
     expect(within(today).getByRole('link', { name: /點工還沒記工資 1 位/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-9')
     expect(within(today).getByRole('link', { name: /驗收滿 7 天還沒留回饋 1 案/ })).toHaveAttribute('href', '/cases/3?tab=punch#case-feedback')
+  })
+
+  it('says that finished cases are in the archive and opens all of it', async () => {
+    const done = (id: number) => ({ ...makeCase(id, `舊案${id}`, 0), acceptedAt: '2026-10-01T00:00:00Z', archivedAt: '2026-11-01T00:00:00Z' })
+    const dropped = { ...makeCase(23, '沒談成', 0), archivedAt: '2026-11-01T00:00:00Z' }
+    stubApi([1, 2, 3, 4].map((id) => makeCase(id, `林宅${id}`, 0)), {}, { archived: [done(21), done(22), dropped] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '已完工' }))
+    expect(await screen.findByText('已完工的 2 案都在「已封存」。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '看已封存案件' }))
+    expect(await screen.findByText('沒談成')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '已封存案件' })).toBeInTheDocument()
   })
 })

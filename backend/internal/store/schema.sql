@@ -1887,3 +1887,6 @@ CREATE INDEX IF NOT EXISTS photos_photo_spot ON photos (photo_spot_id) WHERE pho
 ALTER TABLE before_after_pairs ADD COLUMN IF NOT EXISTS photo_spot_id BIGINT REFERENCES photo_spots(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS before_after_pairs_photo_spot ON before_after_pairs (photo_spot_id) WHERE photo_spot_id IS NOT NULL;
 ALTER TABLE design_proposal_items ADD COLUMN IF NOT EXISTS cover BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE portfolio_works ADD COLUMN IF NOT EXISTS agreement_draft JSONB;
+ALTER TABLE portfolio_works ADD COLUMN IF NOT EXISTS agreement_draft_at TEXT;

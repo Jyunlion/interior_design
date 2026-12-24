@@ -64,7 +64,7 @@ function ConsentBlock({ ref, consent, agreement, onChange, onWithdraw }: Props) 
   const refused = consent.state === 'declined' || consent.state === 'withdrawn'
   return (
     <section ref={ref} className={`work-consent${agreed ? ' work-consent--agreed' : refused ? ' work-consent--refused' : ''}`} aria-label="業主同意">
-      <p className="work-consent__state">{consentText(consent)}</p>
+      <p className="work-consent__state">{consent.state === 'unknown' && agreement?.agreedBy.trim() ? '這筆同意在發布時記下' : consentText(consent)}</p>
       {agreed && onWithdraw && <Withdraw onWithdraw={onWithdraw} />}
       {refused && !agreement && (
         <button type="button" className="button button--secondary button--small" onClick={() => onChange(blankAgreement())}>

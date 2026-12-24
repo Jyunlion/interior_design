@@ -28,6 +28,8 @@ type PortfolioItemInput struct {
 	Before *PortfolioPhotoRef `json:"before"`
 	Space  string             `json:"space"`
 	Cover  bool               `json:"cover"`
+
+	IsBefore bool `json:"isBefore"`
 }
 
 type PortfolioWorkInput struct {
@@ -37,6 +39,8 @@ type PortfolioWorkInput struct {
 	District string               `json:"district"`
 	Story    string               `json:"story"`
 	Items    []PortfolioItemInput `json:"items"`
+
+	AgreementDraft *PortfolioAgreementInput `json:"agreementDraft"`
 }
 
 type PortfolioWorkCreateInput struct {
@@ -55,6 +59,7 @@ type PortfolioItem struct {
 	CasePhotoID       int64  `json:"casePhotoId,omitempty"`
 	BeforeCasePhotoID int64  `json:"beforeCasePhotoId,omitempty"`
 	InspirationID     int64  `json:"inspirationId,omitempty"`
+	IsBefore          bool   `json:"isBefore,omitempty"`
 
 	position int
 }
@@ -74,6 +79,8 @@ type PortfolioWork struct {
 	Published    bool             `json:"published"`
 	Visible      bool             `json:"visible"`
 	UpdatedAt    time.Time        `json:"updatedAt"`
+
+	AgreementDraft *PortfolioAgreementInput `json:"agreementDraft,omitempty"`
 }
 
 func (input PortfolioWorkInput) normalized() (PortfolioWorkInput, error) {
@@ -96,6 +103,13 @@ func (input PortfolioWorkInput) normalized() (PortfolioWorkInput, error) {
 	case len(input.Items) == 0:
 		return input, fmt.Errorf("%w: a portfolio work needs a photo", ErrInvalid)
 	}
+	if input.AgreementDraft != nil {
+		draft, err := input.AgreementDraft.asDraft()
+		if err != nil {
+			return input, err
+		}
+		input.AgreementDraft = &draft
+	}
 	return input, input.checkItems()
 }
 
@@ -107,6 +121,9 @@ func (input PortfolioWorkInput) checkItems() error {
 		item.Space = strings.TrimSpace(item.Space)
 		if tooLong(item.Space, maxPortfolioSpaceRunes) {
 			return fmt.Errorf("%w: portfolio text is too long", ErrInvalid)
+		}
+		if item.IsBefore && (item.Before != nil || item.Cover) {
+			return fmt.Errorf("%w: a before photo cannot be a cover or a pair", ErrInvalid)
 		}
 		if item.Cover {
 			covers++
@@ -124,8 +141,12 @@ func (input PortfolioWorkInput) checkItems() error {
 	if covers > 1 {
 		return fmt.Errorf("%w: pick one portfolio cover", ErrInvalid)
 	}
+	finished := slices.IndexFunc(input.Items, func(item PortfolioItemInput) bool { return !item.IsBefore })
+	if finished < 0 {
+		return fmt.Errorf("%w: a portfolio work needs a finished photo", ErrInvalid)
+	}
 	if covers == 0 {
-		input.Items[0].Cover = true
+		input.Items[finished].Cover = true
 	}
 	return nil
 }
@@ -178,7 +199,7 @@ func lockPortfolio(ctx context.Context, tx *Tx) error {
 
 const portfolioWorkColumns = `w.id, w.title, w.styles, w.area_ping, w.district, w.story, COALESCE(w.source_case_id, 0), COALESCE(c.name, ''),
 	w.agreed_by, w.agreed_on, w.agreed_how, w.agreed_at, w.withdrawn_at, ` + feedbackDecidedAt + `, COALESCE(f.consent_photos, FALSE), COALESCE(f.display_name, ''),
-	w.published_at IS NOT NULL, w.updated_at`
+	w.published_at IS NOT NULL, w.updated_at, w.agreement_draft, w.agreement_draft_at`
 
 func portfolioWorks(ctx context.Context, q queryer, where string, args ...any) ([]PortfolioWork, error) {
 	works := []PortfolioWork{}
@@ -189,19 +210,25 @@ func portfolioWorks(ctx context.Context, q queryer, where string, args ...any) (
 		func(row rowScanner) error {
 			work := PortfolioWork{Items: []PortfolioItem{}}
 			var records portfolioConsentRecords
-			var styles []byte
-			var agreedAt, withdrawnAt, feedbackAt sql.NullString
+			var styles, draft []byte
+			var agreedAt, withdrawnAt, feedbackAt, draftedAt sql.NullString
 			var updatedAt string
 			if err := row.Scan(&work.ID, &work.Title, &styles, &work.AreaPing, &work.District, &work.Story, &work.CaseID, &work.CaseName,
 				&records.agreed.AgreedBy, &records.agreed.AgreedOn, &records.agreed.AgreedHow, &agreedAt, &withdrawnAt, &feedbackAt, &records.feedbackYes, &records.feedbackBy,
-				&work.Published, &updatedAt); err != nil {
+				&work.Published, &updatedAt, &draft, &draftedAt); err != nil {
 				return err
 			}
 			if err := json.Unmarshal(styles, &work.Styles); err != nil {
 				return fmt.Errorf("decode portfolio styles: %w", err)
 			}
 			records.agreedAt, records.withdrawnAt, records.feedbackAt = parseTime(agreedAt), parseTime(withdrawnAt), parseTime(feedbackAt)
-			work.Consent = records.latest()
+			var decidedAt time.Time
+			work.Consent, decidedAt = records.latest()
+			if drafted := parseTime(draftedAt); drafted != nil && work.Consent.State != PortfolioAgreed && !drafted.Before(decidedAt) {
+				if err := json.Unmarshal(draft, &work.AgreementDraft); err != nil {
+					return fmt.Errorf("decode portfolio agreement draft: %w", err)
+				}
+			}
 			work.Visible = work.Published && work.Consent.State == PortfolioAgreed
 			work.UpdatedAt = mustParseTime(updatedAt)
 			works = append(works, work)
@@ -234,6 +261,7 @@ func addPortfolioItems(ctx context.Context, q queryer, works []PortfolioWork, id
 				work.Items[last].BeforePhotoID, work.Items[last].BeforeCasePhotoID = item.PhotoID, item.CasePhotoID
 				return nil
 			}
+			item.IsBefore = before
 			if cover {
 				work.CoverPhotoID = item.PhotoID
 			}
@@ -355,6 +383,11 @@ func (s *Store) savePortfolioWork(ctx context.Context, caseID int64, input Portf
 		if workID, err = saveRow(tx, string(styles), now); err != nil {
 			return err
 		}
+		if input.AgreementDraft != nil {
+			if err := keepAgreementDraft(ctx, tx, workID, *input.AgreementDraft, now); err != nil {
+				return err
+			}
+		}
 		if dropped, err = dropPortfolioPhotos(ctx, tx, workID, input.refs()); err != nil {
 			return err
 		}
@@ -370,7 +403,7 @@ func (s *Store) savePortfolioWork(ctx context.Context, caseID int64, input Portf
 
 func placePortfolioItems(ctx context.Context, tx *Tx, workID int64, items []PortfolioItemInput, files portfolioFiles, now string) error {
 	for position, item := range items {
-		place := portfolioPlace{ref: item.Photo, space: item.Space, position: position, cover: item.Cover}
+		place := portfolioPlace{ref: item.Photo, space: item.Space, position: position, before: item.IsBefore, cover: item.Cover}
 		if err := placePortfolioPhoto(ctx, tx, workID, place, files, now); err != nil {
 			return err
 		}

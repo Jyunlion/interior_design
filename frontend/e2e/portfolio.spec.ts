@@ -41,7 +41,7 @@ test('a finished case becomes a portfolio work and a new prospect goes from the 
   await test.step('the designer names the preselected photos and publishes', async () => {
     await page.goto(`/catalog/portfolio/new?case=${caseId}`)
     await expect(page.getByText(/林小姐同意公開/)).toBeVisible()
-    await expect(page.getByRole('list', { name: '作品照片' }).getByRole('button', { name: '照片 1，封面 客廳，有改造前' })).toBeVisible()
+    await expect(page.getByRole('list', { name: '作品照片' }).getByRole('button', { name: '照片 1，封面 客廳，有施工前' })).toBeVisible()
     await page.getByLabel('作品名稱').fill(`林宅 ${suffix}`)
     await page.getByRole('button', { name: '發布', exact: true }).click()
     await expect(page.getByRole('alert')).toBeVisible()
@@ -67,11 +67,11 @@ test('a finished case becomes a portfolio work and a new prospect goes from the 
     await clientPage.goto(shared)
     await clientPage.getByRole('list', { name: '作品' }).getByRole('link', { name: new RegExp(title) }).click()
     await expect(clientPage.getByRole('heading', { level: 1, name: title })).toBeVisible()
-    const slider = clientPage.getByRole('slider', { name: '左右拖曳，比較客廳改造前後' })
+    const slider = clientPage.getByRole('slider', { name: '左右拖曳，比較客廳施工前和完工後' })
     await slider.focus()
     await slider.press('ArrowRight')
     await expect(slider).toHaveValue('51')
-    const after = clientPage.getByRole('img', { name: '客廳改造後' })
+    const after = clientPage.getByRole('img', { name: '客廳完工後' })
     await expect.poll(() => after.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true)
     await expect(clientPage.locator('body')).not.toContainText(/林宅|林小姐|林美華|松仁路|60,000/)
   })
@@ -82,6 +82,11 @@ test('a finished case becomes a portfolio work and a new prospect goes from the 
     await clientPage.getByRole('link', { name: '填我家的需求' }).click()
     await expect(clientPage).not.toHaveURL(shared)
     await expect(clientPage.getByLabel(/您的姓名|怎麼稱呼|姓名/).first()).toBeVisible()
+  })
+
+  await test.step('the prospects page says the portfolio was opened', async () => {
+    await page.goto('/intakes')
+    await expect(page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: `張小姐${suffix}` })).toContainText('作品集看過 1 次')
   })
 
   await test.step('withdrawn permission takes the work off the link', async () => {

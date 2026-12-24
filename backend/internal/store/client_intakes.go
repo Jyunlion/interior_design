@@ -109,6 +109,8 @@ type ClientIntake struct {
 
 	MeetingOn string `json:"meetingOn,omitempty"`
 	MeetingAt string `json:"meetingAt,omitempty"`
+
+	Portfolio *PortfolioLink `json:"portfolio,omitempty"`
 }
 
 type ClientIntakeForm struct {
@@ -274,8 +276,17 @@ func (s *Store) ListClientIntakes(ctx context.Context) ([]ClientIntake, error) {
 	if err != nil {
 		return nil, err
 	}
+	sends, err := s.ListPortfolioSends(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sentTo := map[int64]*PortfolioLink{}
+	for index := range sends {
+		sentTo[sends[index].IntakeID] = &sends[index]
+	}
 	for index := range intakes {
 		intakes[index].IntakePhotoGroups = photos.of(intakes[index].ID)
+		intakes[index].Portfolio = sentTo[intakes[index].ID]
 	}
 	return intakes, nil
 }

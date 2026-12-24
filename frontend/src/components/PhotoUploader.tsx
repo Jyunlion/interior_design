@@ -5,9 +5,11 @@ import PhotoMarkup from './PhotoMarkup.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
+import { type PickOrder, placeByPick } from '../lib/pickOrder.ts'
 import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
 
 export type PhotoIdsChange = (current: number[]) => number[]
+export type PickPlace = (current: number[]) => number
 
 type Props = {
   caseId?: number
@@ -15,7 +17,7 @@ type Props = {
   srcFor?: (id: number) => string
   photoIds?: number[]
   onChange?: (change: PhotoIdsChange) => void
-  onUploaded?: (photoId: number) => void
+  onUploaded?: (photoId: number, placeIn: PickPlace) => void
   onPendingChange?: (pending: number) => void
   disabled?: boolean
   full?: boolean
@@ -96,6 +98,8 @@ function PhotoUploader({
   const online = useOnline()
   const files = useRef(new Map<number, File>())
   const nextKey = useRef(1)
+  const picks = useRef<PickOrder>(new Map())
+  const lastTurn = useRef(Promise.resolve())
   const lifetime = useRef(new AbortController())
   const wakers = useRef(new Map<number, () => void>())
   const keptIds = useRef(new Map<number, Promise<number | null>>())
@@ -117,7 +121,7 @@ function PhotoUploader({
   }, [])
 
   const restore = useEffectEvent((photos: { id: number; name: string; file: File }[]) => {
-    const added = photos.map((photo) => track(photo.name, photo.file, Promise.resolve(photo.id)))
+    const added = photos.map((photo) => track(nextKey.current++, photo.name, photo.file, Promise.resolve(photo.id)))
     setPending((current) => [...added, ...current])
     added.forEach((item) => void attempt(item.key))
   })
@@ -171,8 +175,7 @@ function PhotoUploader({
     setPending((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
   }
 
-  function track(name: string, file: File, kept: Promise<number | null> | null): PendingUpload {
-    const key = nextKey.current++
+  function track(key: number, name: string, file: File, kept: Promise<number | null> | null): PendingUpload {
     const preview = previewOf(file)
     files.current.set(key, file)
     previews.current.set(key, preview)
@@ -213,6 +216,19 @@ function PhotoUploader({
     }
   }
 
+  async function sendInTurn(file: File) {
+    const turn = lastTurn.current
+    const sending = turn.then(() => {
+      lifetime.current.signal.throwIfAborted()
+      return send(file)
+    })
+    lastTurn.current = sending.then(
+      () => undefined,
+      () => undefined,
+    )
+    return sending
+  }
+
   async function attempt(key: number) {
     const signal = lifetime.current.signal
     for (let tries = 0; ; tries++) {
@@ -222,12 +238,14 @@ function PhotoUploader({
       }
       update(key, { status: 'uploading', message: '' })
       try {
-        const photo = await send(file)
+        const photo = await sendInTurn(file)
         if (signal.aborted) {
           return
         }
-        onUploaded?.(photo.id)
-        onChange?.((current) => [...current, photo.id])
+        picks.current.set(photo.id, key)
+        const placeIn: PickPlace = (current) => placeByPick(current, picks.current, photo.id)
+        onUploaded?.(photo.id, placeIn)
+        onChange?.((current) => current.toSpliced(placeIn(current), 0, photo.id))
         finish(key)
         return
       } catch (failure) {
@@ -267,14 +285,15 @@ function PhotoUploader({
   }
 
   async function enqueue(chosen: File[]) {
+    const keys = chosen.map(() => nextKey.current++)
     const added = await Promise.all(
-      chosen.map(async (original) => {
+      chosen.map(async (original, index) => {
         const file = await shrinkPhoto(original)
         const kept = persistKey ? savePendingPhoto(persistKey, original.name, file) : null
         if (kept) {
           savedHere.current.push(kept)
         }
-        return { item: track(original.name, file, kept), kept }
+        return { item: track(keys[index], original.name, file, kept), kept }
       }),
     )
     setPreparing((count) => count - chosen.length)
@@ -382,6 +401,7 @@ function PhotoUploader({
           onClose={() => setMarking(null)}
           onSave={async (file) => {
             const photo = await send(file)
+            picks.current.set(photo.id, picks.current.get(marking) ?? 0)
             onChange?.((current) => current.map((id) => (id === marking ? photo.id : id)))
             setMarking(null)
           }}

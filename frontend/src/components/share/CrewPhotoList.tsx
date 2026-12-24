@@ -45,7 +45,7 @@ function PhotoItemRow({ token, item, photos }: RowProps) {
       </span>
       <PhotoUploader
         upload={(file) => api.uploadCrewPhotoItemPhoto(token, item.id, file)}
-        onUploaded={(photoId) => photos.add(item.id, photoId)}
+        onUploaded={(photoId, placeIn) => photos.add(item.id, photoId, placeIn)}
         onPendingChange={trackPending}
         full={taken >= maxPhotosPerItem}
         addLabel={taken > 0 ? '再拍' : '拍照'}

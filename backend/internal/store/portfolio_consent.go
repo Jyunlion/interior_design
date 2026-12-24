@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -45,7 +46,7 @@ type portfolioConsentRecords struct {
 	feedbackBy  string
 }
 
-func (records portfolioConsentRecords) latest() PortfolioConsent {
+func (records portfolioConsentRecords) latest() (PortfolioConsent, time.Time) {
 	consent := PortfolioConsent{State: PortfolioNotAsked}
 	var decided time.Time
 	if records.feedbackAt != nil {
@@ -60,9 +61,32 @@ func (records portfolioConsentRecords) latest() PortfolioConsent {
 		consent = PortfolioConsent{State: PortfolioAgreed, By: records.agreed.AgreedBy, On: records.agreed.AgreedOn, How: records.agreed.AgreedHow}
 	}
 	if records.withdrawnAt != nil && !records.withdrawnAt.Before(decided) {
+		decided = *records.withdrawnAt
 		consent = PortfolioConsent{State: PortfolioWithdrawn, On: records.withdrawnAt.In(domain.Taipei).Format(time.DateOnly)}
 	}
-	return consent
+	return consent, decided
+}
+
+func (input PortfolioAgreementInput) asDraft() (PortfolioAgreementInput, error) {
+	input.AgreedBy = strings.TrimSpace(input.AgreedBy)
+	if tooLong(input.AgreedBy, maxPortfolioAgreedBy) || (input.AgreedHow != "" && !slices.Contains(PortfolioAgreementWays, input.AgreedHow)) {
+		return input, fmt.Errorf("%w: the agreement draft cannot be kept", ErrInvalid)
+	}
+	if _, err := time.Parse(time.DateOnly, input.AgreedOn); err != nil && input.AgreedOn != "" {
+		return input, fmt.Errorf("%w: the agreement draft has no valid day", ErrInvalid)
+	}
+	return input, nil
+}
+
+func keepAgreementDraft(ctx context.Context, tx *Tx, workID int64, draft PortfolioAgreementInput, now string) error {
+	encoded, err := json.Marshal(draft)
+	if err != nil {
+		return fmt.Errorf("encode portfolio agreement draft: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE portfolio_works SET agreement_draft = ?, agreement_draft_at = ? WHERE id = ?`, string(encoded), now, workID); err != nil {
+		return fmt.Errorf("keep portfolio agreement draft: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) checkPortfolioAgreement(input PortfolioAgreementInput, consent PortfolioConsent) (PortfolioAgreementInput, error) {
@@ -106,7 +130,7 @@ func (s *Store) PublishPortfolioWork(ctx context.Context, id int64, input Portfo
 				return err
 			}
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE portfolio_works SET agreed_by = ?, agreed_on = ?, agreed_how = ?, agreed_at = ?, withdrawn_at = NULL WHERE `+samePortfolioCase,
+				`UPDATE portfolio_works SET agreed_by = ?, agreed_on = ?, agreed_how = ?, agreed_at = ?, withdrawn_at = NULL, agreement_draft = NULL, agreement_draft_at = NULL WHERE `+samePortfolioCase,
 				agreement.AgreedBy, agreement.AgreedOn, agreement.AgreedHow, now, id, id); err != nil {
 				return fmt.Errorf("record portfolio agreement: %w", err)
 			}
@@ -128,7 +152,7 @@ func (s *Store) UnpublishPortfolioWork(ctx context.Context, id int64) (Portfolio
 
 func (s *Store) WithdrawPortfolioConsent(ctx context.Context, id int64) (PortfolioWork, error) {
 	now := s.timestamp()
-	return s.changePortfolioWork(ctx, id, `UPDATE portfolio_works SET withdrawn_at = ?, agreed_at = NULL, published_at = NULL, updated_at = ? WHERE `+samePortfolioCase, now, now, id, id)
+	return s.changePortfolioWork(ctx, id, `UPDATE portfolio_works SET withdrawn_at = ?, agreed_at = NULL, published_at = NULL, agreement_draft = NULL, agreement_draft_at = NULL, updated_at = ? WHERE `+samePortfolioCase, now, now, id, id)
 }
 
 func (s *Store) changePortfolioWork(ctx context.Context, id int64, query string, args ...any) (PortfolioWork, error) {

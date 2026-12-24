@@ -1,0 +1,54 @@
+export type AppFeature = { name: string; to: string; words: string }
+
+const appFeatures: AppFeature[] = [
+  { name: '作品集', to: '/catalog/portfolio', words: '作品 完工照 傳作品集 公開' },
+  { name: '靈感圖庫', to: '/catalog/inspiration', words: '靈感 參考圖 風格 照片' },
+  { name: '材料庫', to: '/catalog/materials', words: '材料 建材 樣板 色卡 廠商' },
+  { name: '報價項目庫', to: '/catalog', words: '項目庫 單價 套組 素材庫 工程項目' },
+  { name: '工班行程', to: '/schedule', words: '行程 排程 看板 行事曆 進場 工期' },
+  { name: '師傅通訊錄', to: '/crews', words: '工班 師傅 電話 廠商 聯絡' },
+  { name: '停工公告', to: '/studio/stop-notices', words: '停工 放假 過年 春節 公告' },
+  { name: '洽談中的客人', to: '/intakes', words: '新客 需求調查 問卷 見面' },
+  { name: '業主回饋', to: '/feedback', words: '回饋 評價 滿意度 評分' },
+  { name: '材料未到貨', to: '/materials', words: '叫料 到貨 材料 訂料' },
+  { name: '收支', to: '/money', words: '收款 付款 請款 毛利 未收' },
+  { name: '對帳', to: '/money/reconcile', words: '銀行 網銀 匯款 收支' },
+  { name: '月報', to: '/money/report', words: '每月 收支 報表' },
+  { name: '現金流預估', to: '/money/cash-flow', words: '現金 收支 週轉' },
+  { name: '營業稅期別', to: '/money/tax', words: '發票 報稅 營業稅 401' },
+  { name: '年度收支總表', to: '/money/year', words: '整年 收支 報表' },
+  { name: '付款對象年度彙總', to: '/money/payees', words: '扣繳 勞務報酬 師傅 報稅' },
+  { name: '年底結帳檢查', to: '/money/year-end', words: '年底 結帳 報稅' },
+  { name: '工作室資料', to: '/studio', words: '設定 標誌 logo 統編 匯款帳號 備份' },
+  { name: '保養與使用須知', to: '/studio/care-guides', words: '保養 保固 清潔 點交' },
+  { name: '各工種的施工要求', to: '/studio/work-standards', words: '施工標準 工法 驗收' },
+  { name: '封起來前要拍的照片', to: '/studio/photo-lists', words: '拍照清單 隱蔽工程' },
+  { name: '待辦範本', to: '/studio/todo-templates', words: '待辦 範本 提醒' },
+  { name: '已封存案件', to: '/?archived=true', words: '封存 完工 舊案' },
+]
+
+const mostShown = 4
+
+const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+
+export function findFeatures(query: string): AppFeature[] {
+  const wanted = plain(query)
+  if (wanted.length < 2) {
+    return []
+  }
+  const rankOf = ({ name, words }: AppFeature) => {
+    if (plain(name).includes(wanted)) {
+      return 0
+    }
+    if (wanted.includes(plain(name))) {
+      return 1
+    }
+    return words.split(' ').some((word) => plain(word).startsWith(wanted)) ? 2 : 3
+  }
+  return appFeatures
+    .map((feature) => ({ feature, rank: rankOf(feature) }))
+    .filter(({ rank }) => rank < 3)
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, mostShown)
+    .map(({ feature }) => feature)
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../api/client.ts'
-import type { ClientIntake, LeadBoard } from '../api/types.ts'
+import type { ClientIntake, Lead, LeadBoard } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import CreateIntake from '../components/leads/CreateIntake.tsx'
@@ -78,6 +78,7 @@ function ClientIntakesPage() {
   )
 
   const empty = board !== null && board.leads.length === 0
+  const intakeOf = ({ kind, id }: Pick<Lead, 'kind' | 'id'>) => intakes.find((intake) => (kind === 'intake' ? intake.id : intake.caseId) === id)
   const refresh = () => setLoads((count) => count + 1)
 
   function showCreated() {
@@ -108,7 +109,8 @@ function ClientIntakesPage() {
             <LeadRow
               key={`${lead.kind}-${lead.id}`}
               lead={lead}
-              intake={lead.kind === 'intake' ? intakes.find((intake) => intake.id === lead.id) : undefined}
+              intake={lead.kind === 'intake' ? intakeOf(lead) : undefined}
+              portfolio={intakeOf(lead)?.portfolio}
               open={lead.kind === 'intake' && lead.id === openId}
               onChanged={refresh}
             />

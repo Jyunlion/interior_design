@@ -59,6 +59,7 @@ function PortfolioPage() {
   const [error, setError] = useState('')
   const works = portfolio.value?.works ?? []
   const limit = portfolio.value?.limit ?? 0
+  const sends = (portfolio.value?.sends.length ?? 0) + (portfolio.value?.link ? 1 : 0)
   const shown = works.filter(({ visible }) => visible).length
 
   const openSending = (to: number | 'new') => void navigate({ search: `?send=${to}` }, { state: { fromHere: true } })
@@ -98,55 +99,57 @@ function PortfolioPage() {
   )
 
   return (
-    <main className="page page--with-bar inspirations">
+    <main className="page page--with-bar page--wide inspirations">
       <PageHeader title="作品集" />
       <LibrarySwitch />
       {portfolio.phase === 'loading' && <p className="muted">載入中…</p>}
       <ErrorText message={portfolio.error || error} />
-      {works.length > 0 && (
-        <>
-          <div className="inspirations__count">
-            <span className="muted" role="status">
-              {notice || (works.length >= limit ? `已滿 ${limit} 個作品` : `${shown} 個公開中`)}
-            </span>
-            <span>
-              {works.length > 1 && (
-                <button
-                  type="button"
-                  className="button button--quiet button--small"
-                  aria-pressed={ordering}
-                  onClick={() => {
-                    setNotice('')
-                    setOrdering(!ordering)
-                  }}
-                >
-                  {ordering ? '排好了' : '排順序'}
-                </button>
-              )}
-              {!ordering && shown > 0 && works.length < limit && add}
-            </span>
-          </div>
-          <ul className="work-cards" aria-label="作品">
-            {works.map((work, index) => (
-              <li key={work.id}>
-                <WorkCard work={work} />
-                {ordering && (
-                  <span className="work-cards__order">
-                    <button type="button" className="button button--secondary button--small" aria-label={`「${work.title}」往前`} disabled={index === 0} onClick={() => void move(work.id, -1)}>
-                      ‹ 往前
-                    </button>
-                    <button type="button" className="button button--secondary button--small" aria-label={`「${work.title}」往後`} disabled={index === works.length - 1} onClick={() => void move(work.id, 1)}>
-                      往後 ›
-                    </button>
-                  </span>
+      <div className={`portfolio-list${sends > 0 ? ' portfolio-list--sent' : ''}`}>
+        {works.length > 0 && (
+          <div className="portfolio-list__works">
+            <div className="inspirations__count">
+              <span className="muted" role="status">
+                {notice || (works.length >= limit ? `已滿 ${limit} 個作品` : `${shown} 個公開中`)}
+              </span>
+              <span>
+                {works.length > 1 && (
+                  <button
+                    type="button"
+                    className="button button--quiet button--small"
+                    aria-pressed={ordering}
+                    onClick={() => {
+                      setNotice('')
+                      setOrdering(!ordering)
+                    }}
+                  >
+                    {ordering ? '排好了' : '排順序'}
+                  </button>
                 )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {portfolio.value && works.length === 0 && <p className="empty">把完工的案子做成作品，傳給新客看。</p>}
-      {portfolio.value && <Sends portfolio={portfolio.value} onOpen={openSending} />}
+                {!ordering && shown > 0 && works.length < limit && add}
+              </span>
+            </div>
+            <ul className="work-cards" aria-label="作品">
+              {works.map((work, index) => (
+                <li key={work.id}>
+                  <WorkCard work={work} />
+                  {ordering && (
+                    <span className="work-cards__order">
+                      <button type="button" className="button button--secondary button--small" aria-label={`「${work.title}」往前`} disabled={index === 0} onClick={() => void move(work.id, -1)}>
+                        ‹ 往前
+                      </button>
+                      <button type="button" className="button button--secondary button--small" aria-label={`「${work.title}」往後`} disabled={index === works.length - 1} onClick={() => void move(work.id, 1)}>
+                        往後 ›
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {portfolio.value && works.length === 0 && <p className="empty">把完工的案子做成作品，傳給新客看。</p>}
+        {portfolio.value && <Sends portfolio={portfolio.value} onOpen={openSending} />}
+      </div>
       {portfolio.value && shown === 0 && works.length < limit && add}
       {shown > 0 && !ordering && (
         <button type="button" className="button button--primary inspirations__add" onClick={() => openSending('new')}>
