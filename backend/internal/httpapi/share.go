@@ -469,7 +469,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
 		for index := range items {
-			items[index] = items[index].WithoutFixReport()
+			items[index] = items[index].ForClient()
 		}
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
 		if c.AcceptedAt != nil {

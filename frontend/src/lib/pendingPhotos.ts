@@ -2,7 +2,7 @@ export type PendingPhoto = { id: number; name: string; file: File }
 
 type PhotoMeta = { id: number; scope: string; name: string; type: string; size: number; savedAt: number }
 
-export const pendingPhotoLimits = { count: 30, bytes: 60 * 1024 * 1024, maxAgeMs: 7 * 24 * 60 * 60 * 1000 }
+export const pendingPhotoLimits = { count: 120, bytes: 120 * 1024 * 1024, maxAgeMs: 7 * 24 * 60 * 60 * 1000 }
 
 const dbName = 'pendingPhotos'
 const metaStore = 'meta'

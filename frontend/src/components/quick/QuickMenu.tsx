@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { formatDay } from '../../lib/schedule.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
-import { draftText, dropQuickDraft, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
+import { draftText, dropQuickDraft, opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { canSendLater, onQuickSend, sendAgain, sendingDraft } from '../../lib/quickSend.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import SpotReminder from '../spots/SpotReminder.tsx'
@@ -36,7 +36,7 @@ function DraftState({ draft, sending }: { draft: QuickDraft; sending: boolean })
   if (canSendLater() && sendsByItself(draft)) {
     return <span className="quick-unsaved__state">連上網路就自動存</span>
   }
-  return draft.pressed && canSendLater() ? <span className="quick-unsaved__state">{draft.kind === 'spot' ? '登出過，要再存一次' : '登出過，要打開再存一次'}</span> : null
+  return draft.pressed && canSendLater() ? <span className="quick-unsaved__state">{opensInForm(draft.kind) ? '登出過，要打開再存一次' : '登出過，要再存一次'}</span> : null
 }
 
 function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'>) {
@@ -58,12 +58,12 @@ function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'
               <span className="muted quick-unsaved__detail">{draftDetail(draft, today)}</span>
               <DraftState draft={draft} sending={sending === draft.id} />
             </span>
-            {(draft.refused || (draft.kind === 'spot' && !sendsByItself(draft))) && (
+            {(draft.refused || (!opensInForm(draft.kind) && !sendsByItself(draft))) && (
               <button type="button" className="button button--secondary button--small" aria-label={`${draft.refused ? '再試一次' : '再存一次'}：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => sendAgain(draft.id)}>
                 {draft.refused ? '再試一次' : '再存一次'}
               </button>
             )}
-            {draft.kind !== 'spot' && (
+            {opensInForm(draft.kind) && (
               <button type="button" disabled={sending === draft.id} className="button button--secondary button--small" aria-label={`繼續：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => onContinue(draft)}>
                 繼續
               </button>

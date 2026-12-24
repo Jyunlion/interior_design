@@ -21,6 +21,7 @@ export const caseParts = [
   'inspirations',
   'concealed-photos',
   'punch-items',
+  'punch-rooms',
   'repairs',
   'outlets',
   'cabinets',

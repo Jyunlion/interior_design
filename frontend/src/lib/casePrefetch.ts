@@ -2,6 +2,7 @@ import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, s
 import { keptPhotosApi } from '../api/keptPhotos.ts'
 import { photoSpotsApi } from '../api/photoSpots.ts'
 import { plansApi } from '../api/plans.ts'
+import { punchWalkApi } from '../api/punchWalk.ts'
 import { resolveCaseTab, type CaseTabState, type DesignView } from './caseTabs.ts'
 
 function designRequests(caseId: number, view: DesignView): void {
@@ -80,6 +81,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
+    punchWalkApi.rooms(caseId)
     plansApi.spots(caseId)
     keptPhotosApi.listOfCase(caseId)
     api.listRepairs(caseId)

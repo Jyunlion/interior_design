@@ -1,0 +1,231 @@
+.punch-board,
+.punch-board__items,
+.punch-board__items > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.punch-board__items {
+  gap: 20px;
+}
+
+.punch-board > .segmented {
+  margin-top: 0;
+}
+
+.punch-board__rooms {
+  display: none;
+}
+
+.punch-board__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.punch-board__items > section {
+  gap: 4px;
+}
+
+.punch-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.punch-board .fold-list > .punch-tiles {
+  padding-top: 8px;
+}
+
+.punch-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.punch-tile > .marked-photo,
+.punch-tile__words {
+  margin-bottom: 6px;
+  border-radius: 6px;
+}
+
+.punch-tile .photo-ring {
+  --ring: 40px;
+}
+
+.punch-tile__words {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 16px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+.punch-tile > strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.punch-tile__about {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.punch-tile__state {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 10px;
+  background: var(--tape);
+  border-radius: 6px 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.punch-tile--passed .punch-tile__state {
+  background: var(--ok);
+  color: #fff;
+}
+
+.punch-detail__head,
+.punch-detail__what {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.punch-detail__what {
+  align-items: baseline;
+}
+
+.punch-detail__what > .badge {
+  flex: none;
+}
+
+.punch-detail__photos {
+  display: grid;
+  gap: 12px;
+}
+
+.punch-detail__photos > figure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.punch-detail__photos .marked-photo {
+  border-radius: 6px;
+}
+
+.punch-detail__photos .marked-photo > img {
+  max-height: 52dvh;
+}
+
+.sheet.punch-detail {
+  padding-bottom: 0;
+}
+
+.punch-detail__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+}
+
+.punch-detail__actions > .button:last-child {
+  flex: 1;
+}
+
+@media (min-width: 600px) {
+  .punch-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 20px 12px;
+  }
+
+  .punch-detail__photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .punch-detail__photos > figure:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .punch-board__columns:has(> .punch-board__rooms) {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+  }
+
+  .punch-board__rooms {
+    position: sticky;
+    top: calc(var(--header-height) + 12px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .punch-board__rooms > button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    background: none;
+    border: 0;
+    border-left: 4px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .punch-board__rooms > button > :last-child {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .punch-board__rooms > [aria-pressed='true'] {
+    border-left-color: var(--tape);
+    background: var(--surface);
+    font-weight: 700;
+  }
+
+  .punch-board > .segmented {
+    width: 280px;
+  }
+}

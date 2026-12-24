@@ -1,6 +1,6 @@
-type Props = { title: string; place?: string; onClose: () => void; onSkip?: () => void }
+type Props = { title: string; place?: string; onClose: () => void; onSkip?: () => void; skipLabel?: string }
 
-function CameraBar({ title, place, onClose, onSkip }: Props) {
+function CameraBar({ title, place, onClose, onSkip, skipLabel = '跳過' }: Props) {
   return (
     <header className="spot-camera__bar">
       <button type="button" className="spot-camera__close" aria-label="關閉" onClick={onClose}>
@@ -10,7 +10,7 @@ function CameraBar({ title, place, onClose, onSkip }: Props) {
       {place && <span className="spot-camera__place">{place}</span>}
       {onSkip && (
         <button type="button" className="spot-camera__text-button" onClick={onSkip}>
-          跳過
+          {skipLabel}
         </button>
       )}
     </header>

@@ -18,7 +18,7 @@ export function only<T extends object>(fields: Fields<T>) {
 }
 
 export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true, unitCost: true })
-export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
+export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true, mark: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true })
 export const newSelectionInput = only<NewSelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true, decideBy: true, leadDays: true })
 export const selectionTradeInput = only<SelectionTradeInput>({ trade: true })
@@ -334,7 +334,7 @@ export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemI
 export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })
 import type { QuickRecordInput, SiteLogInput } from './types.ts'
 export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true, crews: true, captions: true })
-export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true })
+export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true, punchRoom: true, punchRecheck: true })
 import type { CrewShiftInput, CrewShiftUndoInput } from './types.ts'
 const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, visit: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
@@ -363,3 +363,6 @@ export const weeklyReportReminderInput = only<WeeklyReportReminderInput>({ off: 
 import type { ScheduleDraftInput } from './types.ts'
 const scheduleDraftFields = only<ScheduleDraftInput>({ visits: true })
 export const scheduleDraftInput = (input: ScheduleDraftInput) => scheduleDraftFields({ visits: input.visits.map(crewAssignmentInput) })
+import type { PunchRecheckInput, PunchRoomInput } from './types.ts'
+export const punchRoomInput = only<PunchRoomInput>({ room: true, clear: true })
+export const punchRecheckInput = only<PunchRecheckInput>({ itemId: true, passed: true, note: true, photoIds: true, mark: true })

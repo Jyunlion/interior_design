@@ -1,8 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render as renderAlone, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, PunchItem } from '../../api/types.ts'
 import PunchTab from './PunchTab.tsx'
 import { settleEffects } from '../../test/settle.ts'
+
+const render = (page: ReactElement) => renderAlone(<MemoryRouter>{page}</MemoryRouter>)
 
 const caseData: Case = {
   id: 7,
@@ -66,14 +70,17 @@ function stubApi(items: PunchItem[], onRequest: (url: string, init?: RequestInit
     if (answer !== undefined) {
       return json(answer)
     }
-    return json(url.includes('/punch-items') ? items : [])
+    return json(url.endsWith('/punch-items') ? items : [])
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
 
 describe('PunchTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('sends a trade to its crew with a greeting by name and a link', async () => {
     const fetchMock = stubApi([crack], (url, init) => {
@@ -115,16 +122,35 @@ describe('PunchTab', () => {
     })
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
 
-    expect(await screen.findByText('師傅回報已改善，待確認')).toBeInTheDocument()
-    expect(screen.getByText(/師傅回報 1 項已改善/)).toBeInTheDocument()
-    expect(screen.getByText(/阿明 於 .* 回報已改善：鉸鏈調好了/)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: '客浴 改善後照片' })).toBeInTheDocument()
+    expect(await screen.findByText('1 項師傅說好了')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '複驗 1 項' })).toHaveAttribute('href', '/cases/7/walk/recheck')
     expect(screen.queryByRole('button', { name: /傳給木作師傅/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /門關不緊/ }))
+    const detail = within(screen.getByRole('dialog', { name: '缺失 門關不緊' }))
+    expect(detail.getByText(/阿明 於 .* 回報已改善：鉸鏈調好了/)).toBeInTheDocument()
+    expect(detail.getByRole('img', { name: '客浴 改善後照片' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '確認已改善' }))
+    fireEvent.click(detail.getByRole('button', { name: '通過' }))
     await vi.waitFor(() => expect(calls).toContain('/api/punch-items/2/fixed'))
-    fireEvent.click(screen.getByRole('button', { name: '退回請師傅再修' }))
+    await waitFor(() => expect(detail.getByRole('button', { name: '還要改' })).toBeEnabled())
+    fireEvent.click(detail.getByRole('button', { name: '還要改' }))
     await vi.waitFor(() => expect(calls).toContain('/api/punch-items/2/reopen'))
+    fireEvent.click(detail.getByRole('button', { name: '關閉' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('groups the photos by room or by trade and remembers the choice', async () => {
+    stubApi([crack, { ...crack, id: 4, location: '客浴', photoIds: [3], mark: { photoId: 3, x: 0.5, y: 0.5 } }, door])
+    const { unmount } = render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    await screen.findByRole('region', { name: '主臥' })
+    const names = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    expect(names()).toEqual(['客浴 2', '主臥 1'])
+    fireEvent.click(screen.getByRole('button', { name: '依工種' }))
+    expect(names()).toEqual(['木作 1', '油漆 2傳給師傅（2）'])
+    expect(screen.getByRole('button', { name: '傳給油漆師傅（2）' })).toBeInTheDocument()
+    unmount()
+    render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByRole('region', { name: '油漆' })).toBeInTheDocument()
   })
 
   it('keeps the open items first, folds earlier fixes and only opens the form when asked, again and again', async () => {
@@ -145,13 +171,13 @@ describe('PunchTab', () => {
           items = items.map((item) => (url.includes(`/punch-items/${item.id}/`) ? { ...item, status: 'fixed', fixedAt: '2026-12-13T00:00:00Z' } : item))
           return json({})
         }
-        return json(url.includes('/punch-items') ? items : [])
+        return json(url.endsWith('/punch-items') ? items : [])
       }),
     )
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
-    const open = (await screen.findByText('天花板裂縫')).closest('ul') as HTMLElement
-    expect(within(open).queryByText('開關面板歪')).toBeNull()
-    expect(screen.getByText('已改善 1 項').closest('details')).not.toHaveAttribute('open')
+    const open = (await screen.findByRole('button', { name: /天花板裂縫/ })).closest('ul') as HTMLElement
+    expect(within(open).queryByRole('button', { name: /開關面板歪/ })).toBeNull()
+    expect(screen.getByText('複驗通過 1 項').closest('details')).not.toHaveAttribute('open')
     expect(screen.queryByRole('group', { name: '新增缺失' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '新增缺失' }))
@@ -167,10 +193,11 @@ describe('PunchTab', () => {
     expect(created).toHaveLength(1)
     expect(screen.queryByRole('group', { name: '新增缺失' })).toBeNull()
 
-    fireEvent.click(screen.getAllByRole('button', { name: '已改善' })[0])
-    expect(await within(open).findByRole('button', { name: '重新列為待改善' })).toBeVisible()
-    expect(within(open).getByText('天花板裂縫')).toBeInTheDocument()
-    expect(screen.getByText('已改善 1 項')).toBeInTheDocument()
+    fireEvent.click(within(open).getByRole('button', { name: /天花板裂縫/ }))
+    const detail = within(screen.getByRole('dialog', { name: '缺失 天花板裂縫' }))
+    fireEvent.click(detail.getByRole('button', { name: '已改善' }))
+    expect(await detail.findByRole('button', { name: '重新列為待改善' })).toBeVisible()
+    expect(screen.getByText('複驗通過 2 項')).toBeInTheDocument()
   })
 
   it('ignores a reload that answers after a newer one when marking items fixed quickly', async () => {
@@ -198,18 +225,23 @@ describe('PunchTab', () => {
       }),
     )
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
-    const [first, second] = await screen.findAllByRole('button', { name: '已改善' })
-
-    fireEvent.click(first)
+    const markFixed = async (name: RegExp) => {
+      fireEvent.click(await screen.findByRole('button', { name }))
+      const detail = within(screen.getByRole('dialog'))
+      fireEvent.click(detail.getByRole('button', { name: '已改善' }))
+      fireEvent.click(detail.getByRole('button', { name: '關閉' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    await markFixed(/天花板裂縫/)
     await vi.waitFor(() => expect(reloads).toHaveLength(1))
-    fireEvent.click(second)
+    await markFixed(/門關不緊/)
     await vi.waitFor(() => expect(reloads).toHaveLength(2))
 
     await act(async () => reloads[1]())
-    await waitFor(() => expect(screen.getAllByRole('button', { name: '重新列為待改善' })).toHaveLength(2))
+    expect(await screen.findByText('複驗通過 2 項')).toBeInTheDocument()
     await act(async () => reloads[0]())
     await settleEffects()
-    expect(screen.getAllByRole('button', { name: '重新列為待改善' })).toHaveLength(2)
+    expect(screen.getByText('複驗通過 2 項')).toBeInTheDocument()
   })
 
   it('reminds the client to sign acceptance once the fixes waited 3 days', async () => {

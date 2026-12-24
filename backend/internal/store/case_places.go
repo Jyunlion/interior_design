@@ -118,7 +118,7 @@ func (found *spaceSources) addPlace(named placeRow) {
 	case placeBoard:
 		found.boards.add(caseID, SpaceBoard{Name: place})
 	case placePunch:
-		found.punches.add(caseID, PunchItem{Location: place})
+		found.punches.add(caseID, PunchItem{ID: named.id, Location: place})
 	case placeItem:
 		found.items.add(caseID, ClientItem{Name: place, SpecNote: detail})
 	case placeSpot:

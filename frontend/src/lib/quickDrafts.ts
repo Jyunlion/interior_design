@@ -4,7 +4,7 @@ import { announceDrafts, quickDraftKeys, quickDraftPrefix } from './quickDraftKe
 import { randomKey } from './randomKey.ts'
 import { currentLogin } from './sessionHint.ts'
 
-export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失', spot: '同角度照片' } as const
+export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失', spot: '同角度照片', room: '看過的空間', recheck: '複驗' } as const
 
 export type QuickKind = keyof typeof quickKinds
 
@@ -21,6 +21,13 @@ export type QuickDraft = {
   key: string
   pressed: { login: string | null } | null
   refused: string
+  quiet?: boolean
+}
+
+const nothingToFillIn: readonly QuickKind[] = ['spot', 'room', 'recheck']
+
+export function opensInForm(kind: QuickKind): boolean {
+  return !nothingToFillIn.includes(kind)
 }
 
 let lastId = 0
@@ -47,6 +54,8 @@ const contentOf: Record<QuickKind, (value: Record<string, unknown>) => unknown[]
   todo: ({ title }) => [title],
   punch: ({ location, trade, description }) => [location, trade, description],
   spot: ({ name }) => [name],
+  room: ({ room }) => [room],
+  recheck: ({ what }) => [what],
 }
 
 export function photoIdsOf(value: QuickDraft['value']): number[] {

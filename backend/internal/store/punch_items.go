@@ -20,6 +20,8 @@ type PunchItemInput struct {
 	Description string  `json:"description"`
 	Trade       string  `json:"trade"`
 	PhotoIDs    []int64 `json:"photoIds"`
+
+	Mark *PunchMark `json:"mark,omitempty"`
 }
 
 type PunchItem struct {
@@ -33,6 +35,9 @@ type PunchItem struct {
 	FixedAt     *time.Time      `json:"fixedAt"`
 	PhotoIDs    []int64         `json:"photoIds"`
 	FixReport   *PunchFixReport `json:"fixReport"`
+
+	Mark    *PunchMark    `json:"mark,omitempty"`
+	Recheck *PunchRecheck `json:"recheck,omitempty"`
 }
 
 func (input PunchItemInput) normalized() (PunchItemInput, error) {
@@ -42,7 +47,9 @@ func (input PunchItemInput) normalized() (PunchItemInput, error) {
 	if input.Description == "" {
 		return input, fmt.Errorf("%w: punch item description is required", ErrInvalid)
 	}
-	return input, nil
+	var err error
+	input.Mark, err = input.Mark.on(input.PhotoIDs)
+	return input, err
 }
 
 func (s *Store) ListPunchItems(ctx context.Context, caseID int64) ([]PunchItem, error) {
@@ -71,7 +78,7 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 		if err != nil {
 			return nil, fmt.Errorf("scan punch item: %w", err)
 		}
-		item.PhotoIDs = nonNilIDs(photos[item.ID])
+		item.withPhotos(nonNilIDs(photos[item.ID]))
 		item.withFixPhotos(fixPhotos[item.ID])
 		items.add(item.CaseID, item)
 	}
@@ -81,20 +88,29 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 	return items, nil
 }
 
-const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note`
+const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note, mark_photo_id, mark_x, mark_y, recheck_at, recheck_note`
 
 func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem, error) {
 	var item PunchItem
 	var createdAt string
-	var fixedAt, fixReportedAt sql.NullString
-	var fixBy, fixNote string
-	if err := row.Scan(append([]any{&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote}, also...)...); err != nil {
+	var fixedAt, fixReportedAt, recheckAt sql.NullString
+	var fixBy, fixNote, recheckNote string
+	var markPhoto sql.NullInt64
+	var markX, markY sql.NullFloat64
+	if err := row.Scan(append([]any{&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote,
+		&markPhoto, &markX, &markY, &recheckAt, &recheckNote}, also...)...); err != nil {
 		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)
 	item.FixedAt = parseTime(fixedAt)
 	if at := parseTime(fixReportedAt); at != nil {
 		item.FixReport = &PunchFixReport{By: fixBy, Note: fixNote, At: *at, PhotoIDs: []int64{}}
+	}
+	if markPhoto.Valid {
+		item.Mark = &PunchMark{PhotoID: markPhoto.Int64, X: markX.Float64, Y: markY.Float64}
+	}
+	if at := parseTime(recheckAt); at != nil {
+		item.Recheck = &PunchRecheck{Note: recheckNote, At: *at}
 	}
 	return item, nil
 }
@@ -104,10 +120,11 @@ func (s *Store) GetPunchItem(ctx context.Context, id int64) (PunchItem, error) {
 	if err != nil {
 		return PunchItem{}, notFoundIfNoRows(err)
 	}
-	item.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerPunchItem, id)
+	photos, err := photoIDsFor(ctx, s.db, photoOwnerPunchItem, id)
 	if err != nil {
 		return PunchItem{}, err
 	}
+	item.withPhotos(photos)
 	fixPhotos, err := photoIDsFor(ctx, s.db, photoOwnerPunchFix, id)
 	if err != nil {
 		return PunchItem{}, err
@@ -146,6 +163,9 @@ func (s *Store) addPunchItem(ctx context.Context, tx *Tx, caseID int64, input Pu
 	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
 		return 0, err
 	}
+	if err := markPunchPhoto(ctx, tx, id, input.Mark); err != nil {
+		return 0, err
+	}
 	if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
 		return 0, err
 	}
@@ -174,6 +194,9 @@ func (s *Store) UpdatePunchItem(ctx context.Context, id int64, input PunchItemIn
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
 			return err
 		}
+		if err := markPunchPhoto(ctx, tx, id, input.Mark); err != nil {
+			return err
+		}
 		if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
 			return err
 		}
@@ -191,22 +214,26 @@ func (s *Store) SetPunchItemFixed(ctx context.Context, id int64, fixed bool) (Pu
 		if err != nil {
 			return err
 		}
-		now := s.timestamp()
-		status, fixedAt := PunchOpen, sql.NullString{}
-		if fixed {
-			status, fixedAt = PunchFixed, sql.NullString{String: now, Valid: true}
-		} else if err := reopenPunchItem(ctx, tx, id, caseID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET status = ?, fixed_at = ? WHERE id = ?`, status, fixedAt, id); err != nil {
-			return fmt.Errorf("set punch item status: %w", err)
-		}
-		return touchCase(ctx, tx, caseID, now)
+		return s.settlePunchItem(ctx, tx, id, caseID, fixed)
 	})
 	if err != nil {
 		return PunchItem{}, err
 	}
 	return s.GetPunchItem(ctx, id)
+}
+
+func (s *Store) settlePunchItem(ctx context.Context, tx *Tx, id, caseID int64, fixed bool) error {
+	now := s.timestamp()
+	status, fixedAt := PunchOpen, sql.NullString{}
+	if fixed {
+		status, fixedAt = PunchFixed, sql.NullString{String: now, Valid: true}
+	} else if err := reopenPunchItem(ctx, tx, id, caseID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET status = ?, fixed_at = ? WHERE id = ?`, status, fixedAt, id); err != nil {
+		return fmt.Errorf("set punch item status: %w", err)
+	}
+	return touchCase(ctx, tx, caseID, now)
 }
 
 func reopenPunchItem(ctx context.Context, tx *Tx, id, caseID int64) error {

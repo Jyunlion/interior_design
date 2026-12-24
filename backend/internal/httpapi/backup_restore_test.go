@@ -248,6 +248,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, &punch)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch.ID), nil, http.StatusOK, nil)
 	tile := tc.punchItem(caseID, store.PunchItemInput{Location: "客浴", Description: "磁磚空心", Trade: "泥作"})
+	tc.recordQuick(caseID, store.QuickRecordInput{Key: "checked-room-key", PunchRoom: &store.PunchRoomInput{Room: "主臥", Clear: true}}, http.StatusOK)
 	punchDispatch := tc.dispatchPunch(caseID, "泥作")
 	var fixPhoto map[string]int64
 	client.uploadPhotoTo(fmt.Sprintf("/api/share/%s/punch-items/%d/photos", punchDispatch.Token, tile.ID), http.StatusCreated, &fixPhoto)
