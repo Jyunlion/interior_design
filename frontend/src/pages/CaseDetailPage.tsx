@@ -9,7 +9,7 @@ import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
-import { DepositsTab, DesignScheduleTab, DocumentsTab, ExpensesTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
+import { DepositsTab, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -41,7 +41,8 @@ import { permitNotice } from '../lib/permit.ts'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { planStatus } from '../lib/plannedDates.ts'
 import { handoverSignedLine } from '../lib/handover.ts'
-import { designerStageLine } from '../lib/progressStage.ts'
+import { visibleDesignStage } from '../lib/designStage.ts'
+import { designerStageLine, firstCrewStage } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
@@ -196,6 +197,8 @@ function CaseDetailPage() {
   const { summary } = caseData
   const changeTotal = summary.approvedChangeTotal + summary.pendingChangeTotal
   const plan = planStatus(caseData, todayInTaipei())
+  const designStage = visibleDesignStage(caseData)
+  const stageLine = designStage && caseData.stage ? firstCrewStage(caseData.stage) : caseData.stage
   const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
   return (
     <main className="page page--with-bar">
@@ -262,10 +265,15 @@ function CaseDetailPage() {
           收起{sectionNames[section]}
         </button>
       )}
+      {designStage && (
+        <Suspense fallback={<div className="design-stage-space" />}>
+          <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onChanged={setCaseData} />
+        </Suspense>
+      )}
       <section className="case-head">
-        {caseData.stage && caseData.stage.phase !== 'accepted' && (
+        {stageLine && stageLine.phase !== 'accepted' && (
           <p className="case-head__stage" role="group" aria-label="工程階段">
-            {designerStageLine(caseData.stage, caseData.unscheduledTrades)}
+            {designerStageLine(stageLine, caseData.unscheduledTrades)}
           </p>
         )}
         {caseData.handoverSignedAt && <p className="case-head__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}
@@ -275,7 +283,7 @@ function CaseDetailPage() {
         <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={netReceived(summary)} />}
         {summary.contractTotal > 0 && tab !== 'payments' && <CaseRefundLine summary={summary} />}
-        {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示工程款收款進度。</p>}
+        {summary.contractTotal === 0 && !designStage && <p className="hint">業主確認報價後，這裡會顯示工程款收款進度。</p>}
         {(summary.designPaidTotal ?? 0) > 0 && (
           <p className="muted">
             另收設計費 <Money amount={summary.designPaidTotal ?? 0} />，不計入工程款{caseData.budget && caseData.budgetQuote ? '和預算' : ''}

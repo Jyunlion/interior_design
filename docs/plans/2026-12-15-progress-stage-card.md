@@ -15,11 +15,11 @@
 - 「今天」用台北日期；「進行中」＝今天落在排程期間內、且還沒回報完工的工項；已提早回報完工的不算進行中。
 - 「下一步」＝開始日在今天之後、尚未完工的工項中最早的那天，同一天開始的工種一起列。
 - 完成比例＝設計師已確認完工工項的排定天數 ÷ 全部排定天數（起訖含頭尾，無條件捨去），簽約前不顯示；原本算師傅回報完工，#478 改（[shorter-progress-link](2026-12-22-shorter-progress-link.md)）。
-- 有排程但最早的工項還沒開始且都沒完工 → 尚未開工（日期取最早工項）；沒有排程時用案件開工日，開工日已過或沒填就不顯示卡片。
+- 有排程但最早的工項還沒開始且都沒完工 → 尚未開工（日期取最早工項）；沒有排程時用案件開工日。開工前若還在設計階段，第一行改寫「目前：規劃設計」這類設計階段、日期放第二行；簽約後沒有日期寫「已簽約，準備開工」（[design-stage-checklist](2026-12-24-design-stage-checklist.md)）；都沒有才不顯示卡片。
 - 卡片只放工種與日期，不放師傅姓名、電話、備註或工錢。
 
 ## 技術設計
-- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|unscheduled|finished|accepted, startsOn?, current[], next[], percent }`。
+- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|unscheduled|finished|accepted, startsOn?, current[], next[], percent, design? }`。
 - 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 的「待您處理」之後；開工前有設計時程時排在「設計進度」之後（[design-schedule](2026-12-22-design-schedule.md)）。
 
 ## 後續（需求 #375，使用者測試第 16 輪）

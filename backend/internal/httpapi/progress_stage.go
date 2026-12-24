@@ -26,6 +26,8 @@ type shareStage struct {
 	Next         []shareScheduleItem `json:"next"`
 	Checking     []string            `json:"checking,omitempty"`
 	Percent      *int                `json:"percent,omitempty"`
+
+	Design clientDesignStage `json:"design,omitempty"`
 }
 
 func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled []string, contractSigned bool, today string) *shareStage {

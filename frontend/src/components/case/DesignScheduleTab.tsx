@@ -119,9 +119,14 @@ function AgreedEndNote({ schedule }: { schedule: DesignSchedule }) {
   )
 }
 
-function startedText(accepted: boolean, openCount: number): string {
+function startedText(accepted: boolean, started: boolean, openCount: number): string {
   if (accepted) {
     return '已經驗收，業主不再看到設計時程，也不會再提醒你。'
+  }
+  if (!started) {
+    return openCount > 0
+      ? '業主已經簽約，進度連結只列還沒做完的步驟，也會繼續提醒你。做完就勾選，用不到的點開按「不需要」。'
+      : '業主已經簽約，設計步驟都處理完了，進度連結不再列設計步驟。'
   }
   return openCount > 0
     ? '已經開工，沒做完的步驟仍會顯示在業主的施工進度下方，也會繼續提醒你。做完就勾選，用不到的點開按「不需要」。'
@@ -219,7 +224,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
   const suggested = suggestedSteps(steps)
   const accepted = Boolean(caseData.acceptedAt)
   const openCount = steps.filter(isOpenStep).length
-  const canShare = steps.length > 0 && !accepted && (!schedule.started || clientVisibleSteps(schedule).length > 0)
+  const canShare = steps.length > 0 && !accepted && clientVisibleSteps(schedule).length > 0
   const lastDay = steps.at(-1)?.dueOn ?? schedule.startOn
   const agreedEnd = accepted ? undefined : schedule.agreedEnd
 
@@ -267,7 +272,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
         </div>
       )}
       {steps.length === 0 && <StartForm startOn={schedule.startOn} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
-      {steps.length > 0 && schedule.started && <p className="notice">{startedText(accepted, openCount)}</p>}
+      {steps.length > 0 && (schedule.started || schedule.signed) && <p className="notice">{startedText(accepted, schedule.started, openCount)}</p>}
       {!accepted && <AgreedEndNote schedule={schedule} />}
       {suggested.length > 0 && <SuggestedDone steps={suggested} busy={busy} onConfirm={() => void run(() => designStepsApi.setDone(caseId, suggested.map((step) => step.id), true))} />}
       {steps.length > 0 && (

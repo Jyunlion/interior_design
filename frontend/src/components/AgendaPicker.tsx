@@ -71,7 +71,7 @@ function AgendaPicker({ lines, busy, onPick }: PickProps & { lines: AgendaLine[]
   }
   return (
     <>
-      <p className="hint">點一下加入或拿掉。業主問的、上次說下次再談的、見面後 7 天內要決定的，已經先選好。</p>
+      <p className="hint">點一下加入或拿掉。業主問的、問卷要追問的、上次說下次再談的、見面後 7 天內要決定的，已經先選好。</p>
       {agendaGroups(lines).map((group) => (
         <PickGroup key={group.key} group={group} busy={busy} onPick={onPick} />
       ))}

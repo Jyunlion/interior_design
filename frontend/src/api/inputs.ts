@@ -303,3 +303,5 @@ export const agendaOwnLineInput = only<AgendaOwnLineInput>({ title: true })
 export const agendaLineInput = only<AgendaLineInput>({ key: true, title: true, outcome: true, decision: true, move: true })
 export const agendaPick = only<AgendaPick>({ key: true, title: true })
 export const agendaPicksInput = only<AgendaPicksInput>({ lines: true, picked: true })
+import type { DesignStageSkipInput } from './types.ts'
+export const designStageSkipInput = only<DesignStageSkipInput>({ step: true, skipped: true })

@@ -1,0 +1,143 @@
+.design-stage {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.design-stage__bar {
+  display: flex;
+  gap: 2px;
+}
+
+.design-stage__part {
+  flex: 1;
+  height: 4px;
+  background: var(--rule);
+}
+
+.design-stage__part--settled {
+  background: var(--primary);
+}
+
+.design-stage__part--next {
+  background: var(--tape);
+}
+
+.design-stage__row {
+  display: flex;
+  align-items: stretch;
+}
+
+.design-stage__next,
+.design-stage__toggle,
+.design-stage__open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.design-stage__next,
+.design-stage__open {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+.design-stage__toggle {
+  border-left: 1px solid var(--rule);
+  color: var(--primary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.design-stage__next:is(a, button):active,
+.design-stage__toggle:active,
+.design-stage__open:active {
+  background: var(--paper);
+}
+
+.design-stage__next:focus-visible,
+.design-stage__toggle:focus-visible,
+.design-stage__open:focus-visible {
+  outline-offset: -3px;
+}
+
+.design-stage > .error-text {
+  margin: 0;
+  padding: 0 12px 8px;
+}
+
+.design-stage__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.design-stage__step {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 12px;
+}
+
+.design-stage__step + .design-stage__step {
+  border-top: 1px solid var(--rule);
+}
+
+.design-stage__open {
+  padding-inline: 8px;
+}
+
+.design-stage__mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.design-stage__step--done .design-stage__mark {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.design-stage__step--waiting .design-stage__mark,
+.design-stage__step--asked .design-stage__mark {
+  border-color: var(--tape);
+}
+
+.design-stage__step--passed .design-stage__mark,
+.design-stage__step--skipped .design-stage__mark {
+  border-style: dashed;
+}
+
+.design-stage__status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.design-stage__step--passed .design-stage__name,
+.design-stage__step--skipped .design-stage__name {
+  color: var(--muted);
+}
+
+.design-stage__step--asked .design-stage__status,
+.design-stage__step--unsent .design-stage__status {
+  color: var(--ink);
+  font-weight: 600;
+}
