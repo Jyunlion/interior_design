@@ -4,7 +4,7 @@ import type { ProposalOption, ProposalReaction, ProposalSection } from '../api/t
 import { screenUrl } from '../lib/photoSizes.ts'
 import { isGenericTitle, sharedCaption } from '../lib/proposalCaptions.ts'
 import { proposalOptionAnchor } from '../lib/proposals.ts'
-import { photosInOrder, type SpreadPhoto, spreadOf } from '../lib/proposalSpread.ts'
+import { fullWidth, largeImage, photosInOrder, type Shape, shapeInRow, type SpreadPhoto, spreadOf } from '../lib/proposalSpread.ts'
 import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import PaintBand from './PaintBand.tsx'
 import PhotoMarks, { MarkedAs } from './PhotoMarks.tsx'
@@ -22,18 +22,6 @@ type Props = Photos & {
   options: ProposalOption[]
   coverId?: number
   chosenLabel?: string
-}
-
-type Shape = 'lead' | 'wide' | 'half' | 'tall' | 'small' | 'sample'
-
-const fullWidth: Shape[] = ['lead', 'wide']
-const largeImage: Shape[] = [...fullWidth, 'tall']
-
-function shapeInRow(row: SpreadPhoto[], index: number): Shape {
-  if (row.length === 3) {
-    return index === 0 ? 'tall' : 'small'
-  }
-  return row.length === 2 ? 'half' : 'wide'
 }
 
 function Shot({ photo, shape, space, onOpen, photoSrc, marks = {}, onMark, photoAction }: Photos & { photo: SpreadPhoto; shape: Shape; space: string; onOpen: (itemId: number) => void }) {

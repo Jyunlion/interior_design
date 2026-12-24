@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -163,6 +164,39 @@ func TestEditingASentProposalStartsANewVersion(t *testing.T) {
 	if len(listed) != 2 || listed[0].ID != second.ID || listed[0].Status != store.ProposalConfirmed || listed[1].ID != first.ID {
 		t.Fatalf("listed proposals = %+v", listed)
 	}
+}
+
+func TestOnePhotoCoversTheProposalOnEveryVersion(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("沈宅")
+	first, second, third := tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID
+	input := proposalInput(proposalOption("木質", first, second), proposalOption("純白", third))
+	input.Options[0].Sections[0].Items[1].Cover = true
+	input.Options[1].Sections[0].Items[0].Cover = true
+	covers := func(proposal store.Proposal) []int64 {
+		photos := []int64{}
+		for _, option := range proposal.Options {
+			for _, section := range option.Sections {
+				for _, item := range section.Items {
+					if item.Cover {
+						photos = append(photos, item.PhotoID)
+					}
+				}
+			}
+		}
+		return photos
+	}
+	sent := tc.sentProposal(caseID, input)
+	seen := *tc.anonymous().shareView(sent.ShareToken).Proposal
+	revised := tc.proposalAction(sent.ID, "revise", http.StatusOK)
+	for name, photos := range map[string][]int64{"sent": covers(sent), "client": covers(seen.Proposal), "revised": covers(revised)} {
+		if !slices.Equal(photos, []int64{second}) {
+			t.Errorf("%s covers = %v, want only %d", name, photos, second)
+		}
+	}
+	tc.expectCover(caseID, second, "after the designer picked the proposal cover")
 }
 
 func TestUnansweredProposalJoinsClientReminders(t *testing.T) {

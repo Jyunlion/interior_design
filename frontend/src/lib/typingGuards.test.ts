@@ -8,10 +8,11 @@ const keepsTyping = /\buse(?:UnsavedEdit|KeepTyping)(?:<\w+>)?\(/
 const theParentHoldsTheValue: readonly string[] = [
   'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/ChipField.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/FirstMeetingCard.tsx', 'components/FirstMeetingReview.tsx', 'components/InspirationNoteFields.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemForm.tsx', 'components/ItemNameField.tsx',
   'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/ItemTradeField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MeasurementRow.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
-  'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/ProposalSectionCard.tsx', 'components/SelectionPriceField.tsx',
+  'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/SelectionPriceField.tsx',
   'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
   'components/desk/ChoiceCell.tsx', 'components/desk/GridRow.tsx', 'components/desk/MoneyCell.tsx',
   'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
+  'components/proposal/GrowingText.tsx', 'components/proposal/PhotoSheet.tsx', 'components/proposal/SpaceLayout.tsx',
 ]
 
 const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']

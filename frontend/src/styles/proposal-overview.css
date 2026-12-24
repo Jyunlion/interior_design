@@ -110,22 +110,6 @@
   font-weight: 700;
 }
 
-.proposal-thumb__mark {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--ok-soft);
-  color: var(--ok);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.proposal-thumb__mark--dislike {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
 .in-person-undo {
   align-self: flex-start;
 }

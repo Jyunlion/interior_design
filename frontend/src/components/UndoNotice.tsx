@@ -19,7 +19,7 @@ function focusRestored({ scope, label }: Restored) {
   }
 }
 
-function UndoNotice({ removal: { removedLabel, removals, undo }, reveal = false }: Props) {
+function UndoNotice({ removal: { removedLabel, removals, undo, done = '已刪除' }, reveal = false }: Props) {
   const textId = useId()
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -47,7 +47,7 @@ function UndoNotice({ removal: { removedLabel, removals, undo }, reveal = false 
   }
   return (
     <div ref={box} className="notice notice--action" role="status">
-      <span id={textId}>已刪除「{removedLabel}」</span>
+      <span id={textId}>{done}「{removedLabel}」</span>
       <button
         ref={button}
         type="button"

@@ -62,31 +62,28 @@ function ProposalColors({ sectionName, photos, colors, onChange }: Props) {
       {full ? (
         <p className="hint">一個區塊最多 {maxProposalColors} 個配色</p>
       ) : (
-        <details className="help-fold">
-          <summary>加配色</summary>
-          <div className="stack">
-            {photos.length > 0 && (
-              <button type="button" className="button button--secondary button--block" onClick={() => setSampling(true)}>
-                從照片吸色
+        <>
+          {photos.length > 0 && (
+            <button type="button" className="button button--secondary button--block" onClick={() => setSampling(true)}>
+              從照片吸色
+            </button>
+          )}
+          <div className="chip-row">
+            {unused.map((preset) => (
+              <button key={preset.hex} type="button" className="chip-link" onClick={() => onChange([...colors, preset])}>
+                <span className="swatch__color swatch__color--small" style={{ backgroundColor: preset.hex }} />
+                {preset.name}
               </button>
-            )}
-            <div className="chip-row">
-              {unused.map((preset) => (
-                <button key={preset.hex} type="button" className="chip-link" onClick={() => onChange([...colors, preset])}>
-                  <span className="swatch__color swatch__color--small" style={{ backgroundColor: preset.hex }} />
-                  {preset.name}
-                </button>
-              ))}
-            </div>
-            <div ref={form} className="proposal-custom-color">
-              <input type="color" aria-label="自訂顏色" value={custom.hex} onChange={(e) => setCustom({ ...custom, hex: e.target.value })} />
-              <input className="input" aria-label="自訂顏色名稱" placeholder="色名或色號（選填）" maxLength={60} value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
-              <button type="button" className="button button--secondary button--small" onClick={addCustom}>
-                加入
-              </button>
-            </div>
+            ))}
           </div>
-        </details>
+          <div ref={form} className="proposal-custom-color">
+            <input type="color" aria-label="自訂顏色" value={custom.hex} onChange={(e) => setCustom({ ...custom, hex: e.target.value })} />
+            <input className="input" aria-label="自訂顏色名稱" placeholder="色名或色號（選填）" maxLength={60} value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
+            <button type="button" className="button button--secondary button--small" onClick={addCustom}>
+              加入
+            </button>
+          </div>
+        </>
       )}
       {sampling && (
         <Suspense>

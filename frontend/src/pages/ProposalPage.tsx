@@ -4,10 +4,10 @@ import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
 import type { Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
-import CaseNeeds from '../components/CaseNeeds.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ClientBrief from '../components/proposal/ClientBrief.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
 import ProposalOverview from '../components/ProposalOverview.tsx'
@@ -17,6 +17,7 @@ import ProposalSelections from '../components/ProposalSelections.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { loadClientTaste } from '../lib/clientTaste.ts'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { chosenOptionName, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
@@ -65,6 +66,7 @@ function ProposalPage() {
   const ownerId = proposal?.caseId ?? 0
   const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
   const caseData = caseInfo.value
+  const taste = useLoaded(proposal?.status === 'draft' ? `client-taste:${ownerId}` : null, () => loadClientTaste(ownerId))
 
   useEffect(() => {
     let active = true
@@ -107,19 +109,15 @@ function ProposalPage() {
 
   if (proposal.status === 'draft') {
     return (
-      <main className="page page--with-bar">
+      <main className="page page--with-bar page--wide desk">
         <PageHeader title={title} backTo={backTo} />
-        <p className="row">
-          <StatusBadge status="draft" />
-          <span className="muted">{caseData?.name}</span>
-        </p>
-        {proposal.version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
-        <NoticeStack>
-          <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} open onBilled={reloadRevision} />
-        </NoticeStack>
-        <ProposalEditor key={proposal.id} proposal={proposal} onSent={setLoaded} onDeleted={backToList}>
+        <ProposalEditor key={proposal.id} proposal={proposal} caseName={caseData?.name} taste={taste} onSent={setLoaded} onDeleted={backToList}>
+          {proposal.version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+          <NoticeStack>
+            <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} open onBilled={reloadRevision} />
+          </NoticeStack>
           {proposal.version > 1 && <ProposalPreviousReply proposal={proposal} />}
-          <CaseNeeds notes={caseData?.notes} />
+          <ClientBrief notes={caseData?.notes} meeting={taste.value?.meeting ?? null} error={taste.error} />
         </ProposalEditor>
       </main>
     )

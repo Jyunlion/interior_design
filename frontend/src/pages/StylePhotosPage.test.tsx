@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { FirstMeeting, Inspiration } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
@@ -12,10 +12,20 @@ const photos = [inspiration(1, cream), inspiration(2, cream), inspiration(3, cre
 
 const blank: FirstMeeting = { case: { name: '林宅', budget: 0, areaPing: 0, startOn: '', finishOn: '', siteRules: '' }, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, photos: [], done: false }
 
-function show({ meeting = {}, library = photos, path = '' }: { meeting?: Partial<FirstMeeting>; library?: Inspiration[]; path?: string } = {}) {
+function Arrived() {
+  const { pathname, state } = useLocation()
+  return <p>{`${pathname} ${JSON.stringify(state)}`}</p>
+}
+
+type Listed = { id: number; groupId: number; version: number; status: string }
+
+function show({ meeting = {}, library = photos, path = '', proposals = [] }: { meeting?: Partial<FirstMeeting>; library?: Inspiration[]; path?: string; proposals?: Listed[] } = {}) {
   const sent = serveJson(({ method, url, body }) => {
     if (url.endsWith('/inspirations')) {
       return { photos: library, limit: 1000 }
+    }
+    if (url.endsWith('/proposals')) {
+      return method === 'POST' ? { id: 77 } : proposals
     }
     return { ...blank, ...meeting, ...(method === 'POST' ? { photos: (body as { photos: FirstMeeting['photos'] }).photos } : {}) }
   })
@@ -23,6 +33,7 @@ function show({ meeting = {}, library = photos, path = '' }: { meeting?: Partial
     <MemoryRouter initialEntries={[`/cases/1/first-meeting/photos${path}`]}>
       <Routes>
         <Route path="/cases/:caseId/first-meeting/:view?" element={<FirstMeetingPage />} />
+        <Route path="/proposals/:proposalId" element={<Arrived />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -147,4 +158,20 @@ it('keeps the answers when saving fails', async () => {
   fireEvent.click(save)
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(localStorage.getItem('stylePhotos:1')).toContain('"like"')
+})
+
+it('goes on to a proposal with the liked photos: the newest draft, or a new one', async () => {
+  const start = async (proposals: Listed[]) => {
+    keepDraft([[1, 'like'], [2, 'like'], [4, 'dislike']])
+    const shown = show({ path: '?view=result', proposals })
+    fireEvent.click(await screen.findByRole('button', { name: '存到「林宅」' }))
+    fireEvent.click(await screen.findByRole('button', { name: /做設計提案.*放入業主喜歡的 2 張/ }))
+    return shown
+  }
+  const { sent, page } = await start([{ id: 8, groupId: 8, version: 1, status: 'draft' }, { id: 9, groupId: 9, version: 1, status: 'sent' }])
+  expect(await screen.findByText('/proposals/8 {"putLikedPhotos":true}')).toBeInTheDocument()
+  expect(sent.filter(({ method, url }) => method === 'POST' && url.endsWith('/proposals'))).toHaveLength(0)
+  page.unmount()
+  await start([{ id: 9, groupId: 9, version: 1, status: 'sent' }])
+  expect(await screen.findByText('/proposals/77 {"putLikedPhotos":true}')).toBeInTheDocument()
 })

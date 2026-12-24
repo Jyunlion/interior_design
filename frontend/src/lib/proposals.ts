@@ -5,6 +5,7 @@ import { optionLetter } from './selections.ts'
 export const maxProposalOptions = 5
 export const maxProposalSections = 12
 export const maxProposalColors = 12
+export const maxProposalPhotos = 150
 
 export const defaultProposalTitle = '設計提案'
 
@@ -28,6 +29,8 @@ export type DraftSection = { key: number; name: string; description: string; col
 export type DraftOption = { key: number; name: string; description: string; sections: DraftSection[] }
 
 export type ProposalDraft = { title: string; designerNote: string; options: DraftOption[] }
+
+export type ProposalLocation = { putLikedPhotos?: boolean }
 
 let lastKey = 0
 
@@ -86,7 +89,7 @@ export function toProposalDraft(proposal: Proposal): ProposalDraft {
         name: section.name,
         description: section.description,
         colors: section.colors,
-        items: section.items.map(({ photoId, title, spec, reaction }) => ({ photoId, title, spec, ...(reaction && { reaction }) })),
+        items: section.items.map(({ photoId, title, spec, reaction, cover }) => ({ photoId, title, spec, ...(reaction && { reaction }), ...(cover && { cover }) })),
       })),
     })),
   }
@@ -104,15 +107,15 @@ export function toProposalInput(draft: ProposalDraft): ProposalInput {
   }
 }
 
-function sectionHasContent(section: DraftSection): boolean {
+export function sectionHasContent(section: DraftSection): boolean {
   return section.items.length > 0 || section.colors.length > 0 || section.description.trim() !== ''
 }
 
-export function emptyOption(draft: ProposalDraft): DraftOption | undefined {
+export function emptyOption(draft: Pick<ProposalDraft, 'options'>): DraftOption | undefined {
   return draft.options.find((option) => !option.sections.some(sectionHasContent))
 }
 
-export function previewOptions(draft: ProposalDraft): ProposalOption[] {
+export function previewOptions(draft: Pick<ProposalDraft, 'options'>): ProposalOption[] {
   let itemId = 0
   return draft.options.map((option, optionIndex) => ({
     id: option.key,

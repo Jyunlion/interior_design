@@ -9,15 +9,16 @@ export type SpreadPhoto = { item: ProposalItem; label: string; title: string; sp
 export type Spread = { section: ProposalSection; lead?: SpreadPhoto; rows: SpreadPhoto[][]; samples: SpreadPhoto[] }
 
 export function coverPhoto(options: ProposalOption[]): ProposalItem | undefined {
-  const [first] = [chosenOption(options), ...options].flatMap((option) => (option && firstPhoto(option)) ?? [])
-  return first
+  const chosen = chosenOption(options)
+  const firsts = options.flatMap((option) => firstPhoto(option) ?? [])
+  return (chosen && firstPhoto(chosen)) ?? firsts.find(({ cover }) => cover) ?? firsts[0]
 }
 
 export function photoLabel(item: ProposalItem, section: ProposalSection, option: ProposalOption): string {
   return (!isGenericTitle(item.title) && item.title) || `${section.name || option.name}照片 ${section.items.indexOf(item) + 1}`
 }
 
-function isSample({ item: { title, spec } }: SpreadPhoto): boolean {
+export function isSample({ item: { title, spec } }: SpreadPhoto): boolean {
   return spec !== '' && title !== '' && !isGenericTitle(title)
 }
 
@@ -41,4 +42,16 @@ export function photosInOrder(options: ProposalOption[], coverId?: number): Spre
       return [...(lead ? [lead] : []), ...rows.flat(), ...samples]
     }),
   )
+}
+
+export type Shape = 'lead' | 'wide' | 'half' | 'tall' | 'small' | 'sample'
+
+export const fullWidth: Shape[] = ['lead', 'wide']
+export const largeImage: Shape[] = [...fullWidth, 'tall']
+
+export function shapeInRow(row: SpreadPhoto[], index: number): Shape {
+  if (row.length === 3) {
+    return index === 0 ? 'tall' : 'small'
+  }
+  return row.length === 2 ? 'half' : 'wide'
 }

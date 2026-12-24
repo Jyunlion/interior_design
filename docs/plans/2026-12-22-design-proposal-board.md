@@ -13,7 +13,7 @@
 
 ## 畫面
 
-- 設計提案（`ProposalEditor`、`ProposalBoard`）：放在「報價」分頁，因為還沒報價的案件一打開就在這裡，也不用在已有 4 段的「工地」再加一段。編輯頁自動儲存、狀態寫在底部操作列；照片一次選多張、點縮圖才展開品名與規格；刪除方案或區塊用「復原」，不先問。改版時最上面是業主對上一個有回覆版本的選擇、留言與標記照片（`ProposalPreviousReply`，預設展開；業主說都不要時也一樣），再來是收合的「業主需求與備註」（`CaseNeeds`，案件頁也有）；預覽時都不出現。業主頁由上到下是封面 → 狀態 → 跳到方案 → 照片與配色（版面見 [portfolio-like-proposal](2026-12-24-portfolio-like-proposal.md)）→ 選方案、留言與送出，選方案放最後，因為要看完才選。修改次數的提示（`ProposalRevisionNotice`）見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)。
+- 設計提案（`ProposalEditor`、`ProposalBoard`）：放在「報價」分頁，因為還沒報價的案件一打開就在這裡，也不用在已有 4 段的「工地」再加一段。編輯頁自動儲存、狀態寫在底部操作列；照片一次選多張、點照片才出現品名、規格與搬動（排版見[提案初稿](2026-12-24-proposal-from-liked-photos.md)）；刪除方案或區塊用「復原」，不先問。改版時最上面是業主對上一個有回覆版本的選擇、留言與標記照片（`ProposalPreviousReply`，預設展開；業主說都不要時也一樣），再來是收合的「業主需求與備註」（`ClientBrief`）；預覽時都不出現。業主頁由上到下是封面 → 狀態 → 跳到方案 → 照片與配色（版面見 [portfolio-like-proposal](2026-12-24-portfolio-like-proposal.md)）→ 選方案、留言與送出，選方案放最後，因為要看完才選。修改次數的提示（`ProposalRevisionNotice`）見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)。
 
 ## 規則
 

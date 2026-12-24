@@ -4,11 +4,11 @@ import { firstMeetingApi } from '../../api/firstMeeting.ts'
 import { inspirationPhotoUrl } from '../../api/inspirations.ts'
 import type { FirstMeeting, Inspiration, ProposalReaction } from '../../api/types.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../../lib/declinedNeeds.ts'
-import { clientStyles } from '../../lib/inspirationPicks.ts'
+import { clientStyles, reactionCountText } from '../../lib/inspirationPicks.ts'
 import { roomLabel } from '../../lib/inspirations.ts'
 import type { SpreadPhoto } from '../../lib/proposalSpread.ts'
 import {
-  likedPlacesText, photosSeenBefore, reactionCountText, reactionsOf, styleNeedChanges, styleRows, stylesWith, tallyStyles, type StyleOpinion, type StyleReaction, type StyleRow, withEarlier,
+  likedPlacesText, photosSeenBefore, reactionsOf, styleNeedChanges, styleRows, stylesWith, tallyStyles, type StyleOpinion, type StyleReaction, type StyleRow, withEarlier,
 } from '../../lib/stylePhotos.ts'
 import type { StylePhotosDraft } from '../../lib/stylePhotosDraft.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'

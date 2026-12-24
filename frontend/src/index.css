@@ -5030,15 +5030,6 @@ html.share-large .items-table tfoot tr {
   border-radius: 6px;
 }
 
-.proposal-thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .proposal-mark {
   min-height: 44px;
   padding: 0 4px;
@@ -5064,54 +5055,12 @@ html.share-large .items-table tfoot tr {
   font-weight: 700;
 }
 
-.proposal-thumb {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.proposal-thumb img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 8px;
-  background: var(--rule);
-}
-
-.proposal-thumb[aria-expanded='true'] img {
-  box-shadow: 0 0 0 3px var(--primary);
-}
-
-.proposal-thumb__label {
-  display: block;
-  padding: 4px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.proposal-photo-form {
-  padding: 12px;
-  border-radius: var(--radius-control);
-  background: var(--primary-soft);
-}
-
-.proposal-section__head,
 .proposal-custom-color {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.proposal-section__head > .input,
 .proposal-custom-color > .input {
   flex: 1;
   min-width: 0;

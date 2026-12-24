@@ -87,7 +87,8 @@ export function itemReaction(proposal: Pick<Proposal, 'options'>, itemId: number
 }
 
 export function firstPhoto(option: ProposalOption): ProposalItem | undefined {
-  return option.sections.flatMap(({ items }) => items)[0]
+  const items = option.sections.flatMap((section) => section.items)
+  return items.find(({ cover }) => cover) ?? items[0]
 }
 
 export function presentPath(proposalId: number): string {

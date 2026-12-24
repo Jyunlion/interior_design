@@ -136,11 +136,6 @@ export function styleNeedChanges(needs: Pick<Need, 'sourceKey' | 'text'>[], rows
   return { inputs, changes: changes.filter(({ before, after }) => before || after) }
 }
 
-export function reactionCountText(photos: Pick<FirstMeetingPhoto, 'reaction'>[]): string {
-  const liked = photos.filter(({ reaction }) => reaction === 'like').length
-  return [liked > 0 && `喜歡 ${liked} 張`, liked < photos.length && `不喜歡 ${photos.length - liked} 張`].filter(Boolean).join('、')
-}
-
 export function photosSeenBefore({ photos }: Pick<FirstMeeting, 'photos'>, marks: StyleMark[]): FirstMeetingPhoto[] {
   return photos.filter(({ inspirationId }) => !marks.some(({ id, reaction }) => id === inspirationId && reaction !== 'skip'))
 }
