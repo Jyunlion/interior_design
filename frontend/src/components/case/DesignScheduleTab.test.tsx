@@ -56,6 +56,12 @@ describe('DesignScheduleTab', () => {
     expect(onChanged).toHaveBeenCalledOnce()
   })
 
+  it('says the days come from the design agreement', async () => {
+    stubApi({ ...planned, steps: [], promisedDays: 45 })
+    render(<DesignScheduleTab caseData={caseData} />)
+    expect(await screen.findByText(/設計照委託單寫的 45 天排/)).toBeInTheDocument()
+  })
+
   it('suggests proven steps and marks them only after the designer confirms', async () => {
     const requests = stubApi(planned)
     render(<DesignScheduleTab caseData={caseData} />)

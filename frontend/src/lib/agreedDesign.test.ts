@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgreedDesign, AgreedSelection, CabinetLine, ClientTodo, OutletLine } from '../api/types.ts'
-import { settledDesign } from './agreedDesign.ts'
+import { settledDesign, spaceSummary } from './agreedDesign.ts'
+import { outletsTotalText } from './outlets.ts'
 
 const at = '2026-12-20T02:00:00Z'
 
@@ -42,7 +43,13 @@ describe('settledDesign', () => {
     const found = design({}, { outlets: [outlet({}), outlet({ id: 2, kind: '網路', heightCm: null, purpose: '電視' }), outlet({ id: 3, kind: '燈具出線', heightCm: null }), outlet({ id: 4, kind: '業主想加', heightCm: null, purpose: '掃地機' })] })
     const { agreed, open } = settledDesign(found, { todos: [], outlets: { title: '開關插座表', confirmedAt: at, token: 'o' } })
     expect(agreed.spaces[0].outlets.map(({ id }) => id)).toEqual([1, 3])
-    expect(open).toMatchObject([{ title: '開關插座 2 處', names: '客廳 網路・電視（高度還沒定）、客廳 掃地機（設計師整理中）', token: 'o' }])
+    expect(open).toMatchObject([{ title: '開關插座 2 項', names: '客廳 網路・電視（高度還沒定）、客廳 掃地機（設計師整理中）', token: 'o' }])
+  })
+
+  it('counts outlets by quantity, the way the outlet list does', () => {
+    const lines = [outlet({ quantity: 3 }), outlet({ id: 2, kind: '網路', quantity: 2 })]
+    expect(spaceSummary({ ...design({}, { outlets: lines }).spaces[0] })).toBe('開關插座 5')
+    expect(outletsTotalText(lines)).toBe('共 5 個：雙插 3、網路 2')
   })
 
   it('treats a cabinet without a size as open and drops rooms with nothing settled', () => {

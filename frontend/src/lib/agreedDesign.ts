@@ -2,7 +2,7 @@ import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, Cabine
 import { isRequested, sizeMissing } from './cabinets.ts'
 import { clientTodoSubject, clientTodoTitle, isExpired } from './clientTodoList.ts'
 import { formatDate } from './format.ts'
-import { heightUndecided, requestedKind } from './outlets.ts'
+import { heightUndecided, outletCount, requestedKind } from './outlets.ts'
 
 type Progress = Pick<NonNullable<ShareView['progress']>, 'todos' | 'outlets' | 'cabinets'>
 
@@ -133,7 +133,7 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
       ...pricePart(priced.filter(({ line }) => line.priceSent), true),
       ...todos.filter((todo) => !listed.has(todo)).map(todoPart),
       ...pricePart(priced.filter(({ line }) => !line.priceSent), false),
-      ...unfinishedPart('outlets', `開關插座 ${outlets.length} 處`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
+      ...unfinishedPart('outlets', `開關插座 ${outlets.length} 項`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
       ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => `${line.name}（${isRequested(line) ? '設計師整理中' : '尺寸還沒定'}）`), cabinets.length, progress),
     ],
   }
@@ -143,7 +143,7 @@ export function spaceSummary({ selections, cabinets, outlets }: AgreedSpace): st
   return [
     { name: '選材', count: selections.length },
     { name: '櫃體', count: cabinets.length },
-    { name: '開關插座', count: outlets.length },
+    { name: '開關插座', count: outletCount(outlets) },
   ]
     .filter(({ count }) => count > 0)
     .map(({ name, count }) => `${name} ${count}`)

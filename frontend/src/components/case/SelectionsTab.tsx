@@ -29,6 +29,7 @@ import SelectionPriceField from '../SelectionPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SaveToLibrary from './SaveToLibrary.tsx'
+import MeasuredSpacePicks from './MeasuredSpacePicks.tsx'
 import NewSelectionDeadline from './NewSelectionDeadline.tsx'
 import SelectionDecideBy from './SelectionDecideBy.tsx'
 import SelectionPriceDraft from './SelectionPriceDraft.tsx'
@@ -392,6 +393,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從材料庫帶入
         </button>
+        {!asOption && <MeasuredSpacePicks caseId={caseId} value={input.location} onPick={(location) => set({ location })} />}
         <div className="grid-2">
           <label className="field">
             <span>位置</span>

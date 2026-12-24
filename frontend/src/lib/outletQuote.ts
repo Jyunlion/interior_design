@@ -1,10 +1,10 @@
 import { outletsApi } from '../api/client.ts'
-import type { CatalogItem, OutletInput } from '../api/types.ts'
+import type { CatalogItem } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
 import { parseQuantity } from './format.ts'
 import type { ListCount, QuoteChange, QuoteList } from './listQuote.ts'
-import { outletKinds, requestedKind } from './outlets.ts'
+import { countOutlets, outletUnit } from './outlets.ts'
 import { sameTrade } from './tradeKey.ts'
 
 const outletTrade = '水電'
@@ -22,29 +22,6 @@ const kindPatterns: Record<string, RegExp> = {
   單切開關: /單切/,
   雙切開關: /雙切|三路/,
   燈具出線: /燈.*出線|出線口/,
-}
-
-function outletUnit(kind: string): string {
-  return kind.includes('迴路') ? '迴' : '處'
-}
-
-function kindOrder(kind: string): number {
-  const index = outletKinds.findIndex((known) => foldText(known.kind) === foldText(kind))
-  return index < 0 ? outletKinds.length : index
-}
-
-export function countOutlets(outlets: Pick<OutletInput, 'space' | 'kind' | 'quantity'>[]): ListCount[] {
-  const counts = new Map<string, ListCount>()
-  for (const { space, kind, quantity } of outlets) {
-    if (kind === requestedKind) {
-      continue
-    }
-    const counted = counts.get(foldText(kind)) ?? { kind, unit: outletUnit(kind), count: 0, spaces: [] }
-    const known = counted.spaces.find((entry) => entry.space === space)
-    const spaces = known ? counted.spaces.map((entry) => (entry === known ? { space, count: entry.count + quantity } : entry)) : [...counted.spaces, { space, count: quantity }]
-    counts.set(foldText(kind), { ...counted, count: counted.count + quantity, spaces })
-  }
-  return [...counts.values()].sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind))
 }
 
 export function countText({ kind, count, unit }: Pick<ListCount, 'kind' | 'count' | 'unit'>): string {

@@ -87,6 +87,19 @@ describe('SelectionsTab', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('fills the place from a measured space, and leaves it alone for another option', async () => {
+    const answers = (url: string) => (url.endsWith('/measurements') ? [{ name: '主臥' }, { name: '主浴' }] : url.endsWith('/selections') ? [{ ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '' }] : [])
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(answers(String(input))))))
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    const spaces = within(await screen.findByRole('group', { name: '丈量過的空間' }))
+    fireEvent.click(spaces.getByRole('button', { name: '主浴' }))
+    expect(screen.getByLabelText('位置')).toHaveValue('主浴')
+    expect(spaces.getByRole('button', { name: '主浴', pressed: true })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '主浴乾區' } })
+    expect(spaces.queryByRole('button', { pressed: true })).toBeNull()
+  })
+
   it('labels options and starts another option for the same item', async () => {
     const draft = (id: number, spec: string): Selection => ({ ...confirmed, id, item: '地板', spec, status: 'draft', confirmedAt: null, confirmedBy: '' })
     const declined: Selection = { ...confirmed, id: 9, item: '窗簾', spec: '米色', status: 'declined', confirmedAt: null, confirmedBy: '' }

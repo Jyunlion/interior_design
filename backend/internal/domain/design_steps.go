@@ -23,11 +23,15 @@ type PlannedDesignStep struct {
 	DueOn string
 }
 
-var defaultDesignSteps = []struct {
+type defaultDesignStep struct {
 	kind        DesignStepKind
 	name        string
 	workingDays int
-}{
+}
+
+const shortestDesignDays = 4
+
+var defaultDesignSteps = []defaultDesignStep{
 	{DesignStepMeasure, "丈量", 0},
 	{DesignStepLayout, "平面配置", 5},
 	{DesignStepProposal, "提案與風格", 10},
@@ -48,15 +52,47 @@ func (kind DesignStepKind) Valid() bool {
 	return false
 }
 
-func DefaultDesignSteps(calendar WorkCalendar, startOn string) ([]PlannedDesignStep, error) {
+func DesignEndAfter(startOn string, days int) string {
+	start, err := time.Parse(time.DateOnly, startOn)
+	if err != nil || days <= 0 {
+		return ""
+	}
+	return start.AddDate(0, 0, days).Format(time.DateOnly)
+}
+
+func defaultDaysOf(kind DesignStepKind) int {
+	return defaultDesignSteps[slices.IndexFunc(defaultDesignSteps, func(step defaultDesignStep) bool { return step.kind == kind })].workingDays
+}
+
+func (c WorkCalendar) designDaysUntil(startOn, endOn string) int {
+	if endOn == "" {
+		return defaultDaysOf(DesignStepDrawings)
+	}
+	days := c.WorkingDaysBetween(startOn, endOn)
+	if c.allOff() {
+		days = len(datesBetween(startOn, endOn))
+	}
+	return max(days-1, shortestDesignDays)
+}
+
+func workingDaysWithin(designDays int, step defaultDesignStep) int {
+	usual := defaultDaysOf(DesignStepDrawings)
+	if step.workingDays > usual {
+		return designDays + step.workingDays - usual
+	}
+	return (step.workingDays*designDays*2 + usual) / (usual * 2)
+}
+
+func DefaultDesignSteps(calendar WorkCalendar, startOn, designEndOn string) ([]PlannedDesignStep, error) {
 	start, err := time.Parse(time.DateOnly, startOn)
 	if err != nil {
 		return nil, err
 	}
+	designDays := calendar.designDaysUntil(startOn, designEndOn)
 	dayBefore := start.AddDate(0, 0, -1).Format(time.DateOnly)
 	steps := make([]PlannedDesignStep, 0, len(defaultDesignSteps))
 	for _, step := range defaultDesignSteps {
-		dueOn, err := calendar.AddWorkingDays(dayBefore, step.workingDays+1)
+		dueOn, err := calendar.AddWorkingDays(dayBefore, workingDaysWithin(designDays, step)+1)
 		if err != nil {
 			return nil, err
 		}
