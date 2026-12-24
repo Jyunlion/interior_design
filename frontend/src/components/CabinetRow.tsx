@@ -1,17 +1,17 @@
 import type { Cabinet, CabinetInput } from '../api/types.ts'
-import { blankCabinet, cabinetInputOf, cabinetListed, cabinetTitle, isRequested } from '../lib/cabinets.ts'
+import { blankCabinet, cabinetDetails, cabinetInputOf, cabinetListed, cabinetTitle, isRequested, makingText, sizeText } from '../lib/cabinets.ts'
+import { ownSpecs, type Spec, specsText } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import CabinetFields from './CabinetFields.tsx'
-import CabinetSpec from './CabinetSpec.tsx'
 import ListItemPanel from './ListItemPanel.tsx'
-import PlanSpotLink from './plan/PlanSpotLink.tsx'
-import RowEditor from './RowEditor.tsx'
+import SheetRow from './sheet/SheetRow.tsx'
 
 type Props = {
   cabinet: Cabinet
   others: Cabinet[]
   spaces: string[]
   confirmed: boolean
+  shared: Spec[]
   rows: RowEditors
   onSave: (input: CabinetInput) => Promise<boolean>
   onRemove: () => Promise<boolean>
@@ -21,21 +21,17 @@ function startingDraft(cabinet: Cabinet): CabinetInput {
   return isRequested(cabinet) ? { ...blankCabinet(cabinet.space), name: cabinet.name, note: cabinet.note } : cabinetInputOf(cabinet)
 }
 
-function CabinetRow({ cabinet, others, spaces, confirmed, rows, onSave, onRemove }: Props) {
+function CabinetRow({ cabinet, others, spaces, confirmed, shared, rows, onSave, onRemove }: Props) {
   const requested = isRequested(cabinet)
+  const note = cabinet.note ? [{ label: '備註', text: cabinet.note }] : []
+  const own = [...(requested ? [] : ownSpecs(cabinetDetails(cabinet), shared)), ...note]
   return (
-    <li id={`item-${cabinet.id}`} className={`need${cabinet.needsReview ? ' need--review' : ''}`}>
-      <div className="plan-spot-row">
-        <button type="button" className="cabinet-row" aria-expanded={rows.isOpen(cabinet.id)} onClick={() => rows.toggle(cabinet.id)}>
-          <CabinetSpec cabinet={cabinet} />
-          {cabinet.note && <span className="muted">備註：{cabinet.note}</span>}
-          {cabinet.clientNote && <span className="muted">業主備註：{cabinet.clientNote}</span>}
-          {cabinet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填做法和尺寸' : '業主補充的'}</span>}
-          {cabinet.needsReview && <span className="text-warning">還沒看過</span>}
-        </button>
-        <PlanSpotLink kind="cabinet" id={cabinet.id} name={cabinetTitle(cabinet)} />
-      </div>
-      <RowEditor rows={rows} row={cabinet.id}>
+    <SheetRow
+      id={cabinet.id}
+      rows={rows}
+      needsReview={cabinet.needsReview}
+      pin={{ kind: 'cabinet', name: cabinetTitle(cabinet) }}
+      editor={
         <ListItemPanel
           start={startingDraft(cabinet)}
           what={cabinetTitle(cabinet)}
@@ -49,8 +45,17 @@ function CabinetRow({ cabinet, others, spaces, confirmed, rows, onSave, onRemove
           onSave={onSave}
           onRemove={onRemove}
         />
-      </RowEditor>
-    </li>
+      }
+    >
+      <span className="sheet-row__line">
+        <span className="sheet-row__title">{cabinet.name}</span>
+        {!requested && <span className="sheet-row__aside">{makingText(cabinet)}</span>}
+      </span>
+      {!requested && <span className="sheet-row__figures">{sizeText(cabinet)}</span>}
+      {own.length > 0 && <span className="sheet-row__note sheet-row__note--one-line">{specsText(own)}</span>}
+      {cabinet.clientNote && <span className="sheet-row__note">業主備註：{cabinet.clientNote}</span>}
+      {cabinet.addedByClient && <span className="sheet-row__note">{requested ? '業主想加的，點開填做法和尺寸' : '業主補充的'}</span>}
+    </SheetRow>
   )
 }
 

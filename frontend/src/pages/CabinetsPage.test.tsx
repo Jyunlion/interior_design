@@ -56,6 +56,29 @@ describe('CabinetsPage', () => {
     expect(field('門板或面材')).toHaveValue('木紋')
   })
 
+  it('states what every cabinet shares once, and what differs in the row', async () => {
+    const plain = { ...shoes, door: '霧面白', board: '塑合板' }
+    showPage({ ...list, cabinets: [plain, { ...plain, id: 2, space: '主臥', name: '衣櫃' }, { ...plain, id: 3, space: '主臥', name: '床頭櫃', door: '橡木皮', widthCm: null, note: '留插座孔' }] })
+    expect(await screen.findByRole('region', { name: '共用規格' })).toHaveTextContent('門板 霧面白板材 塑合板')
+    expect(screen.getByRole('region', { name: '主臥' })).toHaveTextContent('主臥2 座')
+    expect(screen.getByRole('button', { name: /^衣櫃/ })).toHaveTextContent(/高到頂$/)
+    expect(screen.getByRole('button', { name: /^床頭櫃/ })).toHaveTextContent('門板：橡木皮・備註：留插座孔')
+    fireEvent.click(screen.getByRole('button', { name: /1 座尺寸未定/ }))
+    expect(screen.getByRole('button', { name: /^床頭櫃/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps the client link and past cases under 更多 once confirmed', async () => {
+    showPage({ ...list, awaiting: false, shareToken: 'tok', confirmations: [{ version: 2, lines: [shoes], confirmedAt: '2026-12-21T03:00:00Z', confirmedBy: '王太太' }] })
+    expect(await screen.findByRole('region', { name: '確認狀態' })).toHaveTextContent('業主已確認第 2 版，王太太')
+    expect(screen.queryByRole('button', { name: '開啟業主連結' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: '更多：櫃體表' }))
+    expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(expect.arrayContaining(['開啟業主連結', '從過去案件帶入']))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加櫃子' }))
+    expect(screen.getByRole('region', { name: '加櫃子' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('region', { name: '加櫃子' })).toBeNull()
+  })
+
   it('says what the client asked to change, and that the new version needs a new confirmation', async () => {
     const confirmed = { version: 1, lines: [shoes], confirmedAt: '2026-12-21T03:00:00Z', confirmedBy: '王太太' }
     const wish = { ...shoes, id: 2, space: '全室', name: '行李櫃', addedByClient: true }

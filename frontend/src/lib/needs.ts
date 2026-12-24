@@ -62,11 +62,8 @@ export function needsProgressText(needs: Need[]): string {
   if (wishes.length === 0) {
     return `家裡狀況 ${facts} 項`
   }
-  const musts = needs.filter((need) => need.priority === 'must')
-  const open = unsettledMusts(needs).length
   const settled = wishes.filter((need) => need.status !== 'open').length
-  const mustText = musts.length === 0 ? '' : open > 0 ? `，「一定要」還有 ${open} 項沒處理` : '，「一定要」都處理了'
-  return `共 ${wishes.length} 項，處理了 ${settled} 項${mustText}${facts > 0 ? `（另有家裡狀況 ${facts} 項）` : ''}`
+  return `共 ${wishes.length} 項，處理了 ${settled} 項${facts > 0 ? `（另有家裡狀況 ${facts} 項）` : ''}`
 }
 
 export function needLineOf(need: Need): NeedLine {

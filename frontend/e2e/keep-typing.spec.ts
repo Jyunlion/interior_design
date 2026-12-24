@@ -16,10 +16,10 @@ test('typing survives another row, the back button and a link @iphone', async ({
   const failures = failedApiCalls(page)
   await logIn(page)
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `打字 ${uniqueSuffix()}`, clientName: '林小姐' })
-  const purposes = ['電視櫃', '沙發左', '沙發右', '書桌', '落地窗', '玄關櫃']
+  const purposes = ['電視櫃', '沙發左', '沙發右', '冰箱', '電鍋', '洗衣機', '除濕機', '吸塵器', '掃地機', '書桌', '落地窗', '玄關櫃']
   await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: purposes.map(outlet) })
   const room = page.getByRole('region', { name: '客廳', exact: true })
-  const row = (purpose: string) => room.locator('button.outlet-row').filter({ hasText: purpose })
+  const row = (purpose: string) => room.locator('button.sheet-row__main').filter({ hasText: purpose })
   const typed = room.getByLabel('用途或位置')
 
   await test.step('opening another row saves the first one, without moving the page under the finger', async () => {

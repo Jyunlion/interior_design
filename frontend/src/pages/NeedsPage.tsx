@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { needsApi } from '../api/client.ts'
 import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
@@ -10,15 +10,19 @@ import NeedPriorityBadge from '../components/NeedPriorityBadge.tsx'
 import NeedRow from '../components/NeedRow.tsx'
 import NeedsLeftOutNotice from '../components/NeedsLeftOutNotice.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
+import SheetActionItem from '../components/sheet/SheetActionItem.tsx'
+import { firstMeetingPath } from '../lib/agendaPath.ts'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
 import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
+import { needGaps, needsCount } from '../lib/sheetSummaries.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 
 function NeedsPage() {
   const caseId = Number(useParams().caseId)
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const spacesOf = (list: NeedList) => spaceChoices(list.needs.map((need) => need.space), list.rooms)
   const [declined, setDeclined] = useState(() => loadDeclinedNeeds(caseId))
   function decline(needs: NeedInput[]) {
@@ -38,18 +42,25 @@ function NeedsPage() {
       empty="把業主說過的需求依空間記下來，傳給業主確認。之後做提案、圖面和報價時逐項核對，不會漏做。"
       itemsOf={(list) => list.needs}
       summary={needsProgressText}
+      gaps={needGaps}
+      countOf={needsCount}
       wording={{ title: needTitle, noteOf: (line) => line.note }}
       changesSince={(confirmed, needs) => needChanges(confirmed, needs.map(needLineOf))}
       message={needsMessage}
       reminder={needsReminderMessage}
       imports={(list, run) => (
         <>
-          <FirstMeetingQuestionsLink caseId={caseId} from="needs" />
+          {list.needs.length === 0 ? (
+            <FirstMeetingQuestionsLink caseId={caseId} from="needs" />
+          ) : (
+            <SheetActionItem label="第一次見面要問的" order={4} onSelect={() => navigate(`${firstMeetingPath(caseId)}?from=needs`)} />
+          )}
           <ListImport
             name="從需求調查帶入"
             openLabel="從需求調查帶入"
             hint="業主在需求調查填過的內容。不要的取消勾選，加入後還能改空間和文字。"
             suggestions={needSuggestions(list)}
+            offeredIn={undecided(list).length > 0 ? 'page' : 'menu'}
             keyOf={(need) => need.sourceKey}
             line={(need) => (
               <>

@@ -7,10 +7,11 @@ import ErrorText from './ErrorText.tsx'
 type Props = {
   caseData: Case
   totalTenths: number
+  count: number
   onUpdated: (updated: Case) => void
 }
 
-function MeasuredCaseArea({ caseData, totalTenths, onUpdated }: Props) {
+function MeasuredCaseArea({ caseData, totalTenths, count, onUpdated }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -36,8 +37,13 @@ function MeasuredCaseArea({ caseData, totalTenths, onUpdated }: Props) {
 
   return (
     <div className="stack">
-      <div className="card row">
-        <span>案件坪數：{current > 0 ? `${current} 坪` : '還沒填'}</span>
+      <div className="card row measure-total">
+        <span className="group__main">
+          <strong>
+            {count} 個空間，共 {formatTenths(totalTenths)} 坪
+          </strong>
+          <span className="muted">案件坪數：{current > 0 ? `${current} 坪` : '還沒填'}</span>
+        </span>
         {canApply && (
           <button
             type="button"

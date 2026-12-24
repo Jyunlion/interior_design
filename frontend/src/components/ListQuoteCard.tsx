@@ -7,6 +7,7 @@ import { loadLocalQuote } from '../lib/localDrafts.ts'
 import { changeOrderFor, changesSince, hasLinesFrom, type ListedForQuote, missingFrom, type QuoteList } from '../lib/listQuote.ts'
 import { listSheetPath, quotePath } from '../lib/quoteLinks.ts'
 import ErrorText from './ErrorText.tsx'
+import SheetActionItem from './sheet/SheetActionItem.tsx'
 import '../styles/list-quote.css'
 
 type Shown = { quote: Quote | null; items: DraftItem[] }
@@ -16,7 +17,7 @@ function latestQuote(quotes: Quote[]): Shown {
   return { quote, items: quote ? (loadLocalQuote(quote)?.drafts ?? toDraftItems(quote.items)) : [] }
 }
 
-function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: QuoteList; caseId: number; listed: ListedForQuote }) {
+function ListQuoteCard({ list, caseId, listed: { counts, note }, main = false }: { list: QuoteList; caseId: number; listed: ListedForQuote; main?: boolean }) {
   const [shown, setShown] = useState<Shown | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,9 +56,7 @@ function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: Quote
     return (
       <>
         <ErrorText message={error} />
-        <button type="button" className="button button--secondary" disabled={busy} onClick={() => void startQuote()}>
-          開報價並加入數量
-        </button>
+        <SheetActionItem label="開報價並加入數量" order={2} main={main} disabled={busy} onSelect={() => void startQuote()} />
       </>
     )
   }
@@ -69,10 +68,10 @@ function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: Quote
     return null
   }
   if (draft && changes.length === 0 && (!added || missing.length === 0)) {
-    return (
-      <Link className="button button--secondary" to={added ? quotePath(quote.id, caseId) : listSheetPath(quote.id, caseId, list.sheetParam)}>
-        {added ? `數量都在第 ${quote.version} 版報價草稿裡，看報價` : '把數量加到報價草稿'}
-      </Link>
+    return added ? (
+      <SheetActionItem label="看報價草稿" order={2} main={main} onSelect={() => navigate(quotePath(quote.id, caseId))} />
+    ) : (
+      <SheetActionItem label="把數量加到報價草稿" order={2} main={main} onSelect={() => navigate(listSheetPath(quote.id, caseId, list.sheetParam))} />
     )
   }
   return (

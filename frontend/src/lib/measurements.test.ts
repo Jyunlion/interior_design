@@ -16,6 +16,7 @@ import {
   totalPingTenths,
   withoutHeightText,
 } from './measurements.ts'
+import { measuredSizeText, nextStop } from './measureEntry.ts'
 
 const living = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }
 
@@ -155,5 +156,34 @@ describe('nextMeasurement', () => {
   it('does not count a carried height as something the designer filled in', () => {
     const living = { ...blankMeasurement('客廳'), length: '500', width: '400', height: '285' }
     expect(parseMeasurements([living, nextMeasurement([living], '')])).toMatchObject({ items: [{ name: '客廳' }] })
+  })
+})
+
+describe('entering several spaces in a row', () => {
+  const [first, second] = measurementDrafts([living, { ...living, name: '主臥' }])
+
+  it('goes through the sizes and then to the next space', () => {
+    expect(nextStop([first, second], first.key, { key: first.key, field: 'length' })).toEqual({ key: first.key, field: 'width' })
+    expect(nextStop([first, second], first.key, { key: first.key, field: 'height' })).toEqual({ key: second.key, field: 'length' })
+    expect(nextStop([first, second], second.key, { key: second.key, field: 'note' })).toBeNull()
+  })
+
+  it('starts at the first empty size and asks for a missing name first', () => {
+    expect(nextStop([{ ...first, width: '' }], first.key, null)).toEqual({ key: first.key, field: 'width' })
+    expect(nextStop([first, { ...second, name: '' }], first.key, { key: first.key, field: 'height' })).toEqual({ key: second.key, field: 'name' })
+  })
+
+  it('goes through the openings before leaving the space', () => {
+    const door = newOpening([first], 'door')
+    const window = newOpening([{ ...first, openings: [door] }], 'window')
+    const withOpenings = { ...first, openings: [door, window] }
+    expect(nextStop([withOpenings, second], first.key, { key: door.key, field: 'count' })).toEqual({ key: window.key, field: 'width' })
+    expect(nextStop([withOpenings, second], first.key, { key: window.key, field: 'count' })).toEqual({ key: second.key, field: 'length' })
+  })
+
+  it('sums up a space on one line and says what is missing', () => {
+    expect(measuredSizeText(first)).toBe('520 × 410 × 280 cm')
+    expect(measuredSizeText({ ...first, height: '' })).toBe('520 × 410 cm・沒量天花高')
+    expect(measuredSizeText({ ...first, width: '' })).toBe('還沒填完')
   })
 })

@@ -1,4 +1,5 @@
 import type { Measurement, SurfaceChoice, SurfaceFinish, SurfaceFinishInput, SurfaceInput, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
+import { type SharedSpecs, sharedSpecs } from './sharedSpecs.ts'
 import { cm2PerPing, cmPerChi, doorWidthsCm, floorCm2, formatTenths, openingsCm2, perimeterCm, skirtingCm, tenths, wallCm2 } from './measurements.ts'
 
 export const surfaceKeys: SurfaceKey[] = ['floor', 'wall', 'ceiling', 'skirting']
@@ -131,6 +132,23 @@ export function scheduleRooms(schedule: SurfaceSchedule): RoomView[] {
   const measured = new Set(schedule.rooms.map(({ name }) => name))
   const spaces = new Set([...measured, ...schedule.finishes.map(({ space }) => space)])
   return [...spaces].map((space) => ({ space, measured: measured.has(space), surfaces: surfaceKeys.map((surface) => viewSurface(schedule, space, surface)) }))
+}
+
+export function surfaceRowKey({ space, surface }: Pick<SurfaceView, 'space' | 'surface'>): string {
+  return `${space}-${surface}`
+}
+
+export function finishText({ title, spec }: Pick<FinishView, 'title' | 'spec'>): string {
+  return [title, spec].filter(Boolean).join(' ')
+}
+
+export function sharedSurfaceSpecs(rooms: RoomView[]): SharedSpecs {
+  const chosen = rooms.filter(({ surfaces }) => surfaces.some(({ main }) => main.title))
+  return sharedSpecs(chosen.map(({ surfaces }) => surfaces.map(({ surface, main }) => ({ label: surfaceLabels[surface], text: finishText(main) }))))
+}
+
+export function firstUnchosen(rooms: RoomView[]): SurfaceView | undefined {
+  return rooms.flatMap(({ surfaces }) => surfaces).find(({ main, parts }) => [main, ...parts].some(({ state }) => state === 'unchosen'))
 }
 
 export type SurfaceGaps = { unmeasured: number; unchosen: number; waiting: number; again: number; unsigned: number }

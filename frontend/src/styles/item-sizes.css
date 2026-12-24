@@ -142,11 +142,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+.size-count {
+  margin-left: 6px;
+}
+
 .size-reference li {
   padding-block: 2px;
   overflow-wrap: anywhere;
 }
 
-.size-count {
-  margin-left: 6px;
+summary.size-reference__title {
+  list-style: none;
+  cursor: pointer;
+}
+
+summary.size-reference__title::-webkit-details-marker {
+  display: none;
+}
+
+summary.size-reference__title::after {
+  color: var(--muted);
+  content: '▾' / '';
+}
+
+.size-reference[open] > summary::after {
+  content: '▴' / '';
+}
+
+.size-reference .button {
+  margin: 0 0 4px -12px;
 }

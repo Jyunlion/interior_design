@@ -1,0 +1,50 @@
+import type { CabinetInput, Need, Outlet, OutletInput } from '../api/types.ts'
+import { cabinetDetails, isRequested, sizeMissing } from './cabinets.ts'
+import { unsettledMusts } from './needs.ts'
+import { heightUndecided, requestedKind } from './outlets.ts'
+import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
+
+export type SheetGap = { text: string; ids: number[] }
+
+function sheetGap(ids: number[], text: (count: number) => string): SheetGap[] {
+  return ids.length > 0 ? [{ text: text(ids.length), ids }] : []
+}
+
+function idsOf(rows: { id: number }[]): number[] {
+  return rows.map(({ id }) => id)
+}
+
+export function cabinetGaps(cabinets: (CabinetInput & { id: number })[]): SheetGap[] {
+  return [
+    ...sheetGap(idsOf(cabinets.filter(isRequested)), (count) => `${count} 座業主想加的還沒填規格`),
+    ...sheetGap(idsOf(cabinets.filter((cabinet) => !isRequested(cabinet) && sizeMissing(cabinet))), (count) => `${count} 座尺寸未定`),
+  ]
+}
+
+export function sharedCabinetSpecs(cabinets: CabinetInput[]): SharedSpecs {
+  return sharedSpecs(cabinets.filter((cabinet) => !isRequested(cabinet)).map(cabinetDetails))
+}
+
+export function outletGaps(lines: Pick<Outlet, 'id' | 'kind' | 'heightCm'>[]): SheetGap[] {
+  return [
+    ...sheetGap(idsOf(lines.filter(({ kind }) => kind === requestedKind)), (count) => `${count} 項業主想加的還沒填規格`),
+    ...sheetGap(idsOf(lines.filter((line) => line.kind !== requestedKind && heightUndecided(line))), (count) => `${count} 項高度未定`),
+  ]
+}
+
+export function sharedOutletSpecs(outlets: OutletInput[]): SharedSpecs {
+  return sharedSpecs(outlets.filter(({ kind }) => kind !== requestedKind).map(outletNoteSpecs))
+}
+
+export function outletNoteSpecs({ note }: Pick<OutletInput, 'note'>): Spec[] {
+  return note ? [{ label: '備註', text: note }] : []
+}
+
+export function needGaps(needs: Need[]): SheetGap[] {
+  return sheetGap(idsOf(unsettledMusts(needs)), (count) => `「一定要」還有 ${count} 項沒處理`)
+}
+
+export function needsCount(needs: Need[]): string {
+  const wishes = needs.filter((need) => need.priority !== 'fact' && need.status !== 'skipped')
+  return wishes.length > 0 ? `排進設計 ${wishes.filter(({ status }) => status === 'planned').length}／${wishes.length}` : `${needs.length} 項`
+}

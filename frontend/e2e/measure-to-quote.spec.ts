@@ -4,11 +4,20 @@ import { logIn, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 async function addRoom(page: Page, name: string, [length, width, height]: [string, string, string]) {
-  await page.getByRole('group', { name: '新增空間' }).getByRole('button', { name, exact: true }).click()
+  const names = page.getByRole('group', { name: '新增空間' })
+  await expect(page.getByText('坪數怎麼算')).toBeVisible()
+  if (!(await names.isVisible())) {
+    await page.getByRole('button', { name: '＋ 加空間' }).click()
+  }
+  await names.getByRole('button', { name, exact: true }).click()
   const card = page.getByRole('group', { name, exact: true })
-  await card.getByLabel('長 cm').fill(length)
-  await card.getByLabel('寬 cm', { exact: true }).fill(width)
-  await card.getByLabel('天花高 cm').fill(height)
+  await expect(card.getByLabel('長 cm')).toBeFocused()
+  await page.keyboard.type(length)
+  await page.getByRole('button', { name: '下一格' }).click()
+  await page.keyboard.type(width)
+  await page.keyboard.press('Enter')
+  await expect(card.getByLabel('天花高 cm')).toBeFocused()
+  await page.keyboard.type(height)
   return card
 }
 
@@ -98,7 +107,7 @@ test('measurements typed but not saved survive leaving the page, and 地壁 item
   await page.getByRole('link', { name: '回報價' }).click()
   await page.getByRole('tab', { name: '設計', exact: true }).click()
   await page.getByRole('link', { name: /丈量尺寸.*沒儲存/ }).click()
-  await expect(page.getByRole('group', { name: '浴室', exact: true }).getByLabel('長 cm')).toHaveValue('240')
+  await expect(page.getByRole('button', { name: /^浴室/ })).toContainText('240 × 180 × 240 cm')
   await page.reload()
   await expect(page.getByText(/已還原 .+ 還沒儲存的丈量/)).toBeVisible()
   await page.getByRole('button', { name: '儲存丈量' }).click()

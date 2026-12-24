@@ -1,28 +1,36 @@
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
 import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListKind, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
+import type { SheetGap } from '../lib/sheetSummaries.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
 import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
-import { useGuardedSend } from '../lib/unsavedEdits.ts'
+import type { SharedSpecs, Spec } from '../lib/sharedSpecs.ts'
+import { useGuardedClose, useGuardedSend } from '../lib/unsavedEdits.ts'
 import { type RowEditors, useRowEditors } from '../lib/useRowEditors.ts'
-import ActionBar from './ActionBar.tsx'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
 import ClientWaitReminder from './ClientWaitReminder.tsx'
 import ErrorText from './ErrorText.tsx'
+import OpenedForm from './OpenedForm.tsx'
 import PageHeader from './PageHeader.tsx'
 import ShareActions from './ShareActions.tsx'
+import SharedSpecsCard from './sheet/SharedSpecsCard.tsx'
+import SheetActionItem from './sheet/SheetActionItem.tsx'
+import SheetActions from './sheet/SheetActions.tsx'
+import SheetBar from './sheet/SheetBar.tsx'
+import SheetGaps from './sheet/SheetGaps.tsx'
+import SpaceSection from './sheet/SpaceSection.tsx'
 import '../styles/needs.css'
 
 type Item = { id: number; space: string; needsReview: boolean }
 
 export type RunChange<S> = (change: () => Promise<S>) => Promise<boolean>
 
-type RowControls = { rows: RowEditors; confirmed: boolean }
+type RowControls = { rows: RowEditors; confirmed: boolean; shared: Spec[] }
 
 type ListCalls<S> = { list: (caseId: number) => Promise<S>; share: (caseId: number) => Promise<S>; markReviewed: (caseId: number) => Promise<S>; recordReminder: (caseId: number) => Promise<S> }
 
@@ -34,6 +42,9 @@ type Props<S, I, L> = {
   empty: string
   itemsOf: (list: S) => I[]
   summary: (items: I[]) => string
+  gaps: (items: I[]) => SheetGap[]
+  countOf: (items: I[]) => string
+  shared?: (items: I[]) => SharedSpecs
   changesSince: (confirmed: L[], items: I[]) => string[]
   wording: Pick<ListWording<L>, 'title' | 'noteOf'>
   message: (caseData: MessageCase, again: boolean) => string
@@ -41,7 +52,6 @@ type Props<S, I, L> = {
   imports: (list: S, run: RunChange<S>) => ReactNode
   composer: (list: S, run: RunChange<S>) => ReactNode
   addLabel: string
-  foldsComposer?: boolean
   editedHint?: string
   row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
   version: (lines: L[]) => ReactNode
@@ -62,7 +72,9 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const linkedItem = useRef(linkedId)
   const [sharing, setSharing] = useState(false)
   const [asking, setAsking] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<'start' | 'tap' | null>(null)
+  const composer = useRef<HTMLDivElement>(null)
+  const stopAdding = useGuardedClose(composer, () => setAdding(null))
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseId)
   const awaiting = list?.awaiting ?? false
@@ -76,7 +88,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     }
   }, [list])
 
-  const startsAdding = useEffectEvent((found: S) => props.itemsOf(found).length === 0 || (found.awaiting && !props.foldsComposer))
+  const startsAdding = useEffectEvent((found: S) => props.itemsOf(found).length === 0)
 
   useEffect(() => {
     let active = true
@@ -86,7 +98,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
       .then((found) => {
         if (active) {
           setList(found)
-          setAdding(startsAdding(found))
+          setAdding(startsAdding(found) ? 'start' : null)
         }
       })
       .catch(fail)
@@ -164,37 +176,47 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     )
   }
 
+  const any = props.itemsOf(list).length > 0
+  const sends = list.awaiting && (any || editedSinceSent(list))
   return (
-    <main className="page page--with-bar">
-      {header}
-      <p className="muted">{caseData?.name}</p>
-      <ErrorText message={error} />
-      <ListBody
-        {...props}
-        list={list}
-        messageCase={caseData ?? { name: '', clientName: '' }}
-        waiting={waiting}
-        opened={findOpen(kind, caseId)}
-        sharing={sharing}
-        adding={adding}
-        rows={rows}
-        run={run}
-        onAdding={() => setAdding(true)}
-        onSent={() => void run(() => recordSent(list.shareToken))}
-        onShowNew={() => showNewVersion(list.shareToken)}
-        onReviewed={() => void run(() => calls.markReviewed(caseId))}
-        onRemind={() => void remind()}
-      />
-      {asking && question}
-      {(props.itemsOf(list).length > 0 || editedSinceSent(list)) && (
-        <ActionBar>
-          <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => share()}>
-            {sendLabel(list)}
-          </button>
+    <SheetActions>
+      <main className="page page--with-bar">
+        {header}
+        <p className="sheet-case">{caseData?.name}</p>
+        <ErrorText message={error} />
+        <ListBody
+          {...props}
+          list={list}
+          messageCase={caseData ?? { name: '', clientName: '' }}
+          waiting={waiting}
+          opened={findOpen(kind, caseId)}
+          sharing={sharing}
+          adding={adding}
+          composerArea={composer}
+          rows={rows}
+          run={run}
+          onSent={() => void run(() => recordSent(list.shareToken))}
+          onShowNew={() => showNewVersion(list.shareToken)}
+          onReviewed={() => void run(() => calls.markReviewed(caseId))}
+          onRemind={() => void remind()}
+        />
+        {asking && question}
+        {any && !sends && <SheetActionItem label={sendLabel(list)} order={1} onSelect={() => share()} />}
+        <SheetBar name={name}>
+          {(any || !adding) && (
+            <button type="button" className={`button ${sends || props.extraAction ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
+              {adding ? '完成' : `＋ ${props.addLabel}`}
+            </button>
+          )}
+          {sends && (
+            <button type="button" className="button button--primary" onClick={() => share()}>
+              {sendLabel(list)}
+            </button>
+          )}
           {props.extraAction}
-        </ActionBar>
-      )}
-    </main>
+        </SheetBar>
+      </main>
+    </SheetActions>
   )
 }
 
@@ -204,10 +226,10 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   waiting: CaseClientTodo | null
   opened?: LinkOpen
   sharing: boolean
-  adding: boolean
+  adding: 'start' | 'tap' | null
+  composerArea: RefObject<HTMLDivElement | null>
   rows: RowEditors
   run: RunChange<S>
-  onAdding: () => void
   onSent: () => void
   onShowNew: () => void
   onReviewed: () => void
@@ -220,7 +242,15 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
   const [latest] = list.confirmations
   const edited = editedSinceSent(list)
   const clientSees = edited ? list.sentLines : latest?.lines
+  const shared = props.shared?.(items)
   const toReview = items.filter((item) => item.needsReview).length
+  function openRow(id: number) {
+    if (!rows.isOpen(id)) {
+      rows.open(id)
+    }
+    revealPanel(document.getElementById(`item-${id}`))
+  }
+
   return (
     <>
       {items.length === 0 && !edited ? (
@@ -264,28 +294,24 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
           }
         />
       )}
+      <SheetGaps gaps={props.gaps(items)} onOpen={openRow} />
       {props.imports(list, run)}
-      {props.adding ? (
-        props.composer(list, run)
-      ) : (
-        <button type="button" className="button button--secondary" onClick={props.onAdding}>
-          ＋ {props.addLabel}
-        </button>
-      )}
+      <div ref={props.composerArea} className="sheet-composer">
+        {props.adding === 'start' && props.composer(list, run)}
+        {props.adding === 'tap' && <OpenedForm label={props.addLabel}>{props.composer(list, run)}</OpenedForm>}
+      </div>
+      {shared && <SharedSpecsCard name="共用規格" shared={shared} />}
       {groupBySpace(items).map((group) => (
-        <section key={group.space} className="need-group" aria-label={group.space}>
-          <h2>{group.space}</h2>
-          <ul className="group">
-            {group.lines.map((item) =>
-              props.row(
-                item,
-                list,
-                { rows, confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false },
-                run,
-              ),
-            )}
-          </ul>
-        </section>
+        <SpaceSection key={group.space} space={group.space} count={props.countOf(group.lines)}>
+          {group.lines.map((item) =>
+            props.row(
+              item,
+              list,
+              { rows, confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false, shared: shared?.specs ?? [] },
+              run,
+            ),
+          )}
+        </SpaceSection>
       ))}
       <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
     </>
