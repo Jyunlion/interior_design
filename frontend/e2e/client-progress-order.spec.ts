@@ -130,6 +130,6 @@ test('the completion percentage waits for the signature and the designer, on bot
   await expect(stage).toContainText('約完成 75%')
   await expect(stage).not.toContainText('設計師確認後')
   await page.goto(`/cases/${caseId}`)
-  await expect(page.locator('.case-head__stage')).toContainText('約 75%')
+  await expect(page.getByRole('group', { name: '工程階段' })).toContainText('約 75%')
   await client.close()
 })

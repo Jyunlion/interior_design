@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
+import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -29,9 +30,12 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
     <li>
       <Link className="case-card" to={caseCardPath(c)}>
         <span className="case-card__top">
+          <CaseCover lazy photoId={c.coverPhotoId} size={56}>
+            <span aria-hidden="true">{(c.clientName || c.name).trim().charAt(0)}</span>
+          </CaseCover>
           <span className="group__main">
             <span className="group__title">{c.name}</span>
-            <span className="muted">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
+            <span className="muted case-card__where">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
           </span>
           <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageLabel(stage)}</span>
           <span className="chevron" aria-hidden="true">

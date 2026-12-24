@@ -41,7 +41,7 @@
 
 - 三張表：`case_outlets`、`case_outlet_lists`、`case_outlet_confirmations`（同需求清單的三張）。
 - 後端共用：`store/client_lists.go`、`store/client_list_changes.go`、`httpapi/client_lists.go`；開關插座自己的在 `store/outlets.go`、`httpapi/outlets.go`。
-- 前端共用：`ClientListPage`、`ClientListView`、`ClientListLink`、`ListImport`、`lib/clientList.ts`；常用組合在 `lib/outletPresets.ts`。沒有新增套件。
+- 前端共用：`ClientListPage`、`ClientListView`、`ListImport`、`lib/clientList.ts`；常用組合在 `lib/outletPresets.ts`。沒有新增套件。
 - 分享連結新種類 `outlets`。單案匯出、刪除、備份還原都包含新表。
 
 | 方法 | 路徑 | 說明 |

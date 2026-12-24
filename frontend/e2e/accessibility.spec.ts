@@ -124,7 +124,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await test.step('designer pages', async () => {
     await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('首頁', '/')
-    for (const tab of ['quotes', 'design-agreement', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
+    for (const tab of ['design', 'quotes', 'design-agreement', 'design-steps', 'proposals', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }
     await designer.open('新增案件', '/cases/new')

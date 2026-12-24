@@ -116,7 +116,8 @@ for (const viewport of [
     await test.step('searching for 會議 finds the minutes', async () => {
       await page.goto(`/search?q=${encodeURIComponent(`${caseName} 會議`)}`)
       await page.getByRole('region', { name: '會議紀錄' }).getByRole('link').click()
-      await expect(page.getByRole('tab', { name: '變更會議' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: '設計' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('heading', { name: '會議紀錄' })).toBeVisible()
       await expect(page.getByText('1. 開關插座表：主浴多一個單插')).toBeVisible()
     })
     expect(failures).toEqual([])

@@ -63,6 +63,10 @@ export function stopSplitText(stops: StopDays): string {
   return `已計入上次調整 ${covered} 天／之後新增 ${fresh} 天`
 }
 
+export type StopFacts = { count: number; extendDays: number }
+
+export const noStopFacts: StopFacts = { count: 0, extendDays: 0 }
+
 export type StopAdjustment = { days: number; finishOn: string; reason: string }
 
 export function stopAdjustment(stops: StopDays, finishOn: string, calendar?: WorkCalendar): StopAdjustment | null {

@@ -11,7 +11,7 @@
 不做：記錄約見面的時間。
 
 ## 規則
-- 順序與首頁相同，最多先列 5 件，現場的事不收，見 [case-page-landing](2026-12-22-case-page-landing.md)（#487）。
+- 順序與首頁相同（見 [case-page-landing](2026-12-22-case-page-landing.md)），最多先列 3 件，現場的事也收，見 [case-page-design-tab](2026-12-24-case-page-design-tab.md)（#537）。
 - 同類的錢併成一列（逾期請款、師傅請款），寫筆數與總額，細節在分頁或展開的區塊。
 - 7 天內到期或已逾期的案件待辦也列入；交辦業主的待辦只算在等業主。
 - 首頁有列的案件頁也要有，見 [case-alerts-complete](2026-12-22-case-alerts-complete.md)（#452）；首頁的「稍後」不影響案件頁。

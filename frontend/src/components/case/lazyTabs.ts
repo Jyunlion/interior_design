@@ -1,4 +1,4 @@
-import type { CaseTabState } from '../../lib/caseTabs.ts'
+import { resolveCaseTab } from '../../lib/caseTabs.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 
 export const PaymentsTab = lazyPage(() => import('./PaymentsTab.tsx'))
@@ -8,26 +8,30 @@ export const ScheduleTab = lazyPage(() => import('./ScheduleTab.tsx'))
 export const SelectionsPanel = lazyPage(() => import('./SelectionsPanel.tsx'))
 export const DocumentsTab = lazyPage(() => import('./DocumentsTab.tsx'))
 export const DesignScheduleTab = lazyPage(() => import('./DesignScheduleTab.tsx'))
-export const MeetingsTab = lazyPage(() => import('./MeetingsTab.tsx'))
 export const PunchPanel = lazyPage(() => import('./PunchPanel.tsx'))
 
-const moneyTabs = { payments: PaymentsTab, expenses: ExpensesTab, deposits: DepositsTab }
-const siteTabs = { logs: null, schedule: ScheduleTab, selections: SelectionsPanel, documents: DocumentsTab }
-
+export const MeetingsTab = lazyPage(() => import('./MeetingsTab.tsx'))
+export const DesignAgreementsTab = lazyPage(() => import('./DesignAgreementsTab.tsx'))
+export const ProposalsTab = lazyPage(() => import('./ProposalsTab.tsx'))
+export const DesignOverview = lazyPage(() => import('./DesignOverview.tsx'))
+export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
 export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
 
-export const lazyCaseTabs = [PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab]
+const designTabs = { design: DesignOverview, meetings: MeetingsTab, 'design-agreement': DesignAgreementsTab, 'design-steps': DesignScheduleTab, proposals: ProposalsTab, documents: DocumentsTab, selections: SelectionsPanel }
+const moneyTabs = { payments: PaymentsTab, expenses: ExpensesTab, deposits: DepositsTab }
+const siteTabs = { logs: null, schedule: ScheduleTab }
 
-export function preloadCaseTab({ tab, moneyView, siteView, changeView, quoteView }: CaseTabState): void {
-  if (tab === 'payments') {
+export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab]
+
+export function preloadCaseTab(param: string | null): void {
+  const { tab, designView, moneyView, siteView } = resolveCaseTab(param)
+  if (tab === 'design' || param === null) {
+    void designTabs[designView].preload()
+  } else if (tab === 'payments') {
     void moneyTabs[moneyView].preload()
   } else if (tab === 'site') {
     void siteTabs[siteView]?.preload()
   } else if (tab === 'punch') {
     void PunchPanel.preload()
-  } else if (tab === 'changes' && changeView === 'meetings') {
-    void MeetingsTab.preload()
-  } else if (quoteView === 'design-steps') {
-    void DesignScheduleTab.preload()
   }
 }

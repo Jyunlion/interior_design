@@ -280,6 +280,7 @@ export type Case = CaseInput & {
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
   designStage?: DesignStage | null
+  coverPhotoId?: number
 }
 
 export type BudgetQuote = {
@@ -4159,4 +4160,19 @@ export type ProposalSince = {
   removedColors?: ProposalColor[]
   addedOptions?: string[]
   removedOptions?: string[]
+}
+
+export type CaseCoverInput = { photoId: number | null }
+
+export type CaseCoverChoices = { mode: 'newest' | 'none' | 'picked'; photos: { id: number; takenOn: string }[] }
+
+export type DesignOverview = {
+  final: FinalDesign
+  nextVisit: { startsOn: string; startsAt: string; title: string } | null
+  meetings: number
+  meetingsWaiting: number
+  agreement: { status: DesignAgreement['status']; expired?: boolean } | null
+  steps: { total: number; finished: number; nextName?: string; nextOn?: string }
+  measuredSpaces: number
+  surfaceSpaces: number
 }

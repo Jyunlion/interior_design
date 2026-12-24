@@ -1,44 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { caseTabParam, caseTabs, resolveCaseTab } from './caseTabs.ts'
+import { caseTabParam, caseTabs, type CaseTabState, resolveCaseTab } from './caseTabs.ts'
+
+const landingViews: CaseTabState = { tab: 'quotes', designView: 'design', quoteView: 'quotes', moneyView: 'payments', siteView: 'logs' }
+
+const everyLink: [string, Partial<CaseTabState>][] = [
+  ['design', { tab: 'design' }],
+  ['meetings', { tab: 'design', designView: 'meetings' }],
+  ['design-agreement', { tab: 'design', designView: 'design-agreement' }],
+  ['design-steps', { tab: 'design', designView: 'design-steps' }],
+  ['proposals', { tab: 'design', designView: 'proposals' }],
+  ['documents', { tab: 'design', designView: 'documents' }],
+  ['selections', { tab: 'design', designView: 'selections' }],
+  ['quotes', { tab: 'quotes' }],
+  ['changes', { tab: 'quotes', quoteView: 'changes' }],
+  ['payments', { tab: 'payments' }],
+  ['expenses', { tab: 'payments', moneyView: 'expenses' }],
+  ['deposits', { tab: 'payments', moneyView: 'deposits' }],
+  ['site', { tab: 'site' }],
+  ['logs', { tab: 'site' }],
+  ['schedule', { tab: 'site', siteView: 'schedule' }],
+  ['punch', { tab: 'punch' }],
+]
 
 describe('resolveCaseTab', () => {
-  it('keeps old schedule and logs links on the site tab', () => {
-    expect(resolveCaseTab('schedule')).toEqual({ tab: 'site', siteView: 'schedule', moneyView: 'payments', changeView: 'changes', quoteView: 'quotes' })
-    expect(resolveCaseTab('logs')).toEqual({ tab: 'site', siteView: 'logs', moneyView: 'payments', changeView: 'changes', quoteView: 'quotes' })
-    expect(resolveCaseTab('selections')).toEqual({ tab: 'site', siteView: 'selections', moneyView: 'payments', changeView: 'changes', quoteView: 'quotes' })
-    expect(resolveCaseTab('documents')).toEqual({ tab: 'site', siteView: 'documents', moneyView: 'payments', changeView: 'changes', quoteView: 'quotes' })
+  it.each(everyLink)('keeps ?tab=%s on the screen that shows it', (param, shown) => {
+    expect(resolveCaseTab(param)).toEqual({ ...landingViews, ...shown })
+    expect(resolveCaseTab(param, 'design')).toEqual({ ...landingViews, ...shown })
   })
 
-  it('opens site logs by default', () => {
-    expect(resolveCaseTab('site')).toEqual({ tab: 'site', siteView: 'logs', moneyView: 'payments', changeView: 'changes', quoteView: 'quotes' })
-    expect(caseTabParam('site')).toBe('logs')
+  it('lands an unknown or missing tab where the stage of the case says', () => {
+    expect(resolveCaseTab(null)).toEqual(landingViews)
+    expect(resolveCaseTab('nope', 'design')).toEqual({ ...landingViews, tab: 'design' })
+  })
+})
+
+describe('caseTabParam', () => {
+  it('opens every tab on its own first screen', () => {
+    expect(caseTabs.map(({ key }) => caseTabParam(key))).toEqual(['design', 'quotes', 'payments', 'logs', 'punch'])
+    expect(caseTabs.map(({ key }) => resolveCaseTab(caseTabParam(key)).tab)).toEqual(caseTabs.map(({ key }) => key))
   })
 
-  it('opens expenses inside the money tab', () => {
-    expect(resolveCaseTab('expenses')).toEqual({ tab: 'payments', siteView: 'logs', moneyView: 'expenses', changeView: 'changes', quoteView: 'quotes' })
-    expect(resolveCaseTab('deposits')).toEqual({ tab: 'payments', siteView: 'logs', moneyView: 'deposits', changeView: 'changes', quoteView: 'quotes' })
-    expect(resolveCaseTab('payments').moneyView).toBe('payments')
+  it('opens change orders once the quote is signed', () => {
+    expect(caseTabParam('quotes', true)).toBe('changes')
+    expect(caseTabParam('design', true)).toBe('design')
   })
+})
 
-  it('opens meeting notes inside the change tab', () => {
-    expect(resolveCaseTab('meetings')).toEqual({ tab: 'changes', siteView: 'logs', moneyView: 'payments', changeView: 'meetings', quoteView: 'quotes' })
-    expect(resolveCaseTab('changes').changeView).toBe('changes')
-  })
-
-  it('opens design proposals beside the quotes', () => {
-    expect(resolveCaseTab('proposals')).toEqual({ tab: 'quotes', siteView: 'logs', moneyView: 'payments', changeView: 'changes', quoteView: 'proposals' })
-    expect(resolveCaseTab('design-agreement')).toMatchObject({ tab: 'quotes', quoteView: 'design-agreement' })
-    expect(resolveCaseTab('design-steps')).toMatchObject({ tab: 'quotes', quoteView: 'design-steps' })
-    expect(resolveCaseTab('quotes').quoteView).toBe('quotes')
-  })
-
-  it('falls back to quotes for unknown or missing tabs', () => {
-    expect(resolveCaseTab(null).tab).toBe('quotes')
-    expect(resolveCaseTab('nope').tab).toBe('quotes')
-    expect(resolveCaseTab('payments').tab).toBe('payments')
-  })
-
-  it('stays within five tabs', () => {
-    expect(caseTabs.length).toBeLessThanOrEqual(5)
-  })
+it('stays within five tabs', () => {
+  expect(caseTabs.length).toBeLessThanOrEqual(5)
 })

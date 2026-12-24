@@ -96,17 +96,19 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
         </h2>
         {loaded && !adding && (
           <span className="todos__actions">
-            <button
-              type="button"
-              className="button button--quiet button--small"
-              onClick={() => {
-                setNotice('')
-                onOpenChange?.(true)
-                setApplying(true)
-              }}
-            >
-              套用範本
-            </button>
+            {(listed || todos.length === 0) && (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => {
+                  setNotice('')
+                  onOpenChange?.(true)
+                  setApplying(true)
+                }}
+              >
+                套用範本
+              </button>
+            )}
             <button
               type="button"
               className="button button--quiet button--small"

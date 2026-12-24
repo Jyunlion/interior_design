@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { contractsApi } from '../../api/contracts.ts'
 import { api, errorMessage, estimatesApi } from '../../api/client.ts'
-import type { Case, ConstructionContract, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
+import type { Case, ConstructionContract, CreateQuoteInput, Estimate, Quote, QuoteSource } from '../../api/types.ts'
 import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
 import { contractPath } from '../../lib/contractStatus.ts'
 import { formatNearDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
-import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -16,7 +14,6 @@ import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ContractRow from './ContractRow.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
-import SurfacesLink from './SurfacesLink.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
 function estimateSummary({ version, total, taxRate }: Estimate): string {
@@ -26,8 +23,6 @@ function estimateSummary({ version, total, taxRate }: Estimate): string {
 function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
-  const [spaces, setSpaces] = useState<Measurement[] | null>(null)
-  const [unsavedSpaces, setUnsavedSpaces] = useState(false)
   const [estimate, setEstimate] = useState<Estimate | null>(null)
   const [contracts, setContracts] = useState<ConstructionContract[] | null>(null)
   const navigate = useNavigate()
@@ -38,15 +33,6 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       .listQuotes(caseData.id)
       .then(setQuotes)
       .catch((failure) => setError(errorMessage(failure)))
-    api
-      .listMeasurements(caseData.id)
-      .then((listed) => {
-        const saved = Array.isArray(listed) ? listed : []
-        const local = loadLocalMeasurements(caseData.id)
-        setSpaces(saved)
-        setUnsavedSpaces(local !== null && !matchesSaved(local.drafts, saved))
-      })
-      .catch(() => setSpaces([]))
     estimatesApi
       .list(caseData.id)
       .then((listed) => setEstimate(listed.estimates?.[0] ?? null))
@@ -102,19 +88,6 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
         </span>
         <span aria-hidden="true">›</span>
       </Link>
-      <Link className="group__link measure-link" to={`/cases/${caseData.id}/measurements`}>
-        <span className="group__main">
-          <span className="group__title">丈量尺寸</span>
-          <span className="muted">
-            {spaces && spaces.length > 0
-              ? `${spaces.length} 個空間・地坪合計 ${formatTenths(totalPingTenths(spaces))} 坪，報價可帶入數量`
-              : '自動算坪數、周長，報價可帶入'}
-          </span>
-          {unsavedSpaces && <span className="text-warning">這支手機有還沒儲存的丈量，點進去儲存</span>}
-        </span>
-        <span aria-hidden="true">›</span>
-      </Link>
-      <SurfacesLink caseId={caseData.id} />
       {quotes?.length === 0 && (
         <>
           <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>

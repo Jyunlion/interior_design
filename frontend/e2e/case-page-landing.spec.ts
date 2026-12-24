@@ -4,6 +4,12 @@ import { logIn, todayCrew } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, failedApiCalls, markSent, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
+const photo = {
+  name: 'living-room.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+}
+
 const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 
 async function atRest(page: Page) {
@@ -59,7 +65,25 @@ test('a case card opens the top of the case, and what waits for the client folds
   await expect.poll(() => scrolled(page)).toBe(0)
   await expect(page.getByRole('heading', { name: caseName })).toBeInViewport()
   await expect(page.getByRole('button', { name: '業主進度連結' })).toBeInViewport()
-  await expect.poll(() => topInView(tabs)).toBeLessThan(844 * 1.5)
+  await expect(tabs).toBeInViewport({ ratio: 1 })
+
+  await test.step('a cover photo is uploaded in place and tells the case apart on home', async () => {
+    await page.getByRole('button', { name: '選封面照片' }).click()
+    await page.getByLabel('上傳封面照片').setInputFiles(photo)
+    const cover = page.getByRole('button', { name: '換封面照片' })
+    await expect(cover).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '案件封面' })).toHaveCount(0)
+    await cover.click()
+    await expect(page.getByRole('dialog', { name: '案件封面' }).getByRole('button', { pressed: true })).toBeVisible()
+    await accessibilityChecker(page).check('案件封面')
+    await page.getByRole('button', { name: '關閉', exact: true }).click()
+    await page.goto('/')
+    const thumbnail = card.locator('.case-cover img')
+    await thumbnail.scrollIntoViewIfNeeded()
+    await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await card.click()
+    await expect(tabs).toBeVisible()
+  })
 
   await page.getByRole('button', { name: /^等業主簽變更單 6 件/ }).click()
   const waiting = page.getByRole('region', { name: /^等業主處理/ })

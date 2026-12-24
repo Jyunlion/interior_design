@@ -69,8 +69,12 @@ const gapKinds: Partial<Record<ReadinessGap['kind'], FinalKind>> = {
   sizes_changed: 'sizes',
 }
 
+export function gapKind({ kind }: Pick<ReadinessGap, 'kind'>): FinalKind {
+  return gapKinds[kind] ?? 'selections'
+}
+
 export function gapScreen(caseId: number, gap: ReadinessGap, from: ListEntry): string {
-  return recordScreen(caseId, gapKinds[gap.kind] ?? 'selections', { id: gap.id ?? 0 }, from)
+  return recordScreen(caseId, gapKind(gap), { id: gap.id ?? 0 }, from)
 }
 
 export type OpenGroup = { crew: OpenFinalItem['crew']; items: OpenFinalItem[] }
@@ -106,21 +110,6 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
 }
 
 export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
-
-const listsReachedFromHere: FinalKind[] = ['outlets', 'cabinets']
-
-export function finalRow(design: FinalDesign, today: string): { title: string; detail: string } {
-  const unlisted = design.absent.filter((kind) => listsReachedFromHere.includes(kind)).map((kind) => finalKindNames[kind])
-  const crew = design.open[0]?.crew
-  const settled = design.settled.map(({ kind }) => finalKindNames[kind])
-  const started = design.open.length + design.settled.length > 0
-  const notStarted = [unlisted.length > 0 && `還沒列${unlisted.join('、')}`, design.absent.includes('sizes') && '還沒問家電尺寸'].filter(Boolean).join('，')
-  const parts = [
-    crew ? `最早要用到的是${neededText(crew, today)}` : settled.length > 0 && `已定案：${settled.join('、')}`,
-    notStarted,
-  ]
-  return { title: started ? `定案總覽：${finalHeadline(design)}` : '定案總覽', detail: parts.filter(Boolean).join('；') }
-}
 
 function settledBy(kind: FinalKind, { by, at }: Pick<FinalRecord, 'by' | 'at'>): string {
   const name = kind === 'sizes' ? { client: '業主', designer: '設計師' }[by] ?? by : by

@@ -44,9 +44,9 @@ test('the final design overview empties as the client confirms, and the client k
   const headline = (text: string) => page.getByRole('heading', { name: text, level: 2 })
 
   await test.step('one row on the case page opens what is still open, by the crew that needs it first', async () => {
-    await page.goto(`/cases/${caseId}?tab=documents`)
-    await expect(page.getByRole('link', { name: /^(開關插座表|櫃體表)/ })).toHaveCount(0)
-    await page.getByRole('link', { name: /^定案總覽：還有 4 件沒定/ }).click()
+    await page.goto(`/cases/${caseId}?tab=design`)
+    await expect(page.getByRole('link', { name: /^開關插座表.*還沒傳給業主/ })).toBeVisible()
+    await page.getByRole('link', { name: /^定案總覽.*還有 4 件沒定/ }).click()
     await expect(headline('還有 4 件沒定')).toBeVisible()
     await expect(page.getByRole('region', { name: /進場$|還沒排到/ })).toHaveCount(3)
     await expect(page.getByRole('region', { name: /進場$/ }).first()).toContainText('開關插座表還沒傳給業主確認')

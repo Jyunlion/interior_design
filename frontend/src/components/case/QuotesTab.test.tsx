@@ -2,8 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
-import { saveLocalMeasurements } from '../../lib/localDrafts.ts'
-import { blankMeasurement } from '../../lib/measurements.ts'
 import { sampleContract } from '../../test/contract.ts'
 import QuotesTab from './QuotesTab.tsx'
 
@@ -119,33 +117,6 @@ describe('QuotesTab', () => {
     render(<MemoryRouter><QuotesTab caseData={{ ...caseData, summary: { billingReady: 1 } } as Case} /></MemoryRouter>)
     expect(await screen.findByRole('link', { name: /^去請款：設計費\sNT\$\s50,000$/ })).toHaveClass('button--primary')
     expect(screen.getByRole('link', { name: '繼續編輯第 1 版報價' })).toHaveClass('button--secondary')
-  })
-
-  it('links to the measurements with the measured floor area', async () => {
-    const spaces = [{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }]
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? spaces : []))),
-    )
-    render(
-      <MemoryRouter>
-        <QuotesTab caseData={caseData} />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('1 個空間・地坪合計 6.4 坪，報價可帶入數量')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
-    expect(screen.queryByText(/還沒儲存的丈量/)).toBeNull()
-  })
-
-  it('says when this phone still holds measurements that were not saved', async () => {
-    saveLocalMeasurements(7, [], [{ ...blankMeasurement('客廳'), length: '520', width: '410' }])
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
-    render(
-      <MemoryRouter>
-        <QuotesTab caseData={caseData} />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('這支手機有還沒儲存的丈量，點進去儲存')).toBeInTheDocument()
   })
 
   it('creates the first quote by copying a past case', async () => {

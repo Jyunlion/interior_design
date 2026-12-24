@@ -1,11 +1,10 @@
-import type { Case, DesignStage, DesignStageStep, DesignStageStepKey, DesignStageStepState } from '../api/types.ts'
+import type { Case, DesignStage, DesignStageStep, DesignStageStepKey } from '../api/types.ts'
 import { bookMeetingPath, firstMeetingPath } from './agendaPath.ts'
 import { estimatePath } from './estimates.ts'
 import { finalPath } from './listEntry.ts'
 import { needsPath } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
 import { monthDay } from './moneyLineState.ts'
-import { formatDay } from './schedule.ts'
 
 export const designStageStepNames: Record<DesignStageStepKey, string> = {
   meet: '見面',
@@ -40,17 +39,6 @@ const sendTexts: Partial<Record<DesignStageStepKey, string>> = {
   quote: '把報價單傳給業主',
 }
 
-const stateTexts: Record<DesignStageStepState, string> = {
-  todo: '還沒開始',
-  draft: '還沒傳給業主',
-  unsent: '還沒傳給業主',
-  asked: '業主請你修改',
-  waiting: '等業主回覆',
-  done: '完成',
-  passed: '略過',
-  skipped: '不需要',
-}
-
 export type DesignStepTarget = { to: string } | { tab: string }
 
 export function visibleDesignStage(caseData: Case): DesignStage | null {
@@ -59,10 +47,6 @@ export function visibleDesignStage(caseData: Case): DesignStage | null {
 
 export function isSettledStep({ state }: DesignStageStep): boolean {
   return state === 'done' || state === 'passed' || state === 'skipped'
-}
-
-export function designStepStatus({ state, on }: DesignStageStep): string {
-  return on && state === 'todo' ? formatDay(on) : stateTexts[state]
 }
 
 export function designStepTarget(caseId: number, step: DesignStageStep): DesignStepTarget {
@@ -86,6 +70,10 @@ export function designStepTarget(caseId: number, step: DesignStageStep): DesignS
   }
 }
 
+export function openQuoteId({ steps }: DesignStage): number | undefined {
+  return steps.find(({ key, targetId }) => (key === 'quote' || key === 'sign') && targetId)?.targetId
+}
+
 export function nextStepText(step: DesignStageStep, intakeAnswered = false): string {
   if (step.key === 'proposal' && step.state === 'asked') {
     return '照業主的意見改設計提案'
@@ -106,9 +94,6 @@ export function nextStepLabel({ building }: Pick<DesignStage, 'building'>): stri
   return building ? '報價還沒簽：' : '下一步：'
 }
 
-export function noNextStepText({ clientTurn, dismissed }: Pick<DesignStage, 'clientTurn' | 'dismissed'>): string {
-  if (dismissed) {
-    return '報價不需要'
-  }
+export function noNextStepText({ clientTurn }: Pick<DesignStage, 'clientTurn'>): string {
   return clientTurn ? '等業主回覆' : '先處理上面列的事'
 }

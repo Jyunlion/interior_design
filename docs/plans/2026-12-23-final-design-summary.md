@@ -13,7 +13,7 @@
 
 ## 畫面
 
-- 入口：案件頁一列「定案總覽：還有 3 件沒定」，下一行寫最早要用到的工種與日期。這一列取代「設計提案」與「工地」四頁原本的「開關插座表」「櫃體表」兩列，案件頁變短；還沒列的表會寫在這一列，照名稱也找得到。需求清單是設計的起點，在「設計提案」仍有自己的一列。
+- 入口：「設計」分頁總覽的最後一列「定案總覽　還有 3 件沒定」，工地也有捷徑（[case-page-design-tab](2026-12-24-case-page-design-tab.md)（#537））。需求清單、開關插座表、櫃體表在同一頁各有一列，寫自己的狀態。
 - 設計師頁（`/cases/:id/final`），由上而下：
   1. 還沒定的，依工種分組（「水電 12/26（六）進場」）。每件點文字到對應畫面，右邊按鈕直接傳 LINE 或提醒業主，和進場準備同一顆。
   2. 沒請業主簽名的圖面。
@@ -44,7 +44,7 @@
 ## 技術設計
 
 - `store/final_design.go`、`store/final_design_client.go`：平行讀取（`Store.Together`），設計師 12 次、業主 12 次查詢，不隨筆數增加。工種判斷 `wiresOutlets`、`buildsCabinets`、`concernsTrade` 和進場準備共用；測試確認進場準備會問業主的每一件都出現在這裡，而且對到同一組工班。
-- 前端：`lib/finalDesign.ts`、`components/case/{FinalDesignLink,ReadinessGapRow}.tsx`（後者從進場準備抽出共用）、`pages/{FinalDesignPage,AgreedDesignPage}.tsx`、`styles/final-design.css`。清單頁用 `?via=final` 記得返回定案總覽（`lib/listEntry.ts`）。沒有新增套件、資料表或寫入。
+- 前端：`lib/finalDesign.ts`、`components/case/ReadinessGapRow.tsx`（從進場準備抽出共用）、`pages/{FinalDesignPage,AgreedDesignPage}.tsx`、`styles/final-design.css`。清單頁用 `?via=final` 記得返回定案總覽（`lib/listEntry.ts`）。沒有新增套件、資料表或寫入。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|

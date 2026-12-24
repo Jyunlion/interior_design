@@ -23,6 +23,8 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 		fmt.Sprintf("/api/cases/%d/design-steps", caseID),
 		fmt.Sprintf("/api/cases/%d/selection-orders", caseID),
 		fmt.Sprintf("/api/cases/%d/material-orders", caseID),
+		fmt.Sprintf("/api/cases/%d/design-overview", caseID),
+		fmt.Sprintf("/api/cases/%d/cover", caseID),
 	}
 	orderSelection := func(spec string) {
 		selection := tc.addSelection(caseID, store.SelectionInput{Location: spec, Item: "地磚", Spec: spec, Trade: "泥作"})

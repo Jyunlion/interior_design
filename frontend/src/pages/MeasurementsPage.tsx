@@ -203,7 +203,7 @@ function MeasurementsPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="丈量尺寸" backTo={`/cases/${caseId}`} />
+      <PageHeader title="丈量尺寸" backTo={`/cases/${caseId}?tab=design`} />
       {caseData && <p className="muted">{caseData.name}</p>}
       {conflict && (
         <MeasurementConflict saved={savedSpaces} local={conflict} onUseLocal={() => continueUnsaved(conflict)} onUseSaved={discardUnsaved} />
@@ -291,7 +291,7 @@ function MeasurementsPage() {
           </div>
           <ErrorText message={error} reveal />
           <ActionBar status={dirty && !busy ? saveStatusText({ phase: 'idle' }, true, stashedAt) : status}>
-            <Link className="button button--secondary" to={`/cases/${caseId}`}>
+            <Link className="button button--secondary" to={`/cases/${caseId}?tab=quotes`}>
               回報價
             </Link>
             <button className="button button--primary" type="submit" disabled={busy || !dirty}>

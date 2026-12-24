@@ -5,7 +5,7 @@ import { scheduleSummary, surfacesPath } from '../../lib/surfaces.ts'
 
 const about = '每個空間的地板、牆面、天花、踢腳用什麼、多少面積'
 
-function SurfacesLink({ caseId, from }: { caseId: number; from?: 'selections' }) {
+function SurfacesLink({ caseId }: { caseId: number }) {
   const [detail, setDetail] = useState(about)
 
   useEffect(() => {
@@ -20,7 +20,7 @@ function SurfacesLink({ caseId, from }: { caseId: number; from?: 'selections' })
   }, [caseId])
 
   return (
-    <Link className="group__link measure-link" to={surfacesPath(caseId, from)}>
+    <Link className="group__link measure-link" to={surfacesPath(caseId, 'selections')}>
       <span className="group__main">
         <span className="group__title">面材表</span>
         <span className="muted">{detail}</span>
