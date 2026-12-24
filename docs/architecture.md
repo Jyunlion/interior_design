@@ -133,7 +133,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 連線與延遲：正式站到 Neon 每次查詢約多 10 ms 來回，查詢次數比單句快慢更要緊。連線池 10 條（閒置也保留 10 條，避免每次重連）；同一請求裡互不相依的讀取用 `Store.concurrently` 一起跑，全站搜尋（`concurrentlyUpTo`）與 `httpapi` 組公開連結頁、業主待辦的讀取（`Store.Together`＋`share_reads.go`，最長的一串排最前面）一次最多 5 個步驟，不占滿連線池，在 `ReadSnapshot` 交易內自動改成逐一執行；案件分頁列表用 `listOfCase`，列表的附屬讀取用 `togetherUnlessBesideOthers`（已和別的讀取並排時逐一讀，才不會相乘）；`httpapi` 要補的摘要欄位用 `CaseEnricher` 跟 store 的摘要同一波跑，不要等列表回來再查。並行的步驟只能寫各自的欄位，不要整個複製共用的結構（`for _, c := range cases` 也算複製，`-race` 會抓到）。查詢與來回次數上限寫在 `home_round_trips_test.go`、`money_round_trips_test.go`（另限制每頁同時最多 8 句）、`case_summary_test.go`、`share_round_trips_test.go`、`share_payments_query_count_test.go`；加摘要欄位超標時先併進現有查詢或同一波。
 - JIT：`schema.sql` 把資料庫預設 `jit` 關掉；案件摘要約 130 案就超過 JIT 門檻，編譯一次要 100 ms 以上，用不到。
 - 同一請求重複讀同一案件：唯讀路徑用 `store.WithLoadedCase`（案件）與 `store.WithCaseReads`（分享代碼、照片擁有者、報價／變更單項目各查一次，可並行使用）；寫入路徑不要設定。公開連結的 `LinkFingerprint` 一定先讀完再讀內容，不能一起跑：先讀內容的話，中途改過的內容會被當成業主看過。
-- Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時整份執行；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。
+- Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時比對指紋，版本不同才套用，而且只執行會改變東西的語句、一次鎖一張表（[schema-start-locks](plans/2026-12-24-schema-start-locks.md)）；`ALTER TABLE` 一句只做一件事，新的 Go 補資料要加進 `dataFillStatements`，`DROP TABLE IF EXISTS crew_outlet_views` 不能刪（退版時靠它清掉指紋）；測試要模擬舊資料庫時在 SQL 前加 `storetest.StartOfOlderServer`；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。
 - 新資料表自動納入備份（`backup_tables.go` 只列不備份的表：登入、自動備份紀錄）；要在還原測試補種子資料。
 
 ## API 規範
@@ -177,7 +177,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ### 與基本規則不同處
 
 - 依技術分層（`store`、`httpapi`）而不是依功能分套件：專案從單一 store 長大，套件內已依功能分檔。改成依功能分套件是大型重構，要另開項目。
-- 沒有版本化 migration 工具：用冪等的 `schema.sql` 在啟動時套用。單一資料庫、單一 instance，追加式語句足夠；需要刪改欄位或大量回填時再評估導入 goose。
+- 沒有版本化 migration 工具：用冪等的 `schema.sql` 在版本不同的第一次啟動時套用。單一資料庫、單一 instance，追加式語句足夠；需要刪改欄位或大量回填時再評估導入 goose。
 - 時間欄位用 `TEXT` 而不是 `timestamptz`、早期布林值用整數 0／1、`case_warranty_items.id` 是 `BIGSERIAL`：沿用早期版本的型別，程式統一透過 `store` 轉換。改型別要寫資料轉換並經擁有者核准（動到正式資料）。
 - 錯誤格式不是 RFC 9457：只有自己的前端在用，維持現有格式。
 - 前端用 `pages`／`components`／`lib` 而不是 `features/`：早於範本規則，維持現狀。

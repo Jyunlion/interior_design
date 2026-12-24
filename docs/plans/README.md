@@ -321,3 +321,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [who-owes-me](2026-12-24-who-owes-me.md) | 收支頁先看誰欠我錢，該收與該付分兩邊，列上催款與記收款 | #579 |
 | [schedule-after-signing](2026-12-24-schedule-after-signing.md) | 簽約後看板就有空白列、依報價一次排出初稿、同工地重疊提醒、改日期可復原 | #580 |
 | [call-lookup](2026-12-24-call-lookup.md) | 來電速查：打案名加空間，第一列就回答定到哪；空間現況一鍵傳 LINE | #581 |
+| [schema-start-locks](2026-12-24-schema-start-locks.md) | 啟動時版本相同就不套用 schema，部署時不鎖住正在服務的資料庫，冷啟動更快 | #587 |
