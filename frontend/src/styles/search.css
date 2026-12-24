@@ -1,0 +1,21 @@
+.search-answers__client {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.search-answers__line {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-results {
+  display: contents;
+}

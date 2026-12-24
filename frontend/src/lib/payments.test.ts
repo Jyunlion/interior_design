@@ -376,6 +376,8 @@ describe('combinedReminderMessage', () => {
       { ...base, name: '第 3 期', label: '工程款（第 3 期）', amount: 100000, status: 'overdue', dueOn: '2026-12-12', shareToken: 'three' },
     ], today)
     expect(message).toContain('王小姐您好，「王宅」以下 2 期款項還沒收到，共 NT$ 400,000，想跟您確認一下：')
+    expect(message).toContain('・工程款（第 2 期） NT$ 300,000（付款期限 12/10（四）），明細：')
+    expect(message).not.toContain('請於')
     expect(message).toContain('方便的話再麻煩安排')
   })
 

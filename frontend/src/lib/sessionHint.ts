@@ -1,6 +1,7 @@
 import { keptAnswers, keptPhotos } from '../offline/names.ts'
 
 const signedInKey = 'signed-in'
+export const recentsKey = 'recents'
 
 export function currentLogin(): string | null {
   try {
@@ -27,6 +28,7 @@ export function rememberSignedIn(signedIn: boolean): void {
   try {
     if (!signedIn) {
       localStorage.removeItem(signedInKey)
+      localStorage.removeItem(recentsKey)
     } else if (currentLogin() === null) {
       localStorage.setItem(signedInKey, String(Math.random()))
     }

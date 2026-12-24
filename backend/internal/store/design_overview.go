@@ -39,6 +39,7 @@ type DesignOverview struct {
 	MeetingsWaiting int                      `json:"meetingsWaiting"`
 	Agreement       *DesignOverviewAgreement `json:"agreement"`
 	Steps           DesignStepsOverview      `json:"steps"`
+	Spaces          int                      `json:"spaces"`
 	MeasuredSpaces  int                      `json:"measuredSpaces"`
 	SurfaceSpaces   int                      `json:"surfaceSpaces"`
 }
@@ -49,11 +50,16 @@ func (s *Store) CaseDesignOverview(ctx context.Context, caseID int64) (DesignOve
 		return DesignOverview{}, err
 	}
 	overview := DesignOverview{}
-	found, err := s.readFinalSources(ctx, c, func(ctx context.Context) error { return s.readDesignOverview(ctx, caseID, &overview) })
+	places := newSpaceSources()
+	found, err := s.readFinalSources(ctx, c,
+		func(ctx context.Context) error { return s.readDesignOverview(ctx, caseID, &overview) },
+		func(ctx context.Context) error { return s.readPlaces(ctx, oneCase(caseID), places) },
+		func(ctx context.Context) error { return s.readSpacesQuote(ctx, caseID, places) })
 	if err != nil {
 		return DesignOverview{}, err
 	}
 	overview.Final = found.finalDesign()
+	overview.Spaces = len(places.spacesOf(c).Spaces)
 	return overview, nil
 }
 

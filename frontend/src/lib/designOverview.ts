@@ -148,8 +148,8 @@ export function surfacesState({ surfaceSpaces, measuredSpaces }: DesignOverview)
   return surfaceSpaces >= measuredSpaces ? done(`${surfaceSpaces} 個空間`) : started(`${surfaceSpaces}/${measuredSpaces} 個空間`)
 }
 
-export function spacesState({ measuredSpaces }: DesignOverview): RowState {
-  return measuredSpaces > 0 ? started(`${measuredSpaces} 間`) : { text: '一間一間看', mark: 'none' }
+export function spacesState({ spaces }: DesignOverview): RowState {
+  return spaces > 0 ? started(`${spaces} 個空間`) : { text: '一間一間看', mark: 'none' }
 }
 
 export function drawingsState(overview: DesignOverview): RowState {

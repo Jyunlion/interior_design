@@ -266,9 +266,16 @@
   width: 92px;
 }
 
+.space-gaps__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+}
+
 .space-gaps h2 {
   margin: 0;
-  padding: 8px 16px;
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
@@ -279,7 +286,7 @@
   list-style: none;
 }
 
-.space-gaps a {
+.space-gaps li a {
   display: grid;
   grid-template-columns: 8.5rem minmax(0, 1fr);
   align-items: center;

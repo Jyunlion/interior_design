@@ -52,6 +52,17 @@
   font-weight: 700;
 }
 
+.side-nav__link[aria-keyshortcuts]::after {
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  content: '/' / '';
+}
+
 .side-nav__link:hover {
   background: var(--paper);
 }

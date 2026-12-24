@@ -38,7 +38,8 @@ describe('clientRequests', () => {
     expect(convertedRequestMessage('王太太', request, { number: 2, total: 3000, replyBy: '' })).toBe(
       '王太太您好，您提的「主臥」已整理成變更單 #2，追加 NT$ 3,000，請看連結簽認：',
     )
-    expect(convertedRequestMessage('王太太', request, { number: 2, total: 3000, replyBy: '2026-12-14' })).toContain('請於 12/14（一）前看連結簽認：')
+    expect(convertedRequestMessage('王太太', request, { number: 2, total: 3000, replyBy: '2026-12-14' }, '2026-12-14')).toContain('請於 12/14（一）前看連結簽認：')
+    expect(convertedRequestMessage('王太太', request, { number: 2, total: 3000, replyBy: '2026-12-14' }, '2026-12-15')).toContain('請儘快看連結簽認：')
     expect(convertedRequestMessage('王太太', request, { number: 3, total: -2000, replyBy: '' })).toContain('變更單 #3，減少 NT$ 2,000，')
   })
 

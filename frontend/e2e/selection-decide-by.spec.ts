@@ -59,7 +59,7 @@ test('the client is told when to decide each selection, sees the day move with t
     await expect(todo).toContainText(`請在 ${movedDay}前決定，要先訂貨`)
     await expect(todo).not.toContainText(firstDay)
     await clientPage.goto(`/s/${token}`)
-    await expect(items.first()).toContainText(`日期改了，原本是 ${firstDay}`)
+    await expect(items.first()).toContainText(`日期改了，${firstDay}改成 ${movedDay}`)
     await accessibilityChecker(clientPage).check('selections with a day to decide')
   })
 

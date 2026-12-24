@@ -75,6 +75,14 @@ describe('SpacesPage', () => {
     expect(screen.getByRole('link', { name: /^丈量尺寸/ })).toHaveAttribute('href', `/cases/7/measurements?${back}`)
   })
 
+  it('sends the client what is settled in this space with one tap, without prices', async () => {
+    open(at('主臥'))
+    const message = decodeURIComponent((await screen.findByRole('link', { name: '傳 LINE：主臥目前的狀況' })).getAttribute('href') ?? '')
+    expect(message).toContain('已經定的\n・衣櫃：寬 240 × 深 60 × 高 80 cm')
+    expect(message).toContain('還在整理的\n・冷氣的插座高度\n・化妝桌')
+    expect(message).not.toMatch(/NT|30,000|床頭板/)
+  })
+
   it('goes to the next and the previous space without leaving the page', async () => {
     open(at('主臥'))
     fireEvent.click(await screen.findByRole('link', { name: '上一間：客廳' }))
@@ -113,6 +121,12 @@ describe('SpacesPage', () => {
     open(at('主臥'), { ...found, archived: true })
     await screen.findByRole('heading', { level: 1, name: '主臥' })
     expect(screen.queryByRole('button', { name: /加/ })).not.toBeInTheDocument()
+  })
+
+  it('has nothing to send for an archived case', async () => {
+    open(at('主臥'), { ...found, archived: true })
+    await screen.findByRole('heading', { level: 1, name: '主臥' })
+    expect(screen.queryByRole('link', { name: /傳 LINE/ })).not.toBeInTheDocument()
   })
 
   it('falls back to the list when the space no longer exists', async () => {

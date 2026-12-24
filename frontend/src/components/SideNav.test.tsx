@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
@@ -28,6 +28,7 @@ function openAt(path: string) {
               </main>
             }
           />
+          <Route path="/search" element={<main>搜尋頁</main>} />
           <Route path="*" element={<main />} />
         </Route>
       </Routes>
@@ -95,5 +96,31 @@ describe('SideNav', () => {
     stubScreenWidth(1280)
 
     expect(await currentPlace(path)).toEqual([expected])
+  })
+
+  it.each([{ key: '/' }, { key: 'k', ctrlKey: true }, { key: 'k', metaKey: true }])('opens search with %o, but not while typing', async (press) => {
+    stubScreenWidth(1280)
+    openAt('/crews')
+    await nav()
+    const typing = document.createElement('textarea')
+    document.body.append(typing)
+    fireEvent.keyDown(typing, press)
+    fireEvent.keyDown(document.body, { ...press, altKey: true })
+    expect(screen.queryByText('搜尋頁')).not.toBeInTheDocument()
+    typing.remove()
+    await waitFor(() => {
+      fireEvent.keyDown(document.body, press)
+      expect(screen.getByText('搜尋頁')).toBeInTheDocument()
+    })
+  })
+
+  it('puts the keyboard up in the same tap that opens search on a phone', async () => {
+    stubScreenWidth(390)
+    openAt('/')
+    fireEvent.click(await screen.findByRole('link', { name: '搜尋' }))
+    const holder = screen.getByRole('textbox', { name: '搜尋' })
+    expect(holder).toHaveFocus()
+    fireEvent.blur(holder)
+    expect(holder).not.toBeInTheDocument()
   })
 })

@@ -13,7 +13,7 @@ const bedroom: SpaceSheet = {
   boards: [{ proposalId: 5, title: '提案', option: '木質', decided: true, name: '主臥', description: '', colors: [{ name: '霧灰綠', hex: '#8d9d8f' }], items: [photo(1), photo(2, '胡桃木地板', '霧面'), photo(3, '亞麻窗簾', '米灰')] }],
 }
 
-const spaces: CaseSpaces = { caseName: '大安路 陳宅', archived: false, quote: null, choices: [], spaces: [bedroom] }
+const spaces: CaseSpaces = { caseName: '大安路 陳宅', clientName: '陳小姐', archived: false, quote: null, choices: [], spaces: [bedroom] }
 
 const drawn: string[] = []
 let failing = new Set<string>()

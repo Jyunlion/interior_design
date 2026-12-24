@@ -12,7 +12,7 @@ function sheet(name: string, items: ProposalItem[], given: Partial<SpaceSheet> =
   return { name, kind: 'room', names: [name], rooms: [], boards: [board], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...given }
 }
 
-const found = (spaces: SpaceSheet[], choices: SpaceChoice[] = []): CaseSpaces => ({ caseName: '大安路 陳宅', archived: false, quote: null, choices, spaces })
+const found = (spaces: SpaceSheet[], choices: SpaceChoice[] = []): CaseSpaces => ({ caseName: '大安路 陳宅', clientName: '陳小姐', archived: false, quote: null, choices, spaces })
 
 const keysOf = (source: ReturnType<typeof caseSource>) => {
   const { lead, pieces } = shownBoard(source, firstChoices(source))

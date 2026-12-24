@@ -74,6 +74,7 @@ describe('nextStep', () => {
     const needs = todo({ kind: 'needs', title: '需求清單', token: 'n' })
     expect(nextStep(left(expired, needs, selections), 's', today)).toEqual({ title: '確認需求清單', detail: '需求清單', token: 'n', key: 'n' })
     expect(nextStep(left(expired, needs, selections), 'n', today)).toEqual({ title: '確認選材', detail: '2 項待選，最好在 12/23（三）前決定', token: 's', key: 's' })
+    expect(nextStep(left(selections), 'n', '2026-12-24')?.detail).toBe('2 項待選，要先訂貨，麻煩您先選這項')
     expect(nextStep(left(expired, needs), 'n', today)).toBeNull()
     expect(nextStep(left(expired, { ...needs, asked: true }, selections), 'x', today)?.key).toBe('s')
   })

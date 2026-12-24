@@ -103,8 +103,11 @@ function sizedGaps(caseId: number, items: ClientItem[]): Unsettled[] {
   return items.filter(({ size }) => size.gaps.length > 0).map((item) => ({ key: 'item', label: '家電家具沒齊', name: item.name, brief: `${item.name}尺寸`, to: itemSizesPath(caseId) }))
 }
 
-export function viewSpace(caseId: number, { choices, spaces }: Pick<CaseSpaces, 'choices' | 'spaces'>, sheet: SpaceSheet): SpaceView {
-  const scheduled = spaces.some(({ surfaces }) => surfaces.length > 0)
+export type SpacesAround = Pick<CaseSpaces, 'choices'> & { scheduled: boolean }
+
+export const spacesAround = ({ choices, spaces }: Pick<CaseSpaces, 'choices' | 'spaces'>): SpacesAround => ({ choices, scheduled: spaces.some(({ surfaces }) => surfaces.length > 0) })
+
+export function viewSpace(caseId: number, { choices, scheduled }: SpacesAround, sheet: SpaceSheet): SpaceView {
   const surfaces = surfaceRows(caseId, sheet, choices, scheduled)
   const onSurface = new Set(surfaces.map(({ view }) => view.choice?.id))
   const others = choices.filter(({ id }) => sheet.choices.includes(id) && !onSurface.has(id))

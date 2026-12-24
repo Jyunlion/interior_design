@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
+import { forgetCase } from '../../lib/recents.ts'
 import ErrorText from '../ErrorText.tsx'
 
 const deleteConfirmWord = '刪除'
@@ -34,6 +35,7 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
   const remove = () =>
     run(async () => {
       await api.deleteCase(caseData.id)
+      forgetCase(caseData.id)
       onDeleted()
     })
 

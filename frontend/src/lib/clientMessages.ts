@@ -1,6 +1,6 @@
 import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
-import { formatMoney, formatShortDate } from './format.ts'
+import { formatMoney, formatShortDate, todayInTaipei } from './format.ts'
 import { quoteDiffSummary, totalDeltaText } from './quoteDiff.ts'
 import { formatDay } from './schedule.ts'
 
@@ -42,11 +42,19 @@ export function quoteMessage(
   return details.length > 0 ? [`${head}。`, ...details, ask].join('\n') : `${head}，${ask}`
 }
 
+export function replyByText(replyBy: string, today: string): string {
+  if (!replyBy) {
+    return ''
+  }
+  return replyBy < today ? '儘快' : `於 ${formatDay(replyBy)}前`
+}
+
 export function changeOrderMessage(
   caseData: MessageCase,
   order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy' | 'tax'> & Partial<Pick<ChangeOrder, 'billing'>>,
+  today = todayInTaipei(),
 ): string {
-  const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
+  const deadline = replyByText(order.replyBy, today)
   const taxNote = order.tax ? '（含 5% 營業稅）' : ''
   const overpaid = order.total < 0 ? changeOrderOverpaidText(order.billing) : ''
   const overpaidNote = overpaid ? `。${overpaid}` : ''

@@ -5,6 +5,7 @@ import { type ListKind, listNames } from './clientList.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
 import { todayInTaipei, unbrokenMoney } from './format.ts'
 import { remainingAfterReports } from './payments.ts'
+import { decideText } from './decideText.ts'
 import { addDays, compareDue, formatDay } from './schedule.ts'
 
 export type ClientTodoEntry = { key: string; date: string } & (
@@ -140,7 +141,7 @@ export type NextStep = { key: string; title: string; detail: string; token?: str
 
 const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'item_sizes', 'feedback'])
 
-export function stepFor(entry: ClientTodoEntry): NextStep {
+export function stepFor(entry: ClientTodoEntry, today: string): NextStep {
   if (entry.type === 'design_dates') {
     return { key: entry.key, title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
   }
@@ -148,14 +149,14 @@ export function stepFor(entry: ClientTodoEntry): NextStep {
     return { key: entry.key, title: '請您到場', detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
   }
   const { todo } = entry
-  const due = clientTodoDeadline(todo) || (entry.date && `最好在 ${formatDay(entry.date)}前決定`)
+  const due = clientTodoDeadline(todo) || (entry.date && decideText(entry.date, today))
   const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
   return todo.token ? { ...step, token: todo.token } : step
 }
 
 export function stepsLeft({ todos, appointments, designDateChanges }: ShareTodosLeft, currentToken: string, today: string): NextStep[] {
   const canDoNow = (entry: ClientTodoEntry) => entry.type !== 'todo' || (entry.todo.token ? entry.todo.token !== currentToken : answeredOnProgressPage.has(entry.todo.kind))
-  return clientTodoEntries(todos, appointments ?? [], designDateChanges ?? [], today).filter(canDoNow).map(stepFor)
+  return clientTodoEntries(todos, appointments ?? [], designDateChanges ?? [], today).filter(canDoNow).map((entry) => stepFor(entry, today))
 }
 
 export function clientTodoDueText(todo: ClientTodo): string {

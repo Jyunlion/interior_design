@@ -1100,6 +1100,7 @@ describe('SharePage', () => {
   })
 
   it('shows how a change order moves the contract total', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
     const order: ChangeOrder = {
       id: 3,
       caseId: 1,
@@ -1130,6 +1131,10 @@ describe('SharePage', () => {
     expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
     expect(screen.getByText('工期增加 5 天，同意後預計完工日延到 2027/2/4')).toBeInTheDocument()
     expect(screen.getByText('請於 12/8（二）前回覆，以免影響工期')).toBeInTheDocument()
+    cleanup()
+    vi.setSystemTime(new Date('2026-12-09T02:00:00Z'))
+    renderShare()
+    expect(await screen.findByText('請儘快回覆，以免影響工期')).toBeInTheDocument()
     cleanup()
 
     const lunarNewYear = ['2027-02-04', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-02-10'].map((date) => ({ date, reason: '春節' }))

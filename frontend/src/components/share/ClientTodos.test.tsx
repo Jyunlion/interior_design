@@ -149,7 +149,7 @@ describe('ClientTodos', () => {
     expect(link).toHaveAttribute('href', '/s/q1')
   })
 
-  it('shows only the most pressing selection and how many are left, without blame or old dates', () => {
+  it('shows only the most pressing selection and how many are left, without blame', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-09T04:00:00Z') })
     const decisions = [
       { location: '客浴', item: '地磚', by: '2027-01-08', changedFrom: '2027-01-12' },
@@ -158,8 +158,8 @@ describe('ClientTodos', () => {
     ]
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'selections', title: '選材確認', count: 4, overdue: false, token: 's1', decisions }]} />)
     const link = screen.getByRole('link')
-    expect(link).toHaveTextContent('客浴・地磚還有 3 項要先訂貨，麻煩您先選這項日期提前了，原本 1/12（二）')
-    expect(link).not.toHaveTextContent(/1\/8|木地板|窗簾|影響進度/)
+    expect(link).toHaveTextContent('客浴・地磚還有 3 項要先訂貨，麻煩您先選這項日期提前了，1/12（二）改成 1/8（五）')
+    expect(link).not.toHaveTextContent(/木地板|窗簾|影響進度/)
     expect(link).not.toHaveTextContent(/逾期|NT\$/)
     vi.setSystemTime(new Date('2027-01-05T04:00:00Z'))
     cleanup()

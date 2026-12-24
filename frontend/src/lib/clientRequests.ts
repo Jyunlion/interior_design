@@ -1,6 +1,6 @@
 import type { CaseSummary, ChangeOrder, ClientRequest } from '../api/types.ts'
-import { changeAmountText } from './clientMessages.ts'
-import { formatDay } from './schedule.ts'
+import { changeAmountText, replyByText } from './clientMessages.ts'
+import { todayInTaipei } from './format.ts'
 
 const labelRunes = 20
 
@@ -65,8 +65,9 @@ export function convertedRequestMessage(
   clientName: string,
   request: Pick<ClientRequest, 'location' | 'description'>,
   order: Pick<ChangeOrder, 'number' | 'total' | 'replyBy'>,
+  today = todayInTaipei(),
 ): string {
-  const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
+  const deadline = replyByText(order.replyBy, today)
   return `${greeting(clientName)}，您提的「${clientRequestLabel(request)}」已整理成變更單 #${order.number}，${changeAmountText(order.total)}，請${deadline}看連結簽認：`
 }
 
