@@ -426,7 +426,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM client_need_confirmations nc WHERE nc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_outlet_confirmations oc WHERE oc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_cabinet_confirmations kc WHERE kc.case_id = cases.id) +
-	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
+	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL AND s.in_person_at IS NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),

@@ -22,6 +22,7 @@ import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
+import { agendaRecordPath } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
@@ -85,6 +86,8 @@ function CaseDetailPage() {
   const shownTab = searchParams.get('tab') ?? ''
   const opened = (state as Partial<CaseView> | null)?.whole
   const wide = useWideScreen()
+  const fromAgenda = searchParams.get('via') === 'agenda'
+  const tabParams = (tab: string) => ({ tab, ...(fromAgenda && { via: 'agenda' }) })
   const contentFirst = !wide && shownTab !== '' && !opened && !sectionInHash(hash)
   const wasContentFirst = useRef(contentFirst)
   const wholeCase = useRef<HTMLDivElement>(null)
@@ -116,16 +119,16 @@ function CaseDetailPage() {
       return
     }
     askedTab.current = param
-    setSearchParams({ tab: param }, { replace: true })
+    setSearchParams(tabParams(param), { replace: true })
   }
 
   function openDesignView(param: string) {
     askedTab.current = param
-    setSearchParams({ tab: param }, { state: { overview: shownTab } })
+    setSearchParams(tabParams(param), { state: { overview: shownTab } })
   }
 
   function showWholeCase(whole: CaseView['whole']) {
-    setSearchParams({ tab: shownTab }, { replace: true, state: { whole } })
+    setSearchParams(tabParams(shownTab), { replace: true, state: { whole } })
   }
 
   function backToOverview() {
@@ -161,7 +164,7 @@ function CaseDetailPage() {
   const today = todayInTaipei()
   const dots = caseDots(alerts, today)
   const urgent = urgentAlerts(alerts, today).length
-  const backTo = caseData.archivedAt ? '/?archived=true' : '/'
+  const backTo = fromAgenda ? agendaRecordPath(caseId) : caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)
   return (
     <main className="page page--with-bar page--wide desk">

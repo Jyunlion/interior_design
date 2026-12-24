@@ -106,6 +106,8 @@ var frontendInputTypes = map[string]any{
 	"ProposalReactionInput":       store.ProposalReactionInput{},
 	"ProposalInPersonMarkInput":   store.ProposalInPersonMarkInput{},
 	"ProposalInPersonChoiceInput": store.ProposalInPersonChoiceInput{},
+	"SelectionInPersonInput":      store.SelectionInPersonInput{},
+	"AgendaMinutesInput":          store.AgendaMinutesInput{},
 	"CrewDoneInput":               store.CrewDoneInput{},
 	"SiteLogPhraseInput":          store.SiteLogPhraseInput{},
 	"CrewRescheduleInput":         store.CrewRescheduleInput{},

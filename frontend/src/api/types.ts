@@ -225,6 +225,10 @@ export type AgendaLine = {
   closed?: boolean
   picked: boolean
   leaving?: boolean
+  options?: AgendaOption[]
+  inPersonAt?: string
+  inPersonUndo?: boolean
+  token?: string
 }
 
 export type MeetingAgenda = {
@@ -242,7 +246,7 @@ export type AgendaPick = { key: string; title: string }
 
 export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
-export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean; inPerson?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
@@ -1704,6 +1708,8 @@ export type Selection = SelectionInput & {
   takeBackUntil?: string
   takeBackBlocked?: 'change_order' | 'arranged' | 'expired'
   decision?: SelectionDecision
+  inPersonAt?: string
+  inPersonUndo?: boolean
 }
 
 export type SelectionDecision = {
@@ -4433,3 +4439,15 @@ export type SpotPhoto = { id: number; takenOn: string; stage?: string }
 export type SpotPair = { id: number; beforePhotoId: number; afterPhotoId: number }
 
 export type PhotoSpot = { id: number; caseId: number; name: string; photos: SpotPhoto[]; pair: SpotPair | null }
+
+export type AgendaOption = Pick<Selection, 'id' | 'spec' | 'photoIds'> & { note?: string; priceDelta: number | null; chosen?: boolean }
+
+export type SelectionInPersonInput = { chosen: boolean }
+
+export type AgendaMinutesInput = { changes: string[] }
+
+export type MeetingSize = { id: number; name: string; size: string }
+
+type MeetingLists = { needs: NeedLine[]; outlets: OutletLine[]; cabinets: CabinetLine[]; sizes: MeetingSize[] }
+
+export type MeetingChanges = { startedAt: string; before: MeetingLists; after: MeetingLists; proposals: { title: string; option: string }[] }

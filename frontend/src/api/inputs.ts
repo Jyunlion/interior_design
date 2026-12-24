@@ -350,3 +350,6 @@ export const spotPhotoInput = only<SpotPhotoInput>({ spotId: true, name: true, p
 export const photoSpotInput = only<PhotoSpotInput>({ name: true, photoId: true })
 export const photoSpotNameInput = only<PhotoSpotNameInput>({ name: true })
 export const photoSpotPhotoInput = only<PhotoSpotPhotoInput>({ photoId: true })
+import type { AgendaMinutesInput, SelectionInPersonInput } from './types.ts'
+export const agendaMinutesInput = only<AgendaMinutesInput>({ changes: true })
+export const selectionInPersonInput = only<SelectionInPersonInput>({ chosen: true })

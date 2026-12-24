@@ -64,6 +64,25 @@ describe('CaseDetailPage', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
+  it('goes back to the agenda it was opened from, also after another tab', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1?via=agenda&tab=selections']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('tab', { name: '設計' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/1/agenda?view=record')
+    fireEvent.click(screen.getByRole('tab', { name: '報價變更' }))
+    expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/1/agenda?view=record')
+    await settleEffects()
+  })
+
   it('offers no close button when the linked section has nothing left in it', async () => {
     vi.stubGlobal(
       'fetch',

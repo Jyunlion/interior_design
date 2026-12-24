@@ -58,6 +58,9 @@ type Selection struct {
 	RejectedAt    *time.Time `json:"rejectedAt"`
 	RejectedBy    string     `json:"rejectedBy"`
 
+	InPersonAt   *time.Time `json:"inPersonAt,omitempty"`
+	InPersonUndo bool       `json:"inPersonUndo,omitempty"`
+
 	ChangeOrderID     *int64            `json:"changeOrderId,omitempty"`
 	ChangeOrderNumber int64             `json:"changeOrderNumber,omitempty"`
 	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus,omitempty"`
@@ -143,17 +146,17 @@ const selectionColumns = `id, case_id, location, item, spec, note, status, confi
 	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
-	COALESCE(answer_id, 0), taken_back_at`
+	COALESCE(answer_id, 0), taken_back_at, in_person_at`
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
 	var createdAt string
-	var confirmedAt, rejectedAt, takenBackAt sql.NullString
+	var confirmedAt, rejectedAt, takenBackAt, inPersonAt sql.NullString
 	var priceDelta, changeOrderID sql.NullInt64
 	targets := []any{&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
-		&selection.AnswerID, &takenBackAt}
+		&selection.AnswerID, &takenBackAt, &inPersonAt}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
@@ -161,6 +164,7 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	selection.ConfirmedAt = parseTime(confirmedAt)
 	selection.RejectedAt = parseTime(rejectedAt)
 	selection.TakenBackAt = parseTime(takenBackAt)
+	selection.InPersonAt = parseTime(inPersonAt)
 	if priceDelta.Valid {
 		selection.PriceDelta = &priceDelta.Int64
 	}

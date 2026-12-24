@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
+import { agendaApi, api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
@@ -114,7 +114,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   useEffect(() => {
     const row = document.getElementById(revealedAnchor)
     return row ? revealWhenSettled(row) : undefined
-  }, [saved, revealedAnchor])
+  }, [saved, revealedAnchor, revealed?.status])
 
   const run: Run = async (action) => {
     setError('')
@@ -307,7 +307,7 @@ function SettledPlace({ confirmed, open, onToggle, children }: SettledPlaceProps
         <span className="settled-selection__text">
           <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, openPriceNote(confirmed)].filter(Boolean).join('・')}</span>
         </span>
-        <span className="settled-selection__status">✓ 已確認</span>
+        <span className="settled-selection__status">✓ {confirmed.inPersonAt ? '當面選定' : '已確認'}</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -512,7 +512,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
   const draft = selection.status === 'draft'
   const rejected = selection.status === 'rejected'
   const price = priceDeltaText(selection.priceDelta)
-  const badge = statusBadges[selection.status]
+  const badge = selection.inPersonAt ? { ...statusBadges.confirmed, label: '當面選定' } : statusBadges[selection.status]
   const title = selectionTitle(selection)
   const library = useSaveToLibrary(() => materialsApi.saveSelection(selection.id))
   const hasFoot = !editingTrade && (draft || confirmed) && Boolean(missingTrade)
@@ -534,6 +534,13 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           }
         : undefined,
   })
+
+  async function choose(chosen: boolean) {
+    onSaved('')
+    if (await run(() => agendaApi.choose(selection.id, chosen))) {
+      onSaved(chosen ? '已記成當面選定' : '已改回待確認')
+    }
+  }
 
   function startEditing() {
     onSaved('')
@@ -593,9 +600,14 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
         </div>
       )}
       {confirmed && selection.confirmedAt && (
-        <p className="hint">
-          {selection.confirmedBy} 於 {formatNearDateTime(selection.confirmedAt)} 確認
-        </p>
+        <div className="row">
+          <p className="hint">{selection.inPersonAt ? `${formatNearDateTime(selection.inPersonAt)} 當面記下` : `${selection.confirmedBy} 於 ${formatNearDateTime(selection.confirmedAt)} 確認`}</p>
+          {selection.inPersonUndo && (
+            <button type="button" className="button button--quiet button--small selection-in-person" aria-label={`改回待確認：${title}`} onClick={() => choose(false)}>
+              改回待確認
+            </button>
+          )}
+        </div>
       )}
       {rejected && selection.rejectedAt && (
         <p className="hint">
@@ -619,7 +631,16 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           </button>
         </div>
       )}
-      {selection.trade && !editingTrade && <p className="muted">工種：{selection.trade}</p>}
+      {(draft || (selection.trade && !editingTrade)) && (
+        <div className="row">
+          {selection.trade && !editingTrade && <span className="muted">工種：{selection.trade}</span>}
+          {draft && (
+            <button type="button" className="button button--secondary button--small selection-in-person" aria-label={`業主當面選定：${title}（${selection.spec}）`} onClick={() => choose(true)}>
+              業主當面選定
+            </button>
+          )}
+        </div>
+      )}
       {editingTrade && <TradeEditor selection={selection} scheduled={scheduled} suggest={suggest} run={run} onClose={() => setEditingTrade(false)} />}
       {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(selection.id, day, leadDays))} />}
       {hasFoot && (

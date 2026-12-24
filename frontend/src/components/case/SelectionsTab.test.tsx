@@ -46,6 +46,32 @@ describe('SelectionsTab', () => {
     expect(screen.getByRole('button', { name: /^主臥・牆面漆/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('records a choice made in person, marked as hers, and takes it back', async () => {
+    let list: Selection[] = [{ ...confirmed, id: 5, status: 'draft', confirmedAt: null, confirmedBy: '' }]
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/selections/5/in-person')) {
+          const { chosen } = JSON.parse(String(init?.body))
+          sent.push(chosen)
+          list = [chosen ? { ...confirmed, id: 5, confirmedBy: '', inPersonAt: '2026-12-09T04:00:00Z', inPersonUndo: true } : { ...confirmed, id: 5, status: 'draft', confirmedAt: null, confirmedBy: '' }]
+          return Promise.resolve(jsonResponse(list[0]))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? list : []))
+      }),
+    )
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '業主當面選定：主臥・牆面漆（得利 A986 雲霧白）' }))
+    expect(await screen.findByText('✓ 已記成當面選定')).toBeInTheDocument()
+    expect(await screen.findByText(/當面記下$/)).toBeInTheDocument()
+    expect(screen.queryByText('業主已確認')).not.toBeInTheDocument()
+    expect(screen.getByText('✓ 當面選定')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改回待確認：主臥・牆面漆' }))
+    expect(await screen.findByRole('button', { name: /^業主當面選定：/ })).toBeInTheDocument()
+    expect(sent).toEqual([true, false])
+  })
+
   it('adds a selection and keeps confirmed ones locked', async () => {
     let list: Selection[] = [confirmed]
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {

@@ -378,13 +378,13 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                   <li key={selection.id} className="group__item">
                     <div className="row">
                       <span className="group__title">{selectionTitle(selection)}</span>
-                      <span className="badge badge--paid">已確認</span>
+                      <span className="badge badge--paid">{selection.inPersonAt ? '見面時選的' : '已確認'}</span>
                     </div>
                     <SelectionDetails token={token} selection={selection} />
                     {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
                     {selection.confirmedAt && (
                       <p className="hint">
-                        {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
+                        {selection.inPersonAt ? `設計師 ${formatDateTime(selection.inPersonAt)} 記下您見面時選的` : `${selection.confirmedBy} 於 ${formatDateTime(selection.confirmedAt)} 確認`}
                       </p>
                     )}
                     <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />

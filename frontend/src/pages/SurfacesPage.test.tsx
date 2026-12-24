@@ -50,7 +50,7 @@ describe('SurfacesPage', () => {
     showPage({ ...measured, finishes: [finish(1, '客廳', 'floor', { selectionId: 1, wastePercent: 10 }), finish(2, '客廳', 'wall', { material: '得利 A123' }), finish(3, '客廳', 'wall', { part: '主牆', widthCm: 300, heightCm: 280, selectionId: 2 })] })
     expect(await screen.findByText('2 個空間・沒量 1・沒選 6・業主還沒確認 1')).toBeInTheDocument()
     expect(roomOf('客廳')).toHaveTextContent('沒選 2・業主還沒確認 1')
-    expect(within(roomOf('客廳')).getByRole('button', { name: /^地板/ })).toHaveTextContent('地板 全室 木地板 橡木 業主已確認6.0 坪（20.0 m²），加損耗 10% 是 6.7 坪')
+    expect(within(roomOf('客廳')).getByRole('button', { name: /^地板/ })).toHaveTextContent('地板 全室 木地板 橡木 業主已選定6.0 坪（20.0 m²），加損耗 10% 是 6.7 坪')
     expect(within(roomOf('客廳')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('主牆 客廳 電視牆 3 款讓業主選 業主還沒確認2.5 坪（8.4 m²）')
     expect(within(roomOf('主臥')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('沒填天花高')
   })

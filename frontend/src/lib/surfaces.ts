@@ -189,7 +189,7 @@ export const stateLabels: Record<FinishState, { label: string; tone: string }> =
   waiting: { label: '業主還沒確認', tone: 'warning' },
   rejected: { label: '業主不喜歡', tone: 'rejected' },
   unsigned: { label: '價差還沒簽', tone: 'warning' },
-  confirmed: { label: '業主已確認', tone: 'confirmed' },
+  confirmed: { label: '業主已選定', tone: 'confirmed' },
   own: { label: '自己寫的', tone: 'muted' },
 }
 

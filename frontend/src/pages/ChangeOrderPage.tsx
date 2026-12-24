@@ -444,7 +444,7 @@ function ChangeOrderPage() {
       {emptyDraft && deleteDraft('刪除這張空草稿')}
       {pickedSelections.length > 0 && (
         <p>
-          來自業主確認的選材：<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
+          {pickedSelections.some(({ inPersonAt }) => inPersonAt) ? '來自當面選定的選材：' : '來自業主確認的選材：'}<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
         </p>
       )}
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}

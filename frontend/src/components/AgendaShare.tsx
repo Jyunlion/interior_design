@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import type { AgendaLine, Case, MeetingAgenda } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { agendaMessage } from '../lib/meetingAgenda.ts'
+import { agendaAsks, agendaMessage } from '../lib/agendaAsks.ts'
+import { isDiscussed } from '../lib/meetingAgenda.ts'
 import ShareActions from './ShareActions.tsx'
 
 type Props = { caseData: Case; next: MeetingAgenda['next']; lines: AgendaLine[]; onClose: () => void }
 
 function AgendaShare({ caseData, next, lines, onClose }: Props) {
   const [added, setAdded] = useState<string[]>([])
-  const open = lines.filter(({ outcome }) => outcome !== 'talked')
+  const open = lines.filter((line) => line.outcome === 'later' || !isDiscussed(line))
   const held = open.filter(({ forClient }) => !forClient)
-  const titles = open.filter(({ key, forClient }) => forClient || added.includes(key)).map(({ title }) => title)
+  const asks = agendaAsks(open.filter(({ key, forClient }) => forClient || added.includes(key)))
 
   function toggle(key: string) {
     setAdded((current) => (current.includes(key) ? current.filter((other) => other !== key) : [...current, key]))
@@ -26,7 +27,7 @@ function AgendaShare({ caseData, next, lines, onClose }: Props) {
       ))}
     </div>
   )
-  if (titles.length === 0) {
+  if (asks.length === 0) {
     return (
       <div className="share-actions">
         <p className="share-actions__title">先選要告訴業主的事</p>
@@ -43,12 +44,15 @@ function AgendaShare({ caseData, next, lines, onClose }: Props) {
     <ShareActions
       reveal
       title="把這次要談的傳給業主"
-      message={agendaMessage(caseData, next, titles, todayInTaipei())}
+      message={agendaMessage(caseData, next, asks, todayInTaipei())}
       extra={
         <>
           <ol className="agenda-share__preview">
-            {titles.map((title) => (
-              <li key={title}>{title}</li>
+            {asks.map(({ text, link }) => (
+              <li key={text + link}>
+                {text}
+                {link && <span className="muted">（附連結）</span>}
+              </li>
             ))}
           </ol>
           {choices}

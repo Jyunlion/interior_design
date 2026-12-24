@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AgendaLine } from '../api/types.ts'
+import { meetsSoon } from './agendaPath.ts'
 import { listBackPath } from './listEntry.ts'
-import { agendaBackPath, agendaGroups, agendaMessage, firstAgendaView, lineDetail, lineScreen, meetsSoon, withTyped } from './meetingAgenda.ts'
+import { agendaBackPath, agendaGroups, choosable, firstAgendaView, lineDetail, lineInShort, lineResult, lineScreen, talkGroups, withOutcome, withTyped } from './meetingAgenda.ts'
 
 const today = '2026-12-23'
 const line = (change: Partial<AgendaLine>): AgendaLine => ({ key: 'k', kind: 'own', title: '沙發', crew: null, forClient: false, outcome: '', decision: '', picked: false, ...change })
@@ -27,22 +28,55 @@ describe('meeting agenda', () => {
   it('opens the screen where the decision is recorded', () => {
     expect(lineScreen(7, line({ kind: 'need', id: 3 }))?.to).toBe('/cases/7/needs?via=agenda')
     expect(lineScreen(7, line({ kind: 'quote', id: 3 }))?.to).toBe('/quotes/3')
-    expect(lineScreen(7, line({ kind: 'request', id: 3 }))?.to).toBe('/cases/7?tab=changes')
+    expect(lineScreen(7, line({ kind: 'request', id: 3 }))?.to).toBe('/cases/7?tab=changes&via=agenda')
     expect(lineScreen(7, line({ kind: 'own', closed: true }))).toBeNull()
-    expect(listBackPath(new URLSearchParams('via=agenda'), 7)).toBe('/cases/7/agenda')
+    expect(listBackPath(new URLSearchParams('via=agenda'), 7)).toBe('/cases/7/agenda?view=record')
     expect(agendaBackPath(new URLSearchParams('from=home'), 7)).toBe('/')
-  })
-
-  it('writes the LINE text with the meeting time and only the given titles', () => {
-    const text = agendaMessage({ name: '王宅', clientName: '林太太' }, { title: '選材', startsOn: '2026-12-24', startsAt: '14:00' }, ['開關插座表', '主浴 壁磚'], today)
-    expect(text).toBe('林太太您好，「王宅」明天 12/24（四） 14:00見面想跟您談這幾件事：\n1. 開關插座表\n2. 主浴 壁磚\n您有別的想談，直接回我就好。')
-    expect(agendaMessage({ name: '王宅', clientName: '' }, null, ['沙發'], today)).toContain('「王宅」這次見面想跟您談')
   })
 
   it('counts a typed line as talked, and keeps one that was put off', () => {
     expect(withTyped(line({}), '換').outcome).toBe('talked')
     expect(withTyped(line({}), ' ').outcome).toBe('')
     expect(withTyped(line({ outcome: 'later' }), '再量').outcome).toBe('later')
+  })
+
+  it('never drops typed text when a state is tapped again', () => {
+    expect(withOutcome(line({ outcome: 'talked' }), 'talked').outcome).toBe('')
+    expect(withOutcome(line({ outcome: 'talked', decision: '換布沙發' }), 'talked')).toMatchObject({ outcome: 'talked', decision: '換布沙發' })
+    expect(withOutcome(line({ outcome: 'talked', inPersonAt: '2026-12-23T06:00:00Z' }), 'talked').outcome).toBe('talked')
+    expect(withOutcome(line({ outcome: 'talked', decision: '換' }), 'later')).toMatchObject({ outcome: 'later', decision: '換' })
+    expect(firstAgendaView([line({ picked: true, decision: '換' })])).toBe('record')
+  })
+
+  it('says in one line what a material is about and what came out of it', () => {
+    const options = [{ id: 1, spec: '亮面白', priceDelta: null, photoIds: [] }, { id: 2, spec: '霧面灰', priceDelta: 0, photoIds: [], chosen: true }]
+    const open = line({ kind: 'selections', gap: { kind: 'selections', sent: true }, dueOn: '2026-12-30', options: options.map((option) => ({ ...option, chosen: false })) })
+    const chosen = line({ kind: 'selections', closed: true, inPersonAt: '2026-12-23T06:00:00Z', inPersonUndo: true, outcome: 'talked', options })
+    expect(lineInShort(open, today)).toBe('2 款・12/30（三）前要決定')
+    expect([open, chosen, { ...chosen, inPersonUndo: false }, line({ options: [options[1]] })].map(choosable)).toEqual([true, true, false, false])
+    expect(lineResult(chosen)).toBe('霧面灰')
+    expect(lineResult({ ...chosen, decision: '貼到頂' })).toBe('霧面灰，貼到頂')
+    expect(lineResult(line({ outcome: 'talked' }))).toBe('談過了，還沒有決定')
+    expect(lineResult(line({ outcome: 'later', decision: '量尺寸' }))).toBe('下次再談：量尺寸')
+    expect(lineScreen(7, chosen)?.to).toBe('/cases/7?via=agenda&tab=selections')
+    expect(lineDetail(chosen, today)).toBe('當面選定')
+  })
+
+  it('keeps one kind together while talking, in the order she set', () => {
+    const lines = [
+      line({ key: 'outlets', kind: 'outlets' }),
+      line({ key: 'tile', kind: 'selections', gap: { kind: 'selections' }, deferred: true }),
+      line({ key: 'need', kind: 'need' }),
+      line({ key: 'floor', kind: 'selections', closed: true }),
+      line({ key: 'needs', kind: 'needs', talked: true }),
+      line({ key: 'promise', kind: 'promise' }),
+    ]
+    expect(talkGroups(lines).map(({ label, lines: grouped }) => [label, grouped.map(({ key }) => key).join(' ')])).toEqual([
+      ['清單與尺寸', 'outlets needs'],
+      ['建材', 'tile floor'],
+      ['需求', 'need'],
+      ['上次沒談完的', 'promise'],
+    ])
   })
 
   it('puts like with like, the client’s own questions first and her own lines last', () => {

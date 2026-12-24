@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { agendaApi, api, errorMessage } from '../api/client.ts'
 import type { AgendaLine, AgendaLineInput, Case, MeetingAgenda, MeetingNote } from '../api/types.ts'
 import { type Autosaver, createAutosaver } from './autosave.ts'
-import { agendaEdit } from './meetingAgenda.ts'
+import { agendaEdit, isWritten } from './meetingAgenda.ts'
+import { meetingChanges } from './meetingChanges.ts'
 
 const ownKinds: AgendaLine['kind'][] = ['own', 'promise']
 
@@ -13,6 +14,8 @@ export function useMeetingAgenda(caseId: number) {
   const [busy, setBusy] = useState(false)
   const savers = useRef(new Map<string, Autosaver<AgendaLineInput>>())
   const picking = useRef(Promise.resolve(true))
+  const typedMeanwhile = useRef(new Map<string, AgendaLine>())
+  const [changes, setChanges] = useState<string[]>([])
 
   useEffect(() => {
     let active = true
@@ -45,6 +48,12 @@ export function useMeetingAgenda(caseId: number) {
     }
   }, [flush])
 
+  const start = useCallback(async () => {
+    const found = meetingChanges(await agendaApi.start(caseId))
+    setChanges(found)
+    return found
+  }, [caseId])
+
   function saverOf(key: string): Autosaver<AgendaLineInput> {
     const known = savers.current.get(key)
     if (known) {
@@ -65,6 +74,7 @@ export function useMeetingAgenda(caseId: number) {
   }
 
   function answer(line: AgendaLine) {
+    typedMeanwhile.current.set(line.key, line)
     setAgenda((current) => current && { ...current, lines: current.lines.map((other) => (other.key === line.key ? line : other)) })
     saverOf(line.key).queue(agendaEdit(line))
   }
@@ -91,7 +101,7 @@ export function useMeetingAgenda(caseId: number) {
   }
 
   function pick(lines: AgendaLine[], picked: boolean) {
-    const changed = lines.filter((line) => line.picked !== picked)
+    const changed = lines.filter((line) => line.picked !== picked && (picked || !isWritten(line)))
     if (changed.length === 0) {
       return
     }
@@ -122,10 +132,20 @@ export function useMeetingAgenda(caseId: number) {
     }
   }
 
+  function inShownOrder(lines: AgendaLine[]): AgendaLine[] {
+    const shown = agenda?.lines.map(({ key }) => key) ?? []
+    const known = lines.filter(({ key }) => shown.includes(key)).sort((a, b) => shown.indexOf(a.key) - shown.indexOf(b.key))
+    return [...known, ...lines.filter(({ key }) => !shown.includes(key))]
+  }
+
   async function change(work: () => Promise<MeetingAgenda>): Promise<boolean> {
-    const changed = await attempt(work)
+    const changed = await attempt(() => {
+      typedMeanwhile.current.clear()
+      return work()
+    })
     if (changed) {
-      setAgenda(changed)
+      const typed = typedMeanwhile.current
+      setAgenda({ ...changed, lines: changed.lines.map((line) => ({ ...line, ...(typed.has(line.key) && { outcome: typed.get(line.key)!.outcome, decision: typed.get(line.key)!.decision }) })) })
     }
     return changed !== null
   }
@@ -133,13 +153,22 @@ export function useMeetingAgenda(caseId: number) {
   return {
     caseData,
     agenda,
+    changes,
     error,
     busy,
+    start,
     answer,
     flush,
     pick,
     save: (input: AgendaLineInput) => change(() => agendaApi.save(caseId, input)),
     add: (title: string) => change(() => agendaApi.add(caseId, title)),
-    createMeeting: (): Promise<MeetingNote | null> => attempt(() => agendaApi.createMeeting(caseId)),
+    choose: (optionId: number, chosen: boolean) =>
+      change(async () => {
+        await start()
+        await agendaApi.choose(optionId, chosen)
+        const chosenAgenda = await agendaApi.get(caseId)
+        return { ...chosenAgenda, lines: inShownOrder(chosenAgenda.lines) }
+      }),
+    createMeeting: (): Promise<MeetingNote | null> => attempt(async () => agendaApi.createMeeting(caseId, await start())),
   }
 }
