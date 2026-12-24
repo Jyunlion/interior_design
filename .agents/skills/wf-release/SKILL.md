@@ -28,7 +28,7 @@ Goal: the owner reviews one release PR with everything that is going live, merge
    請使用「Create a merge commit」合併。合併後刪除的是 release 分支，`develop` 會保留。
    ```
 
-   List the changes from `git log --no-merges --first-parent origin/main..origin/develop` (PRs are squash-merged, so each is one ordinary commit) or the merged PRs into `develop` since the last release.
+   List the changes from `git log --no-merges --first-parent origin/main..origin/develop` (PRs are squash- or rebase-merged, so each change is one ordinary commit) or the merged PRs into `develop` since the last release.
 5. **Get CI green** — wait for the full CI on the PR. If it fails, fix it with a normal branch into `develop` (`wf-ship`), then merge the latest `origin/develop` into the release branch and push. Never force-push.
 6. **Hand over** — tell the owner in zh-TW that the release PR is ready, with its link and anything under 「上線前需要你執行或核准」. Never merge it yourself, unless the Project section of `AGENTS.md` says the owner's go-live message approves the merge; then, once CI is green and nothing the owner must do first is left, merge it with a merge commit and go on to step 7.
 7. **After the merge** (when you next see the PR merged, e.g. on a later task or Autopilot resume):
