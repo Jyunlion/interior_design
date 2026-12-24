@@ -65,7 +65,7 @@ func (sources agendaSources) intakeLines() []AgendaLine {
 }
 
 func (sources agendaSources) metBefore() bool {
-	return len(sources.meetings) > 0 || len(sources.Proposals) > 0 || len(sources.Quotes) > 0
+	return sources.asked || len(sources.meetings) > 0 || len(sources.Proposals) > 0 || len(sources.Quotes) > 0
 }
 
 func (edit AgendaEdit) deferred() bool {

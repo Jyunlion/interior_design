@@ -111,9 +111,12 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
   })
 
-  await test.step('the case leads to the first meeting, with what the questionnaire left open already picked', async () => {
+  await test.step('the case leads to what is still to ask, and the topics have what the questionnaire left open already picked', async () => {
     await page.goto(`/cases/${caseId}`)
-    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /已約：.* 見面，問卷要追問/ }).click()
+    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /已約：.* 見面，看還要問的問題/ }).click()
+    await expect(page.getByRole('button', { name: /^有養寵物嗎？（需求調查）\s*貓/ })).toBeVisible()
+    await expect(page.getByRole('listitem', { name: '什麼時候要搬進去？', exact: true })).toBeVisible()
+    await page.goto(`/cases/${caseId}/agenda`)
     const followUps = page.getByRole('region', { name: /^需求調查要追問的/ })
     await expect(followUps.getByRole('button', { name: /希望什麼時候完工/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(followUps.getByRole('button', { name: /要保留或沿用的：鋼琴/ })).toHaveAttribute('aria-pressed', 'true')

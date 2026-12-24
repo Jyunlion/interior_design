@@ -202,6 +202,10 @@ var frontendInputTypes = map[string]any{
 	"AgendaLineInput":             store.AgendaLineInput{},
 	"AgendaPick":                  store.AgendaPick{},
 	"AgendaPicksInput":            store.AgendaPicksInput{},
+	"FirstMeetingAnswer":          store.FirstMeetingAnswer{},
+	"FirstMeetingQuestionInput":   store.FirstMeetingQuestionInput{},
+	"FirstMeetingRetireInput":     store.FirstMeetingRetireInput{},
+	"FirstMeetingApplyInput":      store.FirstMeetingApplyInput{},
 }
 
 var (
@@ -253,6 +257,27 @@ func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 		if want := jsonFieldNames(backend); !reflect.DeepEqual(sent, want) {
 			t.Errorf("%s: frontend sends %v, backend accepts %v", match[1], sent, want)
 		}
+	}
+}
+
+func TestFrontendFirstMeetingQuestionsMatchBackend(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile("../../../frontend/src/lib/firstMeeting.ts")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("frontend sources are not checked out")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := []string{}
+	for _, key := range regexp.MustCompile(`\{ key: '(\w+)', topic:`).FindAllSubmatch(source, -1) {
+		asked = append(asked, string(key[1]))
+	}
+	known := slices.Clone(store.FirstMeetingQuestions)
+	slices.Sort(known)
+	slices.Sort(asked)
+	if !slices.Equal(asked, known) {
+		t.Errorf("firstMeeting.ts asks %v, backend accepts %v", asked, known)
 	}
 }
 

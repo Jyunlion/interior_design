@@ -5,7 +5,6 @@ import {
   householdOptions,
   keepOptions,
   lifestyleSummary,
-  maxHousehold,
   maxLifestyleNote,
   petOptions,
   storageOptions,
@@ -14,6 +13,7 @@ import {
   toggleStyle,
   type IntakeOption,
 } from '../../lib/intakeLifestyle.ts'
+import PeopleStepper from '../PeopleStepper.tsx'
 import '../../styles/intake-lifestyle.css'
 
 function ChipGroup({ legend, options, picked, onToggle, children }: { legend: string; options: IntakeOption[]; picked: string[]; onToggle: (key: string) => void; children?: ReactNode }) {
@@ -35,21 +35,6 @@ function ChipGroup({ legend, options, picked, onToggle, children }: { legend: st
   )
 }
 
-function CountStepper({ label, count, onChange }: { label: string; count: number; onChange: (count: number) => void }) {
-  return (
-    <div className="intake-count" role="group" aria-label={label}>
-      <span>{label}</span>
-      <button type="button" className="button button--secondary" aria-label={`${label}少一位`} disabled={count <= 0} onClick={() => onChange(count - 1)}>
-        －
-      </button>
-      <output aria-live="polite">{count}</output>
-      <button type="button" className="button button--secondary" aria-label={`${label}多一位`} disabled={count >= maxHousehold} onClick={() => onChange(count + 1)}>
-        ＋
-      </button>
-    </div>
-  )
-}
-
 type Props = { lifestyle: IntakeLifestyle; onChange: (lifestyle: IntakeLifestyle) => void; hasPhotos: boolean; children: ReactNode }
 
 function IntakeLifestyleFields({ lifestyle, onChange, hasPhotos, children }: Props) {
@@ -63,7 +48,7 @@ function IntakeLifestyleFields({ lifestyle, onChange, hasPhotos, children }: Pro
         <fieldset className="stack fieldset">
           <legend>誰會住在這裡</legend>
           {householdOptions.map(({ key, label }) => (
-            <CountStepper key={key} label={label} count={lifestyle[key]} onChange={(count) => set({ [key]: count })} />
+            <PeopleStepper key={key} label={label} count={lifestyle[key]} onChange={(count) => set({ [key]: count })} />
           ))}
         </fieldset>
         <ChipGroup legend="寵物" options={petOptions} picked={lifestyle.pets} onToggle={(key) => onChange(toggleChoice(lifestyle, 'pets', key))} />

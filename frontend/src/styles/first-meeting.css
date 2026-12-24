@@ -1,0 +1,139 @@
+.ask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 12px 14px 16px;
+}
+
+.ask-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.ask-card__head h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.ask-card__head .button {
+  flex: none;
+}
+
+.ask-card__write {
+  border-style: dashed;
+}
+
+.ask-card__later {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ask-card__area {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ask-row__main > .muted {
+  font-size: 0.875rem;
+}
+
+.ask-row__answer {
+  font-weight: 700;
+}
+
+.ask-row__action {
+  flex: none;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.ask-fill,
+.ask-need {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ask-need .checkbox {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ask-need > .need-badge,
+.ask-need__priority {
+  flex: none;
+}
+
+.ask-need__priority {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ask-fill > .input {
+  flex: none;
+  width: 10.5rem;
+}
+
+.ask-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.ask-conflicts a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}

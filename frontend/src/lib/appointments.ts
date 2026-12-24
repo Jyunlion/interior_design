@@ -2,7 +2,7 @@ import type { AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { addDays, formatDay } from './schedule.ts'
 
-export const appointmentTitles = ['丈量', '選材', '水電確認', '木作確認', '驗收', '點交', '家電進場']
+export const appointmentTitles = ['見面', '丈量', '選材', '水電確認', '木作確認', '驗收', '點交', '家電進場']
 
 type When = Pick<AppointmentInput, 'startsOn' | 'startsAt'>
 

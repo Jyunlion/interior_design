@@ -113,3 +113,9 @@ it('says how to finish when nothing was marked as discussed', async () => {
   expect(screen.getByRole('group', { name: '開關插座表' })).toBeInTheDocument()
   expect(calls.some(({ method }) => method === 'POST')).toBe(false)
 })
+
+it('sends her to the questions before the first meeting instead of saying nothing is open', async () => {
+  show({ firstMeeting: true })
+  expect(await screen.findByRole('link', { name: /第一次見面要問的/ })).toHaveAttribute('href', '/cases/1/first-meeting?from=agenda')
+  expect(screen.queryByText('沒有等業主決定的事。')).not.toBeInTheDocument()
+})

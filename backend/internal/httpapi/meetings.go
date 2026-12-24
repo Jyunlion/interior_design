@@ -20,10 +20,25 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 		"PUT /api/cases/{id}/meeting-agenda/lines":     listInput(a.store.SaveAgendaLine),
 		"PUT /api/cases/{id}/meeting-agenda/picks":     listInput(a.store.PickAgendaLines),
 		"POST /api/cases/{id}/meeting-agenda/meetings": listAction(a.store.CreateMeetingFromAgenda),
+
+		"GET /api/cases/{id}/first-meeting":         listAction(a.store.CaseFirstMeeting),
+		"PUT /api/cases/{id}/first-meeting/answers": listInput(a.store.SaveFirstMeetingAnswer),
+		"POST /api/cases/{id}/first-meeting/apply":  listInput(a.store.ApplyFirstMeeting),
+		"POST /api/first-meeting-questions":         a.addFirstMeetingQuestion,
+		"PUT /api/first-meeting-questions/{id}":     listInput(a.store.RetireFirstMeetingQuestion),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+}
+
+func (a *api) addFirstMeetingQuestion(w http.ResponseWriter, r *http.Request) {
+	var input store.FirstMeetingQuestionInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	question, err := a.store.AddFirstMeetingQuestion(r.Context(), input)
+	respond(w, http.StatusOK, question, err)
 }
 
 func (a *api) listMeetings(w http.ResponseWriter, r *http.Request) {

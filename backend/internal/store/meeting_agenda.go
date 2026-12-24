@@ -104,6 +104,8 @@ type MeetingAgenda struct {
 	Next        *AgendaAppointment `json:"next"`
 	LastMeeting *LastMeeting       `json:"lastMeeting"`
 
+	FirstMeeting bool `json:"firstMeeting,omitempty"`
+
 	clientName string
 	edits      []AgendaEdit
 }
@@ -116,6 +118,7 @@ type agendaSources struct {
 	edits    []AgendaEdit
 	next     *AgendaAppointment
 	intake   *ClientIntakeAnswers
+	asked    bool
 	today    string
 }
 
@@ -144,7 +147,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			sources.next, sources.intake, err = s.nextAppointmentAndIntake(ctx, caseID)
+			sources.next, sources.intake, sources.asked, err = s.nextAppointmentAndIntake(ctx, caseID)
 			return err
 		})
 	if err != nil {
@@ -174,28 +177,30 @@ func (s *Store) readOpenRequests(ctx context.Context, caseID int64, requests *[]
 		})
 }
 
-func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*AgendaAppointment, *ClientIntakeAnswers, error) {
+func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*AgendaAppointment, *ClientIntakeAnswers, bool, error) {
 	var next *AgendaAppointment
 	var intake *ClientIntakeAnswers
 	var rawNext, rawIntake []byte
+	var asked bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE((SELECT jsonb_build_object('title', ap.title, 'startsOn', ap.starts_on, 'startsAt', ap.starts_at)
 		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
 		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
-		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null')
-		 FROM cases c WHERE c.id = ?`, s.today(), caseID).Scan(&rawNext, &rawIntake)
+		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null'),
+		   c.first_meeting_done_at IS NOT NULL
+		 FROM cases c WHERE c.id = ?`, s.today(), caseID).Scan(&rawNext, &rawIntake, &asked)
 	if err != nil {
-		return nil, nil, fmt.Errorf("load the next appointment and the intake: %w", notFoundIfNoRows(err))
+		return nil, nil, false, fmt.Errorf("load the next appointment and the intake: %w", notFoundIfNoRows(err))
 	}
 	for _, stored := range []struct {
 		raw    []byte
 		target any
 	}{{rawNext, &next}, {rawIntake, &intake}} {
 		if err := json.Unmarshal(stored.raw, stored.target); err != nil {
-			return nil, nil, fmt.Errorf("decode the next appointment and the intake: %w", err)
+			return nil, nil, false, fmt.Errorf("decode the next appointment and the intake: %w", err)
 		}
 	}
-	return next, intake, nil
+	return next, intake, asked, nil
 }
 
 func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[AgendaEdit], error) {
@@ -214,7 +219,7 @@ func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[Ag
 }
 
 func (sources agendaSources) agenda() MeetingAgenda {
-	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, edits: sources.edits}
+	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, FirstMeeting: !sources.metBefore(), edits: sources.edits}
 	if len(sources.meetings) > 0 {
 		last := sources.meetings[0]
 		agenda.LastMeeting = &LastMeeting{ID: last.ID, HeldOn: last.HeldOn, Title: last.Title, Body: last.Body}

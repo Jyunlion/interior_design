@@ -47,7 +47,7 @@ type DesignStageFacts struct {
 }
 
 const designStageColumns = `c.design_steps_skipped,
-	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?) OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id),
+	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?) OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id) OR c.first_meeting_done_at IS NOT NULL,
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?), ''),
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ''),
 	EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),

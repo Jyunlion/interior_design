@@ -5,6 +5,7 @@ import AgendaLineRow from '../components/AgendaLineRow.tsx'
 import AgendaPicker from '../components/AgendaPicker.tsx'
 import AgendaShare from '../components/AgendaShare.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { meetingAnchor } from '../lib/agendaPath.ts'
 import { todayInTaipei } from '../lib/format.ts'
@@ -117,6 +118,7 @@ function MeetingAgendaPage() {
           先在談過的事按「談過了」，再按「整理成會議紀錄」。
         </p>
       )}
+      {agenda.firstMeeting && <FirstMeetingQuestionsLink caseId={caseId} from="agenda" />}
       {lastMeeting && (
         <details className="agenda-fold">
           <summary>
@@ -125,7 +127,7 @@ function MeetingAgendaPage() {
           <p className="pre-wrap">{lastMeeting.body}</p>
         </details>
       )}
-      {view === 'pick' && <AgendaPicker lines={lines} busy={busy} onPick={pick} />}
+      {view === 'pick' && !(agenda.firstMeeting && lines.length === 0) && <AgendaPicker lines={lines} busy={busy} onPick={pick} />}
       {view === 'record' && picked.length === 0 && (
         <div className="empty stack">
           <p>還沒有要談的事。先挑幾件，或在下面自己加。</p>

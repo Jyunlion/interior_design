@@ -114,7 +114,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
   const findOpen = useLinkOpens(caseData.id)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
 
@@ -156,7 +156,17 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
-  const { hash } = useLocation()
+  const { hash, key: arrival } = useLocation()
+  const asksToBook = params.get('visit') === 'meet'
+  const [booking, setBooking] = useState('')
+  if (asksToBook && booking !== arrival) {
+    setBooking(arrival)
+  }
+  useEffect(() => {
+    if (asksToBook) {
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => name !== 'visit')), { replace: true })
+    }
+  }, [asksToBook, setParams])
   const loaded = assignments !== null
   useEffect(() => {
     const target = loaded && hash.startsWith('#schedule-') ? document.getElementById(hash.slice(1)) : null
@@ -207,7 +217,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     <section className="stack">
       <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
       <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
-      <ClientAppointments caseData={caseData} onChanged={onChanged} />
+      <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />

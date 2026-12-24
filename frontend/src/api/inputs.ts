@@ -310,3 +310,9 @@ import type { ConstructionContractInput, ContractClause } from './types.ts'
 const contractClause = only<ContractClause>({ title: true, body: true })
 const constructionContractFields = only<ConstructionContractInput>({ reviewDays: true, payDays: true, delayBasisPoints: true, delayCapPercent: true, clientAddress: true, clauses: true })
 export const constructionContractInput = (input: ConstructionContractInput) => constructionContractFields({ ...input, clauses: input.clauses.map(contractClause) })
+import type { FirstMeetingAnswer, FirstMeetingApplyInput, FirstMeetingQuestionInput, FirstMeetingRetireInput } from './types.ts'
+export const firstMeetingAnswerInput = only<FirstMeetingAnswer>({ key: true, picked: true, value: true, note: true, skipped: true })
+export const firstMeetingQuestionInput = only<FirstMeetingQuestionInput>({ text: true })
+export const firstMeetingRetireInput = only<FirstMeetingRetireInput>({ retired: true })
+const firstMeetingApplyFields = only<FirstMeetingApplyInput>({ needs: true, budget: true, areaPing: true, startOn: true, finishOn: true })
+export const firstMeetingApplyInput = (input: FirstMeetingApplyInput) => firstMeetingApplyFields({ ...input, needs: input.needs.map(needInput) })

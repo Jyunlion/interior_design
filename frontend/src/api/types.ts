@@ -229,6 +229,7 @@ export type MeetingAgenda = {
   lines: AgendaLine[]
   next: { title: string; startsOn: string; startsAt: string } | null
   lastMeeting: { id: number; heldOn: string; title: string; body: string } | null
+  firstMeeting?: boolean
 }
 
 export type AgendaOwnLineInput = { title: string }
@@ -4096,3 +4097,27 @@ export type ConstructionContract = ConstructionContractInput & {
 }
 
 export type ShareConstructionContract = ConstructionContract & { latestVersion: number; latestSigned: boolean; latestToken?: string }
+
+export type FirstMeetingAnswer = { key: string; picked: string[]; value: string; note: string; skipped: boolean }
+
+export type FirstMeetingQuestionInput = { text: string }
+
+export type FirstMeetingRetireInput = { retired: boolean }
+
+export type FirstMeetingFields = { budget: number; areaPing: number; startOn: string; finishOn: string }
+
+export type FirstMeetingApplyInput = FirstMeetingFields & { needs: NeedInput[] }
+
+export type FirstMeetingQuestion = { id: number; text: string; retired: boolean }
+
+export type FirstMeetingIntake = { budget: number; budgetText: string; houseType: string; finishBy: string; spaces: string; lifestyle: IntakeLifestyle }
+
+export type FirstMeeting = {
+  case: FirstMeetingFields & { name: string; siteRules: string }
+  answers: FirstMeetingAnswer[]
+  ownQuestions: FirstMeetingQuestion[]
+  needs: Need[]
+  rooms: string[]
+  intake: FirstMeetingIntake | null
+  done: boolean
+}
