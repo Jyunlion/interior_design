@@ -26,7 +26,7 @@ function QuoteNextSteps({ startOn, installments, today = todayInTaipei() }: Quot
   }
   const payment = firstUnpaid(installments)
   return (
-    <section className="card stack" aria-labelledby="quote-next-title">
+    <section className="card stack no-print" aria-labelledby="quote-next-title">
       <h2 id="quote-next-title">接下來</h2>
       <ul className="next-steps">
         <li>{startOn ? `預計 ${formatPlanDay(startOn)} 開工` : '開工日期設計師會再和您確認'}</li>

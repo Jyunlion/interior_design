@@ -183,6 +183,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 		Tax:          quote.Tax,
 		Total:        quote.Total,
 		Terms:        quote.Terms,
+		Exclusions:   quote.Exclusions,
 		Installments: installments,
 	}
 }

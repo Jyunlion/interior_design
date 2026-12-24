@@ -28,6 +28,14 @@ describe('leftOutNotes', () => {
   })
 })
 
+describe('leftOutNotes beside the exclusions of the quote', () => {
+  it('shortens long notes, and says nothing twice', () => {
+    expect(leftOutNotes([item('廚具', { note: 'E1 V313 桶身，含五金，不含龍頭。面板同電視牆' })])).toEqual(['廚具：不含龍頭'])
+    expect(leftOutNotes([item('廚具', { note: '不含龍頭' }), item('冷氣', { note: '代購另計' }), item('窗簾（另計）'), item('馬桶', { note: '業主自備' })], ['廚具不含龍頭', '冷氣', '窗簾'])).toEqual(['馬桶：業主自備'])
+    expect(leftOutNotes([item('浴櫃', { note: '不含龍頭' })], ['廚具不含龍頭'])).toEqual(['浴櫃：不含龍頭'])
+  })
+})
+
 describe('firstView', () => {
   it('starts by room once most items have one', () => {
     expect(firstView([item('a', { space: '客廳' }), item('b', { space: '主臥' }), item('c')])).toBe('space')

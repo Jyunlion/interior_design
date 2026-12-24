@@ -81,7 +81,7 @@ func (s *story) quote(ctx context.Context) error {
 		return err
 	}
 	discount, noTax := int64(quoteDiscount), 0
-	quote, err = s.UpdateQuoteItems(ctx, quote.ID, store.QuoteUpdate{Items: slices.Clone(quoteItems), Discount: &discount, TaxRate: &noTax})
+	quote, err = s.UpdateQuoteItems(ctx, quote.ID, store.QuoteUpdate{Items: slices.Clone(quoteItems), Discount: &discount, TaxRate: &noTax, Exclusions: quoteExclusions})
 	if err != nil {
 		return err
 	}

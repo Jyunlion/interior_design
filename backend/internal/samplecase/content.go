@@ -79,6 +79,8 @@ var quoteItems = []domain.LineItem{
 	line("清潔", "", "細清", "坪", 28_000, 450, 300),
 }
 
+var quoteExclusions = []string{"冷氣設備與配管", "廚具與三機", "窗簾", "家電與活動家具", "管委會保證金與清潔費"}
+
 var changeOrderItems = []domain.LineItem{
 	line("木作", "客廳", "窗邊收納臥榻", "式", 1_000, 24_600, 17_500),
 	line("木作", "客廳", "臥榻抽屜", "組", 3_000, 1_000, 700),

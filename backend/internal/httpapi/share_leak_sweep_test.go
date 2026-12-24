@@ -107,6 +107,7 @@ const (
 	canarySurface       leakCanary = "surface crew A covers with its selection"
 	canarySurfaceOwn    leakCanary = "surface material the designer wrote without a selection"
 	canarySurfaceElse   leakCanary = "surface of a selection of another trade"
+	canaryExclusion     leakCanary = "line of what a quote leaves out"
 	canaryRoom          leakCanary = "room of a quote line of crew A's trade"
 	canaryEstimateOff   leakCanary = "amount of an estimate group that is not included"
 	canarySelection     leakCanary = "confirmed selection of crew A's trade"
@@ -173,7 +174,7 @@ type shareLeakRule struct {
 var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "directPay", "recordedAmount", "payStages", "splitUnknown"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "quoteBook", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer"}},
+	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom, canaryExclusion}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "exclusions", "separateDesignFee", "quoteBook", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
 	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTitle, canaryClientWords, canaryWeekly, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryOutlet, canaryOutletNote, canaryCabinet, canaryCabinetNote, canarySurface, canarySurfaceElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"plans", "surfaces", "spaces", "sizes", "weekAhead", "weekly", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets"}, deniedKeys: append([]string{"openedAt", "finishes", "wastePercent", "sizesToReview", "sizeAskedAt", "needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "needsReview", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
@@ -321,7 +322,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryNeed: "NEEDCANARY", canaryNeedSource: "NEEDSOURCECANARY",
 			canaryOutlet: "OUTLETCANARY", canaryOutletNote: "OUTLETNOTECANARY", canaryCabinet: "CABINETCANARY", canaryCabinetNote: "CABINETNOTECANARY",
 			canarySurface: "SURFACECANARY", canarySurfaceOwn: "SURFACEOWNCANARY", canarySurfaceElse: "SURFACEELSECANARY",
-			canaryEstimate: "ESTIMATECANARY", canaryEstimateOff: "7391642", canaryRoom: "ROOMCANARY",
+			canaryEstimate: "ESTIMATECANARY", canaryEstimateOff: "7391642", canaryRoom: "ROOMCANARY", canaryExclusion: "EXCLUSIONCANARY",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
 			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY", canaryDesignStep: "DESIGNSTEPCANARY",
 			canaryCrewAPhotos: "CREWAPHOTOLISTCANARY", canaryCrewBPhotos: "CREWBPHOTOLISTCANARY", canaryPhotosReason: "PHOTOSREASONCANARY",
@@ -644,7 +645,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)
 	raised := item("水電", "全室配線", "式", 1000, 450000)
 	raised["unitCost"] = 271828
-	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}, "applyDesignCredit": true}, http.StatusOK, &revised)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}, "applyDesignCredit": true, "exclusions": []string{value(canaryExclusion)}}, http.StatusOK, &revised)
 	if revised.DesignCredit != 50000 {
 		tc.t.Fatalf("revised quote credit = %d, want the agreed 50000", revised.DesignCredit)
 	}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import QuoteItems from './QuoteItems.tsx'
@@ -33,11 +33,10 @@ describe('QuoteItems', () => {
     expect(row('項目1')).toHaveClass('items-table__folded')
   })
 
-  it('says what a folded part leaves out until it is opened', () => {
+  it('unfolds and folds the whole list at once', () => {
     renderItems(12)
-    expect(within(screen.getByRole('list', { name: '主臥另外計價或不含的' })).getByText('項目1：燈具另計')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '全部展開' }))
-    expect(screen.queryByRole('list', { name: '主臥另外計價或不含的' })).toBeNull()
+    expect(row('項目0')).not.toHaveClass('items-table__folded')
     fireEvent.click(screen.getByRole('button', { name: '全部收合' }))
     expect(row('項目0')).toHaveClass('items-table__folded')
   })

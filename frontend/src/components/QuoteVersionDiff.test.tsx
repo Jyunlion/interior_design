@@ -21,6 +21,8 @@ const diff: Diff = {
   totalDelta: -530000,
 }
 
+const plain = (element: HTMLElement | null | undefined) => element?.textContent?.replaceAll('\u00a0', ' ')
+
 describe('QuoteVersionDiff', () => {
   it('summarizes the total difference in the collapsed header', () => {
     render(<QuoteVersionDiff diff={diff} />)
@@ -39,7 +41,33 @@ describe('QuoteVersionDiff', () => {
     expect(screen.getByText('單價 NT$ 400,000 → NT$ 450,000')).toBeInTheDocument()
     expect(screen.getByText('小計 NT$ 400,000 → NT$ 450,000')).toBeInTheDocument()
     expect(screen.queryByText(/^數量/)).not.toBeInTheDocument()
-    expect(screen.getByText('優惠折讓 NT$ 0 → NT$ 4,000')).toBeInTheDocument()
+    expect(plain(screen.getByText('優惠折讓').closest('p'))).toBe('優惠折讓−NT$ 4,000NT$ 0 → NT$ 4,000')
+  })
+
+  it('gives every row its signed difference and ends on the total', () => {
+    render(<QuoteVersionDiff diff={{ ...diff, taxBefore: 50000, taxAfter: 23500, totalAfter: 443500, totalDelta: -556500 }} />)
+    const amount = (label: string) => plain(screen.getByText(label).parentElement?.querySelector<HTMLElement>('.quote-diff__amount'))
+    expect(['油漆・全室乳膠漆', '木作・系統櫃', '水電・全室配線', '優惠折讓', '營業稅', '總計'].map(amount)).toEqual([
+      '+NT$ 24,000', '−NT$ 600,000', '+NT$ 50,000', '−NT$ 4,000', '−NT$ 26,500', '−NT$ 556,500',
+    ])
+  })
+
+  it('compares terms and exclusions line by line', () => {
+    render(
+      <QuoteVersionDiff
+        open
+        diff={{
+          ...diff,
+          termsChanged: true,
+          terms: { added: [], removed: ['完工後保固半年'], changed: [{ before: '報價有效期限 14 天', after: '報價有效期限 30 天' }] },
+          exclusions: { added: ['窗簾'], removed: [], changed: [], moved: ['冷氣設備'] },
+        }}
+      />,
+    )
+    const rows = (title: string) => within(screen.getByRole('heading', { name: title }).parentElement as HTMLElement).getAllByRole('listitem').map(plain)
+    expect(rows('不含的項目')).toEqual(['新增窗簾', '原本就寫在條款裡：冷氣設備'])
+    expect(rows('備註與條款')).toEqual(['拿掉完工後保固半年', '改寫原本：報價有效期限 14 天改成：報價有效期限 30 天'])
+    expect(screen.getByText('30', { selector: 'mark' })).toBeInTheDocument()
   })
 
   it('says when nothing changed', () => {
@@ -66,7 +94,7 @@ describe('QuoteVersionDiff', () => {
     expect(screen.getByText('品牌型號 愛菲爾 → 德國 EGGER')).toBeVisible()
     expect(screen.getByText('備註 沒有 → 含五金')).toBeVisible()
     expect(screen.getByText('明細 寬 240 cm → 拿掉')).toBeVisible()
-    expect(screen.getByText('備註與條款有修改')).toBeVisible()
+    expect(screen.getByText('備註與條款只改了順序或編號')).toBeVisible()
     expect(screen.queryByText(/都和上一版相同。/)).toBeNull()
   })
 
