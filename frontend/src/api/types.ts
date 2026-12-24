@@ -1113,6 +1113,9 @@ export type ShareCrewPay = {
   agreed: number
   claimed: number
   ack?: CrewPayAck | null
+  stages?: CrewPayStage[]
+  splitUnknown?: boolean
+  caseAccepted?: boolean
 }
 
 export type CrewWork = {
@@ -2486,6 +2489,7 @@ export type CrewClaimPay = {
   charged: number
   paid: number
   elsewhere: number
+  stages?: CrewPayStage[]
 }
 
 export type ShareCrewClaimStatus = CrewClaimStatus | 'paid'
@@ -3808,6 +3812,9 @@ export type CrewPriceLine = {
   quantityMilli: number
   askedUnit: string
   askedQuantityMilli: number
+  selectionId?: number
+  material?: string
+  askedMaterial?: string
 }
 
 export type CrewPriceAnswer = {
@@ -3827,6 +3834,8 @@ export type CrewPricedLine = {
   pricedUnit: string
   pricedQuantityMilli: number
   quantityChanged: boolean
+  pricedMaterial?: string
+  materialChanged?: boolean
 }
 
 export type CrewPriceResult = { total: number; unpriced: number; outdated: boolean; lines: CrewPricedLine[] }
@@ -3858,7 +3867,9 @@ export type CrewPriceRequest = {
   createdAt: string
 }
 
-export type CaseCrewPrices = { location: string; requests: CrewPriceRequest[] }
+export type CrewPriceMaterial = { selectionId: number; location: string; item: string; trade: string; text: string; confirmedAt: string; replacedIds: number[] }
+
+export type CaseCrewPrices = { location: string; requests: CrewPriceRequest[]; materials?: CrewPriceMaterial[] }
 
 export type CrewPriceSheet = {
   trade: string
@@ -3872,11 +3883,11 @@ export type CrewPriceSheet = {
   used: boolean
 }
 
-export type CrewPriceLineInput = { name: string; spec: string; space: string; unit: string; quantityMilli: number }
+export type CrewPriceLineInput = { name: string; spec: string; space: string; unit: string; quantityMilli: number; selectionId: number }
 
 export type CrewPriceAskInput = { trade: string; location: string; note: string; lines: CrewPriceLineInput[]; crewContactIds: number[] }
 
-export type CrewPriceQuantity = { id: number; unit: string; quantityMilli: number }
+export type CrewPriceQuantity = { id: number; unit: string; quantityMilli: number; selectionId: number | null }
 
 export type CrewPriceCrewsInput = { crewContactIds: number[] }
 
@@ -3911,6 +3922,7 @@ type WorkOrderContent = {
   startsOn: string
   endsOn: string
   payment: WorkOrderPayment
+  payStages?: WorkOrderStage[]
   paymentNote: string
   note: string
 }
@@ -3957,3 +3969,9 @@ export type ShareWorkOrder = ShareWorkOrderTerms & {
   before?: ShareWorkOrderTerms
   asked?: AnsweredObjection & { before: ShareWorkOrderTerms }
 }
+
+export type CrewPayMoment = 'entry' | 'finish' | 'acceptance'
+
+export type WorkOrderStage = { at: CrewPayMoment; percent: number }
+
+export type CrewPayStage = WorkOrderStage & { amount: number }

@@ -235,6 +235,9 @@ func (reads crewVisitReads) returnedNeed(assignment CrewAssignment) []CrewNeed {
 
 func (links crewVisitLinks) claimable(assignment CrewAssignment) int64 {
 	agreed, _ := assignment.agreedPayFor(links.workerDays)
+	if stages := assignment.PaySplit().Stages; len(stages) > 0 && !links.caseAccepted {
+		agreed = domain.CrewPayDueBy(stages, domain.CrewPayAtFinish)
+	}
 	return agreed - assignment.ClaimedPay - links.recordedPay
 }
 

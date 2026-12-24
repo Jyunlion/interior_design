@@ -9,8 +9,9 @@ import (
 type CrewPayMoment string
 
 const (
-	CrewPayAtEntry  CrewPayMoment = "entry"
-	CrewPayAtFinish CrewPayMoment = "finish"
+	CrewPayAtEntry      CrewPayMoment = "entry"
+	CrewPayAtFinish     CrewPayMoment = "finish"
+	CrewPayAtAcceptance CrewPayMoment = "acceptance"
 )
 
 type CrewPayShare struct {
@@ -51,15 +52,22 @@ func paymentNumber(text string) int64 {
 	return number
 }
 
-func CrewPayShares(payment WorkOrderPayment, note string, agreed, left int64) (shares []CrewPayShare, understood bool) {
+func (terms WorkOrderTerms) entryPercent() (int64, bool) {
+	if len(terms.PayStages) > 0 {
+		return percentUpTo(terms.PayStages, CrewPayAtEntry), true
+	}
+	return entryPercent(terms.PaymentNote)
+}
+
+func (terms WorkOrderTerms) CrewPayShares(agreed, left int64) (shares []CrewPayShare, understood bool) {
 	if left <= 0 {
 		return nil, true
 	}
 	atEntry := int64(0)
 	understood = true
-	if payment == WorkOrderPaymentInstallments {
+	if terms.Payment == WorkOrderPaymentInstallments {
 		var percent int64
-		if percent, understood = entryPercent(note); understood {
+		if percent, understood = terms.entryPercent(); understood {
 			alreadyCovered := agreed - left
 			atEntry = min(left, max(0, roundDiv(agreed*percent, 100)-alreadyCovered))
 		}

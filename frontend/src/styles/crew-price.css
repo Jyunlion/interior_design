@@ -198,3 +198,20 @@
 .crew-prices-ask .button {
   flex: none;
 }
+
+.crew-price-choices__material {
+  width: 100%;
+  margin: 0 0 8px;
+  text-overflow: ellipsis;
+}
+
+.crew-price-request__changes {
+  margin: 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.crew-price-quote__material {
+  display: block;
+  overflow-wrap: anywhere;
+}

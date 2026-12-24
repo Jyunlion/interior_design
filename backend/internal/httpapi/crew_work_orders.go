@@ -16,6 +16,7 @@ type shareWorkOrderTerms struct {
 	StartsOn      string                  `json:"startsOn"`
 	EndsOn        string                  `json:"endsOn"`
 	Payment       domain.WorkOrderPayment `json:"payment"`
+	PayStages     []domain.WorkOrderStage `json:"payStages,omitempty"`
 	PaymentNote   string                  `json:"paymentNote"`
 	Note          string                  `json:"note"`
 	ConfirmedAt   *time.Time              `json:"confirmedAt"`
@@ -55,7 +56,7 @@ func workOrderTermsForCrew(terms domain.WorkOrderTerms) shareWorkOrderTerms {
 		lines[i] = shareWorkOrderLine{Name: line.Name, Space: line.Space, Unit: line.Unit, QuantityMilli: line.QuantityMilli, UnitPrice: line.UnitPrice}
 	}
 	return shareWorkOrderTerms{Total: terms.Total(), Mode: terms.Mode, Lines: lines, WithMaterials: terms.WithMaterials, StartsOn: terms.StartsOn, EndsOn: terms.EndsOn,
-		Payment: terms.Payment, PaymentNote: terms.PaymentNote, Note: terms.Note}
+		Payment: terms.Payment, PayStages: terms.PayStages, PaymentNote: terms.PaymentNote, Note: terms.Note}
 }
 
 func workOrderForCrew(order store.CrewWorkOrder) shareWorkOrderTerms {

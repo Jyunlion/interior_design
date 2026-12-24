@@ -44,7 +44,10 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
     await expect(form.getByText(/已帶入.*的報價，可以改/)).toBeVisible()
     await expect(form.getByLabel('電鈴配線單價')).toHaveValue('450')
     await expect(form.getByText('NT$ 11,000')).toBeVisible()
-    await form.getByRole('button', { name: '完工一次付' }).click()
+    await form.getByRole('button', { name: '分次付' }).click()
+    await form.getByLabel('進場付幾 %').fill('30')
+    await expect(form.getByText('還差 70%')).toBeVisible()
+    await form.getByLabel('完工付幾 %').fill('70')
     await form.getByRole('button', { name: '存發包單' }).click()
     await expect(orders.getByText('師傅還沒確認')).toBeVisible()
     await expect(card.getByText('訊息附上發包單')).toBeVisible()
@@ -57,7 +60,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
   await test.step('the crew sees what was agreed, never the client price, and says what is wrong', async () => {
     await clientPage.goto(link)
     await expect(order.getByText('NT$ 11,000').first()).toBeVisible()
-    await expect(order.getByText('完工一次付')).toBeVisible()
+    await expect(order.getByText('進場 30%、完工 70%')).toBeVisible()
     for (const hidden of ['987', '1,234']) {
       await expect(clientPage.locator('body')).not.toContainText(hidden)
     }
@@ -128,6 +131,21 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
     await expect(clientPage.getByText(/議定 NT\$.12,800、已請 NT\$.0、還可請 NT\$.12,800/).first()).toBeAttached()
     await page.reload()
     await expect(card.getByText(/議定工錢 NT\$ 12,800/)).toBeVisible()
+  })
+
+  await test.step('the claim starts from the entry share, warns before the entry day and tells her which share it is', async () => {
+    const claims = clientPage.getByRole('region', { name: '請款', exact: true })
+    await openFold(clientPage, '請款')
+    await claims.getByRole('button', { name: '回報請款' }).click()
+    const form = claims.getByRole('form', { name: '回報請款' })
+    await expect(form.getByLabel('這次要請多少（NT$）')).toHaveValue('3840')
+    await expect(form.getByText(/這筆是進場 30%（NT\$.3,840）/)).toBeVisible()
+    await form.getByRole('button', { name: '送給設計師核對' }).click()
+    await expect(form.getByText(/還沒進場，進場日是/)).toBeVisible()
+    await form.getByRole('button', { name: '還是要送' }).click()
+    await expect(form).toHaveCount(0)
+    await page.goto(`/cases/${caseId}#crew-claims`)
+    await expect(page.getByRole('group', { name: '和議定工錢核對' })).toContainText(/這筆是進場 30%（NT\$.3,840）/)
   })
 
   for (const viewed of [page, clientPage]) {

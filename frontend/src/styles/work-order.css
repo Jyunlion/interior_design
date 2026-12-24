@@ -246,3 +246,22 @@
   border: 0;
   box-shadow: none;
 }
+
+.work-order-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-inline-size: 0;
+}
+
+.work-order-stages > legend {
+  padding: 0 0 4px;
+}
+
+.work-order-stages > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

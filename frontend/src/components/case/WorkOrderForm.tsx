@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import type { CrewWorkOrderInput, WorkOrderPayment } from '../../api/types.ts'
 import { lineTitle } from '../../lib/crewPrices.ts'
-import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, workOrderTitle, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
+import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, percentTotal, type StagePercents, workOrderTitle, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
+import { payMoments } from '../../lib/payStages.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useUndoableRemoval, type UndoableRemoval } from '../../lib/useUndoableRemoval.ts'
@@ -41,6 +42,24 @@ const payments: Choice<WorkOrderPayment>[] = [
   { value: 'on_finish', label: '完工一次付' },
   { value: 'installments', label: '分次付' },
 ]
+
+const extraPayments: Choice<WorkOrderPayment>[] = [{ value: '', label: '照原本' }, ...payments.slice(1)]
+
+function StageFields({ percents, onChange }: { percents: StagePercents; onChange: (percents: StagePercents) => void }) {
+  const total = percentTotal(percents)
+  return (
+    <fieldset className="work-order-stages">
+      <legend>各期幾 %</legend>
+      {payMoments.map(({ at, label }) => (
+        <label key={at} className="field">
+          <span>{label}</span>
+          <input className="input" inputMode="numeric" maxLength={3} value={percents[at]} aria-label={`${label}付幾 %`} onChange={(event) => onChange({ ...percents, [at]: event.target.value })} />
+        </label>
+      ))}
+      {total > 0 && total < 100 && <p className="muted">還差 {100 - total}%</p>}
+    </fieldset>
+  )
+}
 
 type LineProps = { line: LineForm; priced: boolean; extra: boolean; startsOpen: boolean; onChange: (fields: Partial<LineForm>) => void; removal: UndoableRemoval<LineForm> }
 
@@ -207,12 +226,15 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
           <input className="input" type="date" min={form.startsOn} value={form.endsOn} onChange={(event) => change({ endsOn: event.target.value })} />
         </label>
       </div>
-      <Segmented label="怎麼付款" choices={payments} value={form.payment} onChoose={(payment) => change({ payment })} />
+      <Segmented label="怎麼付款" choices={form.extra ? extraPayments : payments} value={form.payment} onChoose={(payment) => change({ payment })} />
       {form.payment === 'installments' && (
-        <label className="field">
-          <span>分幾次、怎麼付</span>
-          <input className="input" value={form.paymentNote} maxLength={100} placeholder="例：進場 3 成、完工 7 成" onChange={(event) => change({ paymentNote: event.target.value })} />
-        </label>
+        <>
+          <StageFields percents={form.percents} onChange={(percents) => change({ percents })} />
+          <label className="field">
+            <span>其他付法或補充（可不填）</span>
+            <input className="input" value={form.paymentNote} maxLength={100} placeholder="例：配管做完先付 4 成" onChange={(event) => change({ paymentNote: event.target.value })} />
+          </label>
+        </>
       )}
       <label className="field">
         <span>備註（可不填，師傅看得到）</span>

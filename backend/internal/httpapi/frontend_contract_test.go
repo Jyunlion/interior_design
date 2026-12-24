@@ -19,6 +19,7 @@ var frontendInputTypes = map[string]any{
 	"DesignStepsStartInput":       store.DesignStepsStartInput{},
 	"CrewWorkOrderInput":          store.CrewWorkOrderInput{},
 	"WorkOrderLine":               domain.WorkOrderLine{},
+	"WorkOrderStage":              domain.WorkOrderStage{},
 	"CrewWorkOrderSkipInput":      store.CrewWorkOrderSkipInput{},
 	"CrewWorkOrderObjectionInput": store.CrewWorkOrderObjectionInput{},
 	"WorkOrderConfirmInput":       workOrderConfirmRequest{},

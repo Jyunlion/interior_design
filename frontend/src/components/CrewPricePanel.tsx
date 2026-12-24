@@ -94,6 +94,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
         drafts={drafts}
         contacts={contacts}
         location={prices.location}
+        materials={prices.materials}
         onClose={() => onAskingChange(false)}
         onAsk={async (input) => {
           setPrices(await crewPricesApi.ask(caseId, input))
@@ -122,7 +123,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
       ))}
       {form || askButton}
     </details>

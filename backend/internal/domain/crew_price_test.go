@@ -15,6 +15,10 @@ func TestCrewPriceResult(t *testing.T) {
 		{ID: 2, Name: "貼磚", Unit: "坪", QuantityMilli: 3_333},
 		{ID: 3, Name: "門檻", Unit: "式", QuantityMilli: 1_000},
 	}
+	oldMaterial := func(line CrewLinePrice) CrewLinePrice {
+		line.PricedMaterial = "地磚：舊款"
+		return line
+	}
 	states := func(result CrewPriceResult) []CrewPriceState {
 		found := []CrewPriceState{}
 		for _, line := range result.Lines {
@@ -44,6 +48,18 @@ func TestCrewPriceResult(t *testing.T) {
 		"a lump sum for old quantities is outdated": {
 			answer: CrewPriceAnswer{Mode: CrewPriceLumpSum, LumpSum: 60_000, Lines: []CrewLinePrice{pricedLine(1, 0, 10_000, "坪"), pricedLine(2, 0, 3_333, "坪"), {LineID: 3, Declined: true, PricedUnit: "式", PricedQuantityMilli: 1_000}}},
 			total:  60_000, unpriced: 1, outdated: true, states: []CrewPriceState{CrewLineInLumpSum, CrewLineInLumpSum, CrewLineDeclined},
+		},
+		"a unit price for an old material still adds up but is outdated": {
+			answer: CrewPriceAnswer{Mode: CrewPricePerUnit, Lines: []CrewLinePrice{oldMaterial(pricedLine(1, 1000, 12_500, "坪")), pricedLine(2, 1000, 3_333, "坪"), pricedLine(3, 900, 1_000, "式")}},
+			total:  16_733, outdated: true, states: []CrewPriceState{CrewLinePriced, CrewLinePriced, CrewLinePriced},
+		},
+		"a lump sum for an old material is outdated": {
+			answer: CrewPriceAnswer{Mode: CrewPriceLumpSum, LumpSum: 60_000, Lines: []CrewLinePrice{oldMaterial(pricedLine(1, 0, 12_500, "坪")), pricedLine(2, 0, 3_333, "坪"), pricedLine(3, 0, 1_000, "式")}},
+			total:  60_000, outdated: true, states: []CrewPriceState{CrewLineInLumpSum, CrewLineInLumpSum, CrewLineInLumpSum},
+		},
+		"an old material on a declined line does not matter": {
+			answer: CrewPriceAnswer{Mode: CrewPriceLumpSum, LumpSum: 60_000, Lines: []CrewLinePrice{{LineID: 1, Declined: true, PricedMaterial: "地磚：舊款", PricedUnit: "坪", PricedQuantityMilli: 12_500}, pricedLine(2, 0, 3_333, "坪"), pricedLine(3, 0, 1_000, "式")}},
+			total:  60_000, unpriced: 1, states: []CrewPriceState{CrewLineDeclined, CrewLineInLumpSum, CrewLineInLumpSum},
 		},
 	}
 	for name, tc := range cases {

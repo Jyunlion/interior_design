@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Id = { id: number }
 
@@ -16,6 +16,9 @@ test('crews price draft quote lines from their own links and the chosen price be
   for (const name of [ming, tu]) {
     await apiCall(page, 'POST', '/crew-contacts', { name, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   }
+  const doorbell = await apiCall<Id>(page, 'POST', `/cases/${caseId}/selections`, { location: '客廳', item: '電鈴', spec: '國際牌 EBG888', note: '給業主的說明', trade: '水電', photoIds: [], priceDelta: 7770 })
+  const selections = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/selections-link`)
+  await answerSelections(page, selections.token, '陳小姐', [doorbell.id])
   const panel = page.locator('#crew-prices')
   const card = (name: string) => panel.locator('.crew-price-quote').filter({ hasText: name })
   const links: Record<string, string> = {}
@@ -27,6 +30,7 @@ test('crews price draft quote lines from their own links and the chosen price be
     await form.getByRole('button', { name: '水電', exact: true }).click()
     await expect(form.getByText('要報價的項目（2）')).toBeVisible()
     await expect(form.getByLabel('工地位置')).toHaveValue('台北市信義區・5樓')
+    await expect(form.getByLabel('客廳・電鈴配線用業主選的材料').locator('option:checked')).toHaveText('客廳・電鈴：國際牌 EBG888')
     await form.getByLabel(ming).check()
     await form.getByLabel(tu).check()
     await form.getByRole('button', { name: '產生 2 個連結' }).click()
@@ -43,7 +47,8 @@ test('crews price draft quote lines from their own links and the chosen price be
   await test.step('a crew saves part of it and sends the rest later, seeing nothing it should not', async () => {
     await clientPage.goto(links[ming])
     await expect(clientPage.getByRole('heading', { name: ming })).toBeVisible()
-    for (const hidden of ['林美麗', '松仁路', '900', '這是只給自己看的', '窗簾盒', tu]) {
+    await expect(clientPage.getByText('電鈴：國際牌 EBG888')).toBeVisible()
+    for (const hidden of ['林美麗', '陳小姐', '松仁路', '900', '7,770', '給業主的說明', '這是只給自己看的', '窗簾盒', tu]) {
       await expect(clientPage.locator('body')).not.toContainText(hidden)
     }
     await clientPage.getByLabel('客廳・電鈴配線單價').fill('450')

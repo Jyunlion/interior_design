@@ -24,6 +24,10 @@ type CrewPriceLine struct {
 
 	AskedUnit          string `json:"askedUnit"`
 	AskedQuantityMilli int64  `json:"askedQuantityMilli"`
+
+	SelectionID   int64  `json:"selectionId,omitempty"`
+	Material      string `json:"material,omitempty"`
+	AskedMaterial string `json:"askedMaterial,omitempty"`
 }
 
 type CrewLinePrice struct {
@@ -33,6 +37,7 @@ type CrewLinePrice struct {
 
 	PricedUnit          string `json:"pricedUnit"`
 	PricedQuantityMilli int64  `json:"pricedQuantityMilli"`
+	PricedMaterial      string `json:"pricedMaterial,omitempty"`
 }
 
 type CrewPriceAnswer struct {
@@ -63,6 +68,8 @@ type CrewPricedLine struct {
 	PricedUnit          string `json:"pricedUnit"`
 	PricedQuantityMilli int64  `json:"pricedQuantityMilli"`
 	QuantityChanged     bool   `json:"quantityChanged"`
+	PricedMaterial      string `json:"pricedMaterial,omitempty"`
+	MaterialChanged     bool   `json:"materialChanged,omitempty"`
 }
 
 type CrewPriceResult struct {
@@ -85,7 +92,8 @@ func (answer CrewPriceAnswer) PriceLines(lines []CrewPriceLine) CrewPriceResult 
 	for _, line := range lines {
 		price, _ := answer.priceOf(line.ID)
 		priced := CrewPricedLine{LineID: line.ID, UnitPrice: price.UnitPrice, PricedUnit: price.PricedUnit, PricedQuantityMilli: price.PricedQuantityMilli,
-			QuantityChanged: price.PricedQuantityMilli != line.QuantityMilli || price.PricedUnit != line.Unit}
+			QuantityChanged: price.PricedQuantityMilli != line.QuantityMilli || price.PricedUnit != line.Unit,
+			PricedMaterial:  price.PricedMaterial, MaterialChanged: price.PricedMaterial != line.Material}
 		switch {
 		case price.Declined:
 			priced.State, priced.UnitPrice = CrewLineDeclined, 0
@@ -103,7 +111,7 @@ func (answer CrewPriceAnswer) PriceLines(lines []CrewPriceLine) CrewPriceResult 
 		if priced.State != CrewLinePriced && priced.State != CrewLineInLumpSum {
 			result.Unpriced++
 		}
-		if priced.State == CrewLineInLumpSum && priced.QuantityChanged {
+		if (priced.State == CrewLinePriced && priced.MaterialChanged) || (priced.State == CrewLineInLumpSum && (priced.QuantityChanged || priced.MaterialChanged)) {
 			result.Outdated = true
 		}
 		result.Lines = append(result.Lines, priced)

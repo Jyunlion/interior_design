@@ -1,5 +1,6 @@
 import type { ShareCrew } from '../api/types.ts'
-import { crewClaimable, openReturnedClaims } from './crewClaims.ts'
+import { claimableOnceDone } from './claimStages.ts'
+import { openReturnedClaims } from './crewClaims.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { crewPayAckPending } from './crewPay.ts'
 import { owedPhotoItems } from './photoLists.ts'
@@ -75,7 +76,7 @@ function doneFocus(crew: ShareCrew): CrewFocus {
   if (openReturnedClaims(crew.claims ?? []).length > 0) {
     return 'returned'
   }
-  return review === 'confirmed' && crewClaimable(crew) > 0 ? 'claim' : 'wait'
+  return review === 'confirmed' && claimableOnceDone(crew) > 0 ? 'claim' : 'wait'
 }
 
 export function afterDoneClaim(crew: ShareCrew): CrewBlock | null {
@@ -85,7 +86,7 @@ export function afterDoneClaim(crew: ShareCrew): CrewBlock | null {
   if (openReturnedClaims(crew.claims ?? []).length > 0) {
     return 'returned'
   }
-  return crewClaimable(crew) > 0 ? 'claimNow' : null
+  return claimableOnceDone(crew) > 0 ? 'claimNow' : null
 }
 
 export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
