@@ -33,6 +33,8 @@ type designStage struct {
 	Steps          []stageStep           `json:"steps"`
 	Next           store.DesignStageStep `json:"next,omitempty"`
 	IntakeAnswered bool                  `json:"intakeAnswered,omitempty"`
+
+	quoteRevising bool
 }
 
 type clientDesignStage string
@@ -43,6 +45,7 @@ const (
 	clientProposal  clientDesignStage = "proposal"
 	clientDetailing clientDesignStage = "detailing"
 	clientQuote     clientDesignStage = "quote"
+	clientRevising  clientDesignStage = "revising"
 	clientSigned    clientDesignStage = "signed"
 )
 
@@ -68,12 +71,14 @@ var stageStepOfSchedule = map[domain.DesignStepKind]store.DesignStageStep{
 }
 
 func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due []store.DueDesignStep, tomorrow string) designStage {
-	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered}
+	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered,
+		quoteRevising: store.QuoteBeingRevised(sources.Quotes) != nil}
 	reached := -1
+	quoteSent := slices.ContainsFunc(sources.Quotes, func(quote store.Quote) bool { return quote.SentAt != nil })
 	for _, step := range stageStepOrder {
 		found := stageStepFrom(step.key, facts, sources)
 		found.Key = step.key
-		if found.reached() {
+		if found.reached() || (quoteSent && step.key == store.StageQuote) {
 			reached = step.phase
 		}
 		stage.Steps = append(stage.Steps, found)
@@ -246,6 +251,8 @@ func (stage designStage) forClient() clientDesignStage {
 		return clientSigned
 	case reached(store.StageSign):
 		return clientQuote
+	case stage.quoteRevising:
+		return clientRevising
 	case stage.step(store.StageProposal).State == stepWaiting:
 		return clientProposal
 	case done(store.StageProposal) || reached(store.StageChoices):

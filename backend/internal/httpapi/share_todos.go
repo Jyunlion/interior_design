@@ -50,7 +50,8 @@ type clientTodo struct {
 	TransferReported bool  `json:"transferReported,omitempty"`
 	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
-	Asked bool `json:"asked,omitempty"`
+	Asked    bool `json:"asked,omitempty"`
+	Revising bool `json:"revising,omitempty"`
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
@@ -124,6 +125,9 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 
 func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 	todos := []clientTodo{}
+	if revised := store.QuoteBeingRevised(quotes); revised != nil {
+		todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", revised.Version), Token: revised.ReplacedToken, targetID: revised.ID, Revising: true})
+	}
 	for _, quote := range quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,

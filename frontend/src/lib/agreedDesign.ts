@@ -1,7 +1,6 @@
 import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, FinalKind, OutletLine, ShareView } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
-import { clientTodoActions } from './clientTodoActions.ts'
-import { clientTodoSubject, isExpired } from './clientTodoList.ts'
+import { clientTodoHeading, clientTodoSubject, isExpired } from './clientTodoList.ts'
 import { formatDate } from './format.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 
@@ -90,7 +89,7 @@ function unfinishedPart(key: 'outlets' | 'cabinets', title: string, names: strin
 function todoPart(todo: ClientTodo): OpenPart {
   return {
     key: `${todo.kind}-${todo.token ?? todo.id ?? todo.title}`,
-    title: clientTodoActions[todo.kind],
+    title: clientTodoHeading(todo),
     names: clientTodoSubject(todo),
     note: isExpired(todo) ? '已經過了有效期限，請設計師更新後再簽。' : '',
     token: todo.token,

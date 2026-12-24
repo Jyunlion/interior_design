@@ -32,7 +32,7 @@ export function stillDue(todo: ClientTodo): number {
 }
 
 function waitsForDesigner(todo: ClientTodo): boolean {
-  return Boolean(todo.asked) || isExpired(todo) || (Boolean(todo.transferReported) && stillDue(todo) <= 0)
+  return Boolean(todo.asked) || Boolean(todo.revising) || isExpired(todo) || (Boolean(todo.transferReported) && stillDue(todo) <= 0)
 }
 
 export function waitingForDesigner(todos: ClientTodo[]): ClientTodo[] {
@@ -108,7 +108,14 @@ export function todosHeading(entries: ClientTodoEntry[], folded: Set<string>, to
   return `先處理這 ${entries.length - folded.size} 件${restCanWait ? '，其他不急' : ''}`
 }
 
+export function clientTodoHeading(todo: ClientTodo): string {
+  return todo.revising ? '設計師正在改報價' : clientTodoActions[todo.kind]
+}
+
 export function clientTodoSubject(todo: ClientTodo): string {
+  if (todo.revising) {
+    return `${todo.title.replace('報價單 ', '')}先不用簽，改好會再請您確認`
+  }
   switch (todo.kind) {
     case 'selections':
       return `${todo.count ?? 0} 項待選`

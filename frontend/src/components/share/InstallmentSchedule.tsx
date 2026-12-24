@@ -1,14 +1,10 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { agreedBreakdown, agreedLine, agreedShares, estimateNote, expectedLabel, hasEstimate, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
+import { agreedBreakdown, agreedLine, agreedShares, estimateNote, expectedLabel, hasEstimate, installmentSummary, lineState, periodLabel } from '../../lib/moneyLineState.ts'
 import Money from '../Money.tsx'
 
 function plannedTiming(line: ShareMoneyLine, today: string): string {
   return line.retention ? '保固期滿後請款' : expectedLabel(line.expected, today)
-}
-
-function periodLabel(name: string, index: number): string {
-  return /^第\s*\d+\s*期/.test(name) ? '' : `第 ${index + 1} 期`
 }
 
 function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: boolean; today: string }) {

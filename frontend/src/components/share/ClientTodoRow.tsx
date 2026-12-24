@@ -1,6 +1,5 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { clientTodoActions } from '../../lib/clientTodoActions.ts'
-import { clientTodoDeadline, clientTodoSubject, stillDue } from '../../lib/clientTodoList.ts'
+import { clientTodoDeadline, clientTodoHeading, clientTodoSubject, stillDue } from '../../lib/clientTodoList.ts'
 import { type ListKind, listNames } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { itemSizesAnchor } from '../../lib/itemSizes.ts'
@@ -25,7 +24,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
   return (
     <>
       <span className="group__main">
-        <span className="group__title">{todo.asked ? `已請設計師修改${listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]}</span>
+        <span className="group__title">{todo.asked ? `已請設計師修改${listNames[todo.kind as ListKind]}` : clientTodoHeading(todo)}</span>
         <span>{todo.asked ? '改好會再請您確認' : clientTodoSubject(todo)}</span>
         {todo.decisions && todo.decisions.length > 0 && <OpenDecisions decisions={todo.decisions} />}
         {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
@@ -33,7 +32,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
         {due && (
           <span className={todo.overdue ? 'client-todos__passed' : 'muted'}>{due}</span>
         )}
-        {!todo.token && !anchors[todo.kind] && <span className="muted">請向設計師索取連結</span>}
+        {!todo.token && !anchors[todo.kind] && !todo.revising && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
         {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}

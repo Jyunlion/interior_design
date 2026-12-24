@@ -230,6 +230,9 @@ describe('PaymentsTab milestone editor', () => {
         ],
       }),
     )
+    expect(await screen.findByText('✓ 已儲存付款分期')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '新增一期' }))
+    expect(screen.queryByText('✓ 已儲存付款分期')).toBeNull()
   })
 
   it('adds a design fee and requests it on its own', async () => {

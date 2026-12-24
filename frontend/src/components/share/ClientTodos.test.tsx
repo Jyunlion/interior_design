@@ -128,6 +128,14 @@ describe('ClientTodos', () => {
     expect(link).toHaveAttribute('href', '/s/cab')
   })
 
+  it('leaves a quote being revised to the designer, with the version the client already has', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'quote', title: '報價單 第 1 版', overdue: false, token: 'q1', revising: true }]} />)
+    expect(screen.getByText('目前沒有需要您處理的事。')).toBeInTheDocument()
+    const link = within(screen.getByRole('region', { name: '等設計師' })).getByRole('link')
+    expect(link).toHaveTextContent('設計師正在改報價第 1 版先不用簽，改好會再請您確認')
+    expect(link).toHaveAttribute('href', '/s/q1')
+  })
+
   it('lists when each selection should be decided without calling it overdue', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-09T04:00:00Z') })
     const decisions = [

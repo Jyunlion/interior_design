@@ -49,6 +49,7 @@ type Quote struct {
 	ReplacesVersion int64         `json:"replacesVersion,omitempty"`
 	ReplacedIDs     []int64       `json:"replacedIds,omitempty"`
 	Newer           *QuoteVersion `json:"newer,omitempty"`
+	ReplacedToken   string        `json:"-"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
@@ -117,6 +118,9 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	quote.Expired = quote.ExpiredOn(s.today())
 	if previous != nil {
 		diff := domain.DiffQuotes(previous.side, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate, Terms: quote.Terms})
+		if diff.Installments, err = quoteInstallmentChanges(ctx, s.db, quote); err != nil {
+			return Quote{}, err
+		}
 		quote.VersionDiff = &diff
 		if len(previous.replacedIDs) > 0 {
 			quote.ReplacesVersion, quote.ReplacedIDs = previous.side.Version, previous.replacedIDs
@@ -193,6 +197,9 @@ func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote],
 		quotes[i].Expired = quotes[i].ExpiredOn(today)
 		if quotes[i].Status == QuoteSent || quotes[i].Status == QuoteConfirmed {
 			quotes[i].ShareToken = tokens[quotes[i].ID]
+		}
+		if quotes[i].Status == QuoteSuperseded {
+			quotes[i].ReplacedToken = tokens[quotes[i].ID]
 		}
 	}
 	return groupByCase(quotes, func(quote Quote) int64 { return quote.CaseID }), nil
@@ -465,6 +472,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 			return err
 		}
 		if err := ensureLinkSeen(ctx, tx, ShareQuote, id, by.Seen); err != nil {
+			return err
+		}
+		if err := keepInstallmentChanges(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := applyQuoteRevisionToPayments(ctx, tx, caseID, id); err != nil {

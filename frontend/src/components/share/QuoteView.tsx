@@ -75,7 +75,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
         </p>
       )}
       {quote.terms && <QuoteTerms terms={quote.terms} />}
-      {installments && <InstallmentSchedule plan={installments} />}
+      {installments && <InstallmentSchedule plan={installments} title={revision?.latestVersion ? `第 ${quote.version} 版的付款分期` : undefined} />}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {quote.status === 'sent' && quote.expired && questions && questions.items.length > 0 && <NextStep />}
       {quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly && (
