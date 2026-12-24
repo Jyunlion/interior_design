@@ -5,7 +5,7 @@
 - 來源：自主開發 #276（設計師日常；延伸 #261 進度連結階段卡）
 
 ## 目標
-設計師打開案件就看到業主看到的同一句階段，例如「目前：水電進行中・下一步：泥作 12/19・約 35%」；「本週進度一鍵整理成 LINE」也帶這一行。
+設計師打開案件就看到業主看到的同一句階段，例如「目前：水電進行中・下一步：泥作 12/19・約 35%」；本週進度改寫自己的進度句，見 [weekly-home-report](2026-12-24-weekly-home-report.md)。
 
 ## 範圍
 - 包含：案件頁頂部（業主聯絡列下方）一行階段；每週進度訊息在本週日誌後加一段階段行；排程分頁改動後案件重新載入，階段跟著更新。
@@ -18,4 +18,4 @@
 
 ## 技術設計
 - 後端：`caseWithSummary` 改回傳 `caseDetail{CaseWithSummary, stage}`，讀該案排程後呼叫 `progressStage`（`progress_stage.go`）；只有單一案件的回應（取得、新增、修改、封存）多一次查詢，案件列表不算。
-- 前端：`Case.stage?`；`lib/progressStage.ts` 新增 `stageSummaryLine`；`CaseDetailPage` 顯示 `.case-head__stage`；`weeklyReport` 讀 `caseData.stage`；`ScheduleTab` 新增 `onChanged`。
+- 前端：`Case.stage?`；`lib/progressStage.ts` 新增 `stageSummaryLine`；`CaseDetailPage` 顯示 `.case-head__stage`；`ScheduleTab` 新增 `onChanged`。

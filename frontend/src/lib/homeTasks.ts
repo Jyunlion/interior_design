@@ -47,6 +47,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   quoteCredit: 'send',
   unsentShares: 'send',
   designSteps: 'send',
+  weeklyReport: 'send',
   profitDrop: 'other',
   unpaidLabor: 'other',
   overpayments: 'other',

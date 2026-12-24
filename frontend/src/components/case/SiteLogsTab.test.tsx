@@ -6,7 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { useProgressLink } from '../../lib/useProgressLink.ts'
 import SiteLogsTab from './SiteLogsTab.tsx'
 
-const caseData = { id: 7, name: '王宅', clientName: '王先生' } as Case
+const caseData = { id: 7, name: '王宅', clientName: '王先生', summary: {} } as Case
 
 function LogsTab() {
   return <SiteLogsTab caseData={caseData} progressLink={useProgressLink(caseData.id)} />
@@ -23,25 +23,20 @@ function jsonResponse(body: unknown) {
 describe('SiteLogsTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('offers this week’s progress as a LINE message', async () => {
-    const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [], createdAt: '' }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [log] : []))),
-    )
+  it('opens the weekly report and tells whether the client saw the last one', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    const summary = { weeklyReport: { lastSentOn: '2026-12-17', opened: true } } as Case['summary']
     render(
       <MemoryRouter>
-        <LogsTab />
+        <SiteLogsTab caseData={{ ...caseData, summary }} progressLink={{ token: '', shown: false, error: '' } as never} />
       </MemoryRouter>,
     )
-    const link = await screen.findByRole('link', { name: '本週進度傳 LINE 給業主' })
-    const text = new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? ''
-    expect(text).toContain('王先生您好，「王宅」本週')
-    expect(text).toContain('泥作打底')
-    expect(screen.queryByRole('link', { name: '下載全部照片（zip）' })).toBeNull()
+    const link = await screen.findByRole('link', { name: /^準備本週進度/ })
+    expect(link).toHaveAttribute('href', '/cases/7/weekly')
+    expect(link).toHaveTextContent('上次 12/17（四）傳，業主看過了')
   })
 
-  it('shows intake photos to the designer without offering them as progress', async () => {
+  it('marks intake photos as not part of the progress', async () => {
     const copied = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '新客需求調查附的現況照片（1 張）', concealedWork: false, photoIds: [3], fromIntake: true, createdAt: '' }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [copied] : []))))
     render(
@@ -51,7 +46,6 @@ describe('SiteLogsTab', () => {
     )
     expect(await screen.findByText(copied.summary)).toBeInTheDocument()
     expect(screen.getByText('需求調查附件，不列入業主看的進度')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /本週進度傳 LINE/ })).toBeNull()
   })
 
   it('scrolls to the log that was just saved', async () => {
@@ -103,30 +97,6 @@ describe('SiteLogsTab', () => {
     )
     const link = await screen.findByRole('link', { name: '下載全部照片（zip）' })
     expect(link).toHaveAttribute('href', `/api/cases/${caseData.id}/photos.zip`)
-  })
-
-  it('attaches the progress link and the client’s open items once prepared', async () => {
-    const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [], createdAt: '' }
-    const todos = [{ kind: 'change_order', title: '#2 追加插座', dueOn: '2026-12-15', overdue: false, token: 'co' }]
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      if (url.endsWith('/site-logs')) return Promise.resolve(jsonResponse([log]))
-      if (url.endsWith('/client-todos')) return Promise.resolve(jsonResponse(todos))
-      if (url.endsWith('/progress-link') && init?.method === 'POST') return Promise.resolve(jsonResponse({ token: 'progress-token' }))
-      return Promise.resolve(jsonResponse([]))
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    render(
-      <MemoryRouter>
-        <LogsTab />
-      </MemoryRouter>,
-    )
-    fireEvent.click(await screen.findByRole('button', { name: '準備本週進度（含待您處理 1 項）' }))
-    const link = await screen.findByRole('link', { name: '本週進度傳 LINE 給業主（含待您處理 1 項）' })
-    const text = new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? ''
-    expect(text).toContain('待您處理（1 項）：\n・變更單 #2 追加插座，請於 12/15（二）前回覆')
-    expect(text).toContain(`請點連結查看與確認：${window.location.origin}/s/progress-token`)
-    expect(screen.getByRole('button', { name: '傳進度連結' })).toBeInTheDocument()
   })
 
   it('shows log dates like the rest of the app and hides the auto-filled stop text', async () => {

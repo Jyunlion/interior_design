@@ -40,6 +40,10 @@ function pathTarget(caseId: number, path: string): CaseAlert['opens'] {
   return tab ? ({ tab } as CaseAlert['opens']) : { to: path }
 }
 
+export function weeklySentText({ weeklyReport }: CaseSummary): string {
+  return weeklyReport?.lastSentOn ? `上次 ${formatDay(weeklyReport.lastSentOn)}傳，業主${weeklyReport.opened ? '看過了' : '還沒打開'}` : ''
+}
+
 function countedAlert(focus: TodayFocus, extra: Partial<CaseAlert> = {}): AlertSource {
   return (caseData, today) =>
     onlyWhen(focusCounts[focus](caseData.summary, today) > 0, () => ({
@@ -366,6 +370,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
   warrantyCheckin: warrantyAlerts,
   crewInsurance: countedAlert('crewInsurance'),
+  weeklyReport: (caseData, today) => countedAlert('weeklyReport', { note: weeklySentText(caseData.summary) || undefined })(caseData, today),
   feedback: countedAlert('feedback'),
   invoiceReady: invoiceAlert,
   overduePayments: overduePaymentsAlert,

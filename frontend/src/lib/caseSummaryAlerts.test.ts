@@ -63,6 +63,7 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>,
   clientReplies: { openClientRequests: 1 },
   warrantyCheckin: { warrantyCheckinDue: 1 },
   crewInsurance: { crewInsuranceDue: 1 },
+  weeklyReport: { weeklyReport: { due: true, lastSentOn: '2026-12-10', opened: true } },
   feedback: { feedbackDue: 1 },
   invoiceReady: { invoiceReady: 1 },
   overduePayments: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },
@@ -138,6 +139,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   materialOrdersLate: { materialOrdersLate: 1 },
   overpaymentDue: homeSamples.overpayments,
   feedbackDue: homeSamples.feedback,
+  weeklyReport: homeSamples.weeklyReport,
   invoiceReady: homeSamples.invoiceReady,
   unpaidLabor: homeSamples.unpaidLabor,
   crewInsuranceDue: homeSamples.crewInsurance,
@@ -329,5 +331,14 @@ describe('combineLines', () => {
   it('never combines money or a standstill', () => {
     const rows = caseSummaryAlerts(caseWith({ ...homeSamples.billing, ...homeSamples.unpaidLabor, ...homeSamples.crewIssuesWaiting }), today)
     expect(combineLines(rows, today)).toEqual(rows)
+  })
+})
+
+describe('the weekly update', () => {
+  it('says when the last one was sent and whether it was seen', () => {
+    const lineOf = (weeklyReport: CaseSummary['weeklyReport']) => caseSummaryAlerts(caseWith({ weeklyReport }), today).map(({ title, note, opens }) => [title, note, opens])
+    expect(lineOf({ due: true, lastSentOn: '2026-12-10', opened: true })).toEqual([['本週進度還沒傳', '上次 12/10（四）傳，業主看過了', { to: '/cases/7/weekly' }]])
+    expect(lineOf({ due: true })).toEqual([['本週進度還沒傳', undefined, { to: '/cases/7/weekly' }]])
+    expect(lineOf({ lastSentOn: '2026-12-10' })).toEqual([])
   })
 })

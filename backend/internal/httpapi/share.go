@@ -76,6 +76,8 @@ type shareProgress struct {
 	Words     string             `json:"words,omitempty"`
 	ShiftedOn string             `json:"shiftedOn,omitempty"`
 
+	Weekly []store.WeeklyReport `json:"weekly,omitempty"`
+
 	unseenDecideDays []store.ShownDecideDay
 }
 
@@ -741,7 +743,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn, Weekly: cover.Weekly}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -764,6 +766,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenContractQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
+	summary.WeeklyReport = nil
 	summary.WaitingSince = nil
 	summary.OpenCrewIssues = 0
 	summary.WaitingCrewIssues = 0

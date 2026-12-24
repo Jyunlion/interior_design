@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react'
+import { Link } from 'react-router'
 import type { Case } from '../../api/types.ts'
 import { beforeSigning } from '../../lib/attention.ts'
 import { progressMessage } from '../../lib/clientMessages.ts'
@@ -23,9 +24,14 @@ function CaseProgressLink({ caseData, progressLink, onChanged }: Props) {
           onRevoke={() => void progressLink.revoke()}
           onClose={progressLink.hide}
           after={
-            <button type="button" className="button button--quiet button--small" onClick={() => setChoosing(true)}>
-              換業主看到的照片
-            </button>
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--quiet button--small" onClick={() => setChoosing(true)}>
+                換業主看到的照片
+              </button>
+              <Link className="button button--quiet button--small" to={`/cases/${caseData.id}/weekly`}>
+                準備本週進度
+              </Link>
+            </div>
           }
         />
       )}

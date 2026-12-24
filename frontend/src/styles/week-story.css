@@ -1,0 +1,269 @@
+.week-stories {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-block: 10px 6px;
+}
+
+.week-story {
+  scroll-margin-top: 8px;
+}
+
+.week-slides {
+  display: flex;
+  gap: 4px;
+  margin: 0 -16px;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.week-slides::-webkit-scrollbar {
+  display: none;
+}
+
+.week-slide {
+  flex: 0 0 calc(100% - 28px);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.week-slide:only-child {
+  flex-basis: 100%;
+}
+
+.week-slide__frame {
+  position: relative;
+  height: min(125vw, 66svh, 36rem);
+  background: var(--rule);
+}
+
+.week-pair {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 4px;
+  height: 100%;
+  background: var(--paper);
+}
+
+.week-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.week-photo:focus-visible {
+  outline-offset: -4px;
+}
+
+.week-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-position: center;
+  background-size: cover;
+  object-fit: cover;
+}
+
+.week-photo > span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: 78%;
+  padding: 6px 14px 4px 16px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.week-slide__at {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px 4px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.week-story__text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.week-story__text > :is(h2, p),
+.week-story__lines,
+.week-story__lines dd {
+  margin: 0;
+}
+
+.week-story__text > h2 {
+  font-size: 1.375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.week-story__text > h2:focus {
+  outline: none;
+}
+
+.week-story__when {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.9375rem;
+}
+
+.week-story__when > span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.week-story__progress {
+  font-variant-numeric: tabular-nums;
+}
+
+.week-story__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.week-story__lines > div {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  gap: 4px 8px;
+}
+
+.week-story__lines dt {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.week-story__lines dd {
+  grid-column: 2;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.week-past > h2 {
+  margin: 0 0 8px;
+}
+
+.week-past > ul {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.week-past > ul::-webkit-scrollbar {
+  display: none;
+}
+
+.week-past li {
+  flex: 0 0 5.5rem;
+}
+
+.week-past button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-past button[aria-current] {
+  border-bottom-color: var(--primary);
+}
+
+.week-past :is(img, .week-past__words) {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.week-past__words {
+  padding: 8px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.week-past small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+@media screen and (min-width: 1000px) {
+  .week-story:not(.week-story--plain) {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 28px;
+    align-items: end;
+  }
+
+  .week-slides,
+  .week-past > ul {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .week-slide__frame {
+    height: 32rem;
+  }
+
+  .week-story__text > h2 {
+    font-size: 1.625rem;
+  }
+}
+
+@media print {
+  .week-slides,
+  .week-past > ul {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .week-slide {
+    flex: 0 0 48%;
+  }
+
+  .week-slide__frame {
+    height: 80mm;
+  }
+}

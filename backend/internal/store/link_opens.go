@@ -28,16 +28,19 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 		 WHERE token = ? AND revoked_at IS NULL
 		   AND (last_opened_at IS NULL OR last_opened_at <= ?
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM payment_milestones p WHERE p.id = share_links.target_id AND p.paid_recorded_at >= share_links.last_opened_at))
+		     OR (kind = ? AND EXISTS (SELECT 1 FROM weekly_reports w WHERE w.case_id = share_links.case_id AND w.sent_at IS NOT NULL AND w.opened_at IS NULL))
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND (a.dates_seen_at IS NULL OR `+crewContentNotShown+`))))
 		   RETURNING kind, target_id, case_id
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
+		 ), weekly_seen AS (
+		   UPDATE weekly_reports w SET opened_at = ? FROM opened WHERE opened.kind = ? AND w.case_id = opened.case_id AND w.sent_at IS NOT NULL AND w.opened_at IS NULL
 		 ), shown_before AS (
 		   SELECT v.shown FROM opened JOIN crew_content_views v ON v.crew_assignment_id = opened.target_id WHERE opened.kind = ? AND v.shown <> ''
 		 ), content_shown AS (`+recordCrewContentShown+`)
 		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(target_id), 0), COALESCE(MAX(case_id), 0),
 		   CASE WHEN EXISTS (SELECT 1 FROM content_shown) THEN COALESCE((SELECT shown FROM shown_before), '') ELSE '' END FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, ShareCrew).Scan(&opened, &kind, &targetID, &caseID, &shownBefore)
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareProgress, ShareCrew, stamp, ShareCrew, stamp, ShareProgress, ShareCrew).Scan(&opened, &kind, &targetID, &caseID, &shownBefore)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}

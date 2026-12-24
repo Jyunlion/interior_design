@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { ShareMoneyLine, ShareView, SiteLog } from '../../api/types.ts'
+import type { ShareMoneyLine, ShareView, SiteLog, WeeklyReport } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays, formatDay } from '../../lib/schedule.ts'
 import { renderInRouter as render } from '../../test/router.tsx'
 import ProgressView from './ProgressView.tsx'
 
@@ -75,5 +77,46 @@ describe('ProgressView', () => {
     listed.unmount()
     show({ todos: [payment] }, [bill('木作', 90000, 'p1'), bill('油漆', 10000, 'p2')])
     expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 100,000\s*共 2 筆，最早 1\/5/ })).toHaveAttribute('href', '#money-card-title')
+  })
+
+  describe('the story of the week', () => {
+    const story = (id: number, to: string, photoIds: number[], more = {}): WeeklyReport => ({
+      id, weekNo: id, from: addDays(to, -6), to, words: `第 ${id} 週的話`, done: `做了 ${id}`, progress: '', coming: '', asks: `請選 ${id}`, photos: photoIds.map((photoId) => ({ photoId, takenOn: to })), sentAt: `${to}T04:00:00Z`, ...more,
+    })
+    const today = todayInTaipei()
+    const lastWeek = addDays(today, -7)
+    const weekly = [story(6, today, [21]), story(5, lastWeek, [11])]
+
+    it('tells the newest week with its photos and asks, and does not repeat them below', async () => {
+      show({ weekly, siteLogs: [log(2, today, [21, 22])] })
+      const newest = screen.getByRole('region', { name: /第 6 週的話/ })
+      expect(newest).toHaveTextContent('請選 6')
+      expect(within(newest).getByRole('button', { name: `看大圖：${formatDay(today)}` }).querySelector('img')).toHaveAttribute('src', '/api/share/t/photos/21?size=screen')
+      const strip = within(screen.getByRole('list', { name: '最近的工地照片' }))
+      expect(strip.getAllByRole('img').map((image) => image.getAttribute('src'))).toEqual(['/api/share/t/photos/22?size=thumb'])
+      fireEvent.click(within(newest).getByRole('button', { name: `看大圖：${formatDay(today)}` }))
+      const viewer = await screen.findByRole('dialog', { name: '看大圖' })
+      fireEvent.click(within(viewer).getByRole('button', { name: '關閉大圖' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('looks back on a past week without its old requests', () => {
+      show({ weekly })
+      const past = screen.getByRole('navigation', { name: '每一週的家' })
+      fireEvent.click(within(past).getByRole('button', { name: /第 5 週/ }))
+      const picked = screen.getByRole('region', { name: /第 5 週的話/ })
+      expect(picked).toHaveTextContent('做了 5')
+      expect(picked).not.toHaveTextContent('請選 5')
+      expect(screen.queryByRole('region', { name: /第 6 週的話/ })).toBeNull()
+    })
+
+    it.each([
+      ['after the handover', { weekly, acceptedAt: '2026-12-01T00:00:00Z' }],
+      ['when the last one is old', { weekly: [story(4, addDays(today, -20), [11])] }],
+    ])('keeps only the way to look back %s', (_, changes) => {
+      show(changes as Partial<Progress>)
+      expect(screen.queryByRole('region', { name: /週的話/ })).toBeNull()
+      expect(screen.getByRole('navigation', { name: '每一週的家' })).toBeInTheDocument()
+    })
   })
 })
