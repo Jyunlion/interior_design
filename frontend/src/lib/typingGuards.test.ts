@@ -14,17 +14,17 @@ const theParentHoldsTheValue: readonly string[] = [
   'components/drawings/PickedFileRow.tsx',
   'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
   'components/proposal/GrowingText.tsx', 'components/proposal/PhotoSheet.tsx', 'components/proposal/SpaceLayout.tsx',
-  'components/weekly/WeekField.tsx',
+  'components/sitelog/DayFold.tsx', 'components/sitelog/LogPhotos.tsx', 'components/sitelog/LogWords.tsx', 'components/weekly/WeekField.tsx',
 ]
 
-const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.tsx', 'components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
+const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.tsx', 'components/case/PhotoListField.tsx', 'components/sitelog/LogCrews.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/quick/QuickLogForm.tsx', 'pages/CashFlowPage.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/CashFlowPage.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/SiteDiary.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 

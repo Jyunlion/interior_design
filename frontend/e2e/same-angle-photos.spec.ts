@@ -25,6 +25,7 @@ test('the designer photographs the same angle again with the last photo laid ove
     const senderReady = page.waitForResponse(/QuickSender-.*\.js$/)
     await page.goto(`/cases/${caseId}?tab=logs`)
     await senderReady
+    await page.getByRole('button', { name: '同角度拍照' }).click()
     await strip.getByRole('link', { name: /拍第一個角度/ }).click()
     await shutter.click()
     await page.getByRole('button', { name: '客廳', exact: true }).click()

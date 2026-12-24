@@ -16,14 +16,15 @@ export const ProposalsTab = lazyPage(() => import('./ProposalsTab.tsx'))
 export const DesignOverview = lazyPage(() => import('./DesignOverview.tsx'))
 export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
 export const SpotStrip = lazyPage(() => import('../spots/SpotStrip.tsx'))
+export const SiteLogsTab = lazyPage(() => import('./SiteLogsTab.tsx'))
 export const SampleCaseStrip = lazyPage(() => import('./SampleCaseStrip.tsx'))
 export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
 
 const designTabs = { design: DesignOverview, meetings: MeetingsTab, 'design-agreement': DesignAgreementsTab, 'design-steps': DesignScheduleTab, proposals: ProposalsTab, documents: DocumentsTab, selections: SelectionsPanel }
 const moneyTabs = { payments: PaymentsTab, expenses: ExpensesTab, deposits: DepositsTab }
-const siteTabs = { logs: SpotStrip, schedule: ScheduleTab }
+const siteTabs = { logs: SiteLogsTab, schedule: ScheduleTab }
 
-export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab, SpotStrip]
+export const lazyCaseTabs = [DesignOverview, PaymentsTab, ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab, MeetingsTab, DesignAgreementsTab, ProposalsTab, SiteLogsTab, SpotStrip]
 
 export function preloadCaseTab(param: string | null): void {
   const { tab, designView, moneyView, siteView } = resolveCaseTab(param)

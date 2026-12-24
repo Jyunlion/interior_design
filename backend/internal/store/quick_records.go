@@ -1,11 +1,13 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -14,7 +16,6 @@ import (
 const (
 	minQuickKeyRunes = 16
 	maxQuickKeyRunes = 64
-	photoOnlySummary = "現場照片"
 )
 
 type QuickRecordInput struct {
@@ -131,9 +132,6 @@ func recordedAs(insert func(ctx context.Context, tx *Tx, caseID int64) (int64, e
 
 func (s *Store) quickSiteLog(input SiteLogInput) (quickInsert, error) {
 	lines := nonBlankLines(input.Summary)
-	if len(lines) == 0 && len(input.PhotoIDs) > 0 {
-		input.Summary = photoOnlySummary
-	}
 	note, err := input.normalized()
 	if err != nil {
 		return nil, err
@@ -156,14 +154,42 @@ func (s *Store) quickSiteLog(input SiteLogInput) (quickInsert, error) {
 }
 
 func (s *Store) addToSiteLog(ctx context.Context, tx *Tx, log SiteLog, lines []string, note SiteLogInput) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE site_logs SET summary = ?, concealed_work = ? WHERE id = ?`,
-		withNewLines(log.Summary, lines), boolToInt(log.ConcealedWork || note.ConcealedWork), log.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE site_logs SET summary = ?, concealed_work = ?, stop_reason = ? WHERE id = ?`,
+		withNewLines(log.Summary, lines), boolToInt(log.ConcealedWork || note.ConcealedWork), cmp.Or(note.StopReason, log.StopReason), log.ID); err != nil {
 		return fmt.Errorf("add to the log of the day: %w", err)
 	}
-	if err := attachPhotos(ctx, tx, log.CaseID, note.PhotoIDs, photoOwnerSiteLog, log.ID); err != nil {
+	if note.Crews != nil {
+		if err := setLogCrews(ctx, tx, log.ID, withNewCrews(log.Crews, note.Crews)); err != nil {
+			return err
+		}
+	}
+	var last int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(log_position), 0) FROM photos WHERE site_log_id = ?`, log.ID).Scan(&last); err != nil {
+		return fmt.Errorf("find the last photo of the log: %w", err)
+	}
+	if err := attachLogPhotos(ctx, tx, log.CaseID, log.ID, note, last+1); err != nil {
 		return err
 	}
 	return touchCase(ctx, tx, log.CaseID, s.timestamp())
+}
+
+func withNewCrews(crews, more []string) []string {
+	together := append([]string{}, crews...)
+	for _, crew := range more {
+		same := slices.IndexFunc(together, func(other string) bool { return withoutHeadcount(other) == withoutHeadcount(crew) })
+		if same >= 0 {
+			together[same] = crew
+		} else if len(together) < maxLogCrews {
+			together = append(together, crew)
+		}
+	}
+	return together
+}
+
+var headcount = regexp.MustCompile(`[0-9]+ 人$`)
+
+func withoutHeadcount(crew string) string {
+	return headcount.ReplaceAllString(crew, "")
 }
 
 func withNewLines(summary string, lines []string) string {

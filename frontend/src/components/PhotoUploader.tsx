@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { api, errorMessage, isRetryableError, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
@@ -30,6 +30,9 @@ type Props = {
   takeChosen?: () => File[]
   waitingAction?: string
   saveFirst?: boolean
+  tiles?: ReactNode
+  gridClass?: string
+  camera?: boolean
 }
 
 const noPhotos: number[] = []
@@ -88,6 +91,9 @@ function PhotoUploader({
   takeChosen,
   waitingAction = '儲存',
   saveFirst = false,
+  tiles,
+  gridClass = 'photo-grid',
+  camera = false,
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
@@ -343,8 +349,9 @@ function PhotoUploader({
 
   return (
     <div className="stack">
-      <div className="photo-grid">
-        {photoIds.map((id, index) => (
+      <div className={gridClass}>
+        {tiles}
+        {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
             <img src={thumbUrl(srcFor(id))} alt={alt} loading="lazy" />
             {!disabled && (
@@ -380,10 +387,18 @@ function PhotoUploader({
       </div>
       <UndoNotice removal={removal} />
       {!disabled && !full && (
-        <label className="button button--secondary">
-          {addLabel}
-          <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
-        </label>
+        <div className={camera ? 'photo-sources' : 'stack'}>
+          {camera && (
+            <label className="button button--secondary photo-sources__camera">
+              拍照
+              <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
+            </label>
+          )}
+          <label className="button button--secondary">
+            {addLabel}
+            <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
+          </label>
+        </div>
       )}
       {busy > 0 && (
         <p className="hint" role="status">

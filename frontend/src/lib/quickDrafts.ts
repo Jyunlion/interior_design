@@ -42,7 +42,7 @@ function typedText(value: unknown): string {
 }
 
 const contentOf: Record<QuickKind, (value: Record<string, unknown>) => unknown[]> = {
-  log: ({ summary }) => [summary],
+  log: ({ summary, stopReason }) => [summary, stopReason && '停工'],
   expense: ({ amount, invoiceNo, input }) => [amount, invoiceNo, ...(isFields(input) ? [input.payee, input.trade, input.note] : [])],
   todo: ({ title }) => [title],
   punch: ({ location, trade, description }) => [location, trade, description],

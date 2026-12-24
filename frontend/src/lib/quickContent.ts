@@ -23,7 +23,7 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
   }
   if (draft.kind === 'log') {
     const note = draft.value as QuickNote
-    return { ...record, siteLog: { ...note, logDate: draft.day, summary: note.summary.trim(), stopReason: '' } }
+    return { ...record, siteLog: { ...note, logDate: draft.day, summary: note.summary.trim(), stopReason: note.stopReason ?? '' } }
   }
   if (draft.kind === 'expense') {
     const expense = expenseOf(draft.value as ExpenseDraft)

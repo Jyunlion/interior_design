@@ -141,6 +141,11 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(page.getByText('木作進場放樣')).toHaveCount(1)
     await expect(page.getByAltText(/施工照片$/)).toHaveCount(2)
+    await page.getByRole('link', { name: /^編輯 .* 日誌$/ }).click()
+    await page.getByRole('button', { name: '照片 2 往前移' }).click()
+    await page.getByLabel('照片 1 的說明').fill('廚房')
+    await page.getByRole('button', { name: '儲存日誌' }).click()
+    await expect(page.getByText('廚房', { exact: true })).toBeVisible()
   })
 
   await client.close()

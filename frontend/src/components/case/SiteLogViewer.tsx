@@ -9,7 +9,7 @@ type Props = { caseData: Case; logs: SiteLog[]; viewed: number; onClose: () => v
 
 function SiteLogViewer({ caseData, logs, viewed, onClose }: Props) {
   const navigate = useNavigate()
-  const photos = logs.flatMap((log) => log.photoIds.map((id, index) => viewerPhoto(id, `${log.logDate} 照片 ${index + 1}`, formatPlanDay(log.logDate))))
+  const photos = logs.flatMap((log) => log.photoIds.map((id, index) => viewerPhoto(id, `${log.logDate} 照片 ${index + 1}`, formatPlanDay(log.logDate), log.captions?.[id])))
   const start = photos.findIndex(({ item }) => item.photoId === viewed)
   const action = caseData.archivedAt
     ? undefined

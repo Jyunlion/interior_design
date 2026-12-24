@@ -1,9 +1,9 @@
-import type { MaterialInput, Measurement, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
 
-export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
+export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; crews?: string[]; captions?: PhotoCaptions; savedAt: string }
 
 export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; exclusions?: string[]; savedAt: string }
 
@@ -65,6 +65,8 @@ export function loadLocalSiteLog(caseId: number): LocalSiteLog | null {
       typeof v.concealedWork === 'boolean' &&
       typeof v.savedAt === 'string' &&
       (v.stopReason === undefined || v.stopReason === '' || isStopReason(v.stopReason)) &&
+      (v.crews === undefined || (Array.isArray(v.crews) && v.crews.every((crew) => typeof crew === 'string'))) &&
+      (v.captions === undefined || isFields(v.captions)) &&
       Array.isArray(v.photoIds) &&
       v.photoIds.every((id) => typeof id === 'number'),
   )
