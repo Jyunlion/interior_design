@@ -1042,6 +1042,7 @@ export type ShareView = {
   crew?: ShareCrew
   studio?: Studio
   logo?: StudioLogo
+  color?: string
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
@@ -1253,6 +1254,7 @@ export type Studio = {
   targetMarginPercent: number
   issuesInvoices?: boolean
   quoteValidDays?: number
+  color?: string
 }
 
 export type StudioLogo = { version: string; width: number; height: number }
@@ -2747,6 +2749,7 @@ export type ClientIntakeShare = {
   kind: 'client_intake'
   studio?: Studio
   logo?: StudioLogo
+  color?: string
   intake: ClientIntakeForm
 }
 
@@ -4441,7 +4444,7 @@ export type SharedPortfolioWork = {
   items: { photoId: number; beforePhotoId?: number; space?: string; isBefore?: boolean }[]
 }
 
-export type PortfolioShare = { kind: 'portfolio'; studio?: Studio; logo?: StudioLogo; works: SharedPortfolioWork[]; intakeToken?: string }
+export type PortfolioShare = { kind: 'portfolio'; studio?: Studio; logo?: StudioLogo; color?: string; works: SharedPortfolioWork[]; intakeToken?: string }
 
 export type SpotPhotoInput = { spotId: number; name: string; photoId: number; takenOn: string }
 

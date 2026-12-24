@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -22,6 +23,8 @@ type Studio struct {
 	TargetMarginPercent int  `json:"targetMarginPercent"`
 	IssuesInvoices      bool `json:"issuesInvoices"`
 	QuoteValidDays      int  `json:"quoteValidDays"`
+
+	Color string `json:"color"`
 }
 
 const (
@@ -41,6 +44,7 @@ func (s Studio) ForClients() Studio {
 	s.TargetMarginPercent = 0
 	s.IssuesInvoices = false
 	s.QuoteValidDays = 0
+	s.Color = ""
 	return s
 }
 
@@ -79,8 +83,14 @@ func normalizeStudio(input Studio) (Studio, error) {
 	if input.TaxID != "" && !isTaxID(input.TaxID) {
 		return Studio{}, fmt.Errorf("%w: tax id must be 8 digits", ErrInvalid)
 	}
+	input.Color = strings.ToLower(strings.TrimSpace(input.Color))
+	if input.Color != "" && !studioColorPattern.MatchString(input.Color) {
+		return Studio{}, fmt.Errorf("%w: studio color must be a six digit hex", ErrInvalid)
+	}
 	return input, nil
 }
+
+var studioColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 func isTaxID(value string) bool {
 	if len(value) != 8 {
@@ -97,10 +107,10 @@ func isTaxID(value string) bool {
 func (s *Store) GetStudio(ctx context.Context) (Studio, error) {
 	var studio Studio
 	err := s.db.QueryRowContext(ctx,
-		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days
+		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color
 		 FROM studio_profile WHERE id = 1`).
 		Scan(&studio.Name, &studio.Phone, &studio.LineID, &studio.TaxID, &studio.Address,
-			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices, &studio.QuoteValidDays)
+			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices, &studio.QuoteValidDays, &studio.Color)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Studio{TargetMarginPercent: DefaultTargetMarginPercent, QuoteValidDays: DefaultQuoteValidDays}, nil
 	}
@@ -116,19 +126,31 @@ func (s *Store) SaveStudio(ctx context.Context, input Studio) (Studio, error) {
 		return Studio{}, err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, updated_at)
-		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color, updated_at)
+		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, line_id = EXCLUDED.line_id,
 		   tax_id = EXCLUDED.tax_id, address = EXCLUDED.address, bank_name = EXCLUDED.bank_name,
 		   bank_account = EXCLUDED.bank_account, account_name = EXCLUDED.account_name,
 		   target_margin_percent = EXCLUDED.target_margin_percent, issues_invoices = EXCLUDED.issues_invoices,
-		   quote_valid_days = EXCLUDED.quote_valid_days, updated_at = EXCLUDED.updated_at`,
+		   quote_valid_days = EXCLUDED.quote_valid_days, brand_color = EXCLUDED.brand_color, updated_at = EXCLUDED.updated_at`,
 		studio.Name, studio.Phone, studio.LineID, studio.TaxID, studio.Address,
-		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, studio.QuoteValidDays, s.timestamp())
+		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, studio.QuoteValidDays, studio.Color, s.timestamp())
 	if err != nil {
 		return Studio{}, fmt.Errorf("save studio: %w", err)
 	}
 	return studio, nil
+}
+
+func (s *Store) StudioColor(ctx context.Context) (string, error) {
+	var color string
+	err := s.db.QueryRowContext(ctx, `SELECT brand_color FROM studio_profile WHERE id = 1`).Scan(&color)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get studio color: %w", err)
+	}
+	return color, nil
 }
 
 func (s Studio) WithoutBankAccount() Studio {

@@ -99,7 +99,7 @@
   flex-direction: column;
   justify-content: flex-end;
   min-height: clamp(14rem, 40svh, 22rem);
-  background: var(--primary);
+  background: var(--cover);
 }
 
 .quote-cover--cloth > .quote-cover__plate {
@@ -112,13 +112,13 @@
   margin: 0;
   padding: 0;
   background: none;
-  color: #fff;
+  color: var(--on-cover);
   font-size: clamp(1.75rem, 8.6vw, 2.75rem);
   line-height: 1.2;
 }
 
 .quote-cover--cloth > .quote-cover__plate > p {
-  color: #fff;
+  color: var(--on-cover);
 }
 
 .quote-opening {

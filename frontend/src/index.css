@@ -7,6 +7,8 @@
   --primary: #0e5e57;
   --primary-strong: #0a4742;
   --primary-soft: #e1efec;
+  --cover: var(--primary);
+  --on-cover: #fff;
   --tape: #f5b800;
   --tape-soft: #fff3c4;
   --danger: #b42318;

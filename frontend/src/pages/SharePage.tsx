@@ -49,6 +49,7 @@ import { printWithPhotos } from '../lib/printWithPhotos.ts'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext, takesNoAnswer } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
+import { useStudioLook } from '../lib/useStudioLook.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import { usePrintFooter } from '../lib/usePrintFooter.ts'
 import '../styles/next-step.css'
@@ -190,6 +191,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
   const { state } = useLocation()
   const visit = useMemo(() => (view.kind === 'progress' ? { token, here: true, asking: false } : visitFromState(state)), [view.kind, token, state])
   const title = useRef<HTMLHeadingElement>(null)
+  useStudioLook('color' in view ? view.color : undefined)
   useArrival(title)
   usePageTitle('case' in view ? sharedTitle(view) : '')
   usePrintFooter(printedFooter(view), view.kind === 'quote')
