@@ -199,7 +199,7 @@ func writeSchemaMark(ctx context.Context, tx *Tx, mark schemaMark) error {
 	}
 	if _, err := tx.Tx.ExecContext(ctx, script([]string{
 		`CREATE TABLE IF NOT EXISTS ` + tableOlderServersDrop + ` ()`,
-		`COMMENT ON TABLE ` + tableOlderServersDrop + ` IS '` + string(encoded) + `'`,
+		`COMMENT ON TABLE ` + tableOlderServersDrop + ` IS '` + strings.ReplaceAll(string(encoded), `'`, `''`) + `'`,
 	})); err != nil {
 		return fmt.Errorf("write schema mark: %w", err)
 	}

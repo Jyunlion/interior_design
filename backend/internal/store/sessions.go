@@ -2,20 +2,35 @@ package store
 
 import (
 	"context"
+	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 )
 
 const SessionLifetime = 30 * 24 * time.Hour
 
-const passwordMarkLength = 4
+const (
+	passwordMarkBytes  = 2
+	passwordMarkRounds = 10_000
+)
 
-func passwordMark(password string) string {
-	sum := sha256.Sum256([]byte("session password:" + password))
-	return hex.EncodeToString(sum[:])[:passwordMarkLength]
+var knownPasswordMarks sync.Map
+
+func passwordMark(password string) (string, error) {
+	if known, ok := knownPasswordMarks.Load(password); ok {
+		return known.(string), nil
+	}
+	key, err := pbkdf2.Key(sha256.New, password, []byte("session password mark"), passwordMarkRounds, passwordMarkBytes)
+	if err != nil {
+		return "", fmt.Errorf("derive session password mark: %w", err)
+	}
+	mark := hex.EncodeToString(key)
+	knownPasswordMarks.Store(password, mark)
+	return mark, nil
 }
 
 func (s *Store) CreateSession(ctx context.Context, password string) (string, error) {
@@ -23,10 +38,14 @@ func (s *Store) CreateSession(ctx context.Context, password string) (string, err
 	if err != nil {
 		return "", err
 	}
+	mark, err := passwordMark(password)
+	if err != nil {
+		return "", err
+	}
 	now := s.Now()
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO sessions (token, created_at, expires_at, password_mark) VALUES (?, ?, ?, ?)`,
-		token, formatTime(now), formatTime(now.Add(SessionLifetime)), passwordMark(password))
+		token, formatTime(now), formatTime(now.Add(SessionLifetime)), mark)
 	if err != nil {
 		return "", fmt.Errorf("insert session: %w", err)
 	}
@@ -42,7 +61,11 @@ func (s *Store) SessionValid(ctx context.Context, token, password string) (bool,
 		}
 		return false, fmt.Errorf("query session: %w", err)
 	}
-	if mark != "" && mark != passwordMark(password) {
+	current, err := passwordMark(password)
+	if err != nil {
+		return false, err
+	}
+	if mark != "" && mark != current {
 		return false, nil
 	}
 	return s.Now().Before(mustParseTime(expiresAt)), nil

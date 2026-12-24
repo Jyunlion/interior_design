@@ -48,7 +48,7 @@ function render(tab: ReactElement) {
 }
 
 const greenSends = () => [...document.querySelectorAll('a.button--line')].map((link) => (link.getAttribute('aria-label') ?? link.textContent ?? '').replaceAll('\u00a0', ' '))
-const openStage = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name.replaceAll(/[()+]/g, '\\$&')}`), expanded: false }))
+const openStage = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name.replaceAll(/[\\()+]/g, '\\$&')}`), expanded: false }))
 const link = (name: RegExp) => screen.getByRole('link', { name })
 const again = /^再傳一次：工程款（木作完工）\sNT\$\s475,833$/
 
