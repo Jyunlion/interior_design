@@ -24,7 +24,7 @@ Goal: a runnable skeleton that follows the Tech stack in `AGENTS.md`, with comma
 4. **Scaffold** with each ecosystem's official generator, latest stable versions:
    - Go: `go mod init <module>`, `cmd/<app>/main.go`, packages under `internal/`.
    - Rust: `cargo new` (workspace if several crates).
-   - Web: `npm create vite@latest frontend -- --template react-ts`, then Tailwind CSS and `npx shadcn@latest init`; the API base URL comes from an env variable (`VITE_API_URL`).
+   - Web: `npm create vite@latest frontend -- --template react-ts`, then Tailwind CSS and `npx shadcn@latest init`; the API base URL comes from an env variable (`VITE_API_URL`); typecheck with `npx tsc -b --noEmit`.
    - Tauri: `npm create tauri-app@latest`; Wails: `wails init -t react-ts`.
    - Add a health endpoint or a minimal screen and one test per part so every command in the next step has something to run.
 5. **Fill the `AGENTS.md` Project section** — what it is, stack, layout, and every row of the Commands table (install, dev/run, test, lint, typecheck, build, audit). Add project rules only for what an agent cannot infer from the code. Keep `Involvement default` as it is.
