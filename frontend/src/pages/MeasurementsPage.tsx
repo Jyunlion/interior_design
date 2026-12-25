@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import SpaceNamePicks from '../components/SpaceNamePicks.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
+import { useCaseRooms } from '../lib/caseRooms.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
 import {
@@ -41,6 +42,7 @@ import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
   const [params] = useSearchParams()
+  const { rooms } = useCaseRooms(caseId)
   const [linkedSpace] = useState(() => params.get('space'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<MeasurementDraft[] | null>(null)
@@ -324,7 +326,7 @@ function MeasurementsPage() {
           <div ref={bar} className="measure-bar">
             <ActionBar
               status={dirty && !busy ? keptOnPhoneText(stashedAt) : status}
-              notice={picking && <SpaceNamePicks used={used} onPick={add} />}
+              notice={picking && <SpaceNamePicks rooms={rooms} used={used} onPick={add} />}
             >
               {(dirty || busy) && (
                 <button className={`button ${editing ? 'button--secondary' : 'button--primary'}`} type="submit" disabled={busy || !dirty}>

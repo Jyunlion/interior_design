@@ -51,10 +51,10 @@ func TestMaterialOrdersTrackArrivalAndWarnAgainstCrewStart(t *testing.T) {
 	tc.do(http.MethodPost, orders, store.MaterialOrderInput{Item: "磚", OrderedOn: "2026-12-19", ExpectedOn: "2026-12-18"}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPost, "/api/cases/999999/material-orders", store.MaterialOrderInput{Item: "磚"}, http.StatusNotFound, nil)
 
-	if tile.OrderedOn != "2026-12-19" || tile.CrewStartsOn != "2026-12-23" || warningsOf(tile) != "[late_for_crew]" {
+	if tile.OrderedOn != "2026-12-19" || tile.CrewStartsOn != "2026-12-23" || tile.CrewVisitID != firstTile || warningsOf(tile) != "[late_for_crew]" {
 		t.Fatalf("tile = %+v", tile)
 	}
-	if wood.CrewStartsOn != "" || warningsOf(wood) != "[overdue]" || warningsOf(faucet) != "[]" {
+	if wood.CrewStartsOn != "" || wood.CrewVisitID != 0 || warningsOf(wood) != "[overdue]" || warningsOf(faucet) != "[]" {
 		t.Fatalf("wood = %+v, faucet = %+v", wood, faucet)
 	}
 

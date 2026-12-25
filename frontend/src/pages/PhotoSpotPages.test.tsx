@@ -41,6 +41,7 @@ const bedroom = (): PhotoSpot => ({ id: 6, caseId: 1, name: '主臥', photos: [{
 
 function answer(method: string, path: string, body: unknown): unknown {
   if (path === '/cases/1') return { ...theCase, archivedAt }
+  if (path === '/cases/1/rooms') return ['主臥']
   if (path === '/cases/1/photo-spots' && method === 'GET') return spots
   if (path === '/cases/1/photo-spots') return { id: 9, caseId: 1, pair: null, photos: [{ id: (body as { photoId: number }).photoId, takenOn: today }], name: (body as { name: string }).name }
   if (path === '/cases/1/photos') return { id: 31 }

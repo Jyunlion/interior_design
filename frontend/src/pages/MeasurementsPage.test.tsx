@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MeasurementsPage from './MeasurementsPage.tsx'
 
+vi.mock('../lib/caseRooms.ts', () => ({ useCaseRooms: () => ({ rooms: [], ready: true }) }))
+
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 }

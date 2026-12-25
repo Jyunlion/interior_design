@@ -1,6 +1,6 @@
 import type { PhotoSpot, SpotPhoto } from '../api/types.ts'
-import { spaceChips } from './beforeAfter.ts'
 import type { QuickDraft } from './quickDrafts.ts'
+import { ownRoomsFirst } from './roomOffers.ts'
 import { formatDay } from './schedule.ts'
 
 export type SpotDraft = { spotId: number; name: string; photoIds: number[] }
@@ -37,8 +37,8 @@ export function freeName(space: string, used: string[]): string {
   return name
 }
 
-export function nameChoices(used: string[]): string[] {
-  return spaceChips.map((space) => freeName(space, used))
+export function nameChoices(rooms: string[], used: string[]): string[] {
+  return ownRoomsFirst(rooms).map((space) => freeName(space, used))
 }
 
 export function photoDay({ takenOn }: Pick<SpotPhoto, 'takenOn'>, today: string): string {

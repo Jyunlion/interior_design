@@ -61,6 +61,17 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
     await expect(lateRow.getByRole('link', { name: `LINE 問廠商：${lateItem}` })).toHaveAttribute('href', /line\.me/)
   })
 
+  await test.step('a day the vendor answered is saved in place, leads to the crew entry and can be undone', async () => {
+    await openOrder(lateRow, lateItem)
+    await lateRow.getByRole('button', { name: `改到貨日：${lateItem}` }).click()
+    await lateRow.getByLabel('預計到貨日').fill(taipeiDaysFromToday(23))
+    await expect(lateRow.getByRole('alert').filter({ hasText: /^泥作 .*進場，晚 3 天到/ })).toBeVisible()
+    await expect(lateRow.getByRole('link', { name: '改泥作進場日' })).toHaveAttribute('href', /tab=schedule#schedule-\d+$/)
+    await lateRow.getByRole('button', { name: `復原到貨日：${lateItem}` }).click()
+    await expect(lateRow.getByText(/^✓ 已改回/)).toBeVisible()
+    await expect(lateRow.getByText(/^泥作 .*進場，晚 1 天到/)).toBeVisible()
+  })
+
   await test.step('vendor chip filters the list and a second tap clears it', async () => {
     const chips = page.getByRole('group', { name: '依廠商篩選' })
     await chips.getByRole('button', { name: `${lateVendor} 1`, exact: true }).click()

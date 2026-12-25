@@ -103,7 +103,7 @@ describe('MaterialOrdersPage', () => {
     expect(late.queryByRole('button', { name: /已到貨/ })).toBeNull()
     expect(within(screen.getByRole('region', { name: '逾期未到' })).getByText('原訂 12/17（四）到・林宅・林木行')).toBeInTheDocument()
     expect(screen.getByText('逾期未到 2 天')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '到貨日未定' })).getByRole('link', { name: 'LINE 問廠商：乳膠漆' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '到貨日未定' })).getByRole('button', { name: '填到貨日：乳膠漆' })).toBeInTheDocument()
     const nextWeek = within(screen.getByRole('region', { name: '下週到' }))
     expect(nextWeek.queryByRole('link')).toBeNull()
   })
@@ -192,6 +192,43 @@ describe('MaterialOrdersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '全部 4' }))
     expect(screen.getByText('木皮')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /LINE 一次問/ })).not.toBeInTheDocument()
+  })
+
+  it('changes the arrival day in place, warns about the crew and undoes it', async () => {
+    const tile: OpenMaterialOrder = { ...orders[2], trade: '泥作', crewStartsOn: '2026-12-23', crewVisitId: 40 }
+    const days: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        const sent = init?.body ? JSON.parse(String(init.body)) : null
+        if (sent) {
+          days.push(sent.expectedOn)
+        }
+        const saved = sent && { ...tile, ...sent, warnings: sent.expectedOn > '2026-12-23' ? ['late_for_crew'] : [] }
+        return Promise.resolve(new Response(JSON.stringify(saved ?? { orders: [tile] }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    await openRow('壁磚')
+    const row = await findRow('壁磚')
+    fireEvent.click(within(row).getByRole('button', { name: '改到貨日：壁磚' }))
+    const day = within(row).getByLabelText('預計到貨日')
+    expect(day).toHaveValue('2026-12-22')
+    fireEvent.change(day, { target: { value: '2026-12-01' } })
+    fireEvent.blur(day)
+    expect(within(row).getByText('不能早於下訂日 12/10（四）')).toBeInTheDocument()
+
+    fireEvent.change(day, { target: { value: '2026-12-23' } })
+    expect(await within(row).findByText('泥作 12/23（三）進場，當天才到')).toBeInTheDocument()
+    fireEvent.change(day, { target: { value: '2026-12-25' } })
+    expect(await within(row).findByText('泥作 12/23（三）進場，晚 2 天到')).toBeInTheDocument()
+    expect(within(row).getByText('✓ 到貨日改成 12/25（五）')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: '改泥作進場日' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-40')
+
+    fireEvent.click(within(row).getByRole('button', { name: '復原到貨日：壁磚' }))
+    expect(await within(row).findByText('✓ 已改回 12/22（二）')).toBeInTheDocument()
+    expect(within(row).queryByRole('link', { name: '改泥作進場日' })).toBeNull()
+    expect(days).toEqual(['2026-12-23', '2026-12-25', '2026-12-22'])
   })
 
   it('says everything has arrived when nothing is open', async () => {

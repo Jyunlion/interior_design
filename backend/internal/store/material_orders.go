@@ -41,6 +41,7 @@ type MaterialOrder struct {
 	ExpectedOn    string                        `json:"expectedOn"`
 	ArrivedOn     string                        `json:"arrivedOn"`
 	CrewStartsOn  string                        `json:"crewStartsOn"`
+	CrewVisitID   int64                         `json:"crewVisitId,omitempty"`
 	Warnings      []domain.MaterialOrderWarning `json:"warnings"`
 	ExpenseID     *int64                        `json:"expenseId"`
 	ExpenseAmount int64                         `json:"expenseAmount"`
@@ -102,7 +103,7 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 }
 
 var materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
-	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM crew_assignments ka
+	COALESCE((SELECT CAST(json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM crew_assignments ka
 		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
 	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0),
 	mo.selection_id, `
@@ -113,26 +114,31 @@ var (
 )
 
 type openCrewStart struct {
+	ID       int64        `json:"id"`
 	Trade    string       `json:"trade"`
 	StartsOn crewEntryDay `json:"startsOn"`
 }
 
-func firstCrewStartFor(trade, rawStarts string) (string, error) {
+func firstCrewStartFor(trade, rawStarts string) (openCrewStart, error) {
 	if rawStarts == "" {
-		return "", nil
+		return openCrewStart{}, nil
 	}
 	var starts []openCrewStart
 	if err := json.Unmarshal([]byte(rawStarts), &starts); err != nil {
-		return "", fmt.Errorf("decode open crew starts: %w", err)
+		return openCrewStart{}, fmt.Errorf("decode open crew starts: %w", err)
 	}
-	return firstStartOf(starts, trade), nil
+	return firstVisitOf(starts, trade), nil
 }
 
 func firstStartOf(starts []openCrewStart, trade string) string {
-	first := ""
+	return string(firstVisitOf(starts, trade).StartsOn)
+}
+
+func firstVisitOf(starts []openCrewStart, trade string) openCrewStart {
+	var first openCrewStart
 	for _, start := range starts {
-		if domain.SameTrade(start.Trade, trade) && (first == "" || string(start.StartsOn) < first) {
-			first = string(start.StartsOn)
+		if domain.SameTrade(start.Trade, trade) && (first.StartsOn == "" || start.StartsOn < first.StartsOn) {
+			first = start
 		}
 	}
 	return first
@@ -175,9 +181,11 @@ func scanMaterialOrder(row rowScanner, today string, extra ...any) (MaterialOrde
 	if err != nil {
 		return order, err
 	}
-	if order.CrewStartsOn, err = firstCrewStartFor(order.Trade, crewStarts); err != nil {
+	visit, err := firstCrewStartFor(order.Trade, crewStarts)
+	if err != nil {
 		return order, err
 	}
+	order.CrewStartsOn, order.CrewVisitID = string(visit.StartsOn), visit.ID
 	order.CreatedAt = mustParseTime(createdAt)
 	order.Warnings = domain.MaterialOrderWarnings(order.ExpectedOn, order.ArrivedOn, order.CrewStartsOn, today)
 	return order, nil

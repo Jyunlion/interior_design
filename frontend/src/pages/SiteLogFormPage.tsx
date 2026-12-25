@@ -19,11 +19,11 @@ import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/lo
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { sendLogLater } from '../lib/logLater.ts'
 import { isOnline, useOnline } from '../lib/network.ts'
-import { joinsLog, logOfDay, photoOnlySummary } from '../lib/quickLog.ts'
+import { joinsLog, logOfDay, photoOnlySummary, writtenCaptions } from '../lib/quickLog.ts'
 import { mayWorkLater } from '../lib/quickSend.ts'
 import { randomKey } from '../lib/randomKey.ts'
 import { laborReportsOn } from '../lib/stopDays.ts'
-import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
+import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, crewsOnDay, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
 import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { offReason } from '../lib/workCalendar.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
@@ -34,10 +34,6 @@ import LookupNote from '../components/LookupNote.tsx'
 const missingDay = '請選日期'
 const missingReason = '請選停工原因'
 const alreadySaved = '這篇先前已經存進去了，後來改的內容沒有存。請到那天的日誌按「編輯」再改'
-
-function spoken(captions: PhotoCaptions, photoIds: number[]): PhotoCaptions {
-  return Object.fromEntries(photoIds.filter((id) => captions[id]?.trim()).map((id) => [id, captions[id].trim()]))
-}
 
 function SiteLogFormPage() {
   const params = useParams()
@@ -69,7 +65,7 @@ function SiteLogFormPage() {
   const schedule = scheduleInfo.value ?? []
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const typed = [logDate, summary, concealedWork, photoIds, stopped, stopReason, crews, spoken(captions, photoIds)]
+  const typed = [logDate, summary, concealedWork, photoIds, stopped, stopReason, crews, writtenCaptions(captions, photoIds)]
   const [opened, setOpened] = useState(typed)
   const backTo = `/cases/${caseId}?tab=logs`
   const photoScope = keepsLocalDraft ? `siteLog:${caseId}` : undefined
@@ -95,7 +91,7 @@ function SiteLogFormPage() {
         setStopped(Boolean(log.stopReason))
         setCrews(log.crews ?? null)
         setCaptions(log.captions ?? {})
-        setOpened([log.logDate, words, log.concealedWork, log.photoIds, Boolean(log.stopReason), log.stopReason ?? '', log.crews ?? null, spoken(log.captions ?? {}, log.photoIds)])
+        setOpened([log.logDate, words, log.concealedWork, log.photoIds, Boolean(log.stopReason), log.stopReason ?? '', log.crews ?? null, writtenCaptions(log.captions ?? {}, log.photoIds)])
         setLoading(false)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -125,10 +121,17 @@ function SiteLogFormPage() {
   const scheduled = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
   const onSite = crewPrefillLines(schedule, logDate)
-  const there = crews ?? (logId === null && !stopped ? onSite : [])
+  const there = crews ?? (logId === null && !stopped ? crewsAlreadyThere(schedule, logDate, today) : [])
   const sameDayLog = logOfDay(written.value ?? [], logDate)
   const dayOffReason = offReason(caseInfo.value?.workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
+
+  function changeDay(day: string) {
+    setLogDate(day)
+    if (logId === null) {
+      setCrews(null)
+    }
+  }
 
   function bringConcealedPhotos(crew: CrewAssignment) {
     setSummary((current) => appendLines(current, [concealedPhotosLine(crew)]))
@@ -167,7 +170,7 @@ function SiteLogFormPage() {
     if (photosPending > 0 && isOnline()) {
       return '照片還沒傳完，傳好再儲存'
     }
-    return summary.trim() === '' && photoIds.length + photosPending === 0 && !stopped ? '先拍張照，或寫一句今天做了什麼' : ''
+    return summary.trim() === '' && photoIds.length + photosPending === 0 && !stopped ? `先拍張照，或寫一句${logDate < today ? '那天' : '今天'}做了什麼` : ''
   }
 
   async function store(onStored?: (path: string) => void): Promise<boolean> {
@@ -176,7 +179,7 @@ function SiteLogFormPage() {
     if (refused) {
       return false
     }
-    const recorded = crews ?? (logId === null && scheduleInfo.value ? there : null)
+    const recorded = crews ?? (logId === null && scheduleInfo.value && (logDate >= today || there.length > 0) ? there : null)
     const input: SiteLogInput = {
       logDate,
       summary: summary.trim(),
@@ -184,7 +187,7 @@ function SiteLogFormPage() {
       photoIds,
       stopReason: stopped ? stopReason : '',
       ...(recorded && { crews: recorded }),
-      captions: spoken(captions, photoIds),
+      captions: writtenCaptions(captions, photoIds),
     }
     const finish = (path: string) => {
       if (keepsLocalDraft) {
@@ -254,10 +257,12 @@ function SiteLogFormPage() {
           </div>
           <div className="log-form__rest">
             <LogWords
+              day={logDate}
+              today={today}
               summary={summary}
               trades={scheduled.map((crew) => crew.trade)}
               photos={photoIds.length + photosPending}
-              placeholder={stopped ? '可不填，會存成「今日停工（原因）」' : undefined}
+              placeholder={stopped ? '可不填，會存成「停工（原因）」' : undefined}
               onChange={setSummary}
             />
             <LookupNote need={allOf([scheduleInfo, caseInfo])} loading="正在載入這天進場的工班…" failed="排程沒載入完，看不到這天的工班、完工回報和不施工日；日誌可以照寫。" />
@@ -293,7 +298,7 @@ function SiteLogFormPage() {
                 stopReason={stopReason}
                 laborReports={laborReports}
                 missing={error === missingReason || error === missingDay}
-                onDay={setLogDate}
+                onDay={changeDay}
                 onStopped={(next) => {
                   setStopped(next)
                   setError('')

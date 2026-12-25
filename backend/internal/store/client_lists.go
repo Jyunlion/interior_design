@@ -346,15 +346,10 @@ func (list clientList[I, L]) reads(s *Store, caseID int64, link *ListLink, items
 
 func (list clientList[I, L]) detail(ctx context.Context, s *Store, caseID int64) (clientListDetail[I, L], error) {
 	var found clientListDetail[I, L]
-	var fromNeeds []string
 	var state clientListState[I, L]
 	err := s.Together(ctx, append(list.reads(s, caseID, &found.link, &found.items, &found.confirmations, &state),
 		func(ctx context.Context) (err error) {
-			found.rooms, err = s.measuredRooms(ctx, caseID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			fromNeeds, err = s.distinctNames(ctx, `SELECT space FROM client_needs WHERE case_id = ? AND space <> ? ORDER BY id`, caseID, wholeHomeSpace)
+			found.rooms, err = s.roomsNamedInCase(ctx, caseID)
 			return err
 		})...)
 	if err != nil {
@@ -363,11 +358,6 @@ func (list clientList[I, L]) detail(ctx context.Context, s *Store, caseID int64)
 	state.items, state.confirmed = found.items, latestConfirmation(found.confirmations)
 	found.awaiting, found.sentLines = state.designerView()
 	found.ask = state.ask
-	for _, space := range fromNeeds {
-		if !slices.Contains(found.rooms, space) {
-			found.rooms = append(found.rooms, space)
-		}
-	}
 	return found, nil
 }
 

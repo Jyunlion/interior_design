@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { shareDefectsApi } from '../../api/shareDefects.ts'
 import type { ShareView } from '../../api/types.ts'
-import { blankDefect, defectPhotosKey, defectToSend, forgetDefectDraft, keepDefectDraft, loadDefectDraft, markToSend, maxDefectPhotos, maxDefectRoom, maxDefectText, roomChoices, type DefectDraft } from '../../lib/clientDefects.ts'
+import { blankDefect, defectPhotosKey, defectToSend, forgetDefectDraft, keepDefectDraft, loadDefectDraft, markToSend, maxDefectPhotos, maxDefectRoom, maxDefectText, type DefectDraft } from '../../lib/clientDefects.ts'
+import { roomsToInspect } from '../../lib/roomOffers.ts'
 import { clearPendingPhotos } from '../../lib/pendingPhotos.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { revealPanel } from '../../lib/reveal.ts'
@@ -106,7 +107,7 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
         }
       />
       <UndoNotice removal={removal} />
-      <ChipField label="在哪裡" value={draft.location} choices={roomChoices(rooms)} ready placeholder="例：主臥窗邊" matches={samePlace} onChange={(location) => set({ location: location.slice(0, maxDefectRoom) })} />
+      <ChipField label="在哪裡" value={draft.location} choices={roomsToInspect(rooms)} ready placeholder="例：主臥窗邊" matches={samePlace} onChange={(location) => set({ location: location.slice(0, maxDefectRoom) })} />
       <label className="field">
         <span>哪裡要修</span>
         <textarea className="input" rows={2} value={draft.description} maxLength={maxDefectText} onChange={(e) => set({ description: e.target.value })} placeholder="例：櫃門關不緊" />

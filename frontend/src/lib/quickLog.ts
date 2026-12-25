@@ -11,3 +11,7 @@ export function logOfDay(logs: SiteLog[], day: string): SiteLog | undefined {
 export function joinsLog(log: SiteLog, sameDay: boolean): string {
   return `會加進${sameDay ? '今天' : '那天'}已有的日誌：「${log.summary.split('\n')[0]}」`
 }
+
+export function writtenCaptions(captions: PhotoCaptions, photoIds: number[]): PhotoCaptions {
+  return Object.fromEntries(photoIds.filter((id) => captions[id]?.trim()).map((id) => [id, captions[id].trim()]))
+}

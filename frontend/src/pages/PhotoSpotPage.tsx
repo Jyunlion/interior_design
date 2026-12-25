@@ -94,7 +94,7 @@ function SpotView({ of, spots, spot, backTo, onChange, onRemoved }: ViewProps) {
       <PageHeader title={name} backTo={backTo} actions={editable && menu} />
       {confirm}
       {renaming && (
-        <SpotRename
+        <SpotRename caseId={of.id}
           used={spots.filter(({ id }) => id !== spot.id).map((other) => other.name)}
           name={name}
           onSave={async (next) => {

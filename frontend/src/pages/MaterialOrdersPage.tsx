@@ -9,6 +9,8 @@ import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../componen
 import MaterialOrderRow from '../components/MaterialOrderRow.tsx'
 import OrderSelectionNote from '../components/OrderSelectionNote.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ArrivalDayButton from '../components/ArrivalDayButton.tsx'
+import { useArrivalDay } from '../components/useArrivalDay.tsx'
 import { useRowMenu } from '../components/useRowMenu.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import {
@@ -18,6 +20,7 @@ import {
   materialOrderCasePath,
   materialOrderCrewDay,
   materialOrderDay,
+  materialOrderUrgency,
   materialOrderUrgencyLabels,
   materialOrderVendors,
   needsVendorAnswer,
@@ -28,18 +31,16 @@ import { lineShareUrl } from '../lib/share.ts'
 
 type RowProps = {
   order: OpenMaterialOrder
-  latest: MaterialOrder
   today: string
   arrived: boolean
   busy: boolean
   open: boolean
-  askNow: boolean
   sameVendor: OpenMaterialOrder[]
   onToggle: () => void
   onArrived: () => void
   onUndo: () => void
   onPickVendor: () => void
-  onExpenseRecorded: (order: MaterialOrder) => void
+  onChanged: (order: MaterialOrder) => void
 }
 
 function AskVendorAboutAll({ vendor, orders, className = '' }: { vendor: string; orders: OpenMaterialOrder[]; className?: string }) {
@@ -50,13 +51,16 @@ function AskVendorAboutAll({ vendor, orders, className = '' }: { vendor: string;
   )
 }
 
-function OpenOrderRow({ order, latest, today, arrived, busy, open, askNow, sameVendor, onToggle, onArrived, onUndo, onPickVendor, onExpenseRecorded }: RowProps) {
+function OpenOrderRow({ order, today, arrived, busy, open, sameVendor, onToggle, onArrived, onUndo, onPickVendor, onChanged }: RowProps) {
   const [expensing, setExpensing] = useState(false)
   const navigate = useNavigate()
   const vendor = order.vendor.trim()
   const alert = arrived ? '' : materialOrderAlert(order, today)
   const place = { name: order.caseName, address: order.caseAddress }
   const day = order.expectedOn || alert ? materialOrderDay(order, today) : materialOrderCrewDay(order)
+  const dated = order.expectedOn !== ''
+  const askNow = dated && needsVendorAnswer(materialOrderUrgency(order, today))
+  const arrival = useArrivalDay({ order, today, onSaved: onChanged })
   const askAll = sameVendor.length > 1
   const { menu } = useRowMenu({
     subject: order.item,
@@ -65,32 +69,46 @@ function OpenOrderRow({ order, latest, today, arrived, busy, open, askNow, sameV
       ...(askAll ? [{ label: `只看${vendor}`, onSelect: onPickVendor }] : []),
     ],
   })
+  function startDating() {
+    arrival.start()
+    if (!open) {
+      onToggle()
+    }
+  }
+
   return (
     <MaterialOrderRow
       title={order.item}
       meta={[!arrived && day, order.caseName, vendor].filter(Boolean).join('・')}
-      alert={alert}
+      alert={arrival.warns && open ? '' : alert}
       badge={arrived && <span className="badge badge--confirmed">今天到貨</span>}
       note={<OrderSelectionNote order={order} />}
       photoId={order.photoId}
       open={open || expensing}
       onToggle={onToggle}
-      action={askNow && !arrived && <AskVendorLink order={order} place={place} beside />}
+      action={
+        !arrived &&
+        (askNow ? (
+          <AskVendorLink order={order} place={place} beside />
+        ) : (
+          !dated && !(open && arrival.choosing) && <ArrivalDayButton order={order} main onStart={startDating} />
+        ))
+      }
     >
       <span className="muted">{[`${formatDay(order.orderedOn)}下訂`, order.trade && `${order.trade}用`, order.note].filter(Boolean).join('・')}</span>
-      <MaterialOrderExpenseBadge order={latest} />
+      <MaterialOrderExpenseBadge order={order} />
       {expensing ? (
         <MaterialOrderExpenseForm
-          order={latest}
+          order={order}
           onCancel={() => setExpensing(false)}
           onRecorded={(recorded) => {
             setExpensing(false)
-            onExpenseRecorded(recorded)
+            onChanged(recorded)
           }}
         />
       ) : arrived ? (
         <div className="card-foot">
-          {materialOrderCanExpense(latest) && (
+          {materialOrderCanExpense(order) && (
             <button type="button" className="button button--primary button--small" aria-label={`記成支出：${order.item}`} onClick={() => setExpensing(true)}>
               記成支出
             </button>
@@ -100,14 +118,18 @@ function OpenOrderRow({ order, latest, today, arrived, busy, open, askNow, sameV
           </button>
         </div>
       ) : (
-        <div className="card-foot">
-          <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
-            已到貨
-          </button>
-          {!askNow && <AskVendorLink order={order} place={place} />}
-          {menu}
-          {askAll && <AskVendorAboutAll vendor={vendor} orders={sameVendor} className="button--secondary button--small" />}
-        </div>
+        <>
+          {arrival.panel}
+          <div className="card-foot">
+            <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+              已到貨
+            </button>
+            {dated && !arrival.choosing && <ArrivalDayButton order={order} onStart={startDating} />}
+            {!askNow && <AskVendorLink order={order} place={place} />}
+            {menu}
+            {askAll && <AskVendorAboutAll vendor={vendor} orders={sameVendor} className="button--secondary button--small" />}
+          </div>
+        </>
       )}
     </MaterialOrderRow>
   )
@@ -198,9 +220,10 @@ function MaterialOrdersPage() {
     )
   }
 
-  const waiting = orders.filter((order) => !arrivedIds.has(order.id))
+  const now = (order: OpenMaterialOrder): OpenMaterialOrder => ({ ...order, ...latest.get(order.id) })
+  const waiting = orders.map(now).filter((order) => !arrivedIds.has(order.id))
   const shown = vendor ? orders.filter((order) => order.vendor.trim() === vendor) : orders
-  const vendorWaiting = shown.filter((order) => !arrivedIds.has(order.id))
+  const vendorWaiting = shown.map(now).filter((order) => !arrivedIds.has(order.id))
   const caseCount = new Set(waiting.map((order) => order.caseId)).size
   return (
     <main className="page page--with-bar stack">
@@ -214,8 +237,9 @@ function MaterialOrdersPage() {
           </p>
           <VendorChips orders={orders} vendor={vendor} onPick={pickVendor} />
           {vendor && vendorWaiting.length > 1 && <AskVendorAboutAll vendor={vendor} orders={vendorWaiting} className="button--line" />}
-          {groupMaterialOrders(shown, today).map(({ urgency, orders: group }) => {
-            const open = group.filter((order) => !arrivedIds.has(order.id)).length
+          {groupMaterialOrders(shown, today).map(({ urgency, orders: listed }) => {
+            const group = listed.map(now)
+            const open = group.filter((order) => !arrivedIds.has(order.id) && materialOrderUrgency(order, today) === urgency).length
             return (
               <section key={urgency} className="stack" aria-label={materialOrderUrgencyLabels[urgency]}>
                 <h2 className="section-title">
@@ -228,14 +252,12 @@ function MaterialOrdersPage() {
                       order={order}
                       today={today}
                       arrived={arrivedIds.has(order.id)}
-                      latest={latest.get(order.id) ?? order}
                       busy={busyId === order.id}
                       open={openIds.has(order.id)}
-                      askNow={needsVendorAnswer(urgency)}
                       sameVendor={vendor ? [] : waiting.filter((other) => other.vendor.trim() !== '' && other.vendor.trim() === order.vendor.trim())}
                       onToggle={() => toggleOpen(order.id)}
                       onPickVendor={() => pickVendor(order.vendor.trim())}
-                      onExpenseRecorded={remember}
+                      onChanged={remember}
                       onArrived={() => void toggle(order, true)}
                       onUndo={() => void toggle(order, false)}
                     />

@@ -56,6 +56,7 @@ describe('stop days', () => {
 
   it('recognises the auto-filled stop summary only when it is untouched', () => {
     expect(isAutoStopSummary({ summary: '今日停工（缺料）', stopReason: 'material' })).toBe(true)
+    expect(isAutoStopSummary({ summary: '停工（缺料）', stopReason: 'material' })).toBe(true)
     expect(isAutoStopSummary({ summary: '今日停工（缺料），等磁磚', stopReason: 'material' })).toBe(false)
     expect(isAutoStopSummary({ summary: '今日停工（缺料）', stopReason: '' })).toBe(false)
   })

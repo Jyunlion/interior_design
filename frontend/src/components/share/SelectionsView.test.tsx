@@ -45,6 +45,17 @@ describe('SelectionsView', () => {
     expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
+  it('never shows a moved or cancelled day that has already passed', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
+    const dated = (id: number, item: string, by: string, changedFrom: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
+    render(<SelectionsView token="tok" selections={[dated(2, '門檻', '2027-01-03', '2027-01-01'), dated(3, '地磚', '', '2027-01-02')]} onUpdated={vi.fn()} />)
+    const [passed, cancelled] = screen.getAllByRole('group')
+    expect(passed).toHaveTextContent('門檻要先訂貨，麻煩您先選這項')
+    expect(cancelled).toHaveTextContent('原本的決定期限取消了，不用趕')
+    expect(document.body.textContent).not.toMatch(/1\/[123]（/)
+    vi.useRealTimers()
+  })
+
   it('shows the most urgent item first with the day to decide it', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const dated = (id: number, item: string, by: string, changedFrom?: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })

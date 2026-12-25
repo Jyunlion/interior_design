@@ -1,5 +1,4 @@
 import type { ClientList, ListAsk, ListConfirmation, ListNoteInput } from '../api/types.ts'
-import { spaceNames } from './measurements.ts'
 
 export const wholeHome = '全室'
 export const maxListSpace = 20
@@ -19,10 +18,6 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
     groups.set(line.space, [...(groups.get(line.space) ?? []), line])
   }
   return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
-}
-
-export function spaceChoices(used: string[], rooms: string[] = []): string[] {
-  return [...new Set([...rooms, ...spaceNames, wholeHome, ...used])]
 }
 
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {
