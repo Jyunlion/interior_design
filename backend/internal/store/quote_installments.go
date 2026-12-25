@@ -26,6 +26,7 @@ func currentInstallments(ctx context.Context, q queryer, caseID int64) ([]domain
 	if err != nil {
 		return nil, err
 	}
+	installments = domain.WithImpliedAcceptance(installments)
 	if len(installments) > 0 && !billing && installments[0].After == domain.BillingTriggerNone && installments[0].RetentionMonths == 0 {
 		installments[0].After = domain.BillingTriggerQuoteConfirmed
 	}
@@ -181,6 +182,7 @@ func (h installmentHistory) sincePrevious(parts quoteInstallmentParts) (*domain.
 		if before, err = decodeShownInstallments(h.previousShown); err != nil {
 			return nil, err
 		}
+		before = domain.WithImpliedAcceptance(before)
 	}
 	return domain.DiffInstallments(before, parts.plan.applyTo(parts.current)), nil
 }

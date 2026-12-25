@@ -16,7 +16,7 @@ import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '..
 import { feesComeLast, nextInstallment, whenBillableText } from '../../lib/installmentFold.ts'
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
@@ -1258,7 +1258,7 @@ function tradeChoice(kind: TradeTriggerKind, trade: string): string {
 }
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
-  if (!trigger || trigger.kind === '' || trigger.kind === 'quote_confirmed' || trigger.kind === 'agreement_signed') {
+  if (!trigger || trigger.implied || trigger.kind === '' || trigger.kind === 'quote_confirmed' || trigger.kind === 'agreement_signed') {
     return ''
   }
   return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')
@@ -1301,7 +1301,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
         <label className="field">
           <span>什麼時候可以請這期</span>
           <select className="input" value={choice} onChange={(e) => setChoice(e.target.value)}>
-            <option value="">不設定，自己決定</option>
+            <option value="">{trigger?.implied ? `不另外設定（${triggerName(trigger)}）` : '不設定，自己決定'}</option>
             {tradeOptions.flatMap((trade) =>
               tradeTriggerKinds.map((kind) => (
                 <option key={tradeChoice(kind, trade)} value={tradeChoice(kind, trade)}>
@@ -1842,7 +1842,11 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
                   「{installmentLabel(owedBefore)}」還差 {formatMoney(paymentShortfall(owedBefore))}。這筆如果是補那一期，請取消，改到那一期按「記錄後續收款」。
                 </p>
               )}
-              {fromReport && <p className="hint">依業主回報填入，請對過存摺或網銀再確認。</p>}
+              {fromReport && (
+                <p className="notice notice--warning" role="status">
+                  {checkBankText(fromReport)}
+                </p>
+              )}
               <div className="grid-2">
                 <MoneyField label="金額" value={amount} onChange={setAmount} />
                 <label className="field">

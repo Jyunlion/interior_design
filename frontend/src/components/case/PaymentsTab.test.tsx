@@ -579,6 +579,21 @@ describe('PaymentsTab milestone editor', () => {
     expect(await screen.findByText('請款時機：木作進場')).toBeInTheDocument()
   })
 
+  it('says that the acceptance installment follows its name and lets the designer pick another moment', async () => {
+    const closing: PaymentMilestone = {
+      id: 8, caseId: 4, position: 1, name: '完工驗收', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [], trigger: { kind: 'accepted', implied: true, metOn: '2026-12-20', ready: true },
+    }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(
+      String(input).endsWith('/payments') ? { milestones: [closing], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['清潔'] } : [],
+    ))))
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('請款時機：驗收完成，12/20 已達成')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '修改' }))
+    const select = screen.getByLabelText('什麼時候可以請這期') as HTMLSelectElement
+    expect(select.selectedOptions[0].text).toBe('不另外設定（驗收完成）')
+  })
+
   it('tells a design fee and a construction instalment with the same name apart everywhere', async () => {
     const due = (id: number, kind: 'design' | 'construction', label: string, amount: number): PaymentMilestone => ({
       id, caseId: 4, position: 1, name: '簽約', label, kind, amount, requestedAt: null, paidAt: null, paidRecordedAt: null,
@@ -1051,7 +1066,7 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: '記錄收款' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '其他金額或方式' }))
     expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('30000')
-    expect(screen.queryByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeNull()
+    expect(screen.queryByText(/先看存摺或網銀/)).toBeNull()
   })
 
   it('withdraws a request that has no payment yet after confirming', async () => {
@@ -1566,7 +1581,7 @@ describe('PaymentsTab payment requests', () => {
       render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
       fireEvent.click(await screen.findByRole('button', { name: '確認匯款回報：開工款' }))
-      expect(screen.getByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeInTheDocument()
+      expect(screen.getByText('先看存摺或網銀，末五碼 12345 的 NT$ 20,000 真的入帳了再確認。')).toBeInTheDocument()
       expect(screen.getByLabelText('金額')).toHaveValue('20000')
     })
   })

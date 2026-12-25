@@ -213,6 +213,12 @@ describe('keepItems', () => {
     expect(keepItems(all, () => false, sources, today)).toEqual([])
   })
 
+  it('puts a reported transfer before other money and opens the installment it belongs to', () => {
+    const tasks = homeTasks({ cases: [lin({ paymentOverdueDays: 30, billingReady: 1 }), makeCase(8, '陳宅', { pendingTransferReports: 1, firstReportedMilestoneId: 21, waitingSince: { transferReports: '2026-12-20T02:00:00Z' } })] }, today)
+    expect(tasks.map(({ group }) => group)).toEqual(['transferReports', 'overduePayments', 'billing'])
+    expect(tasks[0]).toMatchObject({ place: 'now', items: [{ to: '/cases/8?tab=payments#payment-21', waitingDays: 2 }] })
+  })
+
   it('puts who waited longest first within the same urgency, whatever kind of answer is missing', () => {
     const cases = [
       makeCase(1, '張宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-20' } }),

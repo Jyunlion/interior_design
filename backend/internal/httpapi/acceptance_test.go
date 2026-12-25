@@ -245,3 +245,19 @@ func TestWhatHappenedAfterTheAcceptanceIsUndoneFirst(t *testing.T) {
 	}
 	f.cancel("簽錯人", http.StatusConflict)
 }
+
+func TestAPaymentBilledByItsNameHoldsTheAcceptance(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "木作")
+	milestones := f.tc.namedMilestones(f.caseID, "完工驗收", "木作進場")
+	link := f.acceptanceLink()
+	f.sign(link.Token, http.StatusOK)
+	for _, milestone := range milestones {
+		f.tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestone.ID), nil, http.StatusOK, nil)
+	}
+	holds := f.record().Holds
+	if len(holds) != 1 || holds[0].Kind != store.HoldPaymentRequested || holds[0].MilestoneID != milestones[0].ID {
+		t.Fatalf("holds = %+v, want only the acceptance installment", holds)
+	}
+	f.cancel("簽錯人", http.StatusConflict)
+}

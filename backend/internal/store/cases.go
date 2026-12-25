@@ -181,6 +181,8 @@ type CaseSummary struct {
 
 	WaitingSince map[string]string `json:"waitingSince,omitempty"`
 
+	FirstReportedMilestoneID int64 `json:"firstReportedMilestoneId,omitempty"`
+
 	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 
@@ -662,6 +664,9 @@ func (s *Store) withOverduePayments(ctx context.Context, scope caseScope, cases 
 		}
 		if r.TransferReported {
 			summary.PendingTransferReports += pending.count(r.transferBatch)
+			if summary.FirstReportedMilestoneID == 0 {
+				summary.FirstReportedMilestoneID = r.MilestoneID
+			}
 		}
 		if r.DaysOverdue == 0 {
 			continue

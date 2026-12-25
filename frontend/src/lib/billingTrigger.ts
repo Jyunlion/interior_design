@@ -1,4 +1,4 @@
-import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
+import type { Case, MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
 import { monthDay } from './dateText.ts'
 import { formatDate, formatMoney } from './format.ts'
 import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
@@ -45,6 +45,10 @@ export function installmentAnchor(id: number): string {
 
 export function installmentPath(caseId: number, id: number): string {
   return `/cases/${caseId}?tab=payments#${installmentAnchor(id)}`
+}
+
+export function transferReportPath({ id, summary }: Pick<Case, 'id' | 'summary'>): string {
+  return summary.firstReportedMilestoneId ? installmentPath(id, summary.firstReportedMilestoneId) : `/cases/${id}?tab=payments`
 }
 
 export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {

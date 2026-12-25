@@ -116,7 +116,8 @@ func acceptanceHolds(ctx context.Context, q queryer, caseID int64) ([]Acceptance
 	err := eachRow(ctx, q, "acceptance holds",
 		`SELECT after.kind, after.name, after.id FROM (
 		   SELECT 1 AS place, m.id, m.position, CASE WHEN m.paid_amount > 0 THEN ? ELSE ? END AS kind, `+installmentLabel+` AS name, m.requested_at AS at
-		   FROM payment_milestones m WHERE m.case_id = ? AND m.kind = ? AND (m.retention_months > 0 OR m.trigger_kind = ?)
+		   FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		   WHERE m.case_id = ? AND m.kind = ? AND (m.retention_months > 0 OR m.trigger_kind = ? OR (m.trigger_kind = '' AND `+impliedByAcceptance+`))
 		   UNION ALL SELECT 2, 0, 0, ?, '', c.handover_signed_at FROM cases c WHERE c.id = ?
 		   UNION ALL SELECT 3, 0, 0, ?, '', MAX(s.confirmed_at) FROM settlements s WHERE s.case_id = ?
 		 ) after JOIN cases accepted ON accepted.id = ? AND CAST(after.at AS TIMESTAMPTZ) >= date_trunc('day', CAST(accepted.accepted_at AS TIMESTAMPTZ), 'Asia/Taipei')

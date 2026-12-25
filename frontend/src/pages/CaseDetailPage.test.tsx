@@ -487,12 +487,12 @@ describe('CaseDetailPage', () => {
       const alerts = await screen.findByRole('region', { name: '這個案件要處理的事' })
       const more = await within(alerts).findByRole('button', { name: /^還有 8 件，5 件要先處理/ })
       const titles = () => [...alerts.querySelectorAll('.case-alert__title')].map((title) => title.textContent)
-      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '等業主簽變更單', '待辦：問磁磚'])
+      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '業主已回報匯款，待確認', '等業主簽變更單'])
       expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()
 
       fireEvent.click(more)
       expect(titles()).toHaveLength(11)
-      expect(titles().slice(3)).toEqual(['PVC 管（20 支）', '請款逾期未付 1 筆', '業主已回報匯款，待確認', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
+      expect(titles().slice(3)).toEqual(['待辦：問磁磚', 'PVC 管（20 支）', '請款逾期未付 1 筆', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
 
       fireEvent.click(within(alerts).getByRole('button', { name: /^PVC 管/ }))
       const requests = screen.getByRole('region', { name: '師傅要的東西' })

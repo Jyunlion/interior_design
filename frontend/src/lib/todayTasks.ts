@@ -11,7 +11,7 @@ import { unsentDetail, unsentInSummaries, unsentTitle } from './unsentShares.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
-import { billingDuePath } from './billingTrigger.ts'
+import { billingDuePath, transferReportPath } from './billingTrigger.ts'
 import { quotePath } from './quoteLinks.ts'
 import { type ListKind, listPath } from './clientList.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
@@ -284,7 +284,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
   selectionsToOrder: (c) => selectionOrdersPath(c.id),
   overduePayments: (c) => `/cases/${c.id}?tab=payments`,
-  transferReports: (c) => `/cases/${c.id}?tab=payments`,
+  transferReports: transferReportPath,
   clientLate: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   crewRequests: (c) => `/cases/${c.id}#${crewRequestsAnchor}`,
   crewReports: (c) => `/cases/${c.id}?tab=schedule`,

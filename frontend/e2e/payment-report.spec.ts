@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
 
 test('client reports a transfer, designer records it as received, client sees paid', async ({ page, browser }) => {
   const caseName = `E2E 王宅收款 ${uniqueSuffix()}`
@@ -37,13 +37,16 @@ test('client reports a transfer, designer records it as received, client sees pa
   })
 
   await test.step('designer sees the report and records it as received', async () => {
-    await page.reload()
+    await page.goto('/')
+    const reported = page.getByRole('link', { name: new RegExp(`^業主已回報匯款，待確認 1 筆.*${caseName}`) })
+    await expect(reported).toHaveAttribute('href', new RegExp(`/cases/${caseId}\\?tab=payments#payment-\\d+$`))
+    await page.goto((await reported.getAttribute('href')) ?? '')
     const report = milestone.getByLabel('業主匯款回報')
     await expect(report.getByText(/林小姐 .+ 回報已匯款 NT\$ 24,000（末五碼 54321）/)).toBeVisible()
     await expect(milestone.getByRole('button', { name: '記錄收款' })).toHaveCount(0)
     await expect(milestone.getByRole('button', { name: '其他金額或方式' })).toBeVisible()
     await report.getByRole('button', { name: '確認收款' }).click()
-    await expect(page.getByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeVisible()
+    await expect(page.getByText('先看存摺或網銀，末五碼 54321 的 NT$ 24,000 真的入帳了再確認。')).toBeVisible()
     await expect(milestone.getByLabel('金額', { exact: true })).toHaveValue('24000')
     await milestone.getByRole('button', { name: '確認收款' }).click()
     await expect(milestone.getByText('已收款', { exact: true })).toBeVisible()
@@ -55,6 +58,19 @@ test('client reports a transfer, designer records it as received, client sees pa
     await expect(clientPage.getByText('已收款', { exact: true })).toBeVisible()
     await expect(clientPage.getByText(/已於 .+ 收款，謝謝您。/)).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我已匯款' })).toHaveCount(0)
+  })
+
+  await test.step('once the client signs the acceptance, the case leads to billing that installment', async () => {
+    const acceptance = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/acceptance-link`)
+    await clientPage.goto(`/s/${acceptance.token}`)
+    await clientPage.getByLabel('您的姓名').fill('林小姐')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認驗收完成' }).click()
+    await expect(clientPage.getByText(/林小姐 已於 .+簽認驗收完成/)).toBeVisible()
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('region', { name: '這個案件要處理的事' }).getByRole('link', { name: /^可以請款 1 期/ }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: '完工驗收' }).getByText(/^請款時機：驗收完成，.+ 已達成$/)).toBeVisible()
+    await expect(page.getByRole('button', { name: '請款：工程款（完工驗收） NT$ 24,000' })).toBeVisible()
   })
 
   await client.close()

@@ -1,6 +1,6 @@
 import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
-import { billingDuePath } from './billingTrigger.ts'
+import { billingDuePath, transferReportPath } from './billingTrigger.ts'
 import type { CaseAlert } from './caseAlerts.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -114,12 +114,12 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
     .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
 }
 
-function transferReportsAlert({ summary }: Case): CaseAlert[] {
+function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
   const transfers = summary.pendingTransferReports ?? 0
   return onlyWhen(transfers, () => ({
     key: 'transfers',
     title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
-    opens: { tab: 'payments' },
+    opens: pathTarget(id, transferReportPath({ id, summary })),
     like: 'transferReports',
   }))
 }
