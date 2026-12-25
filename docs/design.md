@@ -182,11 +182,13 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 底部列按鈕最多兩行，金額一定完整；期名放進無障礙名稱或截短。
 - 照片牆 `InspirationBoard`：三欄滿版方格、間距 3px，最愛放大成 2×2，挑選時全部同大小並標順序；篩選用可橫滑的 `.chip-strip`，只列有用到的標籤。案件照片右上角的書籤（`KeepPhoto`）一點就存進靈感圖庫。
 - 圖釘用顏色加形狀分種類：插座圓藍、櫃體方棕、選材菱綠、缺失八角紅、照片六角紫、備註旗黑；重疊時合成黃色「N 個」；全螢幕圖面一定有清單可以代替點圖，縮放鈕放在圖的下方。業主與師傅各自從 1 連號，設計師用自己的號碼並可切換（[pin-changes-tell-crew](plans/2026-12-24-pin-changes-tell-crew.md)）。
-- 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。
+- 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。圖上直接顯示小圖釘（`SheetDots`），點了才出標籤，超過 6 個可依種類開關；比較兩版時空心是舊位置、黃框是新位置（[drawing-pins-at-a-glance](plans/2026-12-25-drawing-pins-at-a-glance.md)）。
+- 選師傅的地方用 `CrewGlance` 顯示一個重點和最近記的一句話，最多兩行，沒有紀錄不佔位置。
+- 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
 - 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。
 - 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
 - 各工種的範本（[trade-templates-list](plans/2026-12-25-trade-templates-list.md)）：施工要求、拍照清單、保養須知共用 `TradeTemplates`，一個工種一列、點開一條一格，換列自動存。
-- 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線並寫從哪天起；沒填帳上現金時不寫「不夠」；補不補得回來不重複計算圖上已算進的錢。帳上現金存在伺服器，跟著收付自動加減；過期超過 30 天的錢一律當估計（[cash-balance-follows](plans/2026-12-25-cash-balance-follows.md)）。
+- 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線並寫從哪天起；沒填帳上現金時不寫「不夠」；補不補得回來不重複計算圖上已算進的錢。帳上現金存在伺服器，跟著收付自動加減；過期超過 30 天的錢一律當估計（[cash-balance-follows](plans/2026-12-25-cash-balance-follows.md)）。工作室開銷算確定要付，不算進案件毛利，月報與年度總表另列（[monthly-fixed-costs](plans/2026-12-25-monthly-fixed-costs.md)）。
 - 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)）：點開才有動作，急的才在右側直接放一個；晚到的說法只用 `materialOrderAlert`。
 - 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步，點開是客人介紹；1024px 以上左邊清單、右邊介紹。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
 - 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，先拍照再補字；圖面、同角度拍照、本週進度與更多排成一列工具；下面是依月份收合的相片日記。工地分頁與快速新增共用 `components/sitelog/`。
@@ -224,6 +226,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
 
 **給業主確認的清單**（需求清單、開關插座表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
+- 業主端一間一段（`ClientListRooms`，[shorter-client-checklists](plans/2026-12-25-shorter-client-checklists.md)）：第一版一間一間看，改版只開有改的；整列可點寫備註，不放每列按鈕；沒打開過的房間在確認鈕上方列名，不擋確認；列印時全部印出。
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
 - 要業主確認的內容都要有不同意的出口：清單是「這份還要改，請設計師修改」，設計提案是「都不要，想再調整」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
 - 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列；[開會前準備單](plans/2026-12-23-meeting-agenda.md)會自動帶到，只要在 `agendaLine` 給它一個業主看得懂的名稱；屬於新的一類時，在 `agendaGroupLabels` 加一組。
