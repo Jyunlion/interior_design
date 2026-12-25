@@ -193,7 +193,8 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`, `+clientContractBriefs+`,
 		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`,
 		   c.sizes_sent_at, c.sizes_reminded_at, c.sizes_remind_count,
-		   CASE WHEN acc.token IS NOT NULL AND c.accepted_at IS NULL THEN CAST(`+constructionWorkOf("c")+` AS TEXT) END
+		   CASE WHEN acc.token IS NOT NULL AND c.accepted_at IS NULL THEN CAST(`+constructionWorkOf("c")+` AS TEXT) END,
+		   (SELECT COUNT(*) FROM defect_reports d WHERE d.case_id = c.id AND d.status = 'open'), (SELECT MAX(d.resolved_at) FROM defect_reports d WHERE d.case_id = c.id)
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
@@ -209,11 +210,12 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			var needs, outlets, cabinets listShareScan
 			var sizesSent, sizesReminded sql.NullString
 			var sizesCount int
-			var work sql.NullString
+			var work, defectsAnswered sql.NullString
+			var openDefects int
 			var selCount, accCount, handCount, handItems, handPending int
 			targets := []any{&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
 				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements, &contracts}
-			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), cabinets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount, &work})...); err != nil {
+			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), cabinets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount, &work, &openDefects, &defectsAnswered})...); err != nil {
 				return err
 			}
 			source := sources[caseID]
@@ -221,7 +223,7 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			source.SizesShare = SizesShare{SentAt: parseTime(sizesSent), SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(sizesReminded), RemindCount: sizesCount}}
 			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
-			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),
+			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt), OpenDefectReports: openDefects, DefectsAnsweredAt: parseTime(defectsAnswered),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
 			if work.Valid {
 				scope, err := decodeConstructionScope(work.String)

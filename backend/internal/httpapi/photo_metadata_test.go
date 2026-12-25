@@ -84,6 +84,14 @@ func (tc *testClient) sharedFixedPhoto(caseID int64, sample photometatest.Sample
 	return sharedImage{route: "/api/share/{token}/photos/{id}", path: fmt.Sprintf("/api/share/%s/photos/%d", acceptance.Token, fixed), original: fmt.Sprintf("/api/photos/%d", fixed)}
 }
 
+func (tc *testClient) sharedReportPhoto(caseID int64, sample photometatest.Sample) sharedImage {
+	tc.t.Helper()
+	token := tc.acceptanceToken(caseID)
+	photo := tc.uploadFileTo("/api/share/"+token+"/photos", sample.ContentType, sample.Data, http.StatusCreated)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/defect-reports", store.DefectReportInput{Name: "王先生", Description: "刮傷", PhotoIDs: []int64{photo}}, http.StatusCreated, nil)
+	return sharedImage{route: "/api/share/{token}/photos/{id}", path: fmt.Sprintf("/api/share/%s/photos/%d", token, photo), original: fmt.Sprintf("/api/photos/%d", photo)}
+}
+
 func (tc *testClient) sharedImages(sample photometatest.Sample) []sharedImage {
 	tc.t.Helper()
 	caseID := tc.newCase("照片裡的位置 " + sample.ContentType)
@@ -97,7 +105,7 @@ func (tc *testClient) sharedImages(sample photometatest.Sample) []sharedImage {
 	intakePhoto := tc.uploadFileTo("/api/share/"+intake.Token+"/intake-photos", sample.ContentType, sample.Data, http.StatusCreated)
 	images = append(images, sharedImage{"/api/share/{token}/intake-photos/{id}", fmt.Sprintf("/api/share/%s/intake-photos/%d", intake.Token, intakePhoto), fmt.Sprintf("/api/client-intake-photos/%d", intakePhoto)})
 
-	images = append(images, tc.sharedFixedPhoto(caseID, sample))
+	images = append(images, tc.sharedFixedPhoto(caseID, sample), tc.sharedReportPhoto(caseID, sample))
 	if sample.ContentType != "image/heic" {
 		images = append(images, tc.sharedDocumentImages(caseID, sample)...)
 		work := tc.newWork(caseID, workInput("作品", photo))

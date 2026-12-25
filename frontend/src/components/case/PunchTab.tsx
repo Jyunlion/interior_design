@@ -21,6 +21,7 @@ import ShareActions from '../ShareActions.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
 import AcceptancePanel from './AcceptancePanel.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
+import ClientDefects from './ClientDefects.tsx'
 import PunchBoard from './PunchBoard.tsx'
 import PunchForm from './PunchForm.tsx'
 import SignedAcceptance from './SignedAcceptance.tsx'
@@ -121,6 +122,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
+      {!caseData.acceptedAt && <ClientDefects caseId={caseData.id} items={items} onChanged={refresh} />}
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
       <SignedAcceptance caseData={caseData} onChanged={refresh} />
       <h2 className="section-title">

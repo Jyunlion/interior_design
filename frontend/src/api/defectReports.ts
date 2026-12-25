@@ -1,0 +1,10 @@
+import { request } from './client.ts'
+import { defectAcceptancesInput, defectDeclineInput } from './inputs.ts'
+import type { DefectAcceptInput, DefectReport } from './types.ts'
+
+export const defectReportsApi = {
+  list: (caseId: number) => request<DefectReport[]>('GET', `/cases/${caseId}/defect-reports`),
+  accept: (caseId: number, items: DefectAcceptInput[]) => request<DefectReport[]>('POST', `/cases/${caseId}/defect-reports/accept`, defectAcceptancesInput({ items })),
+  decline: (id: number, reply: string) => request<void>('POST', `/defect-reports/${id}/decline`, defectDeclineInput({ reply })),
+  reopen: (id: number) => request<void>('POST', `/defect-reports/${id}/reopen`),
+}

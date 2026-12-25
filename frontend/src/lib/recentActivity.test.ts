@@ -28,6 +28,7 @@ describe('replies still listed above', () => {
     ['appointment_reschedule', { appointmentRequests: 1 }],
     ['transfer_reported', { pendingTransferReports: 1 }],
     ['repair_reported', { openRepairs: 1 }],
+    ['defect_reported', { openDefectReports: 1 }],
     ['selections_rejected', { selectionsToRedo: 1 }],
     ['proposal_change_asked', { proposalsAsked: [4] }],
     ['change_order_approved', { crewResultsToTell: [5] }],

@@ -20,6 +20,7 @@ const (
 	ActivitySelectionsRejected  ActivityKind = "selections_rejected"
 	ActivitySelectionsKept      ActivityKind = "selections_kept"
 	ActivityRepairReported      ActivityKind = "repair_reported"
+	ActivityDefectReported      ActivityKind = "defect_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
 	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
@@ -75,7 +76,7 @@ type Activity struct {
 
 var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
-	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivitySelectionsKept: true, ActivityRepairReported: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivitySelectionsKept: true, ActivityRepairReported: true, ActivityDefectReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
@@ -121,6 +122,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          r.reporter, r.created_at, r.description, 0
 		   FROM repair_requests r JOIN cases c ON c.id = r.case_id
 		   WHERE r.created_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '要修的地方 ' || COUNT(*) || ' 處', d.reporter, MAX(d.created_at), string_agg(btrim(d.location || ' ' || d.description), '；' ORDER BY d.id), 0
+		   FROM defect_reports d JOIN cases c ON c.id = d.case_id
+		   WHERE d.created_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, d.reporter
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, '會議紀錄：' || m.title, m.confirmed_by, m.confirmed_at, '', 0
 		   FROM meeting_notes m JOIN cases c ON c.id = m.case_id
@@ -287,6 +293,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivitySelectionsConfirmed, since,
 		SelectionDeclined, ActivitySelectionsKept, ActivitySelectionsRejected, since,
 		ActivityRepairReported, since,
+		ActivityDefectReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
 		ActivityCrewLeftoverDone, since,

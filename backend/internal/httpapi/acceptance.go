@@ -76,13 +76,19 @@ func (a *api) cancelAcceptance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) shareAcceptanceView(ctx context.Context, c store.Case) (*shareAcceptance, error) {
-	view := &shareAcceptance{AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
+	view := &shareAcceptance{AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned, CanReport: c.AcceptedAt == nil}
 	var left *domain.WorkLeft
 	var cancelled []store.CancelledAcceptance
-	err := a.store.Together(ctx, readByID(&view.Items, c.ID, a.store.ListPunchItems), readByID(&left, c.ID, a.store.WorkLeft), readByID(&cancelled, c.ID, a.store.CancelledAcceptances))
+	var reports []store.DefectReport
+	reads := []viewRead{readByID(&view.Items, c.ID, a.store.ListPunchItems), readByID(&left, c.ID, a.store.WorkLeft), readByID(&cancelled, c.ID, a.store.CancelledAcceptances), readByID(&reports, c.ID, a.store.ListDefectReports)}
+	if view.CanReport {
+		reads = append(reads, readByID(&view.Rooms, c.ID, a.store.DefectReportRooms))
+	}
+	err := a.store.Together(ctx, reads...)
 	if err != nil {
 		return view, err
 	}
+	view.Reports = defectReportsForClient(reports)
 	for index := range view.Items {
 		view.Items[index] = view.Items[index].ForClient()
 	}

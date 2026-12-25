@@ -131,6 +131,40 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     await expect(signButton).toHaveCount(0)
   })
 
+  await test.step('the client circles two spots, the designer takes one and answers the other', async () => {
+    const photo = { name: 'wall.png', mimeType: 'image/png', buffer: await clientPage.screenshot() }
+    const report = clientPage.getByRole('form', { name: '加一處要修的' })
+    await clientPage.getByRole('button', { name: '拍照圈給設計師' }).click()
+    await report.locator('input[type="file"]').setInputFiles(photo)
+    await report.getByRole('button', { name: '點照片，圈出要修的地方' }).click({ position: { x: 60, y: 60 } })
+    await report.getByRole('button', { name: '主臥' }).click()
+    await report.getByLabel('哪裡要修').fill('牆面油漆不平')
+    await report.getByLabel('您的姓名').fill('簡美玲')
+    await report.getByRole('button', { name: '送給設計師' }).click()
+    await expect(report.getByText('✓ 已送出 1 處，可以接著加下一處')).toBeVisible()
+    await report.getByLabel('哪裡要修').fill('木紋顏色不一樣')
+    await report.getByRole('button', { name: '送給設計師' }).click()
+    await expect(clientPage.getByRole('heading', { name: '您圈的地方 2 處' })).toBeVisible()
+
+    await page.goto(`/cases/${caseId}?tab=punch`)
+    const wall = page.getByRole('listitem', { name: '主臥：牆面油漆不平' })
+    await expect(wall.getByRole('button', { name: '改工種和說明：牆面油漆不平' })).toContainText('油漆')
+    await wall.getByRole('button', { name: '收進缺失：牆面油漆不平' }).click()
+    await expect(page.getByText('✓ 已收進缺失 1 項')).toBeVisible()
+    await page.getByRole('button', { name: '不收：木紋顏色不一樣' }).click()
+    await page.getByRole('button', { name: '材料本來的紋路或色差' }).click()
+    await page.getByRole('button', { name: '回覆業主' }).click()
+    await expect(page.getByText('業主圈的，沒收 1 處')).toBeVisible()
+    await page.getByRole('button', { name: /牆面油漆不平/ }).click()
+    const defect = page.getByRole('dialog', { name: '缺失 牆面油漆不平' })
+    await defect.getByRole('button', { name: '已改善' }).click()
+    await defect.getByRole('button', { name: '關閉' }).click()
+
+    await clientPage.reload()
+    await expect(clientPage.getByText('材料本來的紋路或色差')).toBeVisible()
+    await expect(clientPage.getByText('共 1 項，已改善 1 項')).toBeVisible()
+  })
+
   await test.step('client signs once the designer says all work is done', async () => {
     await page.reload()
     await page.getByRole('button', { name: '驗收連結給業主' }).click()

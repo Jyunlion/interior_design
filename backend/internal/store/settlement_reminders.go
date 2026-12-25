@@ -14,6 +14,9 @@ type AcceptanceShare struct {
 	SharedAt *time.Time
 	WorkLeft *domain.WorkLeft
 	DoneAt   *time.Time
+
+	OpenDefectReports int
+	DefectsAnsweredAt *time.Time
 	SelectionsReminder
 }
 
@@ -45,6 +48,9 @@ func (s *Store) RecordAcceptanceReminder(ctx context.Context, caseID int64) (Sel
 		}
 		if accepted || open > 0 || activeShareToken(ctx, tx, ShareAcceptance, caseID) == "" {
 			return fmt.Errorf("%w: acceptance is not waiting for the client", ErrWrongState)
+		}
+		if err := ensureDefectReportsAnswered(ctx, tx, caseID); err != nil {
+			return err
 		}
 		if err := s.ensureWorkFinished(ctx, tx, caseID); err != nil {
 			return err
