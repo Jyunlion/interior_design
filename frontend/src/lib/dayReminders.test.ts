@@ -64,7 +64,7 @@ describe('day reminders', () => {
   it('reuses the crew arrival and appointment wording with their links', () => {
     const crewText = crewReminderMessage(crew, 'abc')
     expect(crewText).toContain('阿明師傅您好')
-    expect(crewText).toContain(`施工圖和確認進場：${window.location.origin}/s/abc`)
+    expect(crewText).toContain(`詳情和確認進場：${window.location.origin}/s/abc`)
 
     const clientText = appointmentReminderMessage(appointment, 'xyz')
     expect(clientText).toContain('王大明您好')

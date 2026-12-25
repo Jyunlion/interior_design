@@ -1360,6 +1360,18 @@ describe('SharePage', () => {
     expect(bedroom.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['油漆師傅說改好了缺失1', '油漆已改善缺失4'])
     expect(screen.getByRole('region', { name: '客廳' })).toHaveTextContent('待改善')
     expect(screen.getByRole('region', { name: '其他' })).toHaveTextContent('缺失3')
+    expect(screen.getByText('還有 2 項待改善，另外 1 項等設計師檢查，全部完成後可以在這裡簽認驗收。')).toBeInTheDocument()
+    cleanup()
+
+    const passed = item(5, '客廳', { status: 'fixed', photoIds: [51], fixedPhotoIds: [61, 62] })
+    const later: ShareView = { ...view, acceptance: { ...view.acceptance!, items: [items[0], passed] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(later))))
+    renderShare()
+    expect(await screen.findByText('1 項師傅說改好了，等設計師檢查，都通過後可以在這裡簽認驗收。')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '缺失5 原本' }).getAttribute('src')).toContain('/photos/51')
+    expect(screen.getByRole('img', { name: '缺失5 改好' }).getAttribute('src')).toContain('/photos/61')
+    fireEvent.click(screen.getByRole('button', { name: '看大圖：缺失5 改好第 2 張' }))
+    expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('改好')
   })
 
   it('can load again on the same page after the connection failed', async () => {

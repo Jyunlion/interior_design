@@ -5,7 +5,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
   contactPatch,
@@ -862,7 +862,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
-  const [linkDrawings, setLinkDrawings] = useState<string[]>([])
+  const [linkDrawings, setLinkDrawings] = useState<CrewDrawingNames>({})
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [news, setNews] = useState<CrewNews | null>(null)
   const [decidingExtras, setDecidingExtras] = useState(false)
@@ -967,7 +967,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       }
       setLinkWork(link.work.items)
       setLinkSelections(link.selections)
-      setLinkDrawings(link.drawings ?? [])
+      setLinkDrawings(link)
       setLinkToken(link.token)
     })
   }

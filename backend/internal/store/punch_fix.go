@@ -57,8 +57,28 @@ func (item *PunchItem) withFixPhotos(photoIDs []int64) {
 
 func (item PunchItem) ForClient() PunchItem {
 	item.ReportedFixed = item.Status == PunchOpen && item.FixReport != nil
+	item.FixedPhotoIDs = item.passedPhotos()
+	recheck := item.Recheck
 	item.FixReport, item.Recheck = nil, nil
+	if len(item.FixedPhotoIDs) > 0 && recheck != nil && len(item.PhotoIDs) > 1 {
+		item.withPhotos(slices.DeleteFunc(slices.Clone(item.PhotoIDs), func(id int64) bool { return id == recheck.PhotoID }))
+	}
 	return item
+}
+
+func (item PunchItem) passedPhotos() []int64 {
+	if item.Status != PunchFixed || item.FixReport == nil {
+		return nil
+	}
+	return item.FixReport.PhotoIDs
+}
+
+func (s *Store) PassedPunchPhoto(ctx context.Context, caseID int64, photo Photo) bool {
+	if photo.CaseID != caseID || photo.PunchFixID == nil || photo.ExpenseID != nil {
+		return false
+	}
+	item, err := s.GetPunchItem(ctx, *photo.PunchFixID)
+	return err == nil && item.CaseID == caseID && slices.Contains(item.passedPhotos(), photo.ID)
 }
 
 func normalizedTrade(trade string) string {

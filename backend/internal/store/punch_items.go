@@ -39,7 +39,8 @@ type PunchItem struct {
 	Mark    *PunchMark    `json:"mark,omitempty"`
 	Recheck *PunchRecheck `json:"recheck,omitempty"`
 
-	ReportedFixed bool `json:"reportedFixed,omitempty"`
+	ReportedFixed bool    `json:"reportedFixed,omitempty"`
+	FixedPhotoIDs []int64 `json:"fixedPhotoIds,omitempty"`
 }
 
 func (input PunchItemInput) normalized() (PunchItemInput, error) {

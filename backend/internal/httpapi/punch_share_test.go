@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -120,8 +121,18 @@ func TestCrewReportsPunchFixAndDesignerConfirms(t *testing.T) {
 
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", door.ID), nil, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+acceptance.Token, nil, http.StatusOK, &clientView)
-	if fixed := clientView.Acceptance.Items[1]; fixed.ID != door.ID || fixed.Status != store.PunchFixed || fixed.FixReport != nil {
+	if fixed := clientView.Acceptance.Items[1]; fixed.ID != door.ID || fixed.Status != store.PunchFixed || fixed.FixReport != nil || !slices.Equal(fixed.FixedPhotoIDs, []int64{photos[0]["id"], photos[2]["id"]}) {
 		t.Fatalf("client after confirm: %+v", clientView.Acceptance.Items)
+	}
+	clientPhoto := func(id int64, status int) {
+		t.Helper()
+		tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", acceptance.Token, id), nil, status, nil)
+	}
+	clientPhoto(photos[0]["id"], http.StatusOK)
+	clientPhoto(photos[1]["id"], http.StatusNotFound)
+	clientPhoto(designerPhoto.ID, http.StatusNotFound)
+	if _, body := tc.anonymous().shareGet("/api/share/" + acceptance.Token); strings.Contains(body, "鉸鏈調好了") || strings.Contains(body, "阿明") {
+		t.Fatalf("the client reads what the crew wrote: %s", body)
 	}
 	crew.do(http.MethodGet, base, nil, http.StatusOK, &view)
 	if len(view.Punch.Items) != 0 {
@@ -129,6 +140,43 @@ func TestCrewReportsPunchFixAndDesignerConfirms(t *testing.T) {
 	}
 	crew.do(http.MethodPost, fixPath, store.PunchFixInput{Name: "阿明"}, http.StatusConflict, nil)
 	crew.uploadPhotoTo(photosPath, http.StatusConflict, nil)
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/reopen", door.ID), nil, http.StatusOK, nil)
+	clientPhoto(photos[0]["id"], http.StatusNotFound)
+}
+
+func TestClientComparesTheFirstPhotoWithThePassedFix(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	before, failed := tc.uploadPhoto(caseID), tc.uploadPhoto(caseID)
+	scratch := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "刮傷", Trade: "木作", PhotoIDs: []int64{before.ID}})
+	recheck := func(key string, input store.PunchRecheckInput) {
+		input.ItemID = scratch.ID
+		tc.recordQuick(caseID, store.QuickRecordInput{Key: quickKey + key, PunchRecheck: &input}, http.StatusOK)
+	}
+	recheck("back", store.PunchRecheckInput{Note: "邊角還有", PhotoIDs: []int64{failed.ID}, Mark: &store.PunchMark{X: 0.7, Y: 0.8}})
+	dispatch := tc.dispatchPunch(caseID, "木作")
+	crew, base := tc.anonymous(), fmt.Sprintf("/api/share/%s/punch-items/%d", dispatch.Token, scratch.ID)
+	var fixed map[string]int64
+	crew.uploadPhotoTo(base+"/photos", http.StatusCreated, &fixed)
+	crew.do(http.MethodPost, base+"/fix", store.PunchFixInput{Name: "阿木", PhotoIDs: []int64{fixed["id"]}}, http.StatusOK, nil)
+
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	shown := func() store.PunchItem {
+		var view shareView
+		tc.anonymous().do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
+		return view.Acceptance.Items[0]
+	}
+	if waiting := shown(); !waiting.ReportedFixed || waiting.FixedPhotoIDs != nil || len(waiting.PhotoIDs) != 2 {
+		t.Fatalf("before the designer checked: %+v", waiting)
+	}
+	recheck("pass", store.PunchRecheckInput{Passed: true})
+	if passed := shown(); !slices.Equal(passed.FixedPhotoIDs, []int64{fixed["id"]}) || !slices.Equal(passed.PhotoIDs, []int64{before.ID}) || passed.Mark != nil || passed.Recheck != nil {
+		t.Fatalf("after it passed: %+v", passed)
+	}
 }
 
 func TestDesignerSendsPunchFixBack(t *testing.T) {

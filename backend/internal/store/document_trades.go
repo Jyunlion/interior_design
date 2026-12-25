@@ -111,26 +111,31 @@ func retaggedRevision(affects, before, after []string) []string {
 	return kept
 }
 
-func (s *Store) CrewDrawingTitles(ctx context.Context, caseID int64, trade string) ([]string, error) {
-	drawings, err := s.taggedDrawings(ctx, []int64{caseID})
-	return drawingTitlesFor(drawings.of(caseID), trade), err
+type CrewDrawingNames struct {
+	Drawings    []string `json:"drawings"`
+	HasDrawings bool     `json:"hasDrawings"`
 }
 
-func (s *Store) taggedDrawings(ctx context.Context, caseIDs []int64) (byCase[tradeDrawing], error) {
+func (s *Store) CrewDrawingNames(ctx context.Context, caseID int64, trade string) (CrewDrawingNames, error) {
+	drawings, err := s.latestDrawings(ctx, []int64{caseID})
+	return drawingNamesFor(drawings.of(caseID), trade), err
+}
+
+func (s *Store) latestDrawings(ctx context.Context, caseIDs []int64) (byCase[tradeDrawing], error) {
 	drawings := byCase[tradeDrawing]{}
 	if len(caseIDs) == 0 {
 		return drawings, nil
 	}
-	err := eachRow(ctx, s.db, "tagged drawings",
+	err := eachRow(ctx, s.db, "latest drawings",
 		`SELECT case_id, title, trades FROM case_documents
-		 WHERE case_id = ANY(?) AND category = ? AND trades <> ''
+		 WHERE case_id = ANY(?) AND category = ?
 		   AND version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = case_documents.group_id)
 		 ORDER BY title, group_id`, []any{caseIDs, DocumentDrawing},
 		func(row rowScanner) error {
 			var caseID int64
 			var title, trades string
 			if err := row.Scan(&caseID, &title, &trades); err != nil {
-				return fmt.Errorf("scan tagged drawing: %w", err)
+				return fmt.Errorf("scan latest drawing: %w", err)
 			}
 			drawings.add(caseID, tradeDrawing{title: title, trades: splitLines(trades)})
 			return nil
@@ -138,12 +143,14 @@ func (s *Store) taggedDrawings(ctx context.Context, caseIDs []int64) (byCase[tra
 	return drawings, err
 }
 
-func drawingTitlesFor(drawings []tradeDrawing, trade string) []string {
-	titles := []string{}
+func drawingNamesFor(drawings []tradeDrawing, trade string) CrewDrawingNames {
+	names := CrewDrawingNames{Drawings: []string{}}
 	for _, drawing := range drawings {
-		if taggedForTrade(drawing.trades, trade) {
-			titles = append(titles, drawing.title)
+		tagged := taggedForTrade(drawing.trades, trade)
+		if tagged {
+			names.Drawings = append(names.Drawings, drawing.title)
 		}
+		names.HasDrawings = names.HasDrawings || tagged || len(drawing.trades) == 0
 	}
-	return titles
+	return names
 }

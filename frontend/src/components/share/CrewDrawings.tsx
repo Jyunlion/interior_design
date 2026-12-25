@@ -72,7 +72,7 @@ export function SeenDrawings({ crew }: { crew: ShareCrew }) {
 
 function CrewDrawings({ token, crew }: Props) {
   if (crew.drawings.length === 0) {
-    return <p className="hint">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
+    return crew.doneAt ? null : <p className="hint">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
   }
   const { own, untagged, others } = drawingsForCrew(crew.drawings, crew.trade)
   const shownAbove = own.length > 0 && !crew.doneAt

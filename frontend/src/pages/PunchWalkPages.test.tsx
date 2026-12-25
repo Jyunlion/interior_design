@@ -174,11 +174,16 @@ describe('a walk through the home before handover', () => {
     press('拍下一張')
     await screen.findByRole('button', { name: '客廳，記了 1 項' })
     expect(punches()).toMatchObject([{ description: '漏漆', trade: '油漆', photoIds: [31] }])
+    items = [item(1), item(2, { trade: '系統櫃' })]
+    press('先到這裡')
+    expect(await screen.findByRole('heading', { name: '還有 2 項要改' })).toBeTruthy()
+    expect(screen.getByText('這次記下 1 項，之前記的 1 項')).toBeTruthy()
   })
 
   it('sends each crew its list in turn and remembers who has it', async () => {
-    items = [item(1), item(2, { trade: '系統櫃', location: '主臥', description: '刮傷' })]
+    items = [item(1, { createdAt: new Date().toISOString() }), item(2, { trade: '系統櫃', location: '主臥', description: '刮傷' })]
     open('/cases/1/walk/end')
+    expect(await screen.findByRole('heading', { name: '還有 2 項要改' })).toBeTruthy()
     fireEvent.click((await screen.findAllByRole('button', { name: '傳給油漆師傅（1）' }))[0])
     const link = await screen.findByRole('link', { name: '傳到 LINE' })
     expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('「林宅」驗收有 1 項油漆要麻煩修改')

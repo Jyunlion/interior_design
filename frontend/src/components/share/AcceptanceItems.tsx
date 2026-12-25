@@ -1,6 +1,8 @@
 import type { PunchItem } from '../../api/types.ts'
+import { isReported } from '../../lib/acceptanceItems.ts'
 import { itemsByPlace } from '../../lib/punchPlaces.ts'
 import DefectPhotos from './DefectPhotos.tsx'
+import FixedPhotos from './FixedPhotos.tsx'
 
 const elsewhere = '其他'
 
@@ -9,8 +11,6 @@ const itemStates = {
   reported: { text: '師傅說改好了', badge: 'badge--replied' },
   open: { text: '待改善', badge: 'badge--warning' },
 }
-
-const isReported = ({ status, reportedFixed }: PunchItem) => status === 'open' && Boolean(reportedFixed)
 
 function stateOf(item: PunchItem) {
   return itemStates[item.status === 'fixed' ? 'fixed' : isReported(item) ? 'reported' : 'open']
@@ -46,7 +46,7 @@ function AcceptanceItems({ token, items }: { token: string; items: PunchItem[] }
                     <span className={`badge ${badge}`}>{text}</span>
                   </div>
                   <p className="pre-wrap punch-item__text">{item.description}</p>
-                  <DefectPhotos token={token} item={item} />
+                  {item.fixedPhotoIds ? <FixedPhotos token={token} item={item} fixedPhotoIds={item.fixedPhotoIds} /> : <DefectPhotos token={token} item={item} />}
                 </li>
               )
             })}

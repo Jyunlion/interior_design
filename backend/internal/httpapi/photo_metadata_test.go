@@ -72,6 +72,18 @@ func (tc *testClient) sharedSignature(caseID int64, sample photometatest.Sample)
 	}
 }
 
+func (tc *testClient) sharedFixedPhoto(caseID int64, sample photometatest.Sample) sharedImage {
+	tc.t.Helper()
+	defect := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "刮傷", Trade: "木作"})
+	base := fmt.Sprintf("/api/share/%s/punch-items/%d", tc.dispatchPunch(caseID, "木作").Token, defect.ID)
+	fixed := tc.uploadFileTo(base+"/photos", sample.ContentType, sample.Data, http.StatusCreated)
+	tc.anonymous().do(http.MethodPost, base+"/fix", store.PunchFixInput{Name: "阿木", PhotoIDs: []int64{fixed}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", defect.ID), nil, http.StatusOK, nil)
+	var acceptance shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
+	return sharedImage{route: "/api/share/{token}/photos/{id}", path: fmt.Sprintf("/api/share/%s/photos/%d", acceptance.Token, fixed), original: fmt.Sprintf("/api/photos/%d", fixed)}
+}
+
 func (tc *testClient) sharedImages(sample photometatest.Sample) []sharedImage {
 	tc.t.Helper()
 	caseID := tc.newCase("照片裡的位置 " + sample.ContentType)
@@ -85,6 +97,7 @@ func (tc *testClient) sharedImages(sample photometatest.Sample) []sharedImage {
 	intakePhoto := tc.uploadFileTo("/api/share/"+intake.Token+"/intake-photos", sample.ContentType, sample.Data, http.StatusCreated)
 	images = append(images, sharedImage{"/api/share/{token}/intake-photos/{id}", fmt.Sprintf("/api/share/%s/intake-photos/%d", intake.Token, intakePhoto), fmt.Sprintf("/api/client-intake-photos/%d", intakePhoto)})
 
+	images = append(images, tc.sharedFixedPhoto(caseID, sample))
 	if sample.ContentType != "image/heic" {
 		images = append(images, tc.sharedDocumentImages(caseID, sample)...)
 		work := tc.newWork(caseID, workInput("作品", photo))
