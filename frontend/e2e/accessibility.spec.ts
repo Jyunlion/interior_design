@@ -239,6 +239,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await clientPage.getByRole('button', { name: '＋ 補上沒列到的需求' }).click()
     await shared.check('需求清單補充')
     await openShared('開關插座表分享頁', outletsToken)
+    await clientPage.getByRole('button', { name: '寫備註：廚房：專用迴路（電鍋）' }).click()
+    await shared.check('開關插座表寫備註')
     await openShared('櫃體表分享頁', cabinetsToken)
     await openShared('師傅詢價分享頁', crewPriceToken)
     await openShared('請款分享頁', paymentToken)

@@ -1,16 +1,21 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { api, ApiError } from '../../api/client.ts'
 import type { ClientList, ListAsk, ListNoteInput, ShareView } from '../../api/types.ts'
-import { changedNotes, groupBySpace, type ListWording, maxClientAdditions, maxListNote, type RefusedList, reviewRefusal } from '../../lib/clientList.ts'
+import { changedNotes, type ListWording, maxClientAdditions, type RefusedList, reviewRefusal } from '../../lib/clientList.ts'
+import { listRooms, roomsOpenAtFirst } from '../../lib/clientRooms.ts'
 import { spaceChoices } from '../../lib/roomOffers.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { loadLocalListReply, saveLocalListReply } from '../../lib/localDrafts.ts'
 import { revealHeading } from '../../lib/reveal.ts'
+import { revealRoom } from '../../lib/revealRoom.ts'
+import { useOpenRooms } from '../../lib/useOpenRooms.ts'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import ErrorText from '../ErrorText.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import ClientListReply from './ClientListReply.tsx'
+import ClientListRooms from './ClientListRooms.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
@@ -20,6 +25,7 @@ type Reply<A> = { name: string; seen: string; notes: ListNoteInput[]; added: A[]
 export type ClientListDesk<L, A> = ListWording<L> & {
   storage: string
   name: string
+  unit: string
   intro: string
   hint: string
   onHold: string
@@ -45,29 +51,6 @@ export type ClientListDesk<L, A> = ListWording<L> & {
 }
 
 type ListLine = { id: number; space: string }
-
-type NoteFieldProps<L> = { desk: Pick<ClientListDesk<L, never>, 'title' | 'noteOf' | 'noteLabel' | 'noteExample'>; line: L; note: string | undefined; onChange: (note: string) => void }
-
-function NoteField<L>({ desk, line, note, onChange }: NoteFieldProps<L>) {
-  const saved = desk.noteOf(line)
-  const [open, setOpen] = useState(false)
-  if (!open && note === undefined) {
-    return (
-      <>
-        {saved && <p className="pre-wrap">您的備註：{saved}</p>}
-        <button type="button" className="button button--quiet button--small need-note" aria-label={`${saved ? '修改備註' : '寫備註'}：${desk.title(line)}`} onClick={() => setOpen(true)}>
-          {saved ? '修改備註' : '＋ 寫備註'}
-        </button>
-      </>
-    )
-  }
-  return (
-    <label className="field">
-      <span>備註（{desk.noteLabel(line)}）</span>
-      <textarea className="input need-note__input" rows={2} maxLength={maxListNote} value={note ?? saved} placeholder={desk.noteExample} onChange={(e) => onChange(e.target.value)} />
-    </label>
-  )
-}
 
 function refusedReason({ confirmedBy, askedBy }: RefusedList): string {
   if (confirmedBy) {
@@ -136,7 +119,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
   const [message, setMessage] = useState(saved?.message ?? '')
   const [adding, setAdding] = useState(false)
   const [amending, setAmending] = useState(Boolean(saved && withDraft(saved.added, saved.draft).length + Object.keys(saved.notes).length > 0 || saved?.message))
-  const [refused, setRefused] = useState<RefusedList | null>(null)
+  const [refused, setRefused] = useState<(RefusedList & { from: L[] }) | null>(null)
   const [sent, setSent] = useState(false)
   const [addError, setAddError] = useState('')
   const top = useRef<HTMLHeadingElement>(null)
@@ -151,6 +134,15 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
   const noteInputs = changedNotes(lines, notes, desk.noteOf)
   const base = confirmed?.lines ?? previous
   const changes = awaiting && base && !ask ? desk.changes(base, lines) : []
+  const compared = refused?.from ?? (awaiting && !asked ? (ask?.lines ?? base) : undefined)
+  const rooms = listRooms(lines, compared, desk.changes)
+  const introduced = awaiting && !refused && !confirmed && !ask
+  const fold = useOpenRooms(
+    list.seen,
+    (opened) => roomsOpenAtFirst(rooms, { revised: Boolean(compared), awaiting, opened, notes }),
+    { kind: desk.storage, token, remember: !unsent, finished: Boolean(confirmed && !awaiting) },
+  )
+  const unopened = awaiting && !confirmed ? rooms.map(({ space }) => space).filter((space) => !fold.opened.includes(space)) : []
 
   useEffect(() => {
     saveLocalListReply(desk.storage, token, { notes, added, draft, message }, !message && added.length === 0 && desk.isBlank(draft) && Object.keys(notes).length === 0)
@@ -203,7 +195,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
         throw failure
       }
       setSent(false)
-      setRefused(reviewRefusal(list, latest, notes, desk))
+      setRefused({ ...reviewRefusal(list, latest, notes, desk), from: lines })
       setAmending(Boolean(message) || additions.length + noteInputs.length > 0)
       return view
     }
@@ -225,7 +217,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       {ask && asked && !unsent && <AskedNotice ask={ask} onHold={desk.onHold} />}
       {((confirmed && !awaiting) || asked) && <NextStep />}
       {ask?.answered && !refused && <AnsweredAsk message={ask.message} changes={desk.changes(ask.lines, lines)} />}
-      {awaiting && !refused && !confirmed && !ask && <p>{desk.intro}</p>}
+      {introduced && <p>{desk.intro}</p>}
       {changes.length > 0 && !refused && (
         <div className="notice notice--warning need-notice">
           <p>{confirmed ? `您上次確認（第 ${confirmed.version} 版）之後，設計師改了：` : '您上次看過之後，設計師改了：'}</p>
@@ -235,23 +227,16 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       {lines.length === 0 && <p className="muted">目前沒有列出項目。</p>}
       {desk.total && lines.length > 0 && <p className="muted">{desk.total(lines)}</p>}
       {desk.explained?.(lines)}
-      {groupBySpace(lines).map((group) => (
-        <section key={group.space} className="need-group" aria-label={group.space}>
-          <h3>{group.space}</h3>
-          <ul className="group">
-            {group.lines.map((line) => (
-              <li key={line.id} className="group__item">
-                {desk.line(line)}
-                {editing ? (
-                  <NoteField desk={desk} line={line} note={notes[line.id]} onChange={(note) => setNotes({ ...notes, [line.id]: note })} />
-                ) : (
-                  desk.noteOf(line) && <p className="pre-wrap">您的備註：{desk.noteOf(line)}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ClientListRooms
+        desk={desk}
+        rooms={rooms}
+        fold={fold}
+        revised={Boolean(compared)}
+        guided={editing && awaiting && !compared}
+        hint={editing && !introduced && lines.length > 0}
+        notes={notes}
+        onNote={editing ? (id, note) => setNotes({ ...notes, [id]: note }) : undefined}
+      />
       {editing && added.length > 0 && (
         <section className="need-group" aria-label="您要補充的">
           <h3>您要補充的</h3>
@@ -307,6 +292,11 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           first={awaiting}
           notes={noteInputs.length}
           additions={additions.length}
+          unopened={unopened}
+          onOpenRooms={() => {
+            flushSync(() => fold.show([...fold.open, ...unopened]))
+            revealRoom(unopened[0])
+          }}
           message={message}
           onMessage={setMessage}
           onConfirm={(name) => send(name, (reply) => desk.confirm(token, reply))}
