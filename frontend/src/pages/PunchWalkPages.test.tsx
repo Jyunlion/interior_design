@@ -217,13 +217,27 @@ describe('the recheck walk', () => {
     )
   })
 
+  it('says why it failed last time and keeps that photo apart from the first one', async () => {
+    items = [reported(1, { photoIds: [101, 150], mark: { photoId: 150, x: 0.5, y: 0.5 }, recheck: { note: '邊角還有', at: '2026-01-01T00:00:00Z', photoId: 150 } })]
+    open('/cases/1/walk/recheck')
+    expect(await screen.findByText('邊角還有')).toBeTruthy()
+    expect(screen.getByText(/複驗沒過$/)).toBeTruthy()
+    expect(screen.getByRole('img', { name: '客廳 原本' }).getAttribute('src')).toBe('/api/photos/101?size=screen')
+    expect(screen.getByRole('img', { name: /客廳 改好/ }).getAttribute('src')).toBe('/api/photos/201?size=screen')
+    press('看大圖：上次沒過')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('上次沒過')
+  })
+
   it('then tells only the crews whose work was sent back', async () => {
-    items = [item(1, { recheck: { note: '只改一半', at: new Date().toISOString() } }), item(2, { trade: '系統櫃' })]
+    items = [item(1, { recheck: { note: '只改一半', at: new Date().toISOString() } }), item(2, { trade: '系統櫃' }), reported(3, { status: 'fixed', fixedAt: new Date().toISOString() })]
     open('/cases/1/walk/rechecked')
     const sends = within(await screen.findByRole('region', { name: '再請師傅改' }))
     expect(sends.queryByText('系統櫃師傅')).toBeNull()
+    expect(screen.getByText('通過 1 項，還要改 1 項')).toBeTruthy()
     fireEvent.click(sends.getAllByRole('button', { name: '傳給油漆師傅（1）' })[0])
-    expect(decodeURIComponent((await sends.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')).toContain('複驗：只改一半')
+    const message = decodeURIComponent((await sends.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    expect(message).toContain('複驗：只改一半')
+    expect(message).toMatch(/\/s\/tok#defects$/)
   })
 
   it('offers the acceptance link once everything passed', async () => {

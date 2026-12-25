@@ -35,9 +35,9 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderShare() {
+function renderShare(place = '') {
   render(
-    <MemoryRouter initialEntries={['/s/abc']}>
+    <MemoryRouter initialEntries={[`/s/abc${place}`]}>
       <Routes>
         <Route path="/s/:token" element={<SharePage />} />
       </Routes>
@@ -1296,6 +1296,50 @@ describe('SharePage', () => {
     const section = await screen.findByRole('region', { name: '驗收缺失' })
     expect(within(section).getByText('天花板裂縫')).toBeInTheDocument()
     expect(within(section).getByRole('img', { name: '缺失照片' })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/3'))
+  })
+
+  it('puts the defects before the entry information only on the link of a defect message', async () => {
+    const crew = { trade: '油漆', crewName: '李師傅', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '慢慢刷', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] },
+      punchItems: [{ id: 6, location: '主臥', description: '天花板裂縫', photoIds: [], fixReport: null, createdAt: '2026-12-01T00:00:00Z' }] }
+    let shown: ShareView = { kind: 'crew', case: { name: '林宅', address: '台北市大安區', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(shown))))
+    const order = async () => {
+      const entry = await screen.findByRole('region', { name: '進場資訊' })
+      const defects = screen.queryByRole('region', { name: '驗收缺失' })
+      return defects && entry.compareDocumentPosition(defects) & Node.DOCUMENT_POSITION_PRECEDING ? 'defects first' : 'entry first'
+    }
+
+    renderShare('#defects')
+    expect(await order()).toBe('defects first')
+    expect(screen.getByText('驗收缺失改善')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '要改善的缺失（1 項）' })).toBeInTheDocument()
+    expect(screen.getByLabelText('注意事項')).toHaveTextContent('慢慢刷')
+    expect(screen.getAllByRole('region', { name: '驗收缺失' })).toHaveLength(1)
+    cleanup()
+
+    renderShare()
+    expect(await order()).toBe('entry first')
+    expect(screen.getByText('進場通知')).toBeInTheDocument()
+    cleanup()
+
+    shown = { ...shown, crew: { ...crew, punchItems: [] } }
+    renderShare('#defects')
+    expect(await order()).toBe('entry first')
+    expect(screen.getByText('進場通知')).toBeInTheDocument()
+  })
+
+  it('groups what the client has to accept by space and says what the crew already fixed', async () => {
+    const item = (id: number, location: string, patch: Partial<PunchItem> = {}): PunchItem => ({ id, caseId: 1, location, trade: '油漆', description: `缺失${id}`, photoIds: [], status: 'open', createdAt: '2026-12-01T00:00:00Z', fixedAt: null, ...patch })
+    const items = [item(1, '主臥', { reportedFixed: true }), item(2, '客廳'), item(3, ''), item(4, '主臥', { status: 'fixed' })]
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items, acceptedAt: null, acceptedBy: '', signed: false } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('共 4 項，已改善 1 項，1 項師傅說改好了，等設計師檢查')).toBeInTheDocument()
+    const bedroom = within(screen.getByRole('region', { name: '主臥' }))
+    expect(bedroom.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['油漆師傅說改好了缺失1', '油漆已改善缺失4'])
+    expect(screen.getByRole('region', { name: '客廳' })).toHaveTextContent('待改善')
+    expect(screen.getByRole('region', { name: '其他' })).toHaveTextContent('缺失3')
   })
 
   it('can load again on the same page after the connection failed', async () => {

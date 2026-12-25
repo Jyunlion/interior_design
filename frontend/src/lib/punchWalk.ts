@@ -1,5 +1,6 @@
 import type { PunchItem, PunchItemInput, PunchRecheckInput, PunchRoom, PunchRoomInput } from '../api/types.ts'
 import { spaceNames } from './measurements.ts'
+import { itemsByPlace } from './punchPlaces.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 
 export type RecheckDraft = PunchRecheckInput & { what: string }
@@ -70,12 +71,8 @@ const noPlace = '沒填位置'
 export function itemsByRoom(items: PunchItem[], rooms: PunchRoom[]): ItemGroup[] {
   const groups = rooms.map(({ name, itemIds }) => ({ name: name || noPlace, items: items.filter(({ id }) => itemIds.includes(id)) }))
   const placed = new Set(rooms.flatMap(({ itemIds }) => itemIds))
-  const others = new Map<string, PunchItem[]>()
-  for (const item of items.filter(({ id }) => !placed.has(id))) {
-    const name = item.location.trim() || noPlace
-    others.set(name, [...(others.get(name) ?? []), item])
-  }
-  return [...groups, ...[...others].map(([name, own]) => ({ name, items: own }))].filter((group) => group.items.length > 0)
+  const others = items.filter(({ id }) => !placed.has(id))
+  return [...groups, ...itemsByPlace(others, noPlace)].filter((group) => group.items.length > 0)
 }
 
 export function toRecheck(items: PunchItem[], rooms: PunchRoom[], drafts: QuickDraft[]): PunchItem[] {
@@ -89,6 +86,25 @@ export function toRecheck(items: PunchItem[], rooms: PunchRoom[], drafts: QuickD
 export function sentBack(items: PunchItem[], now = Date.now()): PunchItem[] {
   const start = roundStart(itemMoments(items), now)
   return items.filter(({ status, fixReport, recheck }) => status === 'open' && !fixReport && since(recheck?.at, start))
+}
+
+export type RecheckResult = { passed: number; failed: number }
+
+export function recheckResult(items: PunchItem[], drafts: QuickDraft[], now = Date.now()): RecheckResult {
+  const start = roundStart([...itemMoments(items), ...items.map(({ fixedAt }) => fixedAt)], now)
+  const passed = new Set(items.filter(({ status, fixReport, fixedAt }) => status === 'fixed' && fixReport && since(fixedAt, start)).map(({ id }) => id))
+  const failed = new Set(sentBack(items, now).map(({ id }) => id))
+  for (const { kind, value, refused } of drafts) {
+    const answer = kind === 'recheck' && refused === '' ? (value as RecheckDraft | null) : null
+    if (answer) {
+      ;(answer.passed ? passed : failed).add(answer.itemId)
+    }
+  }
+  return { passed: passed.size, failed: failed.size }
+}
+
+export function recheckResultText({ passed, failed }: RecheckResult): string {
+  return [passed > 0 && `通過 ${passed} 項`, failed > 0 && `還要改 ${failed} 項`].filter(Boolean).join('，')
 }
 
 export function foundThisRound(items: PunchItem[], rooms: PunchRoom[], now = Date.now()): PunchItem[] {

@@ -45,6 +45,7 @@ import { openAllFolds } from '../lib/openFold.ts'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { ProgressVisitContext, useArrival, visitFromState } from '../lib/progressVisit.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
+import { defectsPlace } from '../lib/share.ts'
 import { printWithPhotos } from '../lib/printWithPhotos.ts'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext, takesNoAnswer } from '../lib/sharedPage.ts'
@@ -81,15 +82,18 @@ const kindLabels: Record<ShareView['kind'], string> = {
   crew_price: '請師傅報價',
 }
 
-function kindLabel(view: ShareView): string {
+function kindLabel(view: ShareView, defectsFirst = false): string {
+  if (defectsFirst) {
+    return kindLabels.punch
+  }
   if (view.kind === 'payment' && view.payment?.status === 'paid') {
     return '收款收據'
   }
   return view.progress?.designSteps ? '設計進度與付款紀錄' : kindLabels[view.kind]
 }
 
-function sharedTitle(view: ShareView): string {
-  return [kindLabel(view), view.studio?.name].filter(Boolean).join('｜')
+function sharedTitle(view: ShareView, defectsFirst: boolean): string {
+  return [kindLabel(view, defectsFirst), view.studio?.name].filter(Boolean).join('｜')
 }
 
 function printedName(view: AnyShare): string {
@@ -188,12 +192,13 @@ function SharedDocument({ token }: { token: string }) {
 function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
   const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
-  const { state } = useLocation()
+  const { state, hash } = useLocation()
+  const defectsFirst = view.kind === 'crew' && hash === `#${defectsPlace}` && Boolean(view.crew?.punchItems?.length)
   const visit = useMemo(() => (view.kind === 'progress' ? { token, here: true, asking: false } : visitFromState(state)), [view.kind, token, state])
   const title = useRef<HTMLHeadingElement>(null)
   useStudioLook('color' in view ? view.color : undefined)
   useArrival(title)
-  usePageTitle('case' in view ? sharedTitle(view) : '')
+  usePageTitle('case' in view ? sharedTitle(view, defectsFirst) : '')
   usePrintFooter(printedFooter(view), view.kind === 'quote')
 
   if (view.kind === 'portfolio') {
@@ -324,7 +329,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
                 <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
                 <p className="doc-header__kind">
                   {view.studio?.name && `${view.studio.name}・`}
-                  {kindLabel(view)}
+                  {kindLabel(view, defectsFirst)}
                 </p>
                 <h1 ref={title} tabIndex={-1}>
                   {view.case.name}
@@ -351,7 +356,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} onUpdated={setView} />}
           {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
           {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
-          {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
+          {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}
           {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
           {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} onUpdated={setView} />}

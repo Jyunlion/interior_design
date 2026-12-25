@@ -20,8 +20,9 @@ type PunchMark struct {
 }
 
 type PunchRecheck struct {
-	Note string    `json:"note"`
-	At   time.Time `json:"at"`
+	Note    string    `json:"note"`
+	At      time.Time `json:"at"`
+	PhotoID int64     `json:"photoId,omitempty"`
 }
 
 type PunchRoomInput struct {
@@ -65,6 +66,9 @@ func (item *PunchItem) withPhotos(photoIDs []int64) {
 	item.PhotoIDs = photoIDs
 	if item.Mark != nil && !slices.Contains(photoIDs, item.Mark.PhotoID) {
 		item.Mark = nil
+	}
+	if item.Recheck != nil && !slices.Contains(photoIDs, item.Recheck.PhotoID) {
+		item.Recheck.PhotoID = 0
 	}
 }
 
@@ -126,7 +130,11 @@ func (s *Store) quickPunchRecheck(input PunchRecheckInput) (quickInsert, error) 
 }
 
 func (s *Store) sendPunchItemBack(ctx context.Context, tx *Tx, caseID int64, input PunchRecheckInput, mark *PunchMark) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET recheck_at = ?, recheck_note = ? WHERE id = ?`, s.timestamp(), input.Note, input.ItemID); err != nil {
+	var photo sql.NullInt64
+	if len(input.PhotoIDs) > 0 {
+		photo = sql.NullInt64{Int64: input.PhotoIDs[0], Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET recheck_at = ?, recheck_note = ?, recheck_photo_id = ? WHERE id = ?`, s.timestamp(), input.Note, photo, input.ItemID); err != nil {
 		return fmt.Errorf("send punch item back: %w", err)
 	}
 	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, input.ItemID); err != nil {

@@ -702,6 +702,7 @@ export type PunchItem = PunchItemInput & {
   fixedAt: string | null
   fixReport?: PunchFixReport | null
   recheck?: PunchRecheck
+  reportedFixed?: boolean
 }
 
 export type PunchFixReport = {
@@ -4619,7 +4620,7 @@ export type SearchAnswers = { answers: SearchAnswer[] }
 
 export type PunchMark = { photoId: number; x: number; y: number }
 
-export type PunchRecheck = { note: string; at: string }
+export type PunchRecheck = { note: string; at: string; photoId?: number }
 
 export type PunchRoomInput = { room: string; clear: boolean }
 

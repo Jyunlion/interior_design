@@ -201,3 +201,7 @@ export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[
   }
   return nothingToSign.includes(focus) ? [...top, ...main, ...rest, 'signer'] : [...top, ...main, 'signer', ...rest]
 }
+
+export function crewDefectsFirst(nameKnown: boolean): CrewBlock[] {
+  return nameKnown ? ['punch'] : ['signer', 'punch']
+}

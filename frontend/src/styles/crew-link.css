@@ -13,7 +13,8 @@
   margin: 0;
 }
 
-.crew-share:focus {
+.crew-share:focus,
+.crew-hero:focus {
   outline: none;
 }
 

@@ -5,8 +5,8 @@ import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
+import AcceptanceItems from './AcceptanceItems.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
-import DefectPhotos from './DefectPhotos.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -38,26 +38,7 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
   const open = acceptance.items.filter((item) => item.status === 'open')
   return (
     <section className="stack">
-      {acceptance.items.length === 0 && <p className="muted">目前沒有登記的缺失。</p>}
-      {acceptance.items.length > 0 && (
-        <p className="muted">
-          共 {acceptance.items.length} 項，已改善 {acceptance.items.length - open.length} 項
-        </p>
-      )}
-      <ul className="group">
-        {acceptance.items.map((item) => (
-          <li key={item.id} className={`group__item punch-item${item.status === 'fixed' ? ' punch-item--fixed' : ''}`}>
-            <div className="row">
-              <span className="group__title">{[item.location, item.trade].filter(Boolean).join('・') || '缺失'}</span>
-              <span className={`badge ${item.status === 'fixed' ? 'badge--paid' : 'badge--warning'}`}>
-                {item.status === 'fixed' ? '已改善' : '待改善'}
-              </span>
-            </div>
-            <p className="pre-wrap punch-item__text">{item.description}</p>
-            <DefectPhotos token={token} item={item} />
-          </li>
-        ))}
-      </ul>
+      <AcceptanceItems token={token} items={acceptance.items} />
       {acceptance.acceptedAt ? (
         <>
           <p className="notice">

@@ -1,7 +1,7 @@
-import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from 'react'
 import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
-import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
+import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
@@ -80,10 +80,10 @@ function crewBadge(crew: ShareCrew, today: string): CrewBadge {
   return review === 'confirmed' ? 'accepted' : crewStage(crew)
 }
 
-function CrewSummary({ crew, address, settled, navigates }: { crew: ShareCrew; address: string; settled: boolean; navigates: boolean }) {
+function CrewSummary({ crew, address, settled, navigates, ref }: { crew: ShareCrew; address: string; settled: boolean; navigates: boolean; ref?: RefObject<HTMLElement | null> }) {
   const stage = stageLabels[crewBadge(crew, todayInTaipei())]
   return (
-    <section className={`crew-hero${settled ? ' crew-hero--settled' : ''}`} aria-label="進場資訊">
+    <section ref={ref} tabIndex={ref && -1} className={`crew-hero${settled ? ' crew-hero--settled' : ''}`} aria-label="進場資訊">
       <p className="crew-hero__trade">
         {crew.trade}
         {crew.crewName && `・${crew.crewName}`}
@@ -207,7 +207,9 @@ function finishTone(focus: CrewFocus, started: boolean): FinishTone {
   return started ? 'second' : 'quiet'
 }
 
-function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
+type CrewViewProps = UpdateProps & { crew: ShareCrew; address: string; defectsFirst?: boolean }
+
+function CrewView(props: CrewViewProps) {
   return (
     <CrewSignerProvider token={props.token} crew={props.crew}>
       <CrewViewBody {...props} />
@@ -228,7 +230,7 @@ function useRevealWhenReported(crew: ShareCrew) {
   return result
 }
 
-function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }: CrewViewProps) {
   const confirm = useShareConfirm(token)
   const [claimOffered, setClaimOffered] = useState(false)
   const photos = useCrewPhotoItems(token, crew.photoItems ?? [])
@@ -239,6 +241,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   const currentFocus = crewFocus(crew, today)
   const answeredPay = answeredOrders.length > 0
   const focus = answeredPay && currentFocus === 'go' ? 'pay' : currentFocus
+  const main = defectsFirst ? 'punch' : focus
   const going = currentFocus === 'go'
   const result = useRevealWhenReported(crew)
   const started = hasStarted(crew, today)
@@ -262,14 +265,14 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       />
     ),
     reschedule: <CrewReschedule {...page} />,
-    drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
+    drawingUpdates: <CrewDrawingUpdates {...page} main={main === 'drawing'} />,
     contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} plans={crew.plans} drawings={crew.drawings} onUpdated={onUpdated} />,
-    pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={focus === 'pay'} answered={answeredOrders} onAnswered={(id) => setAnsweredOrders((before) => [...before, id])} /> : <CrewPayAck {...page} main={focus === 'pay'} />,
+    pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={main === 'pay'} answered={answeredOrders} onAnswered={(id) => setAnsweredOrders((before) => [...before, id])} /> : <CrewPayAck {...page} main={main === 'pay'} />,
     go: going && <EntryAhead crew={crew} address={address} />,
-    labor: <CrewLabor {...page} main={focus === 'labor'} />,
+    labor: <CrewLabor {...page} main={main === 'labor'} />,
     laborToday: !done && <LaborToday labor={crew.labor} today={today} />,
     finish: !done && (
-      <CrewDone {...page} tone={finishTone(focus, started)} onFinished={() => setClaimOffered(true)} missingPhotos={missingPhotoItems(photos.items)} photosUploading={photos.uploading} />
+      <CrewDone {...page} tone={finishTone(main, started)} onFinished={() => setClaimOffered(true)} missingPhotos={missingPhotoItems(photos.items)} photosUploading={photos.uploading} />
     ),
     issueEntry: !done && <CrewIssueEntry token={token} onUpdated={onUpdated} />,
     rework: <CrewRework {...page} />,
@@ -293,13 +296,13 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     ),
     cabinets: <CrewCabinets trade={crew.trade} cabinets={crew.cabinets} changed={crew.contentUpdate?.cabinets !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
-    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={focus !== 'punch'} />,
+    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
     work: <CrewWork trade={crew.trade} work={crew.work} done={done ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />,
     materials: <CrewMaterials materials={crew.materials ?? []} />,
-    returned: <ReturnedClaimsNotice claims={crew.claims ?? []} main={focus === 'returned'} />,
+    returned: <ReturnedClaimsNotice claims={crew.claims ?? []} main={main === 'returned'} />,
     extraPay: <ExtraPayOpen issues={crew.issues ?? []} />,
-    claimNow: afterDoneClaim(crew) === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={focus === 'claim'} />,
+    claimNow: afterDoneClaim(crew) === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={main === 'claim'} />,
     claims: <CrewClaims {...page} />,
     doneReport: <CrewDoneReport {...page} />,
     issues: <CrewIssues {...page} />,
@@ -310,12 +313,13 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     entryRecord: <EntryRecord crew={crew} />,
     calendar: !done && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />,
   }
+  const first: CrewBlock[] = defectsFirst ? crewDefectsFirst(nameKnown) : []
+  const show = (block: CrewBlock) => <Fragment key={block}>{blocks[block]}</Fragment>
   return (
-    <section className="stack crew-share" ref={result} tabIndex={-1}>
-      <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).map((block) => (
-        <Fragment key={block}>{blocks[block]}</Fragment>
-      ))}
+    <section className="stack crew-share" ref={defectsFirst ? undefined : result} tabIndex={-1}>
+      {first.map(show)}
+      <CrewSummary ref={defectsFirst ? result : undefined} crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).filter((block) => !first.includes(block)).map(show)}
     </section>
   )
 }
