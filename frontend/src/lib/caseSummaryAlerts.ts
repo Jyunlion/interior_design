@@ -1,9 +1,10 @@
 import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
 import { billingDuePath, transferReportPath } from './billingTrigger.ts'
-import type { CaseAlert } from './caseAlerts.ts'
+import { alertTiming, type CaseAlert } from './caseAlerts.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
+import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
@@ -17,6 +18,7 @@ import { finishOverdueDays } from './plannedDates.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { dueSelectionTitle } from './selectionOrders.ts'
 import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
+import { pressingDay } from './taskRank.ts'
 import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
@@ -195,7 +197,7 @@ function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
       like: 'drawingUpdates',
       dueOn: working ? today : soonest,
       timing: working ? '施工中' : `${formatDay(soonest)}進場`,
-      onSite: working,
+      siteDay: pressingDay(unseen.map(({ startsOn }) => startsOn), today),
     },
   ]
 }
@@ -217,8 +219,15 @@ function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
     like: 'crewReadiness',
     dueOn: crews[0].startsOn,
     timing: enteringText(crews[0].startsOn, today),
-    onSite: crews[0].startsOn <= today,
+    siteDay: pressingDay(crews.map(({ startsOn }) => startsOn), today),
   }))
+}
+
+function crewDayAlert(focus: 'crewReschedules' | 'crewDatesUntold', dayOf: typeof rescheduleDay): AlertSource {
+  return (caseData, today) => {
+    const day = dayOf(caseData.summary, today)
+    return countedAlert(focus, { dueOn: day, siteDay: day })(caseData, today).map((alert) => ({ ...alert, timing: alertTiming(alert, today) }))
+  }
 }
 
 function delayRiskAlert(caseData: Case): CaseAlert[] {
@@ -248,7 +257,7 @@ function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
       like: 'selectionsToOrder',
       dueOn: orderBy || crewStartsOn,
       timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
-      onSite: due.some((selection) => selection.crewStartsOn <= today),
+      siteDay: pressingDay(due.map((selection) => selection.crewStartsOn), today),
     },
   ]
 }
@@ -340,6 +349,8 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewIssuesWaiting: countedAlert('crewIssuesWaiting'),
   crewChangeDrafts: countedAlert('crewChangeDrafts'),
   crewResults: countedAlert('crewResults'),
+  crewReschedules: crewDayAlert('crewReschedules', rescheduleDay),
+  crewDatesUntold: crewDayAlert('crewDatesUntold', untoldDatesDay),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,
   billing: billingReadyAlert,
@@ -400,6 +411,7 @@ function crewRequestsAlert({ summary }: Case): CaseAlert[] {
     key: 'crewRequests',
     title: `師傅要的東西 ${summary.openCrewRequests} 項`,
     opens: { section: crewRequestsAnchor },
+    siteDay: summary.nextCrewRequest?.neededOn,
     like: 'crewRequests',
     until: crewRequestsAnchor,
   }))

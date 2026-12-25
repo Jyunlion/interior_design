@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../api/types.ts'
 import { meetsSoon } from '../lib/agendaPath.ts'
-import type { HomeItem, HomeTask } from '../lib/homeTasks.ts'
+import { totalTitle, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
 import { snoozeOptions, type SnoozeOption } from '../lib/taskSnooze.ts'
 import type { TaskGroup } from '../lib/todayTasks.ts'
 import { longWaitDays, waitedText } from '../lib/waitingSince.ts'
@@ -18,17 +18,17 @@ export type RowActions = {
   onReminded: (caseId: number) => void
 }
 
-function ItemLink({ item, oldest, alone }: { item: HomeItem; oldest: boolean; alone: boolean }) {
+function ItemLink({ item, title, detail, oldest, alone }: { item: Pick<HomeItem, 'to' | 'count' | 'waitingDays'>; title: string; detail: string; oldest: boolean; alone: boolean }) {
   const waited = waitedText(item.waitingDays, oldest || item.count > 1)
   return (
     <Link className="group__link" to={item.to}>
       <span className="group__main">
-        <span className="group__title">{item.title}</span>
-        {(waited || item.detail) && (
+        <span className="group__title">{title}</span>
+        {(waited || detail) && (
           <span className="muted">
             {waited && <span className={(item.waitingDays ?? 0) >= longWaitDays ? 'today-tasks__waited text-warning' : 'today-tasks__waited'}>{waited}</span>}
-            {waited && item.detail && '・'}
-            {item.detail}
+            {waited && detail && '・'}
+            {detail}
           </span>
         )}
       </span>
@@ -61,25 +61,28 @@ function SnoozeOptions({ scope, subject, options, onSnooze }: OptionsProps) {
   )
 }
 
-function ItemRow({ home, item, first, others, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean; others?: ReactNode } & RowActions) {
+function ItemRow({ home, item, first, total, opened, others, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean; total?: string; opened?: boolean; others?: ReactNode } & RowActions) {
   const [snoozing, setSnoozing] = useState(false)
   const { task, group, unit, items } = home
   const options = snoozeOptions(task, today)
   const several = first && items.length > 1
+  const caseName = cases.find(({ id }) => id === item.caseId)?.name ?? item.name
+  const subject = total ?? item.name
+  const longestWait = Math.max(...items.map(({ waitingDays = 0 }) => waitingDays))
 
   return (
     <>
-      <ItemLink item={item} oldest={several} alone={!several} />
+      <ItemLink item={total ? { ...item, waitingDays: longestWait } : item} title={total ?? item.title} detail={total ? `先看${caseName}` : item.detail} oldest={several} alone={!several} />
       {others}
       {options.length > 0 && (
-        <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={snoozing ? '取消' : `稍後再提醒：${item.name}`} onClick={() => setSnoozing(!snoozing)}>
+        <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={snoozing ? '取消' : `稍後再提醒：${subject}`} onClick={() => setSnoozing(!snoozing)}>
           {snoozing ? '取消' : <span aria-hidden="true">⋯</span>}
         </button>
       )}
       {snoozing && <SnoozeOptions scope={several ? `只延後這一${unit}` : ''} subject={item.name} options={options} onSnooze={(until) => onSnooze(home, [item], until)} />}
       {snoozing && several && <SnoozeOptions scope={`${items.length} ${unit}都延後`} subject={`${items.length} ${unit}，${task.label}`} options={options} onSnooze={(until) => onSnooze(home, items, until)} />}
-      <RemindOne group={group} item={item} cases={cases} onReminded={onReminded} />
-      {group === 'designSteps' && item.caseId && meetsSoon(item.dueOn, today) && <AgendaLink caseId={item.caseId} name={cases.find(({ id }) => id === item.caseId)?.name ?? item.name} />}
+      {!opened && <RemindOne group={group} item={item} cases={cases} onReminded={onReminded} />}
+      {!opened && group === 'designSteps' && item.caseId && meetsSoon(item.dueOn, today) && <AgendaLink caseId={item.caseId} name={caseName} />}
     </>
   )
 }
@@ -88,6 +91,8 @@ function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
   const [open, setOpen] = useState(false)
   const { task, unit, items } = home
   const [first, ...rest] = items
+  const total = totalTitle(home)
+  const listed = total ? items : rest
   return (
     <li className="today-tasks__row" data-task={task.key}>
       <ItemRow
@@ -95,11 +100,13 @@ function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
         home={home}
         item={first}
         first
+        total={total}
+        opened={open && total !== undefined}
         others={
           rest.length > 0 && (
-            <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
-              <span aria-hidden="true">＋</span>
-              {rest.length} {unit}
+            <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={total ? `共 ${items.length} ${unit}：${total}` : `還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
+              {total ? '共 ' : <span aria-hidden="true">＋</span>}
+              {listed.length} {unit}
               <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
             </button>
           )
@@ -107,8 +114,8 @@ function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
         {...actions}
       />
       {open && rest.length > 0 && (
-        <ul className="today-tasks__more" aria-label={task.label}>
-          {rest.map((item) => (
+        <ul className="today-tasks__more" aria-label={total ?? task.label}>
+          {listed.map((item) => (
             <li key={item.key} className="today-tasks__row">
               <ItemRow home={home} item={item} first={false} {...actions} />
             </li>
@@ -116,7 +123,7 @@ function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
           {task.to && (
             <li>
               <Link className="today-tasks__overview" to={task.to}>
-                {task.label}，一起看 ›
+                {total ?? task.label}，一起看 ›
               </Link>
             </li>
           )}

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm } from './designer.ts'
+import { logIn, openCrewForm, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -81,8 +81,10 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
     await expect(notice.getByText('原因：前一個工地延誤：中和那間還沒收尾')).toBeVisible()
   })
 
-  await test.step('designer sees the request on the case schedule and accepts it', async () => {
-    await page.reload()
+  await test.step('designer finds the request among the tasks on home, opens the visit and accepts it', async () => {
+    const today = await openHome(page)
+    await today.getByRole('link', { name: new RegExp(`泥作 ${crewName} 要改期：.*${caseName}`, 's') }).click()
+    await expect(page).toHaveURL(new RegExp(`/cases/${caseId}\\?tab=schedule#schedule-\\d+$`))
     const request = assignment.getByRole('region', { name: '師傅要求改期' })
     await expect(request.getByText(shownRange(askedStart, askedEnd))).toBeVisible()
     await expect(request.getByText('原因：前一個工地延誤：中和那間還沒收尾')).toBeVisible()

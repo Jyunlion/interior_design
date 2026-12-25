@@ -47,7 +47,7 @@ export async function todayCrew(page: Page, crewName: string): Promise<Locator> 
 }
 
 export function homeTask(page: Page, about: string, text: RegExp | string): Locator {
-  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasText: about }).filter({ hasText: text })
+  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasNotText: '先看' }).filter({ hasText: about }).filter({ hasText: text })
 }
 
 export async function skipStudioGateIfShown(page: Page, done: Locator) {

@@ -128,6 +128,7 @@ export function crewRequestAlerts(requests: CrewRequest[]): CaseAlert[] {
       opens: { section: crewRequestsAnchor } as const,
       like: 'crewRequests' as const,
       dueOn: request.neededOn || undefined,
+      siteDay: request.neededOn || undefined,
       line: { kind: 'crew-request', all: '師傅要的東西', name: `師傅要的：${request.item.trim()}`, short: request.item.trim(), detail: `${request.trade} ${request.requester}` },
     }))
 }

@@ -1,9 +1,9 @@
 import type { CaseCrewAssignment } from '../../api/types.ts'
 import { photosOf, untilText, type VisitGroup } from '../../lib/siteVisits.ts'
 
-type Props = { group: VisitGroup; visits: CaseCrewAssignment[]; today: string; open: boolean; idle: boolean; onToggle: () => void }
+type Props = { group: VisitGroup; visits: CaseCrewAssignment[]; today: string; restReason: string; open: boolean; idle: boolean; onToggle: () => void }
 
-function VisitHead({ group, visits, today, open, idle, onToggle }: Props) {
+function VisitHead({ group, visits, today, restReason, open, idle, onToggle }: Props) {
   if (visits.length === 0) {
     return group === 'now' && idle ? <li className="visits__head muted">今天沒有人在場</li> : null
   }
@@ -11,6 +11,8 @@ function VisitHead({ group, visits, today, open, idle, onToggle }: Props) {
   switch (group) {
     case 'now':
       return <Title text="今天在場" note={visits.length > 1 ? count : ''} />
+    case 'resting':
+      return <Title text="今天不能施工" note={[restReason, visits.length > 1 && count].filter(Boolean).join('・')} />
     case 'closing':
       return <Title text="等收尾" note={count} />
     case 'coming':

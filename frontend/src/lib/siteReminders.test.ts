@@ -20,6 +20,11 @@ describe('siteReminders', () => {
     expect(reminders.map(siteReminderText)).toEqual(['1 組該完工還沒回報，完工日可能延誤', '1 個追加的工種還沒排', '1 組師傅還沒回覆', '1 個工種還沒排', '1 位意外險會過期', '1 位還沒在通訊錄'])
   })
 
+  it('does not say a crew that asked for another day has not answered', () => {
+    const reschedule = { requestedAt: '2026-12-21T00:00:00Z', by: '阿水', startsOn: '2026-12-30', endsOn: '2026-12-30', reason: '下雨' }
+    expect(silentCrews([visit(1, '水電', '2026-12-24', '2026-12-25', { confirmedAt: null, reschedule })], today)).toEqual([])
+  })
+
   it('asks only about crews on site or coming within a week', () => {
     const waiting = { confirmedAt: null }
     const visits = [

@@ -1,5 +1,6 @@
 import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
+import { datesPending } from './crewDatesPending.ts'
 import { listNames } from './clientList.ts'
 import { todayInTaipei } from './format.ts'
 import { addDays, formatDay, scheduleAnchor } from './schedule.ts'
@@ -61,6 +62,7 @@ export function casePageReadiness(summary: CaseSummary, today: string): CrewRead
 
 function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadiness) => boolean): CrewReadiness[] {
   const unreported = new Set((summary.delayRisks ?? []).filter((risk) => risk.kind === 'unreported').map((risk) => risk.assignmentId))
+  const askedElsewhere = datesPending(summary)
   function listed(crew: CrewReadiness, gap: ReadinessGap): boolean {
     switch (gap.kind) {
       case 'issue':
@@ -69,7 +71,7 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
       case 'unreported':
         return !unreported.has(gap.id)
       case 'crew':
-        return Boolean(gap.sent) && asksToConfirm(crew)
+        return Boolean(gap.sent) && !askedElsewhere.has(crew.assignmentId) && asksToConfirm(crew)
       default:
         return true
     }
