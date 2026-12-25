@@ -3,6 +3,7 @@ import { areaShape, balanceLine, balanceScale, heightOf, type CashOutlook, type 
 import { monthDay } from '../../lib/dateText.ts'
 import { unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { costNames } from '../../lib/studioCosts.ts'
 import Money from '../Money.tsx'
 
 type Props = { days: DayBalance[]; opening: number; known: boolean; outlook: CashOutlook }
@@ -40,6 +41,7 @@ function DayReadout({ day, index, count, estimated }: { day: DayBalance; index: 
           {[day.moneyIn > 0 && `收 ${unbrokenMoney(day.moneyIn)}`, day.moneyOut > 0 && `付 ${unbrokenMoney(day.moneyOut)}`].filter(Boolean).join('・')}
         </span>
       )}
+      {day.studioCosts.length > 0 && <span className="muted">{costNames(day.studioCosts)}</span>}
     </span>
   )
 }

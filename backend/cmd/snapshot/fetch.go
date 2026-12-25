@@ -126,6 +126,7 @@ func globalPaths(today time.Time) []string {
 		"/api/reports/monthly?month=" + month,
 		"/api/cash-flow",
 		"/api/cash-flow?days=60",
+		"/api/studio-costs",
 		"/api/payables/due",
 		"/api/search?q=" + url.QueryEscape("水電"),
 		"/api/search?q=" + url.QueryEscape("王12先生 水電"),

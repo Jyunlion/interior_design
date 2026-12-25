@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { CashFlow, CashFlowItem } from '../../api/types.ts'
-import { itemDay, itemLink, itemNote, outgoingParts, weekLabel, type CashFlowMode, type WeekBalance } from '../../lib/cashFlow.ts'
+import { itemDay, itemLink, itemNote, itemTitle, outgoingParts, weekLabel, type CashFlowMode, type WeekBalance } from '../../lib/cashFlow.ts'
 import { dipWithin, type DayBalance } from '../../lib/cashPicture.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { formatMoney, unbrokenMoney } from '../../lib/format.ts'
@@ -20,7 +20,7 @@ function ItemRow({ item }: { item: CashFlowItem }) {
       <Link className="group__link" to={itemLink(item)}>
         <span className="group__main">
           <span className="group__title">
-            {item.caseName}・{item.label}
+            {itemTitle(item)}
           </span>
           <span className="row">
             <span className="muted">{itemDay(item)}</span>

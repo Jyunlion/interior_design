@@ -60,6 +60,8 @@ const (
 	canarySignature     leakCanary = "signature image"
 	canaryBankAccount   leakCanary = "bank account"
 	canaryCashBalance   leakCanary = "cash balance"
+	canaryStudioCost    leakCanary = "studio fixed cost"
+	canaryStudioAmount  leakCanary = "studio fixed cost amount"
 	canaryOtherCase     leakCanary = "other case"
 	canaryOtherCaseNote leakCanary = "other case expense"
 	canaryIntakeStyle   leakCanary = "other prospect style note"
@@ -300,7 +302,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
 			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMeetingAnswer: "MEETINGANSWERCANARY", canaryMeetingValue: "MEETINGVALUECANARY", canaryMeetingOwn: "MEETINGOWNCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
-			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664",
+			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664", canaryStudioCost: "STUDIOCOSTCANARY", canaryStudioAmount: "141421356",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
 			canaryIntakeStyle: "INTAKESTYLECANARY",
 			canaryIntakeNote:  "INTAKENOTECANARY",
@@ -348,6 +350,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"targetMarginPercent": 37, "issuesInvoices": true,
 	}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/cash-balance", map[string]any{"amount": json.Number(value(canaryCashBalance))}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/studio-costs", map[string]any{
+		"name": value(canaryStudioCost), "amount": json.Number(value(canaryStudioAmount)), "day": 1, "everyMonths": 1, "fromMonth": "2026-11", "lastMonth": "",
+	}, http.StatusCreated, nil)
 
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{

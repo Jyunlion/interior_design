@@ -10,6 +10,7 @@ type Props = { currentMonth: string; issuesInvoices: boolean }
 const tools: { to: string; title: string; invoicesOnly?: boolean }[] = [
   { to: '/money/reconcile', title: '對帳' },
   { to: '/money/cash-flow', title: '現金流' },
+  { to: '/money/studio-costs', title: '工作室開銷' },
   { to: '/money/report', title: '月報' },
   { to: '/money/year', title: '年度總表' },
   { to: '/money/tax', title: '營業稅', invoicesOnly: true },

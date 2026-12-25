@@ -1928,6 +1928,9 @@ export type MonthlyReport = {
   uninvoicedTotal?: number
   acceptedCases?: ReportAcceptedCase[]
   refunded?: number
+  studioCosts?: StudioCostPayment[]
+  studioCostTotal?: number
+  afterStudioCosts?: number
 }
 
 export type WarrantyItemInput = {
@@ -2137,6 +2140,7 @@ export type CashFlowKind =
   | 'material'
   | 'deposit'
   | 'client_refund'
+  | 'studio_cost'
 
 export type CashFlowItem = {
   on: string
@@ -2152,6 +2156,7 @@ export type CashFlowItem = {
   expectedPay?: boolean
   milestoneId?: number
   longOverdueDays?: number
+  studioCostId?: number
   payAt?: CrewPayMoment
   paymentNote?: string
 }
@@ -2196,6 +2201,8 @@ export type CashFlow = CashFlowTotals & {
   undatedOut: UndatedOutgoing[]
   missingCosts: MissingCost[]
   balance: CashBalance | null
+  studioCostCount?: number
+  studioCostMonthly?: number
 }
 
 export type ShareMoneyLine = {
@@ -3011,7 +3018,7 @@ export type PairablePhoto = { id: number; source: PairablePhotoSource; label: st
 export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
 export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }
 
-export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number }
+export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number; studioCosts?: number; afterStudioCosts?: number }
 
 export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
 
@@ -3029,6 +3036,8 @@ export type AnnualSummary = {
   advanceOut: number
   receivedByMethod: MethodTotal[]
   cases: AnnualCase[]
+  studioCosts?: number
+  afterStudioCosts?: number
 }
 
 export type PayeeAnnualExpense = {
@@ -4739,7 +4748,7 @@ export type CrewDatesToldInput = { visits: CrewDatesTold[] }
 export type CrewDatesUntoldInput = { visitIds: number[]; sentAt: string }
 
 export type CashMove = {
-  kind: 'payment' | 'expense' | 'deposit_paid' | 'deposit_refund' | 'client_refund'
+  kind: 'payment' | 'expense' | 'deposit_paid' | 'deposit_refund' | 'client_refund' | 'studio_cost'
   id: number
   on: string
   direction: 'in' | 'out'
@@ -4748,6 +4757,7 @@ export type CashMove = {
   label: string
   amount: number
   milestoneId?: number
+  studioCost?: StudioCostPayment
 }
 
 export type CashBalance = {
@@ -4758,6 +4768,7 @@ export type CashBalance = {
   now: number
   moves: CashMove[]
   check?: 'from_phone' | 'old' | 'many_moves'
+  studioCostsIncluded?: StudioCostPayment[]
 }
 
 export type CashBalanceInput = { amount: number; fromPhone: boolean }
@@ -4789,3 +4800,15 @@ export type CrewMemoInput = { memo: string }
 export type CrewMemo = { memo: string }
 
 export type ConfirmedCrewDone = CrewAssignment & { crewMemo: string }
+
+export type StudioCostInput = { name: string; amount: number; day: number; everyMonths: number; fromMonth: string; lastMonth: string }
+
+export type StudioCostMonthInput = { amount: number | null }
+
+export type StudioCostDue = { month: string; on: string; name: string; amount: number; usualAmount: number }
+
+export type StudioCostPayment = StudioCostDue & { costId: number; once?: boolean }
+
+export type StudioCost = StudioCostInput & { id: number; keepsPast: boolean; editFrom: string; months: StudioCostDue[] }
+
+export type StudioCosts = { today: string; monthlyTotal: number; costs: StudioCost[]; savedId?: number }

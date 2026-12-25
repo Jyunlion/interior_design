@@ -253,6 +253,13 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">工作室開銷</h2>
+          <p className="hint">房租、助理薪水填一次，現金流和月報就會自動算。只有你看得到。</p>
+          <Link className="button button--secondary button--block" to="/money/studio-costs">
+            編輯工作室開銷
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">備份</h2>
           <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
             下載全部資料（JSON）
