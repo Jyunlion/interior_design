@@ -79,6 +79,9 @@ func (t *Tx) Commit() error {
 	if t.forSample {
 		return nil
 	}
+	if t.failure != nil {
+		return t.failure
+	}
 	if len(t.waiting) > 0 {
 		return errors.New("commit before the waiting writes were sent")
 	}

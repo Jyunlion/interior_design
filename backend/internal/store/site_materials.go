@@ -168,7 +168,7 @@ func (s *Store) loadSelectionsAwaitingCrews(ctx context.Context, selections byCa
 	return eachRow(ctx, s.db, "selections of active cases",
 		`SELECT `+selectionColumns+`, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL, NULL, NULL FROM material_selections
 		 WHERE case_id IN (SELECT c.id FROM `+realCases+` c WHERE c.archived_at IS NULL AND c.accepted_at IS NULL
-			AND EXISTS (SELECT 1 FROM crew_assignments ka WHERE ka.case_id = c.id AND ka.done_at IS NULL)) ORDER BY case_id, id`, nil,
+			AND EXISTS (SELECT 1 FROM `+siteVisits+` ka WHERE ka.case_id = c.id AND ka.done_at IS NULL)) ORDER BY case_id, id`, nil,
 		func(row rowScanner) error {
 			selection, err := decisions.scan(row)
 			if err == nil {
@@ -182,7 +182,7 @@ func (s *Store) crewStartsOfActiveCases(ctx context.Context) (orderingWork, erro
 	loaded := newSelectionDecisions()
 	var starts, materials sql.NullString
 	err := s.db.QueryRowContext(ctx, `SELECT (SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', `+crewEntryDayOf("ka")+`)) AS TEXT)
-		FROM crew_assignments ka JOIN `+realCases+` c ON c.id = ka.case_id WHERE ka.done_at IS NULL AND c.archived_at IS NULL), CAST(`+libraryLeadTimes+` AS TEXT)`).Scan(&starts, &materials)
+		FROM `+siteVisits+` ka JOIN `+realCases+` c ON c.id = ka.case_id WHERE ka.done_at IS NULL AND c.archived_at IS NULL), CAST(`+libraryLeadTimes+` AS TEXT)`).Scan(&starts, &materials)
 	if err != nil {
 		return orderingWork{}, fmt.Errorf("load crew starts of active cases: %w", err)
 	}
