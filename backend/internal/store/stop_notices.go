@@ -373,7 +373,7 @@ func (s *Store) stopNoticeCases(ctx context.Context) (map[int64][]StopNoticeCase
 func (s *Store) stopNoticeCrews(ctx context.Context) (byCase[StopNoticeCrew], error) {
 	crews := byCase[StopNoticeCrew]{}
 	err := eachRow(ctx, s.db, "stop notice crews",
-		`SELECT a.case_id, a.id, a.trade, a.crew_name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.confirmed_at, a.sunday_work FROM crew_assignments a
+		`SELECT a.case_id, a.id, a.trade, a.crew_name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.confirmed_at, a.sunday_work FROM `+siteVisits+` a
 		 WHERE a.done_at IS NULL AND a.ends_on >= ? AND a.case_id IN (SELECT case_id FROM stop_notice_cases)
 		 ORDER BY a.case_id, a.starts_on, a.id`, []any{s.taipeiToday()},
 		func(row rowScanner) error {
@@ -444,7 +444,7 @@ func (s *Store) CrewScheduleStopNotices(ctx context.Context, token string) ([]Sh
 		`SELECT DISTINCT n.id, n.title, n.starts_on, n.ends_on, n.message, c.name,
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, a.sunday_work
 		 FROM stop_notices n JOIN stop_notice_cases nc ON nc.stop_notice_id = n.id JOIN cases c ON c.id = nc.case_id
-		 JOIN crew_contacts k ON k.schedule_token = ? JOIN crew_assignments a ON `+crewContactMatch+` AND a.case_id = c.id
+		 JOIN crew_contacts k ON k.schedule_token = ? JOIN `+siteVisits+` a ON `+crewContactMatch+` AND a.case_id = c.id
 		 WHERE n.ends_on >= ? AND n.starts_on <= ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL
 		 ORDER BY n.starts_on, n.id`, []any{token, since, horizon, today},
 		func(row rowScanner) error {

@@ -202,10 +202,10 @@ export function newsAfterSaving(before: CaseCrewAssignment, saved: (CrewAssignme
   if (!saved?.shareToken) {
     return null
   }
-  const datesMoved = !saved.doneAt && !sameDates(before, saved)
+  const datesMoved = !saved.doneAt && saved.dateChange !== undefined && !sameDates(before, saved)
   const contentMoved = saved.contentChange !== undefined && !sameContent(before.contentChange, saved.contentChange)
   if (!datesMoved && !contentMoved) {
     return null
   }
-  return { assignment: { ...before, ...saved, contentChange: saved.contentChange, dateChange: saved.dateChange }, before: datesMoved ? (saved.dateChange ?? before) : saved.dateChange, token: saved.shareToken }
+  return { assignment: { ...before, ...saved, contentChange: saved.contentChange, dateChange: saved.dateChange }, before: saved.dateChange, token: saved.shareToken }
 }

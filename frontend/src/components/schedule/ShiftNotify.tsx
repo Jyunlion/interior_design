@@ -22,7 +22,7 @@ const notRecorded = '「已傳」沒記到，下次打開還會列出來。'
 
 function olderDatesNote(visits: ShiftedCrewVisit[]): string {
   const older = visits.find(({ dateChange, movedFrom }) => dateChange && !sameDates(dateChange, movedFrom))
-  return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅上次看的` : ''
+  return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅最後知道的日期` : ''
 }
 
 function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Props) {

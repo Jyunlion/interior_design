@@ -43,7 +43,7 @@ type pendingFollowUps struct {
 const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
 	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at))`
 
-const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN crew_assignments ka ON ka.id = i.crew_assignment_id
+const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN ` + siteVisits + ` ka ON ka.id = i.crew_assignment_id
 	WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `' AND i.waiting AND ka.done_at IS NULL)`
 
 const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `')

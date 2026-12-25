@@ -148,7 +148,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ',
 		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason, a.id
-		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   FROM `+siteVisits+` a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,

@@ -205,7 +205,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   COALESCE(GREATEST(
 		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
 		     (SELECT MAX(lm.sent_date) FROM line_messages lm WHERE lm.case_id = c.id AND lm.sent_date <= ?)), ''),
-		   EXISTS (SELECT 1 FROM crew_assignments ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
+		   EXISTS (SELECT 1 FROM `+siteVisits+` ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
 		   (SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = c.id AND cr.status = ?),
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
 		   `+quoteStatusBriefs+`, `+selectionStatusBriefs+`, `+givenEstimateBrief+`,

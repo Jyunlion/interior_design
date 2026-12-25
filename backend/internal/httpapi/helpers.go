@@ -49,6 +49,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"a visit was finished, removed or called off":             "師傅的進場剛剛改過，這次沒有存。重新整理後再選一次",
 	"a quick record needs a key":                              "這筆還沒存進去，請重新整理後再存一次",
 	"a quick record holds exactly one thing":                  "這筆還沒存進去，請重新整理後再存一次",
 	"the inspiration library is full":                         "靈感圖庫最多 1000 張，先刪掉用不到的再加",

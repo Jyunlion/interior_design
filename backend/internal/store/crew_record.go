@@ -128,7 +128,7 @@ func (s *Store) crewWorkHistory(ctx context.Context, caseFilter string, args ...
 			return eachRow(ctx, s.db, "crew work history",
 				`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at, a.reschedule_by <> '' AND NOT a.reschedule_after_move,
 				   a.rework_requested_at IS NOT NULL, a.agreed_pay, a.day_rate, COALESCE(labor.workers, 0), a.designer_memo, COALESCE(known.contacts, '[]')
-				 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id
+				 FROM `+siteVisits+` a JOIN `+realCases+` c ON c.id = a.case_id
 				 LEFT JOIN (SELECT m.assignment_id, CAST(json_agg(m.contact_id) AS TEXT) AS contacts FROM `+crewAssignmentMatches+` m GROUP BY m.assignment_id) known ON known.assignment_id = a.id
 				 LEFT JOIN (SELECT d.crew_assignment_id, SUM(d.workers) AS workers FROM crew_labor_days d GROUP BY d.crew_assignment_id) labor ON labor.crew_assignment_id = a.id
 				 WHERE TRUE`+filterOn("a.case_id")+`

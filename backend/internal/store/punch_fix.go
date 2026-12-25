@@ -155,7 +155,7 @@ func latestAssignmentForTrade(ctx context.Context, q queryer, caseID int64, trad
 	var foundID int64
 	var foundCrew string
 	err := eachRow(ctx, q, "crew assignments for trade",
-		`SELECT id, crew_name, trade FROM crew_assignments WHERE case_id = ? ORDER BY starts_on DESC, id DESC`, []any{caseID},
+		`SELECT id, crew_name, trade FROM `+siteVisits+` WHERE case_id = ? ORDER BY starts_on DESC, id DESC`, []any{caseID},
 		func(row rowScanner) error {
 			var id int64
 			var crewName, assignedTrade string

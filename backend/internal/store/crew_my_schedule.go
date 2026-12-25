@@ -24,6 +24,7 @@ type CrewScheduleVisit struct {
 	Rescheduling    bool               `json:"rescheduling"`
 	DateChange      *CrewDates         `json:"dateChange,omitempty"`
 	Done            bool               `json:"-"`
+	CalledOff       bool               `json:"calledOff,omitempty"`
 	CrewToken       string             `json:"crewToken"`
 	CaseAccepted    bool               `json:"-"`
 	PaidByDay       bool               `json:"-"`
@@ -71,7 +72,7 @@ func (schedule *CrewSchedule) SplitByToday(today string) {
 		case visit.Done:
 		case visit.EndsOn >= today:
 			upcoming = append(upcoming, visit)
-		case visit.CrewToken != "" && !visit.CaseAccepted:
+		case visit.CrewToken != "" && !visit.CaseAccepted && !visit.CalledOff:
 			schedule.Unreported = append(schedule.Unreported, CrewUnreportedVisit{ID: visit.ID, Trade: visit.Trade, CaseName: visit.CaseName,
 				StartsOn: visit.StartsOn, EndsOn: visit.EndsOn, Rescheduling: visit.Rescheduling, CrewToken: visit.CrewToken})
 		}
@@ -138,14 +139,14 @@ func (s *Store) taipeiToday() string {
 }
 
 func laborReportableToday(visit CrewScheduleVisit, today string) bool {
-	return visit.PaidByDay && !visit.Done && visit.StartsOn <= today && visit.EndsOn >= today
+	return visit.PaidByDay && !visit.Done && !visit.CalledOff && visit.StartsOn <= today && visit.EndsOn >= today
 }
 
 func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from string) ([]CrewScheduleVisit, error) {
 	today := s.taipeiToday()
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.trade, c.name, c.address, a.starts_on, a.ends_on,
-		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL, c.accepted_at IS NOT NULL,
+		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL, a.called_off_at IS NOT NULL, c.accepted_at IS NOT NULL,
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
@@ -167,14 +168,14 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		var sundayWork bool
 		var dates crewDateChangeScan
 		if err := rows.Scan(append([]any{&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
-			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CaseAccepted, &visit.CrewToken,
+			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CalledOff, &visit.CaseAccepted, &visit.CrewToken,
 			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
 			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
 		workCalendar := calendar.workCalendar()
 		visit.StartsOn = workCalendar.CrewEntersOn(visit.StartsOn, visit.EndsOn, sundayWork)
-		visit.DateChange = dates.shownBy(workCalendar, sundayWork).pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done)
+		visit.DateChange = dates.shownBy(workCalendar, sundayWork).pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done || visit.CalledOff)
 		visit.OffDays = workCalendar.CrewOffDaysBetween(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
 		visit.ScheduleOffDays = workCalendar.CrewOffDaysBetween(visit.StartsOn, visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
@@ -239,7 +240,7 @@ func (s *Store) crewScheduleAssignmentID(ctx context.Context, token string, assi
 	var id int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT a.id
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN `+siteVisits+` a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 WHERE k.schedule_token = ? AND a.id = ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL AND `+condition,
 		append([]any{token, assignmentID, s.taipeiToday()}, args...)...).Scan(&id)
 	if err != nil {

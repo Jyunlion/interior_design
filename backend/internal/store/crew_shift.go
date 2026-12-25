@@ -168,7 +168,7 @@ func openCaseVisits(ctx context.Context, q scopeQueryer, caseID int64, calendar 
 	visits := []CrewShiftVisit{}
 	err := eachRow(ctx, q, "open case visits",
 		`SELECT id, trade, crew_name, starts_on, ends_on, sunday_work, confirmed_at IS NOT NULL, reschedule_requested_at IS NOT NULL
-		 FROM crew_assignments WHERE case_id = ? AND done_at IS NULL ORDER BY starts_on, ends_on, id`, []any{caseID},
+		 FROM `+siteVisits+` WHERE case_id = ? AND done_at IS NULL ORDER BY starts_on, ends_on, id`, []any{caseID},
 		func(row rowScanner) error {
 			visit := CrewShiftVisit{Clashes: []CrewShiftClash{}, Overlaps: []string{}}
 			if err := row.Scan(&visit.ID, &visit.Trade, &visit.CrewName, &visit.From.StartsOn, &visit.From.EndsOn, &visit.SundayWork, &visit.Confirmed, &visit.Asked); err != nil {

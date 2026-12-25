@@ -133,13 +133,13 @@ type photosWaiting struct {
 }
 
 var upcomingWorkColumn = `
-	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
+	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM ` + siteVisits + ` ka
 		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
 		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on,
 				'confirmed', ka.confirmed_at IS NOT NULL, 'reworkOpen', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
 				ORDER BY ka.starts_on, ka.ends_on, ka.id)
-			FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
+			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
 				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
 		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade, 'rejected', s.status = ?) ORDER BY s.id)
 			FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND (s.status = ? OR (s.status = ? AND NOT EXISTS (
@@ -155,7 +155,7 @@ var upcomingWorkColumn = `
 				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
 				AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL)),
 		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
-			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
+			FROM crew_issues ki JOIN ` + siteVisits + ` ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
 		'photosWaiting',` + photosWaitingOf("cases.id") + `)
 	END`

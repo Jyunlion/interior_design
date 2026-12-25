@@ -123,7 +123,8 @@ describe('newsAfterSaving', () => {
   it('offers the text for what this save changed', () => {
     expect(newsAfterSaving(crew, saved)).toMatchObject({ token: 'tok', before: undefined, assignment: { contentChange: { standards } } })
     expect(newsAfterSaving({ ...crew, drawingUpdates: [drawing] }, saved)?.assignment.drawingUpdates).toEqual([drawing])
-    expect(newsAfterSaving({ ...crew, ...oldDates }, { ...crew, shareToken: 'tok' })?.before).toMatchObject(oldDates)
+    expect(newsAfterSaving({ ...crew, ...oldDates }, { ...crew, dateChange: oldDates, shareToken: 'tok' })?.before).toEqual(oldDates)
+    expect(newsAfterSaving({ ...crew, ...oldDates }, { ...crew, shareToken: 'tok' })).toBeNull()
   })
 
   it('stays quiet without a link, for another crew, or when nothing the crew reads changed', () => {

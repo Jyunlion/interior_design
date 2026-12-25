@@ -253,7 +253,7 @@ func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, err
 	today := s.today()
 	var entryDays string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT `+constructionStarted("c")+`, COALESCE((SELECT CAST(json_agg(`+crewEntryDayOf("ka")+`) AS TEXT) FROM crew_assignments ka WHERE ka.case_id = c.id AND ka.starts_on <= ?), '[]'), c.accepted_at IS NOT NULL,
+		`SELECT `+constructionStarted("c")+`, COALESCE((SELECT CAST(json_agg(`+crewEntryDayOf("ka")+`) AS TEXT) FROM `+siteVisits+` ka WHERE ka.case_id = c.id AND ka.starts_on <= ?), '[]'), c.accepted_at IS NOT NULL,
 		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.sent_at IS NOT NULL),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND (p.status = ? OR p.status = ? AND p.in_person_at IS NOT NULL) AND p.version > 1

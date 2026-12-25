@@ -17,6 +17,7 @@ const (
 	SampleNamePrefix = "範例"
 
 	realCases           = `(SELECT * FROM cases WHERE NOT is_sample)`
+	siteVisits          = `(SELECT * FROM crew_assignments WHERE called_off_at IS NULL)`
 	sampleCaseID        = `(SELECT id FROM cases WHERE is_sample)`
 	sampleUploadsAtOnce = 6
 )

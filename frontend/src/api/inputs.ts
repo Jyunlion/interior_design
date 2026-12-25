@@ -388,3 +388,5 @@ export const crewMemoInput = only<CrewMemoInput>({ memo: true })
 import type { StudioCostInput, StudioCostMonthInput } from './types.ts'
 export const studioCostInput = only<StudioCostInput>({ name: true, amount: true, day: true, everyMonths: true, fromMonth: true, lastMonth: true })
 export const studioCostMonthInput = only<StudioCostMonthInput>({ amount: true })
+import type { VisitsCalledOffInput } from './types.ts'
+export const visitsCalledOffInput = only<VisitsCalledOffInput>({ visitIds: true })

@@ -212,8 +212,29 @@ type CrewViewProps = UpdateProps & { crew: ShareCrew; address: string; defectsFi
 function CrewView(props: CrewViewProps) {
   return (
     <CrewSignerProvider token={props.token} crew={props.crew}>
-      <CrewViewBody {...props} />
+      {props.crew.calledOffAt ? <CalledOffCrew {...props} /> : <CrewViewBody {...props} />}
     </CrewSignerProvider>
+  )
+}
+
+function CalledOffCrew({ token, crew, onUpdated }: CrewViewProps) {
+  return (
+    <section className="stack crew-share">
+      <section className="crew-hero" aria-label="進場資訊">
+        <p className="crew-hero__trade">
+          {crew.trade}
+          {crew.crewName && `・${crew.crewName}`}
+          <span className="badge badge--warning">不用進場了</span>
+        </p>
+        <p className="crew-hero__dates crew-hero__dates--off">
+          <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
+        </p>
+        <p>
+          <strong>設計師取消了這次進場，不用過來。</strong>有問題請直接問設計師。
+        </p>
+      </section>
+      <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />
+    </section>
   )
 }
 

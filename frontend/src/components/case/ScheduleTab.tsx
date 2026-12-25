@@ -5,6 +5,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
+import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
 import { rememberDatesTold } from '../../api/crewWeek.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
@@ -66,6 +67,7 @@ import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
+import CalledOffVisits from './CalledOffVisits.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
 import CrewGlance from '../crews/CrewGlance.tsx'
@@ -135,6 +137,14 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [drafting, setDrafting] = useState(false)
   const [newDraft, setNewDraft] = useState('')
   const findOpen = useLinkOpens(caseData.id)
+  const leftovers = useLoaded(`leftover-visits:${caseData.id}`, () => leftoverVisitsApi.list(caseData.id))
+  const calledOff = leftovers.value?.calledOff ?? []
+  const [justCalledOff, setJustCalledOff] = useState(0)
+  const movedDown = justCalledOff !== 0 && !assignments?.some(({ id }) => id === justCalledOff)
+  useEffect(() => {
+    const target = movedDown ? document.getElementById(scheduleAnchor(justCalledOff)) : null
+    return target ? revealWhenSettled(target) : undefined
+  }, [movedDown, justCalledOff])
   const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
@@ -159,6 +169,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   function load() {
     void loadAssignments()
+    leftovers.reload()
     loadNames()
   }
 
@@ -226,6 +237,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       setError(errorMessage(failure))
       return false
     }
+  }
+
+  function callOff(visitId: number) {
+    void run(async () => {
+      leftovers.set(await leftoverVisitsApi.callOff(caseData.id, [visitId]))
+      setJustCalledOff(visitId)
+    })
   }
 
   function openShift(start: ShiftStart, opener: HTMLElement) {
@@ -351,7 +369,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           </Link>
         </p>
       )}
-      {assignments?.length === 0 && !showsForm && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments?.length === 0 && !showsForm && calledOff.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments?.some(({ draftKey }) => draftKey) && (
         <Suspense fallback={null}>
           <DraftBatches caseId={caseData.id} visits={assignments} justCreated={newDraft} onRemoved={datesShifted} />
@@ -400,6 +418,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                     startOrder={orderVisitId === assignment.id}
                     onReminded={onChanged}
                     onShift={openShift}
+                    onCallOff={callOff}
                   />
                 </UnsavedEdits>,
               ]
@@ -408,6 +427,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           ]
         })}
       </ul>
+      {leftovers.phase === 'failed' && <LoadRetryNotice text="不用再進場的師傅沒載入。" onRetry={leftovers.reload} />}
+      <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
@@ -803,6 +824,7 @@ type RowProps = {
   readiness?: CrewReadiness
   onReminded?: () => void
   onShift: (start: ShiftStart, opener: HTMLElement) => void
+  onCallOff: (visitId: number) => void
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -863,7 +885,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift }: RowProps) {
+function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift, onCallOff }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -923,6 +945,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
       ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
       ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
+      ...(assignment.doneAt === null ? [{ label: '不用再進場', onSelect: () => onCallOff(assignment.id) }] : []),
     ],
     remove: {
       label: `${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`,

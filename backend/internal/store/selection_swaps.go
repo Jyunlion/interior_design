@@ -101,7 +101,7 @@ func (s *Store) crewsRelyingOn(ctx context.Context, selection Selection) ([]Swap
 	crews, today := []SwapCrew{}, s.today()
 	err := eachRow(ctx, s.db, "crews relying on a selection",
 		`SELECT a.id, a.trade, a.crew_name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.confirmed_at, a.done_at, COALESCE(l.token, ''), l.last_opened_at
-		 FROM crew_assignments a LEFT JOIN LATERAL (SELECT token, last_opened_at FROM share_links
+		 FROM `+siteVisits+` a LEFT JOIN LATERAL (SELECT token, last_opened_at FROM share_links
 			WHERE kind = ? AND target_id = a.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON TRUE
 		 WHERE a.case_id = ? ORDER BY a.starts_on, a.id`, []any{ShareCrew, selection.CaseID},
 		func(row rowScanner) error {

@@ -125,7 +125,7 @@ var drawingUpdatesColumn = `
 		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id AND l.revoked_at IS NULL),
 				'openedAt', (SELECT MIN(l.first_opened_at) FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id)) ORDER BY ka.starts_on, ka.id)
-			FROM crew_assignments ka WHERE ka.case_id = cases.id
+			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id
 				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
 		'views', (SELECT json_agg(json_build_object('documentId', v.document_id, 'assignmentId', v.crew_assignment_id, 'at', v.viewed_at, 'by', v.viewed_by))
 			FROM crew_drawing_views v WHERE v.case_id = cases.id AND v.crew_assignment_id IS NOT NULL))
