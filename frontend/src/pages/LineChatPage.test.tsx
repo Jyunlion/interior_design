@@ -134,7 +134,7 @@ describe('LineChatPage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
 
-    const input = await screen.findByLabelText('聊天記錄檔（.txt）')
+    const input = await screen.findByLabelText('選聊天記錄檔（.txt）')
     const huge = new File(['x'], 'huge.txt')
     Object.defineProperty(huge, 'size', { value: 10 * 1024 * 1024 + 1 })
     fireEvent.change(input, { target: { files: [huge] } })

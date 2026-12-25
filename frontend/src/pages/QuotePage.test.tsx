@@ -235,7 +235,7 @@ describe('QuotePage studio profile reminder', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
     fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
-    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F')
+    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F&need=contact')
     expect(posts).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/send']))

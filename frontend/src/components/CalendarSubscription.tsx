@@ -48,8 +48,7 @@ function CalendarSubscription() {
   const url = token ? calendarFeedUrl(token) : ''
 
   return (
-    <section className="stack">
-      <h2 className="section-title">訂閱行事曆</h2>
+    <section className="stack" aria-label="訂閱行事曆">
       <p className="hint">師傅排程、開工與完工、請款到期、保固回訪和待辦期限，會自動更新到手機行事曆。</p>
       {token === '' && (
         <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => rotate('訂閱網址已產生，照下面的步驟加到手機行事曆。')}>

@@ -396,3 +396,5 @@ import type { MaterialOrderAsk, MaterialOrdersAskedInput } from './types.ts'
 const materialOrderAsk = only<MaterialOrderAsk>({ id: true, askedOn: true })
 const materialOrdersAskedFields = only<MaterialOrdersAskedInput>({ orders: true })
 export const materialOrdersAskedInput = (input: MaterialOrdersAskedInput) => materialOrdersAskedFields({ orders: input.orders.map(materialOrderAsk) })
+import type { StudioPatch } from './types.ts'
+export const studioPatch = only<StudioPatch>({ name: true, phone: true, lineId: true, taxId: true, address: true, bankName: true, bankAccount: true, accountName: true, targetMarginPercent: true, issuesInvoices: true, quoteValidDays: true, color: true })

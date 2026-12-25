@@ -173,7 +173,7 @@ describe('DrawingSheetPage', () => {
     pickFromRowMenu('上傳新版本')
     expect(screen.queryByLabelText('名稱')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '請業主確認這一版' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file('v2.pdf')] } })
+    fireEvent.change(screen.getByLabelText('選檔案'), { target: { files: [file('v2.pdf')] } })
     fireEvent.change(screen.getByLabelText('這版改了什麼'), { target: { value: '廚房插座移到右側' } })
     fireEvent.click(screen.getByRole('button', { name: '上傳' }))
 
@@ -229,7 +229,7 @@ describe('DrawingSheetPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '木作' }))
     fireEvent.click(screen.getByRole('button', { name: '位置' }))
     fireEvent.change(screen.getByLabelText('這版改了什麼'), { target: { value: '廚房插座右移' } })
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file('v2.pdf')] } })
+    fireEvent.change(screen.getByLabelText('選檔案'), { target: { files: [file('v2.pdf')] } })
     fireEvent.click(screen.getByRole('button', { name: '上傳' }))
 
     expect(await screen.findByText('還有 1 組師傅沒看過新版')).toBeInTheDocument()
@@ -254,7 +254,7 @@ describe('DrawingSheetPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '上傳新版本' }))
     fireEvent.click(screen.getByLabelText('不影響施工，師傅不用重看'))
     expect(screen.queryByLabelText('這次改版影響哪些工種（可複選）')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file('v3.pdf')] } })
+    fireEvent.change(screen.getByLabelText('選檔案'), { target: { files: [file('v3.pdf')] } })
     fireEvent.click(screen.getByRole('button', { name: '上傳' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     const form = sent[0].body as FormData

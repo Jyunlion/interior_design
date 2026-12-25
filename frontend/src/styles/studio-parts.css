@@ -1,0 +1,46 @@
+.studio-parts__link {
+  justify-content: flex-start;
+}
+
+.studio-parts__link > .group__main {
+  flex: 1;
+}
+
+.studio-parts__link .muted {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-parts__missing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.studio-parts__missing::before {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--tape);
+  content: '';
+}
+
+@media screen and (min-width: 1024px) {
+  .studio-parts__link[aria-current] {
+    background: var(--paper);
+    box-shadow: inset 4px 0 0 var(--primary);
+  }
+
+  .studio-part {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 640px;
+  }
+}

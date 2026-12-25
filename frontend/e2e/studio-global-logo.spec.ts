@@ -45,7 +45,7 @@ test('the studio logo shows on client links and their print, never on crew links
 
   try {
     await test.step('designer uploads a wide transparent logo', async () => {
-      await page.goto('/studio')
+      await page.goto('/studio/brand')
       const input = page.getByLabel('上傳標誌')
       await expect(input).toBeEnabled()
       await input.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await drawWideLogo(page) })

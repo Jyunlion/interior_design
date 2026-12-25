@@ -149,6 +149,8 @@ import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { paymentOutlookInput } from './inputs.ts'
 import { cashBalanceInput, studioCostInput, studioCostMonthInput } from './inputs.ts'
+import type { StudioPatch } from './types.ts'
+import { studioPatch } from './inputs.ts'
 import type { CashBalance, CashBalanceInput, StudioCostInput, StudioCostMonthInput, StudioCosts } from './types.ts'
 import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, noVisitNeededInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
@@ -239,7 +241,7 @@ export const api = {
   setStudioCostMonth: (id: number, month: string, input: StudioCostMonthInput) => request<StudioCosts>('PUT', `/studio-costs/${id}/months/${month}`, studioCostMonthInput(input)),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
-  saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),
+  updateStudio: (patch: StudioPatch) => request<Studio>('PATCH', '/studio', studioPatch(patch)),
   getCalendarFeed: () => request<CalendarFeed>('GET', '/calendar-feed'),
   rotateCalendarFeed: () => request<CalendarFeed>('POST', '/calendar-feed'),
   disableCalendarFeed: () => request<void>('DELETE', '/calendar-feed'),

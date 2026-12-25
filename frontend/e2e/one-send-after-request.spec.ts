@@ -10,7 +10,7 @@ const feeSend = '傳到 LINE：設計費（簽約） NT$ 50,000'
 async function pretendBankAccount(page: Page, bankAccount: string) {
   let studio: Record<string, unknown> | null = null
   await page.route('**/api/studio', async (route) => {
-    if (route.request().method() === 'PUT') {
+    if (route.request().method() === 'PATCH') {
       studio = { ...studio, ...(route.request().postDataJSON() as Record<string, unknown>) }
     } else if (!studio) {
       studio = { ...((await (await route.fetch()).json()) as Record<string, unknown>), name: '林設計', phone: '02-2700-1234', bankAccount }

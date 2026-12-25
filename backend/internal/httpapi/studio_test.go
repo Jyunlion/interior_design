@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -88,4 +89,49 @@ func TestBankAccountOnlyOnPaymentLinks(t *testing.T) {
 		t.Errorf("progress studio = %+v, want no bank account", progressView.Studio)
 	}
 	tc.do(http.MethodPut, "/api/studio", store.Studio{BankAccount: strings.Repeat("1", 31)}, http.StatusBadRequest, nil)
+}
+
+func TestSavingOnePartOfTheStudioKeepsTheOthers(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"name": "x"}, http.StatusUnauthorized, nil)
+	tc.login()
+
+	var saved store.Studio
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"bankName": "玉山銀行 808", "bankAccount": " 0012345 "}, http.StatusOK, &saved)
+	want := store.Studio{BankName: "玉山銀行 808", BankAccount: "0012345", TargetMarginPercent: store.DefaultTargetMarginPercent, QuoteValidDays: store.DefaultQuoteValidDays}
+	if saved != want {
+		t.Fatalf("first part = %+v, want %+v", saved, want)
+	}
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"phone": "0912-345-678", "taxId": ""}, http.StatusOK, nil)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"targetMarginPercent": 0, "quoteValidDays": 14, "issuesInvoices": true}, http.StatusOK, nil)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"bankAccount": ""}, http.StatusOK, nil)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"taxId": "123"}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"quoteValidDays": 3}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPatch, "/api/studio", map[string]any{"unknown": 1}, http.StatusBadRequest, nil)
+
+	var reloaded store.Studio
+	tc.do(http.MethodGet, "/api/studio", nil, http.StatusOK, &reloaded)
+	want = store.Studio{BankName: "玉山銀行 808", Phone: "0912-345-678", QuoteValidDays: 14, IssuesInvoices: true}
+	if reloaded != want {
+		t.Errorf("studio = %+v, want %+v", reloaded, want)
+	}
+}
+
+func TestStudioPartsSavedAtTheSameTimeAllStay(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	patches := []map[string]any{{"name": "木與光"}, {"phone": "0912"}, {"bankAccount": "123"}, {"quoteValidDays": 14}, {"color": "#27415e"}}
+	var wait sync.WaitGroup
+	for _, patch := range patches {
+		wait.Go(func() { tc.do(http.MethodPatch, "/api/studio", patch, http.StatusOK, nil) })
+	}
+	wait.Wait()
+	var studio store.Studio
+	tc.do(http.MethodGet, "/api/studio", nil, http.StatusOK, &studio)
+	want := store.Studio{Name: "木與光", Phone: "0912", BankAccount: "123", QuoteValidDays: 14, Color: "#27415e", TargetMarginPercent: store.DefaultTargetMarginPercent}
+	if studio != want {
+		t.Errorf("studio = %+v, want %+v", studio, want)
+	}
 }

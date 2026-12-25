@@ -37,7 +37,7 @@ test('the studio colour reaches client pages and their print, never crew links o
   clientPage.on('console', (message) => message.text().includes('Content Security Policy') && blocked.push(message.text()))
 
   try {
-    await page.goto('/studio')
+    await page.goto('/studio/brand')
     await page.getByRole('button', { name: '靛藍', exact: true }).click()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await expect(page.getByText('已儲存，業主打開的連結與列印的單據會顯示這些資料。')).toBeVisible()
