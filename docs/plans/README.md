@@ -325,7 +325,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [material-wall](2026-12-24-material-wall.md) | 選材頁先看到材料牆，提醒收成一行，選項並排比、可切上下一項 | #583 |
 | [leads-next-step](2026-12-24-leads-next-step.md) | 洽談中的客人一人一列、一個下一步，點開看客人介紹 | #584 |
 | [photo-first-log](2026-12-24-photo-first-log.md) | 日誌先拍照，工地分頁是相片日記 | #585 |
-| [punch-walk](2026-12-24-punch-walk.md) | 驗收走一圈：依空間拍照記缺失、傳給各師傅，複驗也走一圈 | #586 |
+| [punch-walk](2026-12-24-punch-walk.md) | 驗收走一圈：依空間拍照記缺失、傳給各師傅，複驗也走一圈 | #586、#602 |
 | [schema-start-locks](2026-12-24-schema-start-locks.md) | 啟動時版本相同就不套用 schema，部署時不鎖住正在服務的資料庫，冷啟動更快 | #587 |
 | [case-money-tab](2026-12-24-case-money-tab.md) | 案件帳務：收款進度捲尺、只展開要處理的那一期、支出依月份並可篩選 | #588 |
 | [quote-change-tab](2026-12-24-quote-change-tab.md) | 報價變更分頁先看合約現在多少，變更單依等誰分組 | #589 |
@@ -337,3 +337,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [swap-decided-material](2026-12-25-swap-decided-material.md) | 業主想換已定的選材：帶好空間與數量、原本→改成、只開差額變更單 | #594 |
 | [money-ready-first](2026-12-25-money-ready-first.md) | 簽完驗收就提醒請款，業主回報匯款排在前面 | #603 |
 | [offline-off-cleanup](2026-12-25-offline-off-cleanup.md) | 關掉離線功能後幾秒內清掉手機上的暫存 | #600 |
+| [material-library-photos](2026-12-25-material-library-photos.md) | 手機的材料庫是照片格，看完回到原位 | #593 |
+| [home-tomorrow](2026-12-25-home-tomorrow.md) | 首頁看得到明天見的新客與下一個約，到期待辦先列 | #595 |
+| [trade-templates-list](2026-12-25-trade-templates-list.md) | 施工要求、拍照清單、保養須知一個工種一列，點開逐條改 | #604 |
+| [cash-flow-picture](2026-12-25-cash-flow-picture.md) | 現金流用一張圖說明哪天不夠、差多少、怎麼補 | #605 |
+| [busy-tests-and-blank-pages](2026-12-25-busy-tests-and-blank-pages.md) | 測試在忙碌時不誤報，對不到的網址與已刪除的案件不空白 | #606 |
