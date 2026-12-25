@@ -723,8 +723,6 @@ func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {
 	if tx.forSample {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID); err != nil {
-		return fmt.Errorf("touch case: %w", err)
-	}
+	tx.later(`UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID)
 	return nil
 }

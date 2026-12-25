@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -216,41 +217,45 @@ func (s *Store) getMaterialOrder(ctx context.Context, id int64) (MaterialOrder, 
 }
 
 func (s *Store) CreateMaterialOrder(ctx context.Context, caseID int64, input MaterialOrderInput) (MaterialOrder, error) {
-	input, err := input.normalized(s.today())
+	ids, err := s.CreateMaterialOrders(ctx, caseID, []MaterialOrderInput{input})
 	if err != nil {
 		return MaterialOrder{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	return s.getMaterialOrder(ctx, ids[0])
+}
+
+func (s *Store) CreateMaterialOrders(ctx context.Context, caseID int64, inputs []MaterialOrderInput) ([]int64, error) {
+	orders := make([]MaterialOrderInput, len(inputs))
+	for i, input := range inputs {
+		var err error
+		if orders[i], err = input.normalized(s.today()); err != nil {
+			return nil, err
+		}
+	}
+	var ids []int64
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := ensureSelectionInCase(ctx, tx, caseID, input.SelectionID); err != nil {
+		if err := ensureOrderedSelectionsInCase(ctx, tx, caseID, orders); err != nil {
 			return err
 		}
 		now := s.timestamp()
 		var err error
-		if id, err = insertMaterialOrder(ctx, tx, caseID, input, now); err != nil {
+		if ids, err = insertMaterialOrders(ctx, tx, caseID, orders, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
-	if err != nil {
-		return MaterialOrder{}, err
-	}
-	return s.getMaterialOrder(ctx, id)
+	return ids, err
 }
 
-func insertMaterialOrder(ctx context.Context, tx *Tx, caseID int64, input MaterialOrderInput, now string) (int64, error) {
-	var id int64
-	err := tx.QueryRowContext(ctx,
-		`INSERT INTO material_orders (case_id, item, vendor, note, trade, ordered_on, expected_on, selection_id, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.Item, input.Vendor, input.Note, input.Trade, input.OrderedOn, input.ExpectedOn, input.SelectionID, now, now).Scan(&id)
-	if err != nil {
-		return 0, fmt.Errorf("insert material order: %w", err)
+func insertMaterialOrders(ctx context.Context, tx *Tx, caseID int64, orders []MaterialOrderInput, now string) ([]int64, error) {
+	rows := make([][]any, len(orders))
+	for i, order := range orders {
+		rows[i] = []any{caseID, order.Item, order.Vendor, order.Note, order.Trade, order.OrderedOn, order.ExpectedOn, order.SelectionID, now, now}
 	}
-	return id, nil
+	return addRows(ctx, tx, "material orders", `material_orders (case_id, item, vendor, note, trade, ordered_on, expected_on, selection_id, created_at, updated_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
 }
 
 func ensureSelectionInCase(ctx context.Context, tx *Tx, caseID int64, selectionID *int64) error {
@@ -260,6 +265,26 @@ func ensureSelectionInCase(ctx context.Context, tx *Tx, caseID int64, selectionI
 	var found bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM material_selections WHERE id = ? AND case_id = ?)`, *selectionID, caseID).Scan(&found); err != nil {
 		return fmt.Errorf("find the ordered selection: %w", err)
+	}
+	if !found {
+		return fmt.Errorf("%w: the ordered selection is not in this case", ErrInvalid)
+	}
+	return nil
+}
+
+func ensureOrderedSelectionsInCase(ctx context.Context, tx *Tx, caseID int64, orders []MaterialOrderInput) error {
+	ordered := []int64{}
+	for _, order := range orders {
+		if order.SelectionID != nil {
+			ordered = append(ordered, *order.SelectionID)
+		}
+	}
+	if len(ordered) == 0 {
+		return nil
+	}
+	var found bool
+	if err := tx.QueryRowContext(ctx, `SELECT NOT EXISTS (SELECT 1 FROM unnest(CAST(? AS BIGINT[])) ordered(id) WHERE NOT EXISTS (SELECT 1 FROM material_selections s WHERE s.id = ordered.id AND s.case_id = ?))`, ordered, caseID).Scan(&found); err != nil {
+		return fmt.Errorf("find the ordered selections: %w", err)
 	}
 	if !found {
 		return fmt.Errorf("%w: the ordered selection is not in this case", ErrInvalid)
@@ -303,25 +328,33 @@ func (s *Store) ReopenMaterialOrder(ctx context.Context, id int64) (MaterialOrde
 }
 
 func (s *Store) setMaterialOrderArrival(ctx context.Context, id int64, arrivedOn, expected, conflict string) (MaterialOrder, error) {
-	current, err := s.getMaterialOrder(ctx, id)
-	if err != nil {
-		return MaterialOrder{}, err
-	}
-	err = s.inTx(ctx, func(tx *Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
-		result, err := tx.ExecContext(ctx, `UPDATE material_orders SET arrived_on = ?, updated_at = ? WHERE id = ? AND `+expected, arrivedOn, now, id)
+		var caseID int64
+		err := tx.QueryRowContext(ctx, `UPDATE material_orders SET arrived_on = ?, updated_at = ? WHERE id = ? AND `+expected+` RETURNING case_id`, arrivedOn, now, id).Scan(&caseID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return orderNotInState(ctx, tx, id, conflict)
+		}
 		if err != nil {
 			return fmt.Errorf("update material order arrival: %w", err)
 		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return fmt.Errorf("%w: %s", ErrWrongState, conflict)
-		}
-		return touchCase(ctx, tx, current.CaseID, now)
+		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return MaterialOrder{}, err
 	}
-	return s.getMaterialOrder(ctx, id)
+	return answer(s, MaterialOrder{ID: id}, func() (MaterialOrder, error) { return s.getMaterialOrder(ctx, id) })
+}
+
+func orderNotInState(ctx context.Context, tx *Tx, id int64, conflict string) error {
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM material_orders WHERE id = ?)`, id).Scan(&exists); err != nil {
+		return fmt.Errorf("find material order: %w", err)
+	}
+	if !exists {
+		return ErrNotFound
+	}
+	return fmt.Errorf("%w: %s", ErrWrongState, conflict)
 }
 
 func (s *Store) CreateMaterialOrderExpense(ctx context.Context, id int64, input ExpenseInput) (MaterialOrder, error) {

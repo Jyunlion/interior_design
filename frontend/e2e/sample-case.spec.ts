@@ -4,7 +4,11 @@ import { expect, test } from './fixtures.ts'
 test('one tap opens a sample case that shows what clients and crews see, and removing it leaves nothing', async ({ page, context }) => {
   await logIn(page)
   await page.goto('/studio')
-  await page.getByRole('button', { name: '看範例案件' }).click()
+  await expect(page.getByRole('button', { name: '看範例案件' })).toBeVisible()
+  await page.goto('/search?q=範例')
+  const offer = page.getByRole('button', { name: '看範例案件' })
+  await expect(offer).toBeVisible()
+  await offer.click()
   await expect(page.getByRole('heading', { name: '範例・信義區 28 坪老屋翻新' })).toBeVisible()
 
   const sample = page.getByRole('region', { name: '範例案件' })

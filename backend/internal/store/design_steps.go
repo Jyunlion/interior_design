@@ -391,7 +391,7 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 
 func (s *Store) changeDesignSteps(ctx context.Context, caseID int64, change func(tx *Tx) error) (DesignSchedule, error) {
 	err := s.inTx(ctx, func(tx *Tx) error {
-		if err := lockDesignSchedule(ctx, tx, caseID); err != nil {
+		if err := lockCase(ctx, tx, caseID); err != nil {
 			return err
 		}
 		if err := change(tx); err != nil {
@@ -402,12 +402,7 @@ func (s *Store) changeDesignSteps(ctx context.Context, caseID int64, change func
 	if err != nil {
 		return DesignSchedule{}, err
 	}
-	return s.DesignSchedule(ctx, caseID)
-}
-
-func lockDesignSchedule(ctx context.Context, tx *Tx, caseID int64) error {
-	var id int64
-	return notFoundIfNoRows(tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&id))
+	return answer(s, DesignSchedule{}, func() (DesignSchedule, error) { return s.DesignSchedule(ctx, caseID) })
 }
 
 func countDesignSteps(ctx context.Context, tx *Tx, caseID int64) (int, error) {
@@ -418,17 +413,18 @@ func countDesignSteps(ctx context.Context, tx *Tx, caseID int64) (int, error) {
 	return count, nil
 }
 
-func (s *Store) insertDesignStep(ctx context.Context, tx *Tx, caseID int64, step domain.PlannedDesignStep, done bool) error {
+func (s *Store) insertDesignSteps(ctx context.Context, tx *Tx, caseID int64, steps []domain.PlannedDesignStep, done bool) error {
 	now := s.timestamp()
 	var doneAt any
 	if done {
 		doneAt = now
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO design_steps (case_id, kind, name, due_on, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		caseID, step.Kind, step.Name, step.DueOn, doneAt, now); err != nil {
-		return fmt.Errorf("insert design step: %w", err)
+	rows := make([][]any, len(steps))
+	for i, step := range steps {
+		rows[i] = []any{caseID, step.Kind, step.Name, step.DueOn, doneAt, now}
 	}
-	return nil
+	_, err := addRows(ctx, tx, "design steps", `design_steps (case_id, kind, name, due_on, done_at, created_at)`, `(?, ?, ?, ?, ?, ?)`, rows)
+	return err
 }
 
 func (s *Store) StartDesignSteps(ctx context.Context, caseID int64, input DesignStepsStartInput) (DesignSchedule, error) {
@@ -455,12 +451,7 @@ func (s *Store) StartDesignSteps(ctx context.Context, caseID int64, input Design
 		if err != nil {
 			return fmt.Errorf("plan design steps: %w", err)
 		}
-		for _, step := range planned {
-			if err := s.insertDesignStep(ctx, tx, caseID, step, false); err != nil {
-				return err
-			}
-		}
-		return nil
+		return s.insertDesignSteps(ctx, tx, caseID, planned, false)
 	})
 }
 
@@ -483,7 +474,7 @@ func (s *Store) AddDesignStep(ctx context.Context, caseID int64, input DesignSte
 		if existing >= maxDesignSteps {
 			return fmt.Errorf("%w: too many design steps", ErrInvalid)
 		}
-		return s.insertDesignStep(ctx, tx, caseID, domain.PlannedDesignStep{Kind: input.Kind, Name: name, DueOn: input.DueOn}, input.Done)
+		return s.insertDesignSteps(ctx, tx, caseID, []domain.PlannedDesignStep{{Kind: input.Kind, Name: name, DueOn: input.DueOn}}, input.Done)
 	})
 }
 
@@ -619,7 +610,7 @@ func (s *Store) AcknowledgeDesignDates(ctx context.Context, caseID int64, input 
 		return fmt.Errorf("%w: choose the design dates the client saw", ErrInvalid)
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
-		if err := lockDesignSchedule(ctx, tx, caseID); err != nil {
+		if err := lockCase(ctx, tx, caseID); err != nil {
 			return err
 		}
 		steps, err := queryDesignSteps(ctx, tx, `ds.case_id = ?`+designStepOrder, caseID)

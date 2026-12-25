@@ -25,15 +25,22 @@ func (s *Store) daysFromToday(days int) string {
 	return s.Now().In(domain.Taipei).AddDate(0, 0, days).Format(time.DateOnly)
 }
 
-func (s *Store) ensureQuoteValid(ctx context.Context, tx *Tx, id int64) error {
+func (s *Store) lockQuoteToConfirm(ctx context.Context, tx *Tx, id int64) (int64, error) {
+	var caseID int64
+	var status QuoteStatus
 	var validUntil string
-	if err := tx.QueryRowContext(ctx, `SELECT valid_until FROM quotes WHERE id = ?`, id).Scan(&validUntil); err != nil {
-		return fmt.Errorf("read quote valid until: %w", err)
+	err := tx.QueryRowContext(ctx, `SELECT case_id, status, valid_until FROM quotes WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &status, &validUntil)
+	switch {
+	case err != nil:
+		return 0, notFoundIfNoRows(err)
+	case status == QuoteSuperseded:
+		return 0, fmt.Errorf("%w: the quote is being replaced by a newer version", ErrContentChanged)
+	case status != QuoteSent:
+		return 0, fmt.Errorf("%w: quote is not awaiting confirmation", ErrWrongState)
+	case validUntil != "" && validUntil < s.today():
+		return 0, fmt.Errorf("%w: quote has expired", ErrWrongState)
 	}
-	if validUntil != "" && validUntil < s.today() {
-		return fmt.Errorf("%w: quote has expired", ErrWrongState)
-	}
-	return nil
+	return caseID, nil
 }
 
 func checkValidUntilFormat(validUntil string) error {

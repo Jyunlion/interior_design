@@ -3,10 +3,12 @@ package samplecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -232,6 +234,74 @@ func TestSampleCaseLeavesNothingBehind(t *testing.T) {
 	}
 	if files := filesIn(t, dir); files != 0 {
 		t.Errorf("%d files stayed", files)
+	}
+}
+
+func TestSampleCaseTakesFewTripsToTheDatabase(t *testing.T) {
+	const mostToCreate, mostToDelete = 310, 6
+	s := storetest.Open(t)
+	ctx, statements := store.WithQueryCount(t.Context())
+	if _, err := Create(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	if sent := statements(); sent == 0 || sent > mostToCreate {
+		t.Errorf("creating the sample sent %d statements, want 1 to %d: each is a trip of about 10 ms while a new designer waits", sent, mostToCreate)
+	}
+	ctx, statements = store.WithQueryCount(t.Context())
+	if err := s.DeleteSampleCase(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if sent := statements(); sent == 0 || sent > mostToDelete {
+		t.Errorf("deleting the sample sent %d statements, want 1 to %d", sent, mostToDelete)
+	}
+}
+
+type interruptedPhotos struct {
+	blob.Store
+	puts      atomic.Int64
+	interrupt func() error
+}
+
+func (p *interruptedPhotos) Put(ctx context.Context, name, contentType string, data []byte) error {
+	if p.puts.Add(1) == 25 {
+		if err := p.interrupt(); err != nil {
+			return err
+		}
+	}
+	return p.Store.Put(ctx, name, contentType, data)
+}
+
+func TestSampleCaseStoppedHalfWayLeavesNothing(t *testing.T) {
+	uploadFailed := errors.New("the upload failed")
+	for name, interrupt := range map[string]func(leave context.CancelFunc) error{
+		"a file cannot be saved": func(context.CancelFunc) error { return uploadFailed },
+		"the designer leaves":    func(leave context.CancelFunc) error { leave(); return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			files, err := blob.NewDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, leave := context.WithCancel(t.Context())
+			defer leave()
+			s := storetest.OpenWithPhotos(t, &interruptedPhotos{Store: files, interrupt: func() error { return interrupt(leave) }})
+			before := dump(t, s)
+			if _, err := Create(ctx, s); err == nil {
+				t.Fatal("the interrupted sample was reported as made")
+			}
+			for table, rows := range dump(t, s) {
+				if string(rows) != string(before[table]) {
+					t.Errorf("%s kept %s", table, rows)
+				}
+			}
+			if left := filesIn(t, dir); left != 0 {
+				t.Errorf("%d files stayed", left)
+			}
+			if id := create(t, s); id == 0 {
+				t.Error("the sample cannot be made after a failed try")
+			}
+		})
 	}
 }
 

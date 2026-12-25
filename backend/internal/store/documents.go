@@ -223,7 +223,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 	if err != nil {
 		return CaseDocument{}, err
 	}
-	if _, err := s.GetCase(ctx, caseID); err != nil {
+	if err := s.caseExists(caseID)(ctx); err != nil {
 		return CaseDocument{}, err
 	}
 	content, err := io.ReadAll(io.LimitReader(data, MaxDocumentBytes+1))
@@ -244,9 +244,10 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 	if err := s.photos.Put(ctx, fileName, input.ContentType, content); err != nil {
 		return CaseDocument{}, fmt.Errorf("store document: %w", err)
 	}
-	var id int64
+	var id, groupID int64
 	err = s.inTx(ctx, func(tx *Tx) error {
-		groupID, title, category, version := input.GroupID, input.Title, input.Category, int64(1)
+		title, category, version := input.Title, input.Category, int64(1)
+		groupID = input.GroupID
 		trades := strings.Join(input.Trades, crewListSeparator)
 		needsCheck, revisionTrades := false, ""
 		if groupID != 0 {
@@ -272,9 +273,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 				if trades, err = tagsWithRevision(trades, input.RevisionTrades); err != nil {
 					return err
 				}
-				if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET trades = ? WHERE group_id = ?`, trades, groupID); err != nil {
-					return fmt.Errorf("add revision trades to document: %w", err)
-				}
+				tx.later(`UPDATE case_documents SET trades = ? WHERE group_id = ?`, trades, groupID)
 			}
 		}
 		now := s.timestamp()
@@ -286,9 +285,8 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 			return fmt.Errorf("insert document: %w", err)
 		}
 		if groupID == 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET group_id = id WHERE id = ?`, id); err != nil {
-				return fmt.Errorf("set document group: %w", err)
-			}
+			tx.later(`UPDATE case_documents SET group_id = id WHERE id = ?`, id)
+			groupID = id
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -296,7 +294,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 		_ = s.photos.Delete(ctx, fileName)
 		return CaseDocument{}, err
 	}
-	return s.GetDocument(ctx, id)
+	return answer(s, CaseDocument{ID: id, GroupID: groupID}, func() (CaseDocument, error) { return s.GetDocument(ctx, id) })
 }
 
 func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {

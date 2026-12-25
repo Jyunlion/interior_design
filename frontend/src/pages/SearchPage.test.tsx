@@ -58,6 +58,24 @@ describe('SearchPage', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/cases/2/site-logs/5/edit')
   })
 
+  it.each([
+    { q: '範例', made: false, offered: true },
+    { q: '怎麼用 教學', made: false, offered: true },
+    { q: '範例', made: true, offered: false },
+    { q: '浴室', made: false, offered: false },
+  ])('offers the sample case for $q (already made: $made): $offered', async ({ q, made, offered }) => {
+    const hit = { id: 9, caseId: 9, caseName: '', archived: false, title: '範例・信義區 28 坪老屋翻新', snippet: '', date: '', parentId: 0, version: 0, status: '', amount: 0 }
+    const results = { terms: [q], synonyms: [], groups: made ? [{ kind: 'case', more: false, hits: [hit] }] : [] }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(input) ? { answers: [] } : results))))
+    render(
+      <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent(q)}`]}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText(made ? /信義區 28 坪/ : new RegExp(`${offered ? '其他紀錄裡沒有' : '找不到符合'}「${q}」`))
+    expect(screen.queryAllByRole('button', { name: '看範例案件' })).toHaveLength(offered ? 1 : 0)
+  })
+
   it('debounces typing, groups results, highlights terms and links to each record', async () => {
     const requests: string[] = []
     vi.stubGlobal(

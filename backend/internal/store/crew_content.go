@@ -281,12 +281,9 @@ func rememberDoneContent(ctx context.Context, tx *Tx, assignmentID int64, conten
 	if content == doneAsPlanned {
 		current = crewContentPlanned
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
+	tx.later(`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
 		 SELECT a.id, a.case_id, '', '', `+current+` FROM crew_assignments a WHERE a.id = ?
-		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = `+string(content), assignmentID); err != nil {
-		return fmt.Errorf("remember content at completion: %w", err)
-	}
+		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = `+string(content), assignmentID)
 	return nil
 }
 

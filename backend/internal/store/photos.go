@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
@@ -278,13 +279,32 @@ func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int6
 }
 
 func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
-	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND transfer_milestone_id IS NULL`
+	return attachPhotosToOwners(ctx, tx, caseID, photoIDs, owner, slices.Repeat([]int64{ownerID}, len(photoIDs)))
+}
+
+func attachPhotosToOwners(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerIDs []int64) error {
+	return attachEach(ctx, tx, photoIDs, `UPDATE photos SET `+photoOwnerColumns[owner]+` = given.owner_id FROM unnest(CAST(? AS BIGINT[]), CAST(? AS BIGINT[])) given(id, owner_id)
+		 WHERE photos.id = given.id AND photos.case_id = ? AND photos.transfer_milestone_id IS NULL RETURNING photos.id`, photoIDs, ownerIDs, caseID)
+}
+
+func attachEach(ctx context.Context, tx *Tx, photoIDs []int64, query string, args ...any) error {
+	if len(photoIDs) == 0 {
+		return nil
+	}
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("attach photo: %w", err)
+	}
+	attached, err := collectIDs(rows)
+	if err != nil {
+		return fmt.Errorf("attach photo: %w", err)
+	}
+	return ensureAttached(photoIDs, attached)
+}
+
+func ensureAttached(photoIDs, attached []int64) error {
 	for _, photoID := range photoIDs {
-		result, err := tx.ExecContext(ctx, query, ownerID, photoID, caseID)
-		if err != nil {
-			return fmt.Errorf("attach photo: %w", err)
-		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
+		if !slices.Contains(attached, photoID) {
 			return fmt.Errorf("%w: photo %d does not belong to this case", ErrInvalid, photoID)
 		}
 	}

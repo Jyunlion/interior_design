@@ -25,13 +25,8 @@ func (s *Store) setCaseArchived(ctx context.Context, id int64, query, now string
 	return s.GetCase(ctx, id)
 }
 
-type deleteStep struct {
-	query string
-	args  []any
-}
-
-func caseDeleteSteps(id int64) []deleteStep {
-	return []deleteStep{
+func caseDeleteSteps(id int64) []statement {
+	return []statement{
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)`, []any{ownerQuote, id}},
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)`, []any{ownerChangeOrder, id}},
 		{`DELETE FROM share_links WHERE case_id = ?`, []any{id}},
@@ -128,10 +123,8 @@ func deleteCaseRows(ctx context.Context, tx *Tx, id int64) (fileNames []string, 
 	if fileNames, err = casePhotoFiles(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	for _, step := range caseDeleteSteps(id) {
-		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return nil, fmt.Errorf("delete case data: %w", err)
-		}
+	if err := tx.execTogether(ctx, caseDeleteSteps(id)); err != nil {
+		return nil, fmt.Errorf("delete case data: %w", err)
 	}
 	return fileNames, nil
 }

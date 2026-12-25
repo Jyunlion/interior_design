@@ -179,7 +179,7 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 	if err != nil {
 		return Expense{}, err
 	}
-	return s.getExpense(ctx, id)
+	return answer(s, Expense{ID: id}, func() (Expense, error) { return s.getExpense(ctx, id) })
 }
 
 func (s *Store) addExpense(ctx context.Context, tx *Tx, caseID int64, input ExpenseInput) (int64, error) {

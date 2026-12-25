@@ -48,7 +48,7 @@ type clientList[I clientListItem[L], L clientListLine[L]] struct {
 	share                        ShareKind
 	scan                         func(row rowScanner) (I, error)
 	restore                      func(ctx context.Context, tx *Tx, caseID int64, line L, now string) error
-	insert                       func(ctx context.Context, tx *Tx, caseID int64, line L, now string) (int64, error)
+	insert                       func(ctx context.Context, tx *Tx, caseID int64, lines []L, now string) ([]int64, error)
 }
 
 type ListSource struct {
@@ -117,6 +117,7 @@ type clientListState[I clientListItem[L], L clientListLine[L]] struct {
 	everSent  bool
 	replaced  []L
 	ask       *ListAsk[L]
+	itemsKept bool
 }
 
 func foldedText(text string) string {
@@ -264,19 +265,25 @@ func (list clientList[I, L]) load(ctx context.Context, q queryer, caseID int64) 
 	if err != nil {
 		return clientListState[I, L]{}, err
 	}
-	confirmations, err := list.queryConfirmations(ctx, q, `case_id = ? ORDER BY version DESC LIMIT 1`, caseID)
-	if err != nil {
-		return clientListState[I, L]{}, err
-	}
-	state := clientListState[I, L]{items: items, confirmed: latestConfirmation(confirmations)}
-	return state, list.loadSent(ctx, q, caseID, &state)
+	state := clientListState[I, L]{items: items}
+	return state, list.loadAgreed(ctx, q, caseID, &state)
 }
 
-func (list clientList[I, L]) loadSent(ctx context.Context, q queryer, caseID int64, state *clientListState[I, L]) error {
-	return eachRow(ctx, q, list.states, `SELECT COALESCE(sent_lines, ''), seen_lines, `+unsettledAsk(list.share, "st.case_id")+` FROM `+list.states+` st WHERE case_id = ?`, []any{caseID}, func(row rowScanner) error {
-		var lines, seen, ask string
-		if err := row.Scan(&lines, &seen, &ask); err != nil {
+func (list clientList[I, L]) loadAgreed(ctx context.Context, q queryer, caseID int64, state *clientListState[I, L]) error {
+	return eachRow(ctx, q, list.states, `SELECT COALESCE(st.sent_lines, ''), COALESCE(st.seen_lines, ''), `+unsettledAsk(list.share, "c.id")+`, COALESCE(done.version, 0), COALESCE(done.lines, ''), COALESCE(done.confirmed_at, ''), COALESCE(done.confirmed_by, '')
+		FROM cases c LEFT JOIN `+list.states+` st ON st.case_id = c.id
+		LEFT JOIN LATERAL (SELECT version, lines, confirmed_at, confirmed_by FROM `+list.confirmations+` WHERE case_id = c.id ORDER BY version DESC LIMIT 1) done ON true
+		WHERE c.id = ?`, []any{caseID}, func(row rowScanner) error {
+		var lines, seen, ask, confirmedLines, confirmedAt string
+		confirmed := ListConfirmation[L]{CaseID: caseID}
+		if err := row.Scan(&lines, &seen, &ask, &confirmed.Version, &confirmedLines, &confirmedAt, &confirmed.ConfirmedBy); err != nil {
 			return err
+		}
+		if confirmedLines != "" {
+			if err := json.Unmarshal([]byte(confirmedLines), &confirmed.Lines); err != nil {
+				return fmt.Errorf("decode list confirmation: %w", err)
+			}
+			confirmed.ConfirmedAt, state.confirmed = mustParseTime(confirmedAt), &confirmed
 		}
 		if seen != "" {
 			if err := json.Unmarshal([]byte(seen), &state.replaced); err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -83,15 +84,13 @@ type CrewDoneConfirmInput struct {
 }
 
 func (s *Store) SetCrewDoneConfirmed(ctx context.Context, id int64, input CrewDoneConfirmInput) (CrewAssignment, error) {
-	current, err := s.GetCrewAssignment(ctx, id)
-	if err != nil {
-		return CrewAssignment{}, err
-	}
-	if current.DoneAt == nil {
-		return CrewAssignment{}, fmt.Errorf("%w: crew has not reported done", ErrWrongState)
-	}
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE crew_assignments SET done_confirmed_at = CASE WHEN ? THEN COALESCE(done_confirmed_at, ?) END WHERE id = ?`, input.Confirmed, s.timestamp(), id); err != nil {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		err := tx.QueryRowContext(ctx, `UPDATE crew_assignments SET done_confirmed_at = CASE WHEN ? THEN COALESCE(done_confirmed_at, ?) END WHERE id = ? AND done_at IS NOT NULL RETURNING case_id`, input.Confirmed, s.timestamp(), id).Scan(&caseID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return crewNotDone(ctx, tx, id)
+		}
+		if err != nil {
 			return fmt.Errorf("set crew done confirmed: %w", err)
 		}
 		if input.Confirmed {
@@ -99,12 +98,19 @@ func (s *Store) SetCrewDoneConfirmed(ctx context.Context, id int64, input CrewDo
 				return err
 			}
 		}
-		return touchCase(ctx, tx, current.CaseID, s.timestamp())
+		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	return s.GetCrewAssignment(ctx, id)
+	return answer(s, CrewAssignment{ID: id}, func() (CrewAssignment, error) { return s.GetCrewAssignment(ctx, id) })
+}
+
+func crewNotDone(ctx context.Context, tx *Tx, id int64) error {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM crew_assignments WHERE id = ?`, id).Scan(&id); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	return fmt.Errorf("%w: crew has not reported done", ErrWrongState)
 }
 
 type CrewReworkInput struct {

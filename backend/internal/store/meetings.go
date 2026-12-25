@@ -146,7 +146,7 @@ func (s *Store) CreateMeeting(ctx context.Context, caseID int64, input MeetingIn
 	if err != nil {
 		return MeetingNote{}, err
 	}
-	return s.GetMeeting(ctx, id)
+	return answer(s, MeetingNote{ID: id}, func() (MeetingNote, error) { return s.GetMeeting(ctx, id) })
 }
 
 func insertMeeting(ctx context.Context, tx *Tx, caseID int64, input MeetingInput, now string) (int64, error) {
@@ -202,6 +202,7 @@ func (s *Store) UpdateMeeting(ctx context.Context, id int64, input MeetingInput)
 }
 
 func (s *Store) SendMeeting(ctx context.Context, id int64) (MeetingNote, error) {
+	var token string
 	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := meetingState(ctx, tx, id)
 		if err != nil {
@@ -212,11 +213,9 @@ func (s *Store) SendMeeting(ctx context.Context, id int64) (MeetingNote, error) 
 		}
 		now := s.timestamp()
 		if status == MeetingDraft {
-			if _, err := tx.ExecContext(ctx, `UPDATE meeting_notes SET status = ?, sent_at = ? WHERE id = ?`, MeetingSent, now, id); err != nil {
-				return fmt.Errorf("send meeting: %w", err)
-			}
+			tx.later(`UPDATE meeting_notes SET status = ?, sent_at = ? WHERE id = ?`, MeetingSent, now, id)
 		}
-		if _, err := ensureShareLink(ctx, tx, caseID, ShareMeeting, id, now); err != nil {
+		if token, err = ensureShareLink(ctx, tx, caseID, ShareMeeting, id, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -224,7 +223,7 @@ func (s *Store) SendMeeting(ctx context.Context, id int64) (MeetingNote, error) 
 	if err != nil {
 		return MeetingNote{}, err
 	}
-	return s.GetMeeting(ctx, id)
+	return answer(s, MeetingNote{ID: id, ShareToken: token}, func() (MeetingNote, error) { return s.GetMeeting(ctx, id) })
 }
 
 func (s *Store) ConfirmMeeting(ctx context.Context, id int64, by Requester) (MeetingNote, error) {
@@ -241,18 +240,14 @@ func (s *Store) ConfirmMeeting(ctx context.Context, id int64, by Requester) (Mee
 			return fmt.Errorf("%w: meeting note is not awaiting confirmation", ErrWrongState)
 		}
 		now := s.timestamp()
-		_, err = tx.ExecContext(ctx,
-			`UPDATE meeting_notes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+		tx.later(`UPDATE meeting_notes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
 			MeetingConfirmed, now, name, by.IP, by.UserAgent, id)
-		if err != nil {
-			return fmt.Errorf("confirm meeting: %w", err)
-		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return MeetingNote{}, err
 	}
-	return s.GetMeeting(ctx, id)
+	return answer(s, MeetingNote{ID: id}, func() (MeetingNote, error) { return s.GetMeeting(ctx, id) })
 }
 
 func (s *Store) DeleteMeeting(ctx context.Context, id int64) error {

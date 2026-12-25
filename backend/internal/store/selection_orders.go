@@ -370,7 +370,11 @@ func (s *Store) insertSelectionOrder(ctx context.Context, tx *Tx, selection Sele
 	if err != nil {
 		return 0, err
 	}
-	return insertMaterialOrder(ctx, tx, selection.CaseID, input, s.timestamp())
+	ids, err := insertMaterialOrders(ctx, tx, selection.CaseID, []MaterialOrderInput{input}, s.timestamp())
+	if err != nil {
+		return 0, err
+	}
+	return ids[0], nil
 }
 
 func (s *Store) SetSelectionsCrewSupplied(ctx context.Context, caseID int64, input SelectionCrewSuppliedInput) error {
@@ -389,13 +393,9 @@ func (s *Store) markCrewSupplied(ctx context.Context, tx *Tx, caseID int64, sele
 	if len(selectionIDs) == 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx,
-		`UPDATE material_selections s SET crew_supplied_at = ? WHERE s.case_id = ? AND EXISTS (SELECT 1 FROM material_selections other
+	tx.later(`UPDATE material_selections s SET crew_supplied_at = ? WHERE s.case_id = ? AND EXISTS (SELECT 1 FROM material_selections other
 			WHERE `+selectionSamePlace+` AND other.id = ANY(?))`,
 		sql.NullString{String: s.timestamp(), Valid: supplied}, caseID, selectionIDs)
-	if err != nil {
-		return fmt.Errorf("mark selections the crew supplies: %w", err)
-	}
 	return nil
 }
 

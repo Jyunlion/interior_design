@@ -231,15 +231,25 @@ func (s *Store) CreateSelections(ctx context.Context, caseID int64, inputs []New
 		}
 		selections[i] = input
 	}
-	ids := make([]int64, len(selections))
+	var ids []int64
 	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
 		now := s.timestamp()
+		rows := make([]selectionRow, len(selections))
 		for i, selection := range selections {
-			var err error
-			if ids[i], err = insertNewSelection(ctx, tx, caseID, selection, now); err != nil {
+			rows[i] = selectionRow{SelectionInput: selection.SelectionInput, leadDays: selection.LeadDays}
+		}
+		var err error
+		if ids, err = insertSelections(ctx, tx, caseID, rows, now); err != nil {
+			return err
+		}
+		for i, selection := range selections {
+			if selection.DecideBy == nil {
+				continue
+			}
+			if err := decidePlaceBy(ctx, tx, ids[i], SelectionDecideByInput{DecideBy: selection.DecideBy}); err != nil {
 				return err
 			}
 		}
@@ -248,48 +258,37 @@ func (s *Store) CreateSelections(ctx context.Context, caseID int64, inputs []New
 	return ids, err
 }
 
-func insertNewSelection(ctx context.Context, tx *Tx, caseID int64, input NewSelectionInput, now string) (int64, error) {
-	id, err := insertSelection(ctx, tx, caseID, input.SelectionInput, sql.NullInt64{}, now)
-	if err != nil {
-		return 0, err
-	}
-	if input.LeadDays != nil {
-		if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET lead_days = ? WHERE id = ?`, *input.LeadDays, id); err != nil {
-			return 0, fmt.Errorf("record how long a new selection takes to arrive: %w", err)
-		}
-	}
-	if input.DecideBy != nil {
-		if err := decidePlaceBy(ctx, tx, id, SelectionDecideByInput{DecideBy: input.DecideBy}); err != nil {
-			return 0, err
-		}
-	}
-	return id, nil
+type selectionRow struct {
+	SelectionInput
+	leadDays       *int
+	proposalItemID sql.NullInt64
 }
 
-func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionInput, proposalItemID sql.NullInt64, now string) (int64, error) {
+func insertSelections(ctx context.Context, tx *Tx, caseID int64, selections []selectionRow, now string) ([]int64, error) {
 	if err := startSelectionRound(ctx, tx, caseID); err != nil {
-		return 0, err
+		return nil, err
 	}
-	var id int64
-	err := tx.QueryRowContext(ctx,
-		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, quantity_milli, unit, decide_by_set) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-			(SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?)) RETURNING id`,
-		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta, input.QuantityMilli, input.Unit,
-		caseID, input.Location, input.Item, SelectionDraft).Scan(&id)
+	rows := make([][]any, len(selections))
+	for i, selection := range selections {
+		rows[i] = []any{caseID, selection.Location, selection.Item, selection.Spec, selection.Note, selection.Trade, SelectionDraft, now, selection.proposalItemID, selection.PriceDelta, selection.QuantityMilli, selection.Unit, selection.leadDays,
+			caseID, selection.Location, selection.Item, SelectionDraft}
+	}
+	ids, err := addRows(ctx, tx, "selections", `material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, quantity_milli, unit, lead_days, decide_by_set)`,
+		`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?))`, rows)
 	if err != nil {
-		return 0, fmt.Errorf("insert selection: %w", err)
+		return nil, err
 	}
-	return id, attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSelection, id)
+	photoIDs, ownerIDs := []int64{}, []int64{}
+	for i, selection := range selections {
+		photoIDs, ownerIDs = append(photoIDs, selection.PhotoIDs...), append(ownerIDs, slices.Repeat([]int64{ids[i]}, len(selection.PhotoIDs))...)
+	}
+	return ids, attachPhotosToOwners(ctx, tx, caseID, photoIDs, photoOwnerSelection, ownerIDs)
 }
 
 func startSelectionRound(ctx context.Context, tx *Tx, caseID int64) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE share_links SET sent_at = NULL WHERE kind = ? AND target_id = ? AND revoked_at IS NULL AND sent_at IS NOT NULL
+	tx.later(`UPDATE share_links SET sent_at = NULL WHERE kind = ? AND target_id = ? AND revoked_at IS NULL AND sent_at IS NOT NULL
 		   AND NOT EXISTS (SELECT 1 FROM material_selections s WHERE s.case_id = ? AND s.status = ?)`,
 		ShareSelections, caseID, caseID, SelectionDraft)
-	if err != nil {
-		return fmt.Errorf("start selection round: %w", err)
-	}
 	return nil
 }
 

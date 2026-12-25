@@ -332,15 +332,20 @@ func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]Cre
 	return s.queryCrewAssignments(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?`, to, from)
 }
 
+func (s *Store) CrewAssignmentAlone(ctx context.Context, id int64) (CrewAssignment, error) {
+	assignment, err := scanCrewAssignment(s.db.QueryRowContext(ctx,
+		`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id))
+	return assignment, notFoundIfNoRows(err)
+}
+
 func (s *Store) GetCrewAssignment(ctx context.Context, id int64) (CrewAssignment, error) {
 	var assignment CrewAssignment
 	var photos crewOwnPhotos
 	var labor []CrewLaborDay
 	err := s.togetherUnlessBesideOthers(ctx,
 		func(ctx context.Context) (err error) {
-			assignment, err = scanCrewAssignment(s.db.QueryRowContext(ctx,
-				`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id))
-			return notFoundIfNoRows(err)
+			assignment, err = s.CrewAssignmentAlone(ctx, id)
+			return err
 		},
 		readOf(&photos, id, s.crewOwnPhotos),
 		readOf(&labor, id, s.laborDaysFor))
@@ -382,38 +387,53 @@ func (s *Store) crewOwnPhotos(ctx context.Context, id int64) (crewOwnPhotos, err
 }
 
 func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input CrewAssignmentInput) (CrewAssignment, error) {
-	input, err := input.normalized()
+	ids, err := s.CreateCrewAssignments(ctx, caseID, []CrewAssignmentInput{input})
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	return s.GetCrewAssignment(ctx, ids[0])
+}
+
+func (s *Store) CreateCrewAssignments(ctx context.Context, caseID int64, inputs []CrewAssignmentInput) ([]int64, error) {
+	visits := make([]CrewAssignmentInput, len(inputs))
+	for i, input := range inputs {
+		var err error
+		if visits[i], err = input.normalized(); err != nil {
+			return nil, err
+		}
+	}
+	var ids []int64
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
 		now := s.timestamp()
 		var err error
-		if id, err = s.insertCrewAssignment(ctx, tx, caseID, input, "", now); err != nil {
+		if ids, err = s.insertCrewAssignments(ctx, tx, caseID, visits, "", now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
-	if err != nil {
-		return CrewAssignment{}, err
-	}
-	return s.GetCrewAssignment(ctx, id)
+	return ids, err
 }
 
-func (s *Store) insertCrewAssignment(ctx context.Context, tx *Tx, caseID int64, input CrewAssignmentInput, draftKey, now string) (int64, error) {
-	var id int64
-	err := tx.QueryRowContext(ctx,
-		`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, day_rate, sunday_work, work_standards, draft_key, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, '[]'), ?, ?) RETURNING id`,
-		caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards), draftKey, now).Scan(&id)
-	if err != nil {
-		return 0, fmt.Errorf("insert crew assignment: %w", err)
+func (s *Store) insertCrewAssignments(ctx context.Context, tx *Tx, caseID int64, visits []CrewAssignmentInput, draftKey, now string) ([]int64, error) {
+	rows := make([][]any, len(visits))
+	for i, visit := range visits {
+		rows[i] = []any{caseID, visit.Trade, visit.CrewName, visit.CrewPhone, visit.StartsOn, visit.EndsOn, visit.Note, visit.AgreedPay, visit.DayRate, visit.SundayWork, encodedStandards(visit.Standards), draftKey, now}
 	}
-	return id, s.saveCrewPhotoItems(ctx, tx, caseID, id, input.PhotoList)
+	ids, err := addRows(ctx, tx, "crew assignments",
+		`crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, day_rate, sunday_work, work_standards, draft_key, created_at)`,
+		`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, '[]'), ?, ?)`, rows)
+	if err != nil {
+		return nil, err
+	}
+	for i, visit := range visits {
+		if err := s.saveCrewPhotoItems(ctx, tx, caseID, ids[i], visit.PhotoList); err != nil {
+			return nil, err
+		}
+	}
+	return ids, nil
 }
 
 func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAssignmentInput) (CrewAssignment, string, error) {
@@ -554,16 +574,13 @@ func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requeste
 			return err
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL, `+confirmCurrentDates+` WHERE id = ?`, now, name, now, id); err != nil {
-			return fmt.Errorf("confirm crew assignment: %w", err)
-		}
+		tx.later(`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL, `+confirmCurrentDates+` WHERE id = ?`, now, name, now, id)
 		return nil
 	})
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	return s.GetCrewAssignment(ctx, id)
+	return answer(s, CrewAssignment{ID: id}, func() (CrewAssignment, error) { return s.GetCrewAssignment(ctx, id) })
 }
 
 type Crew struct {
@@ -673,10 +690,14 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 		return CrewAssignment{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := keepCrewDonePhotos(ctx, tx, id, input); err != nil {
+		photos, err := crewDonePhotosOf(ctx, tx, id)
+		if err != nil {
 			return err
 		}
-		reason, err := missingPhotosReason(ctx, tx, id, input.PhotosMissingReason)
+		if err := keepCrewDonePhotos(ctx, tx, id, photos.own, input); err != nil {
+			return err
+		}
+		reason, err := missingPhotosReason(photos.missing, input.PhotosMissingReason)
 		if err != nil {
 			return err
 		}
@@ -699,19 +720,37 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	return s.GetCrewAssignment(ctx, id)
+	return answer(s, CrewAssignment{ID: id}, func() (CrewAssignment, error) { return s.GetCrewAssignment(ctx, id) })
 }
 
-func keepCrewDonePhotos(ctx context.Context, tx *Tx, id int64, input CrewDoneInput) error {
-	uploaded, err := photoIDsFor(ctx, tx, photoOwnerCrew, id)
-	if err != nil {
-		return err
-	}
-	handedOff, err := photoIDsFor(ctx, tx, photoOwnerCrewHandoff, id)
-	if err != nil {
-		return err
-	}
-	own := slices.Concat(uploaded, handedOff)
+type crewDonePhotos struct {
+	own     []int64
+	missing bool
+}
+
+func crewDonePhotosOf(ctx context.Context, tx *Tx, assignmentID int64) (crewDonePhotos, error) {
+	var photos crewDonePhotos
+	err := eachRow(ctx, tx, "crew photos",
+		`SELECT id, FALSE AS missing FROM photos WHERE crew_assignment_id = ? OR crew_handoff_assignment_id = ?
+		 UNION ALL SELECT i.id, TRUE FROM crew_photo_items i WHERE i.crew_assignment_id = ? AND i.waived_at IS NULL AND NOT EXISTS (SELECT 1 FROM photos p WHERE p.crew_photo_item_id = i.id)
+		 ORDER BY missing, id`, []any{assignmentID, assignmentID, assignmentID},
+		func(row rowScanner) error {
+			var id int64
+			var missing bool
+			if err := row.Scan(&id, &missing); err != nil {
+				return err
+			}
+			if missing {
+				photos.missing = true
+			} else {
+				photos.own = append(photos.own, id)
+			}
+			return nil
+		})
+	return photos, err
+}
+
+func keepCrewDonePhotos(ctx context.Context, tx *Tx, id int64, own []int64, input CrewDoneInput) error {
 	for _, photoID := range slices.Concat(input.PhotoIDs, input.HandoffPhotoIDs) {
 		if !slices.Contains(own, photoID) {
 			return fmt.Errorf("%w: photo %d does not belong to this link", ErrInvalid, photoID)

@@ -73,12 +73,16 @@ func (s *Store) CreateSampleCase(ctx context.Context, input CaseInput, openedAt 
 			return err
 		}
 		sample := &SampleCase{CaseID: id, clock: openedAt}
-		sample.Store = &Store{db: sampleConn{Tx: &Tx{Tx: tx.Tx, forSample: true}}, now: func() time.Time { return sample.clock }, photos: uploads}
+		sampleTx := &Tx{Tx: tx.Tx, forSample: true}
+		sample.Store = &Store{db: sampleConn{Tx: sampleTx}, now: func() time.Time { return sample.clock }, photos: uploads, writesOnly: true}
 		if err := fill(ctx, sample); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE cases SET updated_at = ? WHERE id = ?`, s.timestamp(), id); err != nil {
-			return fmt.Errorf("touch sample case: %w", err)
+		if err := sampleTx.flush(ctx); err != nil {
+			return err
+		}
+		if err := touchCase(ctx, tx, id, s.timestamp()); err != nil {
+			return err
 		}
 		return uploads.group.Wait()
 	})
@@ -133,6 +137,14 @@ func isSampleCase(ctx context.Context, tx *Tx, caseID int64) (bool, error) {
 		return false, fmt.Errorf("check for the sample case: %w", err)
 	}
 	return sample, nil
+}
+
+func (sample *SampleCase) DesignStepIDs(ctx context.Context) ([]int64, error) {
+	rows, err := sample.db.QueryContext(ctx, `SELECT id FROM design_steps WHERE case_id = ? ORDER BY id`, sample.CaseID)
+	if err != nil {
+		return nil, fmt.Errorf("list sample design steps: %w", err)
+	}
+	return collectIDs(rows)
 }
 
 type SamplePhoto struct {

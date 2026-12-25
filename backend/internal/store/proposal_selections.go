@@ -210,10 +210,11 @@ func (s *Store) insertProposalSelections(ctx context.Context, tx *Tx, proposalID
 			}
 			copies[draft.key.photoID] = available[1:]
 		}
-		made[draft.key], err = insertSelection(ctx, tx, state.caseID, draft.selection, sql.NullInt64{Int64: draft.itemID, Valid: true}, now)
+		added, err := insertSelections(ctx, tx, state.caseID, []selectionRow{{SelectionInput: draft.selection, proposalItemID: sql.NullInt64{Int64: draft.itemID, Valid: true}}}, now)
 		if err != nil {
 			return err
 		}
+		made[draft.key] = added[0]
 	}
 	return touchCase(ctx, tx, state.caseID, now)
 }

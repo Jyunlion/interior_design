@@ -42,9 +42,7 @@ func saveExclusions(ctx context.Context, tx *Tx, quoteID int64, exclusions []str
 	if err != nil {
 		return fmt.Errorf("encode quote exclusions: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE quotes SET exclusions = ? WHERE id = ?`, string(encoded), quoteID); err != nil {
-		return fmt.Errorf("update quote exclusions: %w", err)
-	}
+	tx.later(`UPDATE quotes SET exclusions = ? WHERE id = ?`, string(encoded), quoteID)
 	return nil
 }
 

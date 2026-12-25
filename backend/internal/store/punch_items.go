@@ -155,7 +155,7 @@ func (s *Store) CreatePunchItem(ctx context.Context, caseID int64, input PunchIt
 	if err != nil {
 		return PunchItem{}, err
 	}
-	return s.GetPunchItem(ctx, id)
+	return answer(s, PunchItem{ID: id}, func() (PunchItem, error) { return s.GetPunchItem(ctx, id) })
 }
 
 func (s *Store) addPunchItem(ctx context.Context, tx *Tx, caseID int64, input PunchItemInput) (int64, error) {

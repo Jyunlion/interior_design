@@ -323,7 +323,7 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 			return nil, fmt.Errorf("%w: milestone percent is out of range", ErrInvalid)
 		}
 	}
-	shares := chosenShares(inputs)
+	shares, replaced := chosenShares(inputs), make([]PaymentMilestone, len(inputs))
 	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
@@ -340,23 +340,25 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction); err != nil {
-			return fmt.Errorf("clear milestones: %w", err)
-		}
+		tx.later(`DELETE FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction)
+		rows := make([][]any, len(inputs))
 		for position, input := range inputs {
-			_, err := tx.ExecContext(ctx,
-				`INSERT INTO payment_milestones (case_id, position, name, amount, percent_milli, retention_months, trigger_kind, trigger_trade) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				caseID, position, input.Name, input.Amount, shares[position], carried[input.Name].retentionMonths, carried[input.Name].triggerKind, carried[input.Name].triggerTrade)
-			if err != nil {
-				return fmt.Errorf("insert milestone: %w", err)
-			}
+			settings := carried[input.Name]
+			rows[position] = []any{caseID, position, input.Name, input.Amount, shares[position], settings.retentionMonths, settings.triggerKind, settings.triggerTrade}
+		}
+		ids, err := addRows(ctx, tx, "milestones", `payment_milestones (case_id, position, name, amount, percent_milli, retention_months, trigger_kind, trigger_trade)`, `(?, ?, ?, ?, ?, ?, ?, ?)`, rows)
+		if err != nil {
+			return err
+		}
+		for position, id := range ids {
+			replaced[position] = PaymentMilestone{ID: id, CaseID: caseID, Name: inputs[position].Name, Amount: inputs[position].Amount}
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.ListPayments(ctx, caseID)
+	return answer(s, replaced, func() ([]PaymentMilestone, error) { return s.ListPayments(ctx, caseID) })
 }
 
 func chosenShares(inputs []MilestoneInput) []int64 {
@@ -436,6 +438,7 @@ func (s *Store) SetRetention(ctx context.Context, id int64, months int) (Payment
 }
 
 func (s *Store) RequestPayment(ctx context.Context, id int64, input PaymentDueInput) (PaymentMilestone, error) {
+	var token string
 	if input.DueOn != "" {
 		if err := s.checkPaymentDueOn(input.DueOn); err != nil {
 			return PaymentMilestone{}, err
@@ -456,11 +459,9 @@ func (s *Store) RequestPayment(ctx context.Context, id int64, input PaymentDueIn
 		}
 		now := s.timestamp()
 		if !requested {
-			if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET requested_at = ?, due_on = ?, first_due_on = '' WHERE id = ?`, now, input.DueOn, id); err != nil {
-				return fmt.Errorf("request payment: %w", err)
-			}
+			tx.later(`UPDATE payment_milestones SET requested_at = ?, due_on = ?, first_due_on = '' WHERE id = ?`, now, input.DueOn, id)
 		}
-		if _, err := ensureShareLink(ctx, tx, caseID, SharePayment, id, now); err != nil {
+		if token, err = ensureShareLink(ctx, tx, caseID, SharePayment, id, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -468,7 +469,7 @@ func (s *Store) RequestPayment(ctx context.Context, id int64, input PaymentDueIn
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	return s.GetPayment(ctx, id)
+	return answer(s, PaymentMilestone{ID: id, ShareToken: token}, func() (PaymentMilestone, error) { return s.GetPayment(ctx, id) })
 }
 
 func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMilestone, error) {
@@ -602,7 +603,7 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, input PaymentInput) (Pay
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	return s.GetPayment(ctx, id)
+	return answer(s, PaymentMilestone{ID: id}, func() (PaymentMilestone, error) { return s.GetPayment(ctx, id) })
 }
 
 type paymentRecord struct {
@@ -713,13 +714,9 @@ func (s *Store) recordPayment(ctx context.Context, tx *Tx, id int64, payment pay
 			return 0, err
 		}
 	}
-	_, err = tx.ExecContext(ctx,
-		`UPDATE payment_milestones SET paid_at = ?, paid_amount = paid_amount + ?, receipt_no = CASE WHEN ? = '' THEN receipt_no ELSE ? END,
+	tx.later(`UPDATE payment_milestones SET paid_at = ?, paid_amount = paid_amount + ?, receipt_no = CASE WHEN ? = '' THEN receipt_no ELSE ? END,
 		   requested_at = COALESCE(requested_at, ?), paid_recorded_at = ? WHERE id = ?`,
 		closedAt, payment.amount, payment.receiptNo, payment.receiptNo, payment.paidAt, now, id)
-	if err != nil {
-		return 0, fmt.Errorf("mark paid: %w", err)
-	}
 	if _, err := ensureShareLink(ctx, tx, progress.caseID, SharePayment, id, now); err != nil {
 		return 0, err
 	}

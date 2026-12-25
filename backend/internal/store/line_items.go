@@ -102,9 +102,11 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 }
 
 func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID); err != nil {
-		return fmt.Errorf("clear items: %w", err)
-	}
+	tx.later(`DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID)
+	return addItems(ctx, tx, kind, ownerID, items)
+}
+
+func addItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
 	position := 0
 	for chunk := range slices.Chunk(items, maxItemsPerInsert) {
 		if err := insertItems(ctx, tx, kind, ownerID, position, chunk); err != nil {
@@ -123,11 +125,8 @@ func insertItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, fro
 	for i, item := range items {
 		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.ListDetail)
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, list_detail)
-		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...); err != nil {
-		return fmt.Errorf("insert items: %w", err)
-	}
+	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, list_detail)
+		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...)
 	return nil
 }
 

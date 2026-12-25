@@ -97,9 +97,7 @@ func (s *Store) RequestDocumentApproval(ctx context.Context, id int64) (string, 
 		}
 		now := s.timestamp()
 		if !requested {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO document_approvals (document_id, requested_at) VALUES (?, ?)`, id, now); err != nil {
-				return fmt.Errorf("insert document approval: %w", err)
-			}
+			tx.later(`INSERT INTO document_approvals (document_id, requested_at) VALUES (?, ?)`, id, now)
 			if err := touchCase(ctx, tx, caseID, now); err != nil {
 				return err
 			}
@@ -138,12 +136,8 @@ func (s *Store) ConfirmDocumentApproval(ctx context.Context, id int64, by Reques
 			return fmt.Errorf("%w: a newer document version has been uploaded", ErrWrongState)
 		}
 		now := s.timestamp()
-		_, err = tx.ExecContext(ctx,
-			`UPDATE document_approvals SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE document_id = ?`,
+		tx.later(`UPDATE document_approvals SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE document_id = ?`,
 			now, name, by.IP, by.UserAgent, id)
-		if err != nil {
-			return fmt.Errorf("confirm document approval: %w", err)
-		}
 		if err := saveSignature(ctx, tx, SignDrawing, id, caseID, by.Signature, now); err != nil {
 			return err
 		}

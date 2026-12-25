@@ -437,21 +437,21 @@ type proposalState struct {
 
 func lockProposal(ctx context.Context, tx *Tx, id int64) (proposalState, error) {
 	state := proposalState{id: id}
-	if err := tx.QueryRowContext(ctx, `SELECT case_id, group_id FROM design_proposals WHERE id = ?`, id).Scan(&state.caseID, &state.groupID); err != nil {
-		return state, notFoundIfNoRows(err)
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT id FROM design_proposals WHERE group_id = ? ORDER BY version FOR UPDATE`, state.groupID); err != nil {
-		return state, fmt.Errorf("lock proposal versions: %w", err)
+	const sameGroup = `group_id = (SELECT group_id FROM design_proposals WHERE id = ?) ORDER BY version`
+	if !tx.forSample {
+		if _, err := tx.ExecContext(ctx, `SELECT id FROM design_proposals WHERE `+sameGroup+` FOR UPDATE`, id); err != nil {
+			return state, fmt.Errorf("lock proposal versions: %w", err)
+		}
 	}
 	found := false
 	err := eachRow(ctx, tx, "proposal versions",
-		`SELECT id, version, status, sent_at IS NOT NULL, in_person_at IS NOT NULL FROM design_proposals WHERE group_id = ? ORDER BY version`, []any{state.groupID},
+		`SELECT case_id, group_id, id, version, status, sent_at IS NOT NULL, in_person_at IS NOT NULL FROM design_proposals WHERE `+sameGroup, []any{id},
 		func(row rowScanner) error {
 			var versionID int64
 			var version int
 			var status ProposalStatus
 			var sent, inPerson bool
-			if err := row.Scan(&versionID, &version, &status, &sent, &inPerson); err != nil {
+			if err := row.Scan(&state.caseID, &state.groupID, &versionID, &version, &status, &sent, &inPerson); err != nil {
 				return err
 			}
 			if versionID == id {
@@ -496,9 +496,7 @@ func insertProposal(ctx context.Context, tx *Tx, caseID, groupID int64, version 
 		return 0, fmt.Errorf("insert proposal: %w", err)
 	}
 	if groupID == 0 {
-		if _, err := tx.ExecContext(ctx, `UPDATE design_proposals SET group_id = id WHERE id = ?`, id); err != nil {
-			return 0, fmt.Errorf("start proposal versions: %w", err)
-		}
+		tx.later(`UPDATE design_proposals SET group_id = id WHERE id = ?`, id)
 	}
 	if err := insertProposalContent(ctx, tx, caseID, id, input.Options); err != nil {
 		return 0, err
@@ -648,6 +646,7 @@ func (s *Store) UpdateProposal(ctx context.Context, id int64, input ProposalInpu
 }
 
 func (s *Store) SendProposal(ctx context.Context, id int64) (Proposal, error) {
+	var token string
 	err := s.inTx(ctx, func(tx *Tx) error {
 		state, err := lockProposal(ctx, tx, id)
 		if err != nil {
@@ -662,7 +661,7 @@ func (s *Store) SendProposal(ctx context.Context, id int64) (Proposal, error) {
 				return err
 			}
 		}
-		if _, err := ensureShareLink(ctx, tx, state.caseID, ShareProposal, id, now); err != nil {
+		if token, err = ensureShareLink(ctx, tx, state.caseID, ShareProposal, id, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, state.caseID, now)
@@ -670,16 +669,13 @@ func (s *Store) SendProposal(ctx context.Context, id int64) (Proposal, error) {
 	if err != nil {
 		return Proposal{}, err
 	}
-	return s.GetProposal(ctx, id)
+	return answer(s, Proposal{ID: id, ShareToken: token}, func() (Proposal, error) { return s.GetProposal(ctx, id) })
 }
 
 func sendProposalDraft(ctx context.Context, tx *Tx, id int64, now string) error {
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM design_proposal_sections s USING design_proposal_options o
+	tx.later(`DELETE FROM design_proposal_sections s USING design_proposal_options o
 		 WHERE o.id = s.option_id AND o.proposal_id = ? AND s.description = '' AND s.colors = '[]'
-		   AND NOT EXISTS (SELECT 1 FROM design_proposal_items i WHERE i.section_id = s.id)`, id); err != nil {
-		return fmt.Errorf("drop empty proposal sections: %w", err)
-	}
+		   AND NOT EXISTS (SELECT 1 FROM design_proposal_items i WHERE i.section_id = s.id)`, id)
 	var empty bool
 	err := tx.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM design_proposal_options o WHERE o.proposal_id = ?
@@ -690,9 +686,7 @@ func sendProposalDraft(ctx context.Context, tx *Tx, id int64, now string) error 
 	if empty {
 		return fmt.Errorf("%w: every proposal option needs content", ErrInvalid)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE design_proposals SET status = ?, sent_at = ?, updated_at = ? WHERE id = ?`, ProposalSent, now, now, id); err != nil {
-		return fmt.Errorf("send proposal: %w", err)
-	}
+	tx.later(`UPDATE design_proposals SET status = ?, sent_at = ?, updated_at = ? WHERE id = ?`, ProposalSent, now, now, id)
 	return nil
 }
 
@@ -850,10 +844,7 @@ func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReply
 			return err
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE design_proposals SET `+answer+`, client_comment = ? WHERE id = ?`, status, now, name, by.IP, by.UserAgent, input.Comment, id); err != nil {
-			return fmt.Errorf("answer proposal: %w", err)
-		}
+		tx.later(`UPDATE design_proposals SET `+answer+`, client_comment = ? WHERE id = ?`, status, now, name, by.IP, by.UserAgent, input.Comment, id)
 		return touchCase(ctx, tx, state.caseID, now)
 	})
 }

@@ -301,11 +301,8 @@ func touchMilestoneCase(ctx context.Context, tx *Tx, milestoneID int64, now stri
 }
 
 func resolvePendingTransferReports(ctx context.Context, tx *Tx, milestoneID int64, now string) error {
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ? WHERE milestone_id = ? AND resolution = ''`,
-		transferReportRecorded, now, milestoneID); err != nil {
-		return fmt.Errorf("resolve transfer reports: %w", err)
-	}
+	tx.later(`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ? WHERE milestone_id = ? AND resolution = ''`,
+		transferReportRecorded, now, milestoneID)
 	return nil
 }
 

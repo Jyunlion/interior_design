@@ -328,7 +328,7 @@ func (s *Store) SaveSurfaces(ctx context.Context, caseID int64, input SurfacesIn
 	if err != nil {
 		return SurfaceSchedule{}, err
 	}
-	return s.CaseSurfaces(ctx, caseID)
+	return answer(s, SurfaceSchedule{}, func() (SurfaceSchedule, error) { return s.CaseSurfaces(ctx, caseID) })
 }
 
 type surfaceRow struct {
@@ -345,22 +345,16 @@ func replaceSurfaces(ctx context.Context, tx *Tx, caseID int64, surfaces []Surfa
 			rows = append(rows, surfaceRow{Space: surface.Space, Surface: surface.Surface, SurfaceFinishSpec: finish})
 		}
 	}
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM case_surfaces WHERE case_id = ? AND (space, surface) IN (SELECT * FROM unnest(CAST(? AS TEXT[]), CAST(? AS TEXT[])))`, caseID, spaces, kinds); err != nil {
-		return fmt.Errorf("clear surfaces: %w", err)
-	}
+	tx.later(`DELETE FROM case_surfaces WHERE case_id = ? AND (space, surface) IN (SELECT * FROM unnest(CAST(? AS TEXT[]), CAST(? AS TEXT[])))`, caseID, spaces, kinds)
 	encoded, err := json.Marshal(rows)
 	if err != nil {
 		return fmt.Errorf("encode surfaces: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO case_surfaces (case_id, space, surface, part, width_cm, height_cm, selection_id, material, waste_percent, skipped, created_at)
+	tx.later(`INSERT INTO case_surfaces (case_id, space, surface, part, width_cm, height_cm, selection_id, material, waste_percent, skipped, created_at)
 		 SELECT ?, f.space, f.surface, f.part, f."widthCm", f."heightCm", NULLIF(f."selectionId", 0), f.material, f."wastePercent", f.skipped, ?
 		 FROM ROWS FROM (jsonb_to_recordset(CAST(? AS JSONB)) AS (space TEXT, surface TEXT, part TEXT, "widthCm" INTEGER, "heightCm" INTEGER, "selectionId" BIGINT, material TEXT, "wastePercent" INTEGER, skipped BOOLEAN))
 		   WITH ORDINALITY f(space, surface, part, "widthCm", "heightCm", "selectionId", material, "wastePercent", skipped, position)
-		 ORDER BY f.position`, caseID, now, string(encoded)); err != nil {
-		return fmt.Errorf("insert surfaces: %w", err)
-	}
+		 ORDER BY f.position`, caseID, now, string(encoded))
 	return nil
 }
 

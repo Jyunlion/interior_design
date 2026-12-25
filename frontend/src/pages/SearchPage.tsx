@@ -7,6 +7,7 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import AnswerList from '../components/search/AnswerList.tsx'
+import SampleCaseButton from '../components/SampleCaseButton.tsx'
 import RecentList from '../components/search/RecentList.tsx'
 import { type AppFeature, findFeatures } from '../lib/appFeatures.ts'
 import { telHref } from '../lib/contactLinks.ts'
@@ -14,7 +15,7 @@ import { formatMoney } from '../lib/format.ts'
 import { isComposing } from '../lib/keyPress.ts'
 import { searchField } from '../lib/openSearch.ts'
 import { rememberSearch } from '../lib/recents.ts'
-import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
+import { highlightParts, offersSample, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
 import { halfTyped } from '../lib/searchAnswers.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/search.css'
@@ -234,6 +235,8 @@ function SearchPage() {
   const synonyms = shown?.results?.synonyms ?? []
   const answers = shown?.answers ?? []
   const features = findFeatures(shown?.query ?? trimmed)
+  const sampleOffered = shown?.results ? offersSample(shown.query, groups) : false
+  const nearby = features.length > 0 || sampleOffered
   const terms = [...(shown?.results?.terms ?? []), ...synonyms]
   return (
     <main className="page page--with-bar" onKeyDown={move}>
@@ -265,6 +268,7 @@ function SearchPage() {
         {answers.length > 0 && <AnswerList key={shown?.query} answers={answers} />}
         {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
         {features.length > 0 && <FeatureLinks features={features} />}
+        {sampleOffered && <SampleCaseButton />}
         {loading && !found?.results && (
           <p className="muted" role="status">
             搜尋中…
@@ -272,7 +276,7 @@ function SearchPage() {
         )}
         {shown?.results && groups.length === 0 && answers.length === 0 && (
           <p className="empty">
-            {features.length > 0 ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{features.length > 0 ? '' : '的紀錄'}。
+            {nearby ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{nearby ? '' : '的紀錄'}。
           </p>
         )}
         {groups.map((group) => (
