@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { errorMessage, intakeApi } from '../../api/client.ts'
+import { errorMessage } from '../../api/client.ts'
+import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
 import { intakeMessage, intakeStatus } from '../../lib/clientIntakes.ts'
 import { mapHref, telHref } from '../../lib/contactLinks.ts'

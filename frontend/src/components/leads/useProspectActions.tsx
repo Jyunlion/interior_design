@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
+import { errorMessage, leadApi } from '../../api/client.ts'
+import { intakeApi } from '../../api/intakes.ts'
 import { intakeMessage } from '../../lib/clientIntakes.ts'
 import { recordTodoReminder } from '../../lib/clientTodoReminders.ts'
 import { estimatePath } from '../../lib/estimates.ts'

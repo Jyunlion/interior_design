@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { errorMessage, materialPhotoUrl, materialsApi } from '../api/client.ts'
+import { errorMessage } from '../api/client.ts'
+import { materialPhotoUrl, materialsApi } from '../api/materials.ts'
 import type { Material } from '../api/types.ts'
 import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'

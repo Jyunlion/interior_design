@@ -57,7 +57,6 @@ import type {
   DesignAgreementInput,
   Proposal,
   ProposalInput,
-  ProposalItemInput,
   ProposalReplyInput,
   ProposalSelection,
   ProposalSelectionsInput,
@@ -169,16 +168,13 @@ import type { CrewAgreedPaySaved } from './types.ts'
 import { transferBatchInput, transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
-import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
-import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
-import { agendaLineInput, agendaMinutesInput, agendaOwnLineInput, agendaPick, agendaPicksInput, selectionInPersonInput } from './inputs.ts'
-import type { AgendaLineInput, AgendaPick, MeetingAgenda, MeetingChanges } from './types.ts'
-import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
+import type { ClientIntakeShare } from './types.ts'
+import { leadPauseInput } from './inputs.ts'
 import { estimateInput } from './inputs.ts'
 import { unneededItemsInput } from './inputs.ts'
 import type { QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import type { CaseEstimates, Estimate, EstimateInput, EstimateSuggestion } from './types.ts'
-import type { IntakeMeetingInput, LeadBoard, LeadKind } from './types.ts'
+import type { LeadBoard, LeadKind } from './types.ts'
 import type { TransferBatchDismissal, TransferBatchInput, TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentDueInput, paymentInput } from './inputs.ts'
@@ -209,8 +205,7 @@ import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput, measurementOpeningInput } from './inputs.ts'
 import { extraRevisionInput, validUntilInput } from './inputs.ts'
-import type { Material, MaterialInput, SavedMaterial } from './types.ts'
-import { materialInput } from './inputs.ts'
+import type { Material } from './types.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
@@ -854,50 +849,6 @@ export function studioLogoUrl(logo: StudioLogo): string {
   return `/api/studio-logo/${logo.version}`
 }
 
-export const intakeApi = {
-  list: () => request<ClientIntake[]>('GET', '/client-intakes'),
-  get: (id: number) => request<ClientIntake>('GET', `/client-intakes/${id}`),
-  create: (input: ClientIntakeCreateInput) => request<ClientIntake>('POST', '/client-intakes', clientIntakeCreateInput(input)),
-  update: (id: number, input: ClientIntakeCreateInput) => request<ClientIntake>('PUT', `/client-intakes/${id}`, clientIntakeCreateInput(input)),
-  disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
-  enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
-  recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),
-  setMeeting: (id: number, input: IntakeMeetingInput) => request<ClientIntake>('PUT', `/client-intakes/${id}/meeting`, intakeMeetingInput(input)),
-  createCase: (id: number, input: CaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, caseInput(input)),
-  submit: (token: string, input: ClientIntakeInput) =>
-    request<ClientIntakeShare>('PUT', `/share/${encodeURIComponent(token)}/intake`, clientIntakeInput(input)),
-  uploadPhoto: (token: string, file: File) => {
-    const form = new FormData()
-    form.append('photo', file)
-    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/intake-photos`, form)
-  },
-}
-
-export function intakePhotoUrl(id: number): string {
-  return `/api/client-intake-photos/${id}`
-}
-
-export function shareIntakePhotoUrl(token: string, id: number): string {
-  return `/api/share/${encodeURIComponent(token)}/intake-photos/${id}`
-}
-
-export const materialsApi = {
-  list: () => request<Material[]>('GET', '/materials'),
-  get: (id: number) => request<Material>('GET', `/materials/${id}`),
-  create: (input: MaterialInput) => request<Material>('POST', '/materials', materialInput(input)),
-  update: (id: number, input: MaterialInput) => request<Material>('PUT', `/materials/${id}`, materialInput(input)),
-  delete: (id: number) => request<void>('DELETE', `/materials/${id}`),
-  toSelection: (caseId: number, materialId: number) => request<SelectionInput>('POST', `/cases/${caseId}/selection-from-material/${materialId}`),
-  toProposalItem: (caseId: number, materialId: number) => request<ProposalItemInput>('POST', `/cases/${caseId}/proposal-item-from-material/${materialId}`),
-  saveProposalItem: (itemId: number, input: SelectionTradeInput) => request<SavedMaterial>('POST', `/proposal-items/${itemId}/material`, selectionTradeInput(input)),
-  saveSelection: (selectionId: number) => request<SavedMaterial>('POST', `/selections/${selectionId}/material`),
-  uploadPhoto: (file: File) => {
-    const form = new FormData()
-    form.append('photo', file)
-    return request<{ id: number }>('POST', '/material-photos', form)
-  },
-}
-
 export const estimatesApi = {
   list: (caseId: number) => request<CaseEstimates>('GET', `/cases/${caseId}/estimates`),
   start: (caseId: number) => request<Estimate>('POST', `/cases/${caseId}/estimates`),
@@ -933,16 +884,6 @@ export const itemSizesApi = {
 
 export const finalDesignApi = {
   get: (caseId: number) => request<FinalDesign>('GET', `/cases/${caseId}/final-design`),
-}
-
-export const agendaApi = {
-  get: (caseId: number) => request<MeetingAgenda>('GET', `/cases/${caseId}/meeting-agenda`),
-  add: (caseId: number, title: string) => request<MeetingAgenda>('POST', `/cases/${caseId}/meeting-agenda/lines`, agendaOwnLineInput({ title })),
-  save: (caseId: number, input: AgendaLineInput) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/lines`, agendaLineInput(input)),
-  pick: (caseId: number, lines: AgendaPick[], picked: boolean) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/picks`, agendaPicksInput({ lines: lines.map(agendaPick), picked })),
-  start: (caseId: number) => request<MeetingChanges>('POST', `/cases/${caseId}/meeting-agenda/start`),
-  choose: (selectionId: number, chosen: boolean) => request<Selection>('POST', `/selections/${selectionId}/in-person`, selectionInPersonInput({ chosen })),
-  createMeeting: (caseId: number, changes: string[]) => request<MeetingNote>('POST', `/cases/${caseId}/meeting-agenda/meetings`, agendaMinutesInput({ changes })),
 }
 
 export const outletsApi = {
@@ -1008,10 +949,6 @@ export const workOrdersApi = {
   skip: (visitId: number, sourceKeys: string[]) => request<CrewAssignment>('POST', `/schedule/${visitId}/work-orders/skip`, crewWorkOrderSkipInput({ sourceKeys })),
   confirm: (token: string, id: number, name: string) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/work-orders/${id}/confirm`, workOrderConfirmInput({ name })),
   object: (token: string, id: number, input: CrewWorkOrderObjectionInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/work-orders/${id}/object`, crewWorkOrderObjectionInput(input)),
-}
-
-export function materialPhotoUrl(id: number): string {
-  return `/api/material-photos/${id}`
 }
 
 export function annualSummaryExportUrl(year: string): string {

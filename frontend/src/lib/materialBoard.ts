@@ -1,4 +1,5 @@
-import { materialPhotoUrl, photoUrl } from '../api/client.ts'
+import { photoUrl } from '../api/client.ts'
+import { materialPhotoUrl } from '../api/materials.ts'
 import type { CaseSpaces, Material, Proposal, ProposalColor, ProposalItem, SpaceBoard, SpaceChoice, SpaceSheet } from '../api/types.ts'
 import { type BoardColor, type BoardContent, type BoardFormat, type BoardPiece, type BoardStudio, type BoardStyle, mostColors, mostPieces } from './boardLayout.ts'
 import { choicesHere } from './boardPieces.ts'

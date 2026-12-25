@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, materialsApi, studioLogoApi, studioLogoUrl } from '../api/client.ts'
+import { api, studioLogoApi, studioLogoUrl } from '../api/client.ts'
+import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, ProposalOption } from '../api/types.ts'
 import BoardEditor, { type BoardOwner } from '../components/board/BoardEditor.tsx'

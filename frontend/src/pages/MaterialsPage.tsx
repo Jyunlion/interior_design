@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { materialsApi } from '../api/client.ts'
+import { materialsApi } from '../api/materials.ts'
 import type { Material } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import BoardLink from '../components/board/BoardLink.tsx'

@@ -26,6 +26,7 @@ const (
 	homeChunk     = "home"
 	caseChunk     = "case"
 	designerChunk = "designer"
+	routesChunk   = "routes"
 )
 
 var casePagePath = regexp.MustCompile(`^/cases/\d+/?$`)
@@ -112,7 +113,7 @@ func designerPageTarget(r *http.Request) (string, string) {
 func (s *staticSite) serveDesignerIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
 	chunk, tabSource := designerPageTarget(r)
 	index, ok := s.loadPreloadIndex(info, chunk+":"+tabSource, func(manifest map[string]viteChunk) []string {
-		return chunkAssets(manifest, chunkKey(manifest, chunk), tabSource)
+		return chunkAssets(manifest, chunkKey(manifest, routesChunk), chunkKey(manifest, chunk), tabSource)
 	})
 	if !ok {
 		http.NotFound(w, r)

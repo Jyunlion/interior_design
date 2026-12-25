@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { agendaApi, api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage } from '../../api/client.ts'
+import { agendaApi } from '../../api/agenda.ts'
 import type { Case, CaseClientTodo, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
 import { agendaRecordPath, openedFromAgenda } from '../../lib/agendaPath.ts'
 import { selectionsBoardPath } from '../../lib/boardPaths.ts'

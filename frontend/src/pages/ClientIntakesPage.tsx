@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { errorMessage, intakeApi, leadApi } from '../api/client.ts'
+import { errorMessage, leadApi } from '../api/client.ts'
+import { intakeApi } from '../api/intakes.ts'
 import type { ClientIntake, LeadBoard } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'

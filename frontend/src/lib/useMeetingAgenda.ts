@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { agendaApi, api, errorMessage } from '../api/client.ts'
+import { api, errorMessage } from '../api/client.ts'
+import { agendaApi } from '../api/agenda.ts'
 import type { AgendaLine, AgendaLineInput, Case, MeetingAgenda, MeetingNote } from '../api/types.ts'
 import { type Autosaver, createAutosaver } from './autosave.ts'
 import { agendaEdit, isWritten } from './meetingAgenda.ts'
