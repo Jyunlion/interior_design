@@ -77,9 +77,7 @@ func keepPinsOfVersion(ctx context.Context, tx *Tx, drawing planDrawing, version
 	if err != nil {
 		return fmt.Errorf("encode pins of version: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET version_pins = ? WHERE group_id = ? AND version = ?`, string(kept), drawing.groupID, version); err != nil {
-		return fmt.Errorf("keep pins of version: %w", err)
-	}
+	tx.later(`UPDATE case_documents SET version_pins = ? WHERE group_id = ? AND version = ?`, string(kept), drawing.groupID, version)
 	return nil
 }
 

@@ -139,7 +139,7 @@ func (s *Store) CreateSiteLog(ctx context.Context, caseID int64, input SiteLogIn
 	if err != nil {
 		return SiteLog{}, err
 	}
-	return s.loadSiteLog(ctx, id)
+	return answer(s, SiteLog{ID: id}, func() (SiteLog, error) { return s.loadSiteLog(ctx, id) })
 }
 
 func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input SiteLogInput) (int64, error) {
@@ -152,33 +152,53 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	}
 	now := s.timestamp()
 	var id int64
-	err = tx.QueryRowContext(ctx,
-		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, crews, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, crews, now).Scan(&id)
+	attached := []int64{}
+	err = eachRow(ctx, tx, "new site log",
+		`WITH log AS (INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, crews, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id),
+		 attached AS (UPDATE photos SET site_log_id = log.id, log_position = given.position FROM log, `+givenLogPhotos+` RETURNING photos.id)
+		 SELECT id, TRUE FROM log UNION ALL SELECT id, FALSE FROM attached`,
+		[]any{caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, crews, now, 1, input.PhotoIDs, caseID},
+		func(row rowScanner) error {
+			var rowID int64
+			var isLog bool
+			if err := row.Scan(&rowID, &isLog); err != nil {
+				return err
+			}
+			if isLog {
+				id = rowID
+			} else {
+				attached = append(attached, rowID)
+			}
+			return nil
+		})
 	if err != nil {
-		return 0, fmt.Errorf("insert site log: %w", err)
-	}
-	if err := attachLogPhotos(ctx, tx, caseID, id, input, 1); err != nil {
 		return 0, err
 	}
+	if err := ensureAttached(input.PhotoIDs, attached); err != nil {
+		return 0, err
+	}
+	captionLogPhotos(tx, input)
 	return id, touchCase(ctx, tx, caseID, now)
 }
 
+const givenLogPhotos = `(SELECT id, MAX(place) + CAST(? AS BIGINT) - 1 AS position FROM unnest(CAST(? AS BIGINT[])) WITH ORDINALITY listed(id, place) GROUP BY id) given
+		 WHERE photos.id = given.id AND photos.case_id = ? AND photos.transfer_milestone_id IS NULL`
+
 func attachLogPhotos(ctx context.Context, tx *Tx, caseID, logID int64, input SiteLogInput, from int) error {
-	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, logID); err != nil {
+	if err := attachEach(ctx, tx, input.PhotoIDs, `UPDATE photos SET site_log_id = ?, log_position = given.position FROM `+givenLogPhotos+` RETURNING photos.id`,
+		logID, from, input.PhotoIDs, caseID); err != nil {
 		return err
 	}
-	for i, photoID := range input.PhotoIDs {
-		if _, err := tx.ExecContext(ctx, reorderedLogPhotos, from+i, photoID); err != nil {
-			return fmt.Errorf("order log photos: %w", err)
-		}
+	captionLogPhotos(tx, input)
+	return nil
+}
+
+func captionLogPhotos(tx *Tx, input SiteLogInput) {
+	for _, photoID := range input.PhotoIDs {
 		if caption, given := input.Captions[photoID]; given {
-			if _, err := tx.ExecContext(ctx, recaptionedLogPhoto, caption, photoID); err != nil {
-				return fmt.Errorf("caption log photo: %w", err)
-			}
+			tx.later(recaptionedLogPhoto, caption, photoID)
 		}
 	}
-	return nil
 }
 
 const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at, crews, ` + logCaptionsByPhoto

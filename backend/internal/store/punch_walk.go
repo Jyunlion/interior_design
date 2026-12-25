@@ -79,9 +79,7 @@ func markPunchPhoto(ctx context.Context, tx *Tx, id int64, mark *PunchMark) erro
 		photo = sql.NullInt64{Int64: mark.PhotoID, Valid: true}
 		x, y = sql.NullFloat64{Float64: mark.X, Valid: true}, sql.NullFloat64{Float64: mark.Y, Valid: true}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET mark_photo_id = ?, mark_x = ?, mark_y = ? WHERE id = ?`, photo, x, y, id); err != nil {
-		return fmt.Errorf("mark punch photo: %w", err)
-	}
+	tx.later(`UPDATE punch_items SET mark_photo_id = ?, mark_x = ?, mark_y = ? WHERE id = ?`, photo, x, y, id)
 	return nil
 }
 

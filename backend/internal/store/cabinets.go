@@ -52,7 +52,7 @@ var cabinetList = clientList[Cabinet, CabinetLine]{
 	columns: `id, case_id, ` + cabinetSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
 	scan:    scanCabinet,
 	restore: restoreCabinet,
-	insert:  insertCabinet,
+	insert:  insertCabinets,
 }
 
 const cabinetSpecColumns = `space, name, kind, form, width_cm, depth_cm, height_cm, to_ceiling, door, board, hardware, interior, note`
@@ -243,7 +243,7 @@ func (s *Store) cabinetsAfter(ctx context.Context, caseID int64, err error) (Cab
 	if err != nil {
 		return CabinetList{}, err
 	}
-	return s.CaseCabinets(ctx, caseID)
+	return answer(s, CabinetList{}, func() (CabinetList, error) { return s.CaseCabinets(ctx, caseID) })
 }
 
 func (s *Store) AddCabinets(ctx context.Context, caseID int64, input CabinetsInput) (CabinetList, error) {
@@ -258,14 +258,12 @@ func (s *Store) AddCabinets(ctx context.Context, caseID int64, input CabinetsInp
 	return s.cabinetsAfter(ctx, caseID, addListLines(ctx, s, cabinetList, caseID, lines))
 }
 
-func insertCabinet(ctx context.Context, tx *Tx, caseID int64, line CabinetLine, now string) (int64, error) {
-	args := append(append([]any{caseID}, line.values()...), line.AddedByClient, line.AddedByClient, now)
-	var id int64
-	if err := tx.QueryRowContext(ctx, `INSERT INTO case_cabinets (case_id, `+cabinetSpecColumns+`, added_by_client, needs_review, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, args...).Scan(&id); err != nil {
-		return 0, fmt.Errorf("insert cabinet: %w", err)
+func insertCabinets(ctx context.Context, tx *Tx, caseID int64, lines []CabinetLine, now string) ([]int64, error) {
+	rows := make([][]any, len(lines))
+	for i, line := range lines {
+		rows[i] = append(append([]any{caseID}, line.values()...), line.AddedByClient, line.AddedByClient, now)
 	}
-	return id, nil
+	return addRows(ctx, tx, "cabinets", `case_cabinets (case_id, `+cabinetSpecColumns+`, added_by_client, needs_review, created_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
 }
 
 func restoreCabinet(ctx context.Context, tx *Tx, caseID int64, line CabinetLine, now string) error {

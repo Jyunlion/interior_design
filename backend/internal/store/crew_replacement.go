@@ -26,7 +26,7 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 	if phoneDigits(input.CrewPhone) == phoneDigits(before.phone) {
 		input.CrewPhone = ""
 	}
-	for _, step := range []deleteStep{
+	if err := tx.execTogether(ctx, []statement{
 		{`UPDATE crew_assignments SET known_starts_on = '', known_ends_on = '', known_confirmed = FALSE, dates_changed_at = NULL, dates_seen_at = NULL,
 		   confirmed_at = NULL, confirmed_by = '', pay_acked_at = NULL, pay_acked_by = '', pay_acked_amount = NULL, pay_acked_per_day = FALSE,
 		   reschedule_requested_at = NULL, reschedule_by = '', reschedule_starts_on = '', reschedule_ends_on = '', reschedule_reason = '', reschedule_after_move = FALSE, designer_memo = '', work_order_skipped = '[]' WHERE id = ?`, []any{id}},
@@ -34,11 +34,10 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 		{`DELETE FROM crew_content_views WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM crew_date_sends WHERE crew_assignment_id = ?`, []any{id}},
 		{`UPDATE crew_drawing_views SET crew_assignment_id = NULL WHERE crew_assignment_id = ?`, []any{id}},
-	} {
-		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return input, fmt.Errorf("start over for replaced crew: %w", err)
-		}
+	}); err != nil {
+		return input, fmt.Errorf("start over for replaced crew: %w", err)
 	}
+
 	return input, revokeShareLinks(ctx, tx, ShareCrew, id, s.timestamp())
 }
 

@@ -291,10 +291,8 @@ func (s *Store) CreateScheduleDraft(ctx context.Context, caseID int64, input Sch
 		}
 		now := s.timestamp()
 		key = textFingerprint(fmt.Sprint(caseID, now))
-		for _, visit := range visits {
-			if _, err := s.insertCrewAssignment(ctx, tx, caseID, visit, key, now); err != nil {
-				return err
-			}
+		if _, err := s.insertCrewAssignments(ctx, tx, caseID, visits, key, now); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

@@ -76,6 +76,9 @@ func readOf[T any](target *T, id int64, read func(context.Context, int64) (T, er
 
 func (s *Store) caseExists(caseID int64) func(context.Context) error {
 	return func(ctx context.Context) error {
+		if s.writesOnly {
+			return nil
+		}
 		_, err := s.GetCase(ctx, caseID)
 		return err
 	}

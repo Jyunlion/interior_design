@@ -1,4 +1,4 @@
-import type { SearchHit, SearchKind } from '../api/types.ts'
+import type { SearchGroup, SearchHit, SearchKind } from '../api/types.ts'
 import { agendaPath, meetingAnchor } from './agendaPath.ts'
 import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
@@ -175,4 +175,11 @@ export function highlightParts(text: string, terms: string[]): HighlightPart[] {
     .split(pattern)
     .filter(Boolean)
     .map((part) => ({ text: part, match: needles.some((needle) => new RegExp(`^${needle}$`, 'i').test(part)) }))
+}
+
+const sampleWords = ['範例', '示範', '教學', '試用']
+
+export function offersSample(query: string, groups: SearchGroup[]): boolean {
+  const sampleFound = groups.some(({ kind, hits }) => kind === 'case' && hits.some(({ caseName, title }) => (title || caseName).startsWith('範例')))
+  return !sampleFound && sampleWords.some((word) => query.includes(word))
 }

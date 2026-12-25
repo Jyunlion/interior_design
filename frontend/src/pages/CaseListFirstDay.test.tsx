@@ -112,6 +112,14 @@ describe('CaseListPage first day guide', () => {
     const [, newCase, quote] = stepRows()
     expect(newCase).toHaveTextContent('已完成')
     expect(within(quote).getByRole('link')).toHaveAttribute('href', '/cases/7?tab=quotes')
+    expect(screen.getByRole('button', { name: '看範例案件' })).toBeInTheDocument()
+  })
+
+  it('stops offering the sample beside a first case once it is in the list', async () => {
+    stubApi({ cases: [makeCase(7), { ...makeCase(9), sample: true }], studio: filledStudio })
+    renderHome()
+    await screen.findByRole('list', { name: '第一天三步驟' })
+    expect(screen.queryByRole('button', { name: '看範例案件' })).toBeNull()
   })
 
   it('hides the guide once a draft quote exists', async () => {
@@ -157,7 +165,7 @@ describe('CaseListPage first day guide', () => {
     )
     const button = await screen.findByRole('button', { name: '看範例案件' })
     fireEvent.click(button)
-    expect(screen.getByRole('button', { name: '正在準備範例…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '正在準備範例，再等幾秒…' })).toBeDisabled()
     fireEvent.click(button)
     expect(await screen.findByText('範例打開了')).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/sample-case'))).toHaveLength(1)

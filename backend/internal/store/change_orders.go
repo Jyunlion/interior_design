@@ -190,7 +190,7 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 	if err != nil {
 		return ChangeOrder{}, err
 	}
-	return s.loadChangeOrder(ctx, id)
+	return answer(s, ChangeOrder{ID: id}, func() (ChangeOrder, error) { return s.loadChangeOrder(ctx, id) })
 }
 
 func nextChangeOrderNumber(ctx context.Context, q scopeQueryer, caseID int64) (int64, error) {
@@ -256,9 +256,7 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
 			return err
 		}
-		if err := unparkChangeOrder(ctx, tx, id, s.timestamp()); err != nil {
-			return err
-		}
+		unparkChangeOrder(tx, id, s.timestamp())
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
@@ -297,7 +295,7 @@ func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selec
 	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
 		return err
 	}
-	for _, step := range []deleteStep{
+	if err := tx.execTogether(ctx, []statement{
 		{`UPDATE crew_issues SET change_order_id = NULL WHERE change_order_id = ?`, []any{id}},
 		{`UPDATE client_requests SET status = ?, change_order_id = NULL, resolved_at = NULL WHERE change_order_id = ?`, []any{ClientRequestReceived, id}},
 		{`UPDATE cases SET last_shown_change_order_number = GREATEST(last_shown_change_order_number, o.number)
@@ -305,11 +303,10 @@ func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selec
 			  WHERE o.id = ? AND cases.id = o.case_id
 			    AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = o.id))`, []any{id, ShareChangeOrder}},
 		{`DELETE FROM change_orders WHERE id = ?`, []any{id}},
-	} {
-		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return fmt.Errorf("delete change order: %w", err)
-		}
+	}); err != nil {
+		return fmt.Errorf("delete change order: %w", err)
 	}
+
 	return nil
 }
 
@@ -346,19 +343,10 @@ func (s *Store) ParkChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 	return s.loadChangeOrder(ctx, id)
 }
 
-func unparkChangeOrder(ctx context.Context, tx *Tx, id int64, now string) error {
-	result, err := tx.ExecContext(ctx, `UPDATE change_orders SET parked_at = NULL WHERE id = ? AND parked_at IS NOT NULL`, id)
-	if err != nil {
-		return fmt.Errorf("unpark change order: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return nil
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET status = ?, handled_at = ? WHERE change_order_id = ? AND status = ?`,
-		CrewIssueHandled, now, id, CrewIssueOpen); err != nil {
-		return fmt.Errorf("handle crew issue of resumed change order: %w", err)
-	}
-	return nil
+func unparkChangeOrder(tx *Tx, id int64, now string) {
+	tx.later(`WITH resumed AS (UPDATE change_orders SET parked_at = NULL WHERE id = ? AND parked_at IS NOT NULL RETURNING id)
+		 UPDATE crew_issues SET status = ?, handled_at = ? WHERE change_order_id IN (SELECT id FROM resumed) AND status = ?`,
+		id, CrewIssueHandled, now, CrewIssueOpen)
 }
 
 func (s *Store) ChangeOrderTaxRate(ctx context.Context, caseID int64) (int, error) {
@@ -386,9 +374,7 @@ func applyChangeOrderAmounts(ctx context.Context, tx *Tx, caseID, id int64, item
 	}
 	subtotal := domain.Total(items)
 	tax := domain.Tax(subtotal, taxRate)
-	if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET total = ?, tax_rate = ?, tax = ? WHERE id = ?`, subtotal+tax, taxRate, tax, id); err != nil {
-		return fmt.Errorf("update change order total: %w", err)
-	}
+	tx.later(`UPDATE change_orders SET total = ?, tax_rate = ?, tax = ? WHERE id = ?`, subtotal+tax, taxRate, tax, id)
 	return nil
 }
 
@@ -396,13 +382,12 @@ func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, inpu
 	if err := replaceItems(ctx, tx, ownerChangeOrder, id, input.Items); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET change_order_id = NULL WHERE change_order_id = ?`, id); err != nil {
-		return fmt.Errorf("detach photos: %w", err)
-	}
+	tx.later(`UPDATE photos SET change_order_id = NULL WHERE change_order_id = ?`, id)
 	return attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerChangeOrder, id)
 }
 
 func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	var token string
 	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
@@ -420,27 +405,21 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		}
 		now := s.timestamp()
 		if status == ChangeOrderDraft {
+			replyBy, err := s.replyDeadline(ctx, tx, id)
+			if err != nil {
+				return err
+			}
 			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
 				return err
 			}
 			if err := applyChangeOrderAmounts(ctx, tx, caseID, id, items); err != nil {
 				return err
 			}
-			replyBy, err := s.replyDeadline(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET sent_at = ?, reply_by = ? WHERE id = ?`, now, replyBy, id); err != nil {
-				return fmt.Errorf("record change order sent time: %w", err)
-			}
+			tx.later(`UPDATE change_orders SET sent_at = ?, reply_by = ? WHERE id = ?`, now, replyBy, id)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id); err != nil {
-			return fmt.Errorf("mark change order sent: %w", err)
-		}
-		if err := unparkChangeOrder(ctx, tx, id, now); err != nil {
-			return err
-		}
-		if _, err := ensureShareLink(ctx, tx, caseID, ShareChangeOrder, id, now); err != nil {
+		tx.later(`UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id)
+		unparkChangeOrder(tx, id, now)
+		if token, err = ensureShareLink(ctx, tx, caseID, ShareChangeOrder, id, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -448,7 +427,7 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 	if err != nil {
 		return ChangeOrder{}, err
 	}
-	return s.loadChangeOrder(ctx, id)
+	return answer(s, ChangeOrder{ID: id, ShareToken: token}, func() (ChangeOrder, error) { return s.loadChangeOrder(ctx, id) })
 }
 
 func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
@@ -505,13 +484,9 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 			}
 		}
 		now := s.timestamp()
-		_, err = tx.ExecContext(ctx,
-			`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?
+		tx.later(`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?
 			 WHERE id = ?`,
 			next, now, name, by.IP, by.UserAgent, rejectReason, id)
-		if err != nil {
-			return fmt.Errorf("decide change order: %w", err)
-		}
 		if approve {
 			if err := applyChangeOrderToPayments(ctx, tx, caseID, id, now); err != nil {
 				return err
@@ -528,7 +503,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 	if err != nil {
 		return ChangeOrder{}, err
 	}
-	return s.loadChangeOrder(ctx, id)
+	return answer(s, ChangeOrder{ID: id}, func() (ChangeOrder, error) { return s.loadChangeOrder(ctx, id) })
 }
 
 func changeOrderState(ctx context.Context, tx *Tx, id int64) (int64, ChangeOrderStatus, error) {

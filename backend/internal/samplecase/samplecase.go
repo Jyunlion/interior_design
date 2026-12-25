@@ -67,11 +67,13 @@ type story struct {
 	crews     map[string]int64
 	placed    map[planItem]int64
 	drawings  map[string]store.CaseDocument
+	needIDs   map[string]int64
+	payments  []store.PaymentMilestone
 }
 
 func newStory(sample *store.SampleCase, days workDays) *story {
 	return &story{SampleCase: sample, days: days, client: store.Requester{Name: clientName}, pictures: map[string]int64{},
-		chosen: map[string]int64{}, crews: map[string]int64{}, placed: map[planItem]int64{}, drawings: map[string]store.CaseDocument{}}
+		chosen: map[string]int64{}, crews: map[string]int64{}, placed: map[planItem]int64{}, drawings: map[string]store.CaseDocument{}, needIDs: map[string]int64{}}
 }
 
 func (s *story) tell(ctx context.Context) error {
@@ -133,9 +135,10 @@ func (s *story) sendAndOpen(ctx context.Context, kind store.ShareKind, targetID 
 	if err != nil {
 		return err
 	}
-	if err := s.RecordShareLinkSent(ctx, token); err != nil {
-		return err
-	}
-	_, err = s.RecordShareOpen(ctx, token)
+	return s.open(ctx, token)
+}
+
+func (s *story) open(ctx context.Context, token string) error {
+	_, err := s.RecordShareOpen(ctx, token)
 	return err
 }

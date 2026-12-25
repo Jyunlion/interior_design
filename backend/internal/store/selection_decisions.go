@@ -267,12 +267,9 @@ func (s *Store) SetSelectionDecideBy(ctx context.Context, selectionID int64, inp
 }
 
 func decidePlaceBy(ctx context.Context, tx *Tx, selectionID int64, input SelectionDecideByInput) error {
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE material_selections s SET decide_by_set = ?, lead_days = COALESCE(CAST(? AS INTEGER), s.lead_days)
+	tx.later(`UPDATE material_selections s SET decide_by_set = ?, lead_days = COALESCE(CAST(? AS INTEGER), s.lead_days)
 		 WHERE s.status = ? AND EXISTS (SELECT 1 FROM material_selections other WHERE `+selectionSamePlace+` AND other.id = ?)`,
-		input.DecideBy, input.LeadDays, SelectionDraft, selectionID); err != nil {
-		return fmt.Errorf("set when a selection must be decided: %w", err)
-	}
+		input.DecideBy, input.LeadDays, SelectionDraft, selectionID)
 	return nil
 }
 

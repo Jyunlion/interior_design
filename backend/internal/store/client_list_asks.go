@@ -85,7 +85,7 @@ func (list clientList[I, L]) askChange(ctx context.Context, s *Store, caseID int
 				}
 			}
 		}
-		return list.saveAsk(ctx, tx, caseID, *state, message, written, by, name, now)
+		return list.saveAsk(ctx, tx, caseID, state, message, written, by, name, now)
 	})
 }
 
@@ -97,7 +97,7 @@ func joinedMessage(before, after string) string {
 	return joined
 }
 
-func (list clientList[I, L]) saveAsk(ctx context.Context, tx *Tx, caseID int64, state clientListState[I, L], message string, written []int64, by Requester, name, now string) error {
+func (list clientList[I, L]) saveAsk(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], message string, written []int64, by Requester, name, now string) error {
 	lines, err := json.Marshal(state.sent)
 	if err != nil {
 		return fmt.Errorf("encode asked list: %w", err)
@@ -107,7 +107,7 @@ func (list clientList[I, L]) saveAsk(ctx context.Context, tx *Tx, caseID int64, 
 		return fmt.Errorf("encode asked lines: %w", err)
 	}
 	if !state.asked() {
-		if err := list.settleAsk(ctx, tx, caseID, now); err != nil {
+		if err := list.settleAsk(ctx, tx, caseID, state, now); err != nil {
 			return err
 		}
 	}
@@ -118,20 +118,25 @@ func (list clientList[I, L]) saveAsk(ctx context.Context, tx *Tx, caseID int64, 
 		caseID, list.share, message, string(lines), string(ids), now, name, by.IP, by.UserAgent); err != nil {
 		return fmt.Errorf("save list ask: %w", err)
 	}
+	state.ask = &ListAsk[L]{Message: message, Lines: slices.Clone(state.sent), LineIDs: written, AskedAt: mustParseTime(now), AskedBy: name}
 	return nil
 }
 
-func (list clientList[I, L]) answerAsk(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE client_list_asks SET answered_at = ? WHERE case_id = ? AND list = ? AND settled_at IS NULL AND answered_at IS NULL`, now, caseID, list.share); err != nil {
-		return fmt.Errorf("answer list ask: %w", err)
+func (list clientList[I, L]) answerAsk(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], now string) error {
+	if !state.asked() {
+		return nil
 	}
+	tx.later(`UPDATE client_list_asks SET answered_at = ? WHERE case_id = ? AND list = ? AND settled_at IS NULL AND answered_at IS NULL`, now, caseID, list.share)
+	state.ask = state.ask.onceAnswered()
 	return nil
 }
 
-func (list clientList[I, L]) settleAsk(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE client_list_asks SET settled_at = ? WHERE case_id = ? AND list = ? AND settled_at IS NULL`, now, caseID, list.share); err != nil {
-		return fmt.Errorf("settle list ask: %w", err)
+func (list clientList[I, L]) settleAsk(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], now string) error {
+	if state.ask == nil {
+		return nil
 	}
+	tx.later(`UPDATE client_list_asks SET settled_at = ? WHERE case_id = ? AND list = ? AND settled_at IS NULL`, now, caseID, list.share)
+	state.ask = nil
 	return nil
 }
 

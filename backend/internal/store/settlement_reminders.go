@@ -69,9 +69,7 @@ func (s *Store) RecordAcceptanceReminder(ctx context.Context, caseID int64) (Sel
 }
 
 func clearAcceptanceReminder(ctx context.Context, tx *Tx, caseID int64) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET acceptance_reminded_at = NULL, acceptance_remind_count = 0 WHERE id = ?`, caseID); err != nil {
-		return fmt.Errorf("clear acceptance reminder: %w", err)
-	}
+	tx.later(`UPDATE cases SET acceptance_reminded_at = NULL, acceptance_remind_count = 0 WHERE id = ?`, caseID)
 	return nil
 }
 

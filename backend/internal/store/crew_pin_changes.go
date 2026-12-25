@@ -204,31 +204,27 @@ func pinChangesBetween(pinsBefore, pinsAfter []CrewPinMark, listsRemoved func(Cr
 }
 
 func holdCrewPins(ctx context.Context, tx *Tx, caseID, groupID int64) error {
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO plan_pin_holds AS h (drawing_group_id, case_id, marks, until)
+	tx.later(`INSERT INTO plan_pin_holds AS h (drawing_group_id, case_id, marks, until)
 		 SELECT ?, ?, COALESCE((SELECT jsonb_agg(`+markOfPin+` ORDER BY p.number)`+pinsForCrews+` AND p.drawing_group_id = ?), '[]')::text, `+placingPinsUntil+`
 		 ON CONFLICT (drawing_group_id) DO UPDATE SET until = excluded.until,
 		   marks = CASE WHEN EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND `+latestDocument+` AND `+placingPins+`) THEN h.marks ELSE excluded.marks END`,
-		groupID, caseID, groupID); err != nil {
-		return fmt.Errorf("hold pin changes while the designer places pins: %w", err)
-	}
+		groupID, caseID, groupID)
 	return nil
 }
 
-func releaseCrewPins(ctx context.Context, tx execer, groupID int64) error {
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM plan_pin_holds h WHERE h.drawing_group_id = ? AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND d.pins_unchecked AND `+latestDocument+`)`, groupID); err != nil {
-		return fmt.Errorf("release pin changes: %w", err)
-	}
-	return nil
-}
+var releaseCheckedPins = `DELETE FROM plan_pin_holds h WHERE h.drawing_group_id = (SELECT finished.group_id FROM case_documents finished WHERE finished.id = ?)
+	AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND d.pins_unchecked AND ` + latestDocument + `)`
 
 func (s *Store) FinishPlacingPins(ctx context.Context, documentID int64) error {
-	document, err := s.GetDocument(ctx, documentID)
+	released, err := s.db.ExecContext(ctx, releaseCheckedPins, documentID)
 	if err != nil {
-		return err
+		return fmt.Errorf("release pin changes: %w", err)
 	}
-	return releaseCrewPins(ctx, s.db, document.GroupID)
+	if held, _ := released.RowsAffected(); held > 0 {
+		return nil
+	}
+	_, err = s.GetDocument(ctx, documentID)
+	return err
 }
 
 var fillCrewPinBaselines = `UPDATE crew_content_views v SET

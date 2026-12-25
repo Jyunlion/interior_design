@@ -186,57 +186,82 @@ func (s *Store) AskClientItemSizes(ctx context.Context, caseID int64, input Clie
 			return err
 		}
 		now := s.timestamp()
-		for _, name := range names {
-			if err := askClientItemSize(ctx, tx, caseID, name, now); err != nil {
-				return err
-			}
+		if err := askSizesOf(ctx, tx, caseID, names, now); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.CaseClientItems(ctx, caseID)
+	return answer(s, nil, func() ([]ClientItem, error) { return s.CaseClientItems(ctx, caseID) })
 }
 
 func lockCase(ctx context.Context, tx *Tx, caseID int64) error {
+	if tx.forSample {
+		return nil
+	}
 	var id int64
 	return notFoundIfNoRows(tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&id))
 }
 
-func askClientItemSize(ctx context.Context, tx *Tx, caseID int64, name, now string) error {
-	result, err := tx.ExecContext(ctx,
-		`UPDATE client_supplied_items SET size_asked_at = CASE WHEN needs_size THEN size_asked_at ELSE ? END, needs_size = TRUE, updated_at = ? WHERE case_id = ? AND name = ?`,
-		now, now, caseID, name)
+func askSizesOf(ctx context.Context, tx *Tx, caseID int64, names []string, now string) error {
+	listed := map[string]bool{}
+	err := eachRow(ctx, tx, "client items asked about", `UPDATE client_supplied_items SET size_asked_at = CASE WHEN needs_size THEN size_asked_at ELSE ? END, needs_size = TRUE, updated_at = ?
+		 WHERE case_id = ? AND name = ANY(?) RETURNING name`, []any{now, now, caseID, names}, func(row rowScanner) error {
+		var name string
+		err := row.Scan(&name)
+		listed[name] = true
+		return err
+	})
 	if err != nil {
-		return fmt.Errorf("ask client item size: %w", err)
+		return err
 	}
-	if affected, _ := result.RowsAffected(); affected > 0 {
-		return nil
+	rows := [][]any{}
+	for _, name := range names {
+		if !listed[name] {
+			rows = append(rows, []any{caseID, name, now, now, now})
+		}
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO client_supplied_items (case_id, name, needs_size, size_asked_at, created_at, updated_at) VALUES (?, ?, TRUE, ?, ?, ?)`,
-		caseID, name, now, now, now); err != nil {
-		return fmt.Errorf("insert client item to ask about: %w", err)
-	}
-	return nil
+	_, err = addRows(ctx, tx, "client items to ask about", `client_supplied_items (case_id, name, needs_size, size_asked_at, created_at, updated_at)`, `(?, ?, TRUE, ?, ?, ?)`, rows)
+	return err
 }
 
 func lockClientItemSize(ctx context.Context, tx *Tx, caseID, id int64, seen int) (ClientItem, error) {
-	item, err := scanClientItem(tx.QueryRowContext(ctx, `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE id = ? FOR UPDATE`, id))
+	items, err := lockClientItemSizes(ctx, tx, caseID, []SeenClientItemSize{{ID: id, Seen: seen}})
 	if err != nil {
-		return ClientItem{}, notFoundIfNoRows(err)
+		return ClientItem{}, err
 	}
-	if item.CaseID != caseID {
-		return ClientItem{}, ErrNotFound
+	return items[id], nil
+}
+
+func lockClientItemSizes(ctx context.Context, tx *Tx, caseID int64, seen []SeenClientItemSize) (map[int64]ClientItem, error) {
+	ids := make([]int64, len(seen))
+	for i, item := range seen {
+		ids[i] = item.ID
 	}
-	if !item.NeedsSize {
-		return ClientItem{}, fmt.Errorf("%w: the size of this item is not asked for", ErrWrongState)
+	items := map[int64]ClientItem{}
+	err := eachRow(ctx, tx, "client items to lock", `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE id = ANY(?) ORDER BY id FOR UPDATE`, []any{ids}, func(row rowScanner) error {
+		item, err := scanClientItem(row)
+		items[item.ID] = item
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
-	if item.Size.Revision != seen {
-		return ClientItem{}, fmt.Errorf("%w: the client item size changed since the page was opened", ErrContentChanged)
+	for _, shown := range seen {
+		item, found := items[shown.ID]
+		if !found || item.CaseID != caseID {
+			return nil, ErrNotFound
+		}
+		if !item.NeedsSize {
+			return nil, fmt.Errorf("%w: the size of this item is not asked for", ErrWrongState)
+		}
+		if item.Size.Revision != shown.Seen {
+			return nil, fmt.Errorf("%w: the client item size changed since the page was opened", ErrContentChanged)
+		}
 	}
-	return item, nil
+	return items, nil
 }
 
 func (s *Store) SetClientItemSize(ctx context.Context, id int64, input ClientItemSizeInput) (ClientItem, error) {
@@ -276,12 +301,9 @@ func (s *Store) saveClientItemSize(ctx context.Context, caseID, id int64, input 
 			return err
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE client_supplied_items SET size_plan = ?, brand_model = ?, width_mm = ?, depth_mm = ?, height_mm = ?, voltage = ?,
+		tx.later(`UPDATE client_supplied_items SET size_plan = ?, brand_model = ?, width_mm = ?, depth_mm = ?, height_mm = ?, voltage = ?,
 			   size_revision = size_revision + 1, size_by = ?, size_at = ?, size_used = ?, size_changed = ?, updated_at = ? WHERE id = ?`,
-			spec.Plan, spec.BrandModel, spec.WidthMm, spec.DepthMm, spec.HeightMm, spec.Voltage, by, now, usedText, used != nil && *used != spec, now, id); err != nil {
-			return fmt.Errorf("save client item size: %w", err)
-		}
+			spec.Plan, spec.BrandModel, spec.WidthMm, spec.DepthMm, spec.HeightMm, spec.Voltage, by, now, usedText, used != nil && *used != spec, now, id)
 		if withPhotos != nil {
 			if err := withPhotos(tx, item); err != nil {
 				return err
@@ -292,7 +314,7 @@ func (s *Store) saveClientItemSize(ctx context.Context, caseID, id int64, input 
 	if err != nil {
 		return ClientItem{}, err
 	}
-	return s.getClientItem(ctx, id)
+	return answer(s, ClientItem{ID: id}, func() (ClientItem, error) { return s.getClientItem(ctx, id) })
 }
 
 func usedSpecText(used *ClientItemSpec) (sql.NullString, error) {
@@ -307,9 +329,7 @@ func usedSpecText(used *ClientItemSpec) (sql.NullString, error) {
 }
 
 func replaceClientItemPhotos(ctx context.Context, tx *Tx, item ClientItem, photoIDs []int64) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET client_item_id = NULL WHERE client_item_id = ? AND NOT (id = ANY(?))`, item.ID, nonNilIDs(photoIDs)); err != nil {
-		return fmt.Errorf("detach client item photos: %w", err)
-	}
+	tx.later(`UPDATE photos SET client_item_id = NULL WHERE client_item_id = ? AND NOT (id = ANY(?))`, item.ID, nonNilIDs(photoIDs))
 	added := slices.DeleteFunc(slices.Clone(photoIDs), func(id int64) bool { return slices.Contains(item.Size.PhotoIDs, id) })
 	return attachUnclaimedClientPhotos(ctx, tx, item.CaseID, added, photoOwnerClientItem, item.ID)
 }
@@ -320,11 +340,12 @@ func (s *Store) MarkClientItemSizesUsed(ctx context.Context, caseID int64, input
 	}
 	err := s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
-		for _, seen := range input.Items {
-			item, err := lockClientItemSize(ctx, tx, caseID, seen.ID, seen.Seen)
-			if err != nil {
-				return err
-			}
+		items, err := lockClientItemSizes(ctx, tx, caseID, input.Items)
+		if err != nil {
+			return err
+		}
+		ids, sizes := []int64{}, []string{}
+		for id, item := range items {
 			var used *ClientItemSpec
 			if input.Used {
 				if len(item.Size.dimensionGaps()) > 0 {
@@ -336,16 +357,16 @@ func (s *Store) MarkClientItemSizesUsed(ctx context.Context, caseID int64, input
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE client_supplied_items SET size_used = ?, size_changed = FALSE, updated_at = ? WHERE id = ?`, usedText, now, seen.ID); err != nil {
-				return fmt.Errorf("mark client item size used: %w", err)
-			}
+			ids, sizes = append(ids, id), append(sizes, usedText.String)
 		}
+		tx.later(`UPDATE client_supplied_items item SET size_used = NULLIF(marked.size, ''), size_changed = FALSE, updated_at = ?
+			 FROM unnest(CAST(? AS BIGINT[]), CAST(? AS TEXT[])) marked(id, size) WHERE item.id = marked.id`, now, ids, sizes)
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.CaseClientItems(ctx, caseID)
+	return answer(s, nil, func() ([]ClientItem, error) { return s.CaseClientItems(ctx, caseID) })
 }
 
 func (s *Store) RecordClientSizesAsked(ctx context.Context, caseID int64) (SelectionsReminder, error) {
@@ -376,10 +397,8 @@ func (s *Store) RecordClientSizesAsked(ctx context.Context, caseID int64) (Selec
 			reminder.RemindCount++
 		}
 		reminder.LastRemindedAt = parseTime(remindedAt)
-		if _, err := tx.ExecContext(ctx, `UPDATE cases SET sizes_sent_at = ?, sizes_reminded_at = ?, sizes_remind_count = ? WHERE id = ?`,
-			sentAt, remindedAt, reminder.RemindCount, caseID); err != nil {
-			return fmt.Errorf("record sizes asked: %w", err)
-		}
+		tx.later(`UPDATE cases SET sizes_sent_at = ?, sizes_reminded_at = ?, sizes_remind_count = ? WHERE id = ?`,
+			sentAt, remindedAt, reminder.RemindCount, caseID)
 		return nil
 	})
 	return reminder, err

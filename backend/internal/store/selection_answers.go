@@ -55,28 +55,19 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 			return err
 		}
 		now := s.timestamp()
-		for _, option := range outcome.confirmed {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
-				SelectionConfirmed, now, name, by.IP, by.UserAgent, option.comment, option.answer, option.id); err != nil {
-				return fmt.Errorf("confirm selection: %w", err)
-			}
-		}
-		for _, option := range outcome.declined {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, answer_id = ? WHERE id = ?`, SelectionDeclined, option.answer, option.id); err != nil {
-				return fmt.Errorf("decline selection: %w", err)
-			}
-		}
-		for _, option := range outcome.rejected {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, rejected_at = ?, rejected_by = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
-				SelectionRejected, now, name, option.comment, option.answer, option.id); err != nil {
-				return fmt.Errorf("reject selection: %w", err)
-			}
-		}
-		for _, option := range outcome.kept {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, rejected_at = ?, rejected_by = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
-				SelectionDeclined, now, name, option.comment, option.answer, option.id); err != nil {
-				return fmt.Errorf("keep the original selection: %w", err)
+		turnedDown := `status = ?, rejected_at = ?, rejected_by = ?, client_comment = answered.comment`
+		for _, group := range []struct {
+			options []answeredSelection
+			columns string
+			args    []any
+		}{
+			{outcome.confirmed, `status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = answered.comment`, []any{SelectionConfirmed, now, name, by.IP, by.UserAgent}},
+			{outcome.declined, `status = ?`, []any{SelectionDeclined}},
+			{outcome.rejected, turnedDown, []any{SelectionRejected, now, name}},
+			{outcome.kept, turnedDown, []any{SelectionDeclined, now, name}},
+		} {
+			if err := saveSelectionAnswers(ctx, tx, group.options, group.columns, group.args); err != nil {
+				return err
 			}
 		}
 		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
@@ -84,6 +75,20 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
+}
+
+func saveSelectionAnswers(ctx context.Context, tx *Tx, options []answeredSelection, columns string, args []any) error {
+	if len(options) == 0 {
+		return nil
+	}
+	ids, answers, comments := make([]int64, len(options)), make([]int64, len(options)), make([]string, len(options))
+	for i, option := range options {
+		ids[i], answers[i], comments[i] = option.id, option.answer, option.comment
+	}
+	tx.later(`UPDATE material_selections SET `+columns+`, answer_id = answered.answer
+		 FROM unnest(CAST(? AS BIGINT[]), CAST(? AS BIGINT[]), CAST(? AS TEXT[])) answered(id, answer, comment) WHERE material_selections.id = answered.id`,
+		append(args, ids, answers, comments)...)
+	return nil
 }
 
 type draftSelectionItem struct {

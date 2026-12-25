@@ -113,11 +113,7 @@ func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input D
 }
 
 func wantQuoteAgain(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE cases SET updated_at = ?, design_steps_skipped = CAST(design_steps_skipped::jsonb - CAST(? AS TEXT) AS TEXT) WHERE id = ?`, now, StageQuote, caseID)
-	if err != nil {
-		return fmt.Errorf("want the quote again: %w", err)
-	}
+	tx.later(`UPDATE cases SET updated_at = ?, design_steps_skipped = CAST(design_steps_skipped::jsonb - CAST(? AS TEXT) AS TEXT) WHERE id = ?`, now, StageQuote, caseID)
 	return nil
 }
 

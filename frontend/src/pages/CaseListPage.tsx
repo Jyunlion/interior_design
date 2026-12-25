@@ -138,7 +138,7 @@ function CaseListPage() {
       <div className="desk__side home-now">
         {firstDay && (
           <Suspense>
-            <FirstDayGuide studio={firstDay.studio} cases={own} />
+            <FirstDayGuide studio={firstDay.studio} cases={own} sampleListed={(cases ?? []).some((c) => c.sample)} />
           </Suspense>
         )}
         {showHomeWidgets && cases && <TodayAgenda cases={own} visits={visits} />}

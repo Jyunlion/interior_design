@@ -29,7 +29,7 @@ function StepRow({ step, number }: { step: FirstDayStep; number: number }) {
   )
 }
 
-function FirstDayGuide({ studio, cases }: { studio: Studio | null; cases: Case[] }) {
+function FirstDayGuide({ studio, cases, sampleListed }: { studio: Studio | null; cases: Case[]; sampleListed: boolean }) {
   const steps = firstDaySteps(studio, cases)
   return (
     <section className="first-day stack" aria-labelledby="first-day-title">
@@ -47,6 +47,7 @@ function FirstDayGuide({ studio, cases }: { studio: Studio | null; cases: Case[]
           <StepRow key={step.label} step={step} number={index + 1} />
         ))}
       </ol>
+      {cases.length > 0 && !sampleListed && <SampleCaseButton />}
       {cases.length === 0 && (
         <Link className="button button--quiet" to="/intakes">
           還沒見過客戶？從新客需求調查開始

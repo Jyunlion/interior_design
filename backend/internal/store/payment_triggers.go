@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -280,44 +281,7 @@ func (input MilestoneTriggerInput) normalized() (MilestoneTriggerInput, error) {
 }
 
 func (s *Store) SetMilestoneTrigger(ctx context.Context, id int64, input MilestoneTriggerInput) (PaymentMilestone, error) {
-	input, err := input.normalized()
-	if err != nil {
-		return PaymentMilestone{}, err
-	}
-	var caseID int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		var kind MilestoneKind
-		var requestedAt sql.NullString
-		var retentionMonths int
-		err := tx.QueryRowContext(ctx,
-			`SELECT case_id, kind, requested_at, retention_months FROM payment_milestones WHERE id = ? FOR UPDATE`, id).
-			Scan(&caseID, &kind, &requestedAt, &retentionMonths)
-		if err != nil {
-			return notFoundIfNoRows(err)
-		}
-		if kind != MilestoneConstruction {
-			return fmt.Errorf("%w: only construction milestones can have a billing trigger", ErrInvalid)
-		}
-		if requestedAt.Valid {
-			return fmt.Errorf("%w: billing trigger can only change before the milestone is requested", ErrWrongState)
-		}
-		if retentionMonths > 0 && input.Kind != domain.BillingTriggerNone {
-			return fmt.Errorf("%w: retention milestones follow their own billing rule", ErrInvalid)
-		}
-		if input.Kind.NeedsTrade() {
-			trades, err := scheduledTrades(ctx, tx, caseID)
-			if err != nil {
-				return err
-			}
-			if !slices.ContainsFunc(trades, func(trade string) bool { return domain.SameTrade(trade, input.Trade) }) {
-				return fmt.Errorf("%w: trade is not scheduled for this case", ErrInvalid)
-			}
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET trigger_kind = ?, trigger_trade = ? WHERE id = ?`, input.Kind, input.Trade, id); err != nil {
-			return fmt.Errorf("set billing trigger: %w", err)
-		}
-		return touchCase(ctx, tx, caseID, s.timestamp())
-	})
+	caseID, err := s.SetMilestoneTriggers(ctx, map[int64]MilestoneTriggerInput{id: input})
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
@@ -330,4 +294,83 @@ func (s *Store) SetMilestoneTrigger(ctx context.Context, id int64, input Milesto
 		return PaymentMilestone{}, err
 	}
 	return withTrigger[0], nil
+}
+
+func (s *Store) SetMilestoneTriggers(ctx context.Context, inputs map[int64]MilestoneTriggerInput) (int64, error) {
+	ids := slices.Sorted(maps.Keys(inputs))
+	triggers := map[int64]MilestoneTriggerInput{}
+	for _, id := range ids {
+		trigger, err := inputs[id].normalized()
+		if err != nil {
+			return 0, err
+		}
+		triggers[id] = trigger
+	}
+	var caseID int64
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var err error
+		if caseID, err = lockMilestonesForTriggers(ctx, tx, ids, triggers); err != nil {
+			return err
+		}
+		if err := ensureTriggerTradesScheduled(ctx, tx, caseID, ids, triggers); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			tx.later(`UPDATE payment_milestones SET trigger_kind = ?, trigger_trade = ? WHERE id = ?`, triggers[id].Kind, triggers[id].Trade, id)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	return caseID, err
+}
+
+func lockMilestonesForTriggers(ctx context.Context, tx *Tx, ids []int64, triggers map[int64]MilestoneTriggerInput) (int64, error) {
+	var caseID int64
+	found := 0
+	err := eachRow(ctx, tx, "milestones to trigger",
+		`SELECT id, case_id, kind, requested_at IS NOT NULL, retention_months FROM payment_milestones WHERE id = ANY(CAST(? AS BIGINT[])) ORDER BY id FOR UPDATE`, []any{ids},
+		func(row rowScanner) error {
+			var id, ownerCaseID int64
+			var kind MilestoneKind
+			var requested bool
+			var retentionMonths int
+			if err := row.Scan(&id, &ownerCaseID, &kind, &requested, &retentionMonths); err != nil {
+				return err
+			}
+			if found++; found > 1 && ownerCaseID != caseID {
+				return fmt.Errorf("%w: the milestones belong to different cases", ErrInvalid)
+			}
+			caseID = ownerCaseID
+			switch {
+			case kind != MilestoneConstruction:
+				return fmt.Errorf("%w: only construction milestones can have a billing trigger", ErrInvalid)
+			case requested:
+				return fmt.Errorf("%w: billing trigger can only change before the milestone is requested", ErrWrongState)
+			case retentionMonths > 0 && triggers[id].Kind != domain.BillingTriggerNone:
+				return fmt.Errorf("%w: retention milestones follow their own billing rule", ErrInvalid)
+			}
+			return nil
+		})
+	if err != nil {
+		return 0, err
+	}
+	if found < len(ids) {
+		return 0, ErrNotFound
+	}
+	return caseID, nil
+}
+
+func ensureTriggerTradesScheduled(ctx context.Context, tx *Tx, caseID int64, ids []int64, triggers map[int64]MilestoneTriggerInput) error {
+	if !slices.ContainsFunc(ids, func(id int64) bool { return triggers[id].Kind.NeedsTrade() }) {
+		return nil
+	}
+	trades, err := scheduledTrades(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if triggers[id].Kind.NeedsTrade() && !slices.ContainsFunc(trades, func(trade string) bool { return domain.SameTrade(trade, triggers[id].Trade) }) {
+			return fmt.Errorf("%w: trade is not scheduled for this case", ErrInvalid)
+		}
+	}
+	return nil
 }

@@ -304,9 +304,7 @@ func (s *Store) SendWeeklyReport(ctx context.Context, caseID int64, input Weekly
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("last weekly report: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM weekly_reports WHERE case_id = ? AND sent_at IS NULL`, caseID); err != nil {
-			return fmt.Errorf("drop the weekly report draft: %w", err)
-		}
+		tx.later(`DELETE FROM weekly_reports WHERE case_id = ? AND sent_at IS NULL`, caseID)
 		var id int64
 		err = tx.QueryRowContext(ctx,
 			`INSERT INTO weekly_reports (case_id, week_no, from_on, to_on, words, done, progress, coming, asks, created_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -314,21 +312,25 @@ func (s *Store) SendWeeklyReport(ctx context.Context, caseID int64, input Weekly
 		if err != nil {
 			return fmt.Errorf("save the weekly report: %w", err)
 		}
+		photos := make([]statement, len(input.Photos))
 		for position, photo := range input.Photos {
-			if err := addWeeklyPhoto(ctx, tx, caseID, id, position, photo); err != nil {
+			if photos[position], err = weeklyPhotoRow(ctx, tx, caseID, id, position, photo); err != nil {
 				return err
 			}
+		}
+		for _, photo := range photos {
+			tx.later(photo.query, photo.args...)
 		}
 		return nil
 	})
 	if err != nil {
 		return WeeklyReports{}, "", err
 	}
-	view, err := s.CaseWeeklyReports(ctx, caseID)
+	view, err := answer(s, WeeklyReports{}, func() (WeeklyReports, error) { return s.CaseWeeklyReports(ctx, caseID) })
 	return view, token, err
 }
 
-func addWeeklyPhoto(ctx context.Context, tx *Tx, caseID, reportID int64, position int, photo WeeklyReportPhotoInput) error {
+func weeklyPhotoRow(ctx context.Context, tx *Tx, caseID, reportID int64, position int, photo WeeklyReportPhotoInput) (statement, error) {
 	var takenOn, createdAt, beforeTakenOn string
 	var uploaded bool
 	err := tx.QueryRowContext(ctx,
@@ -336,10 +338,10 @@ func addWeeklyPhoto(ctx context.Context, tx *Tx, caseID, reportID int64, positio
 		 WHERE p.id = ? AND p.case_id = ? AND ((`+showableWeeklyPhoto+`) OR (`+notDefectOrChange+` AND `+uploadedByDesignerOnly+` AND NOT `+inProposal+`))`,
 		photo.PhotoID, caseID).Scan(&takenOn, &createdAt, &uploaded)
 	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("%w: this photo cannot be in the weekly report", ErrInvalid)
+		return statement{}, fmt.Errorf("%w: this photo cannot be in the weekly report", ErrInvalid)
 	}
 	if err != nil {
-		return fmt.Errorf("check a photo of the weekly report: %w", err)
+		return statement{}, fmt.Errorf("check a photo of the weekly report: %w", err)
 	}
 	if takenOn == "" {
 		takenOn = mustParseTime(createdAt).In(domain.Taipei).Format(time.DateOnly)
@@ -349,18 +351,14 @@ func addWeeklyPhoto(ctx context.Context, tx *Tx, caseID, reportID int64, positio
 			`SELECT `+weeklyPhotoTakenOn+` FROM photos p WHERE p.id = ? AND p.case_id = ? AND `+showableWeeklyPhoto+`
 			 AND p.photo_spot_id = (SELECT a.photo_spot_id FROM photos a WHERE a.id = ?)`, photo.BeforePhotoID, caseID, photo.PhotoID).Scan(&beforeTakenOn)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: compare only photos of one angle in the weekly report", ErrInvalid)
+			return statement{}, fmt.Errorf("%w: compare only photos of one angle in the weekly report", ErrInvalid)
 		}
 		if err != nil {
-			return fmt.Errorf("check the earlier photo of the weekly report: %w", err)
+			return statement{}, fmt.Errorf("check the earlier photo of the weekly report: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO weekly_report_photos (report_id, position, photo_id, before_photo_id, taken_on, before_taken_on, caption, uploaded) VALUES (?, ?, ?, NULLIF(CAST(? AS BIGINT), 0), ?, ?, ?, ?)`,
-		reportID, position, photo.PhotoID, photo.BeforePhotoID, takenOn, beforeTakenOn, photo.Caption, uploaded); err != nil {
-		return fmt.Errorf("save a photo of the weekly report: %w", err)
-	}
-	return nil
+	return statement{`INSERT INTO weekly_report_photos (report_id, position, photo_id, before_photo_id, taken_on, before_taken_on, caption, uploaded) VALUES (?, ?, ?, NULLIF(CAST(? AS BIGINT), 0), ?, ?, ?, ?)`, []any{
+		reportID, position, photo.PhotoID, photo.BeforePhotoID, takenOn, beforeTakenOn, photo.Caption, uploaded}}, nil
 }
 
 func (s *Store) WithdrawWeeklyReport(ctx context.Context, id int64) (WeeklyReports, error) {

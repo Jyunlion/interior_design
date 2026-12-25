@@ -151,24 +151,22 @@ func (s *Store) ReplaceMeasurements(ctx context.Context, caseID int64, inputs []
 		if err := moveSurfaces(ctx, tx, caseID, renamedRooms(before, items)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM case_measurements WHERE case_id = ?`, caseID); err != nil {
-			return fmt.Errorf("clear measurements: %w", err)
-		}
+		tx.later(`DELETE FROM case_measurements WHERE case_id = ?`, caseID)
+		rows := make([][]any, len(items))
 		for position, item := range items {
 			openings, err := json.Marshal(item.Openings)
 			if err != nil {
 				return fmt.Errorf("encode measurement openings: %w", err)
 			}
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note, openings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note, string(openings)); err != nil {
-				return fmt.Errorf("insert measurement: %w", err)
-			}
+			rows[position] = []any{caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note, string(openings)}
+		}
+		if _, err := addRows(ctx, tx, "measurements", `case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note, openings)`, `(?, ?, ?, ?, ?, ?, ?, ?)`, rows); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.ListMeasurements(ctx, caseID)
+	return answer(s, nil, func() ([]Measurement, error) { return s.ListMeasurements(ctx, caseID) })
 }

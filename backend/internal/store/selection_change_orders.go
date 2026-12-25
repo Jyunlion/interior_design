@@ -287,12 +287,8 @@ func billSelectionLines(ctx context.Context, tx *Tx, orderID int64, selections [
 			return fmt.Errorf("%w: a selection line no longer matches the client's answer", ErrWrongState)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET change_order_id = NULL WHERE change_order_id = ? AND NOT id = ANY(?)`, orderID, kept); err != nil {
-		return fmt.Errorf("release selections from change order: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET change_order_id = ?, price_settled_at = NULL WHERE id = ANY(?)`, orderID, added); err != nil {
-		return fmt.Errorf("link change order to selections: %w", err)
-	}
+	tx.later(`UPDATE material_selections SET change_order_id = NULL WHERE change_order_id = ? AND NOT id = ANY(?)`, orderID, kept)
+	tx.later(`UPDATE material_selections SET change_order_id = ?, price_settled_at = NULL WHERE id = ANY(?)`, orderID, added)
 	return nil
 }
 

@@ -139,6 +139,9 @@ func (s *Store) getCatalogItem(ctx context.Context, id int64) (CatalogItem, erro
 }
 
 func learnCatalog(ctx context.Context, tx *Tx, caseID int64, items []domain.LineItem, now string) error {
+	if tx.forSample {
+		return nil
+	}
 	if sample, err := isSampleCase(ctx, tx, caseID); sample || err != nil {
 		return err
 	}

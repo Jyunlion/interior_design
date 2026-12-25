@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 )
 
@@ -54,28 +53,25 @@ type Requester struct {
 	Seen      []string
 }
 
+var ensuredShareLink = `WITH existing AS (
+	   SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1
+	 ), added AS (
+	   INSERT INTO share_links (token, case_id, kind, target_id, created_at, content_baseline)
+	   SELECT l.token, l.case_id, l.kind, l.target_id, l.created_at, CASE WHEN l.kind = ANY(?) THEN ` + linkFingerprint + ` ELSE '' END
+	   FROM (SELECT CAST(? AS TEXT) AS token, CAST(? AS BIGINT) AS case_id, CAST(? AS TEXT) AS kind, CAST(? AS BIGINT) AS target_id, CAST(? AS TEXT) AS created_at) l
+	   WHERE NOT EXISTS (SELECT 1 FROM existing) RETURNING token
+	 ) SELECT token FROM existing UNION ALL SELECT token FROM added`
+
 func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
-	var token string
-	err := tx.QueryRowContext(ctx,
-		`SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
-		kind, targetID).Scan(&token)
-	if err == nil {
-		return token, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("find share link: %w", err)
-	}
-	token, err = randomToken()
+	fresh, err := randomToken()
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.ExecContext(ctx,
-		`INSERT INTO share_links (token, case_id, kind, target_id, created_at) VALUES (?, ?, ?, ?, ?)`,
-		token, caseID, kind, targetID, now)
-	if err != nil {
-		return "", fmt.Errorf("insert share link: %w", err)
+	var token string
+	if err := tx.QueryRowContext(ctx, ensuredShareLink, kind, targetID, guardedShareKinds, fresh, caseID, kind, targetID, now).Scan(&token); err != nil {
+		return "", fmt.Errorf("ensure share link: %w", err)
 	}
-	return token, setLinkBaseline(ctx, tx, token)
+	return token, nil
 }
 
 func revokeShareLinks(ctx context.Context, tx *Tx, kind ShareKind, targetID int64, now string) error {
@@ -199,19 +195,13 @@ func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
 		now := s.timestamp()
 		var kind ShareKind
 		var targetID, caseID int64
-		if err := tx.QueryRowContext(ctx, `SELECT kind, target_id, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &targetID, &caseID); err != nil {
+		if err := tx.QueryRowContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ? AND revoked_at IS NULL RETURNING kind, target_id, case_id`, now, token).Scan(&kind, &targetID, &caseID); err != nil {
 			return notFoundIfNoRows(err)
 		}
 		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
 			return err
 		}
-		if err := recordEstimateGiven(ctx, tx, kind, targetID, now); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ?`, now, token); err != nil {
-			return fmt.Errorf("record share link sent: %w", err)
-		}
-		return nil
+		return recordEstimateGiven(ctx, tx, kind, targetID, now)
 	})
 }
 
