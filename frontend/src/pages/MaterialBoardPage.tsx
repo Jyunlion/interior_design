@@ -18,7 +18,7 @@ type Found = { materials: Material[] } | { spaces: CaseSpaces; proposal: Proposa
 type Board = { source: BoardSource; caseName: string; options: ProposalOption[]; optionId: number }
 
 async function find(caseId: number, proposalId: number): Promise<Found> {
-  if (!caseId) {
+  if (caseId === 0) {
     return { materials: await materialsApi.list() }
   }
   const [spaces, proposal] = await Promise.all([spacesApi.get(caseId), proposalId ? api.getProposal(proposalId) : null])
@@ -45,7 +45,7 @@ async function findOwner(): Promise<BoardOwner> {
 }
 
 function backFrom(caseId: number, space: string, proposalId: number, from: string | null): string {
-  if (!caseId) {
+  if (caseId === 0) {
     return materialsPath
   }
   if (proposalId) {

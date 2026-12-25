@@ -7,6 +7,7 @@ import type { FirstMeeting } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
+import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoChooser from '../components/stylePhotos/PhotoChooser.tsx'
 import PhotoDeck from '../components/stylePhotos/PhotoDeck.tsx'
@@ -124,6 +125,10 @@ function StylePhotosPage() {
       {meeting.value && <p className="muted">{meeting.value.case.name}</p>}
     </>
   )
+
+  if (meeting.missing) {
+    return <MissingCasePage title="一起看照片" />
+  }
 
   if (saved) {
     return (

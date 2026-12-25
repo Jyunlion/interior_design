@@ -13,6 +13,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import { safeReturnPath } from '../lib/studioProfile.ts'
+import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
@@ -271,6 +272,10 @@ function CaseFormPage() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     void store(goOn)
+  }
+
+  if (id !== null && savedInfo.missing) {
+    return <MissingCasePage title="編輯案件" />
   }
 
   if (!prefilled) {

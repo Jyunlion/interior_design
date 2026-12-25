@@ -5,6 +5,7 @@ import type { WeeklyReport, WeeklyReports } from '../api/types.ts'
 import { weeklyReportsApi } from '../api/weeklyReports.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
+import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoViewer from '../components/present/PhotoViewer.tsx'
 import ShareActions from '../components/ShareActions.tsx'
@@ -123,6 +124,9 @@ function WeekView({ desk, onChange }: ViewProps) {
 function WeeklyReportPage() {
   const caseId = Number(useParams().caseId)
   const load = useLoaded(`weekly:${caseId}`, () => openWeekDesk(caseId))
+  if (load.missing) {
+    return <MissingCasePage title="本週進度" />
+  }
   if (!load.value) {
     return (
       <main className="page">

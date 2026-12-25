@@ -14,6 +14,7 @@ import LineShareLink from '../components/LineShareLink.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
+import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
@@ -389,6 +390,10 @@ function ChangeOrderPage() {
     } catch (failure) {
       setError(errorMessage(failure))
     }
+  }
+
+  if (orderId === null && caseInfo.missing) {
+    return <MissingCasePage title="新增變更單" />
   }
 
   if (orderId !== null && !order) {

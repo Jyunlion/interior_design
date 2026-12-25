@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementRecord, ShareView } from '../../api/types.ts'
 import SharePage from '../../pages/SharePage.tsx'
-import '../../test/loadedShareViews.ts'
 
 const settlement: Settlement = {
   quote: { version: 2, subtotal: 520000, discount: 20000, total: 500000 },

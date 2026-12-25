@@ -67,7 +67,11 @@ describe('CaseDetailPage', () => {
   it('goes back to the agenda it was opened from, also after another tab', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))),
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/api/cases/1') ? caseData : url.endsWith('/material-orders') ? { orders: [], trades: [] } : url.endsWith('/client-items') ? { items: [], progressToken: '', trades: [] } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
     )
     render(
       <MemoryRouter initialEntries={['/cases/1?via=agenda&tab=selections']}>
