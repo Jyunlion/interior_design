@@ -348,3 +348,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [next-week-to-crews](2026-12-25-next-week-to-crews.md) | 一次傳完下週行程，看得到誰傳過、誰確認、誰的日期改過 | #612 |
 | [cash-balance-follows](2026-12-25-cash-balance-follows.md) | 帳上現金填一次就跟著收付走，逾期很久的錢算估計 | #613 |
 | [slow-network-first-view](2026-12-25-slow-network-first-view.md) | 眼前畫面到齊後才在背景預載其他畫面 | #614 |
+| [designer-routes-chunk](2026-12-25-designer-routes-chunk.md) | 設計師的路由移出入口，業主與師傅連結少下載約 12 kB | #618 |
+| [drawing-pins-at-a-glance](2026-12-25-drawing-pins-at-a-glance.md) | 打開圖就看到圖釘，比較兩版列出圖釘差別，多檔上傳逐張選工種 | #598 |
+| [arrival-day-and-round-33](2026-12-25-arrival-day-and-round-33.md) | 到貨日原地改，各處空間清單一致，補寫日誌與已過期限的說法 | #599、#617 |
+| [shorter-client-checklists](2026-12-25-shorter-client-checklists.md) | 業主確認清單一間一段，點那一列寫備註 | #610 |
+| [crew-track-record](2026-12-25-crew-track-record.md) | 師傅的合作紀錄與只有自己看得到的一句話 | #616 |
+| [monthly-fixed-costs](2026-12-25-monthly-fixed-costs.md) | 工作室開銷填一次，現金流與月報自動扣 | #615 |
