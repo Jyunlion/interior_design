@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useId, useState } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import { askChangeLabel, confirmLabel, maxListAsk } from '../../lib/clientList.ts'
@@ -13,6 +13,8 @@ type Props = {
   first: boolean
   notes: number
   additions: number
+  unopened: string[]
+  onOpenRooms: () => void
   message: string
   onMessage: (message: string) => void
   onConfirm: (name: string) => Promise<ShareView>
@@ -20,8 +22,9 @@ type Props = {
   onUpdated: (view: ShareView) => void
 }
 
-function ClientListReply({ listName, hint, first, notes, additions, message, onMessage, onConfirm, onAskChange, onUpdated }: Props) {
+function ClientListReply({ listName, hint, first, notes, additions, unopened, onOpenRooms, message, onMessage, onConfirm, onAskChange, onUpdated }: Props) {
   const reloadWhenChanged = useReloadWhenChanged()
+  const unopenedId = useId()
   const [name, setName, rememberName] = useSignerName()
   const [explaining, setExplaining] = useState(Boolean(message))
   const [error, setError] = useState('')
@@ -135,10 +138,20 @@ function ClientListReply({ listName, hint, first, notes, additions, message, onM
       ) : (
         <>
           <ErrorText message={error} />
+          {unopened.length > 0 && (
+            <div className="client-unopened">
+              <p id={unopenedId}>
+                還有 {unopened.length} 間沒打開看過：{unopened.join('、')}
+              </p>
+              <button type="button" className="button button--quiet button--small" onClick={onOpenRooms}>
+                打開來看
+              </button>
+            </div>
+          )}
           {notes > 0 && <p>您寫了 {notes} 項備註，請選一個：</p>}
           {nothingToSend && <p className="text-warning">還沒寫要補充的內容。</p>}
           {(notes > 0 ? [askChoice, confirmChoice] : [confirmChoice, askChoice]).map(({ label, choose, disabled }, position) => (
-            <button key={label} type="button" className={`button ${position === 0 ? 'button--primary' : 'button--secondary'}`} disabled={busy || disabled} onClick={choose}>
+            <button key={label} type="button" className={`button ${position === 0 ? 'button--primary' : 'button--secondary'}`} disabled={busy || disabled} aria-describedby={unopened.length > 0 ? unopenedId : undefined} onClick={choose}>
               {label}
             </button>
           ))}

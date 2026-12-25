@@ -139,11 +139,6 @@
   overflow-wrap: anywhere;
 }
 
-.need-note {
-  align-self: flex-start;
-  margin-left: -14px;
-}
-
 .need-note__input {
   min-height: 72px;
 }

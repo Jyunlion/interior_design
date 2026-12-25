@@ -282,3 +282,19 @@ export function saveLocalListReply<A extends object>(kind: string, token: string
   }
   store(listReplyKey(kind, token), reply)
 }
+
+function openedRoomsKey(kind: string, token: string): string {
+  return `${kind}Rooms:${token}`
+}
+
+export function loadOpenedRooms(kind: string, token: string): string[] {
+  return load<{ opened: string[] }>(openedRoomsKey(kind, token), (v) => Array.isArray(v.opened) && v.opened.every((space) => typeof space === 'string'))?.opened ?? []
+}
+
+export function saveOpenedRooms(kind: string, token: string, opened: string[]): void {
+  store(openedRoomsKey(kind, token), { opened })
+}
+
+export function clearOpenedRooms(kind: string, token: string): void {
+  clear(openedRoomsKey(kind, token))
+}

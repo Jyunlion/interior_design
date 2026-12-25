@@ -11,7 +11,8 @@ import type { UpdateProps } from './updateProps.ts'
 const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   storage: 'need',
   name: '需求清單',
-  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以寫備註、補上沒列到的，沒問題就按最下面的確認；有要改的，先寫備註，再按「這份還要改，請設計師修改」。',
+  unit: '項',
+  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以補上沒列到的，沒問題就按最下面的確認；有要改的，點那一項寫備註，再按「這份還要改，請設計師修改」。',
   hint: '確認後，設計師會照這份清單做設計和報價。這不是報價單，要做哪些、多少錢，以報價單為準；之後想加減都可以再說。',
   onHold: '改好之前，設計師不會照這份做設計。',
   title: needTitle,
