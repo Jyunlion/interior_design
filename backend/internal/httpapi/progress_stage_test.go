@@ -85,7 +85,7 @@ func TestProgressStageRules(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stageLine(progressStage(tt.c, tt.assignments, tt.unscheduled, true, tt.today)); got != tt.want {
+			if got := stageLine(progressStage(tt.c, tt.assignments, store.ConstructionScope{UnscheduledTrades: tt.unscheduled}, true, tt.today)); got != tt.want {
 				t.Fatalf("stage = %s\nwant    %s", got, tt.want)
 			}
 		})
@@ -95,7 +95,7 @@ func TestProgressStageRules(t *testing.T) {
 func TestProgressStageHasNoPercentBeforeTheContractIsSigned(t *testing.T) {
 	t.Parallel()
 	assignments := []store.CrewAssignment{stageAssignment("拆除", "2026-12-10", "2026-12-13", true), stageAssignment("水電", "2026-12-16", "2026-12-18", false)}
-	if got := stageLine(progressStage(store.Case{}, assignments, nil, false, "2026-12-17")); got != "working start= first= current=[水電 2026-12-16~2026-12-18] next=[]" {
+	if got := stageLine(progressStage(store.Case{}, assignments, store.ConstructionScope{}, false, "2026-12-17")); got != "working start= first= current=[水電 2026-12-16~2026-12-18] next=[]" {
 		t.Fatalf("stage = %s", got)
 	}
 }
@@ -157,6 +157,7 @@ func TestProgressLinkShowsStageWithoutCrewDetails(t *testing.T) {
 		}
 	}
 
+	tc.sayWorkIsDone(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)

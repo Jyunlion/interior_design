@@ -367,3 +367,5 @@ export const scheduleDraftInput = (input: ScheduleDraftInput) => scheduleDraftFi
 import type { PunchRecheckInput, PunchRoomInput } from './types.ts'
 export const punchRoomInput = only<PunchRoomInput>({ room: true, clear: true })
 export const punchRecheckInput = only<PunchRecheckInput>({ itemId: true, passed: true, note: true, photoIds: true, mark: true })
+import type { CancelAcceptanceInput } from './types.ts'
+export const cancelAcceptanceInput = only<CancelAcceptanceInput>({ reason: true })

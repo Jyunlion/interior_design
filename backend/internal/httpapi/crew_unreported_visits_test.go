@@ -76,10 +76,7 @@ func TestVisitOfAnAcceptedCaseIsNotAskedForACompletionReport(t *testing.T) {
 	if got := f.openVisits().Schedule.Unreported; len(got) != 1 {
 		t.Fatalf("before acceptance = %+v", got)
 	}
-	var link shareLinkResponse
-	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", f.caseID), nil, http.StatusOK, &link)
-	signature, _ := signaturePNG(t)
-	f.crew.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "林小姐", "signature": signature}, http.StatusOK, nil)
+	f.tc.acceptCase(f.caseID)
 	if got := f.openVisits().Schedule.Unreported; len(got) != 0 {
 		t.Fatalf("after acceptance = %+v", got)
 	}

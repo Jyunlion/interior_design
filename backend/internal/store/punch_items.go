@@ -292,6 +292,9 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		if open > 0 {
 			return fmt.Errorf("%w: punch items are still open", ErrWrongState)
 		}
+		if err := s.ensureWorkFinished(ctx, tx, caseID); err != nil {
+			return err
+		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE cases SET accepted_at = ?, accepted_by = ?, accepted_ip = ?, accepted_user_agent = ?, updated_at = ?, acceptance_reminded_at = NULL, acceptance_remind_count = 0 WHERE id = ?`,

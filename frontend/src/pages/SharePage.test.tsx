@@ -604,6 +604,27 @@ describe('SharePage', () => {
     expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['working', '工程還在進行，全部完成後可以在這裡簽認驗收。'],
+    ['not_started', '還沒開工，全部完成後可以在這裡簽認驗收。'],
+  ] as const)('shows only the progress while the work is %s', async (unfinished, words) => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '', signed: false, unfinished } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認驗收完成' })).not.toBeInTheDocument()
+  })
+
+  it('asks for a new signature after the designer cancelled the last one', async () => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '', signed: false, cancelledAt: '2026-12-25T02:00:00Z' } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(/^您先前的驗收簽名已在 .+ 取消，全部完成後請再簽一次。$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
+  })
+
   it('tells the client what happens after signing acceptance', async () => {
     const acceptance = { items: [], acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '王小姐', signed: false, warrantyEndsOn: '2027-12-20' }
     const view: ShareView = { kind: 'acceptance', case: sentView.case, progressToken: 'prog', acceptance }

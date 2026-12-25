@@ -202,8 +202,8 @@ func TestLinksCountAsSentOnlyWhenSharedOrOpened(t *testing.T) {
 
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-28", EndsOn: "2026-12-29"})
 	summary := tc.listedCases()[caseID]
-	if summary.UnsentShares != 1 || summary.UnsentSharesBlocking != 2 || len(summary.CrewReadiness) != 1 {
-		t.Fatalf("the entry check lists the drawing and selections, only acceptance is left: %d (blocking %d) %+v", summary.UnsentShares, summary.UnsentSharesBlocking, summary.CrewReadiness)
+	if summary.UnsentShares != 0 || summary.UnsentSharesBlocking != 2 || len(summary.CrewReadiness) != 1 {
+		t.Fatalf("the entry check lists the drawing and selections, and nobody accepts before the crew comes: %d (blocking %d) %+v", summary.UnsentShares, summary.UnsentSharesBlocking, summary.CrewReadiness)
 	}
 	for _, gap := range summary.CrewReadiness[0].Gaps {
 		if gap.Sent {
@@ -215,14 +215,14 @@ func TestLinksCountAsSentOnlyWhenSharedOrOpened(t *testing.T) {
 	client.do(http.MethodGet, "/api/share/"+drawingToken, nil, http.StatusOK, nil)
 	tc.markShareSent(acceptance.Token)
 	summary = tc.listedCases()[caseID]
-	if summary.UnsentShares != 0 || summary.ClientTodos != 3 || summary.ClientRemindsDue != 0 {
+	if summary.UnsentShares != 0 || summary.ClientTodos != 2 || summary.ClientRemindsDue != 0 {
 		t.Fatalf("sent today: unsent %d waiting %d reminders %d", summary.UnsentShares, summary.ClientTodos, summary.ClientRemindsDue)
 	}
 	if gaps := summary.CrewReadiness[0].Gaps; !gaps[0].Sent || !gaps[1].Sent {
 		t.Fatalf("shared or opened links count as sent: %+v", gaps)
 	}
 	tc.laterDays(3)
-	if summary := tc.listedCases()[caseID]; summary.ClientRemindsDue != 3 {
+	if summary := tc.listedCases()[caseID]; summary.ClientRemindsDue != 2 {
 		t.Fatalf("three days after sending: %d", summary.ClientRemindsDue)
 	}
 }

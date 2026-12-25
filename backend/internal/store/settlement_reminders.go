@@ -5,11 +5,15 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type AcceptanceShare struct {
 	Token    string
 	SharedAt *time.Time
+	WorkLeft *domain.WorkLeft
+	DoneAt   *time.Time
 	SelectionsReminder
 }
 
@@ -41,6 +45,9 @@ func (s *Store) RecordAcceptanceReminder(ctx context.Context, caseID int64) (Sel
 		}
 		if accepted || open > 0 || activeShareToken(ctx, tx, ShareAcceptance, caseID) == "" {
 			return fmt.Errorf("%w: acceptance is not waiting for the client", ErrWrongState)
+		}
+		if err := s.ensureWorkFinished(ctx, tx, caseID); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE cases SET acceptance_reminded_at = ?, acceptance_remind_count = acceptance_remind_count + 1 WHERE id = ?`, s.timestamp(), caseID); err != nil {

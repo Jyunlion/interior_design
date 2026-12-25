@@ -29,7 +29,7 @@ function answer(method: string, path: string): unknown {
   if (path === '/cases/1/punch-items') return items
   if (path === '/cases/1/schedule') return [{ trade: '油漆' }, { trade: '系統櫃' }]
   if (path === '/cases/1/photos') return { id: ++lastPhoto }
-  if (path === '/cases/1/acceptance-link') return { token: 'acc' }
+  if (path === '/cases/1/acceptance-link') return { token: 'acc', canClose: true }
   if (path === '/cases/1/punch-dispatch') return { kind: 'crew', token: 'tok', trade: '油漆', crewName: '阿明' }
   if (method === 'POST' && path.endsWith('/quick-records')) return { id: 5, addedToLog: false, changed: false }
   return {}

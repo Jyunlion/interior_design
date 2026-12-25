@@ -30,13 +30,17 @@ type shareStage struct {
 	Design clientDesignStage `json:"design,omitempty"`
 }
 
-func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled []string, contractSigned bool, today string) *shareStage {
+func progressStage(c store.Case, assignments []store.CrewAssignment, scope store.ConstructionScope, contractSigned bool, today string) *shareStage {
 	stage := &shareStage{Current: []shareScheduleItem{}, Next: []shareScheduleItem{}}
 	if c.AcceptedAt != nil {
 		stage.Phase = stageAccepted
 		return stage
 	}
 	if len(assignments) == 0 {
+		if scope.FinishedAt != nil {
+			stage.Phase = stageFinished
+			return stage
+		}
 		if c.StartOn > today {
 			stage.Phase, stage.StartsOn = stageNotStarted, c.StartOn
 			return stage
@@ -46,6 +50,10 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled
 	reported := 0
 	nextStart := ""
 	for _, assignment := range assignments {
+		if scope.DeclaredDone(assignment) {
+			reported++
+			continue
+		}
 		if assignment.DoneAt == nil && !assignment.HasWorkingDay() {
 			continue
 		}
@@ -69,7 +77,7 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled
 	}
 	if reported == len(assignments) && len(stage.Checking) == 0 {
 		stage.Phase = stageFinished
-		if len(unscheduled) > 0 {
+		if len(scope.UnscheduledTrades) > 0 {
 			stage.Phase = stageUnscheduled
 		}
 		return stage
@@ -83,19 +91,19 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled
 		return stage
 	}
 	stage.Phase = stageWorking
-	if contractSigned && len(unscheduled) == 0 {
-		percent := confirmedDayPercent(assignments)
+	if contractSigned && len(scope.UnscheduledTrades) == 0 {
+		percent := confirmedDayPercent(assignments, scope)
 		stage.Percent = &percent
 	}
 	return stage
 }
 
-func confirmedDayPercent(assignments []store.CrewAssignment) int {
+func confirmedDayPercent(assignments []store.CrewAssignment, scope store.ConstructionScope) int {
 	total, done := 0, 0
 	for _, assignment := range assignments {
 		days := scheduledDays(assignment.StartsOn, assignment.EndsOn)
 		total += days
-		if assignment.DoneAt != nil && assignment.DoneConfirmedAt != nil {
+		if scope.DeclaredDone(assignment) || (assignment.DoneAt != nil && assignment.DoneConfirmedAt != nil) {
 			done += days
 		}
 	}

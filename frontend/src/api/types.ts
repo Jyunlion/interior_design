@@ -1040,6 +1040,8 @@ export type ShareView = {
     acceptedBy: string
     signed: boolean
     warrantyEndsOn?: string
+    unfinished?: 'not_started' | 'working'
+    cancelledAt?: string
   }
   selections?: Selection[]
   selectionTaxRate?: number
@@ -4633,3 +4635,17 @@ export type CrewBookVisit = Pick<CrewContactAssignment, 'id' | 'caseId' | 'caseN
 export type CrewBookEntry = { contactId: number; visits: CrewBookVisit[]; unpaid: number; lastCase: string }
 
 export type CrewWorkPhoto = { photoId: number; caseName: string; trade: string; takenOn: string }
+
+export type VisitLeft = { trade: string; crewName?: string; startsOn: string; endsOn: string; reported?: boolean; coming?: boolean }
+
+export type WorkLeft = { notStarted?: boolean; startsOn?: string; quoteUnsigned?: boolean; visits?: VisitLeft[]; trades?: string[] }
+
+export type AcceptanceLink = { token: string; workLeft?: WorkLeft; canClose: boolean }
+
+export type AcceptanceHold = { kind: 'payment_requested' | 'payment_received' | 'handover_signed' | 'settlement_signed'; name?: string; milestoneId?: number }
+
+export type CancelledAcceptance = { id: number; acceptedAt: string; acceptedBy: string; signature: string; reason: string; cancelledAt: string }
+
+export type AcceptanceRecord = { holds: AcceptanceHold[]; cancelled: CancelledAcceptance[] }
+
+export type CancelAcceptanceInput = { reason: string }

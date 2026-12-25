@@ -75,7 +75,8 @@ func TestProgressLinkShowsCareGuidesForCaseTradesAfterAcceptance(t *testing.T) {
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "林宅"}, http.StatusCreated, &c)
 	var assignment store.CrewAssignment
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", c.ID), map[string]any{"trade": "水電", "startsOn": "2026-12-14"}, http.StatusCreated, &assignment)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", c.ID), map[string]any{"trade": "水電", "startsOn": "2026-11-30"}, http.StatusCreated, &assignment)
+	tc.sayWorkIsDone(c.ID)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", c.ID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}, {"trade": "超耐磨地板", "months": 12, "note": ""}}}, http.StatusOK, nil)
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progress)

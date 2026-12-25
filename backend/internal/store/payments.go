@@ -506,7 +506,7 @@ func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMi
 			`UPDATE payment_milestones SET requested_at = NULL, request_withdrawn_at = ?, last_reminded_at = NULL, remind_count = 0, due_on = '', first_due_on = '' WHERE id = ?`, now, id); err != nil {
 			return fmt.Errorf("withdraw payment request: %w", err)
 		}
-		if err := withdrawPaymentLinks(ctx, tx, id, now); err != nil {
+		if err := withdrawShareLinks(ctx, tx, SharePayment, id, now); err != nil {
 			return err
 		}
 		if err := trimToSignedAgreement(ctx, tx, id, caseID, now, 0); err != nil {
@@ -518,16 +518,6 @@ func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMi
 		return PaymentMilestone{}, err
 	}
 	return s.paymentAfterTrim(ctx, id)
-}
-
-func withdrawPaymentLinks(ctx context.Context, tx *Tx, id int64, now string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE share_links SET revoked_at = ?, revoked_reason = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`,
-		now, revokedWithdrawn, SharePayment, id)
-	if err != nil {
-		return fmt.Errorf("revoke payment links: %w", err)
-	}
-	return nil
 }
 
 func (s *Store) ReceiptLink(ctx context.Context, id int64) (PaymentMilestone, error) {

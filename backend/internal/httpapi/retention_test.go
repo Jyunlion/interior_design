@@ -16,8 +16,22 @@ func (tc *testClient) setRetention(id int64, months int, status int) store.Payme
 	return milestone
 }
 
+func (tc *testClient) sayWorkIsDone(caseID int64) {
+	tc.t.Helper()
+	var link store.AcceptanceLink
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	now := *tc.clock
+	if !link.CanClose {
+		*tc.clock = now.AddDate(1, 0, 0)
+		tc.login()
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", caseID), store.ConstructionFinishedInput{Finished: true}, http.StatusOK, nil)
+	*tc.clock = now
+}
+
 func (tc *testClient) acceptCase(caseID int64) {
 	tc.t.Helper()
+	tc.sayWorkIsDone(caseID)
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
