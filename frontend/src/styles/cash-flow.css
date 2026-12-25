@@ -15,33 +15,108 @@
   margin-top: 12px;
 }
 
-.cash-now__balance .field {
+.cash-balance {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0 12px;
-  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 
-.cash-now__balance label {
-  align-self: end;
-}
-
-.cash-now__balance .field > .muted {
-  grid-area: 2 / 1;
-  align-self: start;
-  font-size: 0.8125rem;
-}
-
-.cash-now__balance .money-input {
-  grid-area: 1 / 2 / span 2;
-}
-
-.cash-now__balance--empty {
+.cash-balance--empty {
   margin: -14px -16px 0;
   padding: 14px 16px;
   border-radius: calc(var(--radius-group) - 1px) calc(var(--radius-group) - 1px) 0 0;
   background: var(--tape-soft);
+}
+
+.cash-balance__form {
+  display: grid;
+  gap: 8px;
+}
+
+.cash-balance__form .field {
+  margin: 0;
+}
+
+.cash-balance__now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cash-balance__now > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.cash-balance__now strong {
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.cash-balance__story {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.cash-balance__moves > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cash-balance__moves > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cash-balance__moves > summary::after {
+  content: "▾";
+  color: var(--primary);
+}
+
+.cash-balance__moves[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.cash-balance__moves > ul {
+  margin: 0 -16px 8px;
+  padding: 0;
+  border-block: 1px solid var(--rule);
+  background: var(--paper);
+  list-style: none;
+}
+
+.cash-balance__moves li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.cash-balance__moves > .hint {
+  margin: 0;
+}
+
+.cash-balance__check {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.cash-balance__check > p {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+}
+
+.cash-balance__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cash-balance__actions > .button {
+  flex: 1 1 auto;
 }
 
 .cash-now__answer {
@@ -412,7 +487,7 @@
     align-self: start;
   }
 
-  .cash-now__balance--empty {
+  .cash-balance--empty {
     margin: -14px 0 0 -16px;
     border-radius: calc(var(--radius-group) - 1px) 0 var(--radius-control);
   }

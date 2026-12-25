@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CashFlow } from '../api/types.ts'
+import type { CashBalance, CashFlow } from '../api/types.ts'
 import CashFlowPage from './CashFlowPage.tsx'
 
 const flow: CashFlow = {
@@ -18,6 +18,7 @@ const flow: CashFlow = {
     { caseId: 1, caseName: '林宅', trade: '木作', amount: 35000, reason: 'visits_over' },
     { caseId: 1, caseName: '林宅', trade: '清潔', amount: 8000, reason: 'not_scheduled' },
   ],
+  balance: null,
   missingCosts: [{ caseId: 2, caseName: '陳宅', trade: '油漆', materialsOnly: false }],
   weeks: [
     {
@@ -53,6 +54,19 @@ const flow: CashFlow = {
   ],
 }
 
+const entered = (amount: number, overrides: Partial<CashBalance> = {}): CashBalance => ({ amount, enteredOn: '2026-12-09', moneyIn: 0, moneyOut: 0, now: amount, moves: [], ...overrides })
+
+const followed = entered(200000, {
+  enteredOn: '2026-12-01',
+  moneyIn: 436000,
+  moneyOut: 126000,
+  now: 510000,
+  moves: [
+    { kind: 'payment', id: 3, on: '2026-12-08', direction: 'in', caseId: 1, caseName: '林宅', label: '開工', amount: 436000, milestoneId: 7 },
+    { kind: 'expense', id: 3, on: '2026-12-01', direction: 'out', caseId: 1, caseName: '林宅', label: '阿明・水電', amount: 126000 },
+  ],
+})
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/money/cash-flow']}>
@@ -68,19 +82,27 @@ describe('CashFlowPage', () => {
   })
 
   const answer = () => screen.getByRole('status')
-  const serveFlow = () => {
-    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(flow), { headers: { 'Content-Type': 'application/json' } })))
+  const serveFlow = (balance: CashBalance | null = null, saveStatus = 200) => {
+    const saved: unknown[] = []
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const headers = { 'Content-Type': 'application/json' }
+      if (init?.method !== 'PUT') {
+        return Promise.resolve(new Response(JSON.stringify({ ...flow, balance }), { headers }))
+      }
+      const input = JSON.parse(String(init.body)) as { amount: number; fromPhone: boolean }
+      saved.push(input)
+      return Promise.resolve(new Response(JSON.stringify(entered(input.amount, input.fromPhone ? { check: 'from_phone' } : {})), { status: saveStatus, headers }))
+    })
     vi.stubGlobal('fetch', fetchMock)
-    return fetchMock
+    return { fetchMock, saved }
   }
 
   it('says when money runs short, by how much, and what can be collected', async () => {
-    localStorage.setItem('cashFlowOpeningBalance', '100000')
-    const fetchMock = serveFlow()
+    const { fetchMock } = serveFlow(entered(100000))
     renderPage()
 
     const picture = await screen.findByRole('img', { name: /未來 60 天的帳上餘額/ })
-    expect(String(fetchMock.mock.calls[0][0 as never])).toBe('/api/cash-flow?days=60')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/cash-flow?days=60')
     expect(picture).toHaveAccessibleName(/今天 12\/9 NT\$\s450,000；12\/16 起不夠；最低 12\/16 -NT\$\s50,000；2\/6 NT\$\s250,000；12\/16 起含估計/)
     expect(answer()).toHaveTextContent('12/16 起錢不夠，最多差 NT$ 50,000')
     expect(within(answer()).getByRole('link', { name: '還有支出沒算進來' })).toHaveAttribute('href', '#cash-gaps')
@@ -118,26 +140,68 @@ describe('CashFlowPage', () => {
     expect(screen.queryByRole('region', { name: '現在可以收的錢' })).not.toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: '12/14–12/20 這週' })).not.toHaveClass('cash-week--short')
 
-    fireEvent.change(screen.getByLabelText('目前帳上現金'), { target: { value: '0' } })
-    expect(answer()).toHaveTextContent('12/16 起錢不夠，最多差 NT$ 150,000')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByText('請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('現在帳上現金'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText(/12\/16 起錢不夠/)).toBeInTheDocument()
+    expect(screen.getByText(/今天帳上約/).parentElement).toHaveTextContent('NT$ 0')
   })
 
-  it('keeps the balance on this phone and ignores what it cannot read', async () => {
-    localStorage.setItem('cashFlowOpeningBalance', '200000')
-    serveFlow()
+  it('says how the figure of today came about and lists the records behind it', async () => {
+    serveFlow(followed)
     renderPage()
 
-    const balance = await screen.findByLabelText('目前帳上現金')
-    expect(balance).toHaveValue('200000')
-    expect(answer()).toHaveTextContent('最低剩 NT$ 50,000')
-    fireEvent.change(balance, { target: { value: '100000' } })
-    expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
-    fireEvent.change(balance, { target: { value: '10k' } })
-    expect(screen.getByText('請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
-    expect(answer()).toHaveTextContent('最多差 NT$ 50,000')
-    expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
-    fireEvent.change(balance, { target: { value: '20萬' } })
-    expect(screen.getByText(/＝ NT\$\s200,000/)).toBeInTheDocument()
-    expect(screen.getByText(/最低剩/)).toHaveTextContent('NT$ 50,000')
+    const story = await screen.findByText('12/1 填 200,000，之後收 436,000、付 126,000')
+    expect(screen.getByText(/今天帳上約/).parentElement).toHaveTextContent('NT$ 510,000')
+    expect(answer()).toHaveTextContent('到 2/6 都夠付，最低剩 NT$ 360,000')
+    const list = within(story.closest('details') as HTMLElement)
+    expect(list.getByRole('link', { name: /林宅・開工.*12\/8.*436,000/ })).toHaveAttribute('href', '/cases/1?tab=payments#payment-7')
+    expect(list.getByRole('link', { name: /阿明・水電.*12\/1，填好之後才記的.*126,000/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+    expect(list.getByText(/付款日在 12\/1 以前的，當作填的時候已經在帳上/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '和銀行對帳' })).not.toBeInTheDocument()
+  })
+
+  it('accepts the calculated figure with one tap or takes the real one', async () => {
+    const { saved } = serveFlow({ ...followed, check: 'old' })
+    renderPage()
+
+    const check = await screen.findByRole('group', { name: '和銀行對帳' })
+    expect(check).toHaveTextContent('12/1 之後沒有和銀行對過。')
+    fireEvent.click(within(check).getByRole('button', { name: '和銀行一樣' }))
+    expect(await screen.findByText('今天填 510,000，之後沒有收付')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '和銀行對帳' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '改金額' }))
+    fireEvent.change(screen.getByLabelText('現在帳上現金'), { target: { value: '10萬' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText(/最多差/)).toBeInTheDocument()
+    expect(saved).toEqual([{ amount: 510000, fromPhone: false }, { amount: 100000, fromPhone: false }])
+  })
+
+  it('moves the balance off this phone once and asks for a check', async () => {
+    localStorage.setItem('cashFlowOpeningBalance', '20萬')
+    const { saved } = serveFlow()
+    renderPage()
+
+    expect(await screen.findByRole('group', { name: '和銀行對帳' })).toHaveTextContent('不知道這個金額是哪天填的')
+    expect(screen.getByText(/手機上原本填的 200,000/)).toBeInTheDocument()
+    expect(saved).toEqual([{ amount: 200000, fromPhone: true }])
+    expect(localStorage.getItem('cashFlowOpeningBalance')).toBeNull()
+  })
+
+  it('keeps the phone figure when it cannot be moved, and drops it when the studio already has one', async () => {
+    localStorage.setItem('cashFlowOpeningBalance', '200000')
+    serveFlow(null, 500)
+    renderPage()
+    expect(await screen.findByText('還沒填帳上現金，下圖從 0 起算。')).toBeInTheDocument()
+    expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('200000')
+    cleanup()
+
+    const { saved } = serveFlow(followed)
+    renderPage()
+    expect(await screen.findByText(/今天帳上約/)).toBeInTheDocument()
+    expect(saved).toEqual([])
+    expect(localStorage.getItem('cashFlowOpeningBalance')).toBeNull()
   })
 })

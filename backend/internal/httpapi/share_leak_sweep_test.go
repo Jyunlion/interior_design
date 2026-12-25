@@ -59,6 +59,7 @@ const (
 	canaryInternalNote  leakCanary = "internal document note"
 	canarySignature     leakCanary = "signature image"
 	canaryBankAccount   leakCanary = "bank account"
+	canaryCashBalance   leakCanary = "cash balance"
 	canaryOtherCase     leakCanary = "other case"
 	canaryOtherCaseNote leakCanary = "other case expense"
 	canaryIntakeStyle   leakCanary = "other prospect style note"
@@ -298,7 +299,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
 			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMeetingAnswer: "MEETINGANSWERCANARY", canaryMeetingValue: "MEETINGVALUECANARY", canaryMeetingOwn: "MEETINGOWNCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
-			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY",
+			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
 			canaryIntakeStyle: "INTAKESTYLECANARY",
 			canaryIntakeNote:  "INTAKENOTECANARY",
@@ -345,6 +346,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"name": "林設計", "phone": "0225550000", "bankName": "台灣銀行", "bankAccount": value(canaryBankAccount), "accountName": "林設計",
 		"targetMarginPercent": 37, "issuesInvoices": true,
 	}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/cash-balance", map[string]any{"amount": json.Number(value(canaryCashBalance))}, http.StatusOK, nil)
 
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{

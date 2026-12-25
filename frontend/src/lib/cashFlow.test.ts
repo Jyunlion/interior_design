@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { CashFlowItem, CashFlowWeek } from '../api/types.ts'
 import {
   itemLink,
   itemNote,
-  loadOpeningBalance,
-  openingBalanceKey,
-  openingBalanceOf,
   outgoingParts,
-  saveOpeningBalance,
   weekBalances,
   weekLabel,
 } from './cashFlow.ts'
@@ -70,6 +66,9 @@ describe('labels', () => {
   it('formats weeks and explains each line', () => {
     expect(weekLabel(weeks[0])).toBe('12/7–12/13')
     expect(itemNote(item({ overdue: true, originalOn: '2026-12-07' }))).toBe('逾期（原應 12/7 收）')
+    expect(itemNote(item({ overdue: true, estimated: true, longOverdueDays: 39, originalOn: '2026-11-01' }))).toBe('原應 11/1 收，過了 39 天，先估兩週後收')
+    expect(itemNote(item({ kind: 'retention', estimated: true, longOverdueDays: 39, originalOn: '2026-11-01' }))).toBe('保留款原應 11/1 收，過了 39 天，先估兩週後收')
+    expect(itemNote(item({ kind: 'deposit', overdue: true, estimated: true, longOverdueDays: 39, originalOn: '2026-11-01' }))).toBe('押金原應 11/1 退，過了 39 天，先估兩週後收')
     expect(itemNote(item({ kind: 'deposit', overdue: true, originalOn: '2026-11-25' }))).toBe('押金逾期未退（原預計 11/25 退）')
     expect(itemNote(item({ kind: 'deposit', originalOn: '2026-12-20', on: '2026-12-20' }))).toBe('押金預計退還')
     expect(itemLink(item({ caseId: 3, milestoneId: 8 }))).toBe('/cases/3?tab=payments#payment-8')
@@ -101,21 +100,5 @@ describe('labels', () => {
     expect(itemLink({ caseId: 3, kind: 'retention' })).toBe('/cases/3?tab=payments')
     expect(itemLink({ caseId: 3, kind: 'client_refund' })).toBe('/cases/3/settlement')
     expect(itemNote(item({ kind: 'client_refund', direction: 'out' }))).toBe('溢收還沒退給業主')
-  })
-})
-
-describe('opening balance', () => {
-  afterEach(() => localStorage.clear())
-
-  it('keeps the balance on this device only and accepts negatives', () => {
-    expect(loadOpeningBalance()).toBe('')
-    saveOpeningBalance(' 120,000 ')
-    expect(localStorage.getItem(openingBalanceKey)).toBe('120,000')
-    expect(openingBalanceOf(loadOpeningBalance())).toBe(120000)
-    expect(openingBalanceOf('-5000')).toBe(-5000)
-    expect(openingBalanceOf('')).toBe(0)
-    expect(openingBalanceOf('abc')).toBeNull()
-    saveOpeningBalance('')
-    expect(localStorage.getItem(openingBalanceKey)).toBeNull()
   })
 })

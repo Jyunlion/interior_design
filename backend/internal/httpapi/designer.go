@@ -83,6 +83,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/reports/year-end":                        a.yearEndCheck,
 		"GET /api/reports/accepted-margins.csv":            a.exportAcceptedMargins,
 		"GET /api/cash-flow":                               a.cashFlow,
+		"PUT /api/cash-balance":                            a.saveCashBalance,
 		"POST /api/bank-statements/match":                  a.matchBankStatement,
 		"POST /api/bank-statements/match-expenses":         a.matchExpenseStatement,
 		"POST /api/auth/logout-all":                        a.logoutAll,

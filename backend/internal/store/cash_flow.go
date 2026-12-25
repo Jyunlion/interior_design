@@ -55,6 +55,8 @@ type CashFlowItem struct {
 
 	MilestoneID int64 `json:"milestoneId,omitempty"`
 
+	LongOverdueDays int `json:"longOverdueDays,omitempty"`
+
 	PayAt       domain.CrewPayMoment `json:"payAt,omitempty"`
 	PaymentNote string               `json:"paymentNote,omitempty"`
 }
@@ -82,6 +84,8 @@ type CashFlow struct {
 	UnscheduledAmount int64          `json:"unscheduledAmount"`
 	CashFlowTotals
 
+	Balance *CashBalance `json:"balance"`
+
 	UndatedOut   []UndatedOutgoing `json:"undatedOut"`
 	MissingCosts []MissingCost     `json:"missingCosts"`
 }
@@ -99,6 +103,17 @@ func (w cashFlowWindow) place(original time.Time) (time.Time, bool) {
 	return on, !on.After(w.until)
 }
 
+func (w cashFlowWindow) placeReceipt(due time.Time, item CashFlowItem) (CashFlowItem, bool) {
+	item.Direction, item.OriginalOn = CashIn, dateString(due)
+	if days := domain.LongOverdueDays(due, w.today); days > 0 {
+		item.LongOverdueDays, item.Estimated = days, true
+		due = w.today.AddDate(0, 0, domain.LongOverdueReceiptInDays)
+	}
+	on, ok := w.place(due)
+	item.On = dateString(on)
+	return item, ok
+}
+
 func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	if days < minCashFlowDays || days > maxCashFlowDays {
 		return CashFlow{}, fmt.Errorf("%w: cash flow days must be between 14 and 120", ErrInvalid)
@@ -114,10 +129,11 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	}
 	collected := make([][]CashFlowItem, len(collectors))
 	partials := make([]CashFlow, len(collectors))
-	steps := make([]func(context.Context) error, len(collectors))
+	steps := make([]func(context.Context) error, len(collectors), len(collectors)+1)
 	for i, collect := range collectors {
 		steps[i] = readInto(&collected[i], func(ctx context.Context) ([]CashFlowItem, error) { return collect(ctx, now, window, &partials[i]) })
 	}
+	steps = append(steps, readInto(&flow.Balance, s.cashBalance))
 	if err := s.Together(ctx, steps...); err != nil {
 		return CashFlow{}, err
 	}
@@ -213,14 +229,12 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 		if err != nil {
 			continue
 		}
-		on, ok := window.place(due)
-		if !ok {
-			continue
-		}
-		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowReceivable,
-			Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
+		item, ok := window.placeReceipt(due, CashFlowItem{
+			Kind: CashFlowReceivable, Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
 		})
+		if ok {
+			items = append(items, item)
+		}
 	}
 	return items, nil
 }
@@ -236,14 +250,12 @@ func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashF
 		if err != nil {
 			continue
 		}
-		on, ok := window.place(due)
-		if !ok {
-			continue
-		}
-		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowRetention,
-			CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
+		item, ok := window.placeReceipt(due, CashFlowItem{
+			Kind: CashFlowRetention, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
 		})
+		if ok {
+			items = append(items, item)
+		}
 	}
 	return items, nil
 }
@@ -420,14 +432,12 @@ func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFl
 		if err != nil {
 			continue
 		}
-		on, ok := window.place(expected)
-		if !ok {
-			continue
-		}
-		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: d.ExpectedRefundOn, Direction: CashIn, Kind: CashFlowDeposit, Overdue: d.Overdue,
-			CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
+		item, ok := window.placeReceipt(expected, CashFlowItem{
+			Kind: CashFlowDeposit, Overdue: d.Overdue, CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
 		})
+		if ok {
+			items = append(items, item)
+		}
 	}
 	return items, nil
 }
