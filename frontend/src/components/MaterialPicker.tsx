@@ -4,7 +4,7 @@ import { errorMessage } from '../api/client.ts'
 import type { Material } from '../api/types.ts'
 import { newMaterialPath } from '../lib/materials.ts'
 import ErrorText from './ErrorText.tsx'
-import MaterialBrowser, { MaterialSummary } from './MaterialBrowser.tsx'
+import MaterialBrowser, { MaterialCard } from './MaterialBrowser.tsx'
 
 type Props = {
   onPick: (material: Material) => void | Promise<void>
@@ -66,10 +66,9 @@ function MaterialPicker({ onPick, onClose }: Props) {
               </Link>
             </>
           }
-          renderRow={(material) => (
-            <button type="button" className="list__button material-row" disabled={busyId !== null} onClick={() => void pick(material)}>
-              <MaterialSummary material={material} />
-              {busyId === material.id && <span className="muted">帶入中…</span>}
+          renderTile={(material) => (
+            <button type="button" className="material-card" disabled={busyId !== null} onClick={() => void pick(material)}>
+              <MaterialCard material={material} busy={busyId === material.id && '帶入中…'} />
             </button>
           )}
         />

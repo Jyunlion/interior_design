@@ -63,7 +63,7 @@
     background: var(--paper);
   }
 
-  .catalog-table__find > .catalog-find {
+  .catalog-table__find > .library-find {
     position: static;
     flex: 1;
     margin: 0;

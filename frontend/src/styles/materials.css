@@ -9,25 +9,12 @@
   text-decoration: none;
 }
 
-.material-row {
-  justify-content: flex-start;
-}
-
 .material-thumb {
   flex: none;
   width: 72px;
   height: 72px;
   border-radius: 8px;
   object-fit: cover;
-}
-
-.material-thumb--blank {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  color: var(--muted);
-  font-size: 0.8125rem;
 }
 
 .material-summary {
@@ -54,8 +41,105 @@
   gap: 4px 12px;
 }
 
-.material-find {
-  display: contents;
+.material-grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.material-grid > li {
+  min-width: 0;
+}
+
+.material-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  scroll-margin: calc(var(--header-height) + 72px) 0 calc(var(--bar-height) + 16px);
+}
+
+.material-card:active > .material-card__photo {
+  opacity: 0.8;
+}
+
+.material-card__photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--rule);
+}
+
+.material-card__photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.material-card__photo--sample {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.material-card__busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(28 43 45 / 78%);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.material-card__name {
+  font-weight: 700;
+}
+
+.material-card__spec {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.material-card__price {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-card__vendor {
+  display: none;
+}
+
+@media screen and (min-width: 768px) {
+  .material-grid {
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile, 176px), 1fr));
+    gap: 20px 16px;
+  }
 }
 
 @media screen and (min-width: 1024px) {
