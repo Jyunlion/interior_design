@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
-import '../test/loadedShareViews.ts'
 
 const emptySection = { lines: [], total: 0, paid: 0, remaining: 0 }
 

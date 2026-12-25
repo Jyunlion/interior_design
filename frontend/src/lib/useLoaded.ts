@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
+import { ApiError, errorMessage } from '../api/client.ts'
 import { loadWithin } from './loadWithin.ts'
 import { useLatestCallback } from './useLatestCallback.ts'
 
-type State<T> = { key: string | null; phase: 'loading' | 'ready' | 'failed'; value: T | null; error: string }
+type State<T> = { key: string | null; phase: 'loading' | 'ready' | 'failed'; value: T | null; error: string; missing: boolean }
 
 export type Needed = { phase: State<unknown>['phase']; reload: () => void }
 
@@ -12,9 +12,11 @@ export function allOf(needs: Needed[]): Needed {
   return { phase, reload: () => needs.filter((need) => need.phase === 'failed').forEach((need) => need.reload()) }
 }
 
-export type Loaded<T> = Needed & { value: T | null; error: string; set: (value: T) => void }
+export type NeededCase = Needed & { missing: boolean }
 
-const blank = { phase: 'loading', value: null, error: '' } as const
+export type Loaded<T> = NeededCase & { value: T | null; error: string; set: (value: T) => void }
+
+const blank = { phase: 'loading', value: null, error: '', missing: false } as const
 
 export function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
   const [state, setState] = useState<State<T>>({ key, ...blank })
@@ -32,12 +34,12 @@ export function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded
     const accept = (value: T) => {
       if (source.current === from && accepted.current < mine) {
         accepted.current = mine
-        setState({ key, phase: 'ready', value, error: '' })
+        setState({ key, ...blank, phase: 'ready', value })
       }
     }
     loadWithin(latestLoad, accept).then(accept, (failure: unknown) => {
       if (source.current === from && attempt.current === mine) {
-        setState((current) => (current.key === key && current.phase === 'ready' ? current : { key, phase: 'failed', value: null, error: errorMessage(failure) }))
+        setState((current) => (current.key === key && current.phase === 'ready' ? current : { key, phase: 'failed', value: null, error: errorMessage(failure), missing: failure instanceof ApiError && failure.status === 404 }))
       }
     })
   }, [key, latestLoad])
@@ -58,11 +60,11 @@ export function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded
   const set = useCallback(
     (value: T) => {
       source.current++
-      setState({ key, phase: 'ready', value, error: '' })
+      setState({ key, ...blank, phase: 'ready', value })
     },
     [key],
   )
 
   const current = state.key === key ? state : { key, ...blank }
-  return { phase: current.phase, value: current.value, error: current.error, reload, set }
+  return { phase: current.phase, value: current.value, error: current.error, missing: current.missing, reload, set }
 }

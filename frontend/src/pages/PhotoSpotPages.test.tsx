@@ -126,6 +126,13 @@ describe('photos from the same angle', () => {
     window.history.replaceState(null, '', '/')
   })
 
+  it('leads from the bare address to the case place that lists the angles', async () => {
+    open('/cases/1/spots')
+    expect(await screen.findByRole('heading', { name: '同角度拍照' })).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search).toBe('/cases/1?tab=logs')
+    expect(window.history.state.usr).toEqual({ siteTool: 'spots' })
+  })
+
   it('without a live camera shows the last photo beside a normal file input, then goes on to the next angle', async () => {
     open('/cases/1/spots/shoot')
     const reference = await screen.findByRole('img', { name: '客廳上一張' })

@@ -5,6 +5,7 @@ import { quickApi } from '../api/quick.ts'
 import type { CrewAssignment, PhotoCaptions, SiteLogInput, StopReason } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ConcealedFold from '../components/sitelog/ConcealedFold.tsx'
@@ -234,6 +235,10 @@ function SiteLogFormPage() {
       setError(errorMessage(failure))
       setBusy(false)
     }
+  }
+
+  if (logId === null && caseInfo.missing) {
+    return <MissingCasePage title="寫施工日誌" />
   }
 
   return (

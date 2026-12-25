@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 import { heldServer } from '../test/heldServer.ts'
-import '../test/loadedShareViews.ts'
 
 const quote: Quote = {
   id: 1,

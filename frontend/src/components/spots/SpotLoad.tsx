@@ -1,8 +1,12 @@
-import type { Needed } from '../../lib/useLoaded.ts'
+import type { NeededCase } from '../../lib/useLoaded.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import MissingCasePage from '../MissingCasePage.tsx'
 import PageHeader from '../PageHeader.tsx'
 
-function SpotLoad({ load, backTo }: { load: Needed; backTo: string }) {
+function SpotLoad({ load, backTo }: { load: NeededCase; backTo: string }) {
+  if (load.missing) {
+    return <MissingCasePage title="同角度拍照" />
+  }
   return (
     <main className="page">
       <PageHeader title="同角度拍照" backTo={backTo} />
