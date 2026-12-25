@@ -9,7 +9,7 @@ import DocumentsTab from './DocumentsTab.tsx'
 const caseData = { id: 7, name: '陳宅', clientName: '陳先生' } as Case
 const waiting = (sentAt: string, shareToken = 'tok') => ({ requestedAt: sentAt, sentAt, confirmedAt: null, confirmedBy: '', signed: false, shareToken })
 const signed = { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', signed: true }
-const picker = '檔案（PDF 或照片，20 MB 以內，可一次選多個）'
+const picker = /^(選|重新選)檔案$/
 
 function Place() {
   const { pathname, search } = useLocation()

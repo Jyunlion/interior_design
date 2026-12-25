@@ -11,7 +11,7 @@ test('the standards of a trade are saved once, go with the visit, and later chan
 
   await test.step('the designer adds a trade to the studio list', async () => {
     await page.goto('/studio')
-    await page.getByRole('link', { name: '編輯施工要求' }).click()
+    await page.getByRole('link', { name: /^各工種的施工要求/ }).click()
     await page.getByRole('button', { name: '＋ 新增工種' }).click()
     await page.getByLabel('工種', { exact: true }).fill(trade)
     await page.getByRole('textbox', { name: '第 1 條' }).fill('留縫 2 mm\n六面防護')

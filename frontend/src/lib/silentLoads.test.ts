@@ -42,6 +42,7 @@ const nothingDependsOnThese: readonly string[] = [
   'pages/ReceivablesPage.tsx: listOpenOverpayments',
   'pages/ReceivablesPage.tsx: listStopNotices',
   'pages/SchedulePage.tsx: listAppointments',
+  'pages/StudioPage.tsx: get',
   'targetMargin.ts: getStudio',
   'useCaseDrawings.ts: listCaseSchedule',
   'useCaseNextStep.ts: listCaseSchedule',

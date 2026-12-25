@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { CaseDocument, DocumentCategory } from '../../api/types.ts'
 import { documentCategories, type DocumentGroup } from '../../lib/documents.ts'
@@ -9,6 +9,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { RevisionKindChips, RevisionTradesField } from '../case/RevisionFields.tsx'
 import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
+import FileButton from '../FileButton.tsx'
 import PickedFileRow from './PickedFileRow.tsx'
 import VersionOrNew from './VersionOrNew.tsx'
 
@@ -25,6 +26,7 @@ type Props = {
 }
 
 function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded, onSome = () => {} }: Props) {
+  const limits = useId()
   const [files, setFiles] = useState<PickedFile[]>([])
   const [clientVisible, setClientVisible] = useState(revising?.clientVisible ?? true)
   const [note, setNote] = useState('')
@@ -140,10 +142,11 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
       <h2>{heading}</h2>
-      <label className="field">
-        <span>{revising ? '檔案（PDF 或照片，20 MB 以內）' : '檔案（PDF 或照片，20 MB 以內，可一次選多個）'}</span>
-        <input className="input" type="file" accept={acceptTypes} multiple={!revising} onChange={(e) => pick([...(e.target.files ?? [])])} />
-      </label>
+      <FileButton label={files.length > 0 ? '重新選檔案' : '選檔案'} accept={acceptTypes} multiple={!revising} describedBy={limits} onPick={pick} />
+      <p id={limits} className="hint">
+        {revising ? 'PDF 或照片，20 MB 以內' : 'PDF 或照片，20 MB 以內，可一次選多個'}
+      </p>
+      {only && <p className="muted">已選取：{only.file.name}</p>}
       {only?.known && !revising && <VersionOrNew known={only.known} revises={only.unsure ? undefined : only.revises} onChange={(revises) => chooseVersion(only, revises)} />}
       {only && !target && (
         <>

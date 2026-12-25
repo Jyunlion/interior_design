@@ -5,6 +5,7 @@ import {
   contactGapText,
   dismissSetupCard,
   gateSkipped,
+  partsToFill,
   safeReturnPath,
   setupCardDismissed,
   skipGate,
@@ -36,6 +37,20 @@ describe('studioGaps', () => {
   })
 })
 
+describe('partsToFill', () => {
+  it('lists the parts to open, in order, for what is about to be sent', () => {
+    expect(partsToFill(empty, 'payment')).toEqual(['brand', 'contact', 'bank'])
+    expect(partsToFill(empty, 'contact')).toEqual(['brand', 'contact'])
+    expect(partsToFill({ ...empty, name: '木與光', lineId: 'wood' }, 'payment')).toEqual(['bank'])
+  })
+
+  it('asks for the tax ID, phone and address when a contract needs them', () => {
+    const reachable = { ...empty, name: '木與光', lineId: 'wood', phone: '0912' }
+    expect(partsToFill(reachable, 'contract')).toEqual(['contact'])
+    expect(partsToFill({ ...reachable, taxId: '12345678', address: '台北市' }, 'contract')).toEqual([])
+  })
+})
+
 describe('remembered choices', () => {
   afterEach(() => localStorage.clear())
 
@@ -55,7 +70,7 @@ describe('remembered choices', () => {
 
 describe('return path', () => {
   it('links to the studio page with the current page to come back to', () => {
-    expect(studioLink('/cases/4?tab=payments')).toBe('/studio?return=%2Fcases%2F4%3Ftab%3Dpayments')
+    expect(studioLink('/cases/4?tab=payments', 'payment')).toBe('/studio?return=%2Fcases%2F4%3Ftab%3Dpayments&need=payment')
   })
 
   it('only accepts paths inside the app', () => {

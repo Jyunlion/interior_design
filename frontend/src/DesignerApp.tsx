@@ -128,12 +128,12 @@ function DesignerApp() {
         <Route path="/schedule/week" element={<CrewWeekPage />} />
         <Route path="/materials" element={<SiteMaterialsPage />} />
         <Route path="/crews/:crewId?" element={<CrewsPage />} />
-        <Route path="/studio" element={<StudioPage />} />
         <Route path="/studio/care-guides" element={<CareGuidesPage />} />
         <Route path="/studio/work-standards" element={<WorkStandardsPage />} />
         <Route path="/studio/photo-lists" element={<PhotoListsPage />} />
         <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
         <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
+        <Route path="/studio/:part?" element={<StudioPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/intakes" element={<ClientIntakesPage />} />
         <Route path="/feedback" element={<FeedbackPage />} />

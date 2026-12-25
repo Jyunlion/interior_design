@@ -4904,3 +4904,5 @@ export type SiteMaterials = {
   requests: OpenCrewRequest[]
   clientItems: OpenClientItem[]
 }
+
+export type StudioPatch = Partial<Studio>

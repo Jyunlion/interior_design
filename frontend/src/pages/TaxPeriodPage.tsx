@@ -331,7 +331,7 @@ function TaxPeriodPage() {
       <ErrorText message={error} />
       {shown && !shown.issuesInvoices ? (
         <p className="empty">
-          到<Link to="/studio">工作室資料</Link>勾選「我會開立發票」後，才會整理營業稅期別。
+          到<Link to="/studio/quote">報價預設</Link>勾選「我會開立發票」後，才會整理營業稅期別。
         </p>
       ) : (
         <>

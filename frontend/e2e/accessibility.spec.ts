@@ -230,6 +230,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('搜尋', `/search?q=${suffix}`)
     await designer.open('洽談中的客人', '/intakes')
     await designer.open('工作室資料', '/studio')
+    await designer.open('工作室資料的品牌', '/studio/brand')
     await designer.open('保養須知', '/studio/care-guides')
     await page.getByRole('button', { expanded: false }).first().click()
     await designer.check('保養須知打開一個工種')

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import FileButton from '../components/FileButton.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
@@ -86,10 +87,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     <form ref={form} className="card stack" onSubmit={submit}>
       <strong>匯入 LINE 對話</strong>
       <p className="hint">在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後選取。重複匯入會自動略過。</p>
-      <label className="field">
-        <span>聊天記錄檔（.txt）</span>
-        <input className="input" type="file" accept=".txt,text/plain" onChange={(e) => void handleFile(e.target.files?.[0])} />
-      </label>
+      <FileButton label={fileName ? '換一個檔案' : '選聊天記錄檔（.txt）'} accept=".txt,text/plain" onPick={([file]) => void handleFile(file)} />
       {fileName && <p className="muted">已選取：{fileName}</p>}
       <label className="field">
         <span>或貼上對話</span>

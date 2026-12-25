@@ -166,7 +166,7 @@ describe('TaxPeriodPage', () => {
     stub(() => ({ ...report, issuesInvoices: false }))
     renderPage('/money/tax?period=2026-09')
     expect(await screen.findByText(/勾選「我會開立發票」後/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '工作室資料' })).toHaveAttribute('href', '/studio')
+    expect(screen.getByRole('link', { name: '報價預設' })).toHaveAttribute('href', '/studio/quote')
     expect(screen.queryByRole('heading', { name: '2026 年 9–10 月 營業稅期別' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('申報期別')).not.toBeInTheDocument()
   })

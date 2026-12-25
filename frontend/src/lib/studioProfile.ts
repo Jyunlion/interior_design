@@ -1,6 +1,8 @@
 import type { Studio } from '../api/types.ts'
 
 export type StudioGateKind = 'contact' | 'payment'
+export type StudioNeed = StudioGateKind | 'contract'
+export type StudioFormPart = 'brand' | 'contact' | 'bank' | 'quote'
 
 export const contactGapText = '業主連結會顯示工作室名稱與聯絡方式，你還沒填。'
 export const bankGapText = '還沒填匯款帳號，業主打開請款連結會看不到可以匯款的帳號。'
@@ -13,8 +15,16 @@ function blank(value: string | undefined): boolean {
   return !value || value.trim() === ''
 }
 
+function nameMissing(studio: Studio): boolean {
+  return blank(studio.name)
+}
+
+function reachMissing(studio: Studio): boolean {
+  return blank(studio.phone) && blank(studio.lineId)
+}
+
 export function contactMissing(studio: Studio): boolean {
-  return blank(studio.name) || (blank(studio.phone) && blank(studio.lineId))
+  return nameMissing(studio) || reachMissing(studio)
 }
 
 export function bankMissing(studio: Studio): boolean {
@@ -30,6 +40,16 @@ export function studioGaps(studio: Studio, kind: StudioGateKind): string[] {
     gaps.push(bankGapText)
   }
   return gaps
+}
+
+export function partsToFill(studio: Studio, need: StudioNeed): StudioFormPart[] {
+  const reachable = need === 'contract' ? !blank(studio.phone) && !blank(studio.taxId) && !blank(studio.address) : !reachMissing(studio)
+  const gaps: [StudioFormPart, boolean][] = [
+    ['brand', nameMissing(studio)],
+    ['contact', !reachable],
+    ['bank', need === 'payment' && bankMissing(studio)],
+  ]
+  return gaps.filter(([, missing]) => missing).map(([part]) => part)
 }
 
 export function studioIncomplete(studio: Studio): boolean {
@@ -68,8 +88,12 @@ export function dismissSetupCard(): void {
   writeFlag(setupCardDismissedKey)
 }
 
-export function studioLink(returnTo: string): string {
-  return `/studio?return=${encodeURIComponent(returnTo)}`
+export function studioLink(returnTo: string, need: StudioNeed): string {
+  return `/studio?return=${encodeURIComponent(returnTo)}&need=${need}`
+}
+
+export function studioNeed(raw: string | null): StudioNeed | null {
+  return raw === 'contact' || raw === 'payment' || raw === 'contract' ? raw : null
 }
 
 export function safeReturnPath(raw: string | null): string | null {

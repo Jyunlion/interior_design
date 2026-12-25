@@ -30,8 +30,8 @@ function BackupReminder({ onShown }: Props) {
       {autoWarning && (
         <div className="notice notice--warning notice--action" role="status">
           <span>{autoWarning}</span>
-          <Link className="button button--secondary button--small" to="/studio">
-            工作室資料
+          <Link className="button button--secondary button--small" to="/studio/backup">
+            看備份
           </Link>
         </div>
       )}

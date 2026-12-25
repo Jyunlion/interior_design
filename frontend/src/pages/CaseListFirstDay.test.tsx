@@ -88,7 +88,7 @@ describe('CaseListPage first day guide', () => {
     const [studio, newCase, quote] = stepRows()
     expect(studio).toHaveTextContent('填工作室資料與匯款帳號')
     expect(studio).toHaveTextContent('還沒做')
-    expect(within(studio).getByRole('link')).toHaveAttribute('href', '/studio?return=%2F')
+    expect(within(studio).getByRole('link')).toHaveAttribute('href', '/studio?return=%2F&need=payment')
     expect(within(newCase).getByRole('link')).toHaveAttribute('href', '/cases/new')
     expect(quote).toHaveTextContent('新增案件後就能開始做報價')
     expect(within(quote).queryByRole('link')).toBeNull()

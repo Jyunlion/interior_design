@@ -1,0 +1,8 @@
+.file-button {
+  cursor: pointer;
+}
+
+.file-button:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}

@@ -93,6 +93,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/bank-statements/match-expenses":         a.matchExpenseStatement,
 		"POST /api/auth/logout-all":                        a.logoutAll,
 		"PUT /api/studio":                                  a.saveStudio,
+		"PATCH /api/studio":                                a.updateStudio,
 		"POST /api/cases":                                  a.createCase,
 		"GET /api/cases/{id}":                              a.getCase,
 		"PUT /api/cases/{id}":                              a.updateCase,
@@ -1117,6 +1118,15 @@ func (a *api) saveStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	studio, err := a.store.SaveStudio(r.Context(), input)
+	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) updateStudio(w http.ResponseWriter, r *http.Request) {
+	var patch store.StudioPatch
+	if !decodeJSON(w, r, &patch) {
+		return
+	}
+	studio, err := a.store.UpdateStudio(r.Context(), patch)
 	respond(w, http.StatusOK, studio, err)
 }
 
