@@ -1,19 +1,19 @@
-import type { CrewAssignment, WorkStandardListInput } from '../api/types.ts'
-import { parseTradeLines, type TradeLinesDraft } from './tradeLists.ts'
+import type { CrewAssignment } from '../api/types.ts'
 import { sameTrade } from './tradeKey.ts'
+import type { TradeTemplateRules } from './tradeTemplates.ts'
 
 export const maxStandards = 20
 export const maxStandardLength = 60
 
-export function parseWorkStandards(drafts: TradeLinesDraft[]): { lists: WorkStandardListInput[] } | { error: string } {
-  return parseTradeLines(drafts, {
-    maxLines: maxStandards,
-    maxLength: maxStandardLength,
-    noTrade: '施工要求請填工種',
-    noLines: (trade) => `「${trade}」至少寫一條；沒有要求請刪除這個工種`,
-    duplicated: (trade) => `「${trade}」和前面的工種重複，請寫在同一格`,
-    isDuplicate: sameTrade,
-  })
+export const workStandardRules: TradeTemplateRules = {
+  maxTrades: 30,
+  maxLines: maxStandards,
+  maxLength: maxStandardLength,
+  unit: '條',
+  linesName: '施工要求',
+  noLines: '至少寫一條；沒有要求請刪除這個工種',
+  duplicated: (trade) => `「${trade}」和已經有的工種重複，請加在那一列`,
+  sameTrade,
 }
 
 export function crewStandardsLine(assignment: Pick<CrewAssignment, 'standards'>): string {

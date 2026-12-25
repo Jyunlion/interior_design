@@ -4660,3 +4660,9 @@ export type CancelAcceptanceInput = { reason: string }
 export type SwapCrew = { id: number; trade: string; crewName: string; startsOn: string; state: 'seen' | 'confirmed' | 'started' | 'done'; token?: string }
 
 export type SelectionSwap = { quantityMilli: number; unit: string; crews: SwapCrew[] }
+
+export type WorkStandardTemplate = WorkStandardList & { example: boolean }
+
+export type PhotoListTemplate = PhotoList & { example: boolean }
+
+export type CareGuideTemplate = CareGuide & { example: boolean }

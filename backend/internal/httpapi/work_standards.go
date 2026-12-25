@@ -18,7 +18,7 @@ func (a *api) registerWorkStandards(mux *http.ServeMux) {
 
 func (a *api) listWorkStandards(w http.ResponseWriter, r *http.Request) {
 	lists, err := a.store.ListWorkStandards(r.Context())
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewWorkStandard)
 }
 
 func (a *api) replaceWorkStandards(w http.ResponseWriter, r *http.Request) {
@@ -27,10 +27,10 @@ func (a *api) replaceWorkStandards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lists, err := a.store.ReplaceWorkStandards(r.Context(), request.Lists)
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewWorkStandard)
 }
 
 func (a *api) resetWorkStandards(w http.ResponseWriter, r *http.Request) {
 	lists, err := a.store.ResetWorkStandards(r.Context())
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewWorkStandard)
 }

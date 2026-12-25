@@ -94,7 +94,6 @@ import type {
   SiteLogPhraseInput,
   Studio,
   StudioLogo,
-  CareGuide,
   CareGuideInput,
   TodoBulkInput,
   TodoBulkResult,
@@ -151,8 +150,8 @@ import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { paymentOutlookInput } from './inputs.ts'
 import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, noVisitNeededInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
-import type { WorkStandardList, WorkStandardListInput } from './types.ts'
-import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
+import type { CareGuideTemplate, PhotoListTemplate, WorkStandardListInput, WorkStandardTemplate } from './types.ts'
+import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoListInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
@@ -321,15 +320,15 @@ export const api = {
   deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones: milestones.map(milestoneInput) }),
-  listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
-  replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
-  resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
-  listWorkStandards: () => request<WorkStandardList[]>('GET', '/work-standards'),
-  replaceWorkStandards: (lists: WorkStandardListInput[]) => request<WorkStandardList[]>('PUT', '/work-standards', { lists: lists.map(workStandardListInput) }),
-  resetWorkStandards: () => request<WorkStandardList[]>('DELETE', '/work-standards'),
-  listPhotoLists: () => request<PhotoList[]>('GET', '/photo-lists'),
-  replacePhotoLists: (lists: PhotoListInput[]) => request<PhotoList[]>('PUT', '/photo-lists', { lists: lists.map(photoListInput) }),
-  resetPhotoLists: () => request<PhotoList[]>('DELETE', '/photo-lists'),
+  listCareGuides: () => request<CareGuideTemplate[]>('GET', '/care-guides'),
+  replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuideTemplate[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
+  resetCareGuides: () => request<CareGuideTemplate[]>('DELETE', '/care-guides'),
+  listWorkStandards: () => request<WorkStandardTemplate[]>('GET', '/work-standards'),
+  replaceWorkStandards: (lists: WorkStandardListInput[]) => request<WorkStandardTemplate[]>('PUT', '/work-standards', { lists: lists.map(workStandardListInput) }),
+  resetWorkStandards: () => request<WorkStandardTemplate[]>('DELETE', '/work-standards'),
+  listPhotoLists: () => request<PhotoListTemplate[]>('GET', '/photo-lists'),
+  replacePhotoLists: (lists: PhotoListInput[]) => request<PhotoListTemplate[]>('PUT', '/photo-lists', { lists: lists.map(photoListInput) }),
+  resetPhotoLists: () => request<PhotoListTemplate[]>('DELETE', '/photo-lists'),
   concealedPhotos: (caseId: number) => request<ConcealedPhotoGroup[]>('GET', `/cases/${caseId}/concealed-photos`),
   addPhotoItemPhotos: (itemId: number, photoIds: number[]) => request<CrewPhotoItem>('POST', `/photo-items/${itemId}/photos`, crewPhotoItemPhotosInput({ photoIds })),
   removePhotoItemPhoto: (itemId: number, photoId: number) => request<CrewPhotoItem>('DELETE', `/photo-items/${itemId}/photos/${photoId}`),
