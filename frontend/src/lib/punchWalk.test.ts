@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PunchItem, PunchRoom } from '../api/types.ts'
 import { openGroups, punchStateOf } from './punchBoard.ts'
-import { foundThisRound, nextRoom, notLookedAt, recheckResult, recheckResultText, sentBack, toRecheck, walkRooms } from './punchWalk.ts'
+import { leftToFix, nextRoom, notLookedAt, recheckResult, recheckResultText, sentBack, toRecheck, walkEndTitle, walkRooms } from './punchWalk.ts'
 import { newQuickDraft, type QuickDraft } from './quickDrafts.ts'
 
 const now = Date.parse('2026-12-24T06:00:00Z')
@@ -69,12 +69,25 @@ describe('the result of a recheck', () => {
   })
 })
 
-describe('what belongs to this walk', () => {
-  it('leaves out what was written down before a long pause', () => {
-    const items = [item(1, { createdAt: '2026-12-24T01:00:00Z' }), item(2, { createdAt: '2026-12-24T04:30:00Z' }), item(3, { createdAt: '2026-12-24T05:50:00Z' })]
-    expect(foundThisRound(items, [], now).map(({ id }) => id)).toEqual([2, 3])
-    expect(foundThisRound([items[0]], [], now)).toEqual([])
-    expect(foundThisRound(items, [room('廚房', [], '2026-12-24T02:00:00Z')], now).map(({ id }) => id)).toEqual([1, 2, 3])
+describe('the end of a walk', () => {
+  it('adds up to what the crews are sent, old defects and photos still on the phone included', () => {
+    const items = [item(1), item(2, { trade: '油漆', createdAt: '2026-12-10T05:00:00Z' }), item(3, { fixReport: report }), item(4, { status: 'fixed' }), item(5, { location: '' })]
+    const refused = { ...draft('punch', { location: '客廳' }), refused: '照片太大' }
+    const left = leftToFix(items, [room('客廳', [1, 3, 4]), room('主臥', [2])], [draft('punch', { location: '主臥' }), draft('punch', { location: '陽台' }), refused])
+    expect(left.total).toBe(5)
+    expect(left.rooms.map(({ name, count, items: own }) => [name, count, own.map(({ id }) => id)])).toEqual([
+      ['客廳', 1, [1]],
+      ['主臥', 2, [2]],
+      ['沒填位置', 1, [5]],
+      ['陽台', 1, []],
+    ])
+  })
+
+  it('says 這次記下 only for what was recorded on this walk', () => {
+    expect(walkEndTitle(0, 0)).toEqual({ title: '走完了', detail: '' })
+    expect(walkEndTitle(3, 0)).toEqual({ title: '還有 3 項要改', detail: '' })
+    expect(walkEndTitle(3, 3)).toEqual({ title: '這次記下 3 項', detail: '' })
+    expect(walkEndTitle(8, 2)).toEqual({ title: '還有 8 項要改', detail: '這次記下 2 項，之前記的 6 項' })
   })
 })
 

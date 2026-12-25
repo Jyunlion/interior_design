@@ -13,7 +13,8 @@ type CrewReminder struct {
 	ShareToken string             `json:"shareToken"`
 	Work       []CrewMessageItem  `json:"work"`
 	Selections CrewSelectionCount `json:"selections"`
-	Drawings   []string           `json:"drawings"`
+
+	CrewDrawingNames
 }
 
 type AppointmentReminder struct {
@@ -89,7 +90,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			drawings, err = s.taggedDrawings(ctx, crewCaseIDs)
+			drawings, err = s.latestDrawings(ctx, crewCaseIDs)
 			return err
 		})
 	if err != nil {
@@ -98,7 +99,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments))}
 	for _, a := range assignments {
 		work := CrewMessageItems(a.MarkExtraPay(crewWork[workKeyFor(a.CaseID, a.Trade)]))
-		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), Drawings: drawingTitlesFor(drawings.of(a.CaseID), a.Trade)})
+		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), CrewDrawingNames: drawingNamesFor(drawings.of(a.CaseID), a.Trade)})
 	}
 	for _, appointment := range appointments {
 		client := clients[appointment.CaseID]

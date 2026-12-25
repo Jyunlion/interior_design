@@ -705,6 +705,7 @@ export type PunchItem = PunchItemInput & {
   fixReport?: PunchFixReport | null
   recheck?: PunchRecheck
   reportedFixed?: boolean
+  fixedPhotoIds?: number[]
 }
 
 export type PunchFixReport = {
@@ -2556,7 +2557,9 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount; drawings?: string[] }
+export type CrewDrawingNames = { drawings?: string[]; hasDrawings?: boolean }
+
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount } & CrewDrawingNames
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 

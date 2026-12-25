@@ -1,6 +1,7 @@
 import { shareSignatureUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
+import { leftToSign } from '../../lib/acceptanceItems.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
@@ -35,7 +36,6 @@ type AcceptanceViewProps = UpdateProps & { acceptance: Acceptance; progressToken
 
 function AcceptanceView({ token, acceptance, progressToken, onUpdated }: AcceptanceViewProps) {
   const confirm = useShareConfirm(token)
-  const open = acceptance.items.filter((item) => item.status === 'open')
   return (
     <section className="stack">
       {acceptance.cancelledAt && <p className="notice">您先前的驗收簽名已在 {formatDateTime(acceptance.cancelledAt)} 取消，全部完成後請再簽一次。</p>}
@@ -51,8 +51,8 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
         </>
       ) : acceptance.unfinished ? (
         <p className="hint">{acceptance.unfinished === 'not_started' ? '還沒開工，全部完成後可以在這裡簽認驗收。' : '工程還在進行，全部完成後可以在這裡簽認驗收。'}</p>
-      ) : open.length > 0 ? (
-        <p className="hint">還有 {open.length} 項待改善，全部完成後可以在這裡簽認驗收。</p>
+      ) : acceptance.items.some(({ status }) => status === 'open') ? (
+        <p className="hint">{leftToSign(acceptance.items)}</p>
       ) : (
         <ConfirmForm
           label="我確認驗收完成"

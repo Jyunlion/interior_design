@@ -1,5 +1,6 @@
 import type { PunchItem, PunchItemInput, PunchRecheckInput, PunchRoom, PunchRoomInput } from '../api/types.ts'
 import { spaceNames } from './measurements.ts'
+import { openItemsByTrade } from './punch.ts'
 import { itemsByPlace } from './punchPlaces.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 
@@ -107,9 +108,35 @@ export function recheckResultText({ passed, failed }: RecheckResult): string {
   return [passed > 0 && `通過 ${passed} 項`, failed > 0 && `還要改 ${failed} 項`].filter(Boolean).join('，')
 }
 
-export function foundThisRound(items: PunchItem[], rooms: PunchRoom[], now = Date.now()): PunchItem[] {
-  const start = roundStart([...itemMoments(items), ...rooms.map(({ clearedAt }) => clearedAt)], now)
-  return items.filter(({ createdAt }) => since(createdAt, start))
+export type LeftToFix = { total: number; rooms: { name: string; count: number; items: PunchItem[] }[] }
+
+export function leftToFix(items: PunchItem[], rooms: PunchRoom[], drafts: QuickDraft[]): LeftToFix {
+  const saved = itemsByRoom(
+    openItemsByTrade(items).flatMap((group) => group.items),
+    rooms,
+  )
+  const waiting = drafts.filter(({ kind, refused }) => kind === 'punch' && refused === '').map(({ value }) => (value as PunchItemInput | null)?.location.trim() || noPlace)
+  const names = [...new Set([...saved.map(({ name }) => name), ...waiting])]
+  const left = names.map((name) => {
+    const own = saved.find((group) => group.name === name)?.items ?? []
+    return { name, items: own, count: own.length + waiting.filter((place) => place === name).length }
+  })
+  return { total: left.reduce((sum, { count }) => sum + count, 0), rooms: left }
+}
+
+export function walkEndTitle(total: number, recorded: number): { title: string; detail: string } {
+  if (total === 0) {
+    return { title: '走完了', detail: '' }
+  }
+  if (recorded >= total) {
+    return { title: `這次記下 ${total} 項`, detail: '' }
+  }
+  return { title: `還有 ${total} 項要改`, detail: recorded > 0 ? `這次記下 ${recorded} 項，之前記的 ${total - recorded} 項` : '' }
+}
+
+export function recordedOnWalk(state: unknown): number {
+  const recorded = typeof state === 'object' && state !== null ? (state as Record<string, unknown>).recorded : undefined
+  return typeof recorded === 'number' ? recorded : 0
 }
 
 export function stillSending(drafts: QuickDraft[]): number {

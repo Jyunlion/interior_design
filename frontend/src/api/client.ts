@@ -162,7 +162,7 @@ import { invoiceInfoInput } from './inputs.ts'
 import type { InvoiceInfoInput } from './types.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
-import type { CrewMessageItem, CrewSelectionCount } from './types.ts'
+import type { CrewDrawingNames, CrewMessageItem, CrewSelectionCount } from './types.ts'
 import type { CrewAgreedPaySaved } from './types.ts'
 import { transferBatchInput, transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
@@ -486,7 +486,7 @@ export const api = {
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
-  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; drawings?: string[]; coverHolds?: CoverHold[] }>('POST', `/schedule/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; coverHolds?: CoverHold[] } & CrewDrawingNames>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   getCaseProfit: (caseId: number) => request<CaseProfit | null>('GET', `/cases/${caseId}/profit`),
   seeCaseProfit: (caseId: number) => request<CaseProfit | null>('POST', `/cases/${caseId}/profit/seen`),

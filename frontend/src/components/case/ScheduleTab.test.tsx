@@ -704,7 +704,7 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/5/link']))
     expect(await screen.findByText('傳給下一個工種：木作')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：')
+    expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情請看連結：')
     expect(line).toContain('/s/nexttoken')
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
   })

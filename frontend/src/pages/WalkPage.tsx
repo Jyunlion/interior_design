@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client.ts'
 import type { PunchItemInput } from '../api/types.ts'
 import CameraView from '../components/spots/CameraView.tsx'
@@ -8,7 +8,7 @@ import RoomTape from '../components/walk/RoomTape.tsx'
 import WalkLoad from '../components/walk/WalkLoad.tsx'
 import { walkTrades } from '../lib/defectWords.ts'
 import { keepRecord } from '../lib/keptRecord.ts'
-import { looked, nextRoom, notLookedAt, type ThisVisit, walkRooms } from '../lib/punchWalk.ts'
+import { looked, nextRoom, notLookedAt, recordedOnWalk, type ThisVisit, walkRooms } from '../lib/punchWalk.ts'
 import { useCamera } from '../lib/useCamera.ts'
 import { useHeldShot } from '../lib/useHeldShot.ts'
 import { type OpenWalk, punchTabPath, usePunchWalk } from '../lib/usePunchWalk.ts'
@@ -20,6 +20,8 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [visit, setVisit] = useState<ThisVisit>({ found: {}, clear: {} })
+  const { state } = useLocation()
+  const [recorded, setRecorded] = useState(() => recordedOnWalk(state))
   const [error, setError] = useState('')
   const { shot, take, done, drop } = useHeldShot('punch', of)
   const { ask } = useGoBack(punchTabPath(of.id))
@@ -32,8 +34,11 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
   const known = rooms.filter((each) => each.known).length
 
   const goTo = (name: string) => setParams({ room: name }, { replace: true })
-  const finish = () => void navigate(`/cases/${of.id}/walk/end`)
-  const count = (by: number) => setVisit(({ found, clear }) => ({ clear: { ...clear, [room.name]: false }, found: { ...found, [room.name]: Math.max(room.found + by, 0) } }))
+  const finish = () => void navigate(`/cases/${of.id}/walk/end`, { state: { recorded } })
+  const count = (by: number) => {
+    setRecorded((before) => Math.max(before + by, 0))
+    setVisit(({ found, clear }) => ({ clear: { ...clear, [room.name]: false }, found: { ...found, [room.name]: Math.max(room.found + by, 0) } }))
+  }
   const swipe = useSwipe({ hasPrevious: at > 0, hasNext: at + 1 < rooms.length, onStep: (step) => goTo(rooms[at + step].name) })
 
   function goOn() {
