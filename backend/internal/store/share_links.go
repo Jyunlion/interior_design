@@ -34,6 +34,7 @@ const (
 	ShareOutlets         ShareKind = "outlets"
 	ShareCabinets        ShareKind = "cabinets"
 	ShareCrewPrice       ShareKind = "crew_price"
+	ShareCrewAsk         ShareKind = "crew_ask"
 
 	ShareConstructionContract ShareKind = "construction_contract"
 )

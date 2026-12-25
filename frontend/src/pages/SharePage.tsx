@@ -15,6 +15,7 @@ import {
   CabinetsView,
   ChangeOrderView,
   ClientIntakeView,
+  CrewAskView,
   CrewPriceView,
   CrewScheduleView,
   CrewStatementPage,
@@ -80,6 +81,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   outlets: '開關插座表',
   cabinets: '櫃體表',
   crew_price: '請師傅報價',
+  crew_ask: '這幾天能不能來',
 }
 
 function kindLabel(view: ShareView, defectsFirst = false): string {
@@ -193,7 +195,7 @@ function SharedDocument({ token }: { token: string }) {
 }
 
 function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
-  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
+  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'crew_ask' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
   const { state, hash } = useLocation()
   const defectsFirst = view.kind === 'crew' && hash === `#${defectsPlace}` && Boolean(view.crew?.punchItems?.length)
@@ -244,7 +246,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
     )
   }
 
-  if (view.kind === 'crew_price') {
+  if (view.kind === 'crew_price' || view.kind === 'crew_ask') {
     return (
       <main className="page share-page share-page--crew">
         <header className="doc-header">
@@ -253,10 +255,11 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             {view.studio?.name && `${view.studio.name}・`}
             {kindLabel(view)}
           </p>
-          <h1>{view.crewPrice?.crewName}</h1>
+          <h1>{(view.crewPrice ?? view.crewAsk)?.crewName}</h1>
         </header>
         <ContentChangedNotice />
         {view.crewPrice && <CrewPriceView token={token} sheet={view.crewPrice} onUpdated={setView} />}
+        {view.crewAsk && <CrewAskView token={token} sheet={view.crewAsk} onUpdated={setView} />}
         {view.studio && <StudioFooter studio={view.studio} />}
       </main>
     )

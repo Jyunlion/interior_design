@@ -1,0 +1,188 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import { standInApi } from '../api/standIn.ts'
+import type { StandIn, StandInCandidate } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
+import NewCrewContact from '../components/NewCrewContact.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import CandidateRow from '../components/standIn/CandidateRow.tsx'
+import FoundPanel from '../components/standIn/FoundPanel.tsx'
+import { todayInTaipei } from '../lib/format.ts'
+import { formatDayRange, schedulePath } from '../lib/schedule.ts'
+import { newestAnswer, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+import { useSingleRun } from '../lib/useSingleRun.ts'
+import '../styles/stand-in.css'
+
+async function withQuestions(visitId: number, standIn: StandIn): Promise<StandIn> {
+  const unasked = stillNeeded(standIn, todayInTaipei()) ? toAskFirst(standIn.candidates) : []
+  return unasked.length > 0 ? standInApi.ask(visitId, unasked) : standIn
+}
+
+async function openStandIn(visitId: number): Promise<StandIn> {
+  const standIn = await standInApi.open(visitId)
+  const until = newestAnswer(standIn.candidates)
+  if (until) {
+    standInApi.seen(visitId, until).catch(() => undefined)
+  }
+  return standIn.found && !standIn.visit.reschedule ? standIn : withQuestions(visitId, standIn)
+}
+
+function StandInPage() {
+  const visitId = Number(useParams().visitId)
+  const loaded = useLoaded(`stand-in:${visitId}`, () => openStandIn(visitId))
+  const { value, reload } = loaded
+  const visit = value?.visit
+  const who = visit?.crewName ? '找別人來做' : '找師傅來做'
+
+  useEffect(() => {
+    const comeBack = () => document.visibilityState === 'visible' && reload()
+    document.addEventListener('visibilitychange', comeBack)
+    return () => document.removeEventListener('visibilitychange', comeBack)
+  }, [reload])
+
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title={value ? who : '找別人來做'} backTo={visit ? schedulePath(visit.caseId, visit.id) : '/schedule'} />
+      {value && <StandInBody standIn={value} onLoaded={loaded.set} onReload={reload} />}
+      {!value && (loaded.phase === 'failed' ? <LoadRetryNotice text={`可以找的師傅沒載入。${loaded.error}`} onRetry={reload} /> : <p className="muted">載入中…</p>)}
+      <AppNav />
+    </main>
+  )
+}
+
+type BodyProps = { standIn: StandIn; onLoaded: (standIn: StandIn) => void; onReload: () => void }
+
+function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
+  const { visit, found, candidates, blocked, district } = standIn
+  const [searchingAgain, setSearchingAgain] = useState(false)
+  const [error, setError] = useState('')
+  const { busy, run } = useSingleRun()
+  const showsFound = found && !searchingAgain && !visit.reschedule
+  const needed = stillNeeded(standIn, todayInTaipei())
+  const groups = standInGroups(candidates)
+  const next = groups.can[0] ?? groups.waiting.find(({ ask }) => ask && !ask.sentAt)
+
+  const act = (action: () => Promise<StandIn>) =>
+    run(async () => {
+      setError('')
+      try {
+        onLoaded(await action())
+      } catch (failure) {
+        setError(errorMessage(failure))
+      }
+    })
+
+  async function asked({ ask }: StandInCandidate) {
+    if (ask) {
+      await api.recordShareLinkSent(ask.shareToken).catch(() => undefined)
+      onReload()
+    }
+  }
+
+  const choose = ({ ask }: StandInCandidate) =>
+    void act(async () => {
+      const chosen = await standInApi.choose(visit.id, ask?.id ?? 0)
+      setSearchingAgain(false)
+      window.scrollTo({ top: 0 })
+      return chosen
+    })
+
+  const rows = (listed: StandInCandidate[]) => (
+    <ul className="group">
+      {listed.map((candidate) => (
+        <CandidateRow
+          key={candidate.contactId}
+          candidate={candidate}
+          standIn={{ visit, district }}
+          next={candidate === next}
+          busy={busy}
+          onAsked={(chosen) => void asked(chosen)}
+          onPrepare={({ contactId }) => void act(() => standInApi.ask(visit.id, [contactId]))}
+          onChoose={choose}
+        />
+      ))}
+    </ul>
+  )
+
+  return (
+    <>
+      <p className="stand-in-visit">
+        <strong>
+          {visit.trade} {formatDayRange(visit.startsOn, visit.endsOn)}
+        </strong>
+        <span className="muted">
+          {visit.caseName}
+          {!showsFound && visit.crewName && `・原本是${visit.crewName}`}
+        </span>
+      </p>
+      <ErrorText message={error} reveal />
+      {showsFound && (
+        <>
+          <FoundPanel standIn={standIn} found={found} busy={busy} onTold={(input) => void act(() => standInApi.told(visit.id, input))} onUndo={() => void act(async () => withQuestions(visit.id, await standInApi.undo(visit.id)))} onChanged={onReload} />
+          {needed && (
+            <button
+              type="button"
+              className="button button--quiet"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const again = await withQuestions(visit.id, standIn)
+                  setSearchingAgain(true)
+                  return again
+                })
+              }
+            >
+              {visit.crewName}也不能來，再找別人
+            </button>
+          )}
+        </>
+      )}
+      {!showsFound && !needed && (
+        <p className="notice notice--warning notice--action">
+          <span>{blocked ? `${visit.crewName}已經回報過施工，不能直接換人。請到排程按「不用再進場」，再排一筆新的。` : '這次進場已經結束，不用再找人。'}</span>
+          <Link className="button button--secondary button--small" to={schedulePath(visit.caseId, visit.id)}>
+            去排程
+          </Link>
+        </p>
+      )}
+      {!showsFound && needed && (
+        <>
+          {groups.can.length > 0 && (
+            <section className="stack" aria-label="可以來">
+              <h2 className="section-title">可以來</h2>
+              {rows(groups.can)}
+            </section>
+          )}
+          {groups.waiting.length > 0 && (
+            <section className="stack" aria-label={`會做${visit.trade}的師傅`}>
+              <h2 className="section-title">
+                會做{visit.trade}的師傅 <span className="muted">{groups.waiting.length} 位</span>
+              </h2>
+              {rows(groups.waiting)}
+            </section>
+          )}
+          {groups.can.length + groups.waiting.length + groups.cannot.length === 0 && <p className="empty">通訊錄裡沒有其他會做{visit.trade}的師傅。</p>}
+          {groups.cannot.length > 0 && (
+            <details className="stand-in-more">
+              <summary>不能來 {groups.cannot.length} 位</summary>
+              {rows(groups.cannot)}
+            </details>
+          )}
+          {groups.otherTrades.length > 0 && (
+            <details className="stand-in-more">
+              <summary>其他工種 {groups.otherTrades.length} 位</summary>
+              {rows(groups.otherTrades)}
+            </details>
+          )}
+          <NewCrewContact trade={visit.trade} onAdded={onReload} />
+        </>
+      )}
+    </>
+  )
+}
+
+export default StandInPage

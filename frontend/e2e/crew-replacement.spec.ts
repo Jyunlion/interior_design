@@ -1,13 +1,14 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { logIn, openHome } from './designer.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, linkText, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('a crew who takes over never sees the dates or pay of the previous crew, and deleting the visit asks first', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
-  const [first, second] = [`阿強${suffix}`, `阿德${suffix}`]
+  const [first, second, third] = [`阿強${suffix}`, `阿德${suffix}`, `阿土${suffix}`]
+  const caseName = `E2E 換師傅 ${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 換師傅 ${suffix}` })
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName })
   const visit = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, {
     trade: '磁磚', crewName: first, crewPhone: '0912345678', startsOn: taipeiDaysFromToday(9), endsOn: taipeiDaysFromToday(9), agreedPay: 36000, dayRate: null, photoList: [],
   })
@@ -45,10 +46,41 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
     await expect(crewPage.getByText(first)).toHaveCount(0)
   })
 
+  await test.step('when the second crew cannot come either, a crew from the book answers a link and takes over', async () => {
+    const contact = await apiCall<{ id: number }>(page, 'POST', '/crew-contacts', { name: third, trades: ['磁磚'], phone: '', lineId: '', note: '', aliases: [] })
+    expect(contact.id).toBeGreaterThan(0)
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '找別人來做' }).click()
+    await expect(page.getByRole('heading', { name: '找別人來做' })).toBeVisible()
+    const ask = page.getByRole('link', { name: `傳 LINE 問${third}` })
+    const question = await linkText(ask)
+    expect(question).not.toContain(caseName)
+    await sendToLine(ask)
+    await expect(page.getByRole('listitem').filter({ hasText: third }).getByText(/問過，還沒回/)).toBeVisible()
+
+    await crewPage.goto(/\/s\/[\w-]+/.exec(question)?.[0] ?? '')
+    await expect(crewPage.getByText(caseName)).toHaveCount(0)
+    await crewPage.getByRole('button', { name: '可以', exact: true }).click()
+    await expect(crewPage.getByText('已回覆設計師「可以」')).toBeVisible()
+
+    await openHome(page)
+    await page.getByRole('link', { name: new RegExp(`磁磚 .*${third}可以來`) }).click()
+    await page.getByRole('region', { name: '可以來' }).getByRole('button', { name: `就請${third}` }).click()
+    await expect(page.getByText(`把進場通知傳給${third}`)).toBeVisible()
+    await expect(page.getByRole('button', { name: '復原' })).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
+    await expect(page.getByRole('button', { name: '復原' })).toHaveCount(0)
+    await crewPage.reload()
+    await expect(crewPage.getByText(/就麻煩您了/)).toBeVisible()
+    await page.getByRole('link', { name: '看排程 ›' }).click()
+    await expect(row.getByText(third)).toBeVisible()
+  })
+
   await test.step('deleting the visit asks first', async () => {
     await row.getByRole('button', { name: /^更多/ }).click()
     await row.getByRole('menuitem', { name: '刪除' }).click()
-    const asked = page.getByRole('alertdialog', { name: `刪除磁磚・${second} 的排程` })
+    const asked = page.getByRole('alertdialog', { name: `刪除磁磚・${third} 的排程` })
     await expect(asked).toContainText('師傅手上的進場連結會失效')
     await asked.getByRole('button', { name: '不刪除' }).click()
     await expect(row).toBeVisible()

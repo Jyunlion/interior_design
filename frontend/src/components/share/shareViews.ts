@@ -21,6 +21,7 @@ export const DocumentView = lazyPage(() => import('./DocumentView.tsx'))
 export const DrawingApprovalView = lazyPage(() => import('./DrawingApprovalView.tsx'))
 export const CrewView = lazyPage(() => import('./CrewView.tsx'))
 export const CrewPriceView = lazyPage(() => import('./CrewPriceView.tsx'))
+export const CrewAskView = lazyPage(() => import('./CrewAskView.tsx'))
 export const PunchView = lazyPage(() => import('./PunchView.tsx'))
 export const PeerView = lazyPage(() => import('./PeerView.tsx'))
 export const SelectionsView = lazyPage(() => import('./SelectionsView.tsx'))
@@ -49,6 +50,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   drawing_approval: DrawingApprovalView,
   crew: CrewView,
   crew_price: CrewPriceView,
+  crew_ask: CrewAskView,
   punch: PunchView,
   peer: PeerView,
   selections: SelectionsView,

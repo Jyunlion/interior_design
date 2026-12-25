@@ -38,6 +38,7 @@ type pendingFollowUps struct {
 
 	CrewReschedules []crewRescheduleScan `json:"crewReschedules"`
 	CrewDatesMoved  []crewDatesMovedScan `json:"crewDatesMoved"`
+	StandInAnswers  []standInAnswerScan  `json:"standInAnswers"`
 }
 
 const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
@@ -82,7 +83,8 @@ var pendingFollowUpsColumn = `
 		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed),
 		'waitingSince', ` + waitingSinceColumn + `,
 		'crewReschedules', ` + crewReschedulesColumn + `,
-		'crewDatesMoved', ` + crewDatesMovedColumn + `)
+		'crewDatesMoved', ` + crewDatesMovedColumn + `,
+		'standInAnswers', ` + standInAnswersColumn + `)
 	END`
 
 func (pending pendingFollowUps) unlessAsked(list ShareKind, toReview int) int {
@@ -110,6 +112,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.WaitingSince = pending.WaitingSince
 	summary.CrewReschedules = crewReschedulesOf(pending.CrewReschedules)
 	summary.CrewDatesUntold = crewDatesUntold(pending.CrewDatesMoved, today)
+	summary.StandInAnswers = standInAnswersOf(pending.StandInAnswers, today)
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice

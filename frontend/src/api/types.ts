@@ -142,6 +142,7 @@ export type CaseSummary = {
   unseenCrewChanges?: UnseenCrewChange[]
   crewReschedules?: CrewRescheduleAsk[]
   crewDatesUntold?: UntoldCrewDates[]
+  standInAnswers?: StandInAnswer[]
   crewChangeDrafts?: number[]
   changeDrafts?: number[]
   outdatedCreditQuotes?: number[]
@@ -919,7 +920,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price' | 'crew_ask'
 
 export type PeerCase = {
   case: Case
@@ -989,6 +990,7 @@ export type ShareView = {
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; acceptedAt?: string; workCalendar?: WorkCalendar; sample?: boolean }
   stopNotices?: ShareStopNotice[]
   crewPrice?: CrewPriceSheet
+  crewAsk?: VisitAskSheet
   quote?: Quote
   quoteBook?: QuoteBook
   changeOrder?: ChangeOrder
@@ -1544,7 +1546,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered'
 
 export type Activity = {
   kind: ActivityKind
@@ -1557,6 +1559,7 @@ export type Activity = {
   nextTrade: NextTradeNotice | null
   crewContactId?: number
   intakeId?: number
+  assignmentId?: number
   appointment?: Appointment
   photoCount?: number
   clientName?: string
@@ -4906,3 +4909,52 @@ export type SiteMaterials = {
 }
 
 export type StudioPatch = Partial<Studio>
+
+export type VisitAnswer = 'yes' | 'no' | 'other_dates'
+
+export type VisitReply = { answer: VisitAnswer | ''; answerStartsOn: string; answerEndsOn: string; note: string; answeredAt: string | null }
+
+export type VisitAsk = VisitReply & CrewDates & {
+  id: number
+  contactId: number
+  crewName: string
+  shareToken: string
+  sentAt: string | null
+  openedAt: string | null
+  toldAt: string | null
+}
+
+export type StandInCandidate = {
+  contactId: number
+  name: string
+  phone: string
+  trades: string[]
+  sameTrade: boolean
+  busy: CrewBookVisit[]
+  lastCase: string
+  track?: CrewTrack
+  lastPay?: CrewLastPay
+  ask?: VisitAsk
+}
+
+export type StandInBefore = CrewDates & { name: string; told: boolean; toldAt: string | null }
+
+export type StandInFound = { ask: VisitAsk; before: StandInBefore; others: VisitAsk[]; notified: boolean; canUndo: boolean }
+
+export type StandIn = { visit: CrewAssignment & { calledOffAt?: string }; district: string; blocked: boolean; candidates: StandInCandidate[]; found?: StandInFound }
+
+export type VisitAsksInput = { crewContactIds: number[] }
+
+export type VisitAnswersSeenInput = { until: string }
+
+export type StandInChoiceInput = { askId: number }
+
+export type StandInToldInput = { askIds: number[]; before: boolean }
+
+export type VisitAnswerInput = { answer: VisitAnswer; startsOn: string; note: string }
+
+export type VisitAskState = 'open' | 'chosen' | 'filled' | 'changed' | 'off' | 'over'
+
+export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string }
+
+export type StandInAnswer = CrewDates & { assignmentId: number; trade: string; crewName: string; answer: VisitAnswer; answerStartsOn?: string }

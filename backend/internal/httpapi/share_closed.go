@@ -32,6 +32,9 @@ func closedLinkMessage(link store.ClosedShareLink) string {
 		}
 		return cancelledAcceptanceMessage
 	}
+	if link.Kind == store.ShareCrewAsk {
+		return "這次已經不用麻煩您了，謝謝。"
+	}
 	name, ok := closedDocumentNames[link.Kind]
 	switch {
 	case !ok:

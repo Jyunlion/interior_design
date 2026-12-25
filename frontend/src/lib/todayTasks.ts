@@ -18,6 +18,8 @@ import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.t
 import { profitDropText } from './caseProfit.ts'
 import { caseMarginPath } from './expenses.ts'
 import { rescheduleAsks, rescheduleText, untoldDates, untoldText } from './crewDatesPending.ts'
+import { standInAnswersFirst, standInAnswersText } from './standInAnswers.ts'
+import { standInPath } from './standInPath.ts'
 import { crewWeekPath } from './crewWeek.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -32,7 +34,7 @@ import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './se
 import { clientRefundsPath } from './settlement.ts'
 import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -48,6 +50,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'crewChangeDrafts',
   'crewResults',
   'crewReschedules',
+  'standInAnswers',
   'crewDatesUntold',
   'delayRisk',
   'payables',
@@ -259,6 +262,11 @@ function changeOrderPath(orderIds: number[] | undefined, fallback: string): stri
   return orderIds?.length === 1 ? `/change-orders/${orderIds[0]}` : fallback
 }
 
+function standInAnswersPath({ id, summary }: Case): string {
+  const [first] = standInAnswersFirst(summary)
+  return first ? standInPath(first.assignmentId) : `/cases/${id}?tab=schedule`
+}
+
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewIssuesWaiting: (c) => crewIssuesPath(c.id),
   crewIssues: (c) => crewIssuesPath(c.id),
@@ -266,6 +274,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewChangeDrafts: (c) => changeOrderPath(c.summary.crewChangeDrafts, crewIssuesPath(c.id)),
   crewResults: (c) => changeOrderPath(c.summary.crewResultsToTell, crewIssuesPath(c.id)),
   crewReschedules: (c) => schedulePath(c.id, rescheduleAsks(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
+  standInAnswers: standInAnswersPath,
   crewDatesUntold: (c) => schedulePath(c.id, untoldDates(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
@@ -316,6 +325,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   crewChangeDrafts: (summary) => summary.crewChangeDrafts?.length ?? 0,
   crewResults: (summary) => summary.crewResultsToTell?.length ?? 0,
   crewReschedules: (summary) => summary.crewReschedules?.length ?? 0,
+  standInAnswers: (summary) => summary.standInAnswers?.length ?? 0,
   crewDatesUntold: (summary, today = todayInTaipei()) => untoldDates(summary, today).length,
   unsentShares: (summary) => summary.unsentShares ?? 0,
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
@@ -362,6 +372,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
   crewResults: '業主已回覆，還沒告訴師傅',
   crewReschedules: '師傅要改期',
+  standInAnswers: '師傅回覆能不能來',
   crewDatesUntold: '改了日期，還沒告訴師傅',
   unsentShares: '連結或修改還沒傳給業主',
   selectionsToRedo: '業主都不喜歡，要補新選項',
@@ -416,6 +427,7 @@ const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'wa
   crewChangeDrafts: '張',
   crewResults: '件',
   crewReschedules: '組',
+  standInAnswers: '位',
   crewDatesUntold: '組',
   unsentShares: '份',
   selectionsToRedo: '項',
@@ -490,6 +502,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return crewRequestReason(summary, today)
     case 'crewReschedules':
       return summary.crewReschedules?.length ? rescheduleText(rescheduleAsks(summary, today)) : ''
+    case 'standInAnswers':
+      return summary.standInAnswers?.length ? standInAnswersText(standInAnswersFirst(summary)) : ''
     case 'crewDatesUntold':
       return focusCounts.crewDatesUntold(summary, today) > 0 ? untoldText(untoldDates(summary, today)) : ''
     case 'changeTotal':
@@ -644,7 +658,7 @@ function permitTasks(cases: Case[]): TodayTask[] {
   return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: `/cases/${only.id}/edit` } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
 }
 
-function reasonTask(key: 'crewReschedules' | 'crewDatesUntold' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
+function reasonTask(key: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
   const entries = countsBy(cases, (summary) => focusCounts[key](summary, today))
   if (entries.length === 0) {
     return []
@@ -683,6 +697,7 @@ export function todayTasks(
     tasks.push(dueTodosTask(todos, today))
   }
   tasks.push(...reasonTask('crewReschedules', cases, '組', today))
+  tasks.push(...reasonTask('standInAnswers', cases, '位', today))
   tasks.push(...reasonTask('crewDatesUntold', cases, '組', today))
   tasks.push(...reasonTask('overduePayments', cases, '筆', today))
   tasks.push(...reasonTask('clientLate', cases, '件', today))

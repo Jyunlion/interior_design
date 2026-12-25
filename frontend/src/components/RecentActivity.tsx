@@ -11,6 +11,7 @@ import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatNearDateTime } from '../lib/format.ts'
 import { itemSizesPath } from '../lib/itemSizes.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
+import { standInPath } from '../lib/standInPath.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import HomeFold from './HomeFold.tsx'
@@ -59,6 +60,7 @@ const verbs: Record<ActivityKind, string> = {
   proposal_change_asked: '請你修改提案',
   item_sizes_filled: '填了',
   crew_claim_withdrawn: '撤回請款',
+  visit_answered: '回覆',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -104,6 +106,7 @@ const tabs: Record<ActivityKind, string> = {
   proposal_change_asked: 'proposals',
   item_sizes_filled: '',
   crew_claim_withdrawn: '',
+  visit_answered: 'schedule',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -128,6 +131,9 @@ function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'intake_submitted') {
     return `/intakes?open=${activity.intakeId}`
+  }
+  if (activity.kind === 'visit_answered') {
+    return standInPath(activity.assignmentId ?? 0)
   }
   const list = listOf[activity.kind]
   if (list) {
@@ -175,6 +181,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'transfer_reported':
     case 'crew_insurance':
     case 'crew_labor_day':
+    case 'visit_answered':
       return '備註'
     case 'appointment_ok':
     case 'appointment_reschedule':

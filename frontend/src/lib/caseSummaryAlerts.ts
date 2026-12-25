@@ -5,6 +5,7 @@ import { alertTiming, type CaseAlert } from './caseAlerts.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
+import { standInAnswersDay } from './standInAnswers.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
@@ -223,7 +224,7 @@ function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
   }))
 }
 
-function crewDayAlert(focus: 'crewReschedules' | 'crewDatesUntold', dayOf: typeof rescheduleDay): AlertSource {
+function crewDayAlert(focus: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold', dayOf: typeof rescheduleDay): AlertSource {
   return (caseData, today) => {
     const day = dayOf(caseData.summary, today)
     return countedAlert(focus, { dueOn: day, siteDay: day })(caseData, today).map((alert) => ({ ...alert, timing: alertTiming(alert, today) }))
@@ -350,6 +351,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewChangeDrafts: countedAlert('crewChangeDrafts'),
   crewResults: countedAlert('crewResults'),
   crewReschedules: crewDayAlert('crewReschedules', rescheduleDay),
+  standInAnswers: crewDayAlert('standInAnswers', standInAnswersDay),
   crewDatesUntold: crewDayAlert('crewDatesUntold', untoldDatesDay),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,

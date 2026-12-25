@@ -95,6 +95,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.Surfaces = []store.SurfaceFinish{}
 	records.ListAsks = []store.CaseListAsk{}
 	records.CrewPrices = []store.CrewPriceRequest{}
+	records.VisitAsks = []store.CaseVisitAsk{}
 	for i := range records.Schedule {
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
 	}
@@ -127,6 +128,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.CrewPricesOpenIn = 0
 	export.Case.Summary.WorkOrdersQuestioned = nil
 	export.Case.Summary.CrewReschedules = nil
+	export.Case.Summary.StandInAnswers = nil
 	export.Case.Summary.CrewDatesUntold = nil
 	export.Case.Summary.AddedAfterDone = nil
 	export.Case.Summary.DesignStepsDue = nil

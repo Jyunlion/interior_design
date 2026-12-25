@@ -39,7 +39,7 @@ func TestStudioColorReachesClientLinksOnly(t *testing.T) {
 	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "林設計", Color: "#27415e"}, http.StatusOK, nil)
 	site := shareSiteWithTheme(t, tc.store)
 	withoutColor := map[store.ShareKind]bool{
-		store.ShareCrew: true, store.ShareCrewPrice: true, store.SharePunch: true, store.SharePeer: true,
+		store.ShareCrew: true, store.ShareCrewPrice: true, store.ShareCrewAsk: true, store.SharePunch: true, store.SharePeer: true,
 		store.ShareCrewSchedule: true, store.ShareCrewStatement: true,
 	}
 	for _, kind := range declaredShareKinds(t) {

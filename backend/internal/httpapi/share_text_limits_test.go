@@ -256,7 +256,9 @@ func (tc *testClient) crewForms() []shareTextForm {
 	}
 	toConfirm, confirmedID := ordered("防水")
 	toQuestion, questionedID := ordered("泥作打底")
+	standIn := standInFixture{tc: tc, caseID: caseID, visitID: tc.newVisit(caseID, store.CrewAssignmentInput{Trade: "門窗", StartsOn: "2026-12-09"})}
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/crew-ask", token: standIn.ask(contact)[0].ShareToken, input: store.VisitAnswerInput{Answer: store.VisitAskOtherDates, StartsOn: "2026-12-14", Note: "早上九點到"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/confirm", token: toConfirm, id: confirmedID, input: workOrderConfirmRequest{Name: "阿明"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/object", token: toQuestion, id: questionedID, input: store.CrewWorkOrderObjectionInput{Name: "阿明", Reason: "少算一間"}},
 		{route: "POST /api/share/{token}/drawing-views", token: revisedToken, input: store.DrawingViewInput{Name: "阿明", DocumentID: revised.ID}},

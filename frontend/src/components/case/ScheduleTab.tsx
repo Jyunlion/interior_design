@@ -49,6 +49,7 @@ import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
 import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { standInPath } from '../../lib/standInPath.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
 import { dayOfVisit, emptyDaysBefore, restReason, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
@@ -942,6 +943,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     subject: `${assignment.trade} ${who}`,
     actions: [
       { label: '改期、編輯', onSelect: startEditing },
+      ...(assignment.doneAt === null && !past ? [{ label: assignment.crewName ? '找別人來做' : '找師傅來做', onSelect: () => void navigate(standInPath(assignment.id)) }] : []),
       ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
       ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
       ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
@@ -1284,6 +1286,9 @@ function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift,
             後面的一起順延
           </button>
         )}
+        <Link className="button button--secondary button--small" to={standInPath(assignment.id)}>
+          找別人來做
+        </Link>
       </div>
     </section>
   )
