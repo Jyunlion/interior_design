@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CashBalance, CashFlow } from '../api/types.ts'
 import { announceRecorded } from '../lib/recorded.ts'
+import { keepTrial } from '../lib/useCashTrial.ts'
 import CashFlowPage from './CashFlowPage.tsx'
 
 const flow: CashFlow = {
@@ -84,9 +85,10 @@ describe('CashFlowPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+    keepTrial(null)
   })
 
-  const answer = () => screen.getByRole('status')
+  const answer = () => screen.getAllByRole('status')[0]
   const serveFlow = (balance: CashBalance | null = null, saveStatus = 200) => {
     const saved: unknown[] = []
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
@@ -264,5 +266,80 @@ describe('CashFlowPage', () => {
     renderPage()
     expect(await screen.findByRole('link', { name: '房租、薪水也算進來' })).toHaveAttribute('href', '/money/studio-costs')
     expect(screen.getByText(/今天要付的房租\s35,000，當作填的時候已經付了/)).toBeInTheDocument()
+  })
+
+  it('tries a late payment, an extra cost and a dated leftover without saving anything, then goes back', async () => {
+    const { fetchMock } = serveFlow(entered(100000))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /^試算/ }))
+
+    expect(screen.getByRole('heading', { name: '試算中' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '改金額' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: '主要導覽' })).not.toBeInTheDocument()
+    expect(screen.getByText('點一筆收付來改，或加一筆')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^林宅・開工.*400,000/ }))
+    const late = screen.getByRole('dialog', { name: '林宅・開工' })
+    expect(late).toHaveTextContent('原本 12/9 收 400,000')
+    fireEvent.click(within(late).getByRole('button', { name: /晚兩週/ }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('最低點少 400,000，一樣 12/16 起不夠')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^試算：.*原本最低 12\/16 -NT\$\s50,000/ })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '12/14–12/20 這週' }).querySelector('summary')).toHaveTextContent('原本 -50,000')
+    const changes = screen.getByRole('region', { name: '試算改了什麼' })
+    expect(changes).toHaveTextContent('12/9 → 12/23 收')
+    expect(within(changes).getByRole('link', { name: '提醒業主或改期限：林宅・開工' })).toHaveAttribute('href', '/cases/1?tab=payments#payment-7')
+
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加一筆' }))
+    const extra = screen.getByRole('dialog', { name: '加一筆試算' })
+    fireEvent.click(within(extra).getByRole('button', { name: '加進試算' }))
+    expect(within(extra).getByText('請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
+    fireEvent.change(within(extra).getByLabelText('金額（NT$）'), { target: { value: '60萬' } })
+    fireEvent.change(within(extra).getByLabelText('名稱（選填）'), { target: { value: '新案簽約款' } })
+    fireEvent.click(within(extra).getByRole('button', { name: '加進試算' }))
+    expect(within(extra).getByText('請選日期')).toBeInTheDocument()
+    fireEvent.change(within(extra).getByLabelText('日期'), { target: { value: '2026-12-15' } })
+    fireEvent.click(within(extra).getByRole('button', { name: '加進試算' }))
+    expect(within(changes).getByText('加的，12/15 收')).toBeInTheDocument()
+    expect(answer()).toHaveTextContent('都夠付')
+
+    fireEvent.click(screen.getByRole('button', { name: /^林宅・清潔還沒排進場/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '林宅・清潔' })).getByRole('button', { name: /一週後/ }))
+    expect(within(changes).getByRole('heading', { name: '改了 3 筆' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^林宅・清潔還沒排進場/ })).not.toBeInTheDocument()
+
+    fireEvent.click(within(changes).getByRole('button', { name: '拿掉 林宅・清潔' }))
+    expect(within(changes).getByRole('heading', { name: '改了 2 筆' })).toBeInTheDocument()
+    fireEvent.click(within(changes).getByRole('button', { name: '復原「林宅・清潔」' }))
+    expect(within(changes).getByRole('heading', { name: '改了 3 筆' })).toBeInTheDocument()
+
+    cleanup()
+    renderPage()
+    expect(await screen.findByRole('heading', { name: '改了 3 筆' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '回到原本' }))
+    expect(screen.getByText('12/16 起錢不夠，', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '改金額' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '試算改了什麼' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原「3 筆試算」' }))
+    expect(screen.getByRole('heading', { name: '改了 3 筆' })).toBeInTheDocument()
+
+    expect(fetchMock.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET', 'GET'])
+    expect(localStorage).toHaveLength(0)
+    expect(sessionStorage).toHaveLength(0)
+  })
+
+  it('opens the records of the day tapped on the picture', async () => {
+    serveFlow(entered(100000))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /^試算/ }))
+    const picture = screen.getByRole('img', { name: /^試算/ })
+    vi.spyOn(picture, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 200))
+    fireEvent(picture, new MouseEvent('pointerdown', { bubbles: true, clientX: 92 }))
+    const day = screen.getByRole('region', { name: '12/16（三）的收付' })
+    fireEvent.click(within(day).getByRole('button', { name: /^林宅・水電・阿明/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '不付了' }))
+    expect(answer()).toHaveTextContent('都夠付')
+    fireEvent.click(within(day).getByRole('button', { name: /加一筆/ }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('日期')).toHaveValue('2026-12-16')
   })
 })

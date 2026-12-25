@@ -247,7 +247,7 @@ describe('photos from the same angle', () => {
     pick('選照片')
     const save = await screen.findByRole<HTMLButtonElement>('button', { name: '存成角度' })
     expect(save.disabled).toBe(true)
-    press('客廳 2')
+    fireEvent.click(await screen.findByRole('button', { name: '客廳 2' }))
     fireEvent.click(save)
     await screen.findByText('在 /cases/1?tab=logs')
     await waitFor(() => expect(records()).toEqual([{ spotId: 0, name: '客廳 2', photoId: 31, takenOn: today }]))

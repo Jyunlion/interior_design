@@ -168,5 +168,18 @@ test('on a laptop the designer prices items in a table, moves through photos wit
 
   await accessibility.open('寬螢幕收支', '/money')
   await accessibility.open('寬螢幕現金流', '/money/cash-flow')
+  await test.step('an imaginary income is tried and dropped again', async () => {
+    await page.getByRole('button', { name: /^試算/ }).click()
+    await page.getByRole('button', { name: '＋ 加一筆', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '加一筆試算' })
+    await sheet.getByLabel('金額（NT$）').fill('30萬')
+    await sheet.getByRole('button', { name: '兩週後' }).click()
+    await accessibility.check('現金流加一筆試算')
+    await sheet.getByRole('button', { name: '加進試算' }).click()
+    await expect(page.getByRole('region', { name: '試算改了什麼' })).toContainText('多一筆收入')
+    await accessibility.check('現金流試算')
+    await page.getByRole('button', { name: '回到原本' }).click()
+    await expect(page.getByRole('heading', { name: '試算中' })).toHaveCount(0)
+  })
   expect(failures).toEqual([])
 })

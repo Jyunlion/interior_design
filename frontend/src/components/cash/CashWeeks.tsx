@@ -1,44 +1,20 @@
-import { Link } from 'react-router'
 import type { CashFlow, CashFlowItem } from '../../api/types.ts'
-import { itemDay, itemLink, itemNote, itemTitle, outgoingParts, weekLabel, type CashFlowMode, type WeekBalance } from '../../lib/cashFlow.ts'
+import { outgoingParts, weekLabel, type CashFlowMode, type WeekBalance } from '../../lib/cashFlow.ts'
+import { bareAmount } from '../../lib/cashBalance.ts'
 import { dipWithin, type DayBalance } from '../../lib/cashPicture.ts'
+import type { TrialEntry, TrialRecord } from '../../lib/cashTrial.ts'
 import { monthDay } from '../../lib/dateText.ts'
-import { formatMoney, unbrokenMoney } from '../../lib/format.ts'
+import { unbrokenMoney } from '../../lib/format.ts'
 import Money from '../Money.tsx'
-
-function plain(amount: number): string {
-  return formatMoney(amount).replace('NT$ ', '')
-}
+import CashItemRow from './CashItemRow.tsx'
 
 function signed(amount: number): string {
-  return `${amount > 0 ? '+' : ''}${plain(amount)}`
+  return `${amount > 0 ? '+' : ''}${bareAmount(amount)}`
 }
 
-function ItemRow({ item }: { item: CashFlowItem }) {
-  return (
-    <li>
-      <Link className="group__link" to={itemLink(item)}>
-        <span className="group__main">
-          <span className="group__title">
-            {itemTitle(item)}
-          </span>
-          <span className="row">
-            <span className="muted">{itemDay(item)}</span>
-            {item.overdue && <span className="badge badge--overdue">逾期</span>}
-            {item.estimated ? <span className="badge badge--estimate">估計</span> : <span className="badge">確定</span>}
-            <span className="muted">{itemNote(item)}</span>
-          </span>
-        </span>
-        <span className={item.direction === 'in' ? 'cash-in' : 'cash-out'}>
-          {item.direction === 'in' ? '+' : '−'}
-          <Money amount={item.amount} />
-        </span>
-      </Link>
-    </li>
-  )
-}
+type WeekLineProps = { row: WeekBalance; current: boolean; dip: DayBalance | null; known: boolean; originalBalance: number }
 
-function WeekLine({ row, current, dip, known }: { row: WeekBalance; current: boolean; dip: DayBalance | null; known: boolean }) {
+function WeekLine({ row, current, dip, known, originalBalance }: WeekLineProps) {
   return (
     <>
       <span className="cash-week__dates">
@@ -51,11 +27,11 @@ function WeekLine({ row, current, dip, known }: { row: WeekBalance; current: boo
       </span>
       <span className="cash-week__number cash-week__wide">
         <span className="visually-hidden">收 </span>
-        {plain(row.moneyIn)}
+        {bareAmount(row.moneyIn)}
       </span>
       <span className="cash-week__number cash-week__wide">
         <span className="visually-hidden">付 </span>
-        {plain(row.moneyOut)}
+        {bareAmount(row.moneyOut)}
       </span>
       <span className={`cash-week__number${row.net > 0 ? ' cash-in' : ''}`}>
         <span className="visually-hidden">淨收付 </span>
@@ -63,7 +39,8 @@ function WeekLine({ row, current, dip, known }: { row: WeekBalance; current: boo
       </span>
       <span className={`cash-week__number cash-week__balance${row.balance < 0 && known ? ' text-danger' : ''}`}>
         <span className="visually-hidden">週末結餘 </span>
-        {plain(row.balance)}
+        {bareAmount(row.balance)}
+        {originalBalance !== row.balance && <span className="cash-week__original">原本 {bareAmount(originalBalance)}</span>}
       </span>
     </>
   )
@@ -73,10 +50,13 @@ function partText(label: string, amount: number, estimated: number): string {
   return `${label} ${unbrokenMoney(amount)}${estimated > 0 ? `（估計 ${unbrokenMoney(estimated)}）` : ''}`
 }
 
-type Props = { flow: CashFlow; rows: WeekBalance[]; days: DayBalance[]; mode: CashFlowMode; known: boolean }
+export type WeeksTrial = { original: WeekBalance[]; entries: Map<TrialRecord, TrialEntry>; onOpen: (entry: TrialEntry) => void }
 
-function CashWeeks({ flow, rows, days, mode, known }: Props) {
+type Props = { flow: CashFlow; rows: WeekBalance[]; days: DayBalance[]; mode: CashFlowMode; known: boolean; trial?: WeeksTrial }
+
+function CashWeeks({ flow, rows, days, mode, known, trial }: Props) {
   const all = mode === 'all'
+  const spendingLabel = (item: CashFlowItem) => (trial && trial.entries.get(item)?.source !== 'scheduled' ? '試算排的' : '')
   const moneyIn = rows.reduce((sum, row) => sum + row.moneyIn, 0)
   const moneyOut = rows.reduce((sum, row) => sum + row.moneyOut, 0)
   return (
@@ -97,7 +77,7 @@ function CashWeeks({ flow, rows, days, mode, known }: Props) {
           {rows.map((row, index) => {
             const dip = known ? dipWithin(row.week, days, row.balance) : null
             const short = known && (row.balance < 0 || dip !== null)
-            const line = <WeekLine row={row} current={index === 0} dip={dip} known={known} />
+            const line = <WeekLine row={row} current={index === 0} dip={dip} known={known} originalBalance={trial?.original[index].balance ?? row.balance} />
             return (
               <li key={row.week.start} className={`cash-week${short ? ' cash-week--short' : ''}`} aria-label={`${weekLabel(row.week)} 這週`}>
                 {row.items.length === 0 ? (
@@ -108,7 +88,7 @@ function CashWeeks({ flow, rows, days, mode, known }: Props) {
                     <div className="cash-week__body">
                       <p>{partText('收', row.moneyIn, all ? row.week.estimatedIn : 0)}</p>
                       <p>{partText('付', row.moneyOut, all ? row.week.estimatedOut : 0)}</p>
-                      {outgoingParts(row.items).map((part) => (
+                      {outgoingParts(row.items, spendingLabel).map((part) => (
                         <p key={part} className="hint">
                           {part}
                         </p>
@@ -116,7 +96,7 @@ function CashWeeks({ flow, rows, days, mode, known }: Props) {
                     </div>
                     <ul className="cash-week__items">
                       {row.items.map((item, position) => (
-                        <ItemRow key={`${item.kind}-${item.caseId}-${item.label}-${position}`} item={item} />
+                        <CashItemRow key={`${item.kind}-${item.caseId}-${item.label}-${position}`} item={item} entry={trial?.entries.get(item)} onOpen={trial?.onOpen} />
                       ))}
                     </ul>
                   </details>

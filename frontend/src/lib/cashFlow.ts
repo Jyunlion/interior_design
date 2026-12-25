@@ -55,11 +55,16 @@ const kindLabels: Record<CashFlowKind, string> = {
   archived_case: '封存案件',
 }
 
-export function outgoingParts(items: CashFlowItem[]): string[] {
+function kindLabel({ kind }: CashFlowItem): string {
+  return kindLabels[kind]
+}
+
+export function outgoingParts(items: CashFlowItem[], labelOf = kindLabel): string[] {
   return [false, true].flatMap((estimated) => {
     const totals = new Map<string, number>()
     for (const item of items.filter((i) => i.direction === 'out' && i.estimated === estimated)) {
-      totals.set(kindLabels[item.kind], (totals.get(kindLabels[item.kind]) ?? 0) + item.amount)
+      const label = labelOf(item) || kindLabel(item)
+      totals.set(label, (totals.get(label) ?? 0) + item.amount)
     }
     const parts = [...totals].map(([label, amount]) => `${label} ${unbrokenMoney(amount)}`)
     return parts.length > 0 ? [`${estimated ? '估計要付' : '確定要付'}：${parts.join('、')}`] : []

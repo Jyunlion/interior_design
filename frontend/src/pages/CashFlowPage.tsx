@@ -7,19 +7,28 @@ import CashBalanceCard from '../components/cash/CashBalanceCard.tsx'
 import CashPicture from '../components/cash/CashPicture.tsx'
 import CashRescue from '../components/cash/CashRescue.tsx'
 import CashWeeks from '../components/cash/CashWeeks.tsx'
+import TrialBar from '../components/cash/TrialBar.tsx'
+import TrialChanges from '../components/cash/TrialChanges.tsx'
+import TrialDay from '../components/cash/TrialDay.tsx'
+import TrialHead from '../components/cash/TrialHead.tsx'
+import TrialSheet from '../components/cash/TrialSheet.tsx'
 import CashFlowGaps from '../components/CashFlowGaps.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import UndoNotice from '../components/UndoNotice.tsx'
 import { forgetPhoneBalance, phoneBalance } from '../lib/cashBalance.ts'
 import { weekBalances, type CashFlowMode } from '../lib/cashFlow.ts'
 import { gapsText } from '../lib/cashFlowGaps.ts'
 import { cashOutlook, dayBalances, type CashOutlook, type DayBalance } from '../lib/cashPicture.ts'
+import { trialDifference, type TrialEntry, type TrialRecord } from '../lib/cashTrial.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { studioCostsPath } from '../lib/studioCosts.ts'
+import { useCashTrial } from '../lib/useCashTrial.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import '../styles/cash-flow.css'
+import '../styles/cash-trial.css'
 
 const forecastDays = 60
 
@@ -68,6 +77,11 @@ function Answer({ days, known, outlook: { lowest, firstShort } }: { days: DayBal
   )
 }
 
+function forecastOf(flow: CashFlow, opening: number, mode: CashFlowMode) {
+  const days = dayBalances(flow, opening, mode)
+  return { flow, days, rows: weekBalances(flow.weeks, opening, mode), outlook: cashOutlook(days, flow, mode) }
+}
+
 async function withPhoneBalance(loading: Promise<CashFlow>): Promise<CashFlow> {
   const flow = await loading
   const amount = phoneBalance()
@@ -98,13 +112,21 @@ function CashFlowPage() {
     (failure) => setError(errorMessage(failure)),
   )
 
-  const forecast = useMemo(() => {
-    if (!flow) {
-      return null
-    }
-    const days = dayBalances(flow, opening, mode)
-    return { flow, days, rows: weekBalances(flow.weeks, opening, mode), outlook: cashOutlook(days, flow, mode) }
-  }, [flow, opening, mode])
+  const trial = useCashTrial(flow)
+  const [open, setOpen] = useState<TrialEntry | { on: string } | null>(null)
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const recorded = useMemo(() => flow && forecastOf(flow, opening, mode), [flow, opening, mode])
+  const tried = useMemo(() => trial.result && forecastOf(trial.result.flow, opening, mode), [trial.result, opening, mode])
+  const forecast = tried ?? recorded
+
+  function openRecord(record: TrialRecord) {
+    setOpen(trial.result?.entries.get(record) ?? null)
+  }
+
+  function endTrial() {
+    setPickedDay(null)
+    trial.end()
+  }
 
   function showBalance(balance: CashBalance) {
     changed()
@@ -112,19 +134,21 @@ function CashFlowPage() {
   }
 
   return (
-    <main className="page page--with-bar page--wide desk cash-flow">
+    <main className={`page page--with-bar page--wide desk cash-flow${trial.result ? ' cash-flow--trial' : ''}`}>
       <PageHeader title="現金流預估" backTo="/money" />
       <ErrorText message={error} />
-      {forecast && (
+      {forecast && recorded && (
         <>
-          <section className="card cash-now" aria-label={`未來 ${forecastDays} 天的帳上餘額`}>
-            <CashBalanceCard balance={forecast.flow.balance} today={forecast.flow.today} onSaved={showBalance} onCostSaved={load} />
+          {!tried && <UndoNotice removal={trial.ended} reveal />}
+          <section className={`card cash-now${tried ? ' cash-now--trial' : ''}`} aria-label={`未來 ${forecastDays} 天的帳上餘額`}>
+            {tried ? <TrialHead opening={known ? opening : null} /> : <CashBalanceCard balance={forecast.flow.balance} today={forecast.flow.today} onSaved={showBalance} onCostSaved={load} />}
             <p className="cash-now__answer" role="status">
               <Answer days={forecast.days} known={known} outlook={forecast.outlook} />
               {mode === 'all' && gapsText(forecast.flow) && <a href="#cash-gaps">{gapsText(forecast.flow)}</a>}
-              {(forecast.flow.studioCostCount ?? 0) === 0 && <Link to={studioCostsPath}>房租、薪水也算進來</Link>}
+              {!tried && (forecast.flow.studioCostCount ?? 0) === 0 && <Link to={studioCostsPath}>房租、薪水也算進來</Link>}
             </p>
-            <CashPicture days={forecast.days} opening={opening} known={known} outlook={forecast.outlook} />
+            <CashPicture days={forecast.days} opening={opening} known={known} outlook={forecast.outlook} original={tried ? recorded : undefined} onPickDay={tried ? setPickedDay : undefined} />
+            {trial.result && pickedDay && <TrialDay on={pickedDay} result={trial.result} mode={mode} onOpen={setOpen} onAdd={() => setOpen({ on: pickedDay })} />}
             <div className="segmented segmented--4 cash-now__modes" role="group" aria-label="估計金額">
               {modes.map((m) => (
                 <button key={m.key} type="button" className={`segmented__option${mode === m.key ? ' segmented__option--active' : ''}`} aria-pressed={mode === m.key} onClick={() => setMode(m.key)}>
@@ -132,11 +156,17 @@ function CashFlowPage() {
                 </button>
               ))}
             </div>
+            {!tried && (
+              <button type="button" className="button button--secondary button--block cash-now__try" onClick={trial.start}>
+                試算晚收、先付或多一筆
+              </button>
+            )}
           </section>
-          {known && forecast.outlook.firstShort !== null && <CashRescue flow={forecast.flow} days={forecast.days} firstShort={forecast.outlook.firstShort} mode={mode} />}
-          <CashWeeks flow={forecast.flow} rows={forecast.rows} days={forecast.days} mode={mode} known={known} />
+          {trial.result && <TrialChanges result={trial.result} removal={trial.removal} mode={mode} onOpen={setOpen} />}
+          {!tried && known && forecast.outlook.firstShort !== null && <CashRescue flow={forecast.flow} days={forecast.days} firstShort={forecast.outlook.firstShort} mode={mode} />}
+          <CashWeeks flow={forecast.flow} rows={forecast.rows} days={forecast.days} mode={mode} known={known} trial={trial.result ? { original: recorded.rows, entries: trial.result.entries, onOpen: setOpen } : undefined} />
           <div className="stack cash-gaps" id="cash-gaps">
-            {(forecast.flow.studioCostCount ?? 0) > 0 && (
+            {!tried && (forecast.flow.studioCostCount ?? 0) > 0 && (
               <div className="group">
                 <Link className="group__link" to={studioCostsPath}>
                   <span className="group__title">工作室開銷</span>
@@ -146,14 +176,17 @@ function CashFlowPage() {
                 </Link>
               </div>
             )}
-            <CashFlowGaps flow={forecast.flow} />
+            <CashFlowGaps flow={forecast.flow} onTry={tried ? openRecord : undefined} />
             <HelpFold topic="確定與估計怎麼算">
               <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出、工作室開銷；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。逾期 30 天內的當成今天收到；逾期更久的改算估計，先排在兩週後，「只看確定」不算。支出和案件「預估毛利」用同一份工種成本。
             </HelpFold>
           </div>
         </>
       )}
-      <AppNav />
+      {tried && recorded && open && (
+        <TrialSheet entry={'key' in open ? open : null} startOn={open.on ?? ''} today={tried.flow.today} until={tried.flow.until} onApply={trial.change} onClose={() => setOpen(null)} />
+      )}
+      {tried && recorded ? <TrialBar text={trial.result?.changed.length ? trialDifference(recorded, tried, known) : '點一筆收付來改，或加一筆'} onEnd={endTrial} onAdd={() => setOpen({ on: '' })} /> : <AppNav />}
     </main>
   )
 }

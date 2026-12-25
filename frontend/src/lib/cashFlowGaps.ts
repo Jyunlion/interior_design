@@ -6,7 +6,7 @@ import { materialOrdersAnchor } from './materialOrders.ts'
 
 export type CaseGap = { caseId: number; caseName: string; lines: string[]; amount: number; to: string }
 
-const undatedLabels: Record<UndatedReason, string> = {
+export const undatedLabels: Record<UndatedReason, string> = {
   not_scheduled: '還沒排進場',
   visits_over: '進場日過了，報價成本還有剩',
   no_arrival_day: '訂料沒填到貨日',
@@ -59,7 +59,7 @@ export function missingByCase(missing: MissingCost[]): CaseGap[] {
   })
 }
 
-export type LeftOutRow = { title: string; note: string; amount: number; to: string }
+export type LeftOutRow = { left: NotIncludedAmount; title: string; note: string; amount: number; to: string }
 
 const incomeOrder: NotIncludedReason[] = ['no_date', 'no_warranty_months', 'not_billed', 'not_accepted', 'after_window', 'archived']
 
@@ -81,7 +81,7 @@ function leftOutNote({ reason, on = '', direction, kind }: NotIncludedAmount): s
 }
 
 export function leftOutRows(left: NotIncludedAmount[]): LeftOutRow[] {
-  return [...left].sort((a, b) => incomeOrder.indexOf(a.reason) - incomeOrder.indexOf(b.reason)).map((item) => ({ title: itemTitle(item), note: leftOutNote(item), amount: item.amount, to: itemLink(item) }))
+  return [...left].sort((a, b) => incomeOrder.indexOf(a.reason) - incomeOrder.indexOf(b.reason)).map((item) => ({ left: item, title: itemTitle(item), note: leftOutNote(item), amount: item.amount, to: itemLink(item) }))
 }
 
 export type LeftOut = { income: NotIncludedAmount[]; archived: NotIncludedAmount[]; laterSpending: NotIncludedAmount[] }
