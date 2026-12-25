@@ -28,6 +28,8 @@ type QuickRecordInput struct {
 
 	PunchRoom    *PunchRoomInput    `json:"punchRoom,omitempty"`
 	PunchRecheck *PunchRecheckInput `json:"punchRecheck,omitempty"`
+
+	PhotoDimensions *PhotoDimensionsInput `json:"photoDimensions,omitempty"`
 }
 
 type QuickRecord struct {
@@ -125,6 +127,9 @@ func (s *Store) quickInsertFor(input QuickRecordInput) (quickInsert, error) {
 	}
 	if input.PunchRecheck != nil {
 		add(s.quickPunchRecheck(*input.PunchRecheck))
+	}
+	if input.PhotoDimensions != nil {
+		add(s.quickPhotoDimensions(*input.PhotoDimensions))
 	}
 	if len(inserts) != 1 {
 		return nil, fmt.Errorf("%w: a quick record holds exactly one thing", ErrInvalid)

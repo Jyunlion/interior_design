@@ -11,8 +11,11 @@ import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import MeasurementRow from '../components/MeasurementRow.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
+import DimensionEditor from '../components/dimensions/DimensionEditor.tsx'
+import PhotoStrip from '../components/dimensions/PhotoStrip.tsx'
 import SpaceNamePicks from '../components/SpaceNamePicks.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
+import { useMeasurePhotos } from '../lib/useMeasurePhotos.ts'
 import { useCaseRooms } from '../lib/caseRooms.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
@@ -29,6 +32,7 @@ import {
   type OpeningDraft,
   type OpeningKind,
   parseMeasurements,
+  spaceNames,
   totalPingTenths,
 } from '../lib/measurements.ts'
 import { type MeasureStop, nextStop, spaceOf } from '../lib/measureEntry.ts'
@@ -51,6 +55,7 @@ function MeasurementsPage() {
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [stashedAt, setStashedAt] = useState<Date | null>(null)
   const latest = useRef<MeasurementDraft[] | null>(null)
+  const measure = useMeasurePhotos({ id: caseId, name: caseData?.name ?? '' })
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -256,6 +261,7 @@ function MeasurementsPage() {
         saveLocalMeasurements(caseId, saved, latest.current)
       }
       setStatus(`已儲存 ${saved.length} 個空間`)
+      measure.reload()
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -271,6 +277,18 @@ function MeasurementsPage() {
   const staysHere = drafts !== null && upcoming !== null && spaceOf(drafts, upcoming.key)?.key === editing
   const picking = drafts !== null && (adding || drafts.length === 0)
   const used = new Set(drafts?.map(({ name }) => name.trim()))
+
+  const photosOf = (name: string) => ({
+    space: name.trim(),
+    photos: measure.photos.filter(({ space }) => space === name.trim()),
+    waiting: measure.waiting.filter(({ space }) => space === name.trim()),
+  })
+  const unplaced = {
+    space: '',
+    photos: measure.photos.filter(({ space }) => !used.has(space)),
+    waiting: measure.waiting.filter(({ space }) => !used.has(space)),
+  }
+  const spaces = [...new Set([...used, ...rooms, ...(measure.session ? [measure.session.opened.space] : []), ...spaceNames])].filter(Boolean)
 
   const help = <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
 
@@ -314,6 +332,8 @@ function MeasurementsPage() {
                       onAddOpening={(kind) => addOpening(draft, kind)}
                       onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
                       removal={removal}
+                      photoCount={photosOf(draft.name).photos.length + photosOf(draft.name).waiting.length}
+                      photos={draft.name.trim() && <PhotoStrip {...photosOf(draft.name)} measure={measure} />}
                     />
                   ))}
                 </ul>
@@ -321,6 +341,13 @@ function MeasurementsPage() {
             </>
           )}
           <UndoNotice removal={removal} reveal />
+          {(drafts.length === 0 || unplaced.photos.length + unplaced.waiting.length > 0) && (
+            <section className="stack" aria-labelledby="measure-photos-title">
+              <h2 id="measure-photos-title">{drafts.length === 0 ? '丈量照片' : '其他丈量照片'}</h2>
+              <PhotoStrip {...unplaced} measure={measure} />
+            </section>
+          )}
+          <ErrorText message={measure.problem} reveal />
           {!(wide && drafts.length > 0) && help}
           {!invalid && <ErrorText message={error} reveal />}
           <div ref={bar} className="measure-bar">
@@ -348,6 +375,21 @@ function MeasurementsPage() {
         </form>
       )}
       {!drafts && <ErrorText message={error} />}
+      {measure.session && (
+        <DimensionEditor
+          key={measure.session.url}
+          session={measure.session}
+          spaces={spaces}
+          drafts={drafts}
+          onTake={(next, space) => {
+            measure.taken()
+            change(next)
+            setOpen(next.find(({ name }) => name.trim() === space.trim())?.key ?? open)
+          }}
+          onRemovePhoto={measure.remove}
+          onClose={measure.close}
+        />
+      )}
     </main>
   )
 }

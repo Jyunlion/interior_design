@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn, openAddItems, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, drawnPhotos, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 async function addRoom(page: Page, name: string, [length, width, height]: [string, string, string]) {
   const names = page.getByRole('group', { name: '新增空間' })
@@ -21,6 +21,23 @@ async function addRoom(page: Page, name: string, [length, width, height]: [strin
   return card
 }
 
+async function drawSize(page: Page, [fromX, fromY]: [number, number], [toX, toY]: [number, number], cm: string, label: string) {
+  const editor = page.getByRole('dialog', { name: '在照片上標尺寸' })
+  const photo = editor.getByRole('group', { name: /^照片/ }).locator('> img')
+  await expect(photo).toBeVisible()
+  const box = (await photo.boundingBox())!
+  await page.mouse.move(box.x + box.width * fromX, box.y + box.height * fromY)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * toX, box.y + box.height * toY, { steps: 4 })
+  await page.mouse.up()
+  await expect(editor.getByRole('textbox', { name: /的長度（公分）$/ })).toBeFocused()
+  await page.keyboard.type(cm)
+  await editor.getByRole('button', { name: label, exact: true }).click()
+  await editor.getByRole('button', { name: '帶入丈量' }).click()
+  await expect(editor.getByRole('button', { name: '✓ 已帶入' })).toBeVisible()
+  return editor
+}
+
 test('a finished site measurement becomes quote items for every room', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const ceilingName = `平釘天花板${suffix}`
@@ -37,9 +54,14 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   await page.goto(`/cases/${created.id}/measurements`)
   const living = await addRoom(page, '客廳', ['520', '410', '280'])
   await living.getByRole('button', { name: '＋ 門' }).click()
-  await living.getByRole('button', { name: '＋ 窗' }).click()
-  await living.getByLabel('窗寬 cm').fill('180')
-  await living.getByLabel('窗高 cm').fill('120')
+  const [photo] = await drawnPhotos(page, 1)
+  await living.getByLabel(/^(?:從相簿選|選照片標尺寸)$/).setInputFiles(photo)
+  await drawSize(page, [0.2, 0.2], [0.8, 0.2], '180', '窗寬')
+  const editor = await drawSize(page, [0.8, 0.25], [0.8, 0.75], '120', '窗高')
+  await editor.getByRole('button', { name: '完成' }).click()
+  await expect(living.getByLabel('窗寬 cm')).toHaveValue('180')
+  await expect(living.getByLabel('窗高 cm')).toHaveValue('120')
+  await expect(living.getByRole('button', { name: '客廳照片，2 條尺寸' })).toBeVisible()
   await expect(living.getByText('牆面 48.0 m²（已扣門窗 4.1）')).toBeVisible()
   await addRoom(page, '主臥', ['420', '360', '270'])
   await page.getByRole('button', { name: '儲存丈量' }).click()

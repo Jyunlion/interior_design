@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { api, errorMessage, isRetryableError, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
 import UndoNotice from './UndoNotice.tsx'
+import { DimensionsContext } from '../lib/dimensionContext.ts'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
 import { type PickOrder, placeByPick } from '../lib/pickOrder.ts'
@@ -95,6 +96,7 @@ function PhotoUploader({
   gridClass = 'photo-grid',
   camera = false,
 }: Props) {
+  const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
   const [preparing, setPreparing] = useState(initialFiles.length)
@@ -416,6 +418,7 @@ function PhotoUploader({
           onClose={() => setMarking(null)}
           onSave={async (file) => {
             const photo = await send(file)
+            await carry?.(marking, photo.id)
             picks.current.set(photo.id, picks.current.get(marking) ?? 0)
             onChange?.((current) => current.map((id) => (id === marking ? photo.id : id)))
             setMarking(null)

@@ -8,6 +8,7 @@ import { diaryText } from '../../lib/siteDiary.ts'
 import { siteLogAnchor } from '../../lib/siteLogs.ts'
 import { stopReasonLabel } from '../../lib/stopDays.ts'
 import type { KeptPhotos } from '../../lib/useKeptPhotos.ts'
+import DimensionedImage from '../DimensionedImage.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
 
 type Props = { log: SiteLog; crews: string[]; kept: KeptPhotos; seenByClient: string; onOpen: (photoId: number) => void }
@@ -33,7 +34,7 @@ function DiaryPhotos({ log, kept, onOpen }: Pick<Props, 'log' | 'kept' | 'onOpen
         return (
           <span key={id} className="keep-photo-spot">
             <button type="button" className="diary-photos__open" onClick={() => onOpen(id)}>
-              <img src={index === 0 || count === 2 ? screenUrl(url) : thumbUrl(url)} alt={`${log.logDate} 施工照片`} loading="lazy" onError={(event) => showSmaller(event.currentTarget, thumbUrl(url))} />
+              <DimensionedImage photoId={id} src={index === 0 || count === 2 ? screenUrl(url) : thumbUrl(url)} alt={`${log.logDate} 施工照片`} loading="lazy" onError={(event) => showSmaller(event.currentTarget, thumbUrl(url))} />
               {caption && <span className="diary-photos__caption">{caption}</span>}
             </button>
             {hidden === 0 || index < shown.length - 1 ? (

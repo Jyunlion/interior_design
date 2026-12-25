@@ -982,6 +982,7 @@ export type PriorEstimate = { total: EstimateRange; taxRate: number; token: stri
 
 export type ShareView = {
   kind: ShareKind
+  photoDimensions?: { photoId: number; lines: DimensionLine[] }[]
   fingerprint?: string
   progressToken?: string
   invoiceInfoEnabled?: boolean
@@ -4376,6 +4377,7 @@ export type QuickRecordInput = {
   spotPhoto?: SpotPhotoInput
   punchRoom?: PunchRoomInput
   punchRecheck?: PunchRecheckInput
+  photoDimensions?: PhotoDimensionsInput
 }
 
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
@@ -4976,3 +4978,13 @@ export type SelectionOpinionInput = { member: string; seen: string; liked: numbe
 export type ProposalOpinionInput = { member: string; liked: number[]; reactions: ProposalReactionInput[]; comment: string }
 
 export type SharedFamily = { family: FamilyOpinion[] }
+
+export type DimensionLine = { id: string; fromX: number; fromY: number; toX: number; toY: number; lengthCm: number; label: string }
+
+export type PhotoDimensions = { photoId: number; space: string; lines: DimensionLine[]; measurePhoto: boolean }
+
+export type CasePhotoDimensions = { photos: PhotoDimensions[]; sentByOthers: number[] }
+
+export type PhotoDimensionsInput = PhotoDimensions & { removed: string[] }
+
+export type PhotoDimensionsCopyInput = { fromPhotoId: number }

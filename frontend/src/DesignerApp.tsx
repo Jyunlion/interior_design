@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import CaseDimensions from './components/dimensions/CaseDimensions.tsx'
 import RequireLogin from './components/RequireLogin.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
@@ -77,68 +78,70 @@ function DesignerApp() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
-        <Route path="/" element={<CaseListPage />} />
-        <Route path="/cases/new" element={<CaseFormPage />} />
-        <Route path="/cases/:caseId" element={<CaseDetailPage />} />
-        <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
-        <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
-        <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
-        <Route path="/cases/:caseId/site-logs/:logId/edit" element={<SiteLogFormPage />} />
-        <Route path="/cases/:caseId/spots/*" element={<PhotoSpotPages />} />
-        <Route path="/cases/:caseId/walk/*" element={<PunchWalkPages />} />
-        <Route path="/cases/:caseId/weekly" element={<WeeklyReportPage />} />
-        <Route path="/cases/:caseId/line" element={<LineChatPage />} />
-        <Route path="/cases/:caseId/settlement" element={<SettlementPage />} />
-        <Route path="/cases/:caseId/measurements" element={<MeasurementsPage />} />
-        <Route path="/cases/:caseId/estimate" element={<EstimatePage />} />
-        <Route path="/quotes/:quoteId" element={<QuotePage />} />
-        <Route path="/proposals/:proposalId" element={<ProposalPage />} />
-        <Route path="/proposals/:proposalId/present" element={<ProposalPresentPage />} />
-        <Route path="/cases/:caseId/needs" element={<NeedsPage />} />
-        <Route path="/cases/:caseId/outlets" element={<OutletsPage />} />
-        <Route path="/cases/:caseId/cabinets" element={<CabinetsPage />} />
-        <Route path="/cases/:caseId/surfaces" element={<SurfacesPage />} />
-        <Route path="/cases/:caseId/spaces/:space?" element={<SpacesPage />} />
-        <Route path="/cases/:caseId/final" element={<FinalDesignPage />} />
-        <Route path="/cases/:caseId/agenda" element={<MeetingAgendaPage />} />
-        <Route path="/cases/:caseId/first-meeting/:view?" element={<FirstMeetingPage />} />
-        <Route path="/cases/:caseId/drawings/:groupId" element={<DrawingSheetPage />} />
-        <Route path="/cases/:caseId/drawings/:groupId/pins" element={<DrawingPinsPage />} />
-        <Route path="/construction-contracts/:contractId" element={<ConstructionContractPage />} />
-        <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />
-        <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
-        <Route path="/catalog" element={<CatalogPage />} />
-        <Route path="/catalog/materials" element={<MaterialsPage />} />
-        <Route path="/cases/:caseId/board" element={<MaterialBoardPage />} />
-        <Route path="/catalog/materials/board" element={<MaterialBoardPage />} />
-        <Route path="/catalog/materials/new" element={<MaterialPage key="new" />} />
-        <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
-        <Route path="/catalog/inspiration" element={<InspirationsPage />} />
-        <Route path="/catalog/inspiration/new" element={<InspirationAddPage />} />
-        <Route path="/catalog/portfolio/*" element={<PortfolioPages />} />
-        <Route path="/money" element={<ReceivablesPage />} />
-        <Route path="/money/report" element={<MonthlyReportPage />} />
-        <Route path="/money/tax" element={<TaxPeriodPage />} />
-        <Route path="/money/year" element={<AnnualSummaryPage />} />
-        <Route path="/money/payees" element={<PayeeAnnualPage />} />
-        <Route path="/money/year-end" element={<YearEndCheckPage />} />
-        <Route path="/money/cash-flow" element={<CashFlowPage />} />
-        <Route path="/money/studio-costs" element={<StudioCostsPage />} />
-        <Route path="/money/reconcile" element={<BankReconcilePage />} />
-        <Route path="/schedule" element={<SchedulePage />} />
-        <Route path="/schedule/week" element={<CrewWeekPage />} />
-        <Route path="/schedule/:visitId/stand-in" element={<StandInPage />} />
-        <Route path="/materials" element={<SiteMaterialsPage />} />
-        <Route path="/crews/:crewId?" element={<CrewsPage />} />
-        <Route path="/studio/care-guides" element={<CareGuidesPage />} />
-        <Route path="/studio/work-standards" element={<WorkStandardsPage />} />
-        <Route path="/studio/photo-lists" element={<PhotoListsPage />} />
-        <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
-        <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
-        <Route path="/studio/:part?" element={<StudioPage />} />
-        <Route path="/search" element={<SearchPage />} />
-        <Route path="/intakes" element={<ClientIntakesPage />} />
-        <Route path="/feedback" element={<FeedbackPage />} />
+        <Route element={<CaseDimensions />}>
+          <Route path="/" element={<CaseListPage />} />
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId/site-logs/:logId/edit" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId/spots/*" element={<PhotoSpotPages />} />
+          <Route path="/cases/:caseId/walk/*" element={<PunchWalkPages />} />
+          <Route path="/cases/:caseId/weekly" element={<WeeklyReportPage />} />
+          <Route path="/cases/:caseId/line" element={<LineChatPage />} />
+          <Route path="/cases/:caseId/settlement" element={<SettlementPage />} />
+          <Route path="/cases/:caseId/measurements" element={<MeasurementsPage />} />
+          <Route path="/cases/:caseId/estimate" element={<EstimatePage />} />
+          <Route path="/quotes/:quoteId" element={<QuotePage />} />
+          <Route path="/proposals/:proposalId" element={<ProposalPage />} />
+          <Route path="/proposals/:proposalId/present" element={<ProposalPresentPage />} />
+          <Route path="/cases/:caseId/needs" element={<NeedsPage />} />
+          <Route path="/cases/:caseId/outlets" element={<OutletsPage />} />
+          <Route path="/cases/:caseId/cabinets" element={<CabinetsPage />} />
+          <Route path="/cases/:caseId/surfaces" element={<SurfacesPage />} />
+          <Route path="/cases/:caseId/spaces/:space?" element={<SpacesPage />} />
+          <Route path="/cases/:caseId/final" element={<FinalDesignPage />} />
+          <Route path="/cases/:caseId/agenda" element={<MeetingAgendaPage />} />
+          <Route path="/cases/:caseId/first-meeting/:view?" element={<FirstMeetingPage />} />
+          <Route path="/cases/:caseId/drawings/:groupId" element={<DrawingSheetPage />} />
+          <Route path="/cases/:caseId/drawings/:groupId/pins" element={<DrawingPinsPage />} />
+          <Route path="/construction-contracts/:contractId" element={<ConstructionContractPage />} />
+          <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/catalog/materials" element={<MaterialsPage />} />
+          <Route path="/cases/:caseId/board" element={<MaterialBoardPage />} />
+          <Route path="/catalog/materials/board" element={<MaterialBoardPage />} />
+          <Route path="/catalog/materials/new" element={<MaterialPage key="new" />} />
+          <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
+          <Route path="/catalog/inspiration" element={<InspirationsPage />} />
+          <Route path="/catalog/inspiration/new" element={<InspirationAddPage />} />
+          <Route path="/catalog/portfolio/*" element={<PortfolioPages />} />
+          <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="/money/report" element={<MonthlyReportPage />} />
+          <Route path="/money/tax" element={<TaxPeriodPage />} />
+          <Route path="/money/year" element={<AnnualSummaryPage />} />
+          <Route path="/money/payees" element={<PayeeAnnualPage />} />
+          <Route path="/money/year-end" element={<YearEndCheckPage />} />
+          <Route path="/money/cash-flow" element={<CashFlowPage />} />
+          <Route path="/money/studio-costs" element={<StudioCostsPage />} />
+          <Route path="/money/reconcile" element={<BankReconcilePage />} />
+          <Route path="/schedule" element={<SchedulePage />} />
+          <Route path="/schedule/week" element={<CrewWeekPage />} />
+          <Route path="/schedule/:visitId/stand-in" element={<StandInPage />} />
+          <Route path="/materials" element={<SiteMaterialsPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
+          <Route path="/studio/care-guides" element={<CareGuidesPage />} />
+          <Route path="/studio/work-standards" element={<WorkStandardsPage />} />
+          <Route path="/studio/photo-lists" element={<PhotoListsPage />} />
+          <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
+          <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
+          <Route path="/studio/:part?" element={<StudioPage />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/intakes" element={<ClientIntakesPage />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

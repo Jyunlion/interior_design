@@ -1,0 +1,317 @@
+.dimension-editor {
+  position: fixed;
+  top: var(--visible-top, 0);
+  right: 0;
+  left: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  height: var(--visible-height, 100dvh);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--ink);
+  color: #fff;
+  overscroll-behavior: none;
+}
+
+.dimension-editor:focus {
+  outline: none;
+}
+
+.dimension-editor :focus-visible {
+  outline-color: var(--tape);
+}
+
+.dimension-editor__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.dimension-editor__bar > .button--primary {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ink);
+}
+
+.dimension-panel__row > .button--secondary {
+  background: none;
+  border-color: #fff;
+  color: #fff;
+}
+
+.dimension-editor__space {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.dimension-editor__space option {
+  color: var(--ink);
+}
+
+.dimension-editor__undo,
+.dimension-panel__remove,
+.dimension-panel__add {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dimension-editor__undo:disabled {
+  opacity: 0.4;
+}
+
+.dimension-panel__remove {
+  color: #ffb4a8;
+}
+
+.dimension-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dimension-stage > img {
+  position: absolute;
+}
+
+.dimension-stage__hint {
+  position: absolute;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 14px;
+  background: rgb(28 43 45 / 82%);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.dimension-knob {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  padding: 0;
+  background: rgb(255 255 255 / 28%);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dimension-loupe {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  overflow: hidden;
+  background: var(--ink);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-sizing: content-box;
+  pointer-events: none;
+}
+
+.dimension-loupe--left {
+  right: auto;
+  left: 8px;
+}
+
+.dimension-loupe > img {
+  position: absolute;
+  max-width: none;
+}
+
+.dimension-loupe > svg {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--tape);
+  stroke-width: 3;
+}
+
+.dimension-loupe circle {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.dimension-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 116px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+
+.dimension-panel p {
+  margin: 0;
+}
+
+.dimension-panel .notice {
+  color: var(--ink);
+}
+
+.dimension-panel__error {
+  color: #ffb4a8;
+}
+
+.dimension-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dimension-panel__row > .button {
+  padding-inline: 12px;
+}
+
+.dimension-size {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.dimension-size .input {
+  width: 100%;
+  min-height: 48px;
+  padding-right: 48px;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.dimension-size > span:last-child {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  color: var(--muted);
+  line-height: 48px;
+  pointer-events: none;
+}
+
+.dimension-labels {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 -12px;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dimension-panel__row > .dimension-labels {
+  margin-right: 0;
+}
+
+.dimension-labels > button,
+.dimension-labels > input {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: rgb(255 255 255 / 14%);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.dimension-labels > button {
+  cursor: pointer;
+}
+
+.dimension-labels > button[aria-pressed='true'] {
+  background: var(--tape);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.dimension-labels > input {
+  width: 8em;
+}
+
+.dimension-labels > input::placeholder {
+  color: rgb(255 255 255 / 75%);
+}
+
+.measure-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.measure-photos__tiles {
+  display: grid;
+  grid-auto-columns: 120px;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.measure-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  background: var(--rule);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.measure-photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.measure-photo__state {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 2px 8px;
+  background: rgb(28 43 45 / 82%);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.measure-photos__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

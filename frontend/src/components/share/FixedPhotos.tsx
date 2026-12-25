@@ -28,14 +28,14 @@ function FixedPhotos({ token, item, fixedPhotoIds }: { token: string; item: Punc
       {sides.map(({ label, ids: [first, ...more] }) => (
         <div key={label} className="fixed-photos__side">
           <button type="button" aria-label={`看大圖：${item.description} ${label}`} onClick={() => viewing.open(first)}>
-            <MarkedPhoto src={screenUrl(srcFor(first))} alt={`${item.description} ${label}`} mark={markOn(item, first)} frame={1} />
+            <MarkedPhoto photoId={first} src={screenUrl(srcFor(first))} alt={`${item.description} ${label}`} mark={markOn(item, first)} frame={1} />
           </button>
           <span className="fixed-photos__label">{label}</span>
           {more.length > 0 && (
             <div className="fixed-photos__more">
               {more.map((id, index) => (
                 <button key={id} type="button" aria-label={`看大圖：${item.description} ${label}第 ${index + 2} 張`} onClick={() => viewing.open(id)}>
-                  <MarkedPhoto src={thumbUrl(srcFor(id))} alt="" mark={markOn(item, id)} frame={1} />
+                  <MarkedPhoto photoId={id} src={thumbUrl(srcFor(id))} alt="" mark={markOn(item, id)} frame={1} />
                 </button>
               ))}
             </div>

@@ -22,6 +22,8 @@ export function useCmFields<K extends string>(fields: CmField<K>[]) {
   }
 
   return {
+    doubtOf,
+    settled,
     inputProps: (key: K) => ({
       ref: (input: HTMLInputElement | null) => {
         fieldRef(key)(input)

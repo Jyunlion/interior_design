@@ -334,7 +334,7 @@ export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemI
 export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })
 import type { QuickRecordInput, SiteLogInput } from './types.ts'
 export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true, crews: true, captions: true })
-export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true, punchRoom: true, punchRecheck: true })
+export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true, punchRoom: true, punchRecheck: true, photoDimensions: true })
 import type { CrewShiftInput, CrewShiftUndoInput, ShiftNoticeInput } from './types.ts'
 const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
@@ -408,3 +408,8 @@ import type { ProposalOpinionInput, SelectionOpinionInput } from './types.ts'
 export const selectionOpinionInput = only<SelectionOpinionInput>({ member: true, seen: true, liked: true, comment: true })
 const proposalOpinionFields = only<ProposalOpinionInput>({ member: true, liked: true, reactions: true, comment: true })
 export const proposalOpinionInput = (input: ProposalOpinionInput) => proposalOpinionFields({ ...input, reactions: input.reactions.map(proposalReactionInput) })
+import type { DimensionLine, PhotoDimensionsCopyInput, PhotoDimensionsInput } from './types.ts'
+export const dimensionLine = only<DimensionLine>({ id: true, fromX: true, fromY: true, toX: true, toY: true, lengthCm: true, label: true })
+const photoDimensionsFields = only<PhotoDimensionsInput>({ photoId: true, space: true, lines: true, removed: true, measurePhoto: true })
+export const photoDimensionsInput = (input: PhotoDimensionsInput) => photoDimensionsFields({ ...input, lines: input.lines.map(dimensionLine) })
+export const photoDimensionsCopyInput = only<PhotoDimensionsCopyInput>({ fromPhotoId: true })
