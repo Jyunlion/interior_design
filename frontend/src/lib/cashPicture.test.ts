@@ -33,7 +33,7 @@ describe('daily balance', () => {
   it('finds the first short day, the lowest day and where estimates start', () => {
     const days = dayBalances(flow, 0, 'all')
     expect(cashOutlook(days, flow, 'all')).toEqual({ firstShort: 1, lowest: 7, estimatedFrom: 7 })
-    expect(days[7]).toEqual({ on: '2026-12-16', moneyIn: 50, moneyOut: 500, balance: -250, receives: 'estimated' })
+    expect(days[7]).toEqual({ on: '2026-12-16', moneyIn: 50, moneyOut: 500, balance: -250, receives: 'estimated', studioCosts: [] })
     const confirmed = dayBalances(flow, 200, 'confirmed')
     expect(cashOutlook(confirmed, flow, 'confirmed')).toEqual({ firstShort: null, lowest: 1, estimatedFrom: null })
   })

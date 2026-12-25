@@ -40,7 +40,7 @@ export async function openClient(browser: Browser): Promise<{ client: BrowserCon
 
 type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number; unitCost?: number }
 
-export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
+export async function apiCall<T>(page: Page, method: 'POST' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<T> {
   const response = await page.request.fetch(`/api${path}`, { method, data })
   expect(response.ok(), `${method} ${path} → ${response.status()} ${await response.text()}`).toBe(true)
   return (await response.json()) as T

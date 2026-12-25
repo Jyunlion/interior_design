@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { CashBalance } from '../../api/types.ts'
-import { balanceStory, checkQuestion, moveLink } from '../../lib/cashBalance.ts'
+import { balanceStory, checkQuestion, includedCosts, moveLink } from '../../lib/cashBalance.ts'
+import { itemTitle } from '../../lib/cashFlow.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { formatNearDate, moneyExample, parseMoney } from '../../lib/format.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -11,6 +12,7 @@ import Money from '../Money.tsx'
 import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import MoreRows from '../MoreRows.tsx'
+import StudioCostMove from './StudioCostMove.tsx'
 
 const shownMoves = 8
 
@@ -65,7 +67,7 @@ function BalanceForm({ onSave, onCancel }: { onSave: (amount: number) => Promise
   )
 }
 
-function BalanceMoves({ balance, today }: { balance: CashBalance; today: string }) {
+function BalanceMoves({ balance, today, onCostSaved }: { balance: CashBalance; today: string; onCostSaved: () => void }) {
   const [allShown, setAllShown] = useState(false)
   const story = balanceStory(balance, today)
   if (balance.moves.length === 0) {
@@ -76,12 +78,16 @@ function BalanceMoves({ balance, today }: { balance: CashBalance; today: string 
     <details className="cash-balance__moves">
       <summary>{story}</summary>
       <ul>
-        {(allShown ? balance.moves : first).map((move) => (
+        {(allShown ? balance.moves : first).map((move) => move.studioCost && !move.studioCost.once ? (
+          <li key={`${move.kind}-${move.id}-${move.on}`}>
+            <StudioCostMove cost={move.studioCost} today={today} justRecorded={move.on === balance.enteredOn} onSaved={onCostSaved} />
+          </li>
+        ) : (
           <li key={`${move.kind}-${move.id}`}>
             <Link className="group__link" to={moveLink(move)}>
               <span className="group__main">
                 <span className="group__title">
-                  {move.caseName}・{move.label}
+                  {itemTitle(move)}
                 </span>
                 <span className="muted">
                   {formatNearDate(move.on)}
@@ -102,9 +108,9 @@ function BalanceMoves({ balance, today }: { balance: CashBalance; today: string 
   )
 }
 
-type Props = { balance: CashBalance | null; today: string; onSaved: (balance: CashBalance) => void }
+type Props = { balance: CashBalance | null; today: string; onSaved: (balance: CashBalance) => void; onCostSaved: () => void }
 
-function CashBalanceCard({ balance, today, onSaved }: Props) {
+function CashBalanceCard({ balance, today, onSaved, onCostSaved }: Props) {
   const [editing, setEditing] = useState(false)
   const [accepting, setAccepting] = useState(false)
   const [problem, setProblem] = useState('')
@@ -133,6 +139,7 @@ function CashBalanceCard({ balance, today, onSaved }: Props) {
       </div>
     )
   }
+  const included = includedCosts(balance, today)
   return (
     <div className="cash-balance">
       {editing ? (
@@ -152,7 +159,8 @@ function CashBalanceCard({ balance, today, onSaved }: Props) {
           )}
         </div>
       )}
-      <BalanceMoves balance={balance} today={today} />
+      <BalanceMoves balance={balance} today={today} onCostSaved={onCostSaved} />
+      {included && <p className="hint cash-balance__included">{included}</p>}
       {balance.check && !editing && (
         <div className="cash-balance__check" role="group" aria-label="和銀行對帳">
           <p>{checkQuestion(balance)}</p>

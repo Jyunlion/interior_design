@@ -7,6 +7,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
+import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -54,6 +55,7 @@ function Summary({ report }: { report: MonthlyReport }) {
           <Money amount={report.net} />
         </dd>
       </div>
+      <StudioCostSummary period="本月" total={report.studioCostTotal ?? 0} after={report.afterStudioCosts ?? report.net} />
       <div>
         <dt>本月發生未付</dt>
         <dd>
@@ -214,6 +216,39 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </tfoot>
         </table>
       </ReportSection>
+
+      {(report.studioCosts ?? []).length > 0 && (
+        <ReportSection title="工作室開銷" note="不算在任何案件裡">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th className="date">日期</th>
+                <th>名稱</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report.studioCosts ?? []).map((cost) => (
+                <tr key={`${cost.costId}-${cost.on}`}>
+                  <td className="date">{monthDay(cost.on)}</td>
+                  <td>{cost.name}</td>
+                  <td className="num">
+                    <ReportAmount value={cost.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colSpan={2}>合計</th>
+                <td className="num">
+                  <ReportAmount value={report.studioCostTotal ?? 0} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </ReportSection>
+      )}
 
       <AcceptedCases month={report.month} cases={report.acceptedCases ?? []} />
 

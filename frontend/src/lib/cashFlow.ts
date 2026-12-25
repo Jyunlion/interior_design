@@ -4,6 +4,7 @@ import { crewClaimsAnchor } from './crewClaims.ts'
 import { monthDay } from './dateText.ts'
 import { formatNearDate, unbrokenMoney } from './format.ts'
 import { materialOrdersAnchor } from './materialOrders.ts'
+import { studioCostPath } from './studioCosts.ts'
 
 export type CashFlowMode = 'all' | 'confirmed'
 
@@ -49,6 +50,7 @@ const kindLabels: Record<CashFlowKind, string> = {
   material: '照報價成本估',
   deposit: '押金預計退還',
   client_refund: '溢收還沒退給業主',
+  studio_cost: '工作室開銷',
 }
 
 export function outgoingParts(items: CashFlowItem[]): string[] {
@@ -83,6 +85,10 @@ function agreedPayNote({ on, originalOn, payAt, paymentNote }: CashFlowItem): st
 }
 
 const lateReceipts: Partial<Record<CashFlowKind, { what: string; action: string }>> = { retention: { what: '保留款', action: '收' }, deposit: { what: '押金', action: '退' } }
+
+export function itemTitle({ caseName, label }: Pick<CashFlowItem, 'caseName' | 'label'>): string {
+  return [caseName, label].filter(Boolean).join('・')
+}
 
 export function itemNote(item: CashFlowItem): string {
   const day = monthDay(item.originalOn)
@@ -130,7 +136,10 @@ export function itemNote(item: CashFlowItem): string {
   return kindLabels[item.kind]
 }
 
-export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind' | 'milestoneId'>): string {
+export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind' | 'milestoneId' | 'studioCostId'>): string {
+  if (item.studioCostId) {
+    return studioCostPath(item.studioCostId)
+  }
   if (item.milestoneId) {
     return installmentPath(item.caseId, item.milestoneId)
   }

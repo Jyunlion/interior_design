@@ -1,6 +1,7 @@
 import type { CashBalance, CashMove } from '../api/types.ts'
 import { installmentPath } from './billingTrigger.ts'
 import { formatMoney, formatNearDate, parseMoney } from './format.ts'
+import { studioCostPath } from './studioCosts.ts'
 
 export const phoneBalanceKey = 'cashFlowOpeningBalance'
 
@@ -48,7 +49,18 @@ export function checkQuestion({ check, enteredOn, moves }: CashBalance): string 
   }
 }
 
-export function moveLink({ kind, caseId, milestoneId }: CashMove): string {
+export function includedCosts({ studioCostsIncluded = [], enteredOn }: CashBalance, today: string): string {
+  if (studioCostsIncluded.length === 0 || enteredOn !== today) {
+    return ''
+  }
+  const costs = studioCostsIncluded.map(({ name, amount }) => `${name}\u00a0${plain(amount)}`).join('、')
+  return `今天要付的${costs}，當作填的時候已經付了；還沒付的話，填的金額先減掉。`
+}
+
+export function moveLink({ kind, id, caseId, milestoneId }: CashMove): string {
+  if (kind === 'studio_cost') {
+    return studioCostPath(id)
+  }
   if (milestoneId) {
     return installmentPath(caseId, milestoneId)
   }

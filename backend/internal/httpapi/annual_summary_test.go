@@ -76,6 +76,7 @@ func TestAnnualSummaryTotalsMonthsAndCases(t *testing.T) {
 		if !ok {
 			expected = store.AnnualMonth{Month: month.Month}
 		}
+		expected.AfterStudioCosts = expected.Net
 		if month != expected {
 			t.Errorf("month %s = %+v, want %+v", month.Month, month, expected)
 		}
@@ -103,26 +104,26 @@ func TestAnnualSummaryTotalsMonthsAndCases(t *testing.T) {
 
 	rows := tc.downloadCSV("/api/reports/annual.csv?year=2026", `filename="annual-2026.csv"`)
 	wantRows := [][]string{
-		{"月份", "收款", "已付支出", "現金毛利", "其中代墊款收回", "其中幫業主代墊"},
-		{"2026-01", "20000", "0", "20000", "0", "0"},
-		{"2026-02", "0", "7000", "-7000", "0", "0"},
-		{"2026-03", "30000", "5000", "25000", "0", "0"},
+		{"月份", "收款", "已付支出", "現金毛利", "其中代墊款收回", "其中幫業主代墊", "工作室開銷", "扣掉工作室開銷後"},
+		{"2026-01", "20000", "0", "20000", "0", "0", "0", "20000"},
+		{"2026-02", "0", "7000", "-7000", "0", "0", "0", "-7000"},
+		{"2026-03", "30000", "5000", "25000", "0", "0", "0", "25000"},
 	}
 	if !reflect.DeepEqual(rows[:4], wantRows) {
 		t.Fatalf("csv head = %q", rows[:4])
 	}
 	tail := [][]string{
-		{"2026 合計", "90000", "20000", "70000", "0", "8000"},
-		{"", "", "", "", "", ""},
-		{"收款方式", "筆數", "金額", "", "", ""},
-		{"匯款", "2", "50000", "", "", ""},
-		{"現金", "1", "40000", "", "", ""},
-		{"合計", "3", "90000", "", "", ""},
-		{"", "", "", "", "", ""},
-		{"案件", "合約金額（含稅）", "本年收款", "本年已付支出", "本年現金毛利", ""},
-		{"追加減測試", "112000", "90000", "5000", "85000", ""},
-		{"'=林宅", "0", "0", "15000", "-15000", ""},
-		{"合計", "112000", "90000", "20000", "70000", ""},
+		{"2026 合計", "90000", "20000", "70000", "0", "8000", "0", "70000"},
+		{"", "", "", "", "", "", "", ""},
+		{"收款方式", "筆數", "金額", "", "", "", "", ""},
+		{"匯款", "2", "50000", "", "", "", "", ""},
+		{"現金", "1", "40000", "", "", "", "", ""},
+		{"合計", "3", "90000", "", "", "", "", ""},
+		{"", "", "", "", "", "", "", ""},
+		{"案件", "合約金額（含稅）", "本年收款", "本年已付支出", "本年現金毛利", "", "", ""},
+		{"追加減測試", "112000", "90000", "5000", "85000", "", "", ""},
+		{"'=林宅", "0", "0", "15000", "-15000", "", "", ""},
+		{"合計", "112000", "90000", "20000", "70000", "", "", ""},
 	}
 	if got := rows[13:]; !reflect.DeepEqual(got, tail) {
 		t.Fatalf("csv tail = %q", got)
@@ -135,15 +136,19 @@ func TestAnnualSummaryEqualsSumOfMonthlyReports(t *testing.T) {
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()
 	tc.annualFixture()
+	tc.addStudioCost(monthlyRent(35000, 31, "2025-11"))
 
 	var summary store.AnnualSummary
 	tc.do(http.MethodGet, "/api/reports/annual?year=2026", nil, http.StatusOK, &summary)
+	if summary.StudioCosts != 11*35000 || summary.AfterStudioCosts != summary.Net-summary.StudioCosts {
+		t.Errorf("studio costs of the year = %d, after them %d", summary.StudioCosts, summary.AfterStudioCosts)
+	}
 	var received, spent, net, advanceIn, advanceOut int64
 	methods := map[store.PaymentMethod]store.MethodTotal{}
 	for _, month := range summary.Months {
 		var report store.MonthlyReport
 		tc.do(http.MethodGet, "/api/reports/monthly?month="+month.Month, nil, http.StatusOK, &report)
-		got := store.AnnualMonth{Month: report.Month, Received: report.Received, Spent: report.Spent, Net: report.Net, AdvanceIn: report.AdvanceIn, AdvanceOut: report.AdvanceOut}
+		got := store.AnnualMonth{Month: report.Month, Received: report.Received, Spent: report.Spent, Net: report.Net, AdvanceIn: report.AdvanceIn, AdvanceOut: report.AdvanceOut, StudioCosts: report.StudioCostTotal, AfterStudioCosts: report.AfterStudioCosts}
 		if got != month {
 			t.Errorf("month %s: annual %+v, monthly report %+v", month.Month, month, got)
 		}
@@ -175,7 +180,7 @@ func TestAnnualSummaryEqualsSumOfMonthlyReports(t *testing.T) {
 
 func TestAnnualSummaryQueryCountStaysWithinBudget(t *testing.T) {
 	t.Parallel()
-	const budget = 6
+	const budget = 7
 	tc, counter := newQueryCountingTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()

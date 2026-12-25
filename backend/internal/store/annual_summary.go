@@ -17,6 +17,9 @@ type AnnualMonth struct {
 	Net        int64  `json:"net"`
 	AdvanceIn  int64  `json:"advanceIn"`
 	AdvanceOut int64  `json:"advanceOut"`
+
+	StudioCosts      int64 `json:"studioCosts"`
+	AfterStudioCosts int64 `json:"afterStudioCosts"`
 }
 
 type AnnualCase struct {
@@ -42,6 +45,9 @@ type AnnualSummary struct {
 	AdvanceOut       int64         `json:"advanceOut"`
 	ReceivedByMethod []MethodTotal `json:"receivedByMethod"`
 	Cases            []AnnualCase  `json:"cases"`
+
+	StudioCosts      int64 `json:"studioCosts"`
+	AfterStudioCosts int64 `json:"afterStudioCosts"`
 }
 
 func ParseAnnualYear(year string, now time.Time) (time.Time, error) {
@@ -74,21 +80,27 @@ func (s *Store) AnnualSummary(ctx context.Context, year string) (AnnualSummary, 
 	}
 	var collections []ReportCollection
 	var expenses []ReportExpense
+	var studioCosts plannedStudioCosts
 	err = s.Together(ctx,
+		readInto(&studioCosts, s.plannedStudioCosts),
 		readInto(&summary.Studio, s.GetStudio),
 		readInto(&collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
 		readInto(&expenses, func(ctx context.Context) ([]ReportExpense, error) { return s.reportPaidExpenses(ctx, start, end) }))
 	if err != nil {
 		return AnnualSummary{}, err
 	}
-	summary.summarize(start, collections, expenses)
+	studioPayments, err := studioCosts.paidBetween(summary.From, summary.AsOf)
+	if err != nil {
+		return AnnualSummary{}, err
+	}
+	summary.summarize(start, collections, expenses, studioPayments)
 	if err := s.addAnnualContracts(ctx, summary.Cases); err != nil {
 		return AnnualSummary{}, err
 	}
 	return summary, nil
 }
 
-func (a *AnnualSummary) summarize(start time.Time, collections []ReportCollection, expenses []ReportExpense) {
+func (a *AnnualSummary) summarize(start time.Time, collections []ReportCollection, expenses []ReportExpense, studioPayments []StudioCostPayment) {
 	lastMonth := a.AsOf[:7]
 	a.Months = []AnnualMonth{}
 	monthIndex := map[string]int{}
@@ -134,15 +146,21 @@ func (a *AnnualSummary) summarize(start time.Time, collections []ReportCollectio
 		}
 		caseOf(e.CaseID, e.CaseName).Spent += e.Amount
 	}
+	for _, payment := range studioPayments {
+		monthOf(payment.On).StudioCosts += payment.Amount
+	}
 	for i := range a.Months {
 		month := &a.Months[i]
 		month.Net = month.Received - month.Spent
+		month.AfterStudioCosts = month.Net - month.StudioCosts
+		a.StudioCosts += month.StudioCosts
 		a.Received += month.Received
 		a.Spent += month.Spent
 		a.AdvanceIn += month.AdvanceIn
 		a.AdvanceOut += month.AdvanceOut
 	}
 	a.Net = a.Received - a.Spent
+	a.AfterStudioCosts = a.Net - a.StudioCosts
 	a.ReceivedByMethod = totalsByMethod(methods, amounts)
 	a.Cases = []AnnualCase{}
 	for _, c := range cases {

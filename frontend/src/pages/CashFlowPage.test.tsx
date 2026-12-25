@@ -204,4 +204,39 @@ describe('CashFlowPage', () => {
     expect(saved).toEqual([])
     expect(localStorage.getItem('cashFlowOpeningBalance')).toBeNull()
   })
+
+  it('shows the rent by name in the week and in the balance, and takes back a month that was not paid', async () => {
+    const rent = { costId: 9, month: '2026-12', on: '2026-12-05', name: '房租', amount: 35000, usualAmount: 35000 }
+    const requests: string[] = []
+    const withRent: CashFlow = {
+      ...flow,
+      studioCostCount: 1,
+      studioCostMonthly: 35000,
+      weeks: [{ ...flow.weeks[0], confirmedOut: 85000, items: [...flow.weeks[0].items, { on: '2026-12-11', originalOn: '2026-12-11', direction: 'out', kind: 'studio_cost', estimated: false, overdue: false, caseId: 0, caseName: '', label: '軟體訂閱', amount: 35000, studioCostId: 8 }] }],
+      balance: { ...followed, moneyOut: 35000, moves: [{ kind: 'studio_cost', id: 9, on: '2026-12-05', direction: 'out', caseId: 0, caseName: '', label: '房租', amount: 35000, studioCost: rent }] },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        requests.push(`${init?.method ?? 'GET'} ${url} ${String(init?.body ?? '')}`.trim())
+        return Promise.resolve(new Response(JSON.stringify(init?.method === 'PUT' ? { today: flow.today, monthlyTotal: 35000, costs: [] } : withRent), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+
+    const week = await screen.findByRole('listitem', { name: '12/7–12/13 這週' })
+    expect(within(week).getByRole('link', { name: /^軟體訂閱.*12\/11確定工作室開銷/ })).toHaveAttribute('href', '/money/studio-costs#studio-cost-8')
+    expect(within(week).getByText(/確定要付：.*工作室開銷 NT\$\s35,000/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /工作室開銷.*每月約 NT\$\s35,000/ })).toHaveAttribute('href', '/money/studio-costs')
+
+    fireEvent.click(within(screen.getByRole('group', { name: '房租 12 月這一次' })).getByRole('button', { name: '這個月沒付' }))
+    await vi.waitFor(() => expect(requests.slice(1)).toEqual(['PUT /api/studio-costs/9/months/2026-12 {"amount":0}', 'GET /api/cash-flow?days=60']))
+  })
+
+  it('offers to add fixed costs until there is one', async () => {
+    serveFlow(entered(100000, { studioCostsIncluded: [{ costId: 9, month: '2026-12', on: '2026-12-09', name: '房租', amount: 35000, usualAmount: 35000 }] }))
+    renderPage()
+    expect(await screen.findByRole('link', { name: '房租、薪水也算進來' })).toHaveAttribute('href', '/money/studio-costs')
+    expect(screen.getByText(/今天要付的房租\s35,000，當作填的時候已經付了/)).toBeInTheDocument()
+  })
 })

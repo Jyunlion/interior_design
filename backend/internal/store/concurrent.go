@@ -9,6 +9,7 @@ import (
 const (
 	noConcurrencyLimit     = -1
 	maxViewReadsAtOnce     = 5
+	maxReportReadsAtOnce   = 6
 	maxFollowUpReadsAtOnce = 3
 )
 

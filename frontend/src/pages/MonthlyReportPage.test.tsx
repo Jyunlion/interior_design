@@ -277,4 +277,14 @@ describe('MonthlyReportPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '列印／存 PDF' }))
     expect(print).toHaveBeenCalled()
   })
+
+  it('shows studio costs apart from the cases, and what is left after them', async () => {
+    const costs = { studioCosts: [{ costId: 1, month: '2026-11', on: '2026-11-05', name: '房租', amount: 235000, usualAmount: 235000 }], studioCostTotal: 235000, afterStudioCosts: -15000 }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, ...costs }), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const block = await screen.findByRole('region', { name: '工作室開銷' })
+    expect(within(block).getByRole('row', { name: /11\/5 房租 235,000/ })).toBeInTheDocument()
+    const summary = screen.getByLabelText('月報摘要')
+    expect(summary).toHaveTextContent(/本月收到減付出NT\$ 220,000本月工作室開銷NT\$ 235,000扣掉工作室開銷後-NT\$ 15,000/)
+  })
 })

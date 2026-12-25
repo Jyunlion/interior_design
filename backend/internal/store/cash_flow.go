@@ -37,6 +37,7 @@ const (
 	CashFlowMaterial   CashFlowKind = "material"
 	CashFlowDeposit    CashFlowKind = "deposit"
 	CashFlowRefund     CashFlowKind = "client_refund"
+	CashFlowStudioCost CashFlowKind = "studio_cost"
 )
 
 type CashFlowItem struct {
@@ -56,6 +57,8 @@ type CashFlowItem struct {
 	MilestoneID int64 `json:"milestoneId,omitempty"`
 
 	LongOverdueDays int `json:"longOverdueDays,omitempty"`
+
+	StudioCostID int64 `json:"studioCostId,omitempty"`
 
 	PayAt       domain.CrewPayMoment `json:"payAt,omitempty"`
 	PaymentNote string               `json:"paymentNote,omitempty"`
@@ -85,6 +88,9 @@ type CashFlow struct {
 	CashFlowTotals
 
 	Balance *CashBalance `json:"balance"`
+
+	StudioCostCount   int   `json:"studioCostCount"`
+	StudioCostMonthly int64 `json:"studioCostMonthly"`
 
 	UndatedOut   []UndatedOutgoing `json:"undatedOut"`
 	MissingCosts []MissingCost     `json:"missingCosts"`
@@ -129,21 +135,29 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	}
 	collected := make([][]CashFlowItem, len(collectors))
 	partials := make([]CashFlow, len(collectors))
-	steps := make([]func(context.Context) error, len(collectors), len(collectors)+1)
+	steps := make([]func(context.Context) error, len(collectors), len(collectors)+2)
 	for i, collect := range collectors {
 		steps[i] = readInto(&collected[i], func(ctx context.Context) ([]CashFlowItem, error) { return collect(ctx, now, window, &partials[i]) })
 	}
-	steps = append(steps, readInto(&flow.Balance, s.cashBalance))
+	var ledger *cashLedger
+	var studioCosts plannedStudioCosts
+	steps = append(steps, readInto(&ledger, s.cashLedger), readInto(&studioCosts, s.plannedStudioCosts))
 	if err := s.Together(ctx, steps...); err != nil {
 		return CashFlow{}, err
 	}
+	balance, err := ledger.balance(studioCosts, flow.Today)
+	if err != nil {
+		return CashFlow{}, err
+	}
+	flow.Balance = balance
+	flow.StudioCostCount, flow.StudioCostMonthly = len(studioCosts), studioCosts.monthlyTotal(today)
 	for _, partial := range partials {
 		flow.UnscheduledCount += partial.UnscheduledCount
 		flow.UnscheduledAmount += partial.UnscheduledAmount
 		flow.UndatedOut = append(flow.UndatedOut, partial.UndatedOut...)
 		flow.MissingCosts = append(flow.MissingCosts, partial.MissingCosts...)
 	}
-	items := slices.Concat(collected...)
+	items := append(slices.Concat(collected...), studioCosts.cashFlowItems(window)...)
 	flow.Weeks = bucketCashFlow(window, items)
 	for _, week := range flow.Weeks {
 		flow.add(week.CashFlowTotals)

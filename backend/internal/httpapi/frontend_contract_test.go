@@ -18,6 +18,8 @@ import (
 var frontendInputTypes = map[string]any{
 	"CashBalanceInput":            store.CashBalanceInput{},
 	"CrewMemoInput":               store.CrewMemoInput{},
+	"StudioCostInput":             store.StudioCostInput{},
+	"StudioCostMonthInput":        store.StudioCostMonthInput{},
 	"DesignStepsStartInput":       store.DesignStepsStartInput{},
 	"CrewWorkOrderInput":          store.CrewWorkOrderInput{},
 	"WorkOrderLine":               domain.WorkOrderLine{},

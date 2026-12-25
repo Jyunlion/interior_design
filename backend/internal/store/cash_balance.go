@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -25,6 +26,7 @@ const (
 	CashMoveDepositPaid   CashMoveKind = "deposit_paid"
 	CashMoveDepositRefund CashMoveKind = "deposit_refund"
 	CashMoveClientRefund  CashMoveKind = "client_refund"
+	CashMoveStudioCost    CashMoveKind = "studio_cost"
 )
 
 type CashMove struct {
@@ -38,6 +40,8 @@ type CashMove struct {
 	Amount      int64             `json:"amount"`
 	MilestoneID int64             `json:"milestoneId,omitempty"`
 
+	StudioCost *StudioCostPayment `json:"studioCost,omitempty"`
+
 	replaces []string
 }
 
@@ -49,6 +53,8 @@ type CashBalance struct {
 	Now       int64                   `json:"now"`
 	Moves     []CashMove              `json:"moves"`
 	Check     domain.CashBalanceCheck `json:"check,omitempty"`
+
+	StudioCostsIncluded []StudioCostPayment `json:"studioCostsIncluded"`
 }
 
 type enteredCashBalance struct {
@@ -76,9 +82,12 @@ func (b enteredCashBalance) includes(move CashMove) bool {
 }
 
 func (b enteredCashBalance) followedBy(moves []CashMove, today string) (CashBalance, error) {
-	balance := CashBalance{Amount: b.amount, EnteredOn: b.enteredOn, Moves: []CashMove{}}
+	balance := CashBalance{Amount: b.amount, EnteredOn: b.enteredOn, Moves: []CashMove{}, StudioCostsIncluded: []StudioCostPayment{}}
 	for _, move := range moves {
 		if b.includes(move) {
+			if move.StudioCost != nil && move.Amount > 0 {
+				balance.StudioCostsIncluded = append(balance.StudioCostsIncluded, *move.StudioCost)
+			}
 			continue
 		}
 		balance.Moves = append(balance.Moves, move)
@@ -101,18 +110,44 @@ func (b enteredCashBalance) followedBy(moves []CashMove, today string) (CashBala
 	return balance, nil
 }
 
-func (s *Store) cashBalance(ctx context.Context) (*CashBalance, error) {
+type cashLedger struct {
+	entered enteredCashBalance
+	moves   []CashMove
+}
+
+func (s *Store) cashLedger(ctx context.Context) (*cashLedger, error) {
 	entered, err := loadCashBalance(ctx, s.db)
 	if err != nil || entered == nil {
 		return nil, err
 	}
-	today := s.today()
-	moves, err := cashMovesBetween(ctx, s.db, entered.enteredOn, today)
+	moves, err := cashMovesBetween(ctx, s.db, entered.enteredOn, s.today())
+	return &cashLedger{entered: *entered, moves: moves}, err
+}
+
+func (l *cashLedger) balance(costs plannedStudioCosts, today string) (*CashBalance, error) {
+	if l == nil {
+		return nil, nil
+	}
+	paid, err := costs.movesBetween(l.entered.enteredOn, today)
 	if err != nil {
 		return nil, err
 	}
-	balance, err := entered.followedBy(moves, today)
+	moves := append(slices.Clone(l.moves), paid...)
+	slices.SortStableFunc(moves, func(a, b CashMove) int { return strings.Compare(b.On, a.On) })
+	balance, err := l.entered.followedBy(moves, today)
 	return &balance, err
+}
+
+func (s *Store) cashBalance(ctx context.Context) (*CashBalance, error) {
+	ledger, err := s.cashLedger(ctx)
+	if err != nil {
+		return nil, err
+	}
+	costs, err := s.plannedStudioCosts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ledger.balance(costs, s.today())
 }
 
 func loadCashBalance(ctx context.Context, q queryer) (*enteredCashBalance, error) {
@@ -144,6 +179,15 @@ func (s *Store) SaveCashBalance(ctx context.Context, input CashBalanceInput) (Ca
 		if err != nil {
 			return err
 		}
+		costs, err := loadStudioCosts(ctx, tx, `TRUE`)
+		if err != nil {
+			return err
+		}
+		paid, err := costs.movesBetween(today, today)
+		if err != nil {
+			return err
+		}
+		moves = append(moves, paid...)
 		counted := make([]string, len(moves))
 		for i, move := range moves {
 			counted[i] = move.key()

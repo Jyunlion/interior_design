@@ -148,8 +148,8 @@ import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { paymentOutlookInput } from './inputs.ts'
-import { cashBalanceInput } from './inputs.ts'
-import type { CashBalance, CashBalanceInput } from './types.ts'
+import { cashBalanceInput, studioCostInput, studioCostMonthInput } from './inputs.ts'
+import type { CashBalance, CashBalanceInput, StudioCostInput, StudioCostMonthInput, StudioCosts } from './types.ts'
 import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, noVisitNeededInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
 import type { CareGuideTemplate, PhotoListTemplate, WorkStandardListInput, WorkStandardTemplate } from './types.ts'
@@ -232,6 +232,11 @@ export const api = {
   taxPeriodReport: (period: string) => request<TaxPeriodReport>('GET', `/reports/tax-period?period=${encodeURIComponent(period)}`),
   cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),
   saveCashBalance: (input: CashBalanceInput) => request<CashBalance>('PUT', '/cash-balance', cashBalanceInput(input)),
+  studioCosts: () => request<StudioCosts>('GET', '/studio-costs'),
+  createStudioCost: (input: StudioCostInput) => request<StudioCosts>('POST', '/studio-costs', studioCostInput(input)),
+  updateStudioCost: (id: number, input: StudioCostInput) => request<StudioCosts>('PUT', `/studio-costs/${id}`, studioCostInput(input)),
+  deleteStudioCost: (id: number) => request<StudioCosts>('DELETE', `/studio-costs/${id}`),
+  setStudioCostMonth: (id: number, month: string, input: StudioCostMonthInput) => request<StudioCosts>('PUT', `/studio-costs/${id}/months/${month}`, studioCostMonthInput(input)),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
   saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),

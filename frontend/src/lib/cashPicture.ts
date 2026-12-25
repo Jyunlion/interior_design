@@ -4,7 +4,7 @@ import { monthDay } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
 import { addDays } from './schedule.ts'
 
-export type DayBalance = { on: string; moneyIn: number; moneyOut: number; balance: number; receives: 'confirmed' | 'estimated' | null }
+export type DayBalance = { on: string; moneyIn: number; moneyOut: number; balance: number; receives: 'confirmed' | 'estimated' | null; studioCosts: string[] }
 
 function counts(item: CashFlowItem, mode: CashFlowMode): boolean {
   return mode === 'all' || !item.estimated
@@ -25,10 +25,12 @@ export function dayBalances(flow: Pick<CashFlow, 'today' | 'days' | 'weeks'>, op
     const on = addDays(flow.today, index)
     const received = items.filter((item) => item.on === on && item.direction === 'in')
     const moneyIn = sumOf(received)
-    const moneyOut = sumOf(items.filter((item) => item.on === on && item.direction === 'out'))
+    const paid = items.filter((item) => item.on === on && item.direction === 'out')
+    const moneyOut = sumOf(paid)
+    const studioCosts = paid.flatMap((item) => (item.kind === 'studio_cost' ? [item.label] : []))
     balance += moneyIn - moneyOut
     const sure = received.some((item) => !item.estimated)
-    return { on, moneyIn, moneyOut, balance, receives: received.length === 0 ? null : sure ? 'confirmed' : 'estimated' }
+    return { on, moneyIn, moneyOut, balance, receives: received.length === 0 ? null : sure ? 'confirmed' : 'estimated', studioCosts }
   })
 }
 
