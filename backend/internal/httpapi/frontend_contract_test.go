@@ -105,6 +105,7 @@ var frontendInputTypes = map[string]any{
 	"DefectAcceptInput":           store.DefectAcceptInput{},
 	"DefectAcceptancesInput":      store.DefectAcceptancesInput{},
 	"DefectDeclineInput":          store.DefectDeclineInput{},
+	"DefectAnswersToldInput":      store.DefectAnswersToldInput{},
 	"MeetingInput":                store.MeetingInput{},
 	"DesignAgreementInput":        store.DesignAgreementInput{},
 	"DesignDeliverable":           store.DesignDeliverable{},

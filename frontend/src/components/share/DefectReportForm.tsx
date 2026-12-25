@@ -25,6 +25,7 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
   const [photosPending, setPhotosPending] = useState(0)
   const [sent, setSent] = useState(0)
   const [error, setError] = useState('')
+  const [missing, setMissing] = useState<'content' | 'name' | null>(null)
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const signer = useSignerField()
@@ -33,6 +34,8 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
   const set = (patch: Partial<DefectDraft>) => setDraft((current) => ({ ...current, ...patch }))
   const removal = useUndoableUpdate(photoIds, (change) => setDraft((current) => ({ ...current, photoIds: change(current.photoIds) })))
   const empty = draft.description.trim() === '' && photoIds.length === 0
+  const contentError = missing === 'content' && empty && photosPending === 0 ? '請拍照，或寫一句哪裡要修' : ''
+  const nameError = missing === 'name' && !signer.name.trim() ? '請輸入您的姓名' : ''
 
   useEffect(() => keepDefectDraft(token, draft, photosPending), [token, draft, photosPending])
   useEffect(() => revealPanel(form.current), [sent])
@@ -40,13 +43,14 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (empty) {
-      setError('請拍照，或寫一句哪裡要修')
+      setMissing('content')
       return
     }
     if (!signer.name.trim()) {
-      setError('請輸入您的姓名')
+      setMissing('name')
       return
     }
+    setMissing(null)
     setBusy(true)
     try {
       const view = await shareDefectsApi.report(token, defectToSend(draft, signer.name))
@@ -110,10 +114,11 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
       <ChipField label="在哪裡" value={draft.location} choices={roomsToInspect(rooms)} ready placeholder="例：主臥窗邊" matches={samePlace} onChange={(location) => set({ location: location.slice(0, maxDefectRoom) })} />
       <label className="field">
         <span>哪裡要修</span>
-        <textarea className="input" rows={2} value={draft.description} maxLength={maxDefectText} onChange={(e) => set({ description: e.target.value })} placeholder="例：櫃門關不緊" />
+        <textarea className="input" rows={2} value={draft.description} maxLength={maxDefectText} onChange={(e) => set({ description: e.target.value })} placeholder="例：櫃門關不緊" aria-invalid={contentError ? true : undefined} />
       </label>
+      <ErrorText message={contentError} reveal />
       <SignerNameField field={signer} />
-      <ErrorText message={error} reveal />
+      <ErrorText message={nameError || error} reveal />
       <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         送給設計師
       </button>

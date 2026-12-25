@@ -390,3 +390,5 @@ export const studioCostInput = only<StudioCostInput>({ name: true, amount: true,
 export const studioCostMonthInput = only<StudioCostMonthInput>({ amount: true })
 import type { VisitsCalledOffInput } from './types.ts'
 export const visitsCalledOffInput = only<VisitsCalledOffInput>({ visitIds: true })
+import type { DefectAnswersToldInput } from './types.ts'
+export const defectAnswersToldInput = only<DefectAnswersToldInput>({ ids: true })

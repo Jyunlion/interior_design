@@ -89,6 +89,9 @@ function kindLabel(view: ShareView, defectsFirst = false): string {
   if (view.kind === 'payment' && view.payment?.status === 'paid') {
     return '收款收據'
   }
+  if (view.progress?.acceptedAt) {
+    return '完工與保固'
+  }
   return view.progress?.designSteps ? '設計進度與付款紀錄' : kindLabels[view.kind]
 }
 

@@ -5,17 +5,20 @@ import type { DefectReport, PunchItem } from '../../api/types.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import ClientDefectsToAnswer from './ClientDefectsToAnswer.tsx'
+import TellDefectAnswers, { type ToldCase } from './TellDefectAnswers.tsx'
 import '../../styles/defect-reports.css'
 
-type Props = { caseId: number; items: PunchItem[]; onChanged: () => void }
+type Props = { of: ToldCase; items: PunchItem[]; onChanged: () => void }
 
-function ClientDefects({ caseId, items, onChanged }: Props) {
+function ClientDefects({ of, items, onChanged }: Props) {
+  const caseId = of.id
   const [reports, setReports] = useState<DefectReport[]>([])
   const [error, setError] = useState('')
   const [accepted, setAccepted] = useState(0)
   const taken = items.filter(({ fromClient }) => fromClient).length
   const { load } = useFreshLoad(`${caseId}:${taken}`, () => defectReportsApi.list(caseId), setReports, (failure) => setError(errorMessage(failure)))
   const waiting = reports.filter(({ status }) => status === 'open')
+  const untold = reports.filter((report) => report.untold)
   const declined = reports.filter(({ status }) => status === 'declined')
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -51,6 +54,7 @@ function ClientDefects({ caseId, items, onChanged }: Props) {
           onDecline={(id, reply) => run(() => defectReportsApi.decline(id, reply))}
         />
       )}
+      <TellDefectAnswers of={of} answered={untold} waiting={waiting.length} onTold={() => run(() => defectReportsApi.told(caseId, untold.map(({ id }) => id)))} />
       {declined.length > 0 && (
         <details className="fold-list">
           <summary>業主圈的，沒收 {declined.length} 處</summary>

@@ -7,19 +7,14 @@ import { expiryLabel, sentTodos, waitingClientAnchor } from '../../lib/attention
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
-import { listPath } from '../../lib/clientList.ts'
-import { clientItemsAnchor } from '../../lib/clientItems.ts'
-import { itemSizesPath } from '../../lib/itemSizes.ts'
-import { handoverAnchor } from '../../lib/handover.ts'
 import { awaitsReply, inClientOrder, isExpired } from '../../lib/clientTodoList.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
+import { clientTodoPath } from '../../lib/clientTodoPath.ts'
 import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { formatDay } from '../../lib/schedule.ts'
-import { needsPath } from '../../lib/needs.ts'
-import { quotePath } from '../../lib/quoteLinks.ts'
 import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -28,49 +23,6 @@ import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoreRows from '../MoreRows.tsx'
-
-function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
-  switch (todo.kind) {
-    case 'quote':
-      return quotePath(todo.targetId, caseId)
-    case 'change_order':
-      return `/change-orders/${todo.targetId}`
-    case 'payment':
-    case 'design_fee':
-    case 'advance':
-      return `/cases/${caseId}?tab=payments`
-    case 'selections':
-      return `/cases/${caseId}?tab=selections`
-    case 'meeting':
-      return `/cases/${caseId}?tab=meetings`
-    case 'proposal':
-      return `/proposals/${todo.targetId}`
-    case 'needs':
-      return needsPath(caseId)
-    case 'outlets':
-    case 'cabinets':
-      return listPath(todo.kind, caseId)
-    case 'design_agreement':
-      return `/design-agreements/${todo.targetId}`
-    case 'construction_contract':
-      return `/construction-contracts/${todo.targetId}`
-    case 'acceptance':
-    case 'feedback':
-      return `/cases/${caseId}?tab=punch`
-    case 'handover':
-      return `/cases/${caseId}?tab=punch#${handoverAnchor}`
-    case 'settlement':
-      return `/cases/${caseId}/settlement`
-    case 'drawing':
-      return `/cases/${caseId}?tab=documents`
-    case 'client_item':
-      return `/cases/${caseId}?tab=selections#${clientItemsAnchor}`
-    case 'item_sizes':
-      return itemSizesPath(caseId)
-    case 'task':
-      return null
-  }
-}
 
 const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 

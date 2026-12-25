@@ -633,7 +633,7 @@ describe('SharePage', () => {
     const next = await screen.findByRole('region', { name: '接下來' })
     expect(next).toHaveTextContent('設計師會用 LINE 傳連結給您')
     expect(next).toHaveTextContent('保固到 2027/12/20')
-    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog')
+    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog#warranty-card-title')
   })
 
   it('shows trades coming on site in the next two weeks on the progress link', async () => {

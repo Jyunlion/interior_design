@@ -18,6 +18,7 @@ import DesignViewHead from '../components/case/DesignViewHead.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
 import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
+import NeverConfirmed from '../components/case/NeverConfirmed.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
@@ -237,6 +238,7 @@ function CaseDetailPage() {
               <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
             </Suspense>
           )}
+          <NeverConfirmed caseId={caseData.id} todos={caseData.neverConfirmed} />
           <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
           {!caseData.archivedAt && (
             <CaseTodos

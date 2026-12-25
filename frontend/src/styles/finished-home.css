@@ -1,0 +1,49 @@
+.finished-home__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.finished-home__headline > span {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.finished-home__warranty {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.finished-home__part {
+  margin-top: 14px;
+}
+
+.finished-home__part:not(:has(> h2 ~ *)) {
+  display: none;
+}
+
+.progress-page :is(#warranty-card-title, #repair-section) {
+  scroll-margin-top: -16px;
+}
+
+@media screen and (min-width: 1024px) {
+  .finished-home__part {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .finished-home__part > *,
+  .finished-home__part > .share-fold:has(> details[open]) {
+    grid-column: 1 / -1;
+  }
+
+  .finished-home__part > .share-fold {
+    grid-column: auto;
+  }
+}

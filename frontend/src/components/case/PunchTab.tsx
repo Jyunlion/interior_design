@@ -122,7 +122,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
-      {!caseData.acceptedAt && <ClientDefects caseId={caseData.id} items={items} onChanged={refresh} />}
+      {!caseData.acceptedAt && <ClientDefects of={caseData} items={items} onChanged={refresh} />}
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
       <SignedAcceptance caseData={caseData} onChanged={refresh} />
       <h2 className="section-title">

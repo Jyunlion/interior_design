@@ -51,6 +51,10 @@ type DefectDeclineInput struct {
 	Reply string `json:"reply"`
 }
 
+type DefectAnswersToldInput struct {
+	IDs []int64 `json:"ids"`
+}
+
 type DefectReport struct {
 	ID          int64              `json:"id"`
 	CaseID      int64              `json:"caseId"`
@@ -64,6 +68,7 @@ type DefectReport struct {
 	ResolvedAt  *time.Time         `json:"resolvedAt"`
 	PhotoIDs    []int64            `json:"photoIds"`
 	Mark        *PunchMark         `json:"mark,omitempty"`
+	Untold      bool               `json:"untold,omitempty"`
 }
 
 func (input DefectReportInput) normalized() (DefectReportInput, error) {
@@ -90,7 +95,7 @@ func (input DefectReportInput) normalized() (DefectReportInput, error) {
 	return input, err
 }
 
-const defectReportColumns = `id, case_id, location, description, reporter, status, reply, punch_item_id, created_at, resolved_at, mark_photo_id, mark_x, mark_y`
+const defectReportColumns = `id, case_id, location, description, reporter, status, reply, punch_item_id, created_at, resolved_at, mark_photo_id, mark_x, mark_y, answer_untold`
 
 func scanDefectReport(row interface{ Scan(...any) error }) (DefectReport, error) {
 	var report DefectReport
@@ -99,7 +104,7 @@ func scanDefectReport(row interface{ Scan(...any) error }) (DefectReport, error)
 	var punchItem, markPhoto sql.NullInt64
 	var markX, markY sql.NullFloat64
 	if err := row.Scan(&report.ID, &report.CaseID, &report.Location, &report.Description, &report.Reporter, &report.Status, &report.Reply,
-		&punchItem, &createdAt, &resolvedAt, &markPhoto, &markX, &markY); err != nil {
+		&punchItem, &createdAt, &resolvedAt, &markPhoto, &markX, &markY, &report.Untold); err != nil {
 		return DefectReport{}, err
 	}
 	report.PunchItemID = nullableID(punchItem)
@@ -276,7 +281,7 @@ func (s *Store) acceptDefectReport(ctx context.Context, tx *Tx, caseID int64, it
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE defect_reports SET status = ?, punch_item_id = ?, resolved_at = ? WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE defect_reports SET status = ?, punch_item_id = ?, resolved_at = ?, answer_untold = TRUE WHERE id = ?`,
 		DefectReportAccepted, punchItemID, s.timestamp(), report.ID); err != nil {
 		return fmt.Errorf("accept defect report: %w", err)
 	}
@@ -321,7 +326,7 @@ func (s *Store) answerDefectReport(ctx context.Context, id int64, from, to Defec
 		}
 		now := s.timestamp()
 		resolvedAt := sql.NullString{String: now, Valid: to != DefectReportOpen}
-		if _, err := tx.ExecContext(ctx, `UPDATE defect_reports SET status = ?, reply = ?, resolved_at = ? WHERE id = ?`, to, reply, resolvedAt, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE defect_reports SET status = ?, reply = ?, resolved_at = ?, answer_untold = ? WHERE id = ?`, to, reply, resolvedAt, to != DefectReportOpen, id); err != nil {
 			return fmt.Errorf("answer defect report: %w", err)
 		}
 		if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
@@ -333,10 +338,17 @@ func (s *Store) answerDefectReport(ctx context.Context, id int64, from, to Defec
 
 func reopenReportOfDeletedPunchItem(ctx context.Context, tx *Tx, punchItemID int64) error {
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE defect_reports SET status = ?, punch_item_id = NULL, resolved_at = NULL
+		`UPDATE defect_reports SET status = ?, punch_item_id = NULL, resolved_at = NULL, answer_untold = FALSE
 		 WHERE punch_item_id = ? AND EXISTS (SELECT 1 FROM cases c WHERE c.id = defect_reports.case_id AND c.accepted_at IS NULL)`,
 		DefectReportOpen, punchItemID); err != nil {
 		return fmt.Errorf("reopen the report of a deleted punch item: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) RecordDefectAnswersTold(ctx context.Context, caseID int64, input DefectAnswersToldInput) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE defect_reports SET answer_untold = FALSE WHERE case_id = ? AND id = ANY(?)`, caseID, input.IDs); err != nil {
+		return fmt.Errorf("record the defect answers told: %w", err)
 	}
 	return nil
 }

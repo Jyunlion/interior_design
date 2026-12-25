@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { Handover, HandoverItem } from '../../api/types.ts'
+import { warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { handoverItemLabel } from '../../lib/handover.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -87,7 +88,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
           <NextStep />
           {progressToken && !cameFromProgress && (
             <div className="stack no-print">
-              <a className="button button--primary" href={`/s/${progressToken}`}>
+              <a className="button button--primary" href={`/s/${progressToken}#${warrantyCardId}`}>
                 查看保固卡與保養須知
               </a>
             </div>
