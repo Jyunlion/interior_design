@@ -119,6 +119,8 @@ const (
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
 	canaryPriceDelta    leakCanary = "selection price difference"
 	canaryPickComment   leakCanary = "client comment on a selection"
+	canaryFamily        leakCanary = "family opinion on a decided selection or proposal"
+	canaryFamilyOpen    leakCanary = "family opinion on a waiting selection"
 	canaryDesignStep    leakCanary = "design step after acceptance"
 	canaryCrewAPhotos   leakCanary = "crew A concealed photo list"
 	canaryCrewBPhotos   leakCanary = "crew B concealed photo list"
@@ -192,7 +194,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareNeeds:           {visible: []leakCanary{canaryClientName, canaryNeed}, tokenKinds: clientLinkKinds, shownKeys: []string{"needs", "skipReason"}, deniedKeys: []string{"status", "needsReview", "sourceKey", "caseId", "remindedAt"}},
 	store.ShareOutlets:         {visible: []leakCanary{canaryClientName, canaryOutlet, canaryOutletNote}, tokenKinds: clientLinkKinds, shownKeys: []string{"outlets", "heightCm"}, deniedKeys: []string{"needsReview", "caseId", "remindedAt", "contentUpdate"}},
 	store.ShareCabinets:        {visible: []leakCanary{canaryClientName, canaryCabinet, canaryCabinetNote}, tokenKinds: clientLinkKinds, shownKeys: []string{"cabinets", "widthCm", "toCeiling"}, deniedKeys: []string{"needsReview", "caseId", "remindedAt", "contentUpdate"}},
-	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"priceDelta", "clientComment"}, deniedKeys: []string{"changeOrderId", "changeOrderNumber"}},
+	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryFamilyOpen}, tokenKinds: clientLinkKinds, shownKeys: []string{"priceDelta", "clientComment"}, deniedKeys: []string{"changeOrderId", "changeOrderNumber"}},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
 	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -332,7 +334,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryRecheckA: "RECHECKACANARY", canaryRecheckElse: "RECHECKELSECANARY",
 			canaryEstimate: "ESTIMATECANARY", canaryEstimateOff: "7391642", canaryRoom: "ROOMCANARY", canaryExclusion: "EXCLUSIONCANARY",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
-			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY", canaryDesignStep: "DESIGNSTEPCANARY",
+			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY", canaryFamily: "FAMILYCANARY", canaryFamilyOpen: "FAMILYOPENCANARY", canaryDesignStep: "DESIGNSTEPCANARY",
 			canaryCrewAPhotos: "CREWAPHOTOLISTCANARY", canaryCrewBPhotos: "CREWBPHOTOLISTCANARY", canaryPhotosReason: "PHOTOSREASONCANARY",
 			canaryDrawingMemo: "DRAWINGMEMOCANARY", canaryRevisionA: "REVISIONACANARY", canaryRevisionB: "REVISIONBCANARY", canaryRevisionQuiet: "REVISIONQUIETCANARY",
 			canaryDrawingSeenA: "DRAWINGSEENACANARY", canaryDrawingSeenB: "DRAWINGSEENBCANARY",
@@ -589,6 +591,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		{Name: "木質", Sections: []store.ProposalSectionInput{{Name: "客廳", Items: []store.ProposalItemInput{{PhotoID: seed.proposalPhoto, Title: value(canaryProposal)}}}}},
 	}})
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
+	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-opinion", store.ProposalOpinionInput{Member: "太太", Liked: []int64{proposal.Options[0].ID}, Comment: value(canaryFamily)}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "陳小姐", OptionID: proposal.Options[0].ID}, http.StatusOK, nil)
 	seed.link(store.ShareProposal, proposal.ShareToken)
 
@@ -608,6 +611,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		Plan: store.ClientItemKeep, BrandModel: value(canaryItemBrand), WidthMm: 685, DepthMm: 700, HeightMm: 1800, Voltage: store.ClientItemVoltage110}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	picked := tc.waitingSelections(caseID)
+	tc.saySelectionOpinion(link.Token, picked[0], "太太", value(canaryFamily))
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Choices: picked, Seen: tc.seenSelections(link.Token), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{faucet.ID}}, http.StatusOK, nil)
 	asked := tc.crewPrices(caseID)[0]
@@ -623,6 +627,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "陳小姐", Seen: tc.seenSelections(link.Token), Replies: []store.SelectionReply{{SelectionID: disliked.ID, None: true, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	seed.draftSelectionPhoto = addSelection(store.SelectionInput{Location: "客浴", Item: "花灑", Spec: value(canarySelectionElse), Note: value(canarySelectionElse), Trade: "水電"})
 	tc.remindSelections(caseID, http.StatusOK)
+	tc.saySelectionOpinion(link.Token, tc.waitingSelections(caseID)[0], "先生", value(canaryFamilyOpen))
 	seed.link(store.ShareSelections, link.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.ShareAcceptance, link.Token)

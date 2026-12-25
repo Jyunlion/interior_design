@@ -107,6 +107,8 @@ describe('proposals', () => {
     const chosen = proposal({ id: 1, version: 1, confirmedAt: '2026-12-20T00:00:00Z' })
     const asked = proposal({ id: 2, version: 2, status: 'asked', askedAt: '2026-12-21T00:00:00Z' })
     expect(previousReply([chosen, asked, proposal({ id: 3, version: 3 })], { groupId: 1, version: 3 })?.id).toBe(2)
+    const spokenOn = proposal({ id: 3, version: 3 })
+    expect(previousReply([asked, spokenOn], { groupId: 1, version: 4 }, new Set([3]))?.id).toBe(3)
   })
 
   it('states the revision count in the LINE text only when there is one', () => {

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { photoUrl, thumbUrl } from '../api/client.ts'
-import type { Proposal, ProposalOption } from '../api/types.ts'
+import type { FamilyOpinion, Proposal, ProposalOption } from '../api/types.ts'
+import { likedBy, photoOpinion, whoSaid } from '../lib/family.ts'
 import { reactionSummary } from '../lib/proposals.ts'
 import { spacesOf, type SpaceSide } from '../lib/proposalSlides.ts'
 import { roomOfSpace } from '../lib/roomOfSpace.ts'
 import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import '../styles/proposal-overview.css'
+import FamilyNames from './FamilyNames.tsx'
 import KeepPhoto, { KeepPhotoNotice } from './KeepPhoto.tsx'
 import ProposalBoard from './ProposalBoard.tsx'
 
@@ -44,17 +46,26 @@ function Side({ side: { option, section }, onOpen }: { side: SpaceSide; onOpen: 
   )
 }
 
-function OptionDetail({ caseId, option }: { caseId: number; option: ProposalOption }) {
+function OptionDetail({ caseId, option, family }: { caseId: number; option: ProposalOption; family: FamilyOpinion[] }) {
   const kept = useKeptPhotos(caseId)
   return (
     <>
-      <ProposalBoard options={[option]} photoSrc={photoUrl} photoAction={(photoId, label, space) => <KeepPhoto kept={kept} photoId={photoId} label={label} room={roomOfSpace(space)} />} />
+      <ProposalBoard
+        options={[option]}
+        photoSrc={photoUrl}
+        photoAction={(photoId, label, space) => <KeepPhoto kept={kept} photoId={photoId} label={label} room={roomOfSpace(space)} />}
+        photoNote={(itemId) => {
+          const said = photoOpinion(family, itemId)
+          return said ? <FamilyNames text={said} /> : null
+        }}
+        optionNote={({ id }) => <FamilyNames text={likedBy(whoSaid(family, { optionId: id }))} />}
+      />
       <KeepPhotoNotice kept={kept} photoIds={option.sections.flatMap(({ items }) => items.map(({ photoId }) => photoId))} />
     </>
   )
 }
 
-function ProposalOverview({ proposal: { caseId, options } }: { proposal: Proposal }) {
+function ProposalOverview({ proposal: { caseId, options }, family }: { proposal: Proposal; family: FamilyOpinion[] }) {
   const [openId, setOpenId] = useState(options.length === 1 ? options[0].id : 0)
   const opened = options.find(({ id }) => id === openId)
   const views = [{ id: 0, name: '並排比較' }, ...options]
@@ -70,7 +81,7 @@ function ProposalOverview({ proposal: { caseId, options } }: { proposal: Proposa
         </div>
       )}
       {opened ? (
-        <OptionDetail key={opened.id} caseId={caseId} option={opened} />
+        <OptionDetail key={opened.id} caseId={caseId} option={opened} family={family} />
       ) : (
         spacesOf(options).map((space) => (
           <section key={space.name} className="card proposal-space" aria-label={`${space.name || '其他'}比較`}>

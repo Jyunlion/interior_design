@@ -213,7 +213,9 @@ import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionAnswers, SelectionsReminder, SelectionSwap, SelectionTakeBack, SelectionTakeBackInput } from './types.ts'
+import type { FamilyOpinion, ProposalOpinionInput, SelectionOpinionInput, SharedFamily } from './types.ts'
 import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
+import { proposalOpinionInput, selectionOpinionInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, newSelectionInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export { ApiError, errorMessage, forgetSharedRequests, isRetryableError, prefetch, request } from './request.ts'
@@ -660,6 +662,11 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...answers, replies: answers.replies.map(selectionReplyInput) }),
   takeBackSelection: (token: string, selectionId: number, input: SelectionTakeBackInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/selections/${selectionId}/take-back`, selectionTakeBackInput(input)),
+  saveSelectionOpinion: (token: string, input: SelectionOpinionInput) =>
+    request<SharedFamily>('POST', `/share/${encodeURIComponent(token)}/selection-opinion`, selectionOpinionInput(input)),
+  saveProposalOpinion: (token: string, input: ProposalOpinionInput) =>
+    request<SharedFamily>('POST', `/share/${encodeURIComponent(token)}/proposal-opinion`, proposalOpinionInput(input)),
+  listFamilyOpinions: (caseId: number) => request<FamilyOpinion[]>('GET', `/cases/${caseId}/family-opinions`),
   uploadSharePhoto: (token: string, file: File) => {
     const form = new FormData()
     form.append('photo', file)

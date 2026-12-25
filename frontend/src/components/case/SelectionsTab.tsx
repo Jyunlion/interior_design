@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import { agendaApi } from '../../api/agenda.ts'
-import type { Case, CaseClientTodo, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
+import type { Case, CaseClientTodo, FamilyOpinion, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
 import { agendaRecordPath, openedFromAgenda } from '../../lib/agendaPath.ts'
 import { selectionsBoardPath } from '../../lib/boardPaths.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
@@ -66,6 +66,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
   const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
+  const [family, setFamily] = useState<FamilyOpinion[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null | undefined>(undefined)
   const [saved, setSaved] = useState<{ id: number; text: string } | null>(null)
   const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId).then(openTrades))
@@ -90,6 +91,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
     },
   )
   const { load: loadTakeBacks } = useFreshLoad(caseId, () => api.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadFamily } = useFreshLoad(caseId, () => api.listFamilyOpinions(caseId), (opinions) => setFamily(opinions.filter(({ selectionId }) => selectionId)), () => setFamily([]))
   const { load: loadWaiting, changed: waitingChanged } = useFreshLoad(
     caseId,
     () => api.clientTodos(caseId),
@@ -100,6 +102,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   function load() {
     void loadSelections()
     void loadTakeBacks()
+    void loadFamily()
     void loadWaiting()
   }
 
@@ -321,6 +324,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               addAsked={addOption}
               missingTrade={untraded}
               takeBacks={takeBacks.filter(({ selectionId }) => rowsOf(place).some(({ id }) => id === selectionId))}
+              family={family}
               crewSupplied={(toOrder?.crewSupplied ?? []).map(({ selectionId }) => selectionId)}
               saved={saved}
               taxRate={taxRate}

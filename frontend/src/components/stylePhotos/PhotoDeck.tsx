@@ -10,7 +10,7 @@ import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import { usePreloadedPhotos } from '../../lib/usePreloadedPhotos.ts'
 import { useSwipe } from '../../lib/useSwipe.ts'
 import { useWakeLock } from '../../lib/useWakeLock.ts'
-import { MarkIcon } from '../PhotoMarks.tsx'
+import MarkIcon from '../MarkIcon.tsx'
 
 const leavingMs = 280
 const showsStampAfter = 24

@@ -21,6 +21,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 
 		"GET /api/cases/{id}/selection-decision":   a.previewSelectionDecision,
 		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,
+		"GET /api/cases/{id}/family-opinions":      a.listFamilyOpinions,
 
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
 		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,

@@ -174,8 +174,8 @@ export function changeComment(reasons: string[], comment: string): string {
   return [picked.length > 0 && `想調整：${picked.join('、')}`, comment.trim()].filter(Boolean).join('\n')
 }
 
-export function previousReply(proposals: Proposal[], draft: Pick<Proposal, 'groupId' | 'version'>): Proposal | null {
-  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && (repliedAt(other) || hasInPersonNotes(other)))
+export function previousReply(proposals: Proposal[], draft: Pick<Proposal, 'groupId' | 'version'>, spokenOn: ReadonlySet<number> = new Set()): Proposal | null {
+  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && (repliedAt(other) || hasInPersonNotes(other) || spokenOn.has(other.id)))
   return replied.toSorted((a, b) => b.version - a.version)[0] ?? null
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { Selection, ShareView } from '../../api/types.ts'
+import type { FamilyOpinion, Selection, ShareView } from '../../api/types.ts'
+import { selectionDifferences, selectionOpinion, toggledOpinion, withComment } from '../../lib/family.ts'
 import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
@@ -8,9 +9,14 @@ import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/select
 import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, replacedBy, replacedIds, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
 import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
+import { useFamily, type Family } from '../../lib/useFamily.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
 import DecideBy from './DecideBy.tsx'
+import FamilyDifferences from './FamilyDifferences.tsx'
+import FamilyLike from './FamilyLike.tsx'
+import FamilyPanel from './FamilyPanel.tsx'
+import FamilyTalk, { FamilyProblemText } from './FamilyTalk.tsx'
 import NextStep from './NextStep.tsx'
 import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -52,18 +58,23 @@ type ItemProps = {
   previous?: Selection
   change?: ItemChange
   priceMissing: boolean
+  family: Family
+  onOpinion: (group: SelectionGroup, opinions: FamilyOpinion[]) => Promise<boolean>
   onChange: (answer: ItemAnswer) => void
 }
 
-function Choice({ name, checked, label, className = '', onPick, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; children?: ReactNode }) {
+function Choice({ name, checked, label, className = '', onPick, foot, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; foot?: ReactNode; children?: ReactNode }) {
   return (
-    <label className={`selection-option${checked ? ' selection-option--picked' : ''} ${className}`}>
-      <span className="checkbox">
-        <input type="radio" name={name} checked={checked} onChange={onPick} />
-        <strong>{label}</strong>
-      </span>
-      {children}
-    </label>
+    <div className={`selection-option${checked ? ' selection-option--picked' : ''} ${className}`}>
+      <label className="selection-option__pick">
+        <span className="checkbox">
+          <input type="radio" name={name} checked={checked} onChange={onPick} />
+          <strong>{label}</strong>
+        </span>
+        {children}
+      </label>
+      {foot}
+    </div>
   )
 }
 
@@ -108,10 +119,12 @@ function OriginalChoice({ token, original }: { token: string; original: Selectio
   )
 }
 
-function WaitingItem({ token, group, answer, previous, change, priceMissing, onChange }: ItemProps) {
+function WaitingItem({ token, group, answer, previous, change, priceMissing, family, onOpinion, onChange }: ItemProps) {
   const single = group.options.length === 1
   const { original } = group
   const name = `selection-${group.key}`
+  const ids = group.options.map(({ id }) => id)
+  const { member, opinions } = family
   return (
     <li className="group__item">
       <fieldset className="selection-choice stack">
@@ -137,12 +150,28 @@ function WaitingItem({ token, group, answer, previous, change, priceMissing, onC
         )}
         {original && <OriginalChoice token={token} original={original} />}
         {group.options.map((option, index) => (
-          <Choice key={option.id} name={name} checked={answer.pick === option.id} label={single ? (original ? '換成這款' : '就用這個') : `選項 ${optionLetter(index)}`} onPick={() => onChange({ ...answer, pick: option.id, none: false })}>
+          <Choice
+            key={option.id}
+            name={name}
+            checked={answer.pick === option.id}
+            label={single ? (original ? '換成這款' : '就用這個') : `選項 ${optionLetter(index)}`}
+            onPick={() => onChange({ ...answer, pick: option.id, none: false })}
+            foot={
+              <FamilyLike
+                family={family}
+                subject={{ selectionId: option.id }}
+                name={single ? group.title : `${group.title} 選項 ${optionLetter(index)}`}
+                onToggle={() => void onOpinion(group, toggledOpinion(opinions, member, { selectionId: option.id }))}
+              />
+            }
+          >
             <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} />
             {option.photoIds.length === 0 && <p className="text-warning selection-no-photo">沒有照片，請先看實品</p>}
           </Choice>
         ))}
         <Choice name={name} checked={answer.none} label={original ? '不換了，維持原本的' : single ? '不喜歡，請設計師再找' : '都不喜歡，請設計師再找'} className="selection-option--none" onPick={() => onChange({ ...answer, pick: undefined, none: true })} />
+        <FamilyProblemText family={family} place={group.key} />
+        <FamilyTalk family={family} title={group.title} selectionIds={ids} onSay={(comment) => onOpinion(group, withComment(opinions, member, ids, { selectionId: ids[0] }, comment))} />
         {(answer.none || answer.pick !== undefined) && (
           <>
             <CommentField title={group.title} keeping={original !== undefined} answer={answer} onChange={onChange} />
@@ -282,7 +311,7 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
   )
 }
 
-function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number }) {
+function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; family?: FamilyOpinion[] }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
   const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
@@ -297,6 +326,9 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   const keeping = keptPlaces(selections)
   const replaced = replacedIds(selections)
   const [sent, setSent] = useState<ReplyReview | null>(null)
+  const [moved, setMoved] = useState<ItemChange[]>([])
+  const [gone, setGone] = useState('')
+  const family = useFamily(token, selections, shared, showLatest)
   const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
   const answered = useRef<HTMLDivElement>(null)
@@ -308,8 +340,31 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
     }
   }, [sent, takenBack])
 
+  async function showLatest(failure: unknown, key: string): Promise<boolean> {
+    if (!(failure instanceof ApiError) || failure.code !== 'content_changed') {
+      return false
+    }
+    const view = (await api.getShare(token)) as ShareView
+    const latest = view.selections ?? []
+    const seen = new Set(draftGroups(latest).map(({ options }) => options[0].fingerprint))
+    const stale = groups.filter(({ options }) => !seen.has(options[0].fingerprint))
+    const { changed } = reviewReply(stale, items.filter(({ group }) => stale.includes(group)), latest)
+    const tapped = stale.find((group) => group.key === key)
+    setMoved(changed)
+    setGone(tapped && !changed.some((change) => change.title === tapped.title) ? tapped.title : '')
+    setAnswers((current) => Object.fromEntries(Object.entries(current).filter(([place]) => !stale.some((group) => group.key === place))))
+    onUpdated(view)
+    return true
+  }
+
+  function sayOpinion(group: SelectionGroup, opinions: FamilyOpinion[]): Promise<boolean> {
+    return family.say(opinions, group.key, group.key, () => api.saveSelectionOpinion(token, selectionOpinion(opinions, family.member, group)))
+  }
+
   function handleSent(view: ShareView) {
     const review = reviewReply(groups, items, view.selections ?? [])
+    setMoved([])
+    setGone('')
     setSent(review)
     setTakenBack('')
     setAnswers(Object.fromEntries(review.changed.flatMap(({ key, answered }) => (answered ? [[key, { ...unanswered, comment: answered.comment }]] : []))))
@@ -358,6 +413,12 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           {groups.length > 1 && '可以先回覆看好的幾項，其他的之後再回。'}
         </p>
       )}
+      {gone && (
+        <p className="notice notice--warning" role="alert">
+          「{gone}」剛有人回覆了，或設計師拿掉了，意見沒有存。
+        </p>
+      )}
+      {groups.length > 0 && <FamilyPanel token={token} family={family} what="家裡的選材要決定了" why="點一下就能標喜歡哪個；" howTo="在每個選項按「喜歡」，" />}
       <PlainTerms texts={groups.flatMap((group) => group.options.flatMap(({ item, spec, note }) => [item, spec, note]))} />
       {groups.length > 0 && (
         <ul className="group">
@@ -368,7 +429,9 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
               group={group}
               answer={answers[group.key] ?? unanswered}
               previous={lastRejection(selections, group)}
-              change={sent?.changed.find(({ key }) => key === group.key)}
+              change={[...moved, ...(sent?.changed ?? [])].find(({ key }) => key === group.key)}
+              family={family}
+              onOpinion={sayOpinion}
               priceMissing={group.options.some(hasPrice)}
               onChange={(answer) => setAnswers((current) => ({ ...current, [group.key]: answer }))}
             />
@@ -384,6 +447,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           這次會送出 {items.length} 項。還有 {leftForLater.length} 項沒回覆：{leftForLater.join('、')}。沒回覆的會留著，之後再開同一個連結回覆就可以。
         </p>
       )}
+      <FamilyDifferences lines={selectionDifferences(items, family.opinions)} />
       {groups.length > 0 && (
         <ConfirmForm
           label={submitLabel(groups.length, items.length, rejected, kept)}

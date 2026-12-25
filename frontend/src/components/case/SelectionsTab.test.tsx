@@ -65,6 +65,25 @@ describe('SelectionsTab', () => {
     expect(screen.getByRole('link', { name: /主臥・地板/ })).not.toHaveAttribute('aria-current')
   })
 
+  it('shows who in the family likes which option, on open and answered items', async () => {
+    const at = '2026-12-25T01:00:00Z'
+    const tile = { ...confirmed, id: 41, item: '壁磚', spec: '亮面白', status: 'draft', confirmedAt: null, confirmedBy: '' }
+    const opinions = [{ member: '太太', selectionId: 41, reaction: 'like', at }, { member: '先生', selectionId: 42, reaction: 'like', at }, { member: '先生', selectionId: 41, comment: '灰的耐髒', at }, { member: '媽媽', proposalId: 9, comment: '提案說的話', at }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [tile, { ...tile, id: 42, spec: '霧面灰' }] : String(input).endsWith('/family-opinions') ? opinions : []))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections#selection-41']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const pane = await showing('主臥・壁磚')
+    expect(await within(pane).findByText('太太喜歡')).toBeInTheDocument()
+    const [white, gray] = within(within(pane).getByRole('list', { name: '主臥・壁磚的選項' })).getAllByRole('listitem')
+    expect(white).toHaveTextContent('太太喜歡')
+    expect(gray).toHaveTextContent('先生喜歡')
+    expect(within(pane).getByRole('list', { name: '家人留的話' })).toHaveTextContent('先生：灰的耐髒')
+    expect(pane).not.toHaveTextContent('提案說的話')
+  })
+
   it('goes back to the space or the meeting record that opened an item', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [confirmed] : []))))
     const { unmount } = render(

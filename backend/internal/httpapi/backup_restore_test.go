@@ -313,6 +313,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.saveFirstMeetingPhotos(caseID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{{InspirationID: tc.listInspirations()[0].ID, Reaction: store.ProposalLiked}}})
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.proposalItemsFromInspirations(caseID, tc.listInspirations()[0].ID)[0].PhotoID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
+	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-opinion", store.ProposalOpinionInput{Member: "先生", Liked: []int64{proposal.Options[0].ID}, Comment: "木頭多一點",
+		Reactions: []store.ProposalReactionInput{{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Reaction: store.ProposalDisliked}}}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
 		Reactions: []store.ProposalReactionInput{{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Reaction: store.ProposalLiked}}}, http.StatusOK, nil)
 	tc.selectionsFromProposal(proposal.ID, http.StatusOK, store.ProposalSelectionItemInput{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Name: "木地板"})
@@ -580,6 +582,11 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["material_selections"], "proposal_item_id") {
 		t.Fatal("seed data must include a selection made from a design proposal")
 	}
+	for _, column := range []string{"selection_id", "proposal_option_id", "proposal_item_id"} {
+		if !anyRowHas(t, tables["family_opinions"], column) {
+			t.Fatalf("seed data must include a family opinion with %s", column)
+		}
+	}
 	if !anyRowHas(t, tables["share_links"], "sent_at") || !anyRowHas(t, tables["change_orders"], "parked_at") {
 		t.Fatal("seed data must include a link recorded as sent and a draft the designer set aside")
 	}
@@ -747,6 +754,7 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	tc.markShareSent(link.Token)
+	tc.saySelectionOpinion(link.Token, upgrade.ID, "太太", "喜歡淺一點")
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID, paint.ID}, Seen: tc.seenSelections(link.Token), Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
 	mirror := tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色"})
 	tc.confirmSelections(caseID, mirror.ID)

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, photoUrl } from '../../api/client.ts'
-import type { Selection } from '../../api/types.ts'
+import type { FamilyOpinion, Selection } from '../../api/types.ts'
+import { likedBy, whoSaid } from '../../lib/family.ts'
 import { leadTimeText } from '../../lib/materialWall.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import type { SwapQuantity } from '../../lib/selectionSwap.ts'
 import { priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
 import { selectionAnchor, selectionTitle } from '../../lib/selections.ts'
+import FamilyNames from '../FamilyNames.tsx'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
 import SelectionForm, { type TradeNeeds } from './SelectionForm.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
@@ -24,6 +26,7 @@ type Props = OptionActions & {
   selection: Selection
   label: string
   compared: { price: boolean; lead: boolean }
+  family: FamilyOpinion[]
   saved: string
   below: HTMLElement | null
   swap?: { original: Selection } & SwapQuantity
@@ -48,7 +51,7 @@ function Photo({ selection, title, onView, onAdded }: { selection: Selection; ti
   )
 }
 
-function SelectionOption({ selection, label, compared, saved, below, swap, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
+function SelectionOption({ selection, label, compared, family, saved, below, swap, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
   const [editing, setEditing] = useState(false)
   const { id, status, spec, note } = selection
   const draft = status === 'draft'
@@ -96,6 +99,7 @@ function SelectionOption({ selection, label, compared, saved, below, swap, taxRa
       {(price || compared.price) && <p className={price ? 'selection-price' : 'muted'}>{price || '沒寫價差'}</p>}
       {(lead || compared.lead) && <p className={lead ? undefined : 'muted'}>{lead || '沒填交期'}</p>}
       {note && <p className="muted pre-wrap">{note}</p>}
+      <FamilyNames text={likedBy(whoSaid(family, { selectionId: id }))} />
       {saved && (
         <p className="selection-saved" role="status">
           ✓ {saved}

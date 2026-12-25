@@ -56,6 +56,8 @@ const (
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
 	ActivityVisitAnswered         ActivityKind = "visit_answered"
+	ActivitySelectionOpinions     ActivityKind = "selection_opinions"
+	ActivityProposalOpinions      ActivityKind = "proposal_opinions"
 )
 
 type Activity struct {
@@ -82,7 +84,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
-	ActivityCabinetsConfirmed: true, ActivityProposalChangeAsked: true,
+	ActivityCabinetsConfirmed: true, ActivityProposalChangeAsked: true, ActivitySelectionOpinions: true, ActivityProposalOpinions: true,
 }
 
 const (
@@ -291,6 +293,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          q.crew_name, q.answered_at, q.answer_note, a.id
 		   FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id JOIN cases c ON c.id = q.case_id
 		   WHERE q.answered_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CASE WHEN f.proposal_id IS NULL THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
+		          CASE WHEN f.proposal_id IS NULL THEN '選材' ELSE '設計提案' END || '的意見', string_agg(DISTINCT f.member, '、'), MAX(f.created_at), '', COALESCE(f.proposal_id, 0)
+		   FROM family_opinions f JOIN cases c ON c.id = f.case_id
+		   WHERE f.created_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, f.proposal_id, CAST(CAST(f.created_at AS TIMESTAMPTZ) AT TIME ZONE 'Asia/Taipei' AS DATE)
 		 ) activity
 		 WHERE `+notOfSample("case_id")+`
 		 ORDER BY happened_at DESC
@@ -333,6 +341,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		since,
 		ActivityItemSizesFilled, since, ClientItemByClient,
 		ActivityVisitAnswered, VisitAskYes, VisitAskNo, since,
+		ActivitySelectionOpinions, ActivityProposalOpinions, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

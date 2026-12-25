@@ -16,6 +16,7 @@ describe('RecentActivity', () => {
       { kind: 'change_order_rejected', caseId: 3, caseName: '王宅', title: '#2 全熱交換器', by: '王先生', at: '2026-12-10T03:00:00Z', detail: '預算不足', nextTrade: null },
       { kind: 'client_request', caseId: 5, caseName: '陳宅', title: '想調整：主臥', by: '陳太太', at: '2026-12-09T05:00:00Z', detail: '加插座', nextTrade: null },
       { kind: 'client_request', caseId: 6, caseName: '何宅', title: '設計委託單的問題', by: '何小姐', at: '2026-12-09T04:00:00Z', detail: '分四期', nextTrade: null },
+      { kind: 'selection_opinions', caseId: 8, caseName: '吳宅', title: '選材的意見', by: '太太、先生', at: '2026-12-09T03:30:00Z', detail: '', nextTrade: null },
       { kind: 'quote_confirmed', caseId: 4, caseName: '林宅', title: '第 1 版報價', by: '林小姐', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null, clientName: '林美玲' },
     ]
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
@@ -29,6 +30,7 @@ describe('RecentActivity', () => {
     expect(screen.getByText('原因：預算不足')).toBeInTheDocument()
     expect(screen.getByText('陳太太 提出 想調整：主臥').closest('a')).toHaveAttribute('href', '/cases/5?tab=changes')
     expect(screen.getByText('何小姐 提出 設計委託單的問題').closest('a')).toHaveAttribute('href', '/cases/6?tab=design-agreement')
+    expect(screen.getByText('太太、先生 說了 選材的意見').closest('a')).toHaveAttribute('href', '/cases/8?tab=selections')
     expect(screen.getByText('說明：加插座')).toBeInTheDocument()
     expect(screen.getByText('林美玲（林小姐） 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })

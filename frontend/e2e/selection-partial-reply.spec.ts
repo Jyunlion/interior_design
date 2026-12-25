@@ -49,10 +49,25 @@ test('the client confirms two items, leaves the tiles for later and comes back',
     await expect(page.getByRole('button', { name: /2 項等業主選/ })).toBeVisible()
   })
 
+  await test.step('a family member says what they like without deciding', async () => {
+    const { client: husband, clientPage: husbandPage, clientFailures: husbandFailures } = await openClient(browser)
+    await husbandPage.goto(`/s/${token}`)
+    await husbandPage.getByRole('button', { name: '先生', exact: true }).click()
+    const liked = husbandPage.waitForResponse((response) => response.url().endsWith('/selection-opinion'))
+    await husbandPage.getByRole('button', { name: '喜歡：客浴・淋浴間壁磚 選項 A' }).click()
+    expect((await liked).status()).toBe(200)
+    await expect(husbandPage.getByRole('radio', { checked: true })).toHaveCount(0)
+    expect(husbandFailures).toEqual([])
+    await husband.close()
+  })
+
   await test.step('the rest is answered later from the same link', async () => {
     await clientPage.reload()
+    await clientPage.getByRole('button', { name: '太太', exact: true }).click()
+    await fitsScreen()
     await expect(clientPage.getByRole('radio', { checked: true })).toHaveCount(0)
     await item('客浴・淋浴間壁磚').getByRole('radio', { name: /選項 B/ }).check()
+    await expect(clientPage.getByText('客浴・淋浴間壁磚：先生喜歡選項 A')).toBeVisible()
     await item('主浴・乾區壁磚').getByRole('radio', { name: '不喜歡，請設計師再找' }).check()
     await clientPage.getByLabel('您的姓名').fill('陳小姐')
     await clientPage.getByRole('button', { name: '確認 1 項，另外 1 項請設計師再找' }).click()

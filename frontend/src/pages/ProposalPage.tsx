@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
-import type { Proposal } from '../api/types.ts'
+import type { FamilyOpinion, Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -11,6 +11,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ClientBrief from '../components/proposal/ClientBrief.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
+import ProposalFamily from '../components/ProposalFamily.tsx'
 import ProposalOverview from '../components/ProposalOverview.tsx'
 import ProposalRevisionNotice from '../components/ProposalRevisionNotice.tsx'
 import ProposalPreviousReply from '../components/ProposalPreviousReply.tsx'
@@ -59,6 +60,8 @@ function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: 
   )
 }
 
+const noOpinions: FamilyOpinion[] = []
+
 function ProposalPage() {
   const proposalId = Number(useParams().proposalId)
   const navigate = useNavigate()
@@ -72,6 +75,8 @@ function ProposalPage() {
   const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
   const caseData = caseInfo.value
   const taste = useLoaded(proposal?.status === 'draft' ? `client-taste:${ownerId}` : null, () => loadClientTaste(ownerId))
+
+  const family = useLoaded(ownerId ? `family:${proposalId}` : null, () => api.listFamilyOpinions(ownerId).then((opinions) => opinions.filter((opinion) => opinion.proposalId === proposalId)))
 
   useEffect(() => {
     let active = true
@@ -178,8 +183,14 @@ function ProposalPage() {
         {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
       </NoticeStack>
       {awaiting && !inPerson && marked && <p>簡報時當面標了{marked}</p>}
+      {family.value && family.value.length > 0 && (
+        <section className="card stack" aria-label="家人各自的意見">
+          <strong>家人各自的意見{awaiting && '（還沒決定）'}</strong>
+          <ProposalFamily options={proposal.options} opinions={family.value} />
+        </section>
+      )}
       {(proposal.status === 'confirmed' || inPerson) && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
-      <ErrorText message={error || caseInfo.error} />
+      <ErrorText message={error || caseInfo.error || family.error} />
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={keepAgenda(`/proposals/${newerId}`, params)}>
           這份有較新的版本，去看最新版
@@ -194,7 +205,7 @@ function ProposalPage() {
         )}
       </div>
       {proposal.designerNote && <p className="hint pre-wrap">內部備註（業主看不到）：{proposal.designerNote}</p>}
-      <ProposalOverview key={`overview-${proposal.id}`} proposal={proposal} />
+      <ProposalOverview key={`overview-${proposal.id}`} proposal={proposal} family={family.value ?? noOpinions} />
       {proposal.status === 'sent' && !newerId && !inPerson && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (
         <ActionBar>

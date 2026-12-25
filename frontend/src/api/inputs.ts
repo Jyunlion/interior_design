@@ -404,3 +404,7 @@ export const visitAnswersSeenInput = only<VisitAnswersSeenInput>({ until: true }
 export const standInChoiceInput = only<StandInChoiceInput>({ askId: true })
 export const standInToldInput = only<StandInToldInput>({ askIds: true, before: true })
 export const visitAnswerInput = only<VisitAnswerInput>({ answer: true, startsOn: true, note: true })
+import type { ProposalOpinionInput, SelectionOpinionInput } from './types.ts'
+export const selectionOpinionInput = only<SelectionOpinionInput>({ member: true, seen: true, liked: true, comment: true })
+const proposalOpinionFields = only<ProposalOpinionInput>({ member: true, liked: true, reactions: true, comment: true })
+export const proposalOpinionInput = (input: ProposalOpinionInput) => proposalOpinionFields({ ...input, reactions: input.reactions.map(proposalReactionInput) })

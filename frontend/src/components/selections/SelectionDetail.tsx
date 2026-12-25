@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, photoUrl, surfacesApi } from '../../api/client.ts'
-import type { Selection, SelectionTakeBack } from '../../api/types.ts'
+import type { FamilyOpinion, Selection, SelectionTakeBack } from '../../api/types.ts'
+import { familyComments } from '../../lib/family.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { isOpenPlace, placeStateLabels, type MaterialPlace } from '../../lib/materialWall.ts'
 import { materialOrderDatesLine, materialOrdersAnchor } from '../../lib/materialOrders.ts'
@@ -13,6 +14,7 @@ import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import SelectionDecideBy from '../case/SelectionDecideBy.tsx'
 import TakenBackAnswers from '../case/TakenBackAnswers.tsx'
+import FamilyWords from '../FamilyWords.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
@@ -32,6 +34,7 @@ type Props = OptionActions & {
   addAsked: number
   missingTrade: Map<number, string>
   takeBacks: SelectionTakeBack[]
+  family: FamilyOpinion[]
   crewSupplied: number[]
   saved: { id: number; text: string } | null
   onAdded: (id: number) => void
@@ -70,7 +73,7 @@ async function loadSwap(original: Selection) {
 
 const unknownQuantity = { quantityMilli: 0, unit: '' }
 
-function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, takeBacks, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
+function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, takeBacks, family, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
   const { run, scheduled, suggest, tradeNeeds, taxRate, onChoose, onDeleted } = actions
   const { current, changes, earlier, title, state, orders } = place
   const [adding, setAdding] = useAdding(addAsked)
@@ -114,7 +117,7 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
     <>
       <ul className={`options options--${Math.min(current.length, 3)}`} aria-label={`${title}的選項`}>
         {current.map((selection, index) => (
-          <SelectionOption key={selection.id} {...actions} selection={selection} label={changing ? '原本' : letterOf(index)} compared={changing ? { price: false, lead: false } : compared} saved={saved?.id === selection.id ? saved.text : ''} below={below} onView={viewing.open} />
+          <SelectionOption key={selection.id} {...actions} selection={selection} label={changing ? '原本' : letterOf(index)} compared={changing ? { price: false, lead: false } : compared} family={family} saved={saved?.id === selection.id ? saved.text : ''} below={below} onView={viewing.open} />
         ))}
       </ul>
       <div ref={setBelow} className="options-below" />
@@ -127,11 +130,12 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
             <h3 className="swap-heading">想換成</h3>
             <ul className={`options options--${Math.min(changes.length, 3)}`} aria-label={`${title}想換的選項`}>
               {changes.map((selection, index) => (
-                <SelectionOption key={selection.id} {...actions} selection={selection} label={letterOf(index)} compared={compared} saved={saved?.id === selection.id ? saved.text : ''} below={below} swap={swap} onView={viewing.open} />
+                <SelectionOption key={selection.id} {...actions} selection={selection} label={letterOf(index)} compared={compared} family={family} saved={saved?.id === selection.id ? saved.text : ''} below={below} swap={swap} onView={viewing.open} />
               ))}
             </ul>
           </section>
         )}
+        <FamilyWords comments={familyComments(family, offered.map((option) => option.id))} />
         {comments.map((comment) => (
           <p key={comment} className="selection-comment pre-wrap">
             業主說：{comment}
@@ -233,7 +237,7 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
             <h3>之前的選項</h3>
             <ul>
               {earlier.map((selection) => (
-                <EarlierOption key={selection.id} selection={selection} run={run} onDeleted={onDeleted} onView={viewing.open} />
+                <EarlierOption key={selection.id} selection={selection} family={family} run={run} onDeleted={onDeleted} onView={viewing.open} />
               ))}
             </ul>
           </section>
