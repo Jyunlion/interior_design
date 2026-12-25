@@ -226,7 +226,7 @@ function CaseListPage() {
           )}
           {!archived && (
             <Link className="button button--quiet" to={materialOrdersPagePath}>
-              材料未到貨
+              還沒到場的料
             </Link>
           )}
           {!archived && (

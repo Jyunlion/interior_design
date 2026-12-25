@@ -57,6 +57,10 @@ func DecisionDue(decideBy, today string) bool {
 	return decideBy != "" && decideBy <= dayAfter(today, DecideSoonDays)
 }
 
+func ChoiceDue(decideBy, ruleDay, crewStartsOn, today string) bool {
+	return DecisionDue(decideBy, today) || DecisionDue(ruleDay, today) || OrderDue(crewStartsOn, "", today)
+}
+
 func dayAfter(day string, days int) string {
 	parsed, err := time.Parse(time.DateOnly, day)
 	if err != nil {

@@ -3439,6 +3439,7 @@ export type MaterialOrder = MaterialOrderInput & {
   createdAt: string
   selectionState?: 'changed' | 'reopened'
   selectionNow?: string
+  askedOn?: string
 }
 
 export type SelectionToOrder = {
@@ -4861,3 +4862,45 @@ export type LeftoverVisits = { coming: LeftoverVisit[]; calledOff: LeftoverVisit
 export type VisitsCalledOffInput = { visitIds: number[] }
 
 export type DefectAnswersToldInput = { ids: number[] }
+
+export type MaterialOrderAsk = { id: number; askedOn: string }
+
+export type MaterialOrdersAskedInput = { orders: MaterialOrderAsk[] }
+
+export type OpenSelectionToOrder = SelectionToOrder & { caseId: number; caseName: string; due: boolean }
+
+export type UndecidedMaterial = {
+  selectionId: number
+  caseId: number
+  caseName: string
+  location: string
+  item: string
+  trade: string
+  crewStartsOn: string
+  decideBy: string
+  redo: boolean
+  due: boolean
+}
+
+export type SelectionLink = {
+  caseId: number
+  caseName: string
+  clientName: string
+  token: string
+  count: number
+  decisions: OpenDecision[]
+  lastRemindedAt: string | null
+}
+
+export type OpenCrewRequest = Pick<CrewRequest, 'id' | 'caseId' | 'trade' | 'requester' | 'item' | 'quantity' | 'neededOn'> & { caseName: string }
+
+export type OpenClientItem = Pick<ClientItem, 'id' | 'caseId' | 'name' | 'quantity' | 'trade' | 'status' | 'neededBy'> & { caseName: string; crewStartsOn: string }
+
+export type SiteMaterials = {
+  orders: OpenMaterialOrder[]
+  toOrder: OpenSelectionToOrder[]
+  undecided: UndecidedMaterial[]
+  selectionLinks: SelectionLink[]
+  requests: OpenCrewRequest[]
+  clientItems: OpenClientItem[]
+}

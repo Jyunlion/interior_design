@@ -31,6 +31,9 @@ import RowEditor from '../RowEditor.tsx'
 import ArrivalDayButton from '../ArrivalDayButton.tsx'
 import { useArrivalDay } from '../useArrivalDay.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import { useVendorAsk } from '../useVendorAsk.tsx'
+import VendorAskedNote from '../VendorAskedNote.tsx'
+import { waitsForVendor } from '../../lib/vendorAsks.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
@@ -199,18 +202,21 @@ type RowProps = {
   onEdit: () => void
   onExpense: (open: boolean) => void
   onExpenseRecorded: () => void
-  onDated: (order: MaterialOrder) => void
+  onSaved: (order: MaterialOrder) => void
 }
 
-function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded, onDated }: RowProps) {
+function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded, onSaved }: RowProps) {
   const arrived = materialOrderArrived(order)
   const alert = materialOrderAlert(order, today)
   const canExpense = materialOrderCanExpense(order)
   const dated = order.expectedOn !== ''
-  const arrival = useArrivalDay({ order, today, onSaved: onDated })
+  const arrival = useArrivalDay({ order, today, onSaved })
+  const asking = useVendorAsk({ today, onSaved: (orders) => orders.forEach(onSaved) })
+  const askNow = Boolean(alert) && dated && !waitsForVendor(order, today)
+  const onAsked = () => asking.ask([order])
   const { menu } = useRowMenu({
     subject: order.item,
-    actions: [{ label: '編輯', onSelect: onEdit }, ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : [])],
+    actions: [{ label: '編輯', onSelect: onEdit }, ...asking.forget(order), ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : [])],
   })
   function startDating() {
     arrival.start()
@@ -226,7 +232,7 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
     if (!dated) {
       return !(open && arrival.choosing) && <ArrivalDayButton order={order} main onStart={startDating} />
     }
-    return alert && <AskVendorLink order={order} place={caseData} beside />
+    return askNow && <AskVendorLink order={order} place={caseData} beside onAsked={onAsked} />
   }
 
   const recordExpense = (
@@ -242,6 +248,7 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
       badge={arrived && <span className="badge badge--confirmed">已到貨</span>}
       note={
         <>
+          <VendorAskedNote order={order} today={today} />
           <OrderSelectionNote order={order} />
           <MaterialOrderExpenseBadge order={order} />
         </>
@@ -249,6 +256,7 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
       open={open || expensing}
       onToggle={onToggle}
       action={!expensing && mainAction()}
+      below={asking.notice}
     >
       <span className="muted">{[`${formatDay(order.orderedOn)}下訂`, order.trade && `${order.trade}用`].filter(Boolean).join('・')}</span>
       {expensing ? (
@@ -263,7 +271,7 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
               </button>
             )}
             {!arrived && dated && !arrival.choosing && <ArrivalDayButton order={order} onStart={startDating} />}
-            {!arrived && !(alert && dated) && <AskVendorLink order={order} place={caseData} />}
+            {!arrived && !askNow && <AskVendorLink order={order} place={caseData} onAsked={onAsked} />}
             {menu}
           </div>
         </>
@@ -411,7 +419,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                 }}
                 onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
                 onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
-                onDated={(saved) => {
+                onSaved={(saved) => {
                   setData((current) => current && { ...current, orders: current.orders.map((other) => (other.id === saved.id ? saved : other)) })
                   onChanged()
                 }}

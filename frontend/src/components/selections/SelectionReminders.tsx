@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Case, Selection } from '../../api/types.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
+import { siteMaterialsApi } from '../../api/siteMaterials.ts'
 import { remindedOnText, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { itemSizesAnchor } from '../../lib/itemSizes.ts'
@@ -10,6 +11,7 @@ import { reminderText, waitingText, type MissingTrade, type SelectionReminder } 
 import { selectionTitle } from '../../lib/selections.ts'
 import { shareUrl } from '../../lib/share.ts'
 import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
+import VendorAskedNote from '../VendorAskedNote.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import SelectionPriceDraft from '../case/SelectionPriceDraft.tsx'
 import SelectionsToRedo from '../case/SelectionsToRedo.tsx'
@@ -59,8 +61,9 @@ function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTr
                 <span>
                   {order.item}
                   <MaterialOrderAlert order={order} today={today} className="reminders__late" />
+                  <VendorAskedNote order={order} today={today} />
                 </span>
-                <LineShareLink className="button button--secondary button--small" label={`LINE 問廠商：${order.item}`} message={vendorDeliveryMessage(caseData, order)}>
+                <LineShareLink className="button button--secondary button--small" label={`LINE 問廠商：${order.item}`} message={vendorDeliveryMessage(caseData, order)} onShared={() => void run(() => siteMaterialsApi.setAsked([{ id: order.id, askedOn: today }]))}>
                   LINE 問廠商
                 </LineShareLink>
               </li>

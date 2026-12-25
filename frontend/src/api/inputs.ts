@@ -392,3 +392,7 @@ import type { VisitsCalledOffInput } from './types.ts'
 export const visitsCalledOffInput = only<VisitsCalledOffInput>({ visitIds: true })
 import type { DefectAnswersToldInput } from './types.ts'
 export const defectAnswersToldInput = only<DefectAnswersToldInput>({ ids: true })
+import type { MaterialOrderAsk, MaterialOrdersAskedInput } from './types.ts'
+const materialOrderAsk = only<MaterialOrderAsk>({ id: true, askedOn: true })
+const materialOrdersAskedFields = only<MaterialOrdersAskedInput>({ orders: true })
+export const materialOrdersAskedInput = (input: MaterialOrdersAskedInput) => materialOrdersAskedFields({ orders: input.orders.map(materialOrderAsk) })

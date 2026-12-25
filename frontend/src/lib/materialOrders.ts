@@ -1,5 +1,5 @@
 import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export const materialOrdersAnchor = 'material-orders'
@@ -87,74 +87,8 @@ export function materialOrderAlertCount(summary: CaseSummary): number {
   return (summary.materialOrdersOverdue ?? 0) + (summary.materialOrdersLate ?? 0)
 }
 
-export type MaterialOrderUrgency = 'holds_up_crew' | 'overdue' | 'undated' | 'this_week' | 'next_week' | 'later'
-
-export const materialOrderUrgencyLabels: Record<MaterialOrderUrgency, string> = {
-  holds_up_crew: '會耽誤進場',
-  overdue: '逾期未到',
-  undated: '到貨日未定',
-  this_week: '這週到',
-  next_week: '下週到',
-  later: '之後到',
-}
-
-function sundayOf(day: string): string {
-  return addDays(day, (7 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7)
-}
-
-export function materialOrderUrgency(order: WarnedOrder, today: string): MaterialOrderUrgency {
-  if (materialOrderHoldsUpCrew(order, today)) {
-    return 'holds_up_crew'
-  }
-  if (hasWarning(order, 'overdue')) {
-    return 'overdue'
-  }
-  if (!order.expectedOn) {
-    return 'undated'
-  }
-  const sunday = sundayOf(today)
-  if (order.expectedOn <= sunday) {
-    return 'this_week'
-  }
-  return order.expectedOn <= addDays(sunday, 7) ? 'next_week' : 'later'
-}
-
-export function needsVendorAnswer(urgency: MaterialOrderUrgency): boolean {
-  return urgency === 'holds_up_crew' || urgency === 'overdue' || urgency === 'undated'
-}
-
-type GroupedOrder = WarnedOrder & Pick<MaterialOrder, 'id' | 'orderedOn'>
-
-function sortDays(order: GroupedOrder, urgency: MaterialOrderUrgency): string[] {
-  const never = '9999-12-31'
-  const crewDay = order.crewStartsOn || never
-  return urgency === 'holds_up_crew' || urgency === 'undated' ? [crewDay, order.expectedOn, order.orderedOn] : [order.expectedOn, crewDay, order.orderedOn]
-}
-
-export function groupMaterialOrders<T extends GroupedOrder>(orders: T[], today: string): { urgency: MaterialOrderUrgency; orders: T[] }[] {
-  return (Object.keys(materialOrderUrgencyLabels) as MaterialOrderUrgency[])
-    .map((urgency) => ({
-      urgency,
-      orders: orders
-        .filter((order) => materialOrderUrgency(order, today) === urgency)
-        .sort((a, b) => sortDays(a, urgency).join().localeCompare(sortDays(b, urgency).join()) || a.id - b.id),
-    }))
-    .filter((group) => group.orders.length > 0)
-}
-
 export function materialOrderCasePath(caseId: number): string {
   return `/cases/${caseId}?tab=selections#${materialOrdersAnchor}`
-}
-
-export function materialOrderVendors(orders: Pick<MaterialOrder, 'vendor'>[]): { vendor: string; count: number }[] {
-  const counts = new Map<string, number>()
-  for (const order of orders) {
-    const vendor = order.vendor.trim()
-    if (vendor) {
-      counts.set(vendor, (counts.get(vendor) ?? 0) + 1)
-    }
-  }
-  return [...counts].map(([vendor, count]) => ({ vendor, count })).sort((a, b) => b.count - a.count || a.vendor.localeCompare(b.vendor, 'zh-Hant'))
 }
 
 type VendorOrder = Pick<MaterialOrder, 'item' | 'note' | 'orderedOn' | 'expectedOn' | 'trade' | 'crewStartsOn'> & { caseName: string }
