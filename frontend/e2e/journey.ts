@@ -145,7 +145,7 @@ export async function openInLine(link: Locator) {
 }
 
 export async function sendToLine(link: Locator) {
-  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /sent$/.test(new URL(response.url()).pathname))
+  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /(sent|crew-dates-told)$/.test(new URL(response.url()).pathname))
   const [response] = await Promise.all([recorded, openInLine(link)])
   expect(response.ok(), `${response.url()} → ${response.status()}`).toBe(true)
 }

@@ -32,6 +32,7 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 		   reschedule_requested_at = NULL, reschedule_by = '', reschedule_starts_on = '', reschedule_ends_on = '', reschedule_reason = '', work_order_skipped = '[]' WHERE id = ?`, []any{id}},
 		{`DELETE FROM crew_work_orders WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM crew_content_views WHERE crew_assignment_id = ?`, []any{id}},
+		{`DELETE FROM crew_date_sends WHERE crew_assignment_id = ?`, []any{id}},
 		{`UPDATE crew_drawing_views SET crew_assignment_id = NULL WHERE crew_assignment_id = ?`, []any{id}},
 	} {
 		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {

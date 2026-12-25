@@ -2564,7 +2564,7 @@ export type Measurement = MeasurementInput
 
 export type CrewDrawingNames = { drawings?: string[]; hasDrawings?: boolean }
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount } & CrewDrawingNames
+export type CrewReminder = CrewAssignment & { shareToken: string; sentAt?: string | null; work: CrewMessageItem[]; selections?: CrewSelectionCount } & CrewDrawingNames
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
@@ -4709,3 +4709,26 @@ export type DefectAcceptInput = { id: number; location: string; description: str
 export type DefectAcceptancesInput = { items: DefectAcceptInput[] }
 
 export type DefectDeclineInput = { reply: string }
+
+export type CrewWeekState = 'reschedule' | 'changed' | 'unsent' | 'sent' | 'working' | 'confirmed'
+
+export type CrewWeekVisit = CrewDates &
+  Pick<CrewAssignment, 'id' | 'caseId' | 'caseName' | 'caseAddress' | 'trade' | 'workHours' | 'offDays' | 'coverHolds'> & {
+    state: CrewWeekState
+    before?: CrewDates
+    sentAt: string | null
+    seenAt: string | null
+    shareToken: string
+  }
+
+export type CrewWeekPerson = { key: string; name: string; phone: string; contactId?: number; scheduleToken: string; state: CrewWeekState; sentAt: string | null; visits: CrewWeekVisit[] }
+
+export type CrewWeek = { from: string; to: string; people: CrewWeekPerson[] }
+
+export type CrewWeekLinksInput = { from: string }
+
+export type CrewDatesTold = CrewDates & { id: number }
+
+export type CrewDatesToldInput = { visits: CrewDatesTold[] }
+
+export type CrewDatesUntoldInput = { visitIds: number[]; sentAt: string }

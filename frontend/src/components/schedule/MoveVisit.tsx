@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
 import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
@@ -104,7 +105,16 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
         </p>
         <ErrorText message={error} />
         {moved.news ? (
-          <ShareActions token={moved.news.token} title={crewNewsTitle(moved.news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(moved.news, shareUrl(moved.news.token))} onShared={() => setMoved({ ...moved, undoKey: undefined })} />
+          <ShareActions
+            token={moved.news.token}
+            title={crewNewsTitle(moved.news)}
+            previewLabel="預覽師傅畫面"
+            message={crewNewsMessage(moved.news, shareUrl(moved.news.token))}
+            onShared={() => {
+              rememberDatesTold({ id: crew.id, ...moved.dates })
+              setMoved({ ...moved, undoKey: undefined })
+            }}
+          />
         ) : (
           <p className="muted">還沒傳連結給師傅，到這筆排程按「傳給師傅」。</p>
         )}

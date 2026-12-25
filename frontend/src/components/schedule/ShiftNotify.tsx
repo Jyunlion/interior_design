@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import type { ShiftedCrewVisit, ShiftNotice } from '../../api/types.ts'
 import { sameDates, shortRange } from '../../lib/crewDateChange.ts'
@@ -134,7 +135,10 @@ function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Prop
               lead={next === crew.key}
               busy={busy !== ''}
               onPrepare={() => void linkCrew(crew)}
-              onSent={() => markSent(crew.key)}
+              onSent={() => {
+                rememberDatesTold(...crew.visits)
+                markSent(crew.key)
+              }}
             />
           ))}
           <NotifyRow

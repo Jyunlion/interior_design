@@ -391,6 +391,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 
 	cleaning := tc.assign(caseID, store.CrewAssignmentInput{Trade: "清潔", CrewName: "阿潔", StartsOn: "2027-03-01"})
+	tc.do(http.MethodPost, "/api/crew-dates-told", store.CrewDatesToldInput{Visits: []store.CrewDatesTold{{ID: cleaning, StartsOn: "2027-03-01"}}}, http.StatusOK, nil)
 	var plan store.CrewShiftPlan
 	shift := fmt.Sprintf("/api/schedule/%d/shift", cleaning)
 	tc.do(http.MethodGet, shift+"?startsOn=2027-03-02&endsOn=2027-03-02", nil, http.StatusOK, &plan)

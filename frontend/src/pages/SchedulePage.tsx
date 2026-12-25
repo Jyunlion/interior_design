@@ -18,6 +18,7 @@ import ScheduleDayList from '../components/schedule/ScheduleDayList.tsx'
 import ShiftPending from '../components/schedule/ShiftPending.tsx'
 import type { ShiftStart } from '../components/schedule/ShiftSheet.tsx'
 import VisitSheet from '../components/schedule/VisitSheet.tsx'
+import { crewWeekPath } from '../lib/crewWeek.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
 import { addDays, formatDay } from '../lib/schedule.ts'
@@ -188,12 +189,17 @@ function SchedulePage() {
       />
       <ErrorText message={error} />
       <div className="schedule-tools">
-        <div className="segmented segmented--4" role="group" aria-label="看法">
-          {views.map(({ key, label }) => (
-            <button key={key} type="button" className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} aria-pressed={view === key} onClick={() => show(key)}>
-              {label}
-            </button>
-          ))}
+        <div className="schedule-views">
+          <div className="segmented segmented--4" role="group" aria-label="看法">
+            {views.map(({ key, label }) => (
+              <button key={key} type="button" className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} aria-pressed={view === key} onClick={() => show(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <Link className="button button--secondary button--small" to={crewWeekPath}>
+            傳下週行程
+          </Link>
         </div>
         <div className="row">
           <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, -pageDays))}>

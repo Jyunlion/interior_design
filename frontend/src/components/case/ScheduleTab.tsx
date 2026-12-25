@@ -5,6 +5,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
@@ -1081,6 +1082,13 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     )
   }
 
+  function newsShared({ assignment: told, before }: CrewNews) {
+    setUndoKey('')
+    if (before) {
+      rememberDatesTold(told)
+    }
+  }
+
   const saved = saves > 0 && (
     <p ref={news ? savedLine : undefined} className="crew-card__saved" role="status">
       ✓ 已儲存
@@ -1129,10 +1137,11 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
           previewLabel="預覽師傅畫面"
           onClose={stopSharing}
           message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
+          onShared={() => rememberDatesTold(reply.assignment)}
         />
       )}
       {news && saved}
-      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => setUndoKey('')} onClose={stopSharing} />}
+      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => newsShared(news)} onClose={stopSharing} />}
       {linkToken && !reply && (
         <ShareActions
           reveal
@@ -1142,6 +1151,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
           onClose={stopSharing}
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
           extra={payChoice}
+          onShared={payOnly ? undefined : () => rememberDatesTold(assignment)}
         />
       )}
     </li>

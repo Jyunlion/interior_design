@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, leadApi } from '../api/client.ts'
+import { crewWeekApi } from '../api/crewWeek.ts'
 import type { Case, Lead, TaskSnooze } from '../api/types.ts'
+import { comingMonday, needsSending, weekPlanTime } from './crewWeek.ts'
 import { todayInTaipei } from './format.ts'
 import { homeTasks, keepItems, type HomeItem, type HomeSources, type HomeTask } from './homeTasks.ts'
 import { staleLeads } from './leads.ts'
@@ -48,6 +50,9 @@ export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
         keep({ leads: staleLeads(open) })
       })
       .catch(() => setLeadsFailed(true))
+    if (weekPlanTime(todayInTaipei())) {
+      void listed(crewWeekApi.week(comingMonday(todayInTaipei())).then(({ people }) => people.filter(needsSending).map(({ name }) => name))).then((weekCrews) => keep({ weekCrews }))
+    }
     void listed(api.listDueTodos()).then((todos) => keep({ todos }))
     void listed(api.listTaskSnoozes()).then((earlier) => setSnoozes((current) => [...earlier.filter((entry) => !current.some((own) => sameTarget(own, entry))), ...current]))
   }, [enabled])
