@@ -11,9 +11,9 @@ const inGroupOrder: readonly Urgency[] = ['standstill', 'answer', 'site']
 
 const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults']
 
-const answerGroups: readonly TaskGroup[] = ['clientReplies', 'workOrders', 'crewIssues', 'selectionsToRedo']
+const answerGroups: readonly TaskGroup[] = ['transferReports', 'clientReplies', 'workOrders', 'crewIssues', 'selectionsToRedo']
 
-const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'transferReports', 'billing', 'overdueDeposits', 'crewClaims', 'unpaidLabor', 'overpayments']
+const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'billing', 'overdueDeposits', 'crewClaims', 'unpaidLabor', 'overpayments']
 
 export function isStandstill(group: TaskGroup | undefined): boolean {
   return group !== undefined && standstillGroups.includes(group)

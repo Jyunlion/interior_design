@@ -208,6 +208,10 @@ export function transferReportSummary(report: TransferReport): string {
   return `${report.reportedBy} ${monthDay(taipeiDay(report.reportedAt))} 回報已匯款 ${formatMoney(report.amount)}${last5}`
 }
 
+export function checkBankText({ amount, accountLast5 }: Pick<TransferReport, 'amount' | 'accountLast5'>): string {
+  return `先看存摺或網銀，${accountLast5 ? `末五碼 ${accountLast5} 的 ` : ''}${formatMoney(amount)} 真的入帳了再確認。`
+}
+
 export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
   const shortfall = paymentShortfall(milestone)
   const reported = reportedTransferTotal(milestone)

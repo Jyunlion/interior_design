@@ -155,6 +155,7 @@ export type CaseSummary = {
   payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
   waitingSince?: Record<string, string>
+  firstReportedMilestoneId?: number
 }
 
 export type MaterialDelivery = { id: number; item: string; vendor?: string }
@@ -580,6 +581,7 @@ export type MilestoneTrigger = {
   ready: boolean
   expectedOn?: string
   reported?: boolean
+  implied?: boolean
 }
 
 export type MilestoneTriggerInput = {

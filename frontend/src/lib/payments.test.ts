@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, unpaidRequested, dismissedReportBrief, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, readPayment, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, checkBankText, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, unpaidRequested, dismissedReportBrief, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, readPayment, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -60,6 +60,15 @@ describe('receiptMessage', () => {
 
   it('leaves out the receipt number when there is none', () => {
     expect(receiptMessage({ name: '王宅', clientName: '' }, paid)).toBe('您好，「王宅」工程款（第 2 期） NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據請看連結：')
+  })
+})
+
+describe('checkBankText', () => {
+  it.each([
+    ['12345', '先看存摺或網銀，末五碼 12345 的 NT$ 24,000 真的入帳了再確認。'],
+    ['', '先看存摺或網銀，NT$ 24,000 真的入帳了再確認。'],
+  ])('tells what to look for with last five digits %j', (accountLast5, text) => {
+    expect(checkBankText({ amount: 24000, accountLast5 })).toBe(text)
   })
 })
 

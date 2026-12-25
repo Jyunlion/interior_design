@@ -176,7 +176,7 @@ describe('TodayTasks groups', () => {
     const urgent = more.closest('ul') as HTMLElement
     expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件'])
     fireEvent.click(more)
-    expect(titles(urgent).slice(3)).toEqual(['請款逾期 3 天', '業主已回報匯款，待確認 1 筆', '可以請款 1 期', '押金到期未退 1 筆'])
+    expect(titles(urgent).slice(3)).toEqual(['業主已回報匯款，待確認 1 筆', '請款逾期 3 天', '可以請款 1 期', '押金到期未退 1 筆'])
     fireEvent.click(screen.getByRole('button', { name: '收起' }))
     expect(titles(urgent)).toHaveLength(3)
   })

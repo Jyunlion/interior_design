@@ -806,6 +806,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.PaymentOverdueCount = 0
 	summary.OverdueTransferReported = 0
 	summary.PendingTransferReports = 0
+	summary.FirstReportedMilestoneID = 0
 	summary.ClientItemsDue = 0
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0

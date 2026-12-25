@@ -20,6 +20,8 @@ type MilestoneTrigger struct {
 
 	ExpectedOn string `json:"expectedOn,omitempty"`
 	Reported   bool   `json:"reported,omitempty"`
+
+	Implied bool `json:"implied,omitempty"`
 }
 
 type MilestoneTriggerInput struct {
@@ -59,8 +61,12 @@ const firstAgreementInstallment = `(SELECT f.id FROM payment_milestones f JOIN d
      AND f.name IN (CAST(fa.installments AS json)->0->>'name', (CAST(fa.installments AS json)->0->>'name') || '` + domain.InstallmentRemainderSuffix + `')
    ORDER BY f.position, f.id LIMIT 1)`
 
+const impliedByAcceptance = `(m.name ~ '` + domain.ClosingInstallmentName + `' AND (m.name ~ '` + domain.AcceptanceInstallmentName + `' OR (c.accepted_at IS NOT NULL AND m.name ~ '` + domain.CompletionInstallmentName + `')))`
+
 var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + installmentLabel + `, m.amount,
-	CASE WHEN m.kind = '` + string(MilestoneDesign) + `' THEN '` + string(domain.BillingTriggerAgreementSigned) + `' WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
+	CASE WHEN m.kind = '` + string(MilestoneDesign) + `' THEN '` + string(domain.BillingTriggerAgreementSigned) + `' WHEN m.trigger_kind <> '' THEN m.trigger_kind
+	  WHEN ` + impliedByAcceptance + ` THEN '` + string(domain.BillingTriggerAccepted) + `' ELSE '` + string(domain.BillingTriggerQuoteConfirmed) + `' END,
+	m.trigger_kind = '', m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at, da.confirmed_at,
 	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
@@ -71,17 +77,17 @@ var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + 
  LEFT JOIN design_agreements da ON da.id = m.design_agreement_id
  WHERE ((m.kind = '` + string(MilestoneDesign) + `' AND m.requested_at IS NULL AND m.paid_at IS NULL AND da.confirmed_at IS NOT NULL AND m.id = ` + firstAgreementInstallment + `)
   OR (m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
-   AND m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
-   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL))))))`
+   AND (` + impliedByAcceptance + ` OR (m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
+   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL))))))))`
 
 func triggeredMilestones(ctx context.Context, q queryer, today string, filter string, args ...any) ([]triggeredMilestone, error) {
 	result := []triggeredMilestone{}
-	queryArgs := append([]any{domain.BillingTriggerQuoteConfirmed, QuoteConfirmed, MilestoneConstruction}, args...)
+	queryArgs := append([]any{QuoteConfirmed, MilestoneConstruction}, args...)
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, queryArgs, func(row rowScanner) error {
 		var entry triggeredMilestone
 		var acceptedAt, confirmedAt, agreedAt sql.NullString
 		var crews string
-		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
+		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Implied, &entry.Trigger.Trade,
 			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
