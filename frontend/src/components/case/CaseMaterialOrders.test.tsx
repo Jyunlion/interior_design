@@ -65,7 +65,7 @@ function stubApi(orders: MaterialOrder[]) {
       if (method === 'DELETE') {
         return Promise.resolve(new Response(null, { status: 204 }))
       }
-      return json(tile)
+      return json(url.endsWith('/asked') ? { orders } : tile)
     }),
   )
   return calls
@@ -98,6 +98,20 @@ describe('CaseMaterialOrders', () => {
     stubApi([])
     renderOrders()
     expect(await screen.findByText(/向廠商訂的磁磚/)).toBeInTheDocument()
+  })
+
+  it('shows who was already asked and lets the designer take it back', async () => {
+    const calls = stubApi([{ ...tile, crewStartsOn: '2026-12-25', expectedOn: '2026-12-28', warnings: ['late_for_crew'], askedOn: '2026-12-18' }])
+    renderOrders()
+    const row = (await screen.findByText('霧面灰地磚')).closest('li') as HTMLElement
+    expect(within(row).getByText('12/18 問過')).toBeInTheDocument()
+    expect(within(row).queryByRole('link', { name: 'LINE 問廠商：霧面灰地磚' })).toBeNull()
+    openRow(row)
+    fireEvent.click(within(row).getByRole('link', { name: 'LINE 問廠商：霧面灰地磚' }))
+    await vi.waitFor(() => expect(calls.at(-1)).toMatchObject({ url: '/api/material-orders/asked', body: '{"orders":[{"id":1,"askedOn":"2026-12-19"}]}' }))
+    await within(row).findByText('✓ 記下今天問過')
+    pickFromRowMenu('取消「12/18 問過」', { within: row })
+    await vi.waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'PUT', body: '{"orders":[{"id":1,"askedOn":""}]}' }))
   })
 
   it('shows warnings, the vendor LINE message and one-tap arrival', async () => {

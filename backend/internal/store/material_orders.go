@@ -51,6 +51,8 @@ type MaterialOrder struct {
 	SelectionID    *int64                      `json:"selectionId"`
 	SelectionState MaterialOrderSelectionState `json:"selectionState,omitempty"`
 	SelectionNow   string                      `json:"selectionNow,omitempty"`
+
+	AskedOn string `json:"askedOn"`
 }
 
 func (o MaterialOrder) has(warning domain.MaterialOrderWarning) bool {
@@ -107,7 +109,7 @@ var materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, m
 	COALESCE((SELECT CAST(json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM ` + siteVisits + ` ka
 		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
 	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0),
-	mo.selection_id, `
+	mo.selection_id, ` + materialOrderAskedColumn + `, `
 
 var (
 	materialOrderColumns                   = materialOrderOwnColumns + orderedPlaceColumn
@@ -172,7 +174,7 @@ func scanMaterialOrder(row rowScanner, today string, extra ...any) (MaterialOrde
 	var createdAt, crewStarts, place string
 	var expenseID, selectionID sql.NullInt64
 	dest := append([]any{&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
-		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt, &expenseID, &order.ExpenseAmount, &selectionID, &place}, extra...)
+		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt, &expenseID, &order.ExpenseAmount, &selectionID, &order.AskedOn, &place}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return order, err
 	}

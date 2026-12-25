@@ -2049,3 +2049,6 @@ ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_told_at TEXT;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_before TEXT NOT NULL DEFAULT '';
 
 ALTER TABLE defect_reports ADD COLUMN IF NOT EXISTS answer_untold BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS asked_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS asked_expected_on TEXT NOT NULL DEFAULT '';

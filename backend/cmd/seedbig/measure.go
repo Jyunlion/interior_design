@@ -303,6 +303,7 @@ func benchPaths(t benchTargets) []string {
 		"/api/overpayments",
 		"/api/leads",
 		"/api/material-orders",
+		"/api/site-materials",
 		"/api/materials",
 		"/api/inspirations",
 		"/api/portfolio",

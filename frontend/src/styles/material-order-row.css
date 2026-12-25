@@ -75,3 +75,16 @@
 .order-row__more > .card-foot > .item-menu {
   margin-left: 0;
 }
+
+.order-row__below {
+  padding: 0 16px 12px;
+}
+
+.order-row__plain {
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 10px 0 10px 16px;
+}

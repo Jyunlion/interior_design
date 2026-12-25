@@ -189,6 +189,8 @@ var frontendInputTypes = map[string]any{
 	"SeenClientItemSizeInput":     store.SeenClientItemSize{},
 	"ClientItemSizesUsedInput":    store.ClientItemSizesUsedInput{},
 	"MaterialOrderInput":          store.MaterialOrderInput{},
+	"MaterialOrdersAskedInput":    store.MaterialOrdersAskedInput{},
+	"MaterialOrderAsk":            store.MaterialOrderAsk{},
 	"MaterialInput":               store.MaterialInput{},
 	"InspirationInput":            store.InspirationInput{},
 	"InspirationBatchInput":       store.InspirationBatchInput{},

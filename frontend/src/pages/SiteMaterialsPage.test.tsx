@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OpenMaterialOrder } from '../api/types.ts'
+import type { OpenMaterialOrder, SiteMaterials } from '../api/types.ts'
 import { pickFromRowMenu } from '../test/rowMenu.ts'
-import MaterialOrdersPage from './MaterialOrdersPage.tsx'
+import SiteMaterialsPage from './SiteMaterialsPage.tsx'
 
 const base: OpenMaterialOrder = {
   id: 1,
@@ -32,9 +32,11 @@ const orders: OpenMaterialOrder[] = [
   { ...base, id: 4, caseId: 8, caseName: '陳宅', item: '乳膠漆', vendor: '', trade: '', expectedOn: '', warnings: [] },
 ]
 
+const nothing: SiteMaterials = { orders: [], toOrder: [], undecided: [], selectionLinks: [], requests: [], clientItems: [] }
+
 type Call = { method: string; url: string }
 
-function stubApi(list: OpenMaterialOrder[]) {
+function stubApi(list: OpenMaterialOrder[], also: Partial<SiteMaterials> = {}) {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
@@ -42,7 +44,7 @@ function stubApi(list: OpenMaterialOrder[]) {
       const url = String(input)
       const method = init?.method ?? 'GET'
       calls.push({ method, url })
-      const body = method === 'GET' ? { orders: list } : list[0]
+      const body = method === 'GET' ? { ...nothing, orders: list, ...also } : list[0]
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -53,7 +55,7 @@ function renderPage(path = '/materials') {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/materials" element={<MaterialOrdersPage />} />
+        <Route path="/materials" element={<SiteMaterialsPage />} />
         <Route path="/cases/:id" element={<CasePlace />} />
       </Routes>
     </MemoryRouter>,
@@ -77,7 +79,7 @@ function lineText(link: HTMLElement): string {
   return decodeURIComponent((link.getAttribute('href') ?? '').split('text=')[1])
 }
 
-describe('MaterialOrdersPage', () => {
+describe('SiteMaterialsPage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-19T02:00:00Z'))
@@ -88,24 +90,96 @@ describe('MaterialOrdersPage', () => {
     vi.useRealTimers()
   })
 
-  it('puts what holds up a crew first and asks that vendor without opening the row', async () => {
-    stubApi(orders)
+  it('puts everything that will hold up a crew first, by the day it is needed, each with its next step', async () => {
+    const calls = stubApi(orders, {
+      toOrder: [
+        { selectionId: 31, caseId: 8, caseName: '陳宅', location: '客廳', item: '磁磚', spec: '霧面灰', trade: '拆除', vendor: '', leadDays: 0, crewStartsOn: '2026-12-20', orderBy: '', priceUnsigned: false, previouslyItem: '', due: true },
+        { selectionId: 32, caseId: 8, caseName: '陳宅', location: '主臥', item: '地板', spec: '橡木', trade: '木作', vendor: '', leadDays: 14, crewStartsOn: '2027-01-20', orderBy: '2027-01-06', priceUnsigned: true, previouslyItem: '', due: false },
+      ],
+      undecided: [
+        { selectionId: 41, caseId: 7, caseName: '林宅', location: '客浴', item: '壁磚', trade: '泥作', crewStartsOn: '2026-12-24', decideBy: '2026-12-18', redo: false, due: true },
+        { selectionId: 42, caseId: 7, caseName: '林宅', location: '主浴', item: '面盆', trade: '水電', crewStartsOn: '2026-12-26', decideBy: '', redo: true, due: true },
+      ],
+      selectionLinks: [{ caseId: 7, caseName: '林宅', clientName: '林小姐', token: 'sel', count: 1, decisions: [], lastRemindedAt: null }],
+      requests: [{ id: 51, caseId: 7, caseName: '林宅', trade: '泥作', requester: '阿昌', item: '矽利康', quantity: '2 條', neededOn: '2026-12-15' }],
+      clientItems: [{ id: 61, caseId: 8, caseName: '陳宅', name: '嵌燈', quantity: 12, trade: '水電', status: 'pending', neededBy: '2026-12-22', crewStartsOn: '2026-12-24' }],
+    })
     renderPage()
 
-    expect(await screen.findByText('2 個案件共 4 項還沒到')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['會耽誤進場 1 項', '逾期未到 1 項', '到貨日未定 1 項', '下週到 1 項'])
-    const late = within(screen.getByRole('region', { name: '會耽誤進場' }))
-    expect(late.getByText('泥作 12/23（三）進場，晚 2 天到')).toBeInTheDocument()
-    expect(late.getByText('12/25（五）到・陳宅・大同建材')).toBeInTheDocument()
-    const ask = late.getByRole('link', { name: 'LINE 問廠商：地磚' })
-    expect(ask).toHaveTextContent('問廠商')
-    expect(lineText(ask)).toContain('大同建材您好，想確認「陳宅」訂的 地磚')
-    expect(late.queryByRole('button', { name: /已到貨/ })).toBeNull()
-    expect(within(screen.getByRole('region', { name: '逾期未到' })).getByText('原訂 12/17（四）到・林宅・林木行')).toBeInTheDocument()
-    expect(screen.getByText('逾期未到 2 天')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '到貨日未定' })).getByRole('button', { name: '填到貨日：乳膠漆' })).toBeInTheDocument()
-    const nextWeek = within(screen.getByRole('region', { name: '下週到' }))
-    expect(nextWeek.queryByRole('link')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: '還沒到場的料' })).toBeInTheDocument()
+    expect(await screen.findByText('2 個案件共 10 項還沒到場')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['會拖到師傅 7 項', '下週要用 1 項', '之後要用 1 項', '還沒排進場日 1 項'])
+    const late = within(screen.getByRole('region', { name: '會拖到師傅' }))
+    const rows = late.getAllByRole('listitem').map((row) => row.textContent)
+    expect(rows).toEqual([
+      expect.stringMatching(/^矽利康（2 條） 林宅・泥作 阿昌 12\/15（二）要，已晚 4 天.*回師傅$/),
+      expect.stringMatching(/^木皮.*原訂 12\/17（四）到・林宅・林木行 逾期未到 2 天.*問廠商$/),
+      expect.stringMatching(/^客廳・磁磚 陳宅・霧面灰 拆除 12\/20（日）進場，還沒填交期.*下訂$/),
+      expect.stringMatching(/^嵌燈 ×12 陳宅・業主自備，未買 12\/22（二）前送到.*催業主$/),
+      expect.stringMatching(/^地磚.*12\/25（五）到・陳宅・大同建材 泥作 12\/23（三）進場，晚 2 天到.*問廠商$/),
+      expect.stringMatching(/^客浴・壁磚 林宅・等業主選 泥作 12\/24（四）進場，12\/18（五）就該決定了.*催業主$/),
+      expect.stringMatching(/^主浴・面盆 林宅・業主都不喜歡 水電 12\/26（六）進場.*補選項$/),
+    ])
+    expect(late.getByRole('link', { name: '回師傅：矽利康（2 條）' })).toHaveAttribute('href', '/cases/7#crew-requests')
+    expect(late.getByRole('link', { name: '下訂：客廳・磁磚' })).toHaveAttribute('href', '/cases/8?tab=selections#selections-to-order')
+    expect(screen.getByText('之後要用').closest('details')).not.toHaveAttribute('open')
+
+    const remind = late.getByRole('link', { name: 'LINE 催業主選：客浴・壁磚' })
+    expect(lineText(remind)).toContain('/s/sel')
+    fireEvent.click(remind)
+    expect(await late.findByText('12/19 提醒過')).toBeInTheDocument()
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: '/api/cases/7/selections-reminded' })
+
+    fireEvent.click(screen.getByRole('button', { name: '沒下訂 2' }))
+    expect(screen.queryByText('木皮')).toBeNull()
+    expect(screen.getByText('主臥・地板')).toBeInTheDocument()
+    expect(screen.getByText('之後要用').closest('details')).toHaveAttribute('open')
+  })
+
+  it('keeps who was asked today for one order or a whole vendor, and undoes it', async () => {
+    const list = [orders[1], orders[2]]
+    const asks: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        const sent = init?.body ? JSON.parse(String(init.body)) : null
+        if (sent) {
+          asks.push(JSON.stringify(sent.orders))
+        }
+        const saved = sent && { orders: sent.orders.map((ask: { id: number; askedOn: string }) => ({ ...list.find(({ id }) => id === ask.id), askedOn: ask.askedOn })) }
+        return Promise.resolve(new Response(JSON.stringify(saved ?? { ...nothing, orders: list }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    const row = await findRow('地磚')
+    fireEvent.click(within(row).getByRole('link', { name: 'LINE 問廠商：地磚' }))
+    expect(await within(row).findByText('12/19 問過')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: '改到貨日：地磚' })).toBeInTheDocument()
+    expect(within(row).queryByRole('link', { name: 'LINE 問廠商：地磚' })).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: '復原問過：地磚' }))
+    expect(await within(row).findByRole('link', { name: 'LINE 問廠商：地磚' })).toBeInTheDocument()
+
+    await openRow('地磚')
+    fireEvent.click(within(row).getByRole('link', { name: 'LINE 一次問大同建材（2 項）' }))
+    expect(await screen.findByText('✓ 記下今天問過 2 項')).toBeInTheDocument()
+    expect(screen.getAllByText('12/19 問過')).toHaveLength(2)
+    expect(asks).toEqual(['[{"id":2,"askedOn":"2026-12-19"}]', '[{"id":2,"askedOn":""}]', '[{"id":2,"askedOn":"2026-12-19"},{"id":3,"askedOn":"2026-12-19"}]'])
+  })
+
+  it('brings an order back to be asked again when the vendor stays silent', async () => {
+    stubApi([
+      { ...orders[1], askedOn: '2026-12-16' },
+      { ...base, id: 5, item: '門片', askedOn: '2026-12-18' },
+    ])
+    renderPage()
+
+    const silent = await findRow('地磚')
+    expect(within(silent).getByText('12/16 問過，3 天沒回')).toBeInTheDocument()
+    expect(within(silent).getByRole('link', { name: 'LINE 問廠商：地磚' })).toBeInTheDocument()
+    const answered = await findRow('門片')
+    expect(within(answered).getByText('12/18 問過')).toBeInTheDocument()
+    expect(within(answered).queryByRole('link', { name: 'LINE 問廠商：門片' })).toBeNull()
+    expect(silent.compareDocumentPosition(answered) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens the actions in place, asks about every order of the vendor and leads to the case', async () => {
@@ -141,7 +215,7 @@ describe('MaterialOrdersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '已到貨：木皮' }))
     expect(await screen.findByRole('button', { name: '復原（改回未到）：木皮' })).toBeInTheDocument()
     expect(screen.getByText('今天到貨')).toBeInTheDocument()
-    expect(screen.getByText('2 個案件共 3 項還沒到')).toBeInTheDocument()
+    expect(screen.getByText('2 個案件共 3 項還沒到場')).toBeInTheDocument()
     expect(calls.at(-1)).toEqual({ method: 'POST', url: '/api/material-orders/1/arrived' })
 
     fireEvent.click(screen.getByRole('button', { name: '復原（改回未到）：木皮' }))
@@ -159,7 +233,7 @@ describe('MaterialOrdersPage', () => {
         if (init?.body) {
           bodies.push(String(init.body))
         }
-        const body = url.endsWith('/expense') ? { ...arrived, expenseId: 5, expenseAmount: 9000 } : url.endsWith('/arrived') ? arrived : { orders: [base] }
+        const body = url.endsWith('/expense') ? { ...arrived, expenseId: 5, expenseAmount: 9000 } : url.endsWith('/arrived') ? arrived : { ...nothing, orders: [base] }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -182,7 +256,8 @@ describe('MaterialOrdersPage', () => {
     stubApi(orders)
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: '大同建材 2' }))
+    await openRow('地磚')
+    pickFromRowMenu('只看大同建材', { within: await findRow('地磚') })
     expect(screen.queryByText('木皮')).not.toBeInTheDocument()
     expect(screen.getByText('地磚')).toBeInTheDocument()
     const ask = lineText(screen.getByRole('link', { name: 'LINE 一次問大同建材（2 項）' }))
@@ -191,7 +266,7 @@ describe('MaterialOrdersPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '全部 4' }))
     expect(screen.getByText('木皮')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /LINE 一次問/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '依廠商篩選' })).toBeNull()
   })
 
   it('changes the arrival day in place, warns about the crew and undoes it', async () => {
@@ -205,7 +280,7 @@ describe('MaterialOrdersPage', () => {
           days.push(sent.expectedOn)
         }
         const saved = sent && { ...tile, ...sent, warnings: sent.expectedOn > '2026-12-23' ? ['late_for_crew'] : [] }
-        return Promise.resolve(new Response(JSON.stringify(saved ?? { orders: [tile] }), { headers: { 'Content-Type': 'application/json' } }))
+        return Promise.resolve(new Response(JSON.stringify(saved ?? { ...nothing, orders: [tile] }), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
     renderPage()
@@ -235,6 +310,6 @@ describe('MaterialOrdersPage', () => {
     stubApi([])
     renderPage()
 
-    expect(await screen.findByText(/所有進行中案件的材料都到了/)).toBeInTheDocument()
+    expect(await screen.findByText(/排了進場的案件，料都到了/)).toBeInTheDocument()
   })
 })

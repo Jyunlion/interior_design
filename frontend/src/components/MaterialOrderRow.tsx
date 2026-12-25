@@ -12,10 +12,11 @@ type Props = {
   open: boolean
   onToggle: () => void
   action?: ReactNode
+  below?: ReactNode
   children: ReactNode
 }
 
-function MaterialOrderRow({ title, meta, alert, badge, note, photoId, open, onToggle, action, children }: Props) {
+function MaterialOrderRow({ title, meta, alert, badge, note, photoId, open, onToggle, action, below, children }: Props) {
   const moreId = useId()
   return (
     <li className="order-row">
@@ -31,6 +32,7 @@ function MaterialOrderRow({ title, meta, alert, badge, note, photoId, open, onTo
         </button>
         {action}
       </div>
+      {below && <div className="order-row__below">{below}</div>}
       {open && (
         <div id={moreId} className="order-row__more stack">
           {children}
