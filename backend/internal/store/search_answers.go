@@ -320,7 +320,7 @@ func (s *Store) tradeAnswers(ctx context.Context, word string, known bool, scope
 	visits := byCase[VisitAnswer]{}
 	err := eachRow(ctx, s.db, "visits of a trade", `SELECT a.case_id, a.id, a.trade, a.crew_name,
 		COALESCE(NULLIF(a.crew_phone, ''), (SELECT k.phone FROM crew_contacts k WHERE a.crew_name <> '' AND (k.name = a.crew_name OR a.crew_name = ANY(`+crewAliasesOf+`)) ORDER BY k.id LIMIT 1), ''),
-		a.starts_on, a.ends_on, a.done_at IS NOT NULL, a.confirmed_at IS NOT NULL FROM crew_assignments a WHERE `+where+` ORDER BY a.starts_on, a.id`, args, func(row rowScanner) error {
+		a.starts_on, a.ends_on, a.done_at IS NOT NULL, a.confirmed_at IS NOT NULL FROM `+siteVisits+` a WHERE `+where+` ORDER BY a.starts_on, a.id`, args, func(row rowScanner) error {
 		var caseID int64
 		var visit VisitAnswer
 		err := row.Scan(&caseID, &visit.ID, &visit.Trade, &visit.CrewName, &visit.Phone, &visit.StartsOn, &visit.EndsOn, &visit.Done, &visit.Confirmed)

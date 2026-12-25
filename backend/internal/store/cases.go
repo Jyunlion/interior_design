@@ -455,7 +455,7 @@ var caseSummaryColumns = `
 	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END,
 	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
 	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?),
-	(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
+	(SELECT COUNT(*) FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
 		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL)),
 	COALESCE((SELECT tax FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
 	COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
@@ -465,7 +465,7 @@ var caseSummaryColumns = `
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
 			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,` + weeklyReportColumn + `,
-	EXISTS (SELECT 1 FROM crew_assignments ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
+	EXISTS (SELECT 1 FROM ` + siteVisits + ` ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 

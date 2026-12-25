@@ -200,7 +200,7 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id),
 		        k.insurance_expires_on, k.insurance_note, k.insurance_updated_at, k.insurance_updated_by
-		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id AND `+notOfSample("a.case_id")+`) ON m.contact_id = k.id
+		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN `+siteVisits+` a ON a.id = m.assignment_id AND `+notOfSample("a.case_id")+`) ON m.contact_id = k.id
 		 WHERE `+where+`
 		 GROUP BY k.id
 		 ORDER BY COALESCE(MAX(a.ends_on), '') DESC, k.name, k.id`, args...)
@@ -442,7 +442,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at, c.archived_at IS NOT NULL, a.confirmed_at IS NOT NULL
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN `+siteVisits+` a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
 		 LIMIT ?`, id, maxCrewContactHistory)

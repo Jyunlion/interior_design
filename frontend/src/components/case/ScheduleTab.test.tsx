@@ -515,6 +515,10 @@ describe('ScheduleTab', () => {
         calls.push({ method: init.method, body: init.body ? JSON.parse(String(init.body)) : {} })
         return Promise.resolve(init.method === 'DELETE' ? new Response(null, { status: 204 }) : jsonResponse({ ...visitWithReports(), shareToken: '' }))
       }
+      if (url.endsWith('/leftover-visits/call-off')) {
+        calls.push({ method: 'POST', body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(jsonResponse({ coming: [], calledOff: [] }))
+      }
       return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [visitWithReports()] : url.endsWith('/crew-contacts') ? contacts : []))
     }))
     render(
@@ -535,13 +539,19 @@ describe('ScheduleTab', () => {
     await chooseFromMenu('刪除')
     const asked = screen.getByRole('alertdialog', { name: '刪除磁磚・阿強 的排程' })
     expect(asked).toHaveFocus()
-    expect(asked).toHaveTextContent('師傅手上的進場連結會失效，他在連結回報的內容也會一起刪除，包括請款 NT$ 20,000。已經記成支出的不會刪。拍照清單的照片會留在案件。')
+    expect(asked).toHaveTextContent('師傅手上的進場連結會失效，他在連結回報的內容也會一起刪除，包括請款 NT$ 20,000。已經記成支出的不會刪。只是不用他再來，請改選「不用再進場」，這些都會留著。拍照清單的照片會留在案件。')
     fireEvent.click(within(asked).getByRole('button', { name: '不刪除' }))
     expect(screen.getByRole('button', { name: /^更多/ })).toHaveFocus()
     expect(calls).toEqual([])
     await chooseFromMenu('刪除')
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     await vi.waitFor(() => expect(calls.map((call) => call.method)).toEqual(['DELETE']))
+  })
+
+  it('calls a visit off from its menu without deleting it', async () => {
+    const calls = renderVisit()
+    await chooseFromMenu('不用再進場')
+    await vi.waitFor(() => expect(calls).toEqual([{ method: 'POST', body: { visitIds: [4] } }]))
   })
 
   async function renameCrew(name: string) {

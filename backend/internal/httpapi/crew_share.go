@@ -23,6 +23,15 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 }
 
 func (a *api) crewAssignment(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {
+	link, assignment, ok := a.crewAssignmentToPay(w, r)
+	if ok && assignment.CalledOffAt != nil {
+		writeError(w, http.StatusConflict, "called_off", "設計師說這次不用進場了，請重新整理")
+		return link, assignment, false
+	}
+	return link, assignment, ok
+}
+
+func (a *api) crewAssignmentToPay(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return link, store.CrewAssignment{}, false

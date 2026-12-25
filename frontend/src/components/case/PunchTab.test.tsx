@@ -333,6 +333,54 @@ describe('PunchTab', () => {
       expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
     })
 
+    it('closes the visits nobody will come for in one step and says who has to hear about it', async () => {
+      const visit = { caseName: '林宅', crewPhone: '', endsOn: '2027-01-05', startsOn: '2027-01-05', calledOffAt: null, toldOffAt: null, seenOffAt: null, workerDays: 0 }
+      const painter = { ...visit, id: 1, trade: '油漆', crewName: '阿德', told: { startsOn: '2027-01-04', endsOn: '2027-01-04' }, shareToken: 'paint', claimedPay: 5000 }
+      const cleaner = { ...visit, id: 2, trade: '清潔', crewName: '阿潔', told: null, shareToken: '', claimedPay: 0 }
+      const mover = { ...visit, id: 3, trade: '搬運', crewName: '阿力', told: null, shareToken: '', claimedPay: 0 }
+      let state = { coming: [painter, cleaner, mover], calledOff: [] as object[] }
+      const off = { calledOffAt: '2026-12-15T02:00:00Z' }
+      const fetchMock = stubApi([], (url) => {
+        if (url.endsWith('/acceptance-link')) {
+          const left = state.coming.length === 3 ? [{ trade: '木作', startsOn: '2026-12-01', endsOn: '2026-12-02' }, { trade: '油漆', startsOn: '2027-01-05', endsOn: '2027-01-05', coming: true }] : []
+          return { token: 'acc', canClose: left.length === 0, ...(left.length > 0 && { workLeft: { visits: left } }) }
+        }
+        if (url.endsWith('/call-off')) {
+          state = { coming: [mover], calledOff: [{ ...painter, ...off }, { ...cleaner, ...off }] }
+        }
+        if (url.endsWith('/told')) {
+          state = { ...state, calledOff: [{ ...painter, ...off, toldOffAt: '2026-12-15T03:00:00Z' }, { ...cleaner, ...off }] }
+        }
+        if (url.endsWith('/undo')) {
+          state = { coming: [painter, cleaner, mover], calledOff: [] }
+        }
+        return url.includes('/leftover-visits') ? state : undefined
+      })
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      const picker = await screen.findByRole('group', { name: '哪些不用再進場？' })
+      expect(within(picker).getByRole('checkbox', { name: /油漆・阿德.*跟他說過 1\/4.*會留著：請款 NT\$.*5,000/ })).toBeChecked()
+      expect(screen.queryByText('1/5 才進場')).not.toBeInTheDocument()
+      fireEvent.click(within(picker).getByRole('checkbox', { name: /搬運/ }))
+      fireEvent.click(within(picker).getByRole('button', { name: '這 2 次不用再進場' }))
+
+      const closed = await screen.findByRole('region', { name: '不用再進場的師傅' })
+      expect(await screen.findByText('驗收連結')).toBeInTheDocument()
+      expect(within(closed).getByText('還有 1 位沒通知')).toBeInTheDocument()
+      expect(within(closed).getByText('沒跟他說過日期，不用通知')).toBeInTheDocument()
+      const line = within(closed).getByRole('link', { name: '傳 LINE告訴油漆・阿德不用來了' })
+      expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('油漆工程原本 1/4（一）的進場取消，這次不用過來了。\n之前的請款照常處理。')
+      fireEvent.click(line)
+      expect(await within(closed).findByRole('link', { name: '再傳告訴油漆・阿德不用來了' })).toBeInTheDocument()
+      fireEvent.click(within(closed).getByRole('button', { name: '全部復原' }))
+      expect(await screen.findByText(/油漆・阿德已經知道不用來，記得再把日期傳給他/)).toBeInTheDocument()
+      expect(requestsOf(fetchMock).filter((request) => request.includes('leftover'))).toEqual([
+        'POST /api/cases/7/leftover-visits/call-off {"visitIds":[1,2]}',
+        'POST /api/cases/7/leftover-visits/told {"visitIds":[1]}',
+        'POST /api/cases/7/leftover-visits/undo {"visitIds":[1,2]}',
+      ])
+    })
+
     it('cancels a mistaken acceptance with a reason and keeps the old signature in sight', async () => {
       const kept = { id: 3, acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '林美華', signature: 'data:image/png;base64,AAAA', reason: '還沒做完就簽了', cancelledAt: '2026-12-21T02:00:00Z' }
       const fetchMock = stubApi([], (url) => {

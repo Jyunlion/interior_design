@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -163,6 +163,28 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     await clientPage.reload()
     await expect(clientPage.getByText('材料本來的紋路或色差')).toBeVisible()
     await expect(clientPage.getByText('共 1 項，已改善 1 項')).toBeVisible()
+  })
+
+  await test.step('a crew that will never come is called off from the acceptance step and sees it on their page', async () => {
+    const carpenterName = `阿木${suffix}`
+    const carpenter = await scheduleCrew(page, caseId, '木作', carpenterName, taipeiDaysFromToday(5), taipeiDaysFromToday(6))
+    const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
+    await crewPage.goto(carpenter.path)
+    await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await expect(crewPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
+
+    await page.reload()
+    await page.getByRole('button', { name: '驗收連結給業主' }).click()
+    await expect(page.getByRole('button', { name: '都做完了，讓業主簽' })).toHaveCount(0)
+    await page.getByRole('button', { name: '這 1 次不用再進場' }).click()
+    const calledOff = page.getByRole('region', { name: '不用再進場的師傅' })
+    await expect(calledOff).toContainText('還有 1 位沒通知')
+    await expectLinkText(calledOff.getByRole('link', { name: `傳 LINE告訴木作・${carpenterName}不用來了` }), '的進場取消')
+    await crewPage.reload()
+    await expect(crewPage.getByText('不用進場了').first()).toBeVisible()
+    await expect(crewPage.getByRole('button', { name: /回報完工/ })).toHaveCount(0)
+    await crew.close()
+    expect(crewFailures).toEqual([])
   })
 
   await test.step('client signs once the designer says all work is done', async () => {

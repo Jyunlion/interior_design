@@ -190,6 +190,7 @@ function PunchTab({ caseData, onChanged }: Props) {
       )}
       {!caseData.acceptedAt && link && (
         <AcceptancePanel
+          onChanged={onChanged}
           of={caseData}
           link={link}
           onLink={(next) => {

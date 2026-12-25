@@ -259,7 +259,7 @@ func (v *payVisit) setWorkOrders(raw string) error {
 func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 	visits, lastWorkOn := map[int64]payVisit{}, map[int64]string{}
 	err := eachRow(ctx, s.db, "crew visits to pay",
-		`SELECT a.id, a.case_id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at,
+		`SELECT a.id, a.case_id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at, a.called_off_at IS NOT NULL,
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, `+workOrderPayments+`,
 		        (SELECT MIN(k.created_at) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = ?), c.accepted_at, c.finish_on
 		 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id WHERE c.archived_at IS NULL`, []any{CrewClaimPending},
@@ -267,10 +267,10 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			var id int64
 			var visit payVisit
 			var startsOn, endsOn, rawOrders string
-			var sundayWork bool
+			var sundayWork, calledOff bool
 			var doneAt, claimedAt, acceptedAt sql.NullString
 			var calendar crewCalendarScan
-			if err := row.Scan(&id, &visit.caseID, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt,
+			if err := row.Scan(&id, &visit.caseID, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt, &calledOff,
 				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &rawOrders, &claimedAt, &acceptedAt, &visit.acceptance.finishOn); err != nil {
 				return err
 			}
@@ -284,7 +284,9 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			visit.workingDays = workCalendar.CrewWorkingDaysBetween(startsOn, endsOn, sundayWork)
 			visit.doneOn, visit.claimDueOn = daysAfter(doneAt, 0), daysAfter(claimedAt, crewClaimPayDueDays)
 			visit.acceptance.acceptedOn = daysAfter(acceptedAt, 0)
-			lastWorkOn[visit.caseID] = max(lastWorkOn[visit.caseID], visit.finishedOn())
+			if !calledOff {
+				lastWorkOn[visit.caseID] = max(lastWorkOn[visit.caseID], visit.finishedOn())
+			}
 			visits[id] = visit
 			return nil
 		})

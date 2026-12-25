@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -55,6 +56,7 @@ type constructionVisit struct {
 	EndsOn      string       `json:"endsOn"`
 	DoneAt      string       `json:"doneAt"`
 	ConfirmedAt string       `json:"confirmedAt"`
+	CalledOffAt string       `json:"calledOffAt"`
 }
 
 func constructionWorkOf(cases string) string {
@@ -75,7 +77,7 @@ func constructionWorkOf(cases string) string {
 		(SELECT MAX(l.sent_at) FROM share_links l WHERE l.case_id = @.id AND l.kind IN ('`+string(ShareAcceptance)+`', '`+string(ShareHandover)+`') AND l.sent_means_done AND l.revoked_at IS NULL AND l.sent_at <> '')),
 	'startOn', @.start_on, 'finishedAt', @.construction_finished_at,
 	'quoteUnsigned', EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id) AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id AND q.status = '`+string(QuoteConfirmed)+`'),
-	'visits', (SELECT json_agg(json_build_object('trade', a.trade, 'crewName', a.crew_name, 'entersOn', `+crewEntryDayOf("a")+`, 'endsOn', a.ends_on, 'doneAt', a.done_at, 'confirmedAt', a.done_confirmed_at)
+	'visits', (SELECT json_agg(json_build_object('trade', a.trade, 'crewName', a.crew_name, 'entersOn', `+crewEntryDayOf("a")+`, 'endsOn', a.ends_on, 'doneAt', a.done_at, 'confirmedAt', a.done_confirmed_at, 'calledOffAt', a.called_off_at)
 		ORDER BY a.starts_on, a.id) FROM crew_assignments a WHERE a.case_id = @.id))`, "@", cases)
 }
 
@@ -93,7 +95,7 @@ func (work constructionWork) toSchedule() []domain.TradeToSchedule {
 	}
 	scheduled := make([]domain.ScheduledTrade, len(work.Visits))
 	for i, visit := range work.Visits {
-		scheduled[i] = domain.ScheduledTrade{Trade: visit.Trade, DoneAt: visit.DoneAt}
+		scheduled[i] = domain.ScheduledTrade{Trade: visit.Trade, DoneAt: cmp.Or(visit.CalledOffAt, visit.DoneAt)}
 	}
 	return domain.TradesToSchedule(agreed, scheduled)
 }
@@ -138,6 +140,9 @@ func (work constructionWork) scope() ConstructionScope {
 		scope.facts.DeclaredDoneOn = taipeiDate(finishedAt)
 	}
 	for _, visit := range work.Visits {
+		if visit.CalledOffAt != "" {
+			continue
+		}
 		scope.facts.Visits = append(scope.facts.Visits, domain.SiteVisit{Trade: visit.Trade, CrewName: visit.CrewName, EntersOn: string(visit.EntersOn), EndsOn: visit.EndsOn,
 			ReportedOn: taipeiDate(timeOf(visit.DoneAt)), Confirmed: visit.DoneAt != "" && visit.ConfirmedAt != ""})
 		scope.lastDoneAt = laterTime(scope.lastDoneAt, timeOf(visit.ConfirmedAt))

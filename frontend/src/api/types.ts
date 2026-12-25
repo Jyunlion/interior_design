@@ -1102,6 +1102,7 @@ export type ShareCrew = {
   drawingViews?: ShareDrawingView[]
   reschedule: CrewRescheduleRequest | null
   dateChange?: CrewDates
+  calledOffAt?: string
   neighbors: CrewNeighbor[]
   work: CrewWork
   punchItems?: SharePunchItem[]
@@ -2335,6 +2336,7 @@ export type CrewScheduleVisit = {
   confirmed: boolean
   rescheduling: boolean
   dateChange?: CrewDates
+  calledOff?: boolean
   crewToken: string
   labor?: CrewScheduleLabor
   workHours?: string
@@ -4820,3 +4822,22 @@ type PendingCrewDates = CrewDates & { assignmentId: number; trade: string; crewN
 export type CrewRescheduleAsk = PendingCrewDates & { wantsStartsOn: string }
 
 export type UntoldCrewDates = PendingCrewDates & { knownStartsOn: string }
+
+export type LeftoverVisit = CrewDates & {
+  id: number
+  caseName: string
+  trade: string
+  crewName: string
+  crewPhone: string
+  told: CrewDates | null
+  calledOffAt: string | null
+  toldOffAt: string | null
+  seenOffAt: string | null
+  shareToken: string
+  claimedPay: number
+  workerDays: number
+}
+
+export type LeftoverVisits = { coming: LeftoverVisit[]; calledOff: LeftoverVisit[] }
+
+export type VisitsCalledOffInput = { visitIds: number[] }

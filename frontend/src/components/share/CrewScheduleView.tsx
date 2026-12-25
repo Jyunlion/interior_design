@@ -89,6 +89,21 @@ function VisitCalendar({ visit }: { visit: CrewScheduleVisit }) {
   )
 }
 
+function CalledOffCard({ visit }: Pick<VisitCardProps, 'visit'>) {
+  return (
+    <li className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
+      <p className="crew-hero__trade">
+        {visit.trade}・{visit.caseName}
+        <span className="badge badge--warning">不用進場了</span>
+      </p>
+      <p className="crew-hero__dates crew-hero__dates--off">
+        <DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} />
+      </p>
+      <p>設計師取消了這次進場，不用過來。</p>
+    </li>
+  )
+}
+
 function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCardProps) {
   const status = visitStatus(visit)
   const confirmable = canConfirm(visit) && !visit.labor
@@ -183,9 +198,13 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
       ) : (
         <ul className="stack crew-schedule" aria-label="接下來的進場">
-          {schedule.visits.map((visit) => (
-            <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
-          ))}
+          {schedule.visits.map((visit) =>
+            visit.calledOff ? (
+              <CalledOffCard key={visit.id} visit={visit} />
+            ) : (
+              <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
+            ),
+          )}
         </ul>
       )}
       <VisitsWithNothingUrgent visits={finished} />

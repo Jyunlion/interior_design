@@ -266,7 +266,7 @@ describe('ShiftSheet', () => {
     expect(after.getAllByText(/中間跳過/).map((why) => why.textContent)).toEqual(['中間跳過大樓停電 12/29'])
     fireEvent.click(screen.getByRole('button', { name: '改 3 組的日期' }))
     const list = within(await screen.findByRole('region', { name: '通知名單' }))
-    expect(list.getAllByText(/是師傅上次看的/).map((note) => note.textContent)).toEqual(['訊息寫原本 12/31，是師傅上次看的'])
+    expect(list.getAllByText(/是師傅最後知道的日期/).map((note) => note.textContent)).toEqual(['訊息寫原本 12/31，是師傅最後知道的日期'])
   })
 
   it('offers the client a message the designer can change, without counting it as left', async () => {

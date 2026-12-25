@@ -2044,3 +2044,6 @@ CREATE TABLE IF NOT EXISTS studio_cost_months (
     amount BIGINT NOT NULL,
     PRIMARY KEY (studio_cost_id, month)
 );
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_told_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_before TEXT NOT NULL DEFAULT '';

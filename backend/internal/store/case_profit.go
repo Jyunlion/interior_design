@@ -43,6 +43,7 @@ type profitLaborPriceRow struct {
 type profitCrewRow struct {
 	ID            int64 `json:"id"`
 	Done          bool  `json:"done"`
+	CalledOff     bool  `json:"calledOff"`
 	WorkerDays    int64 `json:"workerDays"`
 	PendingClaims int64 `json:"pendingClaims"`
 	LaborOnly     *bool `json:"laborOnly"`
@@ -88,7 +89,7 @@ const caseProfitColumn = `json_build_object(
 	'laborPrices', (SELECT json_agg(json_build_object('trade', r.trade, 'crewName', q.crew_name, 'lines', CAST(r.lines AS JSON)) ORDER BY q.id)
 		FROM crew_price_quotes q JOIN crew_price_requests r ON r.id = q.request_id
 		WHERE q.case_id = c.id AND q.used_revision > 0 AND CAST(NULLIF(q.answer, '') AS JSON)->>'withMaterials' = 'false'),
-	'crews', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'crewPhone', a.crew_phone, 'endsOn', a.ends_on, 'done', a.done_at IS NOT NULL,
+	'crews', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'crewPhone', a.crew_phone, 'endsOn', a.ends_on, 'done', a.done_at IS NOT NULL, 'calledOff', a.called_off_at IS NOT NULL,
 			'agreedPay', a.agreed_pay, 'dayRate', a.day_rate, 'laborOnly', ` + laborOnlyWorkOrders + `,
 			'workerDays', COALESCE((SELECT SUM(d.workers) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), 0),
 			'pendingClaims', COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = '` + string(CrewClaimPending) + `'), 0)) ORDER BY a.starts_on, a.id)
@@ -159,14 +160,22 @@ func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitI
 		input.Expenses = append(input.Expenses, domain.ProfitExpense{Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID, Material: expense.Material})
 	}
 	for _, crew := range row.Crews {
-		agreed, _ := crew.agreedPayFor(crew.WorkerDays)
+		agreed := crew.expectedPay()
 		daysOver := crew.DayRate != nil && agreed > 0 && crew.EndsOn < today
 		input.Crews = append(input.Crews, domain.ProfitCrew{
 			AssignmentID: crew.ID, Trade: crew.Trade, Crew: names.keyOf(crew.CrewName, crew.CrewPhone), Agreed: agreed, HasAgreement: agreed > 0,
-			StillOpen: !crew.Done && crew.AgreedPay == nil && !daysOver, PendingClaims: crew.PendingClaims, LaborOnly: crew.LaborOnly,
+			StillOpen: !crew.Done && !crew.CalledOff && crew.AgreedPay == nil && !daysOver, PendingClaims: crew.PendingClaims, LaborOnly: crew.LaborOnly,
 		})
 	}
 	return input
+}
+
+func (crew profitCrewRow) expectedPay() int64 {
+	if crew.CalledOff && crew.AgreedPay != nil {
+		return 0
+	}
+	agreed, _ := crew.agreedPayFor(crew.WorkerDays)
+	return agreed
 }
 
 func (row caseProfitRow) report(input domain.CaseProfitInput) *CaseProfitReport {

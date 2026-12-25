@@ -153,7 +153,7 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 }
 
 func (s *Store) readFinalCrews(ctx context.Context, caseID int64, crews *[]FinalCrew) error {
-	err := eachRow(ctx, s.db, "crews still to work", `SELECT id, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT) FROM crew_assignments a
+	err := eachRow(ctx, s.db, "crews still to work", `SELECT id, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT) FROM `+siteVisits+` a
 		WHERE case_id = ? AND done_at IS NULL AND ends_on >= ? ORDER BY starts_on, ends_on, id`, []any{caseID, s.today()}, func(row rowScanner) error {
 		var crew FinalCrew
 		err := row.Scan(&crew.AssignmentID, &crew.Trade, scanEntryDay(&crew.StartsOn))

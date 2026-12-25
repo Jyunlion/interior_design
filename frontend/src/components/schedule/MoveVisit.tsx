@@ -116,7 +116,7 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
             }}
           />
         ) : (
-          <p className="muted">還沒傳連結給師傅，到這筆排程按「傳給師傅」。</p>
+          <p className="muted">{moved.before.dateChange ? '師傅知道的就是這個日期，不用再傳。' : '還沒告訴過師傅日期，到這筆排程按「傳給師傅」。'}</p>
         )}
       </>
     )

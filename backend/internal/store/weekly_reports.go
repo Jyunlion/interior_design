@@ -162,7 +162,7 @@ type weeklyCase struct {
 func readWeeklyCase(ctx context.Context, q caseReader, caseID int64, lock string) (weeklyCase, error) {
 	var c weeklyCase
 	err := q.QueryRowContext(ctx,
-		`SELECT weekly_report_off, COALESCE((SELECT MIN(a.starts_on) FROM crew_assignments a WHERE a.case_id = cases.id), ''),
+		`SELECT weekly_report_off, COALESCE((SELECT MIN(a.starts_on) FROM `+siteVisits+` a WHERE a.case_id = cases.id), ''),
 		        COALESCE((SELECT MAX(w.to_on) FROM weekly_reports w WHERE w.case_id = cases.id AND w.sent_at IS NOT NULL), '')
 		 FROM cases WHERE id = ?`+lock, caseID).Scan(&c.off, &c.startedOn, &c.lastSentTo)
 	return c, notFoundIfNoRows(err)

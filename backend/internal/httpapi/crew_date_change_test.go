@@ -98,7 +98,7 @@ func TestCrewSeesTheConfirmedDateUntilTheNewOneIsConfirmed(t *testing.T) {
 	assertChangedFrom(t, f.openCase().DateChange, "2026-12-28")
 	assertChangedFrom(t, f.openVisit().DateChange, "2026-12-28")
 	f.move("2026-12-24")
-	assertChangedFrom(t, f.openCase().DateChange, "2026-12-28")
+	assertChangedFrom(t, f.openCase().DateChange, "2026-12-22")
 
 	f.confirm()
 	assertChangedFrom(t, f.openCase().DateChange, "")
@@ -184,4 +184,68 @@ func TestAcceptedRescheduleKeepsTheConfirmedDateInTheNotice(t *testing.T) {
 	assertChangedFrom(t, f.openCase().DateChange, "")
 	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/reschedule/accept", f.id), nil, http.StatusOK, nil)
 	assertChangedFrom(t, f.openCase().DateChange, "2026-12-28")
+}
+
+func TestOriginalDatesAreTheOnesTheCrewLastSawOrWasTold(t *testing.T) {
+	t.Parallel()
+	for name, hear := range map[string]func(dateChangeFixture){
+		"opened the case link": func(f dateChangeFixture) { f.openCase() },
+		"opened my schedule":   func(f dateChangeFixture) { f.openVisit() },
+		"was sent the dates":   func(f dateChangeFixture) { f.tell("2026-12-29") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newDateChangeFixture(t)
+			f.confirm()
+			*f.tc.clock = f.tc.clock.Add(time.Minute)
+			f.move("2026-12-29")
+			*f.tc.clock = f.tc.clock.Add(time.Minute)
+			hear(f)
+			f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/reschedule", map[string]any{"name": "阿強", "startsOn": "2026-12-31", "reason": "前一場延誤"}, http.StatusOK, nil)
+
+			*f.tc.clock = f.tc.clock.Add(time.Minute)
+			query := "startsOn=2026-12-31&endsOn=2026-12-31&picked="
+			var plan store.CrewShiftPlan
+			f.tc.do(http.MethodGet, fmt.Sprintf("/api/schedule/%d/shift?%s", f.id, query), nil, http.StatusOK, &plan)
+			var notice store.ShiftNotice
+			f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/shift", f.id), store.CrewShiftInput{StartsOn: "2026-12-31", EndsOn: "2026-12-31", Picked: []int64{}, Version: plan.Version}, http.StatusOK, &notice)
+			assertChangedFrom(t, notice.Visits[0].DateChange, "2026-12-29")
+			if visit := f.tc.crewWeek("2026-12-28")["阿強"].Visits[0]; visit.State != store.CrewWeekChanged || visit.Before == nil || visit.Before.StartsOn != "2026-12-29" {
+				t.Fatalf("week = %+v", visit)
+			}
+			assertChangedFrom(t, f.openVisit().DateChange, "2026-12-29")
+			assertChangedFrom(t, f.openCase().DateChange, "2026-12-29")
+
+			f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/shift-undo", notice.CaseID), store.CrewShiftUndoInput{Key: notice.Key}, http.StatusNoContent, nil)
+			assertChangedFrom(t, f.designerView().DateChange, "2026-12-31")
+		})
+	}
+}
+
+func TestUndoAfterTellingTheCrewCountsAsAnotherChange(t *testing.T) {
+	t.Parallel()
+	f := newDateChangeFixture(t)
+	f.confirm()
+	undoKey := f.moveKeepingUndo("2026-12-29")
+	f.tell("2026-12-29")
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/shift-undo", f.designerView().CaseID), store.CrewShiftUndoInput{Key: undoKey}, http.StatusNoContent, nil)
+	restored := f.designerView()
+	assertChangedFrom(t, restored.DateChange, "2026-12-29")
+	if restored.StartsOn != "2026-12-28" || restored.ConfirmedAt != nil {
+		t.Fatalf("restored = %+v", restored)
+	}
+}
+
+func (f dateChangeFixture) moveKeepingUndo(startsOn string) string {
+	f.tc.t.Helper()
+	var saved struct {
+		UndoKey string `json:"undoKey"`
+	}
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", f.id), store.CrewAssignmentInput{Trade: "磁磚", CrewName: "阿強", StartsOn: startsOn}, http.StatusOK, &saved)
+	return saved.UndoKey
+}
+
+func (f dateChangeFixture) tell(startsOn string) {
+	f.tc.t.Helper()
+	f.tc.do(http.MethodPost, "/api/crew-dates-told", store.CrewDatesToldInput{Visits: []store.CrewDatesTold{{ID: f.id, StartsOn: startsOn, EndsOn: startsOn}}}, http.StatusOK, nil)
 }

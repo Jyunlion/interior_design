@@ -104,7 +104,7 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 }
 
 var materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
-	COALESCE((SELECT CAST(json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM crew_assignments ka
+	COALESCE((SELECT CAST(json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM ` + siteVisits + ` ka
 		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
 	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0),
 	mo.selection_id, `

@@ -60,7 +60,7 @@ type ShownDecideDay struct {
 }
 
 var openCrewStarts = `SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT)
-	FROM crew_assignments ka JOIN cases c ON c.id = ka.case_id
+	FROM ` + siteVisits + ` ka JOIN cases c ON c.id = ka.case_id
 	WHERE ka.done_at IS NULL AND c.accepted_at IS NULL AND ka.case_id = `
 
 var selectionDecisionColumns = `, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL,
