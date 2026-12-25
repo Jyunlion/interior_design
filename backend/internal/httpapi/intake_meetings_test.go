@@ -55,6 +55,12 @@ func TestIntakeMeetingReplacesTheWaitAndFollowsIntoTheCase(t *testing.T) {
 	if visits := tc.visitsOn("2026-12-28"); len(visits) != 1 || visits[0].IntakeID != intake.ID || visits[0].CaseName != "王小姐" || visits[0].StartsAt != "14:00" {
 		t.Fatalf("visits = %+v", visits)
 	}
+	var reminders store.DayReminders
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-28", nil, http.StatusOK, &reminders)
+	if len(reminders.Appointments) != 1 || reminders.Appointments[0].IntakeID != intake.ID || reminders.Appointments[0].StartsAt != "14:00" ||
+		reminders.Appointments[0].Place != "台北市大安區復興南路 1 號" || reminders.Appointments[0].ClientName != "王小姐" || reminders.Appointments[0].ClientPhone != "0912345678" {
+		t.Fatalf("day reminders = %+v", reminders.Appointments)
+	}
 	if body := client.rawGet("/api/share/" + intake.Token); strings.Contains(body, "meetingOn") {
 		t.Fatalf("the prospect sees the recorded meeting: %s", body)
 	}

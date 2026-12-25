@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client.ts'
 import type { Appointment, Case, CrewAssignment, MaterialDelivery } from '../api/types.ts'
+import { todayInTaipei } from '../lib/format.ts'
+import { lastVisitDay } from '../lib/todayAgenda.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import TodayAgenda from './TodayAgenda.tsx'
 
 function crew(id: number, trade: string, startsOn: string, endsOn: string, extra: Partial<CrewAssignment> = {}): CrewAssignment {
@@ -32,10 +36,15 @@ function stubToday(answers: Answers, now = '2026-12-23T02:00:00Z') {
   return calls
 }
 
+function Agenda({ cases }: { cases: Case[] }) {
+  const today = todayInTaipei()
+  return <TodayAgenda cases={cases} visits={useLoaded(today, () => api.listAppointments(today, lastVisitDay(today)))} />
+}
+
 function renderAgenda(cases = [caseWith()]) {
   return render(
     <MemoryRouter>
-      <TodayAgenda cases={cases} />
+      <Agenda cases={cases} />
     </MemoryRouter>,
   )
 }
@@ -50,19 +59,20 @@ describe('TodayAgenda', () => {
 
   it('says who comes when: visits by time, crews entering, crews at work, then deliveries', async () => {
     const calls = stubToday({
-      visits: [visit(1, '15:00', '討論廚房配置', { place: '工作室' }), visit(2, '', '選材'), visit(3, '09:30', '丈量'), visit(4, '11:00', '', { intakeId: 9, caseName: '陳小姐' })],
+      visits: [visit(1, '15:00', '討論廚房配置', { place: '工作室' }), visit(2, '', '選材'), visit(3, '09:30', '丈量'), visit(4, '11:00', '', { intakeId: 9, caseName: '陳小姐', place: '板橋區文化路 1 號' })],
       crews: [crew(5, '木作', '2026-12-20', '2026-12-28'), crew(6, '水電', '2026-12-23', '2026-12-24', { crewName: '阿明', crewPhone: '0912-345-678', confirmedAt: '2026-12-20T00:00:00Z' })],
     })
     renderAgenda([caseWith([{ id: 7, item: '霧面灰地磚', vendor: '大同建材' }])])
     expect(await screen.findByRole('heading', { name: '今天 12/23（三）' })).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '還有 3 件' }))
-    expect(rowTexts().filter(Boolean)).toEqual(['09:30林宅 業主丈量›', '11:00陳小姐新客見面›', '15:00林宅 業主討論廚房配置・工作室›', '今天林宅 業主選材›', '進場水電・阿明王宅・師傅已確認›', '施工木作王宅›', '到貨霧面灰地磚王宅・大同建材›'])
+    expect(rowTexts().filter(Boolean)).toEqual(['09:30林宅 業主丈量›', '11:00陳小姐新客見面・板橋區文化路 1 號›', '15:00林宅 業主討論廚房配置・工作室›', '今天林宅 業主選材›', '進場水電・阿明王宅・師傅已確認›', '施工木作王宅›', '到貨霧面灰地磚王宅・大同建材›'])
     expect(screen.getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
     expect(screen.getByRole('link', { name: /^到貨/ })).toHaveAttribute('href', '/cases/1?tab=selections#material-orders')
     expect(screen.getByRole('link', { name: /^11:00/ })).toHaveAttribute('href', '/intakes?open=9')
     expect(screen.getAllByRole('link', { name: '準備這次要談的：林宅' })[0]).toHaveAttribute('href', '/cases/2/agenda?from=home')
     expect(calls).toHaveLength(2)
-    expect(calls.every((url) => url.includes('from=2026-12-23&to=2026-12-23'))).toBe(true)
+    expect(calls.map((url) => url.split('?')[1]).sort()).toEqual(['from=2026-12-23&to=2026-12-23', 'from=2026-12-23&to=2027-01-05'])
+    expect(screen.queryByText(/今天沒有/)).toBeNull()
   })
 
   it('never folds a visit, however many there are', async () => {
@@ -93,24 +103,49 @@ describe('TodayAgenda', () => {
     renderAgenda()
     expect(await screen.findByText('今天不能施工：林宅（行憲紀念日）')).toBeInTheDocument()
     expect(screen.queryByText(/阿華/)).not.toBeInTheDocument()
-    expect(screen.queryByText('今天沒有排行程。')).toBeNull()
+    expect(screen.queryByText('今天沒有排行程')).toBeNull()
   })
 
   it('says the day is free only when everything was read, and never when a part failed', async () => {
     stubToday({})
     const { unmount } = renderAgenda()
-    expect(await screen.findByText('今天沒有排行程。')).toBeInTheDocument()
+    expect(await screen.findByText('今天沒有排行程')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^下一個約/ })).toBeNull()
     unmount()
 
     stubToday({ visits: new Error('壞了'), crews: [crew(1, '水電', '2026-12-23', '2026-12-23')] })
     renderAgenda()
     expect(await screen.findByRole('alert')).toHaveTextContent('今天的行程沒有讀完整。')
     expect(await screen.findByRole('link', { name: /水電/ })).toBeInTheDocument()
-    expect(screen.queryByText('今天沒有排行程。')).toBeNull()
+    expect(screen.queryByText('今天沒有排行程')).toBeNull()
     stubToday({ visits: [visit(1, '15:00', '選材')] })
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
     expect(await screen.findByRole('link', { name: /^15:00/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('names the next visit on a day without one, new clients included', async () => {
+    const later = visit(1, '09:00', '丈量', { startsOn: '2026-12-29' })
+    const untimed = visit(2, '', '選材', { startsOn: '2026-12-24' })
+    const newClient = visit(0, '10:00', '見面', { startsOn: '2026-12-24', intakeId: 9, caseId: 0, caseName: '林小姐' })
+    stubToday({ visits: [untimed, newClient, later] })
+    const quiet = renderAgenda([])
+    expect(await screen.findByRole('link', { name: '下一個約 明天 10:00 見林小姐 ›' })).toHaveAttribute('href', '/intakes?open=9')
+    expect(screen.getByText('今天沒有排行程')).toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).toBeNull()
+    quiet.unmount()
+
+    stubToday({ visits: [later], crews: [crew(5, '木作', '2026-12-20', '2026-12-28')] })
+    const working = renderAgenda()
+    expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=schedule')
+    expect(screen.getByText('今天沒有約人')).toBeInTheDocument()
+    working.unmount()
+
+    stubToday({ visits: [visit(3, '15:00', '選材'), newClient] })
+    renderAgenda()
+    expect(await screen.findByRole('link', { name: /^15:00/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^下一個約/ })).toBeNull()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('stays away for an account without cases or visits', async () => {

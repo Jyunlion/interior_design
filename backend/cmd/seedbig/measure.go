@@ -468,9 +468,10 @@ func truncate(text string, limit int) string {
 func homePaths(now time.Time) []string {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	tomorrow := now.In(domain.Taipei).AddDate(0, 0, 1).Format(time.DateOnly)
+	inTwoWeeks := now.In(domain.Taipei).AddDate(0, 0, 13).Format(time.DateOnly)
 	return []string{
 		"/api/auth/me", "/api/studio", "/api/todos/due",
-		"/api/appointments?from=" + today + "&to=" + today, "/api/schedule?from=" + today + "&to=" + today,
+		"/api/appointments?from=" + today + "&to=" + inTwoWeeks, "/api/schedule?from=" + today + "&to=" + today,
 		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
 		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads", "/api/task-snoozes",
 	}

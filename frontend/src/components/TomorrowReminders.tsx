@@ -15,6 +15,7 @@ import {
 import { todayInTaipei } from '../lib/format.ts'
 import { addDays, schedulePath } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import { visitPath } from '../lib/todayAgenda.ts'
 import AgendaLink from './AgendaLink.tsx'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
@@ -33,7 +34,7 @@ type RowProps = {
   message: string | null
   busy: boolean
   phone?: string
-  onCreateLink: () => void
+  onCreateLink?: () => void
   onReminded: () => void
 }
 
@@ -150,13 +151,32 @@ function TomorrowReminders() {
     )
   }
 
+  function newClientRow(appointment: AppointmentReminder) {
+    const key = appointmentReminderKey(appointment)
+    const who = appointment.caseName || '新客'
+    return (
+      <ReminderRow
+        key={key}
+        to={visitPath(appointment)}
+        title={`新客見面：${appointment.caseName || '未命名的新客'}`}
+        detail={[appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
+        reminded={reminded.includes(key)}
+        who={who}
+        message={appointmentReminderMessage(appointment, '')}
+        busy={false}
+        phone={appointment.clientPhone}
+        onReminded={() => markReminded(key)}
+      />
+    )
+  }
+
   function appointmentRow(appointment: AppointmentReminder) {
     const key = appointmentReminderKey(appointment)
     const token = progressTokens[appointment.caseId] || appointment.progressToken
     return (
       <ReminderRow
         key={key}
-        to={`/cases/${appointment.caseId}?tab=schedule`}
+        to={visitPath(appointment)}
         title={`業主到場：${appointment.title}`}
         detail={[appointment.caseName, appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
         status={<AppointmentReplyBadge appointment={appointment} />}
@@ -178,14 +198,14 @@ function TomorrowReminders() {
   }
 
   const keys = [...data.appointments.map(appointmentReminderKey), ...data.crews.map(crewReminderKey)]
-  const who = [...data.appointments.map(({ caseName, startsAt }) => [startsAt, `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
+  const who = [...data.appointments.map(({ caseName, startsAt, intakeId }) => [startsAt, intakeId ? caseName || '新客' : `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
   const left = keys.filter((key) => !reminded.includes(key)).length
 
   return (
     <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`} line={who.join('、')}>
       <ErrorText message={error} />
       <ul className="group">
-        {data.appointments.map(appointmentRow)}
+        {data.appointments.map((appointment) => (appointment.intakeId ? newClientRow(appointment) : appointmentRow(appointment)))}
         {data.crews.map(crewRow)}
       </ul>
     </HomeFold>

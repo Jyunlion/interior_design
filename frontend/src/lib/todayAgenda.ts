@@ -1,6 +1,7 @@
 import type { Appointment, Case, CrewAssignment } from '../api/types.ts'
+import { appointmentDayLabel } from './appointments.ts'
 import { materialOrderCasePath } from './materialOrders.ts'
-import { doneOnDay, scheduledCrewsOnDay, schedulePath } from './schedule.ts'
+import { addDays, doneOnDay, formatDay, scheduledCrewsOnDay, schedulePath } from './schedule.ts'
 
 export type AgendaRow = {
   key: string
@@ -8,6 +9,7 @@ export type AgendaRow = {
   title: string
   detail: string
   to: string
+  visit?: boolean
   done?: boolean
   warning?: string
   phone?: { number: string; who: string }
@@ -16,17 +18,22 @@ export type AgendaRow = {
 
 const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join('・')
 
+export function visitPath({ caseId, intakeId }: Pick<Appointment, 'caseId' | 'intakeId'>): string {
+  return intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule`
+}
+
 function visitRow(visit: Appointment): AgendaRow {
   const when = visit.startsAt || '今天'
   if (visit.intakeId) {
-    return { key: `intake-${visit.intakeId}`, when, title: visit.caseName || '未命名的新客', detail: joined('新客見面', visit.place), to: `/intakes?open=${visit.intakeId}` }
+    return { key: `intake-${visit.intakeId}`, visit: true, when, title: visit.caseName || '未命名的新客', detail: joined('新客見面', visit.place), to: visitPath(visit) }
   }
   return {
     key: `visit-${visit.id}`,
+    visit: true,
     when,
     title: `${visit.caseName} 業主`,
     detail: joined(visit.title, visit.place),
-    to: `/cases/${visit.caseId}?tab=schedule`,
+    to: visitPath(visit),
     prepare: { caseId: visit.caseId, name: visit.caseName },
   }
 }
@@ -52,10 +59,29 @@ function deliveryRows(cases: Case[]): AgendaRow[] {
 
 const byTime = (a: Appointment, b: Appointment) => (a.startsAt || '99').localeCompare(b.startsAt || '99')
 
+const daysAhead = 13
+
+export function lastVisitDay(today: string): string {
+  return addDays(today, daysAhead)
+}
+
+export function nextVisit(visits: Appointment[], today: string): Appointment | null {
+  if (visits.some(({ startsOn }) => startsOn === today)) {
+    return null
+  }
+  return visits.filter(({ startsOn }) => startsOn > today).sort((a, b) => a.startsOn.localeCompare(b.startsOn) || byTime(a, b))[0] ?? null
+}
+
+export function nextVisitText({ startsOn, startsAt, intakeId, caseName, title }: Appointment, today: string): string {
+  const who = intakeId ? `見${caseName || '新客'}` : `${caseName} 業主${title}`
+  return [appointmentDayLabel(startsOn, today) || formatDay(startsOn), startsAt, who].filter(Boolean).join(' ')
+}
+
 export function agendaRows(visits: Appointment[], crews: CrewAssignment[], cases: Case[], today: string): AgendaRow[] {
+  const todays = visits.filter(({ startsOn }) => startsOn === today)
   const entering = scheduledCrewsOnDay(crews, today).map((crew) => ({ crew, late: crew.startsOn === today ? 0 : 1 }))
   return [
-    ...[...visits].sort(byTime).map(visitRow),
+    ...todays.sort(byTime).map(visitRow),
     ...entering.sort((a, b) => a.late - b.late).map(({ crew }) => crewRow(crew, today)),
     ...deliveryRows(cases),
   ]

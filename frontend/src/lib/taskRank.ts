@@ -3,9 +3,9 @@ import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
 
 export type Ranked = { group?: TaskGroup; dueOn?: string; overdue?: boolean; onSite?: boolean; waitingDays?: number }
 
-export type Urgency = 'standstill' | 'answer' | 'site' | 'soon' | 'money' | 'later'
+export type Urgency = 'standstill' | 'dueToday' | 'answer' | 'site' | 'soon' | 'money' | 'later'
 
-const urgencies: readonly Urgency[] = ['standstill', 'answer', 'site', 'soon', 'money', 'later']
+const urgencies: readonly Urgency[] = ['standstill', 'dueToday', 'answer', 'site', 'soon', 'money', 'later']
 
 const inGroupOrder: readonly Urgency[] = ['standstill', 'answer', 'site']
 
@@ -27,6 +27,9 @@ export function urgencyOf({ group, dueOn, overdue, onSite }: Ranked, today: stri
   if (isStandstill(group)) {
     return 'standstill'
   }
+  if (group === 'todos' && (overdue || (dueOn && dueOn <= today))) {
+    return 'dueToday'
+  }
   if (group && answerGroups.includes(group)) {
     return 'answer'
   }
@@ -46,7 +49,7 @@ function groupOrder({ group }: Ranked): number {
 }
 
 function dayOrder({ dueOn }: Ranked, urgency: Urgency, today: string): string {
-  return dueOn || (urgency === 'soon' ? today : '9999')
+  return dueOn || (urgency === 'soon' || urgency === 'dueToday' ? today : '9999')
 }
 
 export function compareRank(a: Ranked, b: Ranked, today: string): number {

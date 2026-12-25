@@ -219,6 +219,13 @@ describe('keepItems', () => {
     expect(tasks[0]).toMatchObject({ place: 'now', items: [{ to: '/cases/8?tab=payments#payment-21', waitingDays: 2 }] })
   })
 
+  it('puts a to-do that is due before answers that have waited long, but after a standstill', () => {
+    const waiting = lin({ openClientRequests: 1, crewResultsToTell: [5], pendingTransferReports: 1, waitingSince: { clientReplies: '2026-11-20', transferReports: '2026-12-20' } })
+    const groups = (dueOn: string) => homeTasks({ cases: [waiting], todos: [todo(1, '約管委會', dueOn)] }, today).map(({ group }) => group)
+    expect(groups(today)).toEqual(['crewResults', 'todos', 'clientReplies', 'transferReports'])
+    expect(groups('2026-12-20')).toEqual(['crewResults', 'todos', 'clientReplies', 'transferReports'])
+  })
+
   it('puts who waited longest first within the same urgency, whatever kind of answer is missing', () => {
     const cases = [
       makeCase(1, '張宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-20' } }),

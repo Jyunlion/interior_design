@@ -12,7 +12,7 @@ import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
-import TomorrowReminders from '../components/TomorrowReminders.tsx'
+import { lastVisitDay, nextVisit } from '../lib/todayAgenda.ts'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
@@ -23,6 +23,7 @@ import { netReceived } from '../lib/settlement.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/home-desk.css'
@@ -30,6 +31,7 @@ import '../styles/home-desk.css'
 const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
 const FirstDayGuide = lazyPage(() => import('../components/FirstDayGuide.tsx'))
 const SampleCaseButton = lazyPage(() => import('../components/SampleCaseButton.tsx'))
+const TomorrowReminders = lazyPage(() => import('../components/TomorrowReminders.tsx'))
 const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
@@ -112,6 +114,8 @@ function CaseListPage() {
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
+  const today = todayInTaipei()
+  const visits = useLoaded(showHomeWidgets ? today : null, () => api.listAppointments(today, lastVisitDay(today)))
   const firstDay = useFirstDay(real, showHomeWidgets)
 
   return (
@@ -137,7 +141,7 @@ function CaseListPage() {
             <FirstDayGuide studio={firstDay.studio} cases={own} />
           </Suspense>
         )}
-        {showHomeWidgets && cases && <TodayAgenda cases={own} />}
+        {showHomeWidgets && cases && <TodayAgenda cases={own} visits={visits} />}
         {showHomeWidgets && (
           <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded}>
             {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
@@ -146,10 +150,14 @@ function CaseListPage() {
         )}
         {showHomeWidgets && cases && (
           <Suspense fallback={<div className="home-fold home-entry" />}>
-            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={todayInTaipei()} />
+            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={today} nextShown={nextVisit(visits.value ?? [], today)} />
           </Suspense>
         )}
-        {showHomeWidgets && <TomorrowReminders />}
+        {showHomeWidgets && (
+          <Suspense>
+            <TomorrowReminders />
+          </Suspense>
+        )}
         {showHomeWidgets && <RecentActivity cases={own} waitingIntakes={waitingIntakes} />}
       </div>
       <div className="desk__main home-cases">

@@ -1,5 +1,5 @@
 import type { AppointmentReminder, CrewReminder } from '../api/types.ts'
-import { appointmentMessage } from './appointments.ts'
+import { appointmentMessage, appointmentWhen } from './appointments.ts'
 import { crewMessage } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
@@ -9,7 +9,10 @@ export function crewReminderKey(crew: Pick<CrewReminder, 'id'>): string {
   return `crew-${crew.id}`
 }
 
-export function appointmentReminderKey(appointment: Pick<AppointmentReminder, 'id'>): string {
+export function appointmentReminderKey(appointment: Pick<AppointmentReminder, 'id' | 'intakeId'>): string {
+  if (appointment.intakeId) {
+    return `intake-${appointment.intakeId}`
+  }
   return `appointment-${appointment.id}`
 }
 
@@ -41,5 +44,19 @@ export function crewReminderMessage(crew: CrewReminder, token: string): string {
 }
 
 export function appointmentReminderMessage(appointment: AppointmentReminder, token: string): string {
+  if (appointment.intakeId) {
+    return newClientMeetingMessage(appointment)
+  }
   return appointmentMessage({ name: appointment.caseName, clientName: appointment.clientName, address: appointment.caseAddress }, appointment, token && shareUrl(token))
+}
+
+function newClientMeetingMessage({ clientName, startsOn, startsAt, place }: AppointmentReminder): string {
+  return [
+    `${clientName ? `${clientName}您好` : '您好'}，跟您確認明天的見面：`,
+    `時間：${appointmentWhen({ startsOn, startsAt })}`,
+    place && `地點：${place}`,
+    `時間${place ? '或地點' : ''}需要調整的話，直接回覆我就可以，謝謝！`,
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
