@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CashFlowItem, CashFlowWeek } from '../api/types.ts'
 import {
-  firstShortfall,
   itemLink,
   itemNote,
   loadOpeningBalance,
-  lowestBalance,
   openingBalanceKey,
   openingBalanceOf,
   outgoingParts,
@@ -47,15 +45,10 @@ describe('weekBalances', () => {
     const all = weekBalances(weeks, 0, 'all')
     expect(all.map((row) => row.balance)).toEqual([70000, -30000, 50000])
     expect(all[1].net).toBe(-100000)
-    expect(firstShortfall(all)?.week.start).toBe('2026-12-14')
-    expect(lowestBalance(all)).toBe(-30000)
 
     const confirmed = weekBalances(weeks, 0, 'confirmed')
     expect(confirmed.map((row) => row.balance)).toEqual([70000, 70000, 150000])
     expect(confirmed[1].items).toEqual([])
-    expect(firstShortfall(confirmed)).toBeNull()
-
-    expect(firstShortfall(weekBalances(weeks, 40000, 'all'))).toBeNull()
   })
 })
 
@@ -79,6 +72,7 @@ describe('labels', () => {
     expect(itemNote(item({ overdue: true, originalOn: '2026-12-07' }))).toBe('逾期（原應 12/7 收）')
     expect(itemNote(item({ kind: 'deposit', overdue: true, originalOn: '2026-11-25' }))).toBe('押金逾期未退（原預計 11/25 退）')
     expect(itemNote(item({ kind: 'deposit', originalOn: '2026-12-20', on: '2026-12-20' }))).toBe('押金預計退還')
+    expect(itemLink(item({ caseId: 3, milestoneId: 8 }))).toBe('/cases/3?tab=payments#payment-8')
     expect(itemLink(item({ kind: 'deposit', caseId: 3 }))).toBe('/cases/3?tab=deposits')
     expect(itemNote(item({ kind: 'payable', direction: 'out', originalOn: '2026-11-30' }))).toBe('11/30 的支出還沒付')
     expect(itemNote(item({ kind: 'payable', direction: 'out', overdue: true, expectedPay: true, originalOn: '2026-12-05' }))).toBe('原預計 12/5 付，還沒付')

@@ -2142,6 +2142,7 @@ export type CashFlowItem = {
   label: string
   amount: number
   expectedPay?: boolean
+  milestoneId?: number
   payAt?: CrewPayMoment
   paymentNote?: string
 }

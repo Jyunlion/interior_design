@@ -53,6 +53,8 @@ type CashFlowItem struct {
 
 	ExpectedPay bool `json:"expectedPay"`
 
+	MilestoneID int64 `json:"milestoneId,omitempty"`
+
 	PayAt       domain.CrewPayMoment `json:"payAt,omitempty"`
 	PaymentNote string               `json:"paymentNote,omitempty"`
 }
@@ -217,7 +219,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowReceivable,
-			Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount,
+			Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
 		})
 	}
 	return items, nil
@@ -240,7 +242,7 @@ func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashF
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowRetention,
-			CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount,
+			CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
 		})
 	}
 	return items, nil
@@ -309,7 +311,7 @@ func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowIt
 	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
 	return CashFlowItem{
 		On: dateString(on), OriginalOn: m.trigger.MetOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
-		CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
+		CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount, MilestoneID: m.id,
 	}
 }
 
@@ -340,7 +342,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: estimates[i].On, Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
-			CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
+			CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount, MilestoneID: m.id,
 		})
 	}
 	return items
