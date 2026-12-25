@@ -47,7 +47,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
   { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
-  { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
+  { tab: 'punch', when: (s) => Boolean(s.openRepairs || s.openDefectReports) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
   { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },
   { tab: 'changes', when: (s) => s.pendingChangeTotal !== 0 || s.changeOrderWarning },

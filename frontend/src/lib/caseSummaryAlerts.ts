@@ -379,6 +379,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   todos: overdueTodosAlert,
   crewRequests: crewRequestsAlert,
   crewReports: crewReportsAlert,
+  defectReports: countedAlert('defectReports', { timing: '等你回覆' }),
   repairs: repairAlert,
   punch: punchAlert,
   lateFinish: lateFinishAlert,

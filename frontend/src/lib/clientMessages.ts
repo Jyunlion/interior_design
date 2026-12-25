@@ -62,7 +62,7 @@ export function changeOrderMessage(
 }
 
 export function acceptanceMessage(caseData: MessageCase): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`
+  return `${clientGreeting(caseData)}，「${caseData.name}」驗收缺失與改善進度都在這裡。還有要修的地方，直接在裡面拍照圈給我；全部改好後可以直接在連結上簽認驗收：`
 }
 
 export function unfinishedAcceptanceMessage(caseData: MessageCase): string {

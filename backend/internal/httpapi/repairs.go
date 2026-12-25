@@ -71,7 +71,7 @@ func anyClientReport(store.Case) bool {
 }
 
 func (a *api) uploadSharePhoto(w http.ResponseWriter, r *http.Request) {
-	link, ok := a.progressLinkFor(w, r, anyClientReport, "")
+	link, ok := a.clientUploadLink(w, r)
 	if !ok {
 		return
 	}

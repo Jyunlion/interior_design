@@ -42,7 +42,7 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
     actions: [{ label: '編輯', onSelect: startEditing }],
     remove: {
       label: `缺失「${item.description}」`,
-      consequence: `業主的驗收連結也不會再列出${report ? '，師傅回報的改善紀錄會一起刪除' : ''}。`,
+      consequence: `${item.fromClient ? '這是業主圈的，會回到「業主圈的」等你回覆' : '業主的驗收連結也不會再列出'}${report ? '，師傅回報的改善紀錄會一起刪除' : ''}。`,
       onDelete: () => deleteThenReload(run, () => api.deletePunchItem(item.id))().then(onClose),
     },
   })
@@ -88,6 +88,7 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
               <strong className="pre-wrap">{item.description}</strong>
               <span className={`badge ${stateBadges[state]}`}>{punchStates[state]}</span>
             </p>
+            {item.fromClient && <p className="hint">業主圈的</p>}
             {recheck?.note && state !== 'passed' && (
               <p className="hint">
                 {formatNearDate(recheck.at)} 複驗：{recheck.note}

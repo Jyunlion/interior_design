@@ -369,3 +369,9 @@ export const punchRoomInput = only<PunchRoomInput>({ room: true, clear: true })
 export const punchRecheckInput = only<PunchRecheckInput>({ itemId: true, passed: true, note: true, photoIds: true, mark: true })
 import type { CancelAcceptanceInput } from './types.ts'
 export const cancelAcceptanceInput = only<CancelAcceptanceInput>({ reason: true })
+import type { DefectAcceptancesInput, DefectAcceptInput, DefectDeclineInput, DefectReportInput } from './types.ts'
+export const defectReportInput = only<DefectReportInput>({ key: true, location: true, description: true, name: true, photoIds: true, mark: true })
+export const defectAcceptInput = only<DefectAcceptInput>({ id: true, location: true, description: true, trade: true })
+const defectAcceptancesFields = only<DefectAcceptancesInput>({ items: true })
+export const defectAcceptancesInput = (input: DefectAcceptancesInput) => defectAcceptancesFields({ items: input.items.map(defectAcceptInput) })
+export const defectDeclineInput = only<DefectDeclineInput>({ reply: true })

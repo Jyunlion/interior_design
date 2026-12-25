@@ -305,11 +305,11 @@ func laterOf(a, b *time.Time) *time.Time {
 
 func acceptanceTodo(sources clientTodoSources) []clientTodo {
 	share := sources.AcceptanceShare
-	if sources.Case.AcceptedAt != nil || share.Token == "" || share.WorkLeft != nil {
+	if sources.Case.AcceptedAt != nil || share.Token == "" || share.WorkLeft != nil || share.OpenDefectReports > 0 {
 		return nil
 	}
 	fixed := 0
-	since := sentSince(share.SharedAt, share.DoneAt)
+	since := sentSince(sentSince(share.SharedAt, share.DoneAt), share.DefectsAnsweredAt)
 	for _, item := range sources.PunchItems {
 		if item.Status == store.PunchOpen {
 			return nil

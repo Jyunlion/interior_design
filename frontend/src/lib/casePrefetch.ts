@@ -1,6 +1,7 @@
 import { acceptanceApi } from '../api/acceptance.ts'
 import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
 import { crewShiftApi } from '../api/crewShift.ts'
+import { defectReportsApi } from '../api/defectReports.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
 import { photoSpotsApi } from '../api/photoSpots.ts'
 import { plansApi } from '../api/plans.ts'
@@ -89,6 +90,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     punchWalkApi.rooms(caseId)
     plansApi.spots(caseId)
     keptPhotosApi.listOfCase(caseId)
+    defectReportsApi.list(caseId)
     api.listRepairs(caseId)
     api.concealedPhotos(caseId)
     api.listBeforeAfter(caseId)

@@ -285,6 +285,10 @@ type shareAcceptance struct {
 
 	Unfinished  stagePhase `json:"unfinished,omitempty"`
 	CancelledAt *time.Time `json:"cancelledAt,omitempty"`
+
+	Reports   []shareDefectReport `json:"reports"`
+	CanReport bool                `json:"canReport"`
+	Rooms     []string            `json:"rooms,omitempty"`
 }
 
 type confirmRequest struct {
@@ -755,6 +759,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.RefundedTotal = 0
 	summary.OverdueTodos = 0
 	summary.OpenRepairs = 0
+	summary.OpenDefectReports = 0
 	summary.ChangeReplyOverdue = 0
 	summary.DesignFeeTotal = 0
 	summary.DesignPaidTotal = 0
@@ -988,7 +993,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareProgress:
 		return (photo.SiteLogID != nil && !photo.FromIntake) || photo.ClientUpload
 	case store.ShareAcceptance:
-		return photo.PunchItemID != nil
+		return photo.PunchItemID != nil || photo.ForDefectReport
 	case store.ShareSelections:
 		return photo.SelectionID != nil
 	case store.ShareCrew:

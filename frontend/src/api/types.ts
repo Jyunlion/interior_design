@@ -73,6 +73,7 @@ export type CaseSummary = {
   retentionDue?: number
   billingReady?: number
   openRepairs?: number
+  openDefectReports?: number
   changeReplyOverdue?: number
   designFeeTotal?: number
   designPaidTotal?: number
@@ -706,6 +707,7 @@ export type PunchItem = PunchItemInput & {
   recheck?: PunchRecheck
   reportedFixed?: boolean
   fixedPhotoIds?: number[]
+  fromClient?: boolean
 }
 
 export type PunchFixReport = {
@@ -1045,6 +1047,9 @@ export type ShareView = {
     warrantyEndsOn?: string
     unfinished?: 'not_started' | 'working'
     cancelledAt?: string
+    canReport?: boolean
+    reports?: ShareDefectReport[]
+    rooms?: string[]
   }
   selections?: Selection[]
   selectionTaxRate?: number
@@ -1533,7 +1538,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
 
 export type Activity = {
   kind: ActivityKind
@@ -4670,3 +4675,37 @@ export type WorkStandardTemplate = WorkStandardList & { example: boolean }
 export type PhotoListTemplate = PhotoList & { example: boolean }
 
 export type CareGuideTemplate = CareGuide & { example: boolean }
+
+export type DefectReportStatus = 'open' | 'accepted' | 'declined'
+
+export type DefectReportInput = {
+  key: string
+  location: string
+  description: string
+  name: string
+  photoIds: number[]
+  mark?: PunchItemInput['mark']
+}
+
+export type DefectReport = {
+  id: number
+  caseId: number
+  location: string
+  description: string
+  reporter: string
+  status: DefectReportStatus
+  reply: string
+  punchItemId: number | null
+  createdAt: string
+  resolvedAt: string | null
+  photoIds: number[]
+  mark?: PunchItemInput['mark']
+}
+
+export type ShareDefectReport = Pick<DefectReport, 'id' | 'location' | 'description' | 'status' | 'createdAt' | 'photoIds' | 'mark'> & { reply?: string }
+
+export type DefectAcceptInput = { id: number; location: string; description: string; trade: string }
+
+export type DefectAcceptancesInput = { items: DefectAcceptInput[] }
+
+export type DefectDeclineInput = { reply: string }

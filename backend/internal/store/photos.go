@@ -50,6 +50,7 @@ type Photo struct {
 	CrewIssueAssignmentID   *int64 `json:"-"`
 	CrewItemAssignmentID    *int64 `json:"-"`
 	FromIntake              bool   `json:"-"`
+	ForDefectReport         bool   `json:"-"`
 
 	fileName string
 }
@@ -59,6 +60,8 @@ type photoOrigin struct {
 	link              bool
 	transferMilestone sql.NullInt64
 }
+
+const unclaimedClientPhoto = `client_upload AND repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND defect_report_id IS NULL AND transfer_milestone_id IS NULL`
 
 type photoOwner int
 
@@ -80,6 +83,7 @@ const (
 	photoOwnerCrewIssue
 	photoOwnerCrewPhotoItem
 	photoOwnerClientItem
+	photoOwnerDefectReport
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -100,6 +104,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerCrewIssue:     "crew_issue_id",
 	photoOwnerCrewPhotoItem: "crew_photo_item_id",
 	photoOwnerClientItem:    "client_item_id",
+	photoOwnerDefectReport:  "defect_report_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -122,7 +127,7 @@ func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 	since := formatTime(s.Now().Add(-pendingClientWindow))
 	var total, pending int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND created_at > ?
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND defect_report_id IS NULL AND created_at > ?
 		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = photos.id)) FROM photos WHERE case_id = ? AND client_upload`,
 		since, caseID).Scan(&total, &pending)
 	if err != nil {
@@ -202,9 +207,10 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 		        crew_assignment_id, client_upload, transfer_milestone_id, punch_fix_item_id,
 		        crew_request_id, crew_request_assignment_id, crew_claim_id, crew_claim_assignment_id, crew_handoff_assignment_id, crew_rework_assignment_id, crew_issue_assignment_id,
 		        (SELECT i.crew_assignment_id FROM crew_photo_items i WHERE i.id = photos.crew_photo_item_id),
-		        COALESCE((SELECT l.from_intake FROM site_logs l WHERE l.id = photos.site_log_id), false) FROM photos WHERE id = ?`, id).
+		        COALESCE((SELECT l.from_intake FROM site_logs l WHERE l.id = photos.site_log_id), false),
+		        (`+unclaimedClientPhoto+`) OR (client_upload AND defect_report_id IS NOT NULL) FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID, &crewItemAssignmentID, &photo.FromIntake)
+			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID, &crewItemAssignmentID, &photo.FromIntake, &photo.ForDefectReport)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}

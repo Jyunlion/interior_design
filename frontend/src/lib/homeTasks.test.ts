@@ -41,6 +41,7 @@ const oneCase: Expected[] = [
   ['workOrders', 'now', '師傅說發包單不對 1 份', lin({ workOrdersQuestioned: [8] })],
   ['addedWork', 'prepare', '做完又追加，還沒排師傅 1 項', lin({ addedAfterDone: [{ trade: '木作', changeOrders: [2] }] })],
   ['crewDone', 'reply', '師傅完工待確認 1 項', lin({ crewDoneToConfirm: 1 })],
+  ['defectReports', 'now', '業主圈了要修的地方 2 處', lin({ openDefectReports: 2 })],
   ['repairs', 'reply', '業主報修 1 項', lin({ openRepairs: 1 })],
   ['delayRisk', 'prepare', '林宅・可能延誤', lin({ delayRisks: [{ kind: 'finishSoon', finishOn: '2026-12-30', workdaysLeft: 6, unfinished: 2 }] })],
   ['crewReadiness', 'prepare', '林宅・進場前還缺東西', lin({ crewReadiness: [{ assignmentId: 3, trade: '泥作', startsOn: '2026-12-26', gaps: [{ kind: 'selections', names: ['地磚'], sent: true }] }] })],

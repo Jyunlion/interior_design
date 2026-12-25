@@ -30,7 +30,7 @@ import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './se
 import { clientRefundsPath } from './settlement.ts'
 import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -78,6 +78,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'crewDone',
   'unpaidLabor',
   'clientReplies',
+  'defectReports',
   'repairs',
   'profitDrop',
   'stopNotice',
@@ -288,6 +289,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   clientLate: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   crewRequests: (c) => `/cases/${c.id}#${crewRequestsAnchor}`,
   crewReports: (c) => `/cases/${c.id}?tab=schedule`,
+  defectReports: (c) => `/cases/${c.id}?tab=punch`,
   repairs: (c) => `/cases/${c.id}?tab=punch`,
   punch: (c) => `/cases/${c.id}?tab=punch`,
   overdueDeposits: (c) => `/cases/${c.id}?tab=deposits`,
@@ -335,6 +337,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   clientLate: clientLateCount,
   crewRequests: (summary) => summary.openCrewRequests ?? 0,
   crewReports: unreportedCrewCount,
+  defectReports: (summary) => summary.openDefectReports ?? 0,
   repairs: (summary) => summary.openRepairs ?? 0,
   punch: (summary) => summary.openPunchItems,
   overdueDeposits: (summary) => summary.overdueDeposits ?? 0,
@@ -378,6 +381,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   clientLate: '業主的期限到了',
   crewRequests: '師傅要的東西',
   crewReports: '師傅沒回報完工',
+  defectReports: '業主圈了要修的地方',
   repairs: '業主報修',
   punch: '驗收缺失',
   overdueDeposits: '押金到期未退',
@@ -392,7 +396,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
 
 const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal' | 'profitDrop'>, string> = {
   crewIssuesWaiting: '件',
@@ -418,6 +422,7 @@ const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'wa
   transferReports: '筆',
   crewRequests: '項',
   crewReports: '組',
+  defectReports: '處',
   repairs: '項',
   punch: '項',
   overdueDeposits: '筆',

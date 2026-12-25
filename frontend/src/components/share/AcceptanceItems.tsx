@@ -42,7 +42,10 @@ function AcceptanceItems({ token, items }: { token: string; items: PunchItem[] }
               return (
                 <li key={item.id} className={`group__item punch-item${item.status === 'fixed' ? ' punch-item--fixed' : ''}`}>
                   <div className="row">
-                    <span className="group__title">{item.trade || '缺失'}</span>
+                    <span className="group__title">
+                      {item.trade || '缺失'}
+                      {item.fromClient && <span className="muted"> 您圈的</span>}
+                    </span>
                     <span className={`badge ${badge}`}>{text}</span>
                   </div>
                   <p className="pre-wrap punch-item__text">{item.description}</p>

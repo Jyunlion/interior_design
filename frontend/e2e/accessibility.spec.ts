@@ -255,6 +255,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('師傅對帳單', statementToken)
     await openShared('選材分享頁', selectionsToken)
     await openShared('驗收分享頁', acceptanceToken)
+    await clientPage.getByRole('button', { name: '拍照圈給設計師' }).click()
+    await shared.check('驗收分享頁加一處要修的')
     await openShared('作品集分享頁', portfolioToken)
     await shared.open('作品分享頁', `/s/${portfolioToken}?w=${work.id}`)
     await openShared('需求調查', intakeToken)

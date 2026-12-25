@@ -41,6 +41,8 @@ type PunchItem struct {
 
 	ReportedFixed bool    `json:"reportedFixed,omitempty"`
 	FixedPhotoIDs []int64 `json:"fixedPhotoIds,omitempty"`
+
+	FromClient bool `json:"fromClient,omitempty"`
 }
 
 func (input PunchItemInput) normalized() (PunchItemInput, error) {
@@ -91,7 +93,8 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 	return items, nil
 }
 
-const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note, mark_photo_id, mark_x, mark_y, recheck_at, recheck_note, recheck_photo_id`
+const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note, mark_photo_id, mark_x, mark_y, recheck_at, recheck_note, recheck_photo_id,
+	EXISTS (SELECT 1 FROM defect_reports d WHERE d.punch_item_id = punch_items.id)`
 
 func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem, error) {
 	var item PunchItem
@@ -101,7 +104,7 @@ func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem,
 	var markPhoto, recheckPhoto sql.NullInt64
 	var markX, markY sql.NullFloat64
 	if err := row.Scan(append([]any{&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote,
-		&markPhoto, &markX, &markY, &recheckAt, &recheckNote, &recheckPhoto}, also...)...); err != nil {
+		&markPhoto, &markX, &markY, &recheckAt, &recheckNote, &recheckPhoto, &item.FromClient}, also...)...); err != nil {
 		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)
@@ -258,6 +261,9 @@ func (s *Store) DeletePunchItem(ctx context.Context, id int64) error {
 		if err := detachPunchFixPhotos(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := reopenReportOfDeletedPunchItem(ctx, tx, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM punch_items WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete punch item: %w", err)
 		}
@@ -292,6 +298,9 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		}
 		if open > 0 {
 			return fmt.Errorf("%w: punch items are still open", ErrWrongState)
+		}
+		if err := ensureDefectReportsAnswered(ctx, tx, caseID); err != nil {
+			return err
 		}
 		if err := s.ensureWorkFinished(ctx, tx, caseID); err != nil {
 			return err

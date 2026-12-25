@@ -23,6 +23,7 @@ export const caseParts = [
   'punch-items',
   'punch-rooms',
   'repairs',
+  'defect-reports',
   'outlets',
   'cabinets',
   'surfaces',

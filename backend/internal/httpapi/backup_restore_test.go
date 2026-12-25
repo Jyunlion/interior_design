@@ -343,6 +343,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.sayWorkIsDone(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
 	signature, _ := signaturePNG(tc.t)
+	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/defect-reports", store.DefectReportInput{Name: "業主", Location: "客浴", Description: "矽利康沒打好"}, http.StatusCreated, nil)
+	tc.declineReports(caseID, "這是還沒撕的保護膜")
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance/cancel", caseID), store.CancelAcceptanceInput{Reason: "簽錯人"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)

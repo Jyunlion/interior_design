@@ -82,6 +82,7 @@ var shareWritesWithoutText = []string{
 	"POST /api/share/{token}/crew-issue-photos",
 	"POST /api/share/{token}/crew-claims/{id}/withdraw",
 	"POST /api/share/{token}/crew-issues/{id}/withdraw",
+	"POST /api/share/{token}/defect-reports/{id}/withdraw",
 	"POST /api/share/{token}/crew-request-photos",
 	"POST /api/share/{token}/crew-photos",
 	"POST /api/share/{token}/punch-items/{id}/photos",
@@ -158,6 +159,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	acceptedCase := tc.newCase("已驗收宅")
 	tc.acceptCase(acceptedCase)
 	accepted := tc.progressToken(acceptedCase)
+	toAccept := tc.acceptanceToken(tc.newCase("自己圈要修的宅"))
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "issuesInvoices": true}, http.StatusOK, nil)
 	_, milestones := tc.requestedMilestoneFor("王先生", 60000)
 	payment := milestones[0].ShareToken
@@ -197,6 +199,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},
 			input: store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemKeep, BrandModel: "國際牌 NR-D611", WidthMm: 685, Voltage: store.ClientItemVoltage110}}},
 		{route: "POST /api/share/{token}/repairs", token: accepted, input: store.RepairInput{Name: "王小明", Location: "客浴", Description: "漏水"}},
+		{route: "POST /api/share/{token}/defect-reports", token: toAccept, input: store.DefectReportInput{Key: "k1", Name: "王小明", Location: "客浴", Description: "矽利康沒打好"}},
 		{route: "POST /api/share/{token}/feedback", token: accepted, input: store.ClientFeedbackInput{Rating: 5, Comment: "很好", DisplayName: "王小姐"}},
 		{route: "POST /api/share/{token}/transfer", token: payment, input: store.TransferReportInput{Amount: 60000, TransferredOn: "2026-12-01", AccountLast5: "12345", Note: "用太太的帳戶匯"}},
 		{route: "PUT /api/share/{token}/invoice-info", token: payment, ignored: []string{"carrier"},

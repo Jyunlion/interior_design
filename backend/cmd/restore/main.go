@@ -72,6 +72,7 @@ var tableLabels = map[string]string{
 	"signatures":                 "簽名",
 	"document_approvals":         "圖面確認",
 	"repair_requests":            "報修",
+	"defect_reports":             "業主回報要修的",
 	"client_requests":            "業主需求",
 	"settlements":                "結算",
 	"case_warranty_items":        "分項保固",
