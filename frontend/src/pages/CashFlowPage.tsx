@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { CashFlow } from '../api/types.ts'
+import type { CashBalance, CashFlow } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import CashBalanceCard from '../components/cash/CashBalanceCard.tsx'
 import CashPicture from '../components/cash/CashPicture.tsx'
 import CashRescue from '../components/cash/CashRescue.tsx'
 import CashWeeks from '../components/cash/CashWeeks.tsx'
@@ -9,13 +10,11 @@ import CashFlowGaps from '../components/CashFlowGaps.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
-import MoneyField from '../components/MoneyField.tsx'
-import MoneyReading from '../components/MoneyReading.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { loadOpeningBalance, openingBalanceOf, saveOpeningBalance, weekBalances, type CashFlowMode } from '../lib/cashFlow.ts'
+import { forgetPhoneBalance, phoneBalance } from '../lib/cashBalance.ts'
+import { weekBalances, type CashFlowMode } from '../lib/cashFlow.ts'
 import { cashOutlook, dayBalances, type CashOutlook, type DayBalance } from '../lib/cashPicture.ts'
 import { monthDay } from '../lib/dateText.ts'
-import { moneyExample } from '../lib/format.ts'
 import '../styles/cash-flow.css'
 
 const forecastDays = 60
@@ -65,19 +64,28 @@ function Answer({ days, known, outlook: { lowest, firstShort } }: { days: DayBal
   )
 }
 
+async function withPhoneBalance(loading: Promise<CashFlow>): Promise<CashFlow> {
+  const flow = await loading
+  const amount = phoneBalance()
+  if (amount === null) {
+    return flow
+  }
+  const balance = flow.balance ?? (await api.saveCashBalance({ amount, fromPhone: true }).catch(() => null))
+  if (balance) {
+    forgetPhoneBalance()
+  }
+  return { ...flow, balance }
+}
+
 function CashFlowPage() {
   const [flow, setFlow] = useState<CashFlow | null>(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<CashFlowMode>('all')
-  const [openingText, setOpeningText] = useState(loadOpeningBalance)
-  const parsedOpening = openingBalanceOf(openingText)
-  const usedText = parsedOpening === null ? loadOpeningBalance() : openingText
-  const known = usedText.trim() !== ''
-  const opening = openingBalanceOf(usedText) ?? 0
+  const known = flow?.balance != null
+  const opening = flow?.balance?.now ?? 0
 
   useEffect(() => {
-    api
-      .cashFlow(forecastDays)
+    withPhoneBalance(api.cashFlow(forecastDays))
       .then(setFlow)
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
@@ -90,11 +98,8 @@ function CashFlowPage() {
     return { flow, days, rows: weekBalances(flow.weeks, opening, mode), outlook: cashOutlook(days, flow, mode) }
   }, [flow, opening, mode])
 
-  function changeOpening(text: string) {
-    setOpeningText(text)
-    if (openingBalanceOf(text) !== null) {
-      saveOpeningBalance(text)
-    }
+  function showBalance(balance: CashBalance) {
+    setFlow((current) => current && { ...current, balance })
   }
 
   return (
@@ -104,13 +109,7 @@ function CashFlowPage() {
       {forecast && (
         <>
           <section className="card cash-now" aria-label={`未來 ${forecastDays} 天的帳上餘額`}>
-            <div className={`cash-now__balance${known ? '' : ' cash-now__balance--empty'}`}>
-              <MoneyField label="目前帳上現金" value={openingText} onChange={changeOpening}>
-                <span className="muted">只存在這台裝置</span>
-              </MoneyField>
-              <MoneyReading text={openingText} explained />
-              <ErrorText message={parsedOpening === null ? moneyExample : ''} />
-            </div>
+            <CashBalanceCard balance={forecast.flow.balance} today={forecast.flow.today} onSaved={showBalance} />
             <p className="cash-now__answer" role="status">
               <Answer days={forecast.days} known={known} outlook={forecast.outlook} />
               {mode === 'all' && forecast.flow.undatedOut.length + forecast.flow.missingCosts.length > 0 && <a href="#cash-gaps">還有支出沒算進來</a>}
@@ -129,7 +128,7 @@ function CashFlowPage() {
           <div className="stack cash-gaps" id="cash-gaps">
             <CashFlowGaps undated={forecast.flow.undatedOut} missing={forecast.flow.missingCosts} />
             <HelpFold topic="確定與估計怎麼算">
-              <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。逾期還沒收的當成今天收到。支出和案件「預估毛利」用同一份工種成本。
+              <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。逾期 30 天內的當成今天收到；逾期更久的改算估計，先排在兩週後，「只看確定」不算。支出和案件「預估毛利」用同一份工種成本。
             </HelpFold>
           </div>
         </>

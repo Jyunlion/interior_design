@@ -2009,3 +2009,12 @@ CREATE TABLE IF NOT EXISTS crew_date_sends (
     sent_at TEXT NOT NULL,
     PRIMARY KEY (crew_assignment_id, sent_at)
 );
+
+CREATE TABLE IF NOT EXISTS cash_balance (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    amount BIGINT NOT NULL,
+    entered_on TEXT NOT NULL,
+    from_phone BOOLEAN NOT NULL DEFAULT FALSE,
+    counted_that_day TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL
+);

@@ -67,6 +67,18 @@ describe('what would help', () => {
     expect(collectNote(item('2026-12-09', 'in', 1, { overdue: true, originalOn: '2026-12-01' }))).toBe('逾期，原應 12/1 收')
   })
 
+  it('does not lean on money that is long overdue until it is collected', () => {
+    const late = flowOf(week('2026-12-07', '2026-12-13', [item('2026-12-10', 'out', 300)]), week('2026-12-21', '2026-12-27', [item('2026-12-23', 'in', 500, { estimated: true, overdue: true, longOverdueDays: 39, originalOn: '2026-10-31' })]))
+    for (const mode of ['all', 'confirmed'] as const) {
+      const days = dayBalances(late, 0, mode)
+      const items = collectable(late)
+      expect(cashOutlook(days, late, mode).firstShort).toBe(1)
+      expect(rescueBy(days, items, 1, mode)).toEqual({ short: 300, left: 0 })
+      expect(weekBalances(late.weeks, 0, mode).map((row) => row.balance)).toEqual(mode === 'all' ? [-300, 200] : [-300, -300])
+      expect(items.map(collectNote)).toEqual(['逾期 39 天，原應 10/31 收'])
+    }
+  })
+
   const verdict = (opening: number, mode: 'all' | 'confirmed') => {
     const days = dayBalances(flow, opening, mode)
     const { firstShort } = cashOutlook(days, flow, mode)

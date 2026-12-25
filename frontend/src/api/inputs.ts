@@ -381,3 +381,5 @@ export const crewDatesTold = only<CrewDatesTold>({ id: true, startsOn: true, end
 const crewDatesToldFields = only<CrewDatesToldInput>({ visits: true })
 export const crewDatesToldInput = (input: CrewDatesToldInput) => crewDatesToldFields({ visits: input.visits.map(crewDatesTold) })
 export const crewDatesUntoldInput = only<CrewDatesUntoldInput>({ visitIds: true, sentAt: true })
+import type { CashBalanceInput } from './types.ts'
+export const cashBalanceInput = only<CashBalanceInput>({ amount: true, fromPhone: true })

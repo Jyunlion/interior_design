@@ -1,0 +1,59 @@
+import type { CashBalance, CashMove } from '../api/types.ts'
+import { installmentPath } from './billingTrigger.ts'
+import { formatMoney, formatNearDate, parseMoney } from './format.ts'
+
+export const phoneBalanceKey = 'cashFlowOpeningBalance'
+
+export function phoneBalance(): number | null {
+  try {
+    const text = localStorage.getItem(phoneBalanceKey) ?? ''
+    return text.trim() === '' ? null : parseMoney(text)
+  } catch {
+    return null
+  }
+}
+
+export function forgetPhoneBalance(): void {
+  try {
+    localStorage.removeItem(phoneBalanceKey)
+  } catch {
+    return
+  }
+}
+
+function plain(amount: number): string {
+  return formatMoney(amount).replace(/^(-?)NT\$\s/, '$1')
+}
+
+export function balanceStory({ amount, enteredOn, moneyIn, moneyOut, moves, check }: CashBalance, today: string): string {
+  const day = enteredOn === today ? '今天' : `${formatNearDate(enteredOn)} `
+  const start = check === 'from_phone' ? `手機上原本填的 ${plain(amount)}` : `${day}填 ${plain(amount)}`
+  if (moves.length === 0) {
+    return `${start}，之後沒有收付`
+  }
+  const since = [moneyIn > 0 && `收\u00a0${plain(moneyIn)}`, moneyOut > 0 && `付\u00a0${plain(moneyOut)}`].filter(Boolean)
+  return `${start}，之後${since.join('、')}`
+}
+
+export function checkQuestion({ check, enteredOn, moves }: CashBalance): string {
+  switch (check) {
+    case 'from_phone':
+      return '不知道這個金額是哪天填的，和銀行對一下。'
+    case 'old':
+      return `${formatNearDate(enteredOn)} 之後沒有和銀行對過。`
+    case 'many_moves':
+      return `${formatNearDate(enteredOn)} 之後有 ${moves.length} 筆收付，和銀行對一下。`
+    default:
+      return ''
+  }
+}
+
+export function moveLink({ kind, caseId, milestoneId }: CashMove): string {
+  if (milestoneId) {
+    return installmentPath(caseId, milestoneId)
+  }
+  if (kind === 'client_refund') {
+    return `/cases/${caseId}/settlement`
+  }
+  return `/cases/${caseId}?tab=${kind === 'expense' ? 'expenses' : 'deposits'}`
+}

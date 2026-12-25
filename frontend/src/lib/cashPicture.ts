@@ -76,7 +76,7 @@ export function rescueText({ short, left }: Rescue, items: CashFlowItem[], short
   return left === 0 ? `${when}全部收到，就補得回來。` : `${when}全部收到，最多還差 ${unbrokenMoney(left)}。`
 }
 
-export function collectNote({ kind, originalOn, overdue }: CashFlowItem): string {
+export function collectNote({ kind, originalOn, overdue, longOverdueDays }: CashFlowItem): string {
   const day = monthDay(originalOn)
   if (kind === 'billing_ready') {
     return '可以請款，約一週後收'
@@ -86,6 +86,9 @@ export function collectNote({ kind, originalOn, overdue }: CashFlowItem): string
   }
   if (kind === 'deposit') {
     return `押金該退了，原預計 ${day}`
+  }
+  if (longOverdueDays) {
+    return `逾期 ${longOverdueDays} 天，原應 ${day} 收`
   }
   return overdue ? `逾期，原應 ${day} 收` : `已請款，${day} 前付`
 }

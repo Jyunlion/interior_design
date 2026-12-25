@@ -2,7 +2,7 @@ import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
 import { installmentPath } from './billingTrigger.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { monthDay } from './dateText.ts'
-import { parseMoney, unbrokenMoney } from './format.ts'
+import { formatNearDate, unbrokenMoney } from './format.ts'
 import { materialOrdersAnchor } from './materialOrders.ts'
 
 export type CashFlowMode = 'all' | 'confirmed'
@@ -82,9 +82,15 @@ function agreedPayNote({ on, originalOn, payAt, paymentNote }: CashFlowItem): st
   return `談好的工錢，${day} ${payAt === 'entry' ? '進場' : '完工後'}付${terms}`
 }
 
+const lateReceipts: Partial<Record<CashFlowKind, { what: string; action: string }>> = { retention: { what: '保留款', action: '收' }, deposit: { what: '押金', action: '退' } }
+
 export function itemNote(item: CashFlowItem): string {
   const day = monthDay(item.originalOn)
   const late = item.originalOn < item.on
+  if (item.longOverdueDays) {
+    const { what, action } = lateReceipts[item.kind] ?? { what: '', action: '收' }
+    return `${what}原應 ${formatNearDate(item.originalOn)} ${action}，過了 ${item.longOverdueDays} 天，先估兩週後收`
+  }
   if (item.overdue && item.kind === 'deposit') {
     return `押金逾期未退（原預計 ${monthDay(item.originalOn)} 退）`
   }
@@ -141,30 +147,4 @@ export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind' | 'milestone
   }
   const tab = tabs[item.kind] ?? 'payments'
   return `/cases/${item.caseId}?tab=${tab}`
-}
-
-export const openingBalanceKey = 'cashFlowOpeningBalance'
-
-export function loadOpeningBalance(): string {
-  try {
-    return localStorage.getItem(openingBalanceKey) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-export function saveOpeningBalance(text: string): void {
-  try {
-    if (text.trim() === '') {
-      localStorage.removeItem(openingBalanceKey)
-    } else {
-      localStorage.setItem(openingBalanceKey, text.trim())
-    }
-  } catch {
-    return
-  }
-}
-
-export function openingBalanceOf(text: string): number | null {
-  return text.trim() === '' ? 0 : parseMoney(text)
 }

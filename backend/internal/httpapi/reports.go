@@ -25,6 +25,15 @@ func (a *api) cashFlow(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, flow, err)
 }
 
+func (a *api) saveCashBalance(w http.ResponseWriter, r *http.Request) {
+	var input store.CashBalanceInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	balance, err := a.store.SaveCashBalance(r.Context(), input)
+	respond(w, http.StatusOK, balance, err)
+}
+
 func (a *api) annualSummary(w http.ResponseWriter, r *http.Request) {
 	summary, err := a.store.AnnualSummary(r.Context(), r.URL.Query().Get("year"))
 	respond(w, http.StatusOK, summary, err)

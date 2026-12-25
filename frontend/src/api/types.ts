@@ -2149,6 +2149,7 @@ export type CashFlowItem = {
   amount: number
   expectedPay?: boolean
   milestoneId?: number
+  longOverdueDays?: number
   payAt?: CrewPayMoment
   paymentNote?: string
 }
@@ -2192,6 +2193,7 @@ export type CashFlow = CashFlowTotals & {
   unscheduledAmount: number
   undatedOut: UndatedOutgoing[]
   missingCosts: MissingCost[]
+  balance: CashBalance | null
 }
 
 export type ShareMoneyLine = {
@@ -4732,3 +4734,27 @@ export type CrewDatesTold = CrewDates & { id: number }
 export type CrewDatesToldInput = { visits: CrewDatesTold[] }
 
 export type CrewDatesUntoldInput = { visitIds: number[]; sentAt: string }
+
+export type CashMove = {
+  kind: 'payment' | 'expense' | 'deposit_paid' | 'deposit_refund' | 'client_refund'
+  id: number
+  on: string
+  direction: 'in' | 'out'
+  caseId: number
+  caseName: string
+  label: string
+  amount: number
+  milestoneId?: number
+}
+
+export type CashBalance = {
+  amount: number
+  enteredOn: string
+  moneyIn: number
+  moneyOut: number
+  now: number
+  moves: CashMove[]
+  check?: 'from_phone' | 'old' | 'many_moves'
+}
+
+export type CashBalanceInput = { amount: number; fromPhone: boolean }
