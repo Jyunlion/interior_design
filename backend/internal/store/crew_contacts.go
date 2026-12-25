@@ -69,6 +69,7 @@ type CrewContact struct {
 	CaseCount    int    `json:"caseCount"`
 	CrewContactInput
 	Insurance CrewInsurance `json:"insurance"`
+	Track     *CrewTrack    `json:"track,omitempty"`
 }
 
 type CrewContactAssignment struct {
@@ -101,6 +102,7 @@ type CrewContactDetail struct {
 	Claims      []CrewContactClaim      `json:"claims"`
 	LastPays    []CrewLastPay           `json:"lastPays"`
 	WorkPhotos  []CrewWorkPhoto         `json:"workPhotos"`
+	Record      CrewRecord              `json:"record"`
 
 	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
 
@@ -227,7 +229,16 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 }
 
 func (s *Store) ListCrewContacts(ctx context.Context) ([]CrewContact, error) {
-	return s.queryCrewContacts(ctx, `TRUE`)
+	var contacts []CrewContact
+	var history crewWorkHistory
+	err := s.Together(ctx,
+		readInto(&contacts, func(ctx context.Context) ([]CrewContact, error) { return s.queryCrewContacts(ctx, `TRUE`) }),
+		readInto(&history, s.allCrewWork))
+	if err != nil {
+		return nil, err
+	}
+	history.addTracks(contacts)
+	return contacts, nil
 }
 
 func (s *Store) getCrewContact(ctx context.Context, id int64) (CrewContact, error) {
@@ -403,6 +414,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		readOf(&detail.LastPays, id, s.crewContactLastPays),
 		readOf(&detail.Payments, id, s.crewContactPayments),
 		readOf(&detail.WorkPhotos, id, s.crewContactPhotos),
+		readOf(&detail.Record, id, s.crewRecord),
 		readOf(&detail.StatementToken, id, s.CrewStatementToken),
 		readOf(&detail.StatementOpens, id, s.crewStatementOpens),
 		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),

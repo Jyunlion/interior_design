@@ -58,6 +58,29 @@ describe('CrewDoneReview', () => {
     expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('阿明師傅您好，「林宅」水電我看過了，確認完工'))
   })
 
+  it('offers one private line after confirming, which one tap skips', async () => {
+    const fetchMock = stubFetch()
+    const confirmed = { ...assignment, doneConfirmedAt: '2026-12-21T02:00:00Z' }
+    const confirm = async () => {
+      const view = render(<CrewDoneReview assignment={assignment} run={runNow} />)
+      fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+      await screen.findByText('已確認完工，告訴師傅')
+      view.rerender(<MemoryRouter><CrewDoneReview assignment={confirmed} run={runNow} /></MemoryRouter>)
+      return view
+    }
+    const first = await confirm()
+    fireEvent.click(screen.getByRole('button', { name: '不用' }))
+    expect(screen.queryByRole('form', { name: '記一句阿明這次做得怎麼樣' })).toBeNull()
+    expect(bodyOf(fetchMock, '/crew-memo')).toBeNull()
+    first.unmount()
+
+    await confirm()
+    fireEvent.change(screen.getByRole('textbox', { name: /記一句阿明這次做得怎麼樣/ }), { target: { value: '會準時' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('✓ 記下了，下次選師傅時會看到')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, '/api/schedule/4/crew-memo')).toEqual({ method: 'PUT', body: { memo: '會準時' } })
+  })
+
   const added = { id: 2, space: '廚房', kind: '雙插', quantity: 1, heightCm: 110, purpose: '中島', note: '' }
   const doneChange = { outlets: { before: [], after: [added] }, outletsWaiting: 'confirm' as const }
 

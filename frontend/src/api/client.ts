@@ -1,4 +1,5 @@
 import type {
+  ConfirmedCrewDone,
   AgreedDesign,
   FinalDesign,
   AnnualSummary,
@@ -564,7 +565,7 @@ export const api = {
   setCrewHandoffHidden: (id: number, input: CrewHandoffHiddenInput) =>
     request<CrewAssignment>('PUT', `/schedule/${id}/handoff-hidden`, crewHandoffHiddenInput(input)),
   setCrewDoneConfirmed: (id: number, input: CrewDoneConfirmInput) =>
-    request<CrewAssignment>('PUT', `/schedule/${id}/done-confirmed`, crewDoneConfirmInput(input)),
+    request<ConfirmedCrewDone>('PUT', `/schedule/${id}/done-confirmed`, crewDoneConfirmInput(input)),
   requestCrewRework: (id: number, input: CrewReworkInput) => request<CrewAssignment>('POST', `/schedule/${id}/rework`, crewReworkInput(input)),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),

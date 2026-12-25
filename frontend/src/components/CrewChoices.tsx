@@ -1,5 +1,6 @@
 import type { CrewContact } from '../api/types.ts'
 import { crewsForTrade } from '../lib/crewPrices.ts'
+import CrewGlance from './crews/CrewGlance.tsx'
 import NewCrewContact from './NewCrewContact.tsx'
 
 type Props = { contacts: CrewContact[]; trade: string; asked: number[]; chosen: number[]; onChange: (chosen: number[]) => void; onAdded: (contact: CrewContact) => void }
@@ -15,6 +16,7 @@ function CrewChoices({ contacts, trade, asked, chosen, onChange, onAdded }: Prop
         <span>
           {contact.name}
           {contact.trades.length > 0 && <span className="muted">　{contact.trades.join('、')}</span>}
+          <CrewGlance track={contact.track} />
         </span>
       </label>
     )

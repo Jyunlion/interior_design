@@ -10,6 +10,7 @@ import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, Cre
 import {
   conflictNotice,
   contactPatch,
+  contactForPayee,
   contactsByTrade,
   crewAutofill,
   crewOptions,
@@ -30,6 +31,7 @@ import SiteReminders from '../schedule/SiteReminders.tsx'
 import VisitHead from '../schedule/VisitHead.tsx'
 import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { crewOptionText } from '../../lib/crewRecord.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
 import { crewFold } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
@@ -66,6 +68,7 @@ import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
+import CrewGlance from '../crews/CrewGlance.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewWorkOrders from './CrewWorkOrders.tsx'
@@ -433,6 +436,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           <DraftSheet
             caseData={caseData}
             visits={assignments}
+            contacts={contacts}
             saved={{ photoLists, workStandards, listedElsewhere: listedPhotoNames(assignments) }}
             needs={formNeeds}
             today={today}
@@ -596,7 +600,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
               <optgroup key={group.trade} label={group.trade}>
                 {group.contacts.map((contact) => (
                   <option key={`${group.trade}-${contact.id}`} value={`${contact.id}|${group.trade}`}>
-                    {[contact.name, contact.trades.join('、'), contact.phone].filter(Boolean).join('・')}
+                    {crewOptionText(contact)}
                   </option>
                 ))}
               </optgroup>
@@ -640,6 +644,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
           </datalist>
         </label>
       </div>
+      <CrewGlance track={contactForPayee(contacts, input.crewName)?.track} />
       {rename === 'unknown' && (
         <div className={replaced ? 'notice notice--warning stack' : 'stack'} role="group" aria-label="換師傅">
           {replaced && (

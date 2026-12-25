@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewContact, CrewContactDetail } from '../api/types.ts'
+import type { CrewContact, CrewContactDetail, CrewRecord } from '../api/types.ts'
 import CrewsPage from './CrewsPage.tsx'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -9,6 +9,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', aliases: [], lastWorkedOn: '2026-12-11', caseCount: 2 }
+const noRecord: CrewRecord = { jobs: 0, kept: 0, asked: 0, reworks: 0, defects: 0, failedRechecks: 0, lastMemo: '', lastMemoCase: '', cases: [] }
 const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }
 
 function stubScroll(): Element[] {
@@ -192,6 +193,12 @@ describe('one crew member', () => {
         { amount: 30000, trade: '泥作', caseId: 9, caseName: '陳宅', startsOn: '2026-09-15' },
       ],
       workPhotos: [{ photoId: 91, caseName: '王宅', trade: '水電', takenOn: '2026-11-02' }],
+      record: {
+        ...noRecord,
+        jobs: 1,
+        kept: 1,
+        cases: [{ caseId: 7, caseName: '王宅', defects: 0, failedRechecks: 0, defectsShared: false, jobs: [{ id: 4, trade: '水電', startsOn: '2026-11-01', endsOn: '2026-11-03', reported: true, dates: 'kept', rework: false, agreedPay: 65000, dayRate: null, workerDays: 0, memo: '收邊細' }] }],
+      },
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
       claims: [
         { id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
@@ -219,8 +226,13 @@ describe('one crew member', () => {
     const ahead = screen.getByRole('region', { name: '接下來的行程' })
     expect(within(ahead).getByRole('link', { name: /林辦公室/ })).toHaveTextContent('還沒確認')
     expect(within(screen.getByRole('region', { name: '師傅的施工照片' })).getByRole('button', { name: '看大圖：王宅 水電 第 1 張' })).toBeInTheDocument()
-    const history = screen.getByRole('region', { name: '合作過的案件' })
-    expect(within(history).getByText('合作過 1 案')).toBeInTheDocument()
+    const history = screen.getByRole('region', { name: '合作紀錄' })
+    expect(within(history).getByText('合作 1 案，做過 1 次。')).toBeInTheDocument()
+    expect(within(history).getByText('「收邊細」')).toBeInTheDocument()
+    fireEvent.click(within(history).getByRole('button', { name: '改這句：王宅 水電' }))
+    fireEvent.change(within(history).getByRole('textbox'), { target: { value: '收邊細、會準時' } })
+    fireEvent.click(within(history).getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/schedule/4/crew-memo', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ memo: '收邊細、會準時' }) })))
     expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
     const money = screen.getByRole('region', { name: '付給師傅的款項' })
     expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
@@ -253,6 +265,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       recentPaid: [],
       claims: [pendingClaim],
       statementToken: '',
@@ -315,6 +328,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       recentPaid: [],
       claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, recorded: 0, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
@@ -377,6 +391,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       recentPaid: [],
       claims: [
         { ...claim, id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝' },
@@ -435,6 +450,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       recentPaid: [],
       claims: [{ id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' }],
       statementToken: '',
@@ -470,6 +486,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       statementToken: token,
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -533,6 +550,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -585,7 +603,7 @@ describe('one crew member', () => {
 
   it('calls or sends the schedule from the card, and keeps edit and delete in the menu', async () => {
     const requests: string[] = []
-    const detail = { contact: ming, assignments: [], payments: [], paidTotal: 0, unpaidTotal: 0, recentPaid: [], claims: [], payeeSuggestions: [], lastPays: [], workPhotos: [], statementToken: '', statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 }, latestStatementReply: null, scheduleToken: 'sched1', scheduleLastOpenedAt: null }
+    const detail = { contact: ming, assignments: [], payments: [], paidTotal: 0, unpaidTotal: 0, recentPaid: [], claims: [], payeeSuggestions: [], lastPays: [], workPhotos: [], record: noRecord, statementToken: '', statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 }, latestStatementReply: null, scheduleToken: 'sched1', scheduleLastOpenedAt: null }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -632,6 +650,7 @@ describe('one crew member', () => {
       payeeSuggestions: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       statementToken: 'tok1',
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
       latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
@@ -665,6 +684,7 @@ describe('one crew member', () => {
       claims: [],
       lastPays: [],
       workPhotos: [],
+      record: noRecord,
       payeeSuggestions: aliases.length > 0 ? [] : [{ payee: '水電阿明', count: 2, trades: ['水電'] }],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
