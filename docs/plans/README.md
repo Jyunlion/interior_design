@@ -332,3 +332,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-book](2026-12-24-crew-book.md) | 師傅通訊錄：誰這兩週沒排、上次哪一案、一鍵撥打或傳行程，師傅名片 | #590 |
 | [site-schedule-tab](2026-12-24-site-schedule-tab.md) | 工地排程分頁：今天在場、現場問題一件一件回、捲尺時間軸、提醒收成一行 | #591 |
 | [final-and-spaces](2026-12-24-final-and-spaces.md) | 定案總覽分等業主／換你並一次提醒、空間總覽用圖認、會議紀錄先看決定 | #592 |
+| [early-acceptance-sign](2026-12-25-early-acceptance-sign.md) | 工程做完才能簽驗收，簽錯可以取消並留下紀錄 | #601 |
+| [crew-defect-link](2026-12-25-crew-defect-link.md) | 師傅點缺失訊息先看到缺失，複驗看得到上次原因與照片 | #596、#597 |
+| [swap-decided-material](2026-12-25-swap-decided-material.md) | 業主想換已定的選材：帶好空間與數量、原本→改成、只開差額變更單 | #594 |
+| [money-ready-first](2026-12-25-money-ready-first.md) | 簽完驗收就提醒請款，業主回報匯款排在前面 | #603 |
+| [offline-off-cleanup](2026-12-25-offline-off-cleanup.md) | 關掉離線功能後幾秒內清掉手機上的暫存 | #600 |
