@@ -151,7 +151,33 @@ func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 	return todos
 }
 
+var askedAfterAcceptance = map[clientTodoKind]bool{
+	todoQuote:       true,
+	todoChangeOrder: true,
+	todoPayment:     true,
+	todoDesignFee:   true,
+	todoAdvance:     true,
+	todoSettlement:  true,
+	todoHandover:    true,
+	todoTask:        true,
+}
+
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := everyClientTodo(today, sources)
+	if sources.Case.AcceptedAt == nil {
+		return todos
+	}
+	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return !askedAfterAcceptance[todo.Kind] })
+}
+
+func neverConfirmedTodos(today string, sources clientTodoSources) []clientTodo {
+	if sources.Case.AcceptedAt == nil {
+		return nil
+	}
+	return slices.DeleteFunc(everyClientTodo(today, sources), func(todo clientTodo) bool { return askedAfterAcceptance[todo.Kind] })
+}
+
+func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 	todos := append(designAgreementTodos(today, sources.DesignAgreements), listTodo(todoNeeds, "依空間整理的需求", sources.NeedsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { RepairRequest, ShareView } from '../../api/types.ts'
+import { repairSectionId } from '../../lib/afterAcceptance.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
@@ -126,7 +127,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
   const handled = repairs.filter((repair) => repair.status !== 'open')
   return (
     <>
-      <h2 id="repair-section">保固報修</h2>
+      <h2 id={repairSectionId}>保固報修</h2>
       {showForm && (
         <RepairForm
           token={token}

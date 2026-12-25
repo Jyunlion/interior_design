@@ -2,6 +2,7 @@ import { shareSignatureUrl } from '../../api/client.ts'
 import { useState } from 'react'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
+import { warrantyPath } from '../../lib/afterAcceptance.ts'
 import { leftToSign } from '../../lib/acceptanceItems.ts'
 import { loadDefectDraft, waitsForAnswer } from '../../lib/clientDefects.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -29,7 +30,7 @@ function AcceptanceNextSteps({ warrantyEndsOn, progressToken }: { warrantyEndsOn
         <li>{progressToken ? '之後有東西要修，打開進度頁拍照報修。' : '之後有東西要修，直接用 LINE 跟設計師說。'}</li>
       </ul>
       {progressToken && !cameFromProgress && (
-        <a className="button button--primary no-print" href={`/s/${progressToken}`}>
+        <a className="button button--primary no-print" href={warrantyPath(progressToken, warrantyEndsOn)}>
           看保固與報修
         </a>
       )}

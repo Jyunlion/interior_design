@@ -2047,3 +2047,5 @@ CREATE TABLE IF NOT EXISTS studio_cost_months (
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_at TEXT;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_told_at TEXT;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS called_off_before TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE defect_reports ADD COLUMN IF NOT EXISTS answer_untold BOOLEAN NOT NULL DEFAULT FALSE;

@@ -289,6 +289,7 @@ export type Case = CaseInput & {
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
   designStage?: DesignStage | null
+  neverConfirmed?: CaseClientTodo[]
   coverPhotoId?: number
   sample?: boolean
 }
@@ -4680,7 +4681,7 @@ export type AcceptanceHold = { kind: 'payment_requested' | 'payment_received' | 
 
 export type CancelledAcceptance = { id: number; acceptedAt: string; acceptedBy: string; signature: string; reason: string; cancelledAt: string }
 
-export type AcceptanceRecord = { holds: AcceptanceHold[]; cancelled: CancelledAcceptance[] }
+export type AcceptanceRecord = { holds: AcceptanceHold[]; cancelled: CancelledAcceptance[]; token?: string }
 
 export type CancelAcceptanceInput = { reason: string }
 
@@ -4718,6 +4719,7 @@ export type DefectReport = {
   resolvedAt: string | null
   photoIds: number[]
   mark?: PunchItemInput['mark']
+  untold?: boolean
 }
 
 export type ShareDefectReport = Pick<DefectReport, 'id' | 'location' | 'description' | 'status' | 'createdAt' | 'photoIds' | 'mark'> & { reply?: string }
@@ -4841,3 +4843,5 @@ export type LeftoverVisit = CrewDates & {
 export type LeftoverVisits = { coming: LeftoverVisit[]; calledOff: LeftoverVisit[] }
 
 export type VisitsCalledOffInput = { visitIds: number[] }
+
+export type DefectAnswersToldInput = { ids: number[] }

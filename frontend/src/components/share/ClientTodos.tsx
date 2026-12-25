@@ -112,7 +112,7 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
       {children}
       {(restShown.length > 0 || nothingLeft || waiting.length > 0 || doneTasks.length > 0) && (
         <section className="client-todos" aria-label="待您處理">
-          {restShown.length > 0 && <RestOfTodos open={rest} shown={restShown.length} today={today}>{listOf('rest', restShown)}</RestOfTodos>}
+          {restShown.length > 0 && <RestOfTodos open={rest} shown={restShown.length} today={today} accepted={accepted}>{listOf('rest', restShown)}</RestOfTodos>}
           {nothingLeft && (
             <p id={clientTodosTitleId} className="muted" tabIndex={-1}>
               目前沒有需要您處理的事。
@@ -140,13 +140,13 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
   )
 }
 
-function RestOfTodos({ open, shown, today, children }: { open: ClientTodoEntry[]; shown: number; today: string; children: ReactNode }) {
-  const [folds, setFolds] = useState(shown > 1)
-  if (shown > 1 && !folds) {
+function RestOfTodos({ open, shown, today, accepted, children }: { open: ClientTodoEntry[]; shown: number; today: string; accepted: boolean; children: ReactNode }) {
+  const [folds, setFolds] = useState(shown > 1 && !accepted)
+  if (shown > 1 && !folds && !accepted) {
     setFolds(true)
   }
   const heading = (
-    <h2 id={clientTodosTitleId} tabIndex={-1}>
+    <h2 id={accepted ? undefined : clientTodosTitleId} tabIndex={-1}>
       {restHeading(open)}
     </h2>
   )

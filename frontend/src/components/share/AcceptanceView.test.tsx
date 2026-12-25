@@ -62,6 +62,25 @@ describe('marking what needs fixing on the acceptance page', () => {
     expect(screen.getByRole('button', { name: '拍照圈給設計師' })).toBeInTheDocument()
   })
 
+  it('takes the red error away as soon as a photo or a sentence is there', async () => {
+    show()
+    openForm()
+    const send = () => fireEvent.click(form().getByRole('button', { name: '送給設計師' }))
+    send()
+    expect(form().getByRole('alert')).toHaveTextContent('請拍照，或寫一句哪裡要修')
+    type('哪裡要修', '櫃')
+    expect(form().queryByRole('alert')).toBeNull()
+    type('哪裡要修', '')
+    send()
+    fireEvent.change(form().getByLabelText('拍照或選照片'), { target: { files: [new File(['x'], 'door.png', { type: 'image/png' })] } })
+    await form().findByRole('button', { name: '點照片，圈出要修的地方' })
+    expect(form().queryByRole('alert')).toBeNull()
+    send()
+    expect(form().getByRole('alert')).toHaveTextContent('請輸入您的姓名')
+    type('您的姓名', '林太太')
+    expect(form().queryByRole('alert')).toBeNull()
+  })
+
   it('keeps what was written after a failed send, and sends it again under the same key', async () => {
     answer = () => json({ error: '系統忙碌中' }, 500)
     const { unmount } = show()

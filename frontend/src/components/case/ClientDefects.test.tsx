@@ -10,7 +10,7 @@ let reports: DefectReport[]
 let sent: { path: string; body: unknown }[]
 const onChanged = vi.fn()
 
-const show = () => render(<ClientDefects caseId={7} items={[]} onChanged={onChanged} />)
+const show = () => render(<ClientDefects of={{ id: 7, name: '林宅', clientName: '王小姐' }} items={[]} onChanged={onChanged} />)
 const row = (what: string) => within(screen.getByRole('listitem', { name: new RegExp(what) }))
 const bodyOf = (end: string) => sent.find(({ path }) => path.endsWith(end))?.body
 
@@ -24,7 +24,7 @@ beforeEach(() => {
       sent.push({ path, body: init.body ? JSON.parse(String(init.body)) : null })
       reports = []
     }
-    return new Response(JSON.stringify(path.endsWith('/defect-reports') ? reports : path.endsWith('/needs') ? { needs: [] } : []), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    return new Response(JSON.stringify(path.endsWith('/defect-reports') ? reports : path.endsWith('/acceptance') ? { holds: [], cancelled: [], token: 'acc' } : path.endsWith('/needs') ? { needs: [] } : []), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
 
@@ -67,6 +67,27 @@ describe('spots the client circled', () => {
     fireEvent.click(screen.getByRole('button', { name: '這是正常現象，不影響使用' }))
     fireEvent.click(reply)
     await waitFor(() => expect(bodyOf('/defect-reports/5/decline')).toEqual({ reply: '這是正常現象，不影響使用' }))
+  })
+
+  it('tells the client every answer in one message, which goes away once sent', async () => {
+    reports = [
+      { ...drawer, status: 'accepted', punchItemId: 9, untold: true },
+      { ...paint, status: 'declined', reply: '材料本來的紋路或色差', untold: true },
+      { ...paint, id: 6, status: 'declined', reply: '上次說過的' },
+    ]
+    show()
+    expect(await screen.findByText('告訴業主 2 處的回覆')).toBeInTheDocument()
+    const line = screen.getByRole('link', { name: '傳到 LINE' })
+    const message = decodeURIComponent(line.getAttribute('href')!)
+    expect(message).toContain('您在「林宅」圈的 2 處我看過了')
+    expect(message).toContain('會請師傅處理（1 處）：\n・廚房：櫃門關不緊')
+    expect(message).toContain('・主臥：牆面油漆不平\n　材料本來的紋路或色差')
+    expect(message).toMatch(/\/s\/acc$/)
+    expect(message).not.toContain('上次說過的')
+    fireEvent.click(line)
+    expect(await screen.findByText('✓ 回覆已傳給業主')).toBeInTheDocument()
+    expect(bodyOf('/cases/7/defect-reports/told')).toEqual({ ids: [4, 5] })
+    expect(screen.queryByText(/^告訴業主/)).toBeNull()
   })
 
   it('can take an answer back', async () => {

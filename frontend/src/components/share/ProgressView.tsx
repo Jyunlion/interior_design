@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
 import { sharePhotoUrl } from '../../api/client.ts'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
+import { repairSectionId, warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
 import { agreedDesignPath } from '../../lib/share.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -44,6 +45,7 @@ import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import WeekAhead from './WeekAhead.tsx'
 import WeeklyStories from './WeeklyStories.tsx'
+import '../../styles/finished-home.css'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
@@ -72,6 +74,23 @@ function warrantyLine({ warranty }: Progress): string {
   return longest && longest.status !== 'expired' ? `保固到 ${formatPlanDay(longest.endsOn)}` : ''
 }
 
+function FinishedLines({ acceptedOn, warranty }: { acceptedOn: string; warranty: string }) {
+  return (
+    <>
+      <p className="finished-home__headline">
+        完工了<span>{acceptedOn}</span>
+      </p>
+      {warranty && (
+        <p>
+          <FoldLink className="finished-home__warranty" to={warrantyCardId}>
+            {warranty}，看保固與報修
+          </FoldLink>
+        </p>
+      )}
+    </>
+  )
+}
+
 function ProgressView({ token, progress, studio, finishOn, calendar, masthead, clientName = '', children, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
   const [opened, openDocument, closeDocument] = useOpenedDocument()
@@ -81,7 +100,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const viewing = usePhotoViewing()
   const startReport = () => {
     flushSync(() => setReporting(true))
-    document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    document.getElementById(repairSectionId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
   if (opened) {
     return (
@@ -136,113 +155,142 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
       />
     </>
   )
+  const agreed = (
+    <>
+      {hasAgreedDesign(progress) && (
+        <Link className="group__link measure-link" to={agreedDesignPath(token)}>
+          <span className="group__main">
+            <span className="group__title">定案內容</span>
+            <span className="muted">您確認過的提案、選材、櫃體和插座，可以列印</span>
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </Link>
+      )}
+      {progress.documents.length > 0 && (
+        <ShareFold id="client-drawings-title" title="圖面與合約" meta={`${progress.documents.length} 份`}>
+          <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" plans={progress.plans} />
+        </ShareFold>
+      )}
+      <ClientDocumentList
+        lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
+        designAgreement={progress.designAgreement}
+        constructionContract={progress.constructionContract}
+        proposals={progress.proposals ?? []}
+        quote={progress.quote ?? null}
+        changeOrders={progress.changeOrders}
+        onOpen={openDocument}
+      />
+      <ConfirmedSelections token={token} selections={progress.selections} />
+    </>
+  )
+  const heading = accepted ? { ...masthead, period: '' } : masthead
+  const todos = (
+    <ClientTodos
+      token={token}
+      todos={accepted ? progress.todos.filter(({ kind }) => kind !== 'feedback') : progress.todos}
+      doneTasks={progress.doneTasks}
+      appointments={progress.appointments}
+      designChanges={progress.designDateChanges}
+      money={progress.money}
+      accepted={accepted}
+      onUpdated={onUpdated}
+    >
+      {accepted ? (
+        warranty
+      ) : (
+        <>
+          {stories}
+          {progress.siteLogs.length > 0 && logs}
+        </>
+      )}
+    </ClientTodos>
+  )
+  const money = <PaymentOverview money={progress.money} listedTokens={todoTokens} />
+  const handedOver = progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>
+  const schedule = <ScheduleChart items={progress.schedule} today={today} />
+  const extras = (
+    <>
+      <ClientItemSizes token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
+      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={accepted} onUpdated={onUpdated} />
+      <ClientRequestSection token={token} requests={progress.requests} changeOrders={progress.changeOrders} canRequest={progress.canRequest} onUpdated={onUpdated} />
+    </>
+  )
   return (
     <SharedSignerFieldContext.Provider value={signer}>
       <section className="stack progress-page">
-        <ProgressHero token={token} masthead={masthead} photo={progress.photo} onOpen={viewing.open}>
+        <ProgressHero token={token} masthead={heading} photo={progress.photo} onOpen={viewing.open}>
           <div className="progress-hero__stage">
-            {design && (
+            {accepted ? (
+              <FinishedLines acceptedOn={masthead.period} warranty={warrantyLine(progress)} />
+            ) : (
               <>
-                <p className="stage-card__headline">{design.now}</p>
-                {design.next && <p>{design.next}</p>}
+                {design && (
+                  <>
+                    <p className="stage-card__headline">{design.now}</p>
+                    {design.next && <p>{design.next}</p>}
+                  </>
+                )}
+                {stage && <StageCard stage={stage} note={warrantyLine(progress)} countdown={design ? '' : finishCountdown(home, today)} className={design ? 'stage-card--quiet' : ''} />}
+                {news && (
+                  <p className="progress-hero__news">
+                    {news}
+                    {progress.schedule.length > 0 && <FoldLink to="schedule-chart-title">看新的日期</FoldLink>}
+                  </p>
+                )}
               </>
-            )}
-            {stage && <StageCard stage={stage} note={warrantyLine(progress)} countdown={design ? '' : finishCountdown(home, today)} className={design ? 'stage-card--quiet' : ''} />}
-            {news && (
-              <p className="progress-hero__news">
-                {news}
-                {progress.schedule.length > 0 && <FoldLink to="schedule-chart-title">看新的日期</FoldLink>}
-              </p>
             )}
           </div>
         </ProgressHero>
         {children}
-        <ClientTodos
-          token={token}
-          todos={progress.todos}
-          doneTasks={progress.doneTasks}
-          appointments={progress.appointments}
-          designChanges={progress.designDateChanges}
-          money={progress.money}
-          accepted={accepted}
-          onUpdated={onUpdated}
-        >
-          {accepted ? (
-            album
-          ) : (
-            <>
-              {stories}
-              {progress.siteLogs.length > 0 && logs}
-            </>
-          )}
-        </ClientTodos>
-        {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
+        {todos}
         {accepted ? (
           <>
-            {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
-            {warranty}
-            <Link className="button button--secondary" to={`/s/${token}/closing`}>
-              結案資料（保固卡、點交、圖面、付款紀錄）
-            </Link>
-            {feedback}
+            {handedOver}
+            {money}
             {visits}
+            {feedback}
+            <section className="stack finished-home__part" aria-labelledby="finished-papers-title">
+              <h2 id="finished-papers-title">完工資料</h2>
+              {album}
+              <Link className="group__link measure-link" to={`/s/${token}/closing`}>
+                <span className="group__main">
+                  <span className="group__title">結案資料</span>
+                  <span className="muted">保固卡、點交、圖面、付款紀錄，可以列印</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+              {agreed}
+            </section>
+            <section className="stack finished-home__part" aria-labelledby="finished-history-title">
+              <h2 id="finished-history-title">施工過程</h2>
+              {schedule}
+              {extras}
+              {stories}
+              {logs}
+            </section>
           </>
         ) : (
           <>
+            {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
             {progress.siteLogs.length === 0 && logs}
             <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />
-            {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
+            {handedOver}
             <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
             {visits}
-            <ScheduleChart items={progress.schedule} today={today} />
+            {schedule}
             {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}
-          </>
-        )}
-        <PaymentOverview money={progress.money} listedTokens={todoTokens} />
-        <ClientItemSizes token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
-        <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={accepted} onUpdated={onUpdated} />
-        <ClientRequestSection token={token} requests={progress.requests} changeOrders={progress.changeOrders} canRequest={progress.canRequest} onUpdated={onUpdated} />
-        {accepted ? (
-          <>
-            {stories}
-            {logs}
-            <ScheduleChart items={progress.schedule} today={today} />
-          </>
-        ) : (
-          <>
+            {money}
+            {extras}
             {album}
             {feedback}
             {warranty}
+            <div className="stack progress-page__papers">{agreed}</div>
           </>
         )}
-        <div className="stack progress-page__papers">
-          {hasAgreedDesign(progress) && (
-            <Link className="group__link measure-link" to={agreedDesignPath(token)}>
-              <span className="group__main">
-                <span className="group__title">定案內容</span>
-                <span className="muted">您確認過的提案、選材、櫃體和插座，可以列印</span>
-              </span>
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          )}
-          {progress.documents.length > 0 && (
-            <ShareFold id="client-drawings-title" title="圖面與合約" meta={`${progress.documents.length} 份`}>
-              <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" plans={progress.plans} />
-            </ShareFold>
-          )}
-          <ClientDocumentList
-            lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
-            designAgreement={progress.designAgreement}
-            constructionContract={progress.constructionContract}
-            proposals={progress.proposals ?? []}
-            quote={progress.quote ?? null}
-            changeOrders={progress.changeOrders}
-            onOpen={openDocument}
-          />
-          <ConfirmedSelections token={token} selections={progress.selections} />
-        </div>
         {viewed >= 0 && (
           <Suspense fallback={null}>
             <PhotoViewer photos={photos} start={viewed} photoSrc={(id) => sharePhotoUrl(token, id)} onClose={viewing.close} />

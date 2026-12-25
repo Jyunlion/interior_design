@@ -123,6 +123,9 @@ func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithS
 	for i := range cases {
 		todos := waitingForClient(buildClientTodos(today, *sources[cases[i].ID]))
 		noteUnsentShares(&cases[i].Summary, todos)
+		if cases[i].AcceptedAt != nil {
+			cases[i].Summary.ListsAsked, cases[i].Summary.ProposalsAsked = nil, nil
+		}
 		cases[i].Summary.DrawingsWaiting = countWaitingDrawings(todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
 		reminds := countRemindsDue(withoutBlocked(todos, &cases[i].Summary), today)
@@ -201,6 +204,8 @@ type caseDetail struct {
 	Stage       *shareStage        `json:"stage"`
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 	DesignStage *designStage       `json:"designStage,omitempty"`
+
+	NeverConfirmed []designerClientTodo `json:"neverConfirmed,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
@@ -236,6 +241,9 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 	}
 	today := a.store.Now().In(taipei)
 	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
+	for _, todo := range neverConfirmedTodos(today.Format(time.DateOnly), *sources) {
+		detail.NeverConfirmed = append(detail.NeverConfirmed, designerTodo(todo, dateOnlyIn(today)))
+	}
 	detail.Stage = progressStage(c.Case, assignments, scope, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
 	facts.Building = constructionBegan(detail.Stage)
 	design := designStageOf(facts, *sources, c.Summary.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly))

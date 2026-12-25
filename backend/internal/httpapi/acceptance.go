@@ -23,6 +23,7 @@ func (a *api) registerAcceptance(mux *http.ServeMux) {
 type acceptanceRecord struct {
 	Holds     []store.AcceptanceHold      `json:"holds"`
 	Cancelled []store.CancelledAcceptance `json:"cancelled"`
+	Token     string                      `json:"token"`
 }
 
 func (a *api) acceptanceLink(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +56,7 @@ func (a *api) getAcceptanceRecord(w http.ResponseWriter, r *http.Request) {
 func (a *api) acceptanceRecord(ctx context.Context, caseID int64) (acceptanceRecord, error) {
 	var record acceptanceRecord
 	err := a.store.Together(ctx, readByID(&record.Holds, caseID, a.store.AcceptanceHolds), readByID(&record.Cancelled, caseID, a.store.CancelledAcceptances))
+	record.Token = a.store.ActiveShareToken(ctx, store.ShareAcceptance, caseID)
 	return record, err
 }
 

@@ -19,14 +19,17 @@ function bill(name: string, amount: number, token: string): ShareMoneyLine {
   return { name, amount, status: 'requested', dueOn: '2099-01-05', token } as ShareMoneyLine
 }
 
-function show(changes: Partial<Progress>, lines: ShareMoneyLine[] = []) {
-  const progress = {
+function progressOf(changes: Partial<Progress>, lines: ShareMoneyLine[] = []): Progress {
+  return {
     siteLogs: [], changeOrders: [], payments: [], upcoming: [], schedule: [], selections: [], finishChanges: [], documents: [], designFees: [], repairs: [], requests: [], todos: [],
     canRepair: false, canRequest: false, warranty: null, summary: {},
     money: { contractReady: false, construction: { ...nothing, lines }, retentionHeld: 0, designFees: nothing, advances: nothing, paidTotal: 0, remainingTotal: 0 },
     ...changes,
   } as unknown as Progress
-  return render(<ProgressView token="t" progress={progress} masthead={masthead} onUpdated={() => undefined} />)
+}
+
+function show(changes: Partial<Progress>, lines: ShareMoneyLine[] = []) {
+  return render(<ProgressView token="t" progress={progressOf(changes, lines)} masthead={masthead} onUpdated={() => undefined} />)
 }
 
 describe('ProgressView', () => {
@@ -77,6 +80,40 @@ describe('ProgressView', () => {
     listed.unmount()
     show({ todos: [payment] }, [bill('木作', 90000, 'p1'), bill('油漆', 10000, 'p2')])
     expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 100,000\s*共 2 筆，最早 1\/5/ })).toHaveAttribute('href', '#money-card-title')
+  })
+
+  describe('after the acceptance', () => {
+    const finished: Partial<Progress> = {
+      acceptedAt: '2026-12-25T02:00:00Z',
+      canRepair: true,
+      warranty: { months: 12, startsOn: '2026-12-25', endsOn: '2027-12-25', daysLeft: 365, status: 'active', items: [] },
+      stage: { phase: 'accepted', current: [], next: [] },
+      todos: [
+        { kind: 'handover', title: '交屋點交簽收', count: 2, overdue: false, token: 'h1' },
+        { kind: 'settlement', title: '結算單 第 1 版', overdue: false, token: 's1' },
+        { kind: 'feedback', title: '完工回饋', overdue: false },
+      ],
+      feedback: { submitted: false, rating: 0, comment: '', displayName: '', consentPhotos: false, consentQuote: false, submittedAt: null, editableUntil: null, editable: false },
+      siteLogs: [log(1, '2026-12-16', [])],
+    }
+
+    it('is the page of a finished home: warranty, what is still open, then papers and history', () => {
+      render(<ProgressView token="t" progress={progressOf(finished, [bill('尾款', 90000, 'p1')])} masthead={{ ...masthead, period: '已於 2026/12/25 驗收' }} onUpdated={() => undefined} />)
+      const top = screen.getByRole('banner')
+      expect(top).toHaveTextContent('完工了已於 2026/12/25 驗收保固到 2027/12/25')
+      expect(within(top).queryByRole('region', { name: '工程階段' })).toBeNull()
+      expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual(['保固卡', '有 2 件想請您處理', '款項', '完工回饋', '完工資料', '施工過程', '施工日誌'])
+      const open = within(screen.getByRole('region', { name: '待您處理' }))
+      expect(open.getAllByRole('listitem')).toHaveLength(2)
+      expect(open.queryByRole('group')).toBeNull()
+      expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 90,000/ })).toHaveAttribute('href', '/s/p1')
+    })
+
+    it('says nothing is asked when only the feedback is left', () => {
+      show({ ...finished, todos: finished.todos!.slice(2) })
+      expect(screen.queryByRole('region', { name: '待您處理' })).toBeNull()
+      expect(screen.queryByText(/想請您/)).toBeNull()
+    })
   })
 
   describe('the story of the week', () => {

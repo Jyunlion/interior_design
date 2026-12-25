@@ -22,6 +22,7 @@ func (a *api) registerDefectReports(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/cases/{id}/defect-reports":         a.listDefectReports,
 		"POST /api/cases/{id}/defect-reports/accept": a.acceptDefectReports,
+		"POST /api/cases/{id}/defect-reports/told":   a.recordDefectAnswersTold,
 		"POST /api/defect-reports/{id}/decline":      a.declineDefectReport,
 		"POST /api/defect-reports/{id}/reopen":       a.reopenDefectReport,
 	}
@@ -68,6 +69,22 @@ func (a *api) acceptDefectReports(w http.ResponseWriter, r *http.Request) {
 	}
 	reports, err := a.store.ListDefectReports(r.Context(), id)
 	respond(w, http.StatusOK, reports, err)
+}
+
+func (a *api) recordDefectAnswersTold(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.DefectAnswersToldInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.RecordDefectAnswersTold(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) declineDefectReport(w http.ResponseWriter, r *http.Request) {
