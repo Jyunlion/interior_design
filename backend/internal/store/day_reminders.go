@@ -42,7 +42,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			appointments, err = s.ListAppointmentsBetween(ctx, day, day)
+			appointments, err = s.ListVisitsBetween(ctx, day, day)
 			return err
 		})
 	if err != nil {
@@ -58,7 +58,9 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	}
 	caseIDs := make([]int64, 0, len(appointments))
 	for _, appointment := range appointments {
-		caseIDs = append(caseIDs, appointment.CaseID)
+		if appointment.IntakeID == 0 {
+			caseIDs = append(caseIDs, appointment.CaseID)
+		}
 	}
 	var crewTokens, progressTokens map[int64]string
 	var clients map[int64]clientContact
@@ -99,10 +101,14 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), Drawings: drawingTitlesFor(drawings.of(a.CaseID), a.Trade)})
 	}
 	for _, appointment := range appointments {
+		client := clients[appointment.CaseID]
+		if appointment.IntakeID != 0 {
+			client = clientContact{name: appointment.CaseName, phone: appointment.IntakePhone}
+		}
 		reminders.Appointments = append(reminders.Appointments, AppointmentReminder{
 			Appointment:   appointment,
-			ClientName:    clients[appointment.CaseID].name,
-			ClientPhone:   clients[appointment.CaseID].phone,
+			ClientName:    client.name,
+			ClientPhone:   client.phone,
 			Address:       appointment.CaseAddress,
 			ProgressToken: progressTokens[appointment.CaseID],
 		})

@@ -17,6 +17,11 @@ function clientTodo(kind: CaseClientTodo['kind'], targetId: number, extra: Parti
 }
 
 describe('sortCaseAlerts', () => {
+  it('puts the designer to-dos that are due before answers that have waited long, as home does', () => {
+    const alerts = [alert('reply', { like: 'clientReplies', waitingDays: 30 }), alert('todo-tomorrow', { like: 'todos', dueOn: '2026-12-16' }), alert('todo-today', { like: 'todos', dueOn: today }), alert('todo-late', { like: 'todos', overdue: true, dueOn: '2026-12-01' }), alert('standstill', { like: 'crewIssuesWaiting' })]
+    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'todo-late', 'todo-today', 'reply', 'todo-tomorrow'])
+  })
+
   it('puts a standstill and people on site first, then what is late or due by tomorrow, then money, then the rest by date', () => {
     const alerts = [
       alert('undated'),

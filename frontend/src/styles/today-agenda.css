@@ -36,3 +36,20 @@
 .today-agenda__main {
   flex: 1;
 }
+
+.today-agenda__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 0;
+}
+
+.today-agenda__next > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}

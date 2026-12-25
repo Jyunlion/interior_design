@@ -1,4 +1,4 @@
-import type { Lead, LeadStep, LeadYear, StaleLead } from '../api/types.ts'
+import type { Appointment, Lead, LeadStep, LeadYear, StaleLead } from '../api/types.ts'
 import { remindedOnText } from './clientReminders.ts'
 import { rangeText } from './estimates.ts'
 import { addDays, formatDay } from './schedule.ts'
@@ -35,10 +35,11 @@ function appointmentText({ startsOn, startsAt }: NonNullable<Lead['nextAppointme
   return [formatDay(startsOn), startsAt].filter(Boolean).join(' ')
 }
 
-export function nextLeadMeeting(leads: Lead[], today: string): string {
+export function nextLeadMeeting(leads: Lead[], today: string, shown: Appointment | null = null): string {
   const day = (lead: Lead) => `${lead.nextAppointment?.startsOn} ${lead.nextAppointment?.startsAt}`
   const [next] = leads.filter(({ nextAppointment }) => nextAppointment && nextAppointment.startsOn > addDays(today, 1)).sort((a, b) => day(a).localeCompare(day(b)))
-  return next?.nextAppointment ? `${appointmentText(next.nextAppointment)} ${leadTitle(next)}` : ''
+  const alreadyShown = next && shown?.startsOn === next.nextAppointment?.startsOn && (next.kind === 'intake' ? shown?.intakeId : shown?.caseId) === next.id
+  return next?.nextAppointment && !alreadyShown ? `${appointmentText(next.nextAppointment)} ${leadTitle(next)}` : ''
 }
 
 export function leadIdleText(lead: Pick<Lead, 'idleDays'>): string {

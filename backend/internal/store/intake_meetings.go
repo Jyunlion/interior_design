@@ -78,12 +78,13 @@ func (s *Store) ListVisitsBetween(ctx context.Context, from, to string) ([]Appoi
 func (s *Store) intakeMeetingsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
 	meetings := []Appointment{}
 	err := eachRow(ctx, s.db, "intake meetings",
-		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), address, meeting_on, meeting_at, updated_at FROM client_intakes
+		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), phone, address, meeting_on, meeting_at, updated_at FROM client_intakes
 		 WHERE `+openIntakeLead+` AND meeting_on >= ? AND meeting_on <= ? ORDER BY meeting_on, meeting_at, id`, []any{from, to},
 		func(row rowScanner) error {
 			visit := Appointment{Title: intakeMeetingTitle, Agreed: true}
 			var answeredAt string
-			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.CaseAddress, &visit.StartsOn, &visit.StartsAt, &answeredAt)
+			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.IntakePhone, &visit.Place, &visit.StartsOn, &visit.StartsAt, &answeredAt)
+			visit.CaseAddress = visit.Place
 			visit.CreatedAt = mustParseTime(answeredAt)
 			meetings = append(meetings, visit)
 			return err

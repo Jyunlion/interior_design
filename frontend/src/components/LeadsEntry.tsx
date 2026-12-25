@@ -1,12 +1,12 @@
 import { Link } from 'react-router'
-import type { Lead } from '../api/types.ts'
+import type { Appointment, Lead } from '../api/types.ts'
 import { leadNextText } from '../lib/leadActions.ts'
 import { leadsPath, leadTitle, nextLeadMeeting } from '../lib/leads.ts'
 import '../styles/home-fold.css'
 
-function LeadsEntry({ leads, failed, today }: { leads: Lead[] | null; failed: boolean; today: string }) {
+function LeadsEntry({ leads, failed, today, nextShown }: { leads: Lead[] | null; failed: boolean; today: string; nextShown?: Appointment | null }) {
   const yours = leads?.filter(({ waitingFor }) => waitingFor === 'designer') ?? []
-  const meeting = nextLeadMeeting(leads ?? [], today)
+  const meeting = nextLeadMeeting(leads ?? [], today, nextShown)
   return (
     <Link className="home-fold home-entry" to={leadsPath}>
       <span className="group__main">

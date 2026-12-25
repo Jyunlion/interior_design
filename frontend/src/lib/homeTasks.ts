@@ -139,7 +139,7 @@ function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem
 function placed(task: TodayTask, group: TaskGroup, unit: HomeTask['unit'], items: HomeItem[], today: string): HomeTask {
   const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
   const urgency = urgencyOf({ ...sorted[0], group }, today)
-  return { task, group, place: ranksByKind(urgency) || urgency === 'soon' ? 'now' : taskPlaces[group], unit, items: sorted }
+  return { task, group, place: ranksByKind(urgency) || urgency === 'soon' || urgency === 'dueToday' ? 'now' : taskPlaces[group], unit, items: sorted }
 }
 
 function byRank(tasks: HomeTask[], today: string): HomeTask[] {

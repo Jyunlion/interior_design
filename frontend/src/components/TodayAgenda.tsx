@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Appointment, Case } from '../api/types.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDay, offCasesOnDay } from '../lib/schedule.ts'
-import { agendaRows, type AgendaRow } from '../lib/todayAgenda.ts'
-import { useLoaded } from '../lib/useLoaded.ts'
+import { agendaRows, nextVisit, nextVisitText, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
+import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import AgendaLink from './AgendaLink.tsx'
 import MoreRows from './MoreRows.tsx'
 import '../styles/today-agenda.css'
@@ -40,18 +40,19 @@ function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }
   )
 }
 
-function TodayAgenda({ cases }: { cases: Case[] }) {
+function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointment[]> }) {
   const today = todayInTaipei()
-  const visits = useLoaded(today, () => api.listAppointments(today, today))
   const crews = useLoaded(today, () => api.listSchedule(today, today))
   const [all, setAll] = useState(false)
   const failed = [visits, crews].filter(({ phase }) => phase === 'failed')
   const loading = visits.phase === 'loading' || crews.phase === 'loading'
   const rows = agendaRows(visits.value ?? [], crews.value ?? [], cases, today)
   const offCases = offCasesOnDay(crews.value ?? [], today)
-  const { first, hidden } = foldRows(rows, Math.max(rowsShown, visits.value?.length ?? 0))
+  const { first, hidden } = foldRows(rows, Math.max(rowsShown, rows.filter(({ visit }) => visit).length))
+  const next = nextVisit(visits.value ?? [], today)
+  const free = rows.length === 0 && !offCases
 
-  if (cases.length === 0 && rows.length === 0 && failed.length === 0) {
+  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !next) {
     return null
   }
   return (
@@ -79,8 +80,13 @@ function TodayAgenda({ cases }: { cases: Case[] }) {
         </p>
       )}
       {failed.length === 0 && loading && rows.length === 0 && <p className="muted">讀取今天的行程…</p>}
-      {failed.length === 0 && !loading && rows.length === 0 && !offCases && <p className="muted">今天沒有排行程。</p>}
       {offCases && <p className="muted">今天不能施工：{offCases}</p>}
+      {failed.length === 0 && !loading && (free || next) && (
+        <p className="today-agenda__next">
+          <span className="muted">{free ? '今天沒有排行程' : '今天沒有約人'}</span>
+          {next && <Link to={visitPath(next)}>下一個約 {nextVisitText(next, today)} ›</Link>}
+        </p>
+      )}
     </section>
   )
 }
