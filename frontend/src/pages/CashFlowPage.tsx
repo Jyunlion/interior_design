@@ -1,31 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CashFlow, CashFlowItem } from '../api/types.ts'
+import type { CashFlow } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import CashPicture from '../components/cash/CashPicture.tsx'
+import CashRescue from '../components/cash/CashRescue.tsx'
+import CashWeeks from '../components/cash/CashWeeks.tsx'
 import CashFlowGaps from '../components/CashFlowGaps.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import MoneyReading from '../components/MoneyReading.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
+import MoneyField from '../components/MoneyField.tsx'
+import MoneyReading from '../components/MoneyReading.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import {
-  firstShortfall,
-  itemDay,
-  itemLink,
-  itemNote,
-  loadOpeningBalance,
-  lowestBalance,
-  openingBalanceOf,
-  outgoingParts,
-  saveOpeningBalance,
-  weekBalances,
-  weekLabel,
-  type CashFlowMode,
-  type WeekBalance,
-} from '../lib/cashFlow.ts'
+import { loadOpeningBalance, openingBalanceOf, saveOpeningBalance, weekBalances, type CashFlowMode } from '../lib/cashFlow.ts'
+import { cashOutlook, dayBalances, type CashOutlook, type DayBalance } from '../lib/cashPicture.ts'
+import { monthDay } from '../lib/dateText.ts'
 import { moneyExample } from '../lib/format.ts'
-import '../styles/cash-flow-desk.css'
+import '../styles/cash-flow.css'
 
 const forecastDays = 60
 
@@ -34,112 +25,43 @@ const modes: { key: CashFlowMode; label: string }[] = [
   { key: 'confirmed', label: '只看確定' },
 ]
 
-function SignedMoney({ amount, direction }: { amount: number; direction: 'in' | 'out' }) {
-  return (
-    <span className={direction === 'in' ? 'cash-in' : 'cash-out'}>
-      {direction === 'in' ? '+' : '−'}
-      <Money amount={amount} />
-    </span>
-  )
-}
-
-function ItemRow({ item }: { item: CashFlowItem }) {
-  return (
-    <li>
-      <Link className="group__link" to={itemLink(item)}>
-        <span className="group__main">
-          <span className="group__title">
-            {item.caseName}・{item.label}
-          </span>
-          <span className="row">
-            <span className="muted">{itemDay(item)}</span>
-            {item.overdue && <span className="badge badge--overdue">逾期</span>}
-            {item.estimated ? <span className="badge badge--estimate">估計</span> : <span className="badge">確定</span>}
-            <span className="muted">{itemNote(item)}</span>
-          </span>
-        </span>
-        <SignedMoney amount={item.amount} direction={item.direction} />
-      </Link>
-    </li>
-  )
-}
-
-function WeekCard({ row, current, mode }: { row: WeekBalance; current: boolean; mode: CashFlowMode }) {
-  const { week } = row
-  const short = row.balance < 0
-  return (
-    <section className={`card stack cash-week${short ? ' cash-week--short' : ''}`} aria-label={`${weekLabel(week)} 這週`}>
-      <div className="row cash-week__head">
-        <strong>
-          {weekLabel(week)}
-          {current && <span className="muted">（本週）</span>}
-        </strong>
-        <span className={short ? 'text-danger' : ''}>
-          週末結餘 <Money amount={row.balance} />
-        </span>
-      </div>
-      {(row.moneyIn > 0 || row.moneyOut > 0) && (
-        <dl className="cash-week__lines">
-          <div>
-            <dt>收</dt>
-            <dd>
-              <SignedMoney amount={row.moneyIn} direction="in" />
-              {mode === 'all' && week.estimatedIn > 0 && (
-                <span className="muted">
-                  含估計 <Money amount={week.estimatedIn} />
-                </span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>付</dt>
-            <dd>
-              <SignedMoney amount={row.moneyOut} direction="out" />
-              {mode === 'all' && week.estimatedOut > 0 && (
-                <span className="muted">
-                  含估計 <Money amount={week.estimatedOut} />
-                </span>
-              )}
-            </dd>
-          </div>
-        </dl>
-      )}
-      {row.items.length > 0 ? (
-        <details>
-          <summary>明細 {row.items.length} 筆</summary>
-          {outgoingParts(row.items).map((part) => (
-            <p key={part} className="hint">
-              {part}
-            </p>
-          ))}
-          <ul className="group cash-week__items">
-            {row.items.map((item, index) => (
-              <ItemRow key={`${item.kind}-${item.caseId}-${item.label}-${index}`} item={item} />
-            ))}
-          </ul>
-        </details>
-      ) : (
-        <p className="muted">這週沒有預計的收付。</p>
-      )}
-    </section>
-  )
-}
-
-function Outlook({ rows, opening, incomplete }: { rows: WeekBalance[]; opening: number; incomplete: boolean }) {
-  const shortfall = firstShortfall(rows)
-  const caveat = incomplete ? '還有支出沒算進來，見下面。' : ''
-  if (shortfall) {
+function Answer({ days, known, outlook: { lowest, firstShort } }: { days: DayBalance[]; known: boolean; outlook: CashOutlook }) {
+  const low = days[lowest]
+  const lastDay = monthDay(days[days.length - 1].on)
+  if (!known) {
     return (
-      <p className="notice notice--danger" role="status">
-        <strong>{weekLabel(shortfall.week)} 這週會缺錢</strong>：週末結餘 <Money amount={shortfall.balance} />，最低到 <Money amount={lowestBalance(rows)} />
-        。可以提早請款或和師傅約晚一點付。{caveat}
-      </p>
+      <>
+        {low.balance < 0 ? (
+          <strong>
+            <span>
+              帳上要有 <Money amount={Math.abs(low.balance)} />
+            </span>{' '}
+            <span>才夠付到 {lastDay}</span>
+          </strong>
+        ) : (
+          <strong>帳上就算是 0，也夠付到 {lastDay}</strong>
+        )}
+        <span className="muted">還沒填帳上現金，下圖從 0 起算。</span>
+      </>
+    )
+  }
+  if (firstShort === null) {
+    return (
+      <strong>
+        <span>到 {lastDay} 都夠付，</span>
+        <span>
+          最低剩 <Money amount={low.balance} />
+        </span>
+      </strong>
     )
   }
   return (
-    <p className="notice" role="status">
-      未來 {forecastDays} 天每週結餘都在 0 以上{opening === 0 ? '（從 0 起算）' : ''}。{caveat}
-    </p>
+    <strong className="text-danger">
+      <span>{firstShort === 0 ? '今天' : `${monthDay(days[firstShort].on)} `}起錢不夠，</span>
+      <span>
+        最多差 <Money amount={Math.abs(low.balance)} />
+      </span>
+    </strong>
   )
 }
 
@@ -149,7 +71,9 @@ function CashFlowPage() {
   const [mode, setMode] = useState<CashFlowMode>('all')
   const [openingText, setOpeningText] = useState(loadOpeningBalance)
   const parsedOpening = openingBalanceOf(openingText)
-  const opening = parsedOpening ?? openingBalanceOf(loadOpeningBalance()) ?? 0
+  const usedText = parsedOpening === null ? loadOpeningBalance() : openingText
+  const known = usedText.trim() !== ''
+  const opening = openingBalanceOf(usedText) ?? 0
 
   useEffect(() => {
     api
@@ -158,7 +82,13 @@ function CashFlowPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
 
-  const rows = useMemo(() => (flow ? weekBalances(flow.weeks, opening, mode) : []), [flow, opening, mode])
+  const forecast = useMemo(() => {
+    if (!flow) {
+      return null
+    }
+    const days = dayBalances(flow, opening, mode)
+    return { flow, days, rows: weekBalances(flow.weeks, opening, mode), outlook: cashOutlook(days, flow, mode) }
+  }, [flow, opening, mode])
 
   function changeOpening(text: string) {
     setOpeningText(text)
@@ -168,73 +98,39 @@ function CashFlowPage() {
   }
 
   return (
-    <main className="page page--with-bar page--wide desk">
+    <main className="page page--with-bar page--wide desk cash-flow">
       <PageHeader title="現金流預估" backTo="/money" />
       <ErrorText message={error} />
-      {flow && (
+      {forecast && (
         <>
-          <div className="desk__side">
-            <p className="hint">
-              未來 {forecastDays} 天（{weekLabel({ start: flow.today, end: flow.until })}）
+          <section className="card cash-now" aria-label={`未來 ${forecastDays} 天的帳上餘額`}>
+            <div className={`cash-now__balance${known ? '' : ' cash-now__balance--empty'}`}>
+              <MoneyField label="目前帳上現金" value={openingText} onChange={changeOpening}>
+                <span className="muted">只存在這台裝置</span>
+              </MoneyField>
+              <MoneyReading text={openingText} explained />
+              <ErrorText message={parsedOpening === null ? moneyExample : ''} />
+            </div>
+            <p className="cash-now__answer" role="status">
+              <Answer days={forecast.days} known={known} outlook={forecast.outlook} />
+              {mode === 'all' && forecast.flow.undatedOut.length + forecast.flow.missingCosts.length > 0 && <a href="#cash-gaps">還有支出沒算進來</a>}
             </p>
-            <label className="field">
-              <span>目前帳上現金（選填）</span>
-              <input
-                className="input"
-                inputMode="numeric"
-                placeholder="不填就從 0 起算"
-                value={openingText}
-                onChange={(e) => changeOpening(e.target.value)}
-              />
-            </label>
-            <MoneyReading text={openingText} explained />
-            <ErrorText message={parsedOpening === null ? moneyExample : ''} />
-            <p className="hint">只存在這台裝置。</p>
-            <div className="segmented segmented--4" role="group" aria-label="估計金額">
+            <CashPicture days={forecast.days} opening={opening} known={known} outlook={forecast.outlook} />
+            <div className="segmented segmented--4 cash-now__modes" role="group" aria-label="估計金額">
               {modes.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  className={`segmented__option${mode === m.key ? ' segmented__option--active' : ''}`}
-                  aria-pressed={mode === m.key}
-                  onClick={() => setMode(m.key)}
-                >
+                <button key={m.key} type="button" className={`segmented__option${mode === m.key ? ' segmented__option--active' : ''}`} aria-pressed={mode === m.key} onClick={() => setMode(m.key)}>
                   {m.label}
                 </button>
               ))}
             </div>
+          </section>
+          {known && forecast.outlook.firstShort !== null && <CashRescue flow={forecast.flow} days={forecast.days} firstShort={forecast.outlook.firstShort} mode={mode} />}
+          <CashWeeks flow={forecast.flow} rows={forecast.rows} days={forecast.days} mode={mode} known={known} />
+          <div className="stack cash-gaps" id="cash-gaps">
+            <CashFlowGaps undated={forecast.flow.undatedOut} missing={forecast.flow.missingCosts} />
             <HelpFold topic="確定與估計怎麼算">
-              <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。支出和案件「預估毛利」用同一份工種成本。
+              <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。逾期還沒收的當成今天收到。支出和案件「預估毛利」用同一份工種成本。
             </HelpFold>
-            <section className="figures" aria-label="60 天合計">
-              <div className="figure">
-                <span className="figure__label">預計收入</span>
-                <Money className="figure__value" amount={flow.confirmedIn + (mode === 'all' ? flow.estimatedIn : 0)} />
-                <span className="muted">
-                  確定 <Money amount={flow.confirmedIn} />
-                </span>
-              </div>
-              <div className="figure">
-                <span className="figure__label">預計支出</span>
-                <Money className="figure__value" amount={flow.confirmedOut + (mode === 'all' ? flow.estimatedOut : 0)} />
-                <span className="muted">
-                  確定 <Money amount={flow.confirmedOut} />
-                </span>
-              </div>
-            </section>
-            <Outlook rows={rows} opening={opening} incomplete={mode === 'all' && flow.undatedOut.length + flow.missingCosts.length > 0} />
-            <CashFlowGaps undated={flow.undatedOut} missing={flow.missingCosts} />
-          </div>
-          <div className="desk__main cash-weeks">
-            {rows.map((row, index) => (
-              <WeekCard key={row.week.start} row={row} current={index === 0} mode={mode} />
-            ))}
-            {flow.unscheduledCount > 0 && (
-              <p className="hint">
-                另有 {flow.unscheduledCount} 筆還沒請款的款項（<Money amount={flow.unscheduledAmount} />
-                ）沒有日期可推算，沒列入；在案件填「預計開工」與「預計完工」就會依工期估計。
-              </p>
-            )}
           </div>
         </>
       )}

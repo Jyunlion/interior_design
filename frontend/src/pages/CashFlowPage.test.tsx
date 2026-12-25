@@ -28,7 +28,7 @@ const flow: CashFlow = {
       confirmedOut: 50000,
       estimatedOut: 0,
       items: [
-        { on: '2026-12-09', originalOn: '2026-12-07', direction: 'in', kind: 'receivable', estimated: false, overdue: true, caseId: 1, caseName: '林宅', label: '開工', amount: 400000 },
+        { on: '2026-12-09', originalOn: '2026-12-07', direction: 'in', kind: 'receivable', estimated: false, overdue: true, caseId: 1, caseName: '林宅', label: '開工', amount: 400000, milestoneId: 7 },
         { on: '2026-12-09', originalOn: '2026-11-30', direction: 'out', kind: 'payable', estimated: false, overdue: false, caseId: 1, caseName: '林宅', label: '阿明・水電', amount: 50000 },
       ],
     },
@@ -67,49 +67,77 @@ describe('CashFlowPage', () => {
     localStorage.clear()
   })
 
-  it('shows weekly balances, flags the short week and separates estimates', async () => {
+  const answer = () => screen.getByRole('status')
+  const serveFlow = () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(flow), { headers: { 'Content-Type': 'application/json' } })))
     vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('says when money runs short, by how much, and what can be collected', async () => {
+    localStorage.setItem('cashFlowOpeningBalance', '100000')
+    const fetchMock = serveFlow()
     renderPage()
 
-    expect(await screen.findByText('12/14–12/20 這週會缺錢')).toBeInTheDocument()
+    const picture = await screen.findByRole('img', { name: /未來 60 天的帳上餘額/ })
     expect(String(fetchMock.mock.calls[0][0 as never])).toBe('/api/cash-flow?days=60')
-    const shortWeek = screen.getByLabelText('12/14–12/20 這週')
+    expect(picture).toHaveAccessibleName(/今天 12\/9 NT\$\s450,000；12\/16 起不夠；最低 12\/16 -NT\$\s50,000；2\/6 NT\$\s250,000；12\/16 起含估計/)
+    expect(answer()).toHaveTextContent('12/16 起錢不夠，最多差 NT$ 50,000')
+    expect(within(answer()).getByRole('link', { name: '還有支出沒算進來' })).toHaveAttribute('href', '#cash-gaps')
+
+    const rescue = screen.getByRole('region', { name: '現在可以收的錢' })
+    expect(rescue).toHaveTextContent(/圖上已經算進這些錢，全部收到，最多還是差 NT\$\s50,000。/)
+    expect(within(rescue).getByRole('link', { name: /林宅・開工.*逾期，原應 12\/7 收.*400,000/ })).toHaveAttribute('href', '/cases/1?tab=payments#payment-7')
+
+    const shortWeek = screen.getByRole('listitem', { name: '12/14–12/20 這週' })
     expect(shortWeek).toHaveClass('cash-week--short')
-    expect(within(shortWeek).getByText(/週末結餘/)).toHaveTextContent('-NT$ 150,000')
+    expect(shortWeek.querySelector('summary')).toHaveTextContent(/淨收付 -500,000週末結餘 -50,000/)
     expect(within(shortWeek).getByText('估計')).toBeInTheDocument()
-    const firstWeek = screen.getByLabelText('12/7–12/13 這週')
-    expect(within(firstWeek).getByText('逾期')).toBeInTheDocument()
-    expect(within(firstWeek).getByText('逾期（原應 12/7 收）')).toBeInTheDocument()
-    expect(within(firstWeek).getByRole('link', { name: /阿明・水電/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+    expect(screen.getByText('12/7–12/13').closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByRole('group', { name: '60 天合計' })).toHaveTextContent('收 NT$ 700,000（估計 NT$ 300,000）付 NT$ 550,000（估計 NT$ 500,000）')
     expect(screen.getByText(/另有 2 筆還沒請款的款項/)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('還有支出沒算進來，見下面。')
     expect(screen.getByRole('link', { name: /林宅.*還沒排進場：清潔 NT\$\s8,000.*進場日過了，報價成本還有剩：木作 NT\$\s35,000/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
     expect(screen.getByRole('heading', { name: '不知道成本的工種 1 個' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /陳宅.*沒填成本或工錢：油漆/ })).toHaveAttribute('href', '/cases/2?tab=expenses')
 
     fireEvent.click(screen.getByRole('button', { name: '只看確定' }))
-    expect(screen.queryByText(/這週會缺錢/)).not.toBeInTheDocument()
-    expect(within(screen.getByLabelText('12/14–12/20 這週')).getByText('這週沒有預計的收付。')).toBeInTheDocument()
+    expect(answer()).toHaveTextContent('到 2/6 都夠付，最低剩 NT$ 450,000')
+    expect(screen.queryByRole('region', { name: '現在可以收的錢' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/起含估計/)).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '12/14–12/20 這週' }).querySelector('details')).toBeNull()
   })
 
-  it('starts from the balance the designer keeps on this phone', async () => {
-    localStorage.setItem('cashFlowOpeningBalance', '200000')
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(flow), { headers: { 'Content-Type': 'application/json' } }))))
+  it('does not call it a shortage before the balance is filled in', async () => {
+    serveFlow()
     renderPage()
 
-    expect(await screen.findByText(/每週結餘都在 0 以上/)).toBeInTheDocument()
-    const balance = screen.getByLabelText('目前帳上現金（選填）')
+    const picture = await screen.findByRole('img', { name: /還沒填帳上現金，從 0 起算/ })
+    expect(picture).not.toHaveAccessibleName(/不夠/)
+    expect(answer()).toHaveTextContent('帳上要有 NT$ 150,000 才夠付到 2/6')
+    expect(answer()).toHaveTextContent('還沒填帳上現金，下圖從 0 起算。')
+    expect(screen.queryByRole('region', { name: '現在可以收的錢' })).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '12/14–12/20 這週' })).not.toHaveClass('cash-week--short')
+
+    fireEvent.change(screen.getByLabelText('目前帳上現金'), { target: { value: '0' } })
+    expect(answer()).toHaveTextContent('12/16 起錢不夠，最多差 NT$ 150,000')
+  })
+
+  it('keeps the balance on this phone and ignores what it cannot read', async () => {
+    localStorage.setItem('cashFlowOpeningBalance', '200000')
+    serveFlow()
+    renderPage()
+
+    const balance = await screen.findByLabelText('目前帳上現金')
     expect(balance).toHaveValue('200000')
+    expect(answer()).toHaveTextContent('最低剩 NT$ 50,000')
     fireEvent.change(balance, { target: { value: '100000' } })
-    expect(screen.getByText('12/14–12/20 這週會缺錢')).toBeInTheDocument()
     expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
     fireEvent.change(balance, { target: { value: '10k' } })
     expect(screen.getByText('請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
-    expect(screen.getByText('12/14–12/20 這週會缺錢')).toBeInTheDocument()
+    expect(answer()).toHaveTextContent('最多差 NT$ 50,000')
     expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
     fireEvent.change(balance, { target: { value: '20萬' } })
     expect(screen.getByText(/＝ NT\$\s200,000/)).toBeInTheDocument()
-    expect(screen.getByText(/每週結餘都在 0 以上/)).toBeInTheDocument()
+    expect(screen.getByText(/最低剩/)).toHaveTextContent('NT$ 50,000')
   })
 })

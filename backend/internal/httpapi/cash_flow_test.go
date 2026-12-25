@@ -128,10 +128,10 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	if len(first) != 3 {
 		t.Fatalf("first week items = %+v", first)
 	}
-	if first[0].Kind != store.CashFlowReceivable || first[0].On != "2026-12-09" || first[0].OriginalOn != "2026-12-07" || !first[0].Overdue || first[0].Label != "工程款（開工）" {
+	if first[0].Kind != store.CashFlowReceivable || first[0].On != "2026-12-09" || first[0].OriginalOn != "2026-12-07" || !first[0].Overdue || first[0].Label != "工程款（開工）" || first[0].MilestoneID != ms[0].ID {
 		t.Errorf("overdue receivable = %+v, want it moved to today", first[0])
 	}
-	if first[1].Kind != store.CashFlowPayable || first[1].Direction != store.CashOut || first[1].On != "2026-12-09" || first[1].Label != "阿明・水電" {
+	if first[1].Kind != store.CashFlowPayable || first[1].Direction != store.CashOut || first[1].On != "2026-12-09" || first[1].Label != "阿明・水電" || first[1].MilestoneID != 0 {
 		t.Errorf("unpaid bill = %+v, want it owed today", first[1])
 	}
 	if first[2].Kind != store.CashFlowReceivable || first[2].On != "2026-12-12" || first[2].Overdue {
@@ -141,7 +141,7 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	if len(crew) != 5 {
 		t.Fatalf("second week items = %+v", crew)
 	}
-	if crew[0].Kind != store.CashFlowReady || crew[0].OriginalOn != "2026-11-30" || crew[0].On != "2026-12-16" || crew[0].Label != "工程款（第 1 期）" {
+	if crew[0].Kind != store.CashFlowReady || crew[0].OriginalOn != "2026-11-30" || crew[0].On != "2026-12-16" || crew[0].Label != "工程款（第 1 期）" || crew[0].MilestoneID == 0 {
 		t.Errorf("signed first milestone = %+v, want it ready from the quote confirmation and paid a week later", crew[0])
 	}
 	if crew[1].Kind != store.CashFlowMilestone || crew[1].OriginalOn != "2026-11-20" || crew[1].On != "2026-12-16" {

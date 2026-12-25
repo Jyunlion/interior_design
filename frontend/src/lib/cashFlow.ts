@@ -1,4 +1,5 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
+import { installmentPath } from './billingTrigger.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { monthDay } from './dateText.ts'
 import { parseMoney, unbrokenMoney } from './format.ts'
@@ -26,14 +27,6 @@ export function weekBalances(weeks: CashFlowWeek[], openingBalance: number, mode
     const items = withEstimates ? week.items : week.items.filter((item) => !item.estimated)
     return { week, moneyIn, moneyOut, net, balance, items }
   })
-}
-
-export function firstShortfall(rows: WeekBalance[]): WeekBalance | null {
-  return rows.find((row) => row.balance < 0) ?? null
-}
-
-export function lowestBalance(rows: WeekBalance[]): number {
-  return rows.reduce((lowest, row) => Math.min(lowest, row.balance), Number.POSITIVE_INFINITY)
 }
 
 export function weekLabel(week: Pick<CashFlowWeek, 'start' | 'end'>): string {
@@ -131,7 +124,10 @@ export function itemNote(item: CashFlowItem): string {
   return kindLabels[item.kind]
 }
 
-export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
+export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind' | 'milestoneId'>): string {
+  if (item.milestoneId) {
+    return installmentPath(item.caseId, item.milestoneId)
+  }
   if (item.kind === 'client_refund') {
     return `/cases/${item.caseId}/settlement`
   }
