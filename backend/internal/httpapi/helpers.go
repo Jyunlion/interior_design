@@ -50,6 +50,17 @@ func writeStoreError(w http.ResponseWriter, err error) {
 
 var messages = map[string]string{
 	"a visit was finished, removed or called off":             "師傅的進場剛剛改過，這次沒有存。重新整理後再選一次",
+	"this visit no longer needs a crew":                       "這次進場已經做完或不用進場了，不用再找人",
+	"nobody is needed for this visit any more":                "這次已經不用回覆了，謝謝您",
+	"the visit changed after the crew was asked":              "這次進場的日期或師傅剛改過，請重新整理後再問一次",
+	"somebody was already told about the stand-in":            "已經有人知道換人了，不能復原。要換回來，請到工地排程改師傅",
+	"ask 1 to 20 crews about a visit":                         "一次請選 1 到 20 位師傅",
+	"too many crews asked about a visit":                      "這次進場問過太多次了，請到工地排程直接填師傅",
+	"the trade of a visit names the client":                   "工種裡寫了業主的姓名、電話或地址，會被師傅看到。請先到排程改工種名稱",
+	"the note of a visit answer is too long":                  "想補充的話最多 200 字",
+	"unknown visit answer":                                    "請按「可以」「不行」或「可以，但要改到」",
+	"pick another day the crew can come":                      "請選今天以後、和原本不同的日期",
+	"nobody can work on the day the crew picked":              "那天工地不能施工，請改選別天",
 	"a quick record needs a key":                              "這筆還沒存進去，請重新整理後再存一次",
 	"a quick record holds exactly one thing":                  "這筆還沒存進去，請重新整理後再存一次",
 	"the inspiration library is full":                         "靈感圖庫最多 1000 張，先刪掉用不到的再加",

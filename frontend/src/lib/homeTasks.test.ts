@@ -27,6 +27,7 @@ const oneCase: Expected[] = [
   ['crewChangeDrafts', 'now', '草稿還沒傳給業主，師傅停工中 1 張', lin({ crewChangeDrafts: [4] })],
   ['crewResults', 'now', '業主已回覆，還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
   ['crewReschedules', 'now', '水電 阿明 要改期：12/26（六）想改到 1/4（一）', lin({ crewReschedules: [asked('2026-12-26', '2027-01-04')] })],
+  ['standInAnswers', 'now', '水電 12/26（六）：阿土可以，要改到 1/4（一）', lin({ standInAnswers: [{ assignmentId: 3, trade: '水電', crewName: '阿土', startsOn: '2026-12-26', endsOn: '2026-12-26', answer: 'other_dates', answerStartsOn: '2027-01-04' }] })],
   ['crewDatesUntold', 'prepare', '還沒告訴水電 阿明：12/25（五）改到 1/4（一）', lin({ crewDatesUntold: [untold('2027-01-04', '2026-12-25')] })],
   ['overduePayments', 'now', '請款逾期 12 天（2 筆）', lin({ overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2 })],
   ['transferReports', 'now', '業主已回報匯款，待確認 1 筆', lin({ pendingTransferReports: 1 })],
@@ -89,7 +90,7 @@ describe('every kind of reminder has a place on home', () => {
   it.each(oneCase)('%s goes to %s as %s', (group, place, title, c) => {
     const tasks = homeTasks({ cases: [c] }, today)
     expect(tasks.map((task) => [task.group, task.place, task.items[0].title])).toEqual([[group, place, title]])
-    expect(tasks[0].items[0].to).toMatch(/^\/(cases\/7|change-orders\/\d|quotes\/6|money)/)
+    expect(tasks[0].items[0].to).toMatch(/^\/(cases\/7|schedule\/3\/stand-in|change-orders\/\d|quotes\/6|money)/)
   })
 
   it('late finish day, to-dos, payables, refunds, notices and leads too', () => {

@@ -139,6 +139,7 @@ type CaseSummary struct {
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned,omitempty"`
 
 	CrewReschedules []CrewRescheduleAsk `json:"crewReschedules,omitempty"`
+	StandInAnswers  []StandInAnswer     `json:"standInAnswers,omitempty"`
 	CrewDatesUntold []UntoldCrewDates   `json:"crewDatesUntold,omitempty"`
 
 	AddedAfterDone       []domain.TradeToSchedule `json:"addedAfterDone,omitempty"`

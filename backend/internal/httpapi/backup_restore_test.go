@@ -135,6 +135,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-02-15", "finishChangeReason": "追加工程"}, http.StatusOK, nil)
 	crewToken := tc.crewLink(caseID, "水電")
+	tc.standInFor(tc.newCase("找替手的案子"), contact)
 	var springNotice store.StopNotice
 	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: "春節停工公告", StartsOn: "2027-02-05", EndsOn: "2027-02-14", Message: "期間暫停施工", CaseIDs: []int64{caseID}}, http.StatusCreated, &springNotice)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/stop-notices/%d/sent", springNotice.ID), store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
@@ -438,6 +439,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "agreed_pay") || !anyRowHas(t, tables["case_expenses"], "expected_pay_on") {
 		t.Fatal("seed data must include a crew agreed pay and an unpaid expense with an expected pay date")
+	}
+	if !anyRowHas(t, tables["crew_visit_asks"], "answered_at") || !anyRowHas(t, tables["crew_stand_ins"], "before_visit") {
+		t.Fatal("seed data must include a stand-in chosen from an answered question")
 	}
 	if !anyRowContains(t, tables["crew_price_quotes"], "crew_name", "阿明") || !anyRowHas(t, tables["crew_price_quotes"], "submitted_at") {
 		t.Fatal("seed data must include a crew price that the designer used")

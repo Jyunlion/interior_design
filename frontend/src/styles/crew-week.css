@@ -38,6 +38,13 @@
   flex: none;
 }
 
+.week-person__choices {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .week-visits {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import type { Case, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { clientTodosWaiting } from './attention.ts'
 import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
+import { standInAnswersDay } from './standInAnswers.ts'
 import { homeReadiness } from './crewReadiness.ts'
 import { comingMonday } from './crewWeek.ts'
 import { delayRiskDay } from './delayRisk.ts'
@@ -18,6 +19,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewChangeDrafts: 'now',
   crewResults: 'now',
   crewReschedules: 'now',
+  standInAnswers: 'now',
   crewDatesUntold: 'prepare',
   clientReplies: 'now',
   defectReports: 'now',
@@ -92,6 +94,8 @@ function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, today: 
   switch (group) {
     case 'crewReschedules':
       return rescheduleDay(summary, today)
+    case 'standInAnswers':
+      return standInAnswersDay(summary, today)
     case 'crewDatesUntold':
       return untoldDatesDay(summary, today)
     case 'delayRisk':
@@ -121,6 +125,8 @@ function siteDay(group: TaskGroup, { summary }: Case, today: string): string | u
   switch (group) {
     case 'crewReschedules':
       return rescheduleDay(summary, today)
+    case 'standInAnswers':
+      return standInAnswersDay(summary, today)
     case 'crewDatesUntold':
       return untoldDatesDay(summary, today)
     case 'crewReadiness':

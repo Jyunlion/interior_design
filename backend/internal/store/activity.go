@@ -55,6 +55,7 @@ const (
 	ActivityProposalChangeAsked   ActivityKind = "proposal_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
+	ActivityVisitAnswered         ActivityKind = "visit_answered"
 )
 
 type Activity struct {
@@ -69,6 +70,7 @@ type Activity struct {
 
 	CrewContactID int64        `json:"crewContactId,omitempty"`
 	IntakeID      int64        `json:"intakeId,omitempty"`
+	AssignmentID  int64        `json:"assignmentId,omitempty"`
 	Appointment   *Appointment `json:"appointment,omitempty"`
 	PhotoCount    int          `json:"photoCount,omitempty"`
 	ClientName    string       `json:"clientName,omitempty"`
@@ -283,6 +285,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM client_supplied_items si JOIN cases c ON c.id = si.case_id
 		   WHERE si.size_at > ? AND si.size_by = ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || ' ' || to_char(CAST(q.starts_on AS DATE), 'FMMM/FMDD') ||
+		          CASE q.answer WHEN ? THEN ' 可以' WHEN ? THEN ' 不行' ELSE ' 可以，但要改到 ' || to_char(CAST(q.answer_starts_on AS DATE), 'FMMM/FMDD') END,
+		          q.crew_name, q.answered_at, q.answer_note, a.id
+		   FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id JOIN cases c ON c.id = q.case_id
+		   WHERE q.answered_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 WHERE `+notOfSample("case_id")+`
 		 ORDER BY happened_at DESC
@@ -324,6 +332,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCabinetsConfirmed, since,
 		since,
 		ActivityItemSizesFilled, since, ClientItemByClient,
+		ActivityVisitAnswered, VisitAskYes, VisitAskNo, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -342,6 +351,8 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			activity.CrewContactID = activity.SourceID
 		case ActivityIntakeSubmitted:
 			activity.IntakeID = activity.SourceID
+		case ActivityVisitAnswered:
+			activity.AssignmentID = activity.SourceID
 		}
 		activities = append(activities, activity)
 	}

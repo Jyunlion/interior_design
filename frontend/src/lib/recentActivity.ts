@@ -28,6 +28,7 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['crew_request'], waiting: (s) => s.openCrewRequests },
   { kinds: ['crew_issue'], waiting: (s) => s.openCrewIssues },
   { kinds: ['crew_done', 'crew_leftover_done', 'crew_rework_done'], waiting: (s) => s.crewDoneToConfirm },
+  { kinds: ['visit_answered'], waiting: (s) => s.standInAnswers?.length },
   { kinds: ['client_request'], waiting: (s) => s.openClientRequests },
   { kinds: ['appointment_reschedule'], waiting: (s) => s.appointmentRequests },
   { kinds: ['transfer_reported'], waiting: (s) => s.pendingTransferReports },

@@ -12,6 +12,12 @@ type crewBeforeUpdate struct {
 	hasRecords bool
 }
 
+const crewReportedWork = `(a.done_at IS NOT NULL
+	OR EXISTS (SELECT 1 FROM crew_labor_days d WHERE d.crew_assignment_id = a.id)
+	OR EXISTS (SELECT 1 FROM crew_claims k WHERE k.crew_assignment_id = a.id)
+	OR EXISTS (SELECT 1 FROM crew_requests r WHERE r.crew_assignment_id = a.id)
+	OR EXISTS (SELECT 1 FROM crew_issues i WHERE i.crew_assignment_id = a.id))`
+
 func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, input CrewAssignmentInput) (CrewAssignmentInput, error) {
 	before, err := lockCrewBeforeUpdate(ctx, tx, id)
 	if err != nil {
@@ -44,11 +50,7 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 func lockCrewBeforeUpdate(ctx context.Context, tx *Tx, id int64) (crewBeforeUpdate, error) {
 	var before crewBeforeUpdate
 	err := tx.QueryRowContext(ctx,
-		`SELECT a.crew_name, a.crew_phone, a.done_at IS NOT NULL
-		   OR EXISTS (SELECT 1 FROM crew_labor_days d WHERE d.crew_assignment_id = a.id)
-		   OR EXISTS (SELECT 1 FROM crew_claims k WHERE k.crew_assignment_id = a.id)
-		   OR EXISTS (SELECT 1 FROM crew_requests r WHERE r.crew_assignment_id = a.id)
-		   OR EXISTS (SELECT 1 FROM crew_issues i WHERE i.crew_assignment_id = a.id)
+		`SELECT a.crew_name, a.crew_phone, `+crewReportedWork+`
 		 FROM crew_assignments a WHERE a.id = ? FOR UPDATE`, id).Scan(&before.name, &before.phone, &before.hasRecords)
 	return before, notFoundIfNoRows(err)
 }

@@ -553,6 +553,9 @@ func (s *Store) deleteCrewAssignment(ctx context.Context, tx *Tx, id int64) erro
 	if err := keepPhotographedItems(ctx, tx, id); err != nil {
 		return err
 	}
+	if err := revokeVisitAskLinks(ctx, tx, id, s.timestamp()); err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `DELETE FROM crew_assignments WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("delete crew assignment: %w", err)
