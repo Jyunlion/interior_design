@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ShareCrew } from '../api/types.ts'
-import { afterDoneClaim, crewFocus, crewLayout, doneWaitText, type CrewFocus } from './crewFocus.ts'
+import { afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, type CrewFocus } from './crewFocus.ts'
 
 const today = '2026-12-15'
 const at = '2026-12-10T02:00:00Z'
@@ -80,6 +80,11 @@ describe('crewLayout', () => {
     expect(crewLayout('confirm', { ...options, nameKnown: false }).slice(2, 4)).toEqual(['signer', 'confirm'])
     expect(crewLayout('confirm', options).slice(2, 5)).toEqual(['confirm', 'reschedule', 'signer'])
     expect(crewLayout('go', options).at(-1)).toBe('signer')
+  })
+
+  it('asks for the name before the defects only when it is unknown', () => {
+    expect(crewDefectsFirst(true)).toEqual(['punch'])
+    expect(crewDefectsFirst(false)).toEqual(['signer', 'punch'])
   })
 
   it('keeps the claim right after the most important task once done', () => {

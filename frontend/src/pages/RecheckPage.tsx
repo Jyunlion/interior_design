@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client.ts'
 import CameraBar from '../components/spots/CameraBar.tsx'
+import LastRecheck from '../components/walk/LastRecheck.tsx'
 import StillWrong, { type Complaint } from '../components/walk/StillWrong.tsx'
 import ThenAndNow from '../components/walk/ThenAndNow.tsx'
 import WalkLoad from '../components/walk/WalkLoad.tsx'
@@ -83,6 +84,7 @@ function Recheck({ of, rooms, items, drafts }: OpenWalk) {
       <CameraBar title={item.location || '缺失'} place={`${at + 1}／${list.length}`} onClose={ask} onSkip={undoable ? undo : undefined} skipLabel="復原上一項" />
       <ThenAndNow key={item.id} item={item} />
       <div className="spot-camera__controls">
+        <LastRecheck item={item} />
         <p className="recheck__what">
           <strong>{item.description}</strong>
           {item.fixReport && (

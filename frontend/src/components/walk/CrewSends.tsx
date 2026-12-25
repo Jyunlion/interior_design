@@ -4,7 +4,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { WalkCase } from '../../api/punchWalk.ts'
 import type { PunchDispatch } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
-import { type TradeGroup, tradeWho } from '../../lib/punch.ts'
+import { dispatchPlace, type TradeGroup, tradeWho } from '../../lib/punch.ts'
 import { alreadySent, rememberPunchSent, sentPunch } from '../../lib/punchSends.ts'
 import { punchTabPath } from '../../lib/usePunchWalk.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
@@ -101,6 +101,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
                   <ShareActions
                     reveal
                     token={dispatch.token}
+                    place={dispatchPlace(dispatch)}
                     title={dispatch.crewName ? `傳給${dispatch.crewName}` : labelOf(group)}
                     message={messageOf(of.name, of.address, group, dispatch.crewName)}
                     previewLabel="預覽師傅畫面"

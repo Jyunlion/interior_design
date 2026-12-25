@@ -1,5 +1,6 @@
-import type { PunchItem, PunchItemInput } from '../api/types.ts'
+import type { PunchDispatch, PunchItem, PunchItemInput } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
+import { defectsPlace } from './share.ts'
 import { tradeKey } from './tradeKey.ts'
 
 const photoOnlyDescription = '見照片'
@@ -42,6 +43,10 @@ export function openItemsByTrade(items: PunchItem[]): TradeGroup[] {
     }
   }
   return [...groups.values()]
+}
+
+export function dispatchPlace({ kind }: Pick<PunchDispatch, 'kind'>): string {
+  return kind === 'crew' ? defectsPlace : ''
 }
 
 function crewListMessage(opening: string, address: string, group: TradeGroup): string {

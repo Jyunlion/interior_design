@@ -7,7 +7,7 @@ import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
-import { awaitingConfirmation, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
+import { awaitingConfirmation, dispatchPlace, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
 import { punchDrafts } from '../../lib/punchWalk.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
@@ -174,6 +174,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           key={dispatched.token}
           reveal
           token={dispatched.token}
+          place={dispatchPlace(dispatched)}
           title={dispatched.crewName || dispatchedGroup.tradeKey ? `傳給${dispatched.crewName || tradeWho(dispatchedGroup)}` : `傳${tradeWho(dispatchedGroup)}`}
           message={punchMessage(caseData.name, caseData.address, dispatchedGroup, dispatched.crewName)}
           previewLabel="預覽師傅畫面"

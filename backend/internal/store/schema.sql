@@ -1962,3 +1962,4 @@ CREATE TABLE IF NOT EXISTS punch_room_checks (
     PRIMARY KEY (case_id, room)
 );
 ALTER TABLE crew_shifts ADD COLUMN IF NOT EXISTS notice TEXT NOT NULL DEFAULT '';
+ALTER TABLE punch_items ADD COLUMN IF NOT EXISTS recheck_photo_id BIGINT;

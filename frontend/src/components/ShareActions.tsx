@@ -2,10 +2,11 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { revealPanel } from '../lib/reveal.ts'
 import { wholeAmounts } from '../lib/format.ts'
 import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
-import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
+import { copyText, lineShareUrl, messageWithLink, shareUrlAt } from '../lib/share.ts'
 
 type Props = {
   token?: string
+  place?: string
   link?: string
   message: string
   title?: string
@@ -20,12 +21,12 @@ type Props = {
   onClose?: () => void
 }
 
-function ShareActions({ token, link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', lineTone = 'primary', reveal = false, onClose }: Props) {
+function ShareActions({ token, place = '', link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', lineTone = 'primary', reveal = false, onClose }: Props) {
   const [copiedMessage, setCopiedMessage] = useState('')
   const nothingUnsaved = useNothingUnsaved()
   const panel = useRef<HTMLDivElement>(null)
-  const url = link ?? (token ? shareUrl(token) : '')
-  const fullMessage = token ? messageWithLink(message, token) : message
+  const url = link ?? (token ? shareUrlAt(token, place) : '')
+  const fullMessage = token ? messageWithLink(message, token, place) : message
 
   const copied = copiedMessage === fullMessage
 

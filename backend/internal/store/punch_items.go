@@ -38,6 +38,8 @@ type PunchItem struct {
 
 	Mark    *PunchMark    `json:"mark,omitempty"`
 	Recheck *PunchRecheck `json:"recheck,omitempty"`
+
+	ReportedFixed bool `json:"reportedFixed,omitempty"`
 }
 
 func (input PunchItemInput) normalized() (PunchItemInput, error) {
@@ -88,17 +90,17 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 	return items, nil
 }
 
-const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note, mark_photo_id, mark_x, mark_y, recheck_at, recheck_note`
+const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note, mark_photo_id, mark_x, mark_y, recheck_at, recheck_note, recheck_photo_id`
 
 func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem, error) {
 	var item PunchItem
 	var createdAt string
 	var fixedAt, fixReportedAt, recheckAt sql.NullString
 	var fixBy, fixNote, recheckNote string
-	var markPhoto sql.NullInt64
+	var markPhoto, recheckPhoto sql.NullInt64
 	var markX, markY sql.NullFloat64
 	if err := row.Scan(append([]any{&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote,
-		&markPhoto, &markX, &markY, &recheckAt, &recheckNote}, also...)...); err != nil {
+		&markPhoto, &markX, &markY, &recheckAt, &recheckNote, &recheckPhoto}, also...)...); err != nil {
 		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)
@@ -110,7 +112,7 @@ func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem,
 		item.Mark = &PunchMark{PhotoID: markPhoto.Int64, X: markX.Float64, Y: markY.Float64}
 	}
 	if at := parseTime(recheckAt); at != nil {
-		item.Recheck = &PunchRecheck{Note: recheckNote, At: *at}
+		item.Recheck = &PunchRecheck{Note: recheckNote, At: *at, PhotoID: recheckPhoto.Int64}
 	}
 	return item, nil
 }

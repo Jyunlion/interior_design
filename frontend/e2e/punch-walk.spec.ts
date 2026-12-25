@@ -81,6 +81,7 @@ test('the designer walks through the rooms without a connection, sends the crew 
     await page.getByRole('button', { name: '還要改', exact: true }).click()
     await page.getByRole('button', { name: '只改一半' }).click()
     await page.getByRole('button', { name: '還要改，看結果' }).click()
+    await expect(page.getByText('通過 1 項，還要改 1 項')).toBeVisible()
     await page.locator('.action-bar').getByRole('button', { name: '傳給油漆師傅（1）' }).click()
     await expect(page.getByRole('link', { name: '傳到 LINE' })).toBeVisible()
     await accessibility.check('複驗結果')

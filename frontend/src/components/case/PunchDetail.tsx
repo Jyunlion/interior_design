@@ -88,7 +88,7 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
               <strong className="pre-wrap">{item.description}</strong>
               <span className={`badge ${stateBadges[state]}`}>{punchStates[state]}</span>
             </p>
-            {recheck?.note && state === 'open' && (
+            {recheck?.note && state !== 'passed' && (
               <p className="hint">
                 {formatNearDate(recheck.at)} 複驗：{recheck.note}
               </p>

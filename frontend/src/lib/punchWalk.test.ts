@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PunchItem, PunchRoom } from '../api/types.ts'
 import { openGroups, punchStateOf } from './punchBoard.ts'
-import { foundThisRound, nextRoom, notLookedAt, sentBack, toRecheck, walkRooms } from './punchWalk.ts'
+import { foundThisRound, nextRoom, notLookedAt, recheckResult, recheckResultText, sentBack, toRecheck, walkRooms } from './punchWalk.ts'
 import { newQuickDraft, type QuickDraft } from './quickDrafts.ts'
 
 const now = Date.parse('2026-12-24T06:00:00Z')
@@ -47,6 +47,25 @@ describe('a walk through the rooms', () => {
     expect(toRecheck(reported, places, [draft('recheck', { itemId: 5, what: '客廳 刮傷' })]).map(({ id }) => id)).toEqual([2, 1])
     const back = { note: '只改一半', at: '2026-12-24T05:30:00Z' }
     expect(sentBack([item(1, { recheck: back }), item(2, { recheck: back, fixReport: report }), item(3, { recheck: { note: '', at: '2026-12-20T05:30:00Z' } })], now).map(({ id }) => id)).toEqual([1])
+  })
+})
+
+describe('the result of a recheck', () => {
+  it('counts what passed and what did not on this round, with answers still on the phone', () => {
+    const items = [
+      item(1, { status: 'fixed', fixedAt: '2026-12-24T05:30:00Z', fixReport: report }),
+      item(2, { status: 'fixed', fixedAt: '2026-12-20T05:30:00Z', fixReport: report }),
+      item(3, { status: 'fixed', fixedAt: '2026-12-24T05:30:00Z' }),
+      item(4, { recheck: { note: '', at: '2026-12-24T05:40:00Z' } }),
+      item(5, { fixReport: report }),
+      item(6, { fixReport: report }),
+    ]
+    const drafts = [draft('recheck', { itemId: 5, passed: true }), draft('recheck', { itemId: 6, passed: false }), draft('recheck', { itemId: 1, passed: true })]
+    const result = recheckResult(items, drafts, now)
+    expect(result).toEqual({ passed: 2, failed: 2 })
+    expect(recheckResultText(result)).toBe('通過 2 項，還要改 2 項')
+    expect(recheckResultText({ passed: 3, failed: 0 })).toBe('通過 3 項')
+    expect(recheckResultText({ passed: 0, failed: 0 })).toBe('')
   })
 })
 
