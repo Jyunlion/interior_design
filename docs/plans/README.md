@@ -354,3 +354,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [shorter-client-checklists](2026-12-25-shorter-client-checklists.md) | 業主確認清單一間一段，點那一列寫備註 | #610 |
 | [crew-track-record](2026-12-25-crew-track-record.md) | 師傅的合作紀錄與只有自己看得到的一句話 | #616 |
 | [monthly-fixed-costs](2026-12-25-monthly-fixed-costs.md) | 工作室開銷填一次，現金流與月報自動扣 | #615 |
+| [faster-sample-case](2026-12-25-faster-sample-case.md) | 範例案件建立快三倍，搜尋與第一天引導找得到 | #624 |
+| [crew-reschedule-in-tasks](2026-12-25-crew-reschedule-in-tasks.md) | 師傅要改期列進首頁與案件提醒，會卡住工地的先列，件數寫總數 | #619 |
+| [told-dates-and-leftover-crews](2026-12-25-told-dates-and-leftover-crews.md) | 「原本」日期以師傅最後知道的為準，不來的工班一次收掉、紀錄留著 | #623 |
+| [signed-off-client-page](2026-12-25-signed-off-client-page.md) | 簽完驗收的業主頁是完工畫面，不再催選材簽圖 | #622 |
+| [cash-flow-same-basis](2026-12-25-cash-flow-same-basis.md) | 現金流的收款與工錢用同一份排程，沒算進去的每筆列原因 | #620 |
+| [materials-at-risk](2026-12-25-materials-at-risk.md) | 還沒到場的料一張表，問過廠商記日期 | #621 |
