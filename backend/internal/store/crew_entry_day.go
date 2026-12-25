@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type crewEntryDay string
@@ -28,28 +30,49 @@ func crewEntryDayBetween(assignments, startsOn, endsOn string) string {
 		FROM cases c WHERE c.id = @.case_id)`, "@", assignments)
 }
 
+func crewEntryDayIn(caseTable, assignments string) string {
+	return crewEntryDayInBetween(caseTable, assignments, "starts_on", "ends_on")
+}
+
+func crewEntryDayInBetween(caseTable, assignments, startsOn, endsOn string) string {
+	return strings.NewReplacer("@", assignments, "#", caseTable).Replace(`json_build_object('startsOn', @.` + startsOn + `, 'endsOn', @.` + endsOn + `, 'sundayWork', @.sunday_work,
+		'offWeekdays', #.off_weekdays, 'workOnHolidays', #.work_on_holidays, 'extraOff', #.extra_off_dates, 'noticeOff', ` + stopNoticeOffOf("#.id") + `)`)
+}
+
 type crewVisitDays struct {
 	entersOn string
 	leavesOn string
 }
 
-func (days *crewVisitDays) UnmarshalJSON(raw []byte) error {
+func (scan crewEntryScan) calendar() domain.WorkCalendar {
+	return crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff}.workCalendar()
+}
+
+func decodeCrewEntry(raw []byte) (crewEntryScan, error) {
 	var scan crewEntryScan
 	if err := json.Unmarshal(raw, &scan); err != nil {
-		return fmt.Errorf("decode crew visit days: %w", err)
+		return scan, fmt.Errorf("decode crew visit days: %w", err)
 	}
-	calendar := crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff}.workCalendar()
+	return scan, nil
+}
+
+func (days *crewVisitDays) UnmarshalJSON(raw []byte) error {
+	scan, err := decodeCrewEntry(raw)
+	if err != nil {
+		return err
+	}
+	calendar := scan.calendar()
 	days.entersOn = calendar.CrewEntersOn(scan.StartsOn, scan.EndsOn, scan.SundayWork)
 	days.leavesOn = calendar.CrewLeavesOn(scan.StartsOn, scan.EndsOn, scan.SundayWork)
 	return nil
 }
 
 func (day *crewEntryDay) UnmarshalJSON(raw []byte) error {
-	var days crewVisitDays
-	if err := days.UnmarshalJSON(raw); err != nil {
+	scan, err := decodeCrewEntry(raw)
+	if err != nil {
 		return err
 	}
-	*day = crewEntryDay(days.entersOn)
+	*day = crewEntryDay(scan.calendar().CrewEntersOn(scan.StartsOn, scan.EndsOn, scan.SundayWork))
 	return nil
 }
 

@@ -126,9 +126,10 @@ var (
 
 	crewContentUntilPins = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentCabined + ` || jsonb_build_object('pins', `
 
-	crewContentNow     = crewContentUntilPins + crewPinMarks + `)` + crewContentEnd
-	crewContentOnce    = `(SELECT ` + crewContentNow + ` AS now OFFSET 0)`
-	crewContentPlanned = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentCabined + crewContentEnd
+	crewContentNow         = crewContentUntilPins + crewPinMarks + `)` + crewContentEnd
+	crewContentOnce        = `(SELECT ` + crewContentNow + ` AS now OFFSET 0)`
+	crewContentOncePerCase = strings.ReplaceAll(crewContentOnce, `a.case_id`, `cases.id`)
+	crewContentPlanned     = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentCabined + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
 
@@ -153,10 +154,10 @@ var (
 
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
-		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
+		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayIn("cases", "a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
 			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnablesOf("cases.id") + `) ORDER BY a.starts_on, a.id)
-		FROM crew_content_views v JOIN ` + siteVisits + ` a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
-		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
+		FROM crew_content_views v JOIN ` + siteVisits + ` a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOncePerCase + ` content
+		WHERE v.case_id = cases.id AND a.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
 	END`
 )
 

@@ -122,7 +122,7 @@ var drawingUpdatesColumn = `
 				'contentType', d.content_type, 'createdAt', d.created_at, 'needsCheck', d.needs_crew_check, 'trades', d.revision_trades, 'planFile', d.plan_file) ORDER BY d.group_id, d.version)
 			FROM case_documents d WHERE d.case_id = cases.id
 				AND d.group_id IN (SELECT changed.group_id FROM case_documents changed WHERE changed.case_id = cases.id AND changed.needs_crew_check)),
-		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
+		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayIn("cases", "ka") + `, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id AND l.revoked_at IS NULL),
 				'openedAt', (SELECT MIN(l.first_opened_at) FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id)) ORDER BY ka.starts_on, ka.id)
 			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id

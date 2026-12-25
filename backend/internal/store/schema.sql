@@ -2052,3 +2052,5 @@ ALTER TABLE defect_reports ADD COLUMN IF NOT EXISTS answer_untold BOOLEAN NOT NU
 
 ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS asked_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS asked_expected_on TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS material_selections_place ON material_selections (case_id, left(item, 40));
