@@ -104,35 +104,66 @@ func (s *Store) UpdateNeed(ctx context.Context, id int64, input NeedInput) (Need
 	})
 }
 
-func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInput) (NeedList, error) {
-	reason := strings.TrimSpace(input.Reason)
+func (input NeedStatusInput) normalized() (NeedStatusInput, error) {
+	input.Reason = strings.TrimSpace(input.Reason)
 	switch input.Status {
 	case NeedOpen, NeedPlanned:
-		reason = ""
+		input.Reason = ""
 	case NeedSkipped:
-		if reason == "" {
-			return NeedList{}, fmt.Errorf("%w: a skipped need needs a reason", ErrInvalid)
+		if input.Reason == "" {
+			return input, fmt.Errorf("%w: a skipped need needs a reason", ErrInvalid)
 		}
-		if tooLong(reason, maxNeedTextRunes) {
-			return NeedList{}, fmt.Errorf("%w: need is too long", ErrInvalid)
+		if tooLong(input.Reason, maxNeedTextRunes) {
+			return input, fmt.Errorf("%w: need is too long", ErrInvalid)
 		}
 	default:
-		return NeedList{}, fmt.Errorf("%w: unknown need status", ErrInvalid)
+		return input, fmt.Errorf("%w: unknown need status", ErrInvalid)
+	}
+	return input, nil
+}
+
+func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInput) (NeedList, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return NeedList{}, err
 	}
 	return s.changeNeed(ctx, id, func(tx *Tx, state *clientListState[Need, NeedLine]) error {
-		if state.items[state.index(id)].Priority == NeedFact {
-			return fmt.Errorf("%w: a fact about the home has nothing to plan", ErrWrongState)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET status = ?, skip_reason = ?, needs_review = FALSE WHERE id = ?`, input.Status, reason, id); err != nil {
-			return fmt.Errorf("set need status: %w", err)
-		}
-		for i := range state.sent {
-			if state.sent[i].ID == id {
-				state.sent[i].SkipReason = reason
+		return setNeedStatus(ctx, tx, state, id, input)
+	})
+}
+
+func (s *Store) SetNeedStatuses(ctx context.Context, caseID int64, statuses map[int64]NeedStatusInput) (NeedList, error) {
+	err := needList.change(ctx, s, caseID, func(tx *Tx, state *clientListState[Need, NeedLine], _ string) error {
+		for id, input := range statuses {
+			input, err := input.normalized()
+			if err != nil {
+				return err
+			}
+			if state.index(id) < 0 {
+				return ErrNotFound
+			}
+			if err := setNeedStatus(ctx, tx, state, id, input); err != nil {
+				return err
 			}
 		}
 		return nil
 	})
+	return s.needsAfter(ctx, caseID, err)
+}
+
+func setNeedStatus(ctx context.Context, tx *Tx, state *clientListState[Need, NeedLine], id int64, input NeedStatusInput) error {
+	if state.items[state.index(id)].Priority == NeedFact {
+		return fmt.Errorf("%w: a fact about the home has nothing to plan", ErrWrongState)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET status = ?, skip_reason = ?, needs_review = FALSE WHERE id = ?`, input.Status, input.Reason, id); err != nil {
+		return fmt.Errorf("set need status: %w", err)
+	}
+	for i := range state.sent {
+		if state.sent[i].ID == id {
+			state.sent[i].SkipReason = input.Reason
+		}
+	}
+	return nil
 }
 
 func (s *Store) DeleteNeed(ctx context.Context, id int64) (NeedList, error) {

@@ -11,11 +11,18 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
   await sample.getByRole('button', { name: '報價' }).click()
   await expect(page.getByRole('article').getByText('NT$ 1,000,000')).toBeVisible()
 
+  await page.getByRole('tab', { name: '設計', exact: true }).click()
+  await page.getByRole('link', { name: /空間總覽/ }).click()
+  await expect(page.getByRole('link', { name: /客廳/ })).toContainText('都定了')
+  await expect(page.getByRole('link', { name: /廚房/ })).toContainText('還差 中島檯面')
+  await page.goBack()
+
   const clientPage = context.waitForEvent('page')
   await sample.getByRole('link', { name: '業主頁面' }).click()
   const client = await clientPage
   await expect(client.getByText('範例，內容都是虛構的')).toBeVisible()
   await expect(client.getByText('目前：木作進行中')).toBeVisible()
+  await expect(client.getByText('廚房・中島檯面')).toBeVisible()
   await expect.poll(() => client.locator('img').evaluateAll((images) => images.slice(0, 2).every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
 
   const crewPage = context.waitForEvent('page')
@@ -23,6 +30,9 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
   const crew = await crewPage
   await expect(crew.getByText('範例，內容都是虛構的')).toBeVisible()
   await expect(crew.getByRole('button', { name: '做完了，回報完工' })).toBeVisible()
+  await expect(crew.getByText('設計師改了內容，和你上次看的不同')).toHaveCount(0)
+  await crew.getByText('施工圖（最新版）').click()
+  await expect(crew.getByText('平面配置圖', { exact: true }).first()).toBeVisible()
 
   await page.goto('/')
   await expect(page.getByRole('region', { name: '案件清單' }).getByRole('listitem').last()).toContainText('範例・信義區 28 坪老屋翻新')

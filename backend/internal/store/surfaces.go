@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -308,11 +309,12 @@ func (s *Store) SaveSurfaces(ctx context.Context, caseID int64, input SurfacesIn
 		if err := lockCase(ctx, tx, caseID); err != nil {
 			return err
 		}
+		if err := ensureCaseSelections(ctx, tx, caseID, surfaces); err != nil {
+			return err
+		}
 		now := s.timestamp()
-		for _, surface := range surfaces {
-			if err := replaceSurface(ctx, tx, caseID, surface, now); err != nil {
-				return err
-			}
+		if err := replaceSurfaces(ctx, tx, caseID, surfaces, now); err != nil {
+			return err
 		}
 		var listed int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM case_surfaces WHERE case_id = ?`, caseID).Scan(&listed); err != nil {
@@ -329,31 +331,53 @@ func (s *Store) SaveSurfaces(ctx context.Context, caseID int64, input SurfacesIn
 	return s.CaseSurfaces(ctx, caseID)
 }
 
-func replaceSurface(ctx context.Context, tx *Tx, caseID int64, surface SurfaceInput, now string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM case_surfaces WHERE case_id = ? AND space = ? AND surface = ?`, caseID, surface.Space, surface.Surface); err != nil {
-		return fmt.Errorf("clear surface: %w", err)
+type surfaceRow struct {
+	Space   string      `json:"space"`
+	Surface SurfaceKind `json:"surface"`
+	SurfaceFinishSpec
+}
+
+func replaceSurfaces(ctx context.Context, tx *Tx, caseID int64, surfaces []SurfaceInput, now string) error {
+	spaces, kinds, rows := make([]string, len(surfaces)), make([]string, len(surfaces)), []surfaceRow{}
+	for i, surface := range surfaces {
+		spaces[i], kinds[i] = surface.Space, string(surface.Surface)
+		for _, finish := range surface.Finishes {
+			rows = append(rows, surfaceRow{Space: surface.Space, Surface: surface.Surface, SurfaceFinishSpec: finish})
+		}
 	}
-	for _, finish := range surface.Finishes {
-		if finish.SelectionID != 0 {
-			if err := ensureCaseSelection(ctx, tx, caseID, finish.SelectionID); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO case_surfaces (case_id, space, surface, part, width_cm, height_cm, selection_id, material, waste_percent, skipped, created_at) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?)`,
-			caseID, surface.Space, surface.Surface, finish.Part, finish.WidthCm, finish.HeightCm, finish.SelectionID, finish.Material, finish.WastePercent, finish.Skipped, now); err != nil {
-			return fmt.Errorf("insert surface: %w", err)
-		}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM case_surfaces WHERE case_id = ? AND (space, surface) IN (SELECT * FROM unnest(CAST(? AS TEXT[]), CAST(? AS TEXT[])))`, caseID, spaces, kinds); err != nil {
+		return fmt.Errorf("clear surfaces: %w", err)
+	}
+	encoded, err := json.Marshal(rows)
+	if err != nil {
+		return fmt.Errorf("encode surfaces: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO case_surfaces (case_id, space, surface, part, width_cm, height_cm, selection_id, material, waste_percent, skipped, created_at)
+		 SELECT ?, f.space, f.surface, f.part, f."widthCm", f."heightCm", NULLIF(f."selectionId", 0), f.material, f."wastePercent", f.skipped, ?
+		 FROM ROWS FROM (jsonb_to_recordset(CAST(? AS JSONB)) AS (space TEXT, surface TEXT, part TEXT, "widthCm" INTEGER, "heightCm" INTEGER, "selectionId" BIGINT, material TEXT, "wastePercent" INTEGER, skipped BOOLEAN))
+		   WITH ORDINALITY f(space, surface, part, "widthCm", "heightCm", "selectionId", material, "wastePercent", skipped, position)
+		 ORDER BY f.position`, caseID, now, string(encoded)); err != nil {
+		return fmt.Errorf("insert surfaces: %w", err)
 	}
 	return nil
 }
 
-func ensureCaseSelection(ctx context.Context, tx *Tx, caseID, selectionID int64) error {
-	var found bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM material_selections WHERE id = ? AND case_id = ?)`, selectionID, caseID).Scan(&found); err != nil {
-		return fmt.Errorf("find selection for surface: %w", err)
+func ensureCaseSelections(ctx context.Context, tx *Tx, caseID int64, surfaces []SurfaceInput) error {
+	chosen := []int64{}
+	for _, surface := range surfaces {
+		for _, finish := range surface.Finishes {
+			if finish.SelectionID != 0 && !slices.Contains(chosen, finish.SelectionID) {
+				chosen = append(chosen, finish.SelectionID)
+			}
+		}
 	}
-	if !found {
+	var found int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM material_selections WHERE id = ANY(?) AND case_id = ?`, chosen, caseID).Scan(&found); err != nil {
+		return fmt.Errorf("find selections for surfaces: %w", err)
+	}
+	if found != len(chosen) {
 		return fmt.Errorf("%w: the selection for this surface is gone", ErrInvalid)
 	}
 	return nil

@@ -2,6 +2,8 @@ package samplecase
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -22,6 +24,62 @@ func (s *story) listNeeds(ctx context.Context) error {
 	}
 	s.on(-60, 20, 10)
 	return s.ConfirmNeeds(ctx, s.CaseID, s.client, store.NeedsReply{Seen: shown.Seen})
+}
+
+func (s *story) planDesign(ctx context.Context) error {
+	s.on(-61, 11, 30)
+	schedule, err := s.StartDesignSteps(ctx, s.CaseID, store.DesignStepsStartInput{StartOn: s.days.on(-58)})
+	if err != nil {
+		return err
+	}
+	steps := make([]int64, len(schedule.Steps))
+	for i, step := range schedule.Steps {
+		steps[i] = step.ID
+	}
+	s.on(-32, 21, 0)
+	_, err = s.SetDesignStepsDone(ctx, s.CaseID, store.DesignStepsDoneInput{StepIDs: steps, Done: true})
+	return err
+}
+
+func (s *story) arrangeNeeds(ctx context.Context) error {
+	s.on(-47, 10, 0)
+	list, err := s.CaseNeeds(ctx, s.CaseID)
+	if err != nil {
+		return err
+	}
+	statuses := map[int64]store.NeedStatusInput{}
+	for _, need := range list.Needs {
+		statuses[need.ID] = store.NeedStatusInput{Status: store.NeedPlanned}
+		if need.Text == guestBedNeed {
+			statuses[need.ID] = store.NeedStatusInput{Status: store.NeedSkipped, Reason: guestBedSkipped}
+		}
+	}
+	_, err = s.SetNeedStatuses(ctx, s.CaseID, statuses)
+	return err
+}
+
+func (s *story) askItemSizes(ctx context.Context) error {
+	s.on(-46, 10, 0)
+	names := slices.Sorted(maps.Keys(itemSizes))
+	items, err := s.AskClientItemSizes(ctx, s.CaseID, store.ClientItemsAskInput{Names: names})
+	if err != nil {
+		return err
+	}
+	if _, err := s.RecordClientSizesAsked(ctx, s.CaseID); err != nil {
+		return err
+	}
+	s.on(-45, 20, 40)
+	used := store.ClientItemSizesUsedInput{Used: true}
+	for _, item := range items {
+		answered, err := s.ReplyClientItemSize(ctx, s.CaseID, item.ID, store.ClientItemSizeReplyInput{ClientItemSpec: itemSizes[item.Name], Seen: item.Size.Revision})
+		if err != nil {
+			return err
+		}
+		used.Items = append(used.Items, store.SeenClientItemSize{ID: item.ID, Seen: answered.Size.Revision})
+	}
+	s.on(-44, 9, 30)
+	_, err = s.MarkClientItemSizesUsed(ctx, s.CaseID, used)
+	return err
 }
 
 func (s *story) measure(ctx context.Context) error {
@@ -158,8 +216,12 @@ func (s *story) requestSecondInstallment(ctx context.Context) error {
 
 func (s *story) listOutlets(ctx context.Context) error {
 	s.on(-36, 11, 0)
-	if _, err := s.AddOutlets(ctx, s.CaseID, store.OutletsInput{Outlets: outlets}); err != nil {
+	listed, err := s.AddOutlets(ctx, s.CaseID, store.OutletsInput{Outlets: outlets})
+	if err != nil {
 		return err
+	}
+	for _, outlet := range listed.Outlets {
+		s.placed[planItem{store.PlanOutlet, outlet.Space, outlet.Kind, outlet.Purpose}] = outlet.ID
 	}
 	if err := s.sendAndOpen(ctx, store.ShareOutlets, s.CaseID); err != nil {
 		return err
@@ -174,8 +236,12 @@ func (s *story) listOutlets(ctx context.Context) error {
 
 func (s *story) listCabinets(ctx context.Context) error {
 	s.on(-34, 21, 30)
-	if _, err := s.AddCabinets(ctx, s.CaseID, store.CabinetsInput{Cabinets: cabinets}); err != nil {
+	listed, err := s.AddCabinets(ctx, s.CaseID, store.CabinetsInput{Cabinets: cabinets})
+	if err != nil {
 		return err
+	}
+	for _, cabinet := range listed.Cabinets {
+		s.placed[planItem{kind: store.PlanCabinet, space: cabinet.Space, name: cabinet.Name}] = cabinet.ID
 	}
 	if err := s.sendAndOpen(ctx, store.ShareCabinets, s.CaseID); err != nil {
 		return err
@@ -190,28 +256,51 @@ func (s *story) listCabinets(ctx context.Context) error {
 
 func (s *story) chooseMaterials(ctx context.Context) error {
 	s.on(-31, 14, 0)
-	chosen := map[string]int64{}
-	for _, material := range materials {
-		choice := material.choice
-		choice.PhotoIDs = []int64{s.pictures[material.picture]}
-		selection, err := s.CreateSelection(ctx, s.CaseID, store.NewSelectionInput{SelectionInput: choice})
-		if err != nil {
-			return err
-		}
-		chosen[material.picture] = selection.ID
-	}
-	if err := s.sendAndOpen(ctx, store.ShareSelections, s.CaseID); err != nil {
+	if err := s.offer(ctx, materials, nil); err != nil {
 		return err
 	}
 	s.on(-30, 12, 40)
 	if err := s.confirmMaterials(ctx); err != nil {
 		return err
 	}
-	s.on(-29, 10, 0)
-	if err := s.SetSelectionsCrewSupplied(ctx, s.CaseID, store.SelectionCrewSuppliedInput{SelectionIDs: []int64{chosen["swatch-paint"]}, Supplied: true}); err != nil {
+	return s.supplyMaterials(ctx)
+}
+
+func (s *story) offer(ctx context.Context, options []material, leadDays *int) error {
+	choices := make([]store.NewSelectionInput, len(options))
+	for i, option := range options {
+		choices[i] = store.NewSelectionInput{SelectionInput: option.choice, LeadDays: leadDays}
+		choices[i].PhotoIDs = []int64{s.pictures[option.picture]}
+	}
+	ids, err := s.CreateSelections(ctx, s.CaseID, choices)
+	if err != nil {
 		return err
 	}
-	return s.orderMaterials(ctx, chosen["swatch-tile"], chosen["swatch-oak"])
+	for i, option := range options {
+		s.chosen[option.picture] = ids[i]
+		s.placed[planItem{kind: store.PlanSelection, space: option.choice.Location, name: option.choice.Item}] = ids[i]
+	}
+	return s.sendAndOpen(ctx, store.ShareSelections, s.CaseID)
+}
+
+func (s *story) offerCounters(ctx context.Context) error {
+	s.on(-2, 14, 0)
+	leadDays := counterLeadDays
+	return s.offer(ctx, counterOptions, &leadDays)
+}
+
+func (s *story) finishSurfaces(ctx context.Context) error {
+	s.on(-29, 14, 0)
+	input := store.SurfacesInput{}
+	for _, listed := range surfaces {
+		finishes := []store.SurfaceFinishSpec{{SelectionID: s.chosen[listed.material], Skipped: listed.material == ""}}
+		for _, part := range listed.parts {
+			finishes = append(finishes, store.SurfaceFinishSpec{Part: part.name, WidthCm: part.widthCm, HeightCm: part.heightCm, SelectionID: s.chosen[part.material]})
+		}
+		input.Surfaces = append(input.Surfaces, store.SurfaceInput{Space: listed.space, Surface: listed.surface, Finishes: finishes})
+	}
+	_, err := s.SaveSurfaces(ctx, s.CaseID, input)
+	return err
 }
 
 func (s *story) confirmMaterials(ctx context.Context) error {
@@ -227,17 +316,148 @@ func (s *story) confirmMaterials(ctx context.Context) error {
 	return s.ConfirmSelections(ctx, s.CaseID, s.client, answers)
 }
 
-func (s *story) orderMaterials(ctx context.Context, tile, floor int64) error {
-	arrived, err := s.CreateMaterialOrder(ctx, s.CaseID, store.MaterialOrderInput{Item: "浴室壁磚", Vendor: "磁磚行（範例）", Trade: "泥作", OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(-15), SelectionID: &tile})
+func (s *story) supplyMaterials(ctx context.Context) error {
+	s.on(-29, 10, 0)
+	brought, arrivals := store.SelectionCrewSuppliedInput{Supplied: true}, map[int64]int{}
+	for _, material := range materials {
+		selectionID := s.chosen[material.picture]
+		if material.supply == crewBrings {
+			brought.SelectionIDs = append(brought.SelectionIDs, selectionID)
+			continue
+		}
+		order, err := s.CreateMaterialOrder(ctx, s.CaseID, store.MaterialOrderInput{Item: material.orderName(), Vendor: material.vendor, Trade: material.choice.Trade,
+			OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(material.arrives), SelectionID: &selectionID})
+		if err != nil {
+			return err
+		}
+		if material.supply == arrivedOnSite {
+			arrivals[order.ID] = material.arrives
+		}
+	}
+	if err := s.SetSelectionsCrewSupplied(ctx, s.CaseID, brought); err != nil {
+		return err
+	}
+	for id, day := range arrivals {
+		s.on(day, 11, 0)
+		if _, err := s.MarkMaterialOrderArrived(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m material) orderName() string {
+	if m.choice.Location == "全室" {
+		return m.choice.Item
+	}
+	return m.choice.Location + m.choice.Item
+}
+
+func (s *story) drawPlans(ctx context.Context) error {
+	s.on(-46, 15, 0)
+	layout, err := s.addDrawing(ctx, "plan-layout", store.DocumentInput{Title: "平面配置圖", ClientVisible: true})
 	if err != nil {
 		return err
 	}
-	if _, err := s.CreateMaterialOrder(ctx, s.CaseID, store.MaterialOrderInput{Item: "木地板 15 坪", Vendor: "地板廠商（範例）", Trade: "地板", OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(12), SelectionID: &floor}); err != nil {
+	if err := s.approveDrawing(ctx, layout.ID, -45); err != nil {
 		return err
 	}
-	s.on(-15, 11, 0)
-	_, err = s.MarkMaterialOrderArrived(ctx, arrived.ID)
+	s.drawings["layout"] = layout
+	s.on(-33, 15, 0)
+	electric, err := s.addDrawing(ctx, "plan-electric", store.DocumentInput{Title: "插座、開關與燈具圖", Trades: []string{"水電", "燈具"}})
+	s.drawings["electric"] = electric
 	return err
+}
+
+func (s *story) redrawLayout(ctx context.Context) error {
+	s.on(-8, 11, 0)
+	layout, err := s.addDrawing(ctx, "plan-layout-bench", store.DocumentInput{GroupID: s.drawings["layout"].GroupID, Note: "客廳窗邊加收納臥榻，其他沒有變", ClientVisible: true, AffectsCrews: true, RevisionTrades: []string{"木作"}})
+	if err != nil {
+		return err
+	}
+	if err := s.approveDrawing(ctx, layout.ID, -7); err != nil {
+		return err
+	}
+	s.drawings["layout"] = layout
+	s.on(-6, 9, 20)
+	carpenter, err := s.GetCrewAssignment(ctx, s.crews["木作"])
+	if err != nil {
+		return err
+	}
+	return s.ConfirmDrawingView(ctx, carpenter, layout.ID, store.Requester{Name: carpenter.CrewName})
+}
+
+func (s *story) addDrawing(ctx context.Context, picture string, input store.DocumentInput) (store.CaseDocument, error) {
+	file, err := files.Open("photos/" + picture + ".png")
+	if err != nil {
+		return store.CaseDocument{}, fmt.Errorf("open drawing: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	input.Category, input.ContentType = store.DocumentDrawing, "image/png"
+	return s.SaveDocument(ctx, s.CaseID, input, file)
+}
+
+func (s *story) approveDrawing(ctx context.Context, id int64, day int) error {
+	if _, err := s.RequestDocumentApproval(ctx, id); err != nil {
+		return err
+	}
+	if err := s.sendAndOpen(ctx, store.ShareDrawingApproval, id); err != nil {
+		return err
+	}
+	s.on(day, 20, 0)
+	return s.ConfirmDocumentApproval(ctx, id, s.signed())
+}
+
+func (s *story) markPlans(ctx context.Context) error {
+	s.on(-2, 15, 0)
+	for drawing, marks := range map[string][]planMark{"layout": layoutMarks, "electric": electricMarks} {
+		pins := make([]store.PlanPinInput, len(marks))
+		for i, mark := range marks {
+			x, y := mark.onSheet()
+			pins[i] = store.PlanPinInput{Kind: mark.kind, X: x, Y: y}
+			if mark.kind == store.PlanNote {
+				pins[i].Note = mark.name
+			} else {
+				pins[i].ItemID = s.placed[mark.planItem]
+			}
+		}
+		id := s.drawings[drawing].ID
+		if _, err := s.AddPlanPins(ctx, id, pins); err != nil {
+			return err
+		}
+		if err := s.FinishPlacingPins(ctx, id); err != nil {
+			return err
+		}
+	}
+	return s.showCrewsTheMarks(ctx)
+}
+
+func (s *story) showCrewsTheMarks(ctx context.Context) error {
+	for _, visit := range crewVisits {
+		if !visit.linked {
+			continue
+		}
+		assignment, err := s.GetCrewAssignment(ctx, s.crews[visit.trade])
+		if err != nil {
+			return err
+		}
+		if update := assignment.CrewUpdate(); update != nil {
+			if err := s.MarkCrewContentSeen(ctx, assignment.ID, update.Seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *story) promiseHandover(ctx context.Context) error {
+	s.on(-2, 16, 0)
+	for _, item := range handoverItems {
+		if _, err := s.CreateHandoverItem(ctx, s.CaseID, item); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *story) schedule(ctx context.Context) error {
@@ -259,6 +479,7 @@ func (s *story) scheduleCrew(ctx context.Context, visit crewVisit) error {
 	if err != nil {
 		return err
 	}
+	s.crews[visit.trade] = assignment.ID
 	if visit.linked {
 		if err := s.sendAndOpen(ctx, store.ShareCrew, assignment.ID); err != nil {
 			return err

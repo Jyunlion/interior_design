@@ -212,40 +212,58 @@ func (s *Store) GetSelection(ctx context.Context, id int64) (Selection, error) {
 }
 
 func (s *Store) CreateSelection(ctx context.Context, caseID int64, input NewSelectionInput) (Selection, error) {
-	selection, err := input.normalized()
+	ids, err := s.CreateSelections(ctx, caseID, []NewSelectionInput{input})
 	if err != nil {
 		return Selection{}, err
 	}
-	deadline := SelectionDecideByInput{DecideBy: input.DecideBy, LeadDays: input.LeadDays}
-	if err := deadline.validate(); err != nil {
-		return Selection{}, err
+	return s.GetSelection(ctx, ids[0])
+}
+
+func (s *Store) CreateSelections(ctx context.Context, caseID int64, inputs []NewSelectionInput) ([]int64, error) {
+	selections := make([]NewSelectionInput, len(inputs))
+	for i, input := range inputs {
+		var err error
+		if input.SelectionInput, err = input.normalized(); err != nil {
+			return nil, err
+		}
+		if err := (SelectionDecideByInput{DecideBy: input.DecideBy, LeadDays: input.LeadDays}).validate(); err != nil {
+			return nil, err
+		}
+		selections[i] = input
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	ids := make([]int64, len(selections))
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
 		now := s.timestamp()
-		var err error
-		if id, err = insertSelection(ctx, tx, caseID, selection, sql.NullInt64{}, now); err != nil {
-			return err
-		}
-		if input.LeadDays != nil {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET lead_days = ? WHERE id = ?`, *input.LeadDays, id); err != nil {
-				return fmt.Errorf("record how long a new selection takes to arrive: %w", err)
-			}
-		}
-		if input.DecideBy != nil {
-			if err := decidePlaceBy(ctx, tx, id, SelectionDecideByInput{DecideBy: input.DecideBy}); err != nil {
+		for i, selection := range selections {
+			var err error
+			if ids[i], err = insertNewSelection(ctx, tx, caseID, selection, now); err != nil {
 				return err
 			}
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
+	return ids, err
+}
+
+func insertNewSelection(ctx context.Context, tx *Tx, caseID int64, input NewSelectionInput, now string) (int64, error) {
+	id, err := insertSelection(ctx, tx, caseID, input.SelectionInput, sql.NullInt64{}, now)
 	if err != nil {
-		return Selection{}, err
+		return 0, err
 	}
-	return s.GetSelection(ctx, id)
+	if input.LeadDays != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET lead_days = ? WHERE id = ?`, *input.LeadDays, id); err != nil {
+			return 0, fmt.Errorf("record how long a new selection takes to arrive: %w", err)
+		}
+	}
+	if input.DecideBy != nil {
+		if err := decidePlaceBy(ctx, tx, id, SelectionDecideByInput{DecideBy: input.DecideBy}); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
 }
 
 func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionInput, proposalItemID sql.NullInt64, now string) (int64, error) {
