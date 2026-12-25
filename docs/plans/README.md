@@ -342,3 +342,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [trade-templates-list](2026-12-25-trade-templates-list.md) | 施工要求、拍照清單、保養須知一個工種一列，點開逐條改 | #604 |
 | [cash-flow-picture](2026-12-25-cash-flow-picture.md) | 現金流用一張圖說明哪天不夠、差多少、怎麼補 | #605 |
 | [busy-tests-and-blank-pages](2026-12-25-busy-tests-and-blank-pages.md) | 測試在忙碌時不誤報，對不到的網址與已刪除的案件不空白 | #606 |
+| [complete-sample-case](2026-12-25-complete-sample-case.md) | 範例案件的設計都做完：需求、選材、面材、圖面與圖釘 | #607 |
+| [late-materials-first](2026-12-25-late-materials-first.md) | 材料未到貨先列會耽誤進場的，每筆收成一列 | #608 |
+| [client-marks-defects](2026-12-25-client-marks-defects.md) | 業主在驗收連結拍照圈要修的地方，設計師收進缺失或寫原因不收 | #611 |
+| [next-week-to-crews](2026-12-25-next-week-to-crews.md) | 一次傳完下週行程，看得到誰傳過、誰確認、誰的日期改過 | #612 |
+| [cash-balance-follows](2026-12-25-cash-balance-follows.md) | 帳上現金填一次就跟著收付走，逾期很久的錢算估計 | #613 |
+| [slow-network-first-view](2026-12-25-slow-network-first-view.md) | 眼前畫面到齊後才在背景預載其他畫面 | #614 |
