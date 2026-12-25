@@ -3164,7 +3164,9 @@ html {
 }
 
 .share-fold__meta {
+  min-width: 0;
   margin-left: auto;
+  overflow-wrap: anywhere;
   color: var(--muted);
   text-align: right;
   font-weight: 400;
