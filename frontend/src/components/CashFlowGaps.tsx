@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import type { CashFlow, NotIncludedAmount } from '../api/types.ts'
-import { leftOutOf, leftOutRows, missingByCase, undatedByCase, undatedTotal, type CaseGap } from '../lib/cashFlowGaps.ts'
+import type { CashFlow, NotIncludedAmount, UndatedOutgoing } from '../api/types.ts'
+import { leftOutOf, leftOutRows, missingByCase, undatedByCase, undatedLabels, undatedTotal, type CaseGap } from '../lib/cashFlowGaps.ts'
+import type { TrialRecord } from '../lib/cashTrial.ts'
+import { tradeName } from '../lib/caseProfit.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { sumOf } from '../lib/moneyDue.ts'
 import Money from './Money.tsx'
@@ -32,7 +34,42 @@ function GapList({ gaps }: { gaps: CaseGap[] }) {
   )
 }
 
-function LeftOutFold({ title, left }: { title: string; left: NotIncludedAmount[] }) {
+type OnTry = (record: TrialRecord) => void
+
+function LeftOutLine({ title, note, amount, to, onTry }: { title: string; note: string; amount: number; to: string; onTry?: () => void }) {
+  const line = (
+    <>
+      <span className="group__main">
+        <span className="group__title">{title}</span>
+        <span className="muted">{note}</span>
+      </span>
+      <Money amount={amount} />
+    </>
+  )
+  return onTry ? (
+    <button type="button" className="group__link" onClick={onTry}>
+      {line}
+    </button>
+  ) : (
+    <Link className="group__link" to={to}>
+      {line}
+    </Link>
+  )
+}
+
+function UndatedToTry({ undated, onTry }: { undated: UndatedOutgoing[]; onTry: OnTry }) {
+  return (
+    <ul className="group">
+      {undated.map((left) => (
+        <li key={`${left.caseId}-${left.trade}-${left.reason}`}>
+          <LeftOutLine title={`${left.caseName}・${tradeName(left.trade)}`} note={undatedLabels[left.reason]} amount={left.amount} to="" onTry={() => onTry(left)} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function LeftOutFold({ title, left, onTry }: { title: string; left: NotIncludedAmount[]; onTry?: OnTry }) {
   const [allShown, setAllShown] = useState(false)
   if (left.length === 0) {
     return null
@@ -42,15 +79,9 @@ function LeftOutFold({ title, left }: { title: string; left: NotIncludedAmount[]
   return (
     <MoneyFold title={title} count={left.length} total={sumOf(left)}>
       <ul className="group">
-        {(allShown ? rows : first).map(({ title: name, note, amount, to }, index) => (
-          <li key={`${to}-${index}`}>
-            <Link className="group__link" to={to}>
-              <span className="group__main">
-                <span className="group__title">{name}</span>
-                <span className="muted">{note}</span>
-              </span>
-              <Money amount={amount} />
-            </Link>
+        {(allShown ? rows : first).map(({ left: record, ...row }, index) => (
+          <li key={`${row.to}-${index}`}>
+            <LeftOutLine {...row} onTry={onTry && (() => onTry(record))} />
           </li>
         ))}
         <MoreRows hidden={hidden} unit="筆" open={allShown} onToggle={() => setAllShown(!allShown)} />
@@ -59,22 +90,22 @@ function LeftOutFold({ title, left }: { title: string; left: NotIncludedAmount[]
   )
 }
 
-function CashFlowGaps({ flow }: { flow: CashFlow }) {
+function CashFlowGaps({ flow, onTry }: { flow: CashFlow; onTry?: OnTry }) {
   const { undatedOut: undated, missingCosts: missing, days } = flow
   const { income, archived, laterSpending } = leftOutOf(flow.notIncluded)
   return (
     <>
-      <LeftOutFold title={`${days} 天內收不到的錢`} left={income} />
-      <LeftOutFold title="封存案件還沒收的錢" left={archived} />
-      <LeftOutFold title={`${days} 天後才付的支出`} left={laterSpending} />
+      <LeftOutFold title={`${days} 天內收不到的錢`} left={income} onTry={onTry} />
+      <LeftOutFold title="封存案件還沒收的錢" left={archived} onTry={onTry} />
+      <LeftOutFold title={`${days} 天後才付的支出`} left={laterSpending} onTry={onTry} />
       {undated.length > 0 && (
         <MoneyFold
           title="沒有付款日的支出"
           count={undated.length}
           total={undatedTotal(undated)}
-          hint="沒算進每週。排進場或填到貨日就會列入；已經做完的，填議定工錢或記支出後會更新。"
+          hint={onTry ? undefined : '沒算進每週。排進場或填到貨日就會列入；已經做完的，填議定工錢或記支出後會更新。'}
         >
-          <GapList gaps={undatedByCase(undated)} />
+          {onTry ? <UndatedToTry undated={undated} onTry={onTry} /> : <GapList gaps={undatedByCase(undated)} />}
         </MoneyFold>
       )}
       {missing.length > 0 && (

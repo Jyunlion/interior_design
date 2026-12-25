@@ -16,7 +16,7 @@ const appFeatures: AppFeature[] = [
   { name: '收支', to: '/money', words: '收款 付款 請款 毛利 未收' },
   { name: '對帳', to: '/money/reconcile', words: '銀行 網銀 匯款 收支' },
   { name: '月報', to: '/money/report', words: '每月 收支 報表' },
-  { name: '現金流預估', to: '/money/cash-flow', words: '現金 收支 週轉' },
+  { name: '現金流預估', to: '/money/cash-flow', words: '現金 收支 週轉 試算' },
   { name: '工作室開銷', to: '/money/studio-costs', words: '固定開銷 房租 助理 薪水 勞健保 軟體 支出' },
   { name: '營業稅期別', to: '/money/tax', words: '發票 報稅 營業稅 401' },
   { name: '年度收支總表', to: '/money/year', words: '整年 收支 報表' },

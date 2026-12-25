@@ -22,17 +22,17 @@ export function forgetPhoneBalance(): void {
   }
 }
 
-function plain(amount: number): string {
+export function bareAmount(amount: number): string {
   return formatMoney(amount).replace(/^(-?)NT\$\s/, '$1')
 }
 
 export function balanceStory({ amount, enteredOn, moneyIn, moneyOut, moves, check }: CashBalance, today: string): string {
   const day = enteredOn === today ? '今天' : `${formatNearDate(enteredOn)} `
-  const start = check === 'from_phone' ? `手機上原本填的 ${plain(amount)}` : `${day}填 ${plain(amount)}`
+  const start = check === 'from_phone' ? `手機上原本填的 ${bareAmount(amount)}` : `${day}填 ${bareAmount(amount)}`
   if (moves.length === 0) {
     return `${start}，之後沒有收付`
   }
-  const since = [moneyIn > 0 && `收\u00a0${plain(moneyIn)}`, moneyOut > 0 && `付\u00a0${plain(moneyOut)}`].filter(Boolean)
+  const since = [moneyIn > 0 && `收\u00a0${bareAmount(moneyIn)}`, moneyOut > 0 && `付\u00a0${bareAmount(moneyOut)}`].filter(Boolean)
   return `${start}，之後${since.join('、')}`
 }
 
@@ -53,7 +53,7 @@ export function includedCosts({ studioCostsIncluded = [], enteredOn }: CashBalan
   if (studioCostsIncluded.length === 0 || enteredOn !== today) {
     return ''
   }
-  const costs = studioCostsIncluded.map(({ name, amount }) => `${name}\u00a0${plain(amount)}`).join('、')
+  const costs = studioCostsIncluded.map(({ name, amount }) => `${name}\u00a0${bareAmount(amount)}`).join('、')
   return `今天要付的${costs}，當作填的時候已經付了；還沒付的話，填的金額先減掉。`
 }
 
