@@ -19,7 +19,7 @@ function pinName({ number, space, title }: CrewPinChange): string {
   return number ? `${number} 號 ${name}` : name
 }
 
-const verbs: Record<CrewPinChange['change'], string> = { added: '新增', moved: '移動', relinked: '改標', removed: '拿掉' }
+export const changeVerbs: Record<CrewPinChange['change'], string> = { added: '新增', moved: '移動', relinked: '改標', removed: '拿掉' }
 
 const sameKind = ({ change, kind }: CrewPinChange) => `${change} ${kind}`
 
@@ -27,12 +27,12 @@ export function pinChangeLines(changes: CrewPinChange[]): string[] {
   return grouped(changes, (change) => `${change.groupId} ${sameKind(change)}`).map((group) => {
     const [{ drawing, change, kind }] = group
     const names = group.slice(0, listedPins).map(pinName).join('、')
-    return `${drawing}${verbs[change]} ${group.length} 個${kindLabel(kind)}位置：${names}${group.length > listedPins ? '等' : ''}`
+    return `${drawing}${changeVerbs[change]} ${group.length} 個${kindLabel(kind)}位置：${names}${group.length > listedPins ? '等' : ''}`
   })
 }
 
 export function pinChangeSummary(changes: CrewPinChange[]): string {
-  return grouped(changes, sameKind).map((group) => `${verbs[group[0].change]} ${group.length} 個${kindLabel(group[0].kind)}`).join('、')
+  return grouped(changes, sameKind).map((group) => `${changeVerbs[group[0].change]} ${group.length} 個${kindLabel(group[0].kind)}`).join('、')
 }
 
 const changedOn = (crew: CaseCrewAssignment, groupId: number) => (crew.contentChange?.pins ?? []).filter((change) => change.groupId === groupId)

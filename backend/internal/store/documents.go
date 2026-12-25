@@ -263,6 +263,9 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 				if err := holdCrewPins(ctx, tx, caseID, groupID); err != nil {
 					return err
 				}
+				if err := keepPinsOfVersion(ctx, tx, planDrawing{caseID: caseID, groupID: groupID}, version-1); err != nil {
+					return err
+				}
 			}
 			if category == DocumentDrawing && input.AffectsCrews {
 				needsCheck, revisionTrades = true, strings.Join(input.RevisionTrades, crewListSeparator)

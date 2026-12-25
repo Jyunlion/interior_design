@@ -1,16 +1,24 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { distance, middle, type Point, type Size, type View, zoomedAt } from '../../lib/planView.ts'
-import { closeUpZoom, isDoubleTap, keptOnStage, mostZoom, sheetFit, type Tap, wholeSheet } from '../../lib/sheetView.ts'
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type SyntheticEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { centredOn, distance, middle, onScreen, type Point, type Size, spreadZoom, type View, zoomedAt } from '../../lib/planView.ts'
+import { dotsNear, type SheetDot } from '../../lib/sheetPins.ts'
+import { closeUpZoom, isDoubleTap, keptOnStage, mostZoom, placeInside, sameShape, sheetFit, type Tap, wholeSheet } from '../../lib/sheetView.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { isWideScreen } from '../../lib/useWideScreen.ts'
+import SheetDots from './SheetDots.tsx'
 import '../../styles/before-after-compare.css'
 
-export type Overlay = { src: string; label: string; at: number; onSlide?: (at: number) => void }
+export type Overlay = { src: string; label: string; at: number; onSlide?: (at: number) => void; onShape?: (same: boolean) => void }
 
-type Props = { src: string; thumb?: string; label: string; overlay?: Overlay; children?: ReactNode }
+export type StagePins = { dots: SheetDot[]; selected: number; label?: ReactNode; onSelect: (pinId: number) => void }
+
+type Props = { src: string; thumb?: string; label: string; overlay?: Overlay; pins?: StagePins; children?: ReactNode }
 
 const none: Size = { width: 0, height: 0 }
+const noDots: SheetDot[] = []
 const tapReach = 8
+const dotReach = 24
+const dotCrowd = 16
+const dotLift = 10
 const wheelStep = 0.0016
 const slideStep = 5
 
@@ -33,16 +41,22 @@ function useElementSize(element: { current: HTMLElement | null }): Size {
   return size
 }
 
-function SheetStage({ src, thumb, label, overlay, children }: Props) {
+function SheetStage({ src, thumb, label, overlay, pins, children }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const size = useElementSize(stage)
   const [image, setImage] = useState(none)
+  const [oldImage, setOldImage] = useState(none)
   const [failed, setFailed] = useState(false)
   const [view, setView] = useState<View>(wholeSheet)
   const fit = sheetFit(size, image)
   const most = mostZoom(fit, image)
   const shown = keptOnStage(view, size, fit)
   const zoomedIn = shown.zoom > 1.01
+  const given = pins?.dots ?? noDots
+  const dots = useMemo(
+    () => (oldImage.width > 0 && image.width > 0 && !sameShape(oldImage, image) ? given.map((dot) => (dot.look === 'before' ? { ...dot, ...placeInside(dot, oldImage, image) } : dot)) : given),
+    [given, oldImage, image],
+  )
   const latest = useRef(shown)
   const pointers = useRef(new Map<number, Point>())
   const moved = useRef(false)
@@ -87,7 +101,7 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
   }, [handleWheel])
 
   function handleDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || (event.target as Element).closest('button, [role="slider"]')) {
+    if (event.button !== 0 || (event.target as Element).closest('a, button, [role="slider"]')) {
       return
     }
     if (zoomedIn || overlay) {
@@ -127,6 +141,18 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
     pointers.current.set(event.pointerId, to)
   }
 
+  function selectAt(tap: Point, { selected, onSelect }: StagePins) {
+    const near = dotsNear(dots, { x: tap.x, y: tap.y + dotLift }, (dot) => onScreen(dot, latest.current, fit), dotReach, dotCrowd)
+    const needed = spreadZoom(near, fit, dotCrowd)
+    if (near.length > 1 && needed <= most) {
+      const middleOf = (axis: 'x' | 'y') => near.reduce((sum, dot) => sum + dot[axis], 0) / near.length
+      show(centredOn({ x: middleOf('x'), y: middleOf('y') }, Math.max(needed, latest.current.zoom), size, fit))
+      return
+    }
+    const already = near.findIndex(({ pinId }) => pinId === selected)
+    onSelect(near.length > 0 ? near[(already + 1) % near.length].pinId : 0)
+  }
+
   function handleUp(event: PointerEvent<HTMLDivElement>) {
     if (!pointers.current.delete(event.pointerId) || pointers.current.size > 0 || moved.current || event.type !== 'pointerup') {
       return
@@ -138,6 +164,9 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
       return
     }
     lastTap.current = tap
+    if (pins) {
+      selectAt(tap, pins)
+    }
   }
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -156,13 +185,32 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
     event.preventDefault()
   }
 
+  function reportShape(old: Size, now: Size) {
+    if (old.width > 0 && now.width > 0) {
+      overlay?.onShape?.(sameShape(old, now))
+    }
+  }
+
+  function handleOldLoad({ currentTarget }: SyntheticEvent<HTMLImageElement>) {
+    const old = { width: currentTarget.naturalWidth, height: currentTarget.naturalHeight }
+    setOldImage(old)
+    reportShape(old, image)
+  }
+
   function handleLoad({ currentTarget }: SyntheticEvent<HTMLImageElement>) {
-    setImage({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })
+    const size = { width: currentTarget.naturalWidth, height: currentTarget.naturalHeight }
+    setImage(size)
     setFailed(false)
+    reportShape(oldImage, size)
   }
 
   const placed = { width: fit.width * shown.zoom, height: fit.height * shown.zoom, transform: `translate(${shown.x}px, ${shown.y}px)` }
   const ready = fit.width > 0
+
+  const labelled = dots.filter(({ pinId }) => pinId === pins?.selected).at(-1)
+  const labelAt = labelled && onScreen(labelled, shown, fit)
+  const labelShown = ready && labelAt && labelAt.x >= 0 && labelAt.x <= size.width && labelAt.y >= 0 && labelAt.y <= size.height
+  const labelBelow = labelAt && labelAt.y < size.height / 2
 
   function slideTo(at: number) {
     overlay?.onSlide?.(Math.min(Math.max(Math.round(at), 0), 100))
@@ -187,7 +235,7 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
         <div className="sheet-stage__over" style={{ '--at': `${overlay.at}%` } as CSSProperties}>
           <div className="sheet-stage__clip">
             <div className="sheet-stage__sheet" style={placed}>
-              <img src={overlay.src} alt={overlay.label} draggable={false} />
+              <img src={overlay.src} alt={overlay.label} draggable={false} onLoad={handleOldLoad} />
             </div>
           </div>
           {overlay.onSlide && (
@@ -212,6 +260,20 @@ function SheetStage({ src, thumb, label, overlay, children }: Props) {
               }}
             />
           )}
+        </div>
+      )}
+      {ready && dots.length > 0 && (
+        <div className="sheet-stage__dots" style={placed}>
+          <SheetDots dots={dots} selected={pins?.selected ?? 0} />
+        </div>
+      )}
+      {labelShown && pins?.label && (
+        <div
+          className={`sheet-label${labelBelow ? ' sheet-label--below' : ''}`}
+          role="status"
+          style={{ left: labelAt.x, top: labelAt.y, '--shift': `${(-labelAt.x / size.width) * 100}%` } as CSSProperties}
+        >
+          {pins.label}
         </div>
       )}
       {failed && (

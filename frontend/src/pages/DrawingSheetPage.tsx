@@ -11,6 +11,7 @@ import { drawingPath } from '../lib/drawingUpdates.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
 import { useCaseDrawings, useDrawingReviews } from '../lib/useCaseDrawings.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useSheetPlan } from '../lib/useSheetPins.ts'
 
 function DrawingSheetPage() {
   const params = useParams()
@@ -22,6 +23,7 @@ function DrawingSheetPage() {
   const [caseError, setCaseError] = useState('')
   const drawings = useCaseDrawings(caseId)
   const reviews = useDrawingReviews(caseId)
+  const sheetPlan = useSheetPlan(caseId, groupId)
   const findOpen = useLinkOpens(caseId)
   const { load: reloadCase } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setCaseError(errorMessage(failure)))
   const sheets = useMemo(() => sheetsInOrder(drawings.groups), [drawings.groups])
@@ -46,11 +48,13 @@ function DrawingSheetPage() {
         at={at}
         drawings={drawings}
         reviews={reviews}
+        sheetPlan={sheetPlan}
         findOpen={findOpen}
         error={error}
         onStep={(step) => void navigate(drawingPath(caseId, sheets[at + step].latest.groupId), { replace: true, state: state as unknown })}
         onChanged={() => {
           drawings.reload()
+          sheetPlan.reload()
           void reloadCase()
         }}
       />

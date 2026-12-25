@@ -1,4 +1,4 @@
-import type { CaseCrewAssignment, CaseDocument, CaseDrawingViews, DrawingReview } from '../api/types.ts'
+import type { CaseCrewAssignment, CaseDocument, CaseDrawingViews, DrawingPlan, DrawingReview, EarlierPins } from '../api/types.ts'
 import { vi } from 'vitest'
 
 export function drawing(id: number, title: string, changes: Partial<CaseDocument> = {}): CaseDocument {
@@ -27,6 +27,8 @@ type Server = {
   documents: CaseDocument[]
   crews?: Partial<CaseCrewAssignment>[]
   crewViews?: Partial<CaseDrawingViews>
+  plan?: Partial<DrawingPlan>
+  earlierPins?: EarlierPins
   reviews?: { enabled: boolean; reviews: DrawingReview[] }
   answer?: (sent: Sent) => unknown
 }
@@ -60,6 +62,12 @@ export function serveDrawings(server: Server): Sent[] {
       }
       if (path.endsWith('/plan-spots')) {
         return answered({ drawings: [], spots: [] })
+      }
+      if (path.endsWith('/plan')) {
+        return answered({ groupId: Number(path.split('/').at(-2)), page: 0, marks: [], items: [], ...server.plan })
+      }
+      if (path.endsWith('/earlier-pins')) {
+        return answered(server.earlierPins ?? { known: false, marks: [], items: [], changes: [] })
       }
       return answered(path.endsWith('/schedule') ? (server.crews ?? []) : [])
     }),

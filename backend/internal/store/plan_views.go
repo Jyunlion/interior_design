@@ -210,10 +210,18 @@ func (s *Store) sitePhotosForPlan(ctx context.Context, caseID int64) ([]PlanItem
 			if err := row.Scan(&id, &day); err != nil {
 				return err
 			}
-			items = append(items, PlanItem{Kind: PlanPhoto, ID: id, Title: strings.ReplaceAll(strings.TrimPrefix(day[5:], "0"), "-", "/") + " 工地照片"})
+			items = append(items, photoPlanItem(id, day))
 			return nil
 		})
 	return items, err
+}
+
+func photoPlanItem(id int64, day string) PlanItem {
+	item := PlanItem{Kind: PlanPhoto, ID: id, Title: "工地照片"}
+	if _, monthDay, dated := strings.Cut(day, "-"); dated {
+		item.Title = strings.ReplaceAll(strings.TrimPrefix(monthDay, "0"), "-", "/") + " 工地照片"
+	}
+	return item
 }
 
 func (sources planSources) items(caseID int64) ([]PlanItem, map[selectionPlace]int64) {

@@ -4758,3 +4758,5 @@ export type CashBalance = {
 }
 
 export type CashBalanceInput = { amount: number; fromPhone: boolean }
+
+export type EarlierPins = { known: boolean; marks: PlanPin[]; items: PlanItem[]; changes: CrewPinChange[] }

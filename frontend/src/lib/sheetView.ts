@@ -34,3 +34,20 @@ const doubleTapMs = 320
 const doubleTapReach = 32
 
 export const isDoubleTap = (first: Tap | null, second: Tap) => first !== null && second.at - first.at < doubleTapMs && Math.hypot(second.x - first.x, second.y - first.y) < doubleTapReach
+
+export type Shape = Size
+
+const sameShapeWithin = 0.02
+
+const ratio = ({ width, height }: Shape) => width / height
+
+export function sameShape(a: Shape, b: Shape): boolean {
+  return Math.abs(ratio(a) / ratio(b) - 1) <= sameShapeWithin
+}
+
+export function placeInside(point: Point, inner: Shape, frame: Shape): Point {
+  const scale = Math.min(frame.width / inner.width, frame.height / inner.height)
+  const width = (inner.width * scale) / frame.width
+  const height = (inner.height * scale) / frame.height
+  return { x: (1 - width) / 2 + point.x * width, y: (1 - height) / 2 + point.y * height }
+}
