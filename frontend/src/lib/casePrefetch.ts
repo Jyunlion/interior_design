@@ -26,6 +26,7 @@ function designRequests(caseId: number, view: DesignView): void {
     api.listSelections(caseId)
     surfacesApi.get(caseId)
     api.listSelectionTakeBacks(caseId)
+    api.listFamilyOpinions(caseId)
     api.listClientItems(caseId)
     api.listSelectionOrders(caseId)
     api.listMaterialOrders(caseId)

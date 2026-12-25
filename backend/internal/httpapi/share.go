@@ -132,6 +132,8 @@ type shareView struct {
 
 	SelectionTaxRate int `json:"selectionTaxRate,omitempty"`
 
+	Family []store.FamilyOpinion `json:"family,omitempty"`
+
 	Studio     *store.Studio           `json:"studio,omitempty"`
 	Logo       *store.StudioLogo       `json:"logo,omitempty"`
 	Color      string                  `json:"color,omitempty"`
@@ -321,6 +323,8 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/selections/{id}/take-back", a.limitShareWrite(a.takeBackShareSelection))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
+	mux.HandleFunc("POST /api/share/{token}/selection-opinion", a.limitShareOpinion(a.saveShareSelectionOpinion))
+	mux.HandleFunc("POST /api/share/{token}/proposal-opinion", a.limitShareOpinion(a.saveShareProposalOpinion))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/closing", a.getShareClosing)
 	mux.HandleFunc("GET /api/share/{token}/final", a.getShareFinalDesign)
@@ -499,6 +503,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		view.Selections = store.SelectionsForClient(selections)
 		view.unseenDecideDays = store.UnseenDecideDays(selections)
+		if view.Family, err = a.linkOpinions(ctx, link); err != nil {
+			return shareView{}, err
+		}
 		view.SelectionTaxRate, err = a.store.ChangeOrderTaxRate(ctx, link.CaseID)
 		return view, err
 	case store.ShareDocument:
@@ -513,7 +520,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Meeting = &note
 		return view, err
 	case store.ShareProposal:
-		view.Proposal, err = a.buildShareProposal(ctx, link)
+		if view.Proposal, err = a.buildShareProposal(ctx, link); err != nil {
+			return view, err
+		}
+		view.Family, err = a.linkOpinions(ctx, link)
 		return view, err
 	case store.ShareDesignAgreement:
 		view.DesignAgreement, err = a.buildShareDesignAgreement(ctx, link)

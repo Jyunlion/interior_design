@@ -16,18 +16,21 @@ type Photos = {
   marks?: Record<string, ProposalReaction>
   onMark?: (itemId: number, reaction: ProposalReaction) => void
   photoAction?: (photoId: number, label: string, space: string) => ReactNode
+  photoNote?: (itemId: number) => ReactNode
 }
 
 type Props = Photos & {
   options: ProposalOption[]
   coverId?: number
   chosenLabel?: string
+  optionNote?: (option: ProposalOption) => ReactNode
 }
 
-function Shot({ photo, shape, space, onOpen, photoSrc, marks = {}, onMark, photoAction }: Photos & { photo: SpreadPhoto; shape: Shape; space: string; onOpen: (itemId: number) => void }) {
+function Shot({ photo, shape, space, onOpen, photoSrc, marks = {}, onMark, photoAction, photoNote }: Photos & { photo: SpreadPhoto; shape: Shape; space: string; onOpen: (itemId: number) => void }) {
   const { item, label, title, spec } = photo
   const url = photoSrc(item.photoId)
   const large = largeImage.includes(shape)
+  const note = photoNote?.(item.id)
   const picked = onMark ? marks[item.id] : item.reaction
   return (
     <li className={`shot shot--${shape}${picked === 'dislike' ? ' shot--disliked' : ''}`}>
@@ -37,7 +40,7 @@ function Shot({ photo, shape, space, onOpen, photoSrc, marks = {}, onMark, photo
         </button>
         {photoAction?.(item.photoId, label, space)}
       </div>
-      {(title || spec || onMark || item.reaction) && (
+      {(title || spec || onMark || item.reaction || note) && (
         <div className="shot__foot">
           {(title || spec) && (
             <p className="shot__caption">
@@ -46,6 +49,7 @@ function Shot({ photo, shape, space, onOpen, photoSrc, marks = {}, onMark, photo
             </p>
           )}
           {onMark ? <PhotoMarks label={label} picked={marks[item.id]} worded={fullWidth.includes(shape)} onMark={(reaction) => onMark(item.id, reaction)} /> : <MarkedAs item={item} />}
+          {note}
         </div>
       )}
     </li>
@@ -94,7 +98,7 @@ function OptionHead({ option: { name, description, chosen }, chosenLabel }: { op
   )
 }
 
-function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', ...photos }: Props) {
+function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', optionNote, ...photos }: Props) {
   const viewing = usePhotoViewing()
   const inOrder = photosInOrder(options, coverId)
   const start = inOrder.findIndex(({ item }) => item.id === viewing.viewed)
@@ -103,6 +107,7 @@ function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', ...p
       {options.map((option) => (
         <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name || undefined}>
           <OptionHead option={option} chosenLabel={chosenLabel} />
+          {optionNote?.(option)}
           {option.sections.map((section) => (
             <SpaceSpread key={section.id} section={section} option={option} coverId={coverId} onOpen={viewing.open} {...photos} />
           ))}

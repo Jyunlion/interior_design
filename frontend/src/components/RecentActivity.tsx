@@ -61,6 +61,8 @@ const verbs: Record<ActivityKind, string> = {
   item_sizes_filled: '填了',
   crew_claim_withdrawn: '撤回請款',
   visit_answered: '回覆',
+  selection_opinions: '說了',
+  proposal_opinions: '說了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -107,6 +109,8 @@ const tabs: Record<ActivityKind, string> = {
   item_sizes_filled: '',
   crew_claim_withdrawn: '',
   visit_answered: 'schedule',
+  selection_opinions: 'selections',
+  proposal_opinions: 'proposals',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {

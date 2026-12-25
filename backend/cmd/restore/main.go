@@ -61,6 +61,7 @@ var tableLabels = map[string]string{
 	"case_expenses":              "支出",
 	"material_selections":        "選材",
 	"selection_take_backs":       "業主收回的選材回覆",
+	"family_opinions":            "家人對選材與提案的意見",
 	"punch_items":                "缺失",
 	"punch_dispatches":           "缺失派給師傅",
 	"punch_room_checks":          "驗收看過沒問題的空間",

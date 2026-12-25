@@ -1058,6 +1058,7 @@ export type ShareView = {
   }
   selections?: Selection[]
   selectionTaxRate?: number
+  family?: FamilyOpinion[]
   document?: CaseDocument
   meeting?: MeetingNote
   proposal?: ShareProposal
@@ -1546,7 +1547,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered' | 'selection_opinions' | 'proposal_opinions'
 
 export type Activity = {
   kind: ActivityKind
@@ -4958,3 +4959,20 @@ export type VisitAskState = 'open' | 'chosen' | 'filled' | 'changed' | 'off' | '
 export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string }
 
 export type StandInAnswer = CrewDates & { assignmentId: number; trade: string; crewName: string; answer: VisitAnswer; answerStartsOn?: string }
+
+export type FamilyOpinion = {
+  member: string
+  selectionId?: number
+  proposalId?: number
+  optionId?: number
+  itemId?: number
+  reaction?: ProposalReaction
+  comment?: string
+  at: string
+}
+
+export type SelectionOpinionInput = { member: string; seen: string; liked: number[]; comment: string }
+
+export type ProposalOpinionInput = { member: string; liked: number[]; reactions: ProposalReactionInput[]; comment: string }
+
+export type SharedFamily = { family: FamilyOpinion[] }

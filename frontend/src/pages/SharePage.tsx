@@ -297,7 +297,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
       <SignerNameContext.Provider value={memory}>
         <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
           {view.kind === 'proposal' && view.proposal ? (
-            <ProposalView key={token} token={token} proposal={view.proposal} masthead={{ caseName: view.case.name, address: view.case.address, studioName: view.studio?.name, logo: view.logo, titleRef: title }} onUpdated={setView}>
+            <ProposalView key={token} token={token} proposal={view.proposal} family={view.family} masthead={{ caseName: view.case.name, address: view.case.address, studioName: view.studio?.name, logo: view.logo, titleRef: title }} onUpdated={setView}>
               {notices}
             </ProposalView>
           ) : view.kind === 'progress' && view.progress ? (
@@ -365,7 +365,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}
           {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
-          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} onUpdated={setView} />}
+          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} family={view.family} onUpdated={setView} />}
           {view.kind === 'settlement' && view.settlement && (
             <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
           )}

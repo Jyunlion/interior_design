@@ -167,6 +167,8 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selectionsLink)
 	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
 	tc.confirmSelections(caseID, answered.ID)
+	undecided := tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "亮面白"})
+	discussed := tc.sentProposal(caseID, proposalInput(proposalOption("奶油", tc.uploadPhoto(caseID).ID)))
 	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
 	outlets := tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"))
 	cabinets := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120))
@@ -188,6 +190,9 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/needs-confirm", token: needs, ignored: []string{"seen"},
 			input: confirmNeedsRequest{Name: "王小明", NeedsReply: store.NeedsReply{Seen: tc.shareView(needs).Needs.Seen}}},
 		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},
+		{route: "POST /api/share/{token}/selection-opinion", token: selectionsLink.Token, ignored: []string{"seen"},
+			input: store.SelectionOpinionInput{Member: "太太", Seen: tc.seenSelection(selectionsLink.Token, undecided.ID), Liked: []int64{undecided.ID}, Comment: "好清"}},
+		{route: "POST /api/share/{token}/proposal-opinion", token: discussed.ShareToken, input: store.ProposalOpinionInput{Member: "太太", Liked: []int64{discussed.Options[0].ID}, Comment: "好暖"}},
 		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: disliked.ShareToken, input: store.ProposalReplyInput{Name: "王小明", AsksChange: true, Comment: "太深"}},

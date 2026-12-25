@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FirstMeeting, Inspiration, Proposal, ProposalItem, ProposalSelection } from '../api/types.ts'
+import type { FamilyOpinion, FirstMeeting, Inspiration, Proposal, ProposalItem, ProposalSelection } from '../api/types.ts'
 import { inspiration } from '../test/inspirations.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import ProposalPage from './ProposalPage.tsx'
@@ -20,10 +20,14 @@ const noMeeting: FirstMeeting = { case: { name: '王宅', budget: 0, areaPing: 0
 
 let library: Inspiration[] = []
 let meeting: FirstMeeting = noMeeting
+let family: FamilyOpinion[] = []
 
 function tasteAnswer(method: string, url: string, body?: { ids?: number[] }): unknown {
   if (url.endsWith('/api/inspirations')) {
     return { photos: library, limit: 1000 }
+  }
+  if (url.endsWith('/family-opinions')) {
+    return family
   }
   if (url.endsWith('/first-meeting')) {
     return meeting
@@ -294,6 +298,18 @@ describe('ProposalPage', () => {
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
     expect(calls.find((call) => call.url.endsWith('/in-person-choice'))?.body).toEqual({ optionId: 0 })
     expect(screen.queryByRole('region', { name: '轉成選材' })).toBeNull()
+  })
+
+  it('shows what each family member said about this version only', async () => {
+    const at = '2026-12-25T01:00:00Z'
+    family = [{ member: '太太', proposalId: 5, itemId: 3, reaction: 'like', at }, { member: '太太', proposalId: 5, comment: '想亮一點', at }, { member: '先生', proposalId: 4, comment: '舊版的話', at }]
+    serve({ ...draft, status: 'sent', sentAt: at, shareToken: 'tok' })
+    renderPage()
+    const said = await screen.findByRole('region', { name: '家人各自的意見' })
+    expect(said).toHaveTextContent('家人各自的意見（還沒決定）太太：照片喜歡 1 張「想亮一點」')
+    expect(said).not.toHaveTextContent('舊版的話')
+    expect(screen.getByText('太太喜歡')).toBeInTheDocument()
+    family = []
   })
 
   it('compares the schemes space by space and opens one of them', async () => {

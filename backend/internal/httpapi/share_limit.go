@@ -15,6 +15,9 @@ type limitRule struct {
 var (
 	shareWritesPerLink = limitRule{burst: 30, every: 20 * time.Second}
 	shareWritesPerIP   = limitRule{burst: 60, every: 10 * time.Second}
+
+	shareOpinionsPerLink = limitRule{burst: 120, every: 5 * time.Second}
+	shareOpinionsPerIP   = limitRule{burst: 240, every: 5 * time.Second}
 )
 
 const limiterSweepSize = 10000
@@ -73,14 +76,22 @@ func (l *writeLimiter) sweep(now time.Time) {
 }
 
 func (a *api) limitShareWrite(next http.HandlerFunc) http.HandlerFunc {
+	return a.limitShare("", shareWritesPerIP, shareWritesPerLink, next)
+}
+
+func (a *api) limitShareOpinion(next http.HandlerFunc) http.HandlerFunc {
+	return a.limitShare("opinion-", shareOpinionsPerIP, shareOpinionsPerLink, next)
+}
+
+func (a *api) limitShare(purpose string, perIP, perLink limitRule, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if a.peerLink(r) {
 			writeError(w, http.StatusForbidden, "read_only_link", "這是唯讀分享連結，無法修改資料")
 			return
 		}
 		allowed, wait := a.shareWrites.allow(
-			limitKey{name: "ip:" + clientIP(r), rule: shareWritesPerIP},
-			limitKey{name: "link:" + r.PathValue("token"), rule: shareWritesPerLink},
+			limitKey{name: purpose + "ip:" + clientIP(r), rule: perIP},
+			limitKey{name: purpose + "link:" + r.PathValue("token"), rule: perLink},
 		)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))

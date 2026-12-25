@@ -302,6 +302,7 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 		if err != nil {
 			return err
 		}
+		dropLikesOfOtherSpec(tx, id, input.Spec)
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ?, quantity_milli = ?, unit = ? WHERE id = ?`,
 			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, input.QuantityMilli, input.Unit, id); err != nil {
@@ -351,6 +352,7 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 		if err := keepPinsOfPlace(ctx, tx, id); err != nil {
 			return err
 		}
+		keepFamilyCommentsOfPlace(tx, id)
 		if _, err := tx.ExecContext(ctx, `DELETE FROM material_selections WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete selection: %w", err)
 		}
