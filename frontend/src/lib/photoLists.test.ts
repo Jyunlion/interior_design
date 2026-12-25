@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { missingPhotoItems, parsePhotoLists, photoListDrafts, suggestedPhotoNames } from './photoLists.ts'
+import { missingPhotoItems, suggestedPhotoNames } from './photoLists.ts'
 
 const lists = [
   { trade: '水電', names: ['給水管走向', '試壓表'] },
@@ -22,15 +22,5 @@ describe('photo lists', () => {
       { id: 3, name: 'c', photoIds: [], waived: false },
     ]
     expect(missingPhotoItems(items).map((item) => item.name)).toEqual(['c'])
-  })
-
-  it('turns lists into one name per line and back, and rejects incomplete ones', () => {
-    expect(photoListDrafts(lists)[0]).toEqual({ trade: '水電', text: '給水管走向\n試壓表' })
-    expect(parsePhotoLists([{ trade: ' 水電 ', text: ' 試壓表 \n\n試壓表' }, { trade: '', text: '' }])).toEqual({ lists: [{ trade: '水電', names: ['試壓表'] }] })
-    expect(parsePhotoLists([{ trade: '', text: '試壓表' }])).toEqual({ error: '拍照清單請填工種' })
-    expect(parsePhotoLists([{ trade: '水電', text: '' }])).toEqual({ error: '「水電」至少寫一項要拍的；不用拍請刪除這個工種' })
-    expect(parsePhotoLists([{ trade: '水電', text: '字'.repeat(31) }])).toEqual({ error: '「水電」每一項請在 30 字以內' })
-    expect(parsePhotoLists([{ trade: '水電', text: Array.from({ length: 13 }, (_, i) => `第${i}項`).join('\n') }])).toEqual({ error: '「水電」最多 12 項' })
-    expect(parsePhotoLists([{ trade: '水電', text: 'a' }, { trade: '水電', text: 'b' }])).toEqual({ error: '拍照清單的「水電」重複了' })
   })
 })

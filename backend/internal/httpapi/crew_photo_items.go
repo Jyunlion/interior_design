@@ -61,7 +61,7 @@ func shareCrewPhotoItems(assignment store.CrewAssignment, undoable []int64) []sh
 
 func (a *api) listPhotoLists(w http.ResponseWriter, r *http.Request) {
 	lists, err := a.store.ListPhotoLists(r.Context())
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewPhotoList)
 }
 
 func (a *api) replacePhotoLists(w http.ResponseWriter, r *http.Request) {
@@ -70,12 +70,12 @@ func (a *api) replacePhotoLists(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lists, err := a.store.ReplacePhotoLists(r.Context(), request.Lists)
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewPhotoList)
 }
 
 func (a *api) resetPhotoLists(w http.ResponseWriter, r *http.Request) {
 	lists, err := a.store.ResetPhotoLists(r.Context())
-	respond(w, http.StatusOK, lists, err)
+	respondTemplates(w, lists, err, viewPhotoList)
 }
 
 func (a *api) listConcealedPhotos(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,6 @@
-import type { CrewPhotoItem, PhotoList, PhotoListInput, ShareCrewPhotoItem } from '../api/types.ts'
-import { linesForTrade, parseTradeLines, tradeLinesDrafts, type TradeLinesDraft } from './tradeLists.ts'
+import type { CrewPhotoItem, PhotoList, ShareCrewPhotoItem } from '../api/types.ts'
+import { linesForTrade } from './tradeLists.ts'
+import type { TradeTemplateRules } from './tradeTemplates.ts'
 
 export const maxPhotoListNames = 12
 export const maxPhotoNameLength = 30
@@ -37,18 +38,13 @@ export function listedPhotoNames(assignments: { id: number; photoItems?: CrewPho
   return assignments.filter((assignment) => assignment.id !== exceptId).flatMap((assignment) => (assignment.photoItems ?? []).map((item) => item.name))
 }
 
-export function photoListDrafts(lists: PhotoList[]): TradeLinesDraft[] {
-  return tradeLinesDrafts(toTradeLines(lists))
-}
-
-export function parsePhotoLists(drafts: TradeLinesDraft[]): { lists: PhotoListInput[] } | { error: string } {
-  const parsed = parseTradeLines(drafts, {
-    maxLines: maxPhotoListNames,
-    maxLength: maxPhotoNameLength,
-    noTrade: '拍照清單請填工種',
-    noLines: (trade) => `「${trade}」至少寫一項要拍的；不用拍請刪除這個工種`,
-    duplicated: (trade) => `拍照清單的「${trade}」重複了`,
-    isDuplicate: (listed, trade) => listed === trade,
-  })
-  return 'error' in parsed ? parsed : { lists: parsed.lists.map((list) => ({ trade: list.trade, names: list.lines })) }
+export const photoListRules: TradeTemplateRules = {
+  maxTrades: 20,
+  maxLines: maxPhotoListNames,
+  maxLength: maxPhotoNameLength,
+  unit: '項',
+  linesName: '要拍的項目',
+  noLines: '至少寫一項要拍的；不用拍請刪除這個工種',
+  duplicated: (trade) => `「${trade}」已經有了，請加在那一列`,
+  sameTrade: (listed, trade) => listed === trade,
 }
