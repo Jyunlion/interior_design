@@ -8,7 +8,7 @@ import { completeStudio } from '../test/studio.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
-const late: Receivable = { milestoneId: 2, caseId: 1, caseName: '王宅', clientName: '王太太', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue', dueOn: '2026-12-08', dueAgreed: true, daysOverdue: 12, shareToken: 'pay2' }
+const late: Receivable = { milestoneId: 2, caseId: 1, caseName: '王宅', clientName: '王太太', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue', dueOn: '2026-12-08', daysOverdue: 12, shareToken: 'pay2' }
 const soon: Receivable = { ...late, milestoneId: 3, caseId: 2, caseName: '林宅', name: '訂金', amount: 50000, status: 'requested', dueOn: '2999-12-20', daysOverdue: 0, shareToken: 'pay3' }
 
 function overviewOf(receivables: Receivable[]): ReceivablesOverview {

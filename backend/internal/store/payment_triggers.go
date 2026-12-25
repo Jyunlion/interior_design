@@ -41,6 +41,11 @@ type triggeredMilestone struct {
 	Open       bool
 	Progress   domain.TradeProgress
 	Trigger    MilestoneTrigger
+	lastWorkOn string
+}
+
+func (m triggeredMilestone) planned() domain.PlannedInstallment {
+	return domain.PlannedInstallment{Trigger: m.Trigger.Kind, ScheduledOn: m.Trigger.ExpectedOn, LastWorkOn: m.lastWorkOn}
 }
 
 const noForecastLimit = "9999-12-31"
@@ -64,22 +69,27 @@ const firstAgreementInstallment = `(SELECT f.id FROM payment_milestones f JOIN d
 
 const impliedByAcceptance = `(m.name ~ '` + domain.ClosingInstallmentName + `' AND (m.name ~ '` + domain.AcceptanceInstallmentName + `' OR (c.accepted_at IS NOT NULL AND m.name ~ '` + domain.CompletionInstallmentName + `')))`
 
+const isFirstToBill = `(m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
+   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL)))`
+
+const mayNameATrade = `(m.trigger_kind = '' AND m.name ~ '` + domain.TradeFinishedWords + `|` + domain.TradeEntersWords + `')`
+
 var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + installmentLabel + `, m.amount,
 	CASE WHEN m.kind = '` + string(MilestoneDesign) + `' THEN '` + string(domain.BillingTriggerAgreementSigned) + `' WHEN m.trigger_kind <> '' THEN m.trigger_kind
-	  WHEN ` + impliedByAcceptance + ` THEN '` + string(domain.BillingTriggerAccepted) + `' ELSE '` + string(domain.BillingTriggerQuoteConfirmed) + `' END,
+	  WHEN ` + impliedByAcceptance + ` THEN '` + string(domain.BillingTriggerAccepted) + `'
+	  WHEN ` + isFirstToBill + ` THEN '` + string(domain.BillingTriggerQuoteConfirmed) + `' ELSE '' END,
 	m.trigger_kind = '', m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at, da.confirmed_at,
 	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
- LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'confirmed', a.done_confirmed_at IS NOT NULL OR c.accepted_at IS NOT NULL, 'startsOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on)) AS TEXT) AS crews
-   FROM ` + siteVisits + ` a WHERE a.case_id = m.case_id) t ON m.trigger_kind IN ('trade_done', 'trade_start')
+ LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'confirmed', a.done_confirmed_at IS NOT NULL OR c.accepted_at IS NOT NULL, 'days', ` + crewEntryDayOf("a") + `)) AS TEXT) AS crews
+   FROM ` + siteVisits + ` a WHERE a.case_id = m.case_id) t ON m.trigger_kind <> '' OR ` + impliedByAcceptance + ` OR ` + mayNameATrade + `
  LEFT JOIN LATERAL (SELECT MIN(cq.confirmed_at) AS confirmed_at FROM quotes cq WHERE cq.case_id = m.case_id AND cq.status = ?) q ON m.trigger_kind = ''
  LEFT JOIN design_agreements da ON da.id = m.design_agreement_id
  WHERE ((m.kind = '` + string(MilestoneDesign) + `' AND m.requested_at IS NULL AND m.paid_at IS NULL AND da.confirmed_at IS NOT NULL AND m.id = ` + firstAgreementInstallment + `)
   OR (m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
-   AND (` + impliedByAcceptance + ` OR (m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
-   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL))))))))`
+   AND (` + impliedByAcceptance + ` OR ` + mayNameATrade + ` OR ` + isFirstToBill + `)))))`
 
 func triggeredMilestones(ctx context.Context, q queryer, today string, filter string, args ...any) ([]triggeredMilestone, error) {
 	result := []triggeredMilestone{}
@@ -92,17 +102,19 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
-		progress, err := tradeProgress(entry.Trigger.Trade, crews)
+		visits, err := triggerCrews(crews)
 		if err != nil {
 			return err
 		}
+		progress := tradeProgress(visits, func(trade string) bool { return domain.SameTrade(trade, entry.Trigger.Trade) })
 		moments := domain.CaseMoments{AcceptedAt: parseTime(acceptedAt), QuoteConfirmedAt: parseTime(confirmedAt), AgreementSignedAt: parseTime(agreedAt)}
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && entry.Open
 		if !met && entry.Open {
-			entry.Trigger.ExpectedOn, _ = domain.BillingTriggerForecastOn(entry.Trigger.Kind, progress, noForecastLimit)
+			entry.Trigger.ExpectedOn = expectedBillingDay(entry, visits, progress)
 		}
+		entry.lastWorkOn = tradeProgress(visits, func(string) bool { return true }).LastEnd
 		entry.Trigger.Reported = entry.Trigger.Kind == domain.BillingTriggerTradeDone && !met && progress.Reported()
 		entry.Progress = progress
 		result = append(result, entry)
@@ -117,25 +129,40 @@ type triggerCrew struct {
 
 	Confirmed bool `json:"confirmed"`
 
-	StartsOn crewEntryDay `json:"startsOn"`
-	EndsOn   string       `json:"endsOn"`
+	Days crewVisitDays `json:"days"`
 }
 
-func tradeProgress(trade, rawCrews string) (domain.TradeProgress, error) {
-	var progress domain.TradeProgress
-	if rawCrews == "" {
-		return progress, nil
+func triggerCrews(raw string) ([]triggerCrew, error) {
+	if raw == "" {
+		return nil, nil
 	}
 	var crews []triggerCrew
-	if err := json.Unmarshal([]byte(rawCrews), &crews); err != nil {
-		return progress, fmt.Errorf("decode trigger crews: %w", err)
+	if err := json.Unmarshal([]byte(raw), &crews); err != nil {
+		return nil, fmt.Errorf("decode trigger crews: %w", err)
 	}
+	return crews, nil
+}
+
+func expectedBillingDay(entry triggeredMilestone, visits []triggerCrew, progress domain.TradeProgress) string {
+	kind := entry.Trigger.Kind
+	if kind == domain.BillingTriggerNone {
+		kind = domain.InstallmentNamesTradeMoment(entry.Name)
+		progress = tradeProgress(visits, func(trade string) bool { return domain.InstallmentNamesTrade(entry.Name, trade) })
+	}
+	on, _ := domain.BillingTriggerForecastOn(kind, progress, noForecastLimit)
+	return on
+}
+
+func tradeProgress(crews []triggerCrew, counts func(trade string) bool) domain.TradeProgress {
+	var progress domain.TradeProgress
 	for _, crew := range crews {
-		if !domain.SameTrade(crew.Trade, trade) {
+		if !counts(crew.Trade) {
 			continue
 		}
 		progress.Assignments++
+		finishesOn := crew.Days.leavesOn
 		if doneAt := parseTime(sql.NullString{String: crew.DoneAt, Valid: true}); doneAt != nil {
+			finishesOn = dateString(taipeiDay(*doneAt))
 			progress.Done++
 			if crew.Confirmed {
 				progress.Confirmed++
@@ -144,14 +171,12 @@ func tradeProgress(trade, rawCrews string) (domain.TradeProgress, error) {
 				progress.LastDoneAt = doneAt
 			}
 		}
-		if entersOn := string(crew.StartsOn); progress.FirstStart == "" || entersOn < progress.FirstStart {
-			progress.FirstStart = entersOn
+		if progress.FirstStart == "" || crew.Days.entersOn < progress.FirstStart {
+			progress.FirstStart = crew.Days.entersOn
 		}
-		if crew.EndsOn > progress.LastEnd {
-			progress.LastEnd = crew.EndsOn
-		}
+		progress.LastEnd = max(progress.LastEnd, finishesOn)
 	}
-	return progress, nil
+	return progress
 }
 
 func milestoneTriggers(ctx context.Context, q queryer, today string, caseIDs []int64) (map[int64]triggeredMilestone, error) {
@@ -207,7 +232,12 @@ func (shown *MilestoneTrigger) follows(current MilestoneTrigger) bool {
 
 func (t MilestoneTriggers) AttachTo(milestones []PaymentMilestone) []PaymentMilestone {
 	for i := range milestones {
-		if entry, ok := t[milestones[i].ID]; ok && milestones[i].Trigger.follows(entry.Trigger) {
+		entry, ok := t[milestones[i].ID]
+		if !ok || !milestones[i].Trigger.follows(entry.Trigger) {
+			continue
+		}
+		milestones[i].planned = entry.planned()
+		if entry.Trigger.Kind != domain.BillingTriggerNone {
 			trigger := entry.Trigger
 			milestones[i].Trigger = &trigger
 		}

@@ -51,6 +51,8 @@ const kindLabels: Record<CashFlowKind, string> = {
   deposit: '押金預計退還',
   client_refund: '溢收還沒退給業主',
   studio_cost: '工作室開銷',
+  advance: '代墊款',
+  archived_case: '封存案件',
 }
 
 export function outgoingParts(items: CashFlowItem[]): string[] {

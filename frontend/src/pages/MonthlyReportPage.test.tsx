@@ -38,7 +38,7 @@ const report: MonthlyReport = {
   payees: [{ payee: '阿明', trade: '水電', amount: 80000, count: 1 }],
   cases: [{ caseId: 1, caseName: '王宅', received: 300000, spent: 80000, net: 220000 }],
   receivables: [
-    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-11-01T02:00:00Z', daysOutstanding: 29, status: 'overdue' },
+    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-11-01T02:00:00Z', daysOutstanding: 29, status: 'overdue', dueOn: '2026-11-08' },
   ],
   retention: [{ milestoneId: 3, caseId: 2, caseName: '林宅', name: '保留款', amount: 50000, retentionMonths: 6, dueOn: '2026-11-20' }],
 }

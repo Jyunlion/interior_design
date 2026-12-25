@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
 import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
@@ -12,6 +12,7 @@ import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -505,26 +506,15 @@ function MonthlyReportPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .monthlyReport(month)
-      .then((loaded) => {
-        if (active) {
-          setReport(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setReport(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [month])
+  useMoneyLoad(
+    month,
+    () => api.monthlyReport(month),
+    (loaded) => {
+      setReport(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   return (
     <main className="page report-page">

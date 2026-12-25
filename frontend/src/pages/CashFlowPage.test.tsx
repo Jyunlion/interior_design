@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CashBalance, CashFlow } from '../api/types.ts'
+import { announceRecorded } from '../lib/recorded.ts'
 import CashFlowPage from './CashFlowPage.tsx'
 
 const flow: CashFlow = {
@@ -12,8 +13,12 @@ const flow: CashFlow = {
   estimatedIn: 300000,
   confirmedOut: 50000,
   estimatedOut: 500000,
-  unscheduledCount: 2,
-  unscheduledAmount: 600000,
+  notIncluded: [
+    { direction: 'in', kind: 'milestone', reason: 'after_window', on: '2027-03-10', caseId: 1, caseName: '林宅', label: '驗收款', amount: 500000, milestoneId: 9 },
+    { direction: 'out', kind: 'crew', reason: 'after_window', on: '2027-03-05', caseId: 1, caseName: '林宅', label: '油漆・阿漆', amount: 60000 },
+    { direction: 'in', kind: 'milestone', reason: 'no_date', caseId: 2, caseName: '陳宅', label: '油漆完工', amount: 100000, milestoneId: 12 },
+    { direction: 'in', kind: 'archived_case', reason: 'archived', caseId: 3, caseName: '王宅', label: '2 期還沒收', amount: 80000 },
+  ],
   undatedOut: [
     { caseId: 1, caseName: '林宅', trade: '木作', amount: 35000, reason: 'visits_over' },
     { caseId: 1, caseName: '林宅', trade: '清潔', amount: 8000, reason: 'not_scheduled' },
@@ -105,7 +110,7 @@ describe('CashFlowPage', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/cash-flow?days=60')
     expect(picture).toHaveAccessibleName(/今天 12\/9 NT\$\s450,000；12\/16 起不夠；最低 12\/16 -NT\$\s50,000；2\/6 NT\$\s250,000；12\/16 起含估計/)
     expect(answer()).toHaveTextContent('12/16 起錢不夠，最多差 NT$ 50,000')
-    expect(within(answer()).getByRole('link', { name: '還有支出沒算進來' })).toHaveAttribute('href', '#cash-gaps')
+    expect(within(answer()).getByRole('link', { name: '還有款項和支出沒算進來' })).toHaveAttribute('href', '#cash-gaps')
 
     const rescue = screen.getByRole('region', { name: '現在可以收的錢' })
     expect(rescue).toHaveTextContent(/圖上已經算進這些錢，全部收到，最多還是差 NT\$\s50,000。/)
@@ -117,7 +122,14 @@ describe('CashFlowPage', () => {
     expect(within(shortWeek).getByText('估計')).toBeInTheDocument()
     expect(screen.getByText('12/7–12/13').closest('details')).not.toHaveAttribute('open')
     expect(screen.getByRole('group', { name: '60 天合計' })).toHaveTextContent('收 NT$ 700,000（估計 NT$ 300,000）付 NT$ 550,000（估計 NT$ 500,000）')
-    expect(screen.getByText(/另有 2 筆還沒請款的款項/)).toBeInTheDocument()
+    const later = screen.getByRole('heading', { name: '60 天內收不到的錢' }).closest('details') as HTMLElement
+    expect(later.querySelector('summary')).toHaveTextContent('2 筆・NT$ 600,000')
+    expect(within(later).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [expect.stringMatching(/^陳宅・油漆完工推不出日期，還沒設請款時機或開工與完工日.*100,000$/), '/cases/2?tab=payments#payment-12'],
+      [expect.stringMatching(/^林宅・驗收款預計 (2027\/)?3\/10 收.*500,000$/), '/cases/1?tab=payments#payment-9'],
+    ])
+    expect(screen.getByRole('link', { name: /王宅・2 期還沒收.*案件已封存.*80,000/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    expect(screen.getByRole('link', { name: /林宅・油漆・阿漆.*預計 (2027\/)?3\/5 付.*60,000/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
     expect(screen.getByRole('link', { name: /林宅.*還沒排進場：清潔 NT\$\s8,000.*進場日過了，報價成本還有剩：木作 NT\$\s35,000/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
     expect(screen.getByRole('heading', { name: '不知道成本的工種 1 個' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /陳宅.*沒填成本或工錢：油漆/ })).toHaveAttribute('href', '/cases/2?tab=expenses')
@@ -160,6 +172,20 @@ describe('CashFlowPage', () => {
     expect(list.getByRole('link', { name: /阿明・水電.*12\/1，填好之後才記的.*126,000/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     expect(list.getByText(/付款日在 12\/1 以前的，當作填的時候已經在帳上/)).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: '和銀行對帳' })).not.toBeInTheDocument()
+  })
+
+  it('shows the new balance as soon as something is recorded from the + button', async () => {
+    let now = 510000
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...flow, balance: { ...followed, now } }), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    renderPage()
+    expect((await screen.findByText(/今天帳上約/)).parentElement).toHaveTextContent('NT$ 510,000')
+    now = 90000
+    act(() => announceRecorded(1))
+    await vi.waitFor(() => expect(screen.getByText(/今天帳上約/).parentElement).toHaveTextContent('NT$ 90,000'))
+    expect(answer()).toHaveTextContent('12/16 起錢不夠')
   })
 
   it('accepts the calculated figure with one tap or takes the real one', async () => {

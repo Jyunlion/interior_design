@@ -1,15 +1,17 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch } from '../api/types.ts'
+import type { Case, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch, StudioCosts } from '../api/types.ts'
 import { payeeOptions, payeeTrade } from '../lib/crews.ts'
-import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, statementExpenseInput } from '../lib/expenseStatement.ts'
+import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, statementCostDraft, statementExpenseInput } from '../lib/expenseStatement.ts'
 import { decodeStatementFile } from '../lib/bankStatement.ts'
-import { formatDate, formatMoney } from '../lib/format.ts'
+import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
 import { listRealCases } from '../lib/realCases.ts'
+import { useWhenRecorded } from '../lib/recorded.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import StudioCostForm from './StudioCostForm.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const badgeClass: Record<ExpenseMatchLine['status'], string> = {
@@ -23,6 +25,7 @@ type Actions = {
   payees: PayeeChoices
   onMarkPaid: (line: ExpenseMatchLine, candidate: ExpenseMatchCandidate) => Promise<void>
   onCreate: (line: ExpenseMatchLine, caseId: number, input: ExpenseInput) => Promise<void>
+  onStudioCost: (line: ExpenseMatchLine, costs: StudioCosts) => Promise<void>
   onSameAsRecorded: (line: ExpenseMatchLine, candidate: ExpenseMatchCandidate) => void
 }
 
@@ -63,6 +66,8 @@ function PossibleCandidate({ line, candidate, actions, onError }: { line: Expens
   )
 }
 
+const studioChoice = 'studio'
+
 function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actions: Actions; onCancel: () => void }) {
   const [caseId, setCaseId] = useState('')
   const [error, setError] = useState('')
@@ -71,9 +76,10 @@ function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actio
   return (
     <div className="stack">
       <label className="field">
-        <span>記到哪個案件</span>
+        <span>記到哪裡</span>
         <select className="input" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
-          <option value="">選擇案件</option>
+          <option value="">選擇案件或工作室開銷</option>
+          <option value={studioChoice}>工作室開銷（不算在案件）</option>
           {actions.cases.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -81,7 +87,9 @@ function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actio
           ))}
         </select>
       </label>
-      {chosen ? (
+      {caseId === studioChoice ? (
+        <StudioCostForm edited={{ cost: null, draft: statementCostDraft(line) }} today={todayInTaipei()} onSaved={(costs) => void actions.onStudioCost(line, costs)} onCancel={onCancel} />
+      ) : chosen ? (
         <ExpenseForm
           key={chosen.id}
           caseId={chosen.id}
@@ -140,7 +148,7 @@ function ExpenseLine({ line, done, actions }: { line: ExpenseMatchLine; done: st
           {line.possible.length > 0 && (
             <ul className="expense-matches" aria-label="可能是">
               {line.possible.map((candidate) => (
-                <PossibleCandidate key={candidate.id} line={line} candidate={candidate} actions={actions} onError={setError} />
+                <PossibleCandidate key={`${candidate.studioCostId ?? 'expense'}-${candidate.id}-${candidate.spentOn}`} line={line} candidate={candidate} actions={actions} onError={setError} />
               ))}
             </ul>
           )}
@@ -206,13 +214,19 @@ function ExpenseReconcile() {
     await runMatch(decoded)
   }
 
-  async function finish(line: ExpenseMatchLine, message: string) {
-    setDone((current) => ({ ...current, [line.line]: message }))
+  async function matchAgain() {
     try {
       setMatch(await api.matchExpenseStatement(text))
     } catch {
       return
     }
+  }
+
+  useWhenRecorded(null, () => match && matchAgain())
+
+  async function finish(line: ExpenseMatchLine, message: string) {
+    setDone((current) => ({ ...current, [line.line]: message }))
+    await matchAgain()
   }
 
   const actions: Actions = {
@@ -233,6 +247,7 @@ function ExpenseReconcile() {
       const caseName = cases.find((c) => c.id === caseId)?.name ?? ''
       await finish(line, `已補記支出：${caseName}・${created.payee}`)
     },
+    onStudioCost: (line, { costs, savedId }) => finish(line, `已記工作室開銷：${costs.find(({ id }) => id === savedId)?.name ?? line.merchant}`),
     onSameAsRecorded: (line, candidate) => setDone((current) => ({ ...current, [line.line]: `已記錄：${expenseCandidateTitle(candidate)}` })),
   }
 

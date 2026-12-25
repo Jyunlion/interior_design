@@ -126,8 +126,9 @@ func (s *Store) contractFacts(ctx context.Context, caseID int64) (ContractFacts,
 func contractInstallments(installments []domain.QuoteInstallment, triggers MilestoneTriggers, c Case) []ContractInstallment {
 	milestones := make([]PaymentMilestone, len(installments))
 	for i, installment := range installments {
-		milestones[i] = PaymentMilestone{Name: installment.Name, RetentionMonths: installment.RetentionMonths,
-			Trigger: &MilestoneTrigger{Kind: installment.After, ExpectedOn: triggers[installment.ID].Trigger.ExpectedOn}}
+		current := triggers[installment.ID]
+		milestones[i] = PaymentMilestone{Name: installment.Name, RetentionMonths: installment.RetentionMonths, planned: current.planned(),
+			Trigger: &MilestoneTrigger{Kind: installment.After, ExpectedOn: current.Trigger.ExpectedOn}}
 	}
 	shown := make([]ContractInstallment, len(installments))
 	for i, estimate := range billingEstimates(milestones, c.StartOn, c.FinishOn) {

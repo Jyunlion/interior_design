@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone, Receivable, Studio } from '../../api/types.ts'
 import { installmentPath } from '../../lib/billingTrigger.ts'
-import { deadlineText, howLongText, isLate, lastContactLines, partPaidText, shortDeadline } from '../../lib/moneyDue.ts'
+import { howLongText, isLate, lastContactLines, partPaidText } from '../../lib/moneyDue.ts'
+import { formatNearDate } from '../../lib/format.ts'
+import { deadlineLabel } from '../../lib/payments.ts'
 import type { Loaded } from '../../lib/useLoaded.ts'
 import Money from '../Money.tsx'
 import OwedActions from './OwedActions.tsx'
@@ -38,7 +40,7 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
           ›
         </span>
       </Link>
-      <p className="muted owed__facts">{[partPaidText(receivable), deadlineText(receivable), ...lastContactLines(receivable)].filter(Boolean).join('・')}</p>
+      <p className="muted owed__facts">{[partPaidText(receivable), deadlineLabel(receivable.dueOn), ...lastContactLines(receivable)].filter(Boolean).join('・')}</p>
       {paying ? (
         <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
       ) : (
@@ -69,7 +71,7 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
           <Money amount={receivable.amount} />
           {partPaid && <span className="muted">{partPaid}</span>}
         </td>
-        <td className="owed-table__short">{shortDeadline(receivable)}</td>
+        <td className="owed-table__short">{formatNearDate(receivable.dueOn)}</td>
         <td className="owed-table__short">
           <strong className={isLate(receivable) ? 'text-danger' : 'owed__when'}>{isLate(receivable) ? `${receivable.daysOverdue} 天` : howLongText(receivable, today)}</strong>
         </td>

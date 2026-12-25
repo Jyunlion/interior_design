@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage, payeeAnnualExportUrl } from '../api/client.ts'
 import type { PayeeAnnual, PayeeAnnualRow } from '../api/types.ts'
@@ -10,6 +10,7 @@ import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 
 function Totals({ payees }: { payees: PayeeAnnual }) {
   return (
@@ -154,26 +155,15 @@ function PayeeAnnualPage() {
   const [payees, setPayees] = useState<PayeeAnnual | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .payeeAnnual(year)
-      .then((loaded) => {
-        if (active) {
-          setPayees(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setPayees(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [year])
+  useMoneyLoad(
+    year,
+    () => api.payeeAnnual(year),
+    (loaded) => {
+      setPayees(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = payees && payees.year === year ? payees : null
 

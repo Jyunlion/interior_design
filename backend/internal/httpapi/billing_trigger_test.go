@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -237,8 +238,8 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("ready cash flow items = %+v", ready)
 	}
 	estimated := cashFlowItemsOf(flow, store.CashFlowMilestone)
-	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-14" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2026-12-14" || flow.UnscheduledCount != 0 {
-		t.Fatalf("other milestones = %+v, unscheduled %d", estimated, flow.UnscheduledCount)
+	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-14" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2026-12-14" || !slices.Equal(leftOutOf(flow, store.CashIn), []string{"工程款（第 4 期） after_window 100000 2027-02-07"}) {
+		t.Fatalf("other milestones = %+v, left out %+v", estimated, flow.NotIncluded)
 	}
 
 	tc.requestPayment(ms[1].ID)
@@ -283,8 +284,8 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 		ready[1].Label != "工程款（第 2 期）" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
 		t.Fatalf("ready cash flow items = %+v, want the signed first milestone and the carpentry one", ready)
 	}
-	if flow.UnscheduledCount != 0 {
-		t.Fatalf("unscheduled = %d / %d, want none once both milestones are ready", flow.UnscheduledCount, flow.UnscheduledAmount)
+	if len(flow.NotIncluded) != 0 {
+		t.Fatalf("left out = %+v, want none once both milestones are ready", flow.NotIncluded)
 	}
 }
 
@@ -436,7 +437,7 @@ func TestUnmetTriggerTellsWhenItIsScheduled(t *testing.T) {
 		t.Fatalf("expected dates = %s", got)
 	}
 	tc.reportCrewDone(assignment)
-	if got := expected(); got != "false:2027-01-10 false:2027-01-10 false:" {
+	if got := expected(); got != "false:2027-01-10 false:2026-12-01 false:" {
 		t.Fatalf("after painting is only reported = %s", got)
 	}
 	tc.confirmCrewDone(assignment)

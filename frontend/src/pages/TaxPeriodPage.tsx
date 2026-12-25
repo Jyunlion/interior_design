@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage, taxPeriodExportUrl } from '../api/client.ts'
 import type { TaxPeriodReport } from '../api/types.ts'
@@ -9,6 +9,7 @@ import ReportAmount from '../components/ReportAmount.tsx'
 import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 
 function Totals({ report }: { report: TaxPeriodReport }) {
   const output = report.outputTotals
@@ -312,26 +313,15 @@ function TaxPeriodPage() {
   const [report, setReport] = useState<TaxPeriodReport | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .taxPeriodReport(period)
-      .then((loaded) => {
-        if (active) {
-          setReport(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setReport(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [period])
+  useMoneyLoad(
+    period,
+    () => api.taxPeriodReport(period),
+    (loaded) => {
+      setReport(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = report && report.period === period ? report : null
 

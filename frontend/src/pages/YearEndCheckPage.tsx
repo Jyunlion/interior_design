@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { YearEndCheck, YearEndExpense, YearEndList, YearEndRefund } from '../api/types.ts'
@@ -11,6 +11,7 @@ import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { refundMethodLabel } from '../lib/settlement.ts'
 import { taxPeriodLabel } from '../lib/taxPeriod.ts'
 import { defaultYearEndYear, yearEndVisible } from '../lib/yearEndCheck.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 
 type Row = { key: string | number; to: string; title: string; sub: string; amount: number }
 
@@ -261,26 +262,15 @@ function YearEndCheckPage() {
   const [check, setCheck] = useState<YearEndCheck | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .yearEndCheck(year)
-      .then((loaded) => {
-        if (active) {
-          setCheck(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setCheck(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [year])
+  useMoneyLoad(
+    year,
+    () => api.yearEndCheck(year),
+    (loaded) => {
+      setCheck(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = check && check.year === year ? check : null
 

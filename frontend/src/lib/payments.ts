@@ -1,7 +1,7 @@
 import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentInput, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { monthDay, taipeiDay } from './dateText.ts'
-import { formatDate, formatMoney, formatShortDateTime, moneyExample, parseMoney, todayInTaipei } from './format.ts'
+import { formatDate, formatMoney, formatNearDate, formatShortDateTime, moneyExample, parseMoney, todayInTaipei } from './format.ts'
 import { shareDueText } from './paymentDue.ts'
 import { formatDay } from './schedule.ts'
 import { shareUrl } from './share.ts'
@@ -9,6 +9,10 @@ import { daysBetween } from './todos.ts'
 
 export function installmentLabel(installment: { name: string; label?: string }): string {
   return installment.label ?? installment.name
+}
+
+export function deadlineLabel(dueOn: string): string {
+  return `期限 ${formatNearDate(dueOn)}`
 }
 
 export function paymentDueText(milestone: Pick<PaymentMilestone, 'status' | 'dueOn'>, action = '我已匯款'): string {

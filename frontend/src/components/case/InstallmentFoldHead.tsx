@@ -1,7 +1,7 @@
 import type { PaymentMilestone } from '../../api/types.ts'
 import { formatNearDate, unbrokenMoney } from '../../lib/format.ts'
 import { lateDaysOf } from '../../lib/paymentStory.ts'
-import { installmentLabel, paymentBalanceText, paymentShortfall } from '../../lib/payments.ts'
+import { deadlineLabel, installmentLabel, paymentBalanceText, paymentShortfall } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
 type Props = { milestone: PaymentMilestone; open: boolean; due: boolean; today: string; note: string; missingInvoice: boolean; onToggle: () => void }
@@ -20,7 +20,7 @@ function SettledNote({ milestone, missingInvoice }: Pick<Props, 'milestone' | 'm
 
 function StageStatus({ milestone, open, due, today, note, missingInvoice }: Omit<Props, 'onToggle'>) {
   const { status, dueOn, transferReports = [] } = milestone
-  const deadline = dueOn ? `・期限 ${formatNearDate(dueOn)}` : ''
+  const deadline = dueOn ? `・${deadlineLabel(dueOn)}` : ''
   if (status === 'paid') {
     return <SettledNote milestone={milestone} missingInvoice={missingInvoice} />
   }

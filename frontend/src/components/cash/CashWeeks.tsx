@@ -131,12 +131,6 @@ function CashWeeks({ flow, rows, days, mode, known }: Props) {
           <span>{partText('付', moneyOut, all ? flow.estimatedOut : 0)}</span>
         </div>
       </div>
-      {flow.unscheduledCount > 0 && (
-        <p className="hint">
-          另有 {flow.unscheduledCount} 筆還沒請款的款項（<Money amount={flow.unscheduledAmount} />
-          ）沒有日期可推算，沒列入；在案件填「預計開工」與「預計完工」就會依工期估計。
-        </p>
-      )}
     </section>
   )
 }

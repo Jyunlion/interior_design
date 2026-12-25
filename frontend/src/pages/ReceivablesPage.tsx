@@ -30,8 +30,7 @@ import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { clientRefundsPath } from '../lib/settlement.ts'
 import { overpaymentsAnchor } from '../lib/todayTasks.ts'
-import { useFreshLoad } from '../lib/useFreshLoad.ts'
-import { useWhenRecorded } from '../lib/recorded.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import '../styles/money-page.css'
 import '../styles/money-desk.css'
 import '../styles/money-owed.css'
@@ -199,8 +198,7 @@ function ReceivablesPage() {
       .catch(() => setOverpayments(null))
   }, [])
 
-  const { load } = useFreshLoad('receivables', api.receivables, setOverview, (failure) => setError(errorMessage(failure)))
-  useWhenRecorded(null, load)
+  const { load } = useMoneyLoad('receivables', api.receivables, setOverview, (failure) => setError(errorMessage(failure)))
 
   const { hash, key: visit } = useLocation()
   const anchor = hash.slice(1)

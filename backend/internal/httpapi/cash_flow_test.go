@@ -97,8 +97,8 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	if flow.CashFlowTotals != want {
 		t.Errorf("totals = %+v, want %+v", flow.CashFlowTotals, want)
 	}
-	if flow.UnscheduledCount != 0 || flow.UnscheduledAmount != 0 {
-		t.Errorf("unscheduled = %d / %d, want first milestones of signed cases forecast as ready", flow.UnscheduledCount, flow.UnscheduledAmount)
+	if got := leftOutOf(flow, store.CashIn); !slices.Equal(got, []string{"工程款（保固金） no_warranty_months 100000 ", "1 期還沒收 archived 90000 "}) {
+		t.Errorf("left out = %q, want first milestones of signed cases forecast as ready", got)
 	}
 	wantMissing := []store.MissingCost{
 		{CaseID: home, CaseName: "林宅", Trade: "木作"}, {CaseID: undated, CaseName: "追加減測試", Trade: "水電"}, {CaseID: late, CaseName: "延遲案", Trade: "水電"},

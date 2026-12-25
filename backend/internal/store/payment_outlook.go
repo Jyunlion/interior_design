@@ -62,11 +62,11 @@ func billingEstimates(payments []PaymentMilestone, startOn, finishOn string) []d
 		if domain.RetentionLikeMilestone(milestone.Name, milestone.RetentionMonths) {
 			continue
 		}
-		var installment domain.PlannedInstallment
+		planned := milestone.planned
 		if trigger := milestone.Trigger; trigger != nil {
-			installment = domain.PlannedInstallment{Trigger: trigger.Kind, ScheduledOn: trigger.ExpectedOn}
+			planned.Trigger, planned.ScheduledOn = trigger.Kind, trigger.ExpectedOn
 		}
-		plan = append(plan, installment)
+		plan = append(plan, planned)
 		positions = append(positions, i)
 	}
 	estimates := make([]domain.BillingEstimate, len(payments))

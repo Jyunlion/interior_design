@@ -166,8 +166,9 @@ func (c plannedStudioCosts) movesBetween(from, to string) ([]CashMove, error) {
 
 func (c plannedStudioCosts) cashFlowItems(window cashFlowWindow) []CashFlowItem {
 	items := []CashFlowItem{}
-	for _, payment := range c.dueBetween(window.today.AddDate(0, 0, 1), window.until) {
-		if payment.Amount == 0 {
+	until := dateString(window.until)
+	for _, payment := range c.dueBetween(window.today.AddDate(0, 0, 1), window.today.AddDate(studioCostYearsAhead, 0, 0)) {
+		if payment.Amount == 0 || (!payment.Once && payment.On > until) {
 			continue
 		}
 		items = append(items, CashFlowItem{

@@ -28,13 +28,28 @@ func crewEntryDayBetween(assignments, startsOn, endsOn string) string {
 		FROM cases c WHERE c.id = @.case_id)`, "@", assignments)
 }
 
-func (day *crewEntryDay) UnmarshalJSON(raw []byte) error {
+type crewVisitDays struct {
+	entersOn string
+	leavesOn string
+}
+
+func (days *crewVisitDays) UnmarshalJSON(raw []byte) error {
 	var scan crewEntryScan
 	if err := json.Unmarshal(raw, &scan); err != nil {
-		return fmt.Errorf("decode crew entry day: %w", err)
+		return fmt.Errorf("decode crew visit days: %w", err)
 	}
-	calendar := crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff}
-	*day = crewEntryDay(calendar.workCalendar().CrewEntersOn(scan.StartsOn, scan.EndsOn, scan.SundayWork))
+	calendar := crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff}.workCalendar()
+	days.entersOn = calendar.CrewEntersOn(scan.StartsOn, scan.EndsOn, scan.SundayWork)
+	days.leavesOn = calendar.CrewLeavesOn(scan.StartsOn, scan.EndsOn, scan.SundayWork)
+	return nil
+}
+
+func (day *crewEntryDay) UnmarshalJSON(raw []byte) error {
+	var days crewVisitDays
+	if err := days.UnmarshalJSON(raw); err != nil {
+		return err
+	}
+	*day = crewEntryDay(days.entersOn)
 	return nil
 }
 
