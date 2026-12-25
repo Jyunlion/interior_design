@@ -1,6 +1,6 @@
 import { documentFileUrl, request, shareProgressDocumentUrl, thumbUrl } from './client.ts'
 import { planPinChangeInput, planPinInput } from './inputs.ts'
-import type { DrawingPlan, PlanPinChangeInput, PlanPinInput, PlanSpots } from './types.ts'
+import type { DrawingPlan, EarlierPins, PlanPinChangeInput, PlanPinInput, PlanSpots } from './types.ts'
 
 const imageQuery = (image: string) => `?size=plan&v=${encodeURIComponent(image)}`
 
@@ -28,6 +28,7 @@ export const thumbOf = (url: string, preview: string) => `${thumbUrl(url)}&v=${e
 export const plansApi = {
   spots: (caseId: number) => request<PlanSpots>('GET', `/cases/${caseId}/plan-spots`),
   plan: (caseId: number, groupId: number) => request<DrawingPlan>('GET', `/cases/${caseId}/drawings/${groupId}/plan`),
+  earlierPins: (documentId: number) => request<EarlierPins>('GET', `/documents/${documentId}/earlier-pins`),
   saveImage: (documentId: number, image: Blob, page: number, options: PictureOptions = {}) => request<DrawingPlan>('PUT', `/documents/${documentId}/plan-image`, planImageForm(image, page, options)),
   add: (documentId: number, input: PlanPinInput) => request<DrawingPlan>('POST', `/documents/${documentId}/pins`, planPinInput(input)),
   change: (pinId: number, input: PlanPinChangeInput) => request<DrawingPlan>('PUT', `/plan-pins/${pinId}`, planPinChangeInput(input)),

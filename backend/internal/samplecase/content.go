@@ -275,15 +275,21 @@ var layoutMarks = []planMark{
 	{planSpot{832, 100}, planItem{store.PlanCabinet, "次臥", "衣櫃", ""}},
 	{planSpot{1110, 355}, planItem{store.PlanCabinet, "玄關", "鞋櫃", ""}},
 	{planSpot{675, 655}, planItem{store.PlanCabinet, "廚房", "中島", ""}},
-	{planSpot{60, 800}, planItem{store.PlanSelection, "客廳", "主牆漆", ""}},
 	{planSpot{455, 800}, planItem{store.PlanSelection, "客廳", "格柵牆", ""}},
-	{planSpot{805, 620}, planItem{store.PlanSelection, "廚房", "中島檯面", ""}},
 	{planSpot{640, 725}, planItem{store.PlanSelection, "廚房", "地磚", ""}},
 	{planSpot{1205, 795}, planItem{store.PlanSelection, "浴室", "地磚", ""}},
 	{planSpot{600, 350}, planItem{store.PlanSelection, "全室", "木地板", ""}},
 	{planSpot{1035, 30}, planItem{store.PlanNote, "", "需求：書桌靠窗", ""}},
 	{planSpot{1100, 735}, planItem{store.PlanNote, "", "需求：乾濕分離，拉門業主自己買", ""}},
 }
+
+const chairNote = "窗邊留空，想放一張單椅"
+
+var (
+	mainWallMark     = planMark{planSpot{60, 800}, planItem{store.PlanSelection, "客廳", "主牆漆", ""}}
+	laterLayoutMarks = []planMark{{planSpot{805, 620}, planItem{store.PlanSelection, "廚房", "中島檯面", ""}}, {planSpot{30, 610}, planItem{store.PlanNote, "", "需求：窗邊坐臥，下面收玩具", ""}}}
+	firstLayoutMarks = append([]planMark{{planSpot{250, 800}, mainWallMark.planItem}, {planSpot{45, 610}, planItem{store.PlanNote, "", chairNote, ""}}}, layoutMarks...)
+)
 
 var electricMarks = []planMark{
 	{planSpot{105, 456}, planItem{store.PlanOutlet, "客廳", "雙插", "電視櫃"}},

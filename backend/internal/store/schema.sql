@@ -2018,3 +2018,4 @@ CREATE TABLE IF NOT EXISTS cash_balance (
     counted_that_day TEXT NOT NULL DEFAULT '[]',
     updated_at TEXT NOT NULL
 );
+ALTER TABLE case_documents ADD COLUMN IF NOT EXISTS version_pins TEXT NOT NULL DEFAULT '';

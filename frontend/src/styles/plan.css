@@ -9,14 +9,17 @@
   height: 100dvh;
 }
 
-.plan-view {
+.plan-view,
+.sheet-page {
   --pin-outlet: #1550a8;
   --pin-cabinet: #7a4a12;
   --pin-selection: var(--primary);
   --pin-punch: var(--danger);
   --pin-photo: #6b2f8f;
   --pin-note: var(--ink);
+}
 
+.plan-view {
   display: flex;
   flex: 1;
   flex-direction: column;

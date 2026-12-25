@@ -85,6 +85,77 @@ describe('DrawingSheetPage', () => {
     vi.restoreAllMocks()
   })
 
+  const phone = () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+  }
+  const load = (image: HTMLElement, width: number, height: number) => {
+    Object.defineProperties(image, { naturalWidth: { value: width, configurable: true }, naturalHeight: { value: height, configurable: true } })
+    fireEvent.load(image)
+  }
+  const dots = () => [...document.querySelectorAll<HTMLElement>('[data-dot]')].map(({ dataset }) => dataset.dot)
+  const pinned = {
+    marks: Array.from({ length: 7 }, (_, index) => ({ id: index + 1, number: index + 1, kind: index < 5 ? ('outlet' as const) : ('cabinet' as const), itemId: index + 1, x: (index + 1) / 10, y: 0.5 })),
+    items: [{ kind: 'outlet' as const, id: 1, space: '客廳', title: '雙插 ×2', detail: '離地 30 cm' }],
+  }
+
+  it('opens with its pins on, names the tapped one and switches them off by kind', async () => {
+    phone()
+    serveDrawings({ documents: [drawing(1, '水電配置圖')], plan: pinned })
+    openSheet()
+    load(await screen.findByRole('img', { name: '水電配置圖 第 1 版' }), 800, 600)
+    await waitFor(() => expect(dots()).toHaveLength(7))
+    const stage = screen.getByRole('group', { name: '水電配置圖 第 1 版' })
+    const tap = (clientX: number, clientY: number) => {
+      const at = { clientX, clientY, pointerId: 1, isPrimary: true, button: 0 }
+      fireEvent.pointerDown(stage, at)
+      fireEvent.pointerUp(stage, at)
+    }
+    tap(40, 140)
+    expect(screen.getByRole('link', { name: /雙插 ×2客廳・離地 30 cm/ })).toHaveAttribute('href', '/cases/7/drawings/1/pins?pin=1')
+    tap(200, 20)
+    expect(screen.queryByRole('link', { name: /雙插/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '插座 5' }))
+    expect(dots()).toEqual(['6', '7'])
+    fireEvent.click(screen.getByRole('button', { name: '圖釘 7' }))
+    expect(dots()).toEqual([])
+    vi.restoreAllMocks()
+  })
+
+  it('lists what moved between two versions, also when the pictures cannot be laid over each other', async () => {
+    phone()
+    const change = { kind: 'outlet' as const, space: '客廳', title: '雙插', groupId: 1, documentId: 1, drawing: '水電配置圖' }
+    serveDrawings({
+      documents: versions({}, { preview: 'v2', note: '插座移到右側' }),
+      plan: pinned,
+      earlierPins: { known: true, items: [], marks: [{ ...pinned.marks[0], x: 0.9 }, { ...pinned.marks[0], id: 99 }], changes: [{ ...change, change: 'moved', pinId: 1, number: 1 }, { ...change, change: 'removed', pinId: 99, title: '單插' }] },
+    })
+    openSheet()
+    fireEvent.click(await screen.findByRole('button', { name: '比較兩版' }))
+    const list = await screen.findByRole('region', { name: '圖釘的差別' })
+    expect(within(list).getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['移動1客廳 雙插插座', '拿掉客廳 單插插座'])
+    expect(screen.getByText('第 2 版改了：插座移到右側')).toBeInTheDocument()
+    load(screen.getByRole('img', { name: '水電配置圖 第 2 版' }), 800, 600)
+    load(screen.getByRole('img', { name: '第 1 版' }), 800, 600)
+    expect(screen.getByRole('button', { name: '左右對照' })).toBeInTheDocument()
+    expect(dots()).toEqual(['1-before', '1-after', '99-before'])
+    load(screen.getByRole('img', { name: '第 1 版' }), 600, 600)
+    expect(screen.queryByRole('button', { name: '左右對照' })).not.toBeInTheDocument()
+    expect(screen.getByText('兩版大小不同，疊起來對不準，請切換著看。')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: /單插/ }))
+    expect(screen.getByRole('button', { name: '第 1 版' })).toHaveAttribute('aria-pressed', 'true')
+    expect(dots()).toEqual(['1-before', '99-before'])
+    vi.restoreAllMocks()
+  })
+
+  it('says so when a version kept no pins, and when a PDF meets a picture', async () => {
+    serveDrawings({ documents: versions({ contentType: 'application/pdf' }, { preview: 'v2' }) })
+    openSheet()
+    fireEvent.click(await screen.findByRole('button', { name: '比較兩版' }))
+    expect(await screen.findByText('第 1 版沒有留下當時的圖釘，只能比較圖面。')).toBeInTheDocument()
+    expect(screen.getByText('兩版一個是 PDF、一個是圖片，疊起來對不準，請切換著看。')).toBeInTheDocument()
+  })
+
   it('uploads a new version into the same group', async () => {
     const server = {
       documents: versions({}),

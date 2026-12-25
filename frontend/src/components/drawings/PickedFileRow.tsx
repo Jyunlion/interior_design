@@ -1,12 +1,20 @@
+import { useState } from 'react'
 import type { DocumentCategory } from '../../api/types.ts'
 import { documentCategories } from '../../lib/documents.ts'
+import { guessDrawingTrades, revisionTradesOf, tradesOf } from '../../lib/drawingTrades.ts'
 import type { PickedFile } from '../../lib/fileMatches.ts'
+import DrawingTradesField from '../DrawingTradesField.tsx'
 import VersionOrNew from './VersionOrNew.tsx'
 
-type Props = { picked: PickedFile; onChange: (changes: Partial<PickedFile>) => void; onRename: (title: string) => void; onChooseVersion: (revises: boolean) => void }
+type Props = { picked: PickedFile; scheduled: string[]; onChange: (changes: Partial<PickedFile>) => void; onRename: (title: string) => void; onChooseVersion: (revises: boolean) => void }
 
-function PickedFileRow({ picked, onChange, onRename, onChooseVersion }: Props) {
-  const { file, title, category, known, revises, skipped, note } = picked
+function PickedFileRow({ picked, scheduled, onChange, onRename, onChooseVersion }: Props) {
+  const { file, title, category, known, revises, skipped, note, tags } = picked
+  const [choosing, setChoosing] = useState(false)
+  const revising = known !== undefined && revises
+  const trades = tradesOf(tags)
+  const what = revising ? '師傅要重看' : '工種'
+  const nobody = revising ? '每一組' : '沒標，都看得到'
   return (
     <li className={`picked-file${skipped ? ' picked-file--skipped' : ''}`}>
       <div className="picked-file__name">
@@ -28,6 +36,25 @@ function PickedFileRow({ picked, onChange, onRename, onChooseVersion }: Props) {
             ))}
           </select>
         </div>
+      )}
+      {!skipped && (revising ? known.category : category) === 'drawing' && (
+        <>
+          <button type="button" className="picked-file__trades" aria-expanded={choosing} aria-label={`${what}：${trades.join('、') || nobody} ${choosing ? '收起' : '改'}：${file.name}`} onClick={() => setChoosing(!choosing)}>
+            <span>
+              {what}：<strong>{trades.join('、') || nobody}</strong>
+            </span>
+            <span className="picked-file__change">{choosing ? '收起' : '改'}</span>
+          </button>
+          {choosing && (
+            <DrawingTradesField
+              value={tags}
+              known={[...scheduled, ...(known && revises ? revisionTradesOf(known) : []), ...guessDrawingTrades(title, scheduled), ...tags.picked]}
+              label={revising ? '這次改版影響哪些工種（可複選）' : undefined}
+              hint=""
+              onChange={(next) => onChange({ tags: next, tagged: true })}
+            />
+          )}
+        </>
       )}
     </li>
   )

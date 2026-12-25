@@ -127,8 +127,24 @@ func checkDrawings(t *testing.T, s *store.Store, id int64) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if plan.Unchecked || len(plan.Marks) < len(layoutMarks) {
+		if plan.Unchecked || len(plan.Marks) < len(layoutMarks)+len(laterLayoutMarks) {
 			t.Errorf("%s has %d pins, unchecked %v", drawing.Title, len(plan.Marks), plan.Unchecked)
+		}
+	}
+	versions, err := s.ListDocuments(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range versions {
+		if version.Latest || version.Category != store.DocumentDrawing {
+			continue
+		}
+		earlier, err := s.EarlierPins(t.Context(), version.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !earlier.Known || len(earlier.Changes) != 4 {
+			t.Errorf("the layout's first version shows %d pin changes, want 4", len(earlier.Changes))
 		}
 	}
 	crews, err := s.ListCaseSchedule(t.Context(), id)

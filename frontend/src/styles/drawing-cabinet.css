@@ -177,6 +177,28 @@
   min-width: 0;
 }
 
+.picked-file__trades {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picked-file__change {
+  flex: none;
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .version-or-new p {
   margin: 0;
   overflow-wrap: anywhere;

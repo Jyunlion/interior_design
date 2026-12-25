@@ -163,7 +163,7 @@ func (pin CrewPinMark) movedClearlyFrom(before CrewPinMark) bool {
 }
 
 func (pin CrewPinMark) marksAnotherItemThan(before CrewPinMark) bool {
-	return (pin.Kind != before.Kind || pin.ItemID != before.ItemID) && (pin.Space != before.Space || pin.Title != before.Title)
+	return (pin.Kind != before.Kind || pin.ItemID != before.ItemID || pin.Kind == PlanNote) && (pin.Space != before.Space || pin.Title != before.Title)
 }
 
 func (pin CrewPinMark) as(change CrewPinChangeKind) CrewPinChange {
@@ -174,8 +174,11 @@ func (before *CrewContent) pinChangesTo(after CrewContent, trade string) []CrewP
 	if before.Pins == nil || after.Pins == nil {
 		return nil
 	}
+	return pinChangesBetween(before.pinsSeenBy(trade), after.pinsSeenBy(trade), func(pin CrewPinMark) bool { return after.stillShows(pin, trade) })
+}
+
+func pinChangesBetween(pinsBefore, pinsAfter []CrewPinMark, listsRemoved func(CrewPinMark) bool) []CrewPinChange {
 	known, now := map[int64]CrewPinMark{}, map[int64]bool{}
-	pinsBefore, pinsAfter := before.pinsSeenBy(trade), after.pinsSeenBy(trade)
 	for _, pin := range pinsBefore {
 		known[pin.ID] = pin
 	}
@@ -192,7 +195,7 @@ func (before *CrewContent) pinChangesTo(after CrewContent, trade string) []CrewP
 		}
 	}
 	for _, pin := range pinsBefore {
-		if !now[pin.ID] && after.stillShows(pin, trade) {
+		if !now[pin.ID] && listsRemoved(pin) {
 			pin.Number = 0
 			changes = append(changes, pin.as(CrewPinRemoved))
 		}

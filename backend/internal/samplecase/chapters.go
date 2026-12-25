@@ -370,6 +370,10 @@ func (s *story) drawPlans(ctx context.Context) error {
 }
 
 func (s *story) redrawLayout(ctx context.Context) error {
+	s.on(-9, 16, 0)
+	if err := s.placePins(ctx, "layout", firstLayoutMarks); err != nil {
+		return err
+	}
 	s.on(-8, 11, 0)
 	layout, err := s.addDrawing(ctx, "plan-layout-bench", store.DocumentInput{GroupID: s.drawings["layout"].GroupID, Note: "客廳窗邊加收納臥榻，其他沒有變", ClientVisible: true, AffectsCrews: true, RevisionTrades: []string{"木作"}})
 	if err != nil {
@@ -410,26 +414,57 @@ func (s *story) approveDrawing(ctx context.Context, id int64, day int) error {
 
 func (s *story) markPlans(ctx context.Context) error {
 	s.on(-2, 15, 0)
-	for drawing, marks := range map[string][]planMark{"layout": layoutMarks, "electric": electricMarks} {
-		pins := make([]store.PlanPinInput, len(marks))
-		for i, mark := range marks {
-			x, y := mark.onSheet()
-			pins[i] = store.PlanPinInput{Kind: mark.kind, X: x, Y: y}
-			if mark.kind == store.PlanNote {
-				pins[i].Note = mark.name
-			} else {
-				pins[i].ItemID = s.placed[mark.planItem]
-			}
+	if err := s.updateLayoutPins(ctx); err != nil {
+		return err
+	}
+	if err := s.placePins(ctx, "electric", electricMarks); err != nil {
+		return err
+	}
+	return s.showCrewsTheMarks(ctx)
+}
+
+func (s *story) placePins(ctx context.Context, drawing string, marks []planMark) error {
+	pins := make([]store.PlanPinInput, len(marks))
+	for i, mark := range marks {
+		x, y := mark.onSheet()
+		pins[i] = store.PlanPinInput{Kind: mark.kind, X: x, Y: y}
+		if mark.kind == store.PlanNote {
+			pins[i].Note = mark.name
+		} else {
+			pins[i].ItemID = s.placed[mark.planItem]
 		}
-		id := s.drawings[drawing].ID
-		if _, err := s.AddPlanPins(ctx, id, pins); err != nil {
-			return err
+	}
+	id := s.drawings[drawing].ID
+	if _, err := s.AddPlanPins(ctx, id, pins); err != nil {
+		return err
+	}
+	return s.FinishPlacingPins(ctx, id)
+}
+
+func (s *story) updateLayoutPins(ctx context.Context) error {
+	layout := s.drawings["layout"]
+	plan, err := s.DrawingPlan(ctx, s.CaseID, layout.GroupID)
+	if err != nil {
+		return err
+	}
+	wall := s.placed[mainWallMark.planItem]
+	for _, pin := range plan.Marks {
+		switch {
+		case pin.Note == chairNote:
+			_, err = s.DeletePlanPin(ctx, pin.ID)
+		case pin.Kind == store.PlanSelection && pin.ItemID == wall:
+			x, y := mainWallMark.onSheet()
+			_, err = s.ChangePlanPin(ctx, pin.ID, store.PlanPinChangeInput{X: x, Y: y})
 		}
-		if err := s.FinishPlacingPins(ctx, id); err != nil {
+		if err != nil {
 			return err
 		}
 	}
-	return s.showCrewsTheMarks(ctx)
+	if err := s.placePins(ctx, "layout", laterLayoutMarks); err != nil {
+		return err
+	}
+	_, err = s.MarkPlanPinsChecked(ctx, layout.ID)
+	return err
 }
 
 func (s *story) showCrewsTheMarks(ctx context.Context) error {

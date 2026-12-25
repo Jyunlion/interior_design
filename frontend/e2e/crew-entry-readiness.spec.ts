@@ -80,8 +80,11 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
   async function upload(title: string, trades: string[]) {
     await page.getByRole('button', { name: '上傳圖面或合約' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: `${title}.png`, mimeType: 'image/png', buffer: png })
-    for (const trade of trades) {
-      await page.getByRole('button', { name: trade, exact: true }).click()
+    for (const trade of ['木作', '水電']) {
+      const chip = page.getByRole('button', { name: trade, exact: true })
+      if (((await chip.getAttribute('aria-pressed')) === 'true') !== trades.includes(trade)) {
+        await chip.click()
+      }
     }
     await page.getByRole('button', { name: '上傳', exact: true }).click()
     await expect(page.getByRole('link', { name: new RegExp(`^${title}`) })).toBeVisible()

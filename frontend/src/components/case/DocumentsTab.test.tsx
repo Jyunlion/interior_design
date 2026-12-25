@@ -133,6 +133,9 @@ describe('DocumentsTab', () => {
     fireEvent.change(screen.getByLabelText('水電配置圖這版改了什麼'), { target: { value: '插座右移' } })
     expect(screen.getByLabelText('類別：工程合約.pdf')).toHaveValue('contract')
     fireEvent.click(screen.getByRole('button', { name: '不傳：不要這張.jpg' }))
+    expect(screen.getByRole('button', { name: '師傅要重看：水電 改：1141220_水電配置圖 v2.pdf' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '工種：沒標，都看得到 改：主臥立面.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: '木作' }))
     fireEvent.click(screen.getByRole('button', { name: '上傳 3 個檔案' }))
 
     expect(await screen.findByText('1 個檔案沒有上傳：檔案太大')).toBeInTheDocument()
@@ -143,12 +146,14 @@ describe('DocumentsTab', () => {
       ['工程合約', 'contract', null, '', 'true'],
     ])
     expect(forms[0].getAll('revisionTrades')).toEqual(['水電'])
+    expect(forms[1].getAll('trades')).toEqual(['木作'])
 
     failing = ''
     fireEvent.click(screen.getByRole('button', { name: '上傳' }))
     expect(await screen.findByText('✓ 已上傳')).toBeInTheDocument()
     expect(sent).toHaveLength(4)
     expect((sent[3].body as FormData).get('title')).toBe('主臥立面')
+    expect((sent[3].body as FormData).getAll('trades')).toEqual(['木作'])
     expect(onChanged).toHaveBeenCalled()
   })
 

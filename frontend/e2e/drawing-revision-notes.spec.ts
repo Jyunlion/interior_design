@@ -18,7 +18,7 @@ test('a crew working from the old drawing is told what changed and leaves a reco
     await page.goto(`/cases/${created.id}?tab=documents`)
     await page.getByRole('button', { name: '上傳圖面或合約' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: '配電圖.png', mimeType: 'image/png', buffer: png })
-    await page.getByRole('button', { name: '水電', exact: true }).click()
+    await expect(page.getByRole('button', { name: '水電', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: '上傳', exact: true }).click()
     await openDrawing(page, '配電圖')
     await page.waitForTimeout(1100)
