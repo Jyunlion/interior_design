@@ -349,7 +349,7 @@ func (found finalSources) openSelections() []openThing {
 			gap.Kind, gap.Sent = GapSelections, found.SelectionsShare.SharedAt != nil
 		case progress.needsNewOptions() && selection.Status == SelectionRejected:
 			gap.Kind = GapSelectionOptions
-		case !progress.undecided() && progress.confirmed.ID == selection.ID && selection.ChangeOrderID == nil && selection.priceUnsigned():
+		case !progress.undecided() && progress.confirmed.ID == selection.ID && selection.ChangeOrderID == nil && selection.priceOwed() != 0 && selection.priceUnsigned():
 			gap.Kind = GapSelectionPrice
 		default:
 			continue

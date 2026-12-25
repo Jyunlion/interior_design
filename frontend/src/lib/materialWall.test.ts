@@ -21,6 +21,13 @@ describe('materialPlaces', () => {
     ])
   })
 
+  it('keeps the order of the decided one while the client wants another', () => {
+    const [place] = materialPlaces([selection(1, '客廳', '地板', settled), selection(2, '客廳', '地板')], [order(1, 1)])
+    expect([place.state, place.current[0].id, place.changes[0].id, place.orders.length]).toEqual(['changing', 1, 2, 1])
+    expect(placeOfSelection([place], 2)).toBe(place)
+    expect(groupPlaces([place], 'space')[0].decided).toBe(0)
+  })
+
   it('finds an item from any of its options, the earlier ones too', () => {
     const places = materialPlaces([selection(1, '客廳', '地板', settled), selection(2, '客廳', '地板', { status: 'declined' })], [])
     expect(placeOfSelection(places, 2)).toBe(places[0])

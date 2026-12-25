@@ -63,7 +63,7 @@ type builtOnSelections struct {
 }
 
 func (s Selection) answeredAt() *time.Time {
-	if s.Status == SelectionRejected {
+	if s.Status == SelectionRejected || s.keptOriginal() {
 		return s.RejectedAt
 	}
 	return s.ConfirmedAt
@@ -85,6 +85,8 @@ func standingAnswer(selection Selection, places map[selectionPlace]selectionProg
 		return false
 	case progress.needsNewOptions():
 		return selection.Status == SelectionRejected && selection.AnswerID == progress.rejected.AnswerID
+	case progress.keptOriginal():
+		return selection.keptOriginal() && selection.AnswerID == progress.kept.AnswerID
 	default:
 		return selection.Status == SelectionConfirmed && progress.confirmed != nil && progress.confirmed.ID == selection.ID
 	}
@@ -283,7 +285,7 @@ func insertSelectionTakeBack(ctx context.Context, tx *Tx, answer Selection, opti
 		specs[i] = option.Spec
 	}
 	note, price := answer.Note, answer.PriceDelta
-	if answer.Status == SelectionRejected {
+	if answer.Status != SelectionConfirmed {
 		note, price = "", nil
 	}
 	_, err := tx.ExecContext(ctx,

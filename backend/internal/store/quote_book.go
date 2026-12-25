@@ -114,11 +114,13 @@ func (s *Store) materialSamples(ctx context.Context, caseID int64) ([]QuoteSampl
 	var photoIDs []int64
 	for _, selection := range selections {
 		progress := places[selection.place()]
-		waiting := progress.hasDraft && sent
+		changing := progress.changing()
+		waiting := progress.hasDraft && !changing && sent
 		sample := QuoteSample{Space: selection.Location, Name: selection.Item, Spec: selection.Spec}
 		photoIDs = append(photoIDs, selection.PhotoIDs...)
 		switch {
 		case len(selection.PhotoIDs) == 0:
+		case selection.Status == SelectionDraft && changing:
 		case selection.Status == SelectionDraft && sent:
 			sample.State, sample.PhotoID = SampleProposed, selection.PhotoIDs[0]
 			proposed = append(proposed, sample)

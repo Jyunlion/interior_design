@@ -202,6 +202,49 @@ describe('SelectionsTab', () => {
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地板')
   })
 
+  it('opens the swap form for a decided item with place, trade and quantity filled, and warns who has the old one', async () => {
+    const original: Selection = { ...confirmed, location: '客廳', item: '地板', spec: '超耐磨', trade: '木作', priceDelta: 12000 }
+    let list: Selection[] = [original]
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/selections/1/swap')) {
+          return Promise.resolve(jsonResponse({ quantityMilli: 8000, unit: '坪', crews: [{ id: 4, trade: '木作', crewName: '阿木', startsOn: '2026-12-28', state: 'seen', token: 'crew' }] }))
+        }
+        if (init?.method === 'POST' && url.endsWith('/selections')) {
+          const body = JSON.parse(String(init.body))
+          sent.push(body)
+          const created: Selection = { ...original, ...body, id: 2, status: 'draft', confirmedAt: null, confirmedBy: '' }
+          list = [created, ...list]
+          return Promise.resolve(jsonResponse(created, 201))
+        }
+        return Promise.resolve(url.includes('/surfaces') ? jsonResponse({}, 500) : jsonResponse(url.endsWith('/selections') ? list : []))
+      }),
+    )
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const pane = await openTile(/客廳・地板/)
+    expect(within(pane).queryByText(/看過原本這一款/)).toBeNull()
+    fireEvent.click(within(pane).getByRole('button', { name: '業主想換' }))
+    expect(await within(pane).findByText('客廳・地板・木作・8 坪')).toBeInTheDocument()
+    expect(within(pane).getByText('木作（阿木）看過原本這一款')).toBeInTheDocument()
+    expect(within(pane).getByRole('link', { name: 'LINE 請師傅先暫停：木作 阿木' })).toBeInTheDocument()
+    expect(within(pane).queryByLabelText('位置')).toBeNull()
+    fireEvent.change(within(pane).getByLabelText(/改成哪一款/), { target: { value: '海島型' } })
+    fireEvent.click(within(pane).getByRole('button', { name: '減價' }))
+    fireEvent.click(within(pane).getByRole('button', { name: '加入選項' }))
+    expect(await within(pane).findByText('請填差多少錢，只填大於 0 的整數')).toBeInTheDocument()
+    fireEvent.change(within(pane).getByLabelText('每坪減多少'), { target: { value: '500' } })
+    fireEvent.click(within(pane).getByRole('button', { name: '加入選項' }))
+    const changes = await within(pane).findByRole('list', { name: '客廳・地板想換的選項' })
+    expect(sent).toEqual([{ location: '客廳', item: '地板', spec: '海島型', note: '', trade: '木作', photoIds: [], priceDelta: 8000, quantityMilli: 8000, unit: '坪' }])
+    expect(changes).toHaveTextContent('海島型')
+    expect(changes.textContent?.replaceAll('\u00a0', ' ')).toContain('比原本減 NT$ 4,000')
+    expect(within(pane).getByText('業主確認前，照原本的這一款。')).toBeInTheDocument()
+    expect(within(pane).getByRole('list', { name: '客廳・地板的選項' })).toHaveTextContent('超耐磨')
+  })
+
   it('lets the designer change, drop and restore the day to decide an item, once per item', async () => {
     const draft = (id: number, item: string, decision: Selection['decision']): Selection => ({ ...confirmed, id, item, status: 'draft', confirmedAt: null, confirmedBy: '', decision })
     const byRule = { by: '2099-01-10', source: 'rule', ruleDay: '2099-01-10', trade: '泥作', crewStartsOn: '2099-01-27' } as const

@@ -17,6 +17,7 @@ type AgreedSelection struct {
 	PriceOpen bool     `json:"priceOpen,omitempty"`
 	PriceSent bool     `json:"priceSent,omitempty"`
 	Reopened  bool     `json:"reopened,omitempty"`
+	Changing  bool     `json:"changing,omitempty"`
 	InPerson  bool     `json:"inPerson,omitempty"`
 }
 
@@ -80,7 +81,7 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 	for _, selection := range agreedSelections(found.selections) {
 		space := spaces.at(selection.Location)
 		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs, Surfaces: covered[selection.place()],
-			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Reopened: selection.progress.hasDraft && found.SelectionsShare.SharedAt != nil, InPerson: selection.InPersonAt != nil})
+			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Changing: selection.progress.changing() && found.SelectionsShare.SharedAt != nil, Reopened: selection.progress.hasDraft && !selection.progress.changing() && found.SelectionsShare.SharedAt != nil, InPerson: selection.InPersonAt != nil})
 	}
 	for _, confirmation := range cabinets {
 		for _, line := range confirmation.Lines {

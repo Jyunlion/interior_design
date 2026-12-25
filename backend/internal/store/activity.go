@@ -18,6 +18,7 @@ const (
 	ActivityCaseAccepted        ActivityKind = "case_accepted"
 	ActivitySelectionsConfirmed ActivityKind = "selections_confirmed"
 	ActivitySelectionsRejected  ActivityKind = "selections_rejected"
+	ActivitySelectionsKept      ActivityKind = "selections_kept"
 	ActivityRepairReported      ActivityKind = "repair_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
@@ -74,7 +75,7 @@ type Activity struct {
 
 var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
-	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivitySelectionsKept: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
@@ -111,10 +112,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   WHERE s.confirmed_at > ? AND s.in_person_at IS NULL AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0
+		   SELECT CASE WHEN s.status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
 		   WHERE s.rejected_at > ? AND c.archived_at IS NULL
-		   GROUP BY c.id, c.name, s.rejected_by, s.rejected_at
+		   GROUP BY c.id, c.name, s.status, s.rejected_by, s.rejected_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN r.location = '' THEN '報修' ELSE '報修：' || r.location END,
 		          r.reporter, r.created_at, r.description, 0
@@ -249,7 +250,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   WHERE co.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name,
-		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END
+		          btrim(tb.location || ' ' || tb.item) || CASE tb.answer WHEN ? THEN '的「都不喜歡」' WHEN ? THEN '的「維持原本的」' ELSE '的確認（' || tb.spec || '）' END
 		            || COALESCE((SELECT '，變更單 #' || o.number || ' 草稿已拿掉這一行' FROM change_orders o WHERE o.id = tb.change_order_id), ''),
 		          tb.taken_back_by, tb.taken_back_at, tb.client_comment, tb.id
 		   FROM selection_take_backs tb JOIN cases c ON c.id = tb.case_id
@@ -284,7 +285,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ChangeOrderApproved, ActivityChangeOrderApproved, ActivityChangeOrderRejected, since,
 		ActivityCaseAccepted, since,
 		ActivitySelectionsConfirmed, since,
-		ActivitySelectionsRejected, since,
+		SelectionDeclined, ActivitySelectionsKept, ActivitySelectionsRejected, since,
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
@@ -310,7 +311,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityProposalChangeAsked, since,
 		ActivityDesignAgreementSigned, since,
 		ActivityContractSigned, since,
-		ActivitySelectionTakenBack, SelectionRejected, since,
+		ActivitySelectionTakenBack, SelectionRejected, SelectionDeclined, since,
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,
 		ActivityCabinetsConfirmed, since,

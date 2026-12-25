@@ -8,7 +8,7 @@ import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
-import { materialPlaces, placeOfSelection, type MaterialPlace } from '../../lib/materialWall.ts'
+import { materialPlaces, placeOfSelection, rowsOf, type MaterialPlace } from '../../lib/materialWall.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
@@ -40,6 +40,7 @@ import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
 import '../../styles/material-wall.css'
+import '../../styles/selection-swap.css'
 
 type Props = {
   caseData: Case
@@ -204,10 +205,10 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   }
 
   function optionDeleted({ id }: Selection) {
-    if (place && !place.current.concat(place.earlier).some((row) => row.id !== id)) {
+    if (place && !rowsOf(place).some((row) => row.id !== id)) {
       leaveQuietly(() => void navigate(address({}), { replace: true, state: paneState({ opened: undefined }) }))
     } else if (place && id === (Number(params.get('open')) || linkedId)) {
-      const [other] = place.current.concat(place.earlier).filter((row) => row.id !== id)
+      const [other] = rowsOf(place).filter((row) => row.id !== id)
       leaveQuietly(() => void navigate(address({ open: String(other.id) }), { replace: true, state: paneState() }))
     }
   }
@@ -314,10 +315,11 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             <ErrorText message={error} reveal />
             <SelectionDetail
               place={place}
+              caseName={caseData.name}
               linkedId={linkedId}
               addAsked={addOption}
               missingTrade={untraded}
-              takeBacks={takeBacks.filter(({ selectionId }) => [...place.current, ...place.earlier].some(({ id }) => id === selectionId))}
+              takeBacks={takeBacks.filter(({ selectionId }) => rowsOf(place).some(({ id }) => id === selectionId))}
               crewSupplied={(toOrder?.crewSupplied ?? []).map(({ selectionId }) => selectionId)}
               saved={saved}
               taxRate={taxRate}

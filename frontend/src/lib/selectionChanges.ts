@@ -5,7 +5,7 @@ import { draftGroups, optionLetter, type SelectionGroup } from './selections.ts'
 
 export type ItemChange = { key: string; title: string; lines: string[]; answered?: { choice: string; comment: string } }
 
-export type ReplyReview = { confirmed: Selection[]; rejected: string[]; changed: ItemChange[]; gone: string[]; answeredIds: number[] }
+export type ReplyReview = { confirmed: Selection[]; rejected: string[]; kept: string[]; changed: ItemChange[]; gone: string[]; answeredIds: number[] }
 
 function fieldChanges(before: Selection, after: Selection): string[] {
   const lines: string[] = []
@@ -44,7 +44,7 @@ function groupNow(shown: SelectionGroup, latest: SelectionGroup[]): SelectionGro
 }
 
 export function reviewReply(shown: SelectionGroup[], items: AnsweredItem[], latest: Selection[]): ReplyReview {
-  const review: ReplyReview = { confirmed: [], rejected: [], changed: [], gone: [], answeredIds: [] }
+  const review: ReplyReview = { confirmed: [], rejected: [], kept: [], changed: [], gone: [], answeredIds: [] }
   const waiting = draftGroups(latest)
   const statusOf = (selection: Selection) => latest.find(({ id }) => id === selection.id)?.status
   for (const group of shown) {
@@ -54,8 +54,8 @@ export function reviewReply(shown: SelectionGroup[], items: AnsweredItem[], late
       review.answeredIds.push(item.picked.id)
       continue
     }
-    if (item?.answer.none && statusOf(group.options[0]) === 'rejected') {
-      review.rejected.push(group.title)
+    if (item?.answer.none && statusOf(group.options[0]) === (group.original ? 'declined' : 'rejected')) {
+      review[group.original ? 'kept' : 'rejected'].push(group.title)
       review.answeredIds.push(...group.options.map(({ id }) => id))
       continue
     }
@@ -66,7 +66,7 @@ export function reviewReply(shown: SelectionGroup[], items: AnsweredItem[], late
         key: now.key,
         title: now.title,
         lines: lines.length > 0 ? lines : ['內容剛更新過'],
-        answered: item && { choice: item.picked?.spec ?? '都不喜歡', comment: item.answer.comment },
+        answered: item && { choice: item.picked?.spec ?? (group.original ? '維持原本的' : '都不喜歡'), comment: item.answer.comment },
       })
     } else if (item) {
       review.gone.push(group.title)

@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { Selection, ShareView } from '../../api/types.ts'
 import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
-import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPrice.ts'
+import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
+import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, replacedBy, replacedIds, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
 import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
@@ -20,12 +20,15 @@ import type { UpdateProps } from './updateProps.ts'
 const maxComment = 500
 const shownConfirmed = 3
 
-function SelectionDetails({ token, selection, priceMissing = false }: { token: string; selection: Selection; priceMissing?: boolean }) {
+function SelectionDetails({ token, selection, original, priceMissing = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean }) {
   const title = selectionTitle(selection)
-  const price = priceDeltaText(selection.priceDelta)
+  const price = original ? swapPriceText(original, selection) : priceDeltaText(selection.priceDelta)
   return (
     <>
-      <p className="selection-spec">{selection.spec}</p>
+      <p className="selection-spec">
+        {original && '改成：'}
+        {selection.spec}
+      </p>
       {price && <p className="selection-price">{price}</p>}
       {priceMissing && !price && <p className="muted">設計師還沒寫價差</p>}
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
@@ -64,9 +67,10 @@ function Choice({ name, checked, label, className = '', onPick, children }: { na
   )
 }
 
-function CommentField({ title, answer, onChange }: { title: string; answer: ItemAnswer; onChange: (answer: ItemAnswer) => void }) {
+function CommentField({ title, keeping, answer, onChange }: { title: string; keeping: boolean; answer: ItemAnswer; onChange: (answer: ItemAnswer) => void }) {
   const [open, setOpen] = useState(false)
-  if (!answer.none && !open && !answer.comment) {
+  const asksForMore = answer.none && !keeping
+  if (!asksForMore && !open && !answer.comment) {
     return (
       <button type="button" className="button button--quiet button--small" aria-label={`留言給設計師：${title}`} onClick={() => setOpen(true)}>
         ＋ 留言給設計師
@@ -75,27 +79,44 @@ function CommentField({ title, answer, onChange }: { title: string; answer: Item
   }
   return (
     <label className="field selection-reply">
-      <span>{answer.none ? '想要什麼感覺？寫一下設計師比較好找（選填）' : '留言給設計師（選填）'}</span>
+      <span>{asksForMore ? '想要什麼感覺？寫一下設計師比較好找（選填）' : '留言給設計師（選填）'}</span>
       <textarea
         className="input"
         rows={2}
         maxLength={maxComment}
         value={answer.comment}
-        placeholder={answer.none ? '例：想要淺一點、不要反光' : '例：縫隙想填深灰色'}
+        placeholder={asksForMore ? '例：想要淺一點、不要反光' : answer.none ? '例：想再看深一點的' : '例：縫隙想填深灰色'}
         onChange={(e) => onChange({ ...answer, comment: e.target.value })}
       />
     </label>
   )
 }
 
+function OriginalChoice({ token, original }: { token: string; original: Selection }) {
+  const [photoId] = original.photoIds
+  return (
+    <div className="selection-original">
+      {photoId !== undefined && (
+        <a href={sharePhotoUrl(token, photoId)} target="_blank" rel="noreferrer">
+          <img src={thumbUrl(sharePhotoUrl(token, photoId))} alt={`${selectionTitle(original)} 原本的樣品照片`} loading="lazy" />
+        </a>
+      )}
+      <span>
+        原本：<strong>{original.spec}</strong>
+      </span>
+    </div>
+  )
+}
+
 function WaitingItem({ token, group, answer, previous, change, priceMissing, onChange }: ItemProps) {
   const single = group.options.length === 1
+  const { original } = group
   const name = `selection-${group.key}`
   return (
     <li className="group__item">
       <fieldset className="selection-choice stack">
         <legend className="group__title">
-          {group.title} <span className="muted">{single ? '請確認' : '請選一個'}</span>
+          {group.title} <span className="muted">{original ? '要不要換' : single ? '請確認' : '請選一個'}</span>
         </legend>
         {group.options[0].decision && <DecideBy item={group.options[0].item} decision={group.options[0].decision} />}
         {change && (
@@ -114,16 +135,17 @@ function WaitingItem({ token, group, answer, previous, change, priceMissing, onC
             這是設計師新找的。{previous.clientComment && `您上次說：${previous.clientComment}`}
           </p>
         )}
+        {original && <OriginalChoice token={token} original={original} />}
         {group.options.map((option, index) => (
-          <Choice key={option.id} name={name} checked={answer.pick === option.id} label={single ? '就用這個' : `選項 ${optionLetter(index)}`} onPick={() => onChange({ ...answer, pick: option.id, none: false })}>
-            <SelectionDetails token={token} selection={option} priceMissing={priceMissing} />
+          <Choice key={option.id} name={name} checked={answer.pick === option.id} label={single ? (original ? '換成這款' : '就用這個') : `選項 ${optionLetter(index)}`} onPick={() => onChange({ ...answer, pick: option.id, none: false })}>
+            <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} />
             {option.photoIds.length === 0 && <p className="text-warning selection-no-photo">沒有照片，請先看實品</p>}
           </Choice>
         ))}
-        <Choice name={name} checked={answer.none} label={single ? '不喜歡，請設計師再找' : '都不喜歡，請設計師再找'} className="selection-option--none" onPick={() => onChange({ ...answer, pick: undefined, none: true })} />
+        <Choice name={name} checked={answer.none} label={original ? '不換了，維持原本的' : single ? '不喜歡，請設計師再找' : '都不喜歡，請設計師再找'} className="selection-option--none" onPick={() => onChange({ ...answer, pick: undefined, none: true })} />
         {(answer.none || answer.pick !== undefined) && (
           <>
-            <CommentField title={group.title} answer={answer} onChange={onChange} />
+            <CommentField title={group.title} keeping={original !== undefined} answer={answer} onChange={onChange} />
             <button type="button" className="button button--quiet button--small" aria-label={`這項之後再回覆：${group.title}`} onClick={() => onChange(unanswered)}>
               這項之後再回覆
             </button>
@@ -134,19 +156,31 @@ function WaitingItem({ token, group, answer, previous, change, priceMissing, onC
   )
 }
 
-function PriceTotal({ picks, taxRate }: { picks: Selection[]; taxRate: number }) {
+function PriceTotal({ picks, taxRate, swapping }: { picks: Priced[]; taxRate: number; swapping: boolean }) {
   const unstated = picks.filter((pick) => !hasPrice(pick)).length
   const anyStated = unstated < picks.length
   return (
     <div className="notice selection-total" role="status">
-      {anyStated && <p className="selection-price">{pickedTotalText(picks.filter(hasPrice), taxRate)}</p>}
+      {anyStated && <p className="selection-price">{pickedTotalText(picks.filter(hasPrice), taxRate, swapping)}</p>}
       {anyStated && unstated > 0 && <p>另外 {unstated} 項設計師還沒寫價差，沒算在內。</p>}
       <p>現在只是確認款式，不會直接多收錢。有加減金額的，要等您在變更單上簽名才算數。</p>
     </div>
   )
 }
 
-function submitHint(rejected: number, answered: number): string {
+function AnsweredDetails({ token, selection, original }: { token: string; selection: Selection; original?: Selection }) {
+  return (
+    <>
+      {original && <p className="muted">原本：{original.spec}</p>}
+      <SelectionDetails token={token} selection={selection} original={original} />
+    </>
+  )
+}
+
+function submitHint(rejected: number, answered: number, kept: number): string {
+  if (kept > 0 && kept === answered) {
+    return '送出後照原本的做，設計師會看到您的回覆。'
+  }
   if (answered > 0 && rejected === answered) {
     return '送出後設計師會看到您的回覆，找好新的選項再請您確認。'
   }
@@ -211,7 +245,7 @@ function ConfirmedItems({ items }: { items: Selection[] }) {
 }
 
 function ReplySent({ reply, waiting, takeBack, onTakeBack }: { reply: ReplyReview; waiting: string[]; takeBack: TakeBackSummary; onTakeBack: () => void }) {
-  if (reply.confirmed.length + reply.rejected.length === 0) {
+  if (reply.confirmed.length + reply.rejected.length + reply.kept.length === 0) {
     return null
   }
   return (
@@ -223,6 +257,7 @@ function ReplySent({ reply, waiting, takeBack, onTakeBack }: { reply: ReplyRevie
           請設計師再找 {reply.rejected.length} 項：{reply.rejected.join('、')}
         </p>
       )}
+      {reply.kept.length > 0 && <p>維持原本的：{reply.kept.join('、')}</p>}
       <p>{waiting.length > 0 ? `還有 ${waiting.length} 項等您回覆：${waiting.join('、')}` : '每一項都回覆了，沒有等您確認的選材。'}</p>
       <TakeBackNote summary={takeBack} onTakeBack={onTakeBack} />
     </div>
@@ -251,12 +286,16 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
   const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
-  const picks = items.flatMap(({ picked }) => (picked ? [picked] : []))
-  const rejected = items.filter(({ answer }) => answer.none).length
+  const picks = items.flatMap(({ picked, group: { original } }): Priced[] => (picked ? [original ? { priceDelta: swapDelta(original, picked) } : picked] : []))
+  const swapping = items.some(({ picked, group }) => picked && group.original)
+  const kept = items.filter(({ answer, group }) => answer.none && group.original).length
+  const rejected = items.filter(({ answer }) => answer.none).length - kept
   const leftForLater = groups.filter((group) => !items.some((item) => item.group === group)).map((group) => group.title)
   const showsPrice = groups.some((group) => group.options.some(hasPrice))
   const confirmed = newestConfirmedFirst(selections)
   const redoing = rejectedPlaces(selections)
+  const keeping = keptPlaces(selections)
+  const replaced = replacedIds(selections)
   const [sent, setSent] = useState<ReplyReview | null>(null)
   const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
@@ -336,7 +375,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           ))}
         </ul>
       )}
-      {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} />}
+      {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} swapping={swapping} />}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}
@@ -347,8 +386,8 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
       )}
       {groups.length > 0 && (
         <ConfirmForm
-          label={submitLabel(groups.length, items.length, rejected)}
-          hint={submitHint(rejected, items.length)}
+          label={submitLabel(groups.length, items.length, rejected, kept)}
+          hint={submitHint(rejected, items.length, kept)}
           blocker={items.length === 0 ? '還沒選任何一項，請至少回覆一項再送出。' : ''}
           onConfirm={sendAnswers}
           onUpdated={handleSent}
@@ -372,15 +411,30 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                 ))}
               </ul>
             )}
+            {keeping.length > 0 && (
+              <ul className="group" aria-label="維持原本的選材">
+                {keeping.map((selection) => (
+                  <li key={selection.id} className="group__item">
+                    <div className="row">
+                      <span className="group__title">{selectionTitle(selection)}</span>
+                      <span className="badge">維持原本的</span>
+                    </div>
+                    <p>您看過「{selection.spec}」，決定不換。</p>
+                    {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
+                    <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {confirmed.length > 0 && (
               <ul className="group" aria-label="已確認的選材">
                 {confirmed.map((selection) => (
                   <li key={selection.id} className="group__item">
                     <div className="row">
                       <span className="group__title">{selectionTitle(selection)}</span>
-                      <span className="badge badge--paid">{selection.inPersonAt ? '見面時選的' : '已確認'}</span>
+                      <span className={`badge${replaced.has(selection.id) ? '' : ' badge--paid'}`}>{replaced.has(selection.id) ? '已換掉' : selection.inPersonAt ? '見面時選的' : '已確認'}</span>
                     </div>
-                    <SelectionDetails token={token} selection={selection} />
+                    <AnsweredDetails token={token} selection={selection} original={replacedBy(selections, selection)} />
                     {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
                     {selection.confirmedAt && (
                       <p className="hint">

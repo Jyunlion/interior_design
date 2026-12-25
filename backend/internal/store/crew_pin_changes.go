@@ -54,7 +54,7 @@ type CrewPinChange struct {
 	Drawing    string            `json:"drawing"`
 }
 
-const (
+var (
 	databaseTimestamp = `to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
 	placingPinsUntil  = `to_char((now() + interval '10 minutes') AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
 
@@ -62,10 +62,11 @@ const (
 
 	settledSelection = `(SELECT chosen.* FROM material_selections chosen
 		WHERE chosen.case_id = s.case_id AND chosen.location = s.location AND chosen.item = s.item AND chosen.status = 'confirmed'
-			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND (other.status = 'draft'
-				OR (other.status = 'rejected' AND (COALESCE(other.rejected_at, chosen.confirmed_at), other.id) > (chosen.confirmed_at, chosen.id))))
+			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'rejected'
+				AND (COALESCE(other.rejected_at, chosen.confirmed_at), other.id) > (chosen.confirmed_at, chosen.id))
 			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'confirmed' AND (other.confirmed_at, other.id) > (chosen.confirmed_at, chosen.id))
-			AND (COALESCE(chosen.price_delta, 0) = 0 OR chosen.price_settled_at IS NOT NULL
+			AND NOT ` + coveredPriceUnsignedOf("chosen") + `
+			AND (COALESCE(chosen.price_delta = ` + coveredPriceOf("chosen") + `, TRUE) OR chosen.price_settled_at IS NOT NULL
 				OR EXISTS (SELECT 1 FROM change_orders o WHERE o.id = chosen.change_order_id AND o.status = 'approved')))`
 
 	markOfPin = `jsonb_build_object('id', p.id, 'number', p.number, 'kind', p.kind, 'itemId', COALESCE(p.outlet_id, p.cabinet_id, p.selection_id, p.punch_item_id), 'x', p.x, 'y', p.y,

@@ -25,12 +25,18 @@ export function selectionAnswers(items: AnsweredItem[]): SelectionAnswers {
   }
 }
 
-export function submitLabel(total: number, answered: number, rejected: number): string {
+export function submitLabel(total: number, answered: number, rejected: number, kept = 0): string {
   if (answered === 0) {
     return '送出選材回覆'
   }
   if (answered < total) {
     return `先送出已回覆的 ${answered} 項`
+  }
+  if (kept > 0) {
+    if (rejected > 0) {
+      return `送出這 ${total} 項回覆`
+    }
+    return kept === total ? '送出，維持原本的' : `確認 ${total - kept} 項，另外 ${kept} 項維持原本的`
   }
   if (rejected === 0) {
     return `確認這 ${total} 項選材`

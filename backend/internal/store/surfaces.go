@@ -217,9 +217,9 @@ func surfaceChoices(selections []Selection) []SurfaceChoice {
 		}
 		shown, status := selection, SurfaceChoiceWaiting
 		switch {
-		case progress.hasDraft && selection.Status != SelectionDraft:
+		case progress.hasDraft && !progress.changing() && selection.Status != SelectionDraft:
 			continue
-		case progress.hasDraft:
+		case progress.hasDraft && !progress.changing():
 		case progress.needsNewOptions():
 			shown, status = *progress.rejected, SurfaceChoiceRejected
 		case progress.confirmed == nil:

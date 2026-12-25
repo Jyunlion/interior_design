@@ -32,7 +32,7 @@ func crewPriceMaterialsOf(selections []Selection, c Case) []CrewPriceMaterial {
 	materials := []CrewPriceMaterial{}
 	for _, selection := range selections {
 		progress := places[selection.place()]
-		if progress.undecided() || progress.confirmed == nil || progress.confirmed.ID != selection.ID || selection.ConfirmedAt == nil || selection.Spec == sameAsProposalPhoto {
+		if progress.hasDraft || progress.undecided() || progress.confirmed == nil || progress.confirmed.ID != selection.ID || selection.ConfirmedAt == nil || selection.Spec == sameAsProposalPhoto {
 			continue
 		}
 		material := CrewPriceMaterial{SelectionID: selection.ID, Location: domain.ItemSpace(selection.Location), Item: selection.Item, Trade: selection.Trade,

@@ -244,7 +244,7 @@ export type AgendaPick = { key: string; title: string }
 
 export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
-export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean; inPerson?: boolean }
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean; changing?: boolean; inPerson?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
@@ -1151,9 +1151,10 @@ export type ShareCrewSelection = {
   waiting: boolean
   surfaces?: string[]
   priceUnsigned?: boolean
+  changing?: boolean
 }
 
-export type CrewSelectionCount = { confirmed: number; waiting: number; unsigned?: number }
+export type CrewSelectionCount = { confirmed: number; waiting: number; unsigned?: number; changing?: number }
 
 export type ShareCrewLabor = {
   dayRate: number
@@ -1529,7 +1530,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled'
 
 export type Activity = {
   kind: ActivityKind
@@ -1689,6 +1690,8 @@ export type SelectionInput = {
   trade: string
   photoIds: number[]
   priceDelta?: number | null
+  quantityMilli?: number
+  unit?: string
 }
 
 export type SelectionDeadline = { decideBy?: string; leadDays?: number }
@@ -1707,7 +1710,7 @@ export type SelectionTakeBack = {
   selectionId: number | null
   location: string
   item: string
-  answer: 'confirmed' | 'rejected'
+  answer: 'confirmed' | 'rejected' | 'declined'
   spec: string
   note: string
   priceDelta: number | null
@@ -1738,6 +1741,7 @@ export type Selection = SelectionInput & {
   changeOrderNumber?: number
   changeOrderStatus?: ChangeOrder['status']
   priceSettled?: boolean
+  priceCovered?: number
   fingerprint?: string
   takeBackUntil?: string
   takeBackBlocked?: 'change_order' | 'arranged' | 'expired'
@@ -3404,6 +3408,7 @@ export type SelectionToOrder = {
   orderBy: string
   priceUnsigned: boolean
   previouslyItem: string
+  changing?: boolean
 }
 
 export type SelectionOrders = { toOrder: SelectionToOrder[]; crewSupplied: SelectionToOrder[] }
@@ -4649,3 +4654,7 @@ export type CancelledAcceptance = { id: number; acceptedAt: string; acceptedBy: 
 export type AcceptanceRecord = { holds: AcceptanceHold[]; cancelled: CancelledAcceptance[] }
 
 export type CancelAcceptanceInput = { reason: string }
+
+export type SwapCrew = { id: number; trade: string; crewName: string; startsOn: string; state: 'seen' | 'confirmed' | 'started' | 'done'; token?: string }
+
+export type SelectionSwap = { quantityMilli: number; unit: string; crews: SwapCrew[] }

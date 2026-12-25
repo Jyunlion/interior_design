@@ -47,9 +47,10 @@ const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.chang
 	OR EXISTS (SELECT 1 FROM client_requests cr WHERE cr.change_order_id = o.id)
 	OR EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id))`
 
-const selectionReplacedAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
-	AND (newer.status = '` + string(SelectionDraft) + `'
-		OR (newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
+const selectionReplacedAfter = `(` + selectionBeingChanged + ` OR ` + selectionAnsweredAfter + `)`
+
+const selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+	AND ((newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
 		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
 
 var pendingFollowUpsColumn = `
@@ -62,7 +63,7 @@ var pendingFollowUpsColumn = `
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
 		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
 		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
-		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
+		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
 		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),

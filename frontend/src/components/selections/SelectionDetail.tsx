@@ -1,16 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, photoUrl } from '../../api/client.ts'
-import type { SelectionTakeBack } from '../../api/types.ts'
+import { api, photoUrl, surfacesApi } from '../../api/client.ts'
+import type { Selection, SelectionTakeBack } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { isOpenPlace, placeStateLabels, type MaterialPlace } from '../../lib/materialWall.ts'
 import { materialOrderDatesLine, materialOrdersAnchor, materialOrderWarningLines } from '../../lib/materialOrders.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
 import { emptySelection, openPriceNote, optionLetter, selectionAnchor } from '../../lib/selections.ts'
+import { measuredQuantity } from '../../lib/selectionSwap.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import SelectionDecideBy from '../case/SelectionDecideBy.tsx'
 import TakenBackAnswers from '../case/TakenBackAnswers.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
@@ -18,10 +21,12 @@ import PhotoViewer from '../present/PhotoViewer.tsx'
 import EarlierOption from './EarlierOption.tsx'
 import SelectionForm from './SelectionForm.tsx'
 import SelectionOption, { type OptionActions } from './SelectionOption.tsx'
+import SwapWarnings from './SwapWarnings.tsx'
 import SelectionTradeEditor from './SelectionTradeEditor.tsx'
 
 type Props = OptionActions & {
   place: MaterialPlace
+  caseName: string
   linkedId: number
   addAsked: number
   missingTrade: Map<number, string>
@@ -51,9 +56,22 @@ function useAdding(asked: number) {
   return [adding, setAdding] as const
 }
 
-function SelectionDetail({ place, linkedId, addAsked, missingTrade, takeBacks, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
+async function loadSwap(original: Selection) {
+  const [swap, measured] = await Promise.all([
+    api.selectionSwap(original.id),
+    original.quantityMilli ? undefined : surfacesApi.get(original.caseId).then(
+      (schedule) => measuredQuantity(schedule, original.id),
+      () => undefined,
+    ),
+  ])
+  return { crews: swap.crews, quantity: measured?.quantityMilli ? measured : { quantityMilli: swap.quantityMilli, unit: swap.unit } }
+}
+
+const unknownQuantity = { quantityMilli: 0, unit: '' }
+
+function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, takeBacks, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
   const { run, scheduled, suggest, tradeNeeds, taxRate, onChoose, onDeleted } = actions
-  const { current, earlier, title, state, orders } = place
+  const { current, changes, earlier, title, state, orders } = place
   const [adding, setAdding] = useAdding(addAsked)
   const [editingTrade, setEditingTrade] = useState(false)
   const [below, setBelow] = useState<HTMLElement | null>(null)
@@ -62,17 +80,29 @@ function SelectionDetail({ place, linkedId, addAsked, missingTrade, takeBacks, c
   const { id, caseId, location, item, trade } = first
   const today = todayInTaipei()
   const choosing = state === 'choosing'
+  const changing = state === 'changing'
   const open = isOpenPlace(place)
   const confirmed = first.status === 'confirmed'
-  const several = current.length > 1
+  const offered = changing ? changes : current
+  const several = offered.length > 1
   const letterOf = (index: number) => (several && index >= 0 ? `選項 ${optionLetter(index)}` : '')
-  const photos = [...current, ...earlier].flatMap((option) => option.photoIds.map((photoId) => viewerPhoto(photoId, option.spec, title, letterOf(current.indexOf(option)), option.spec)))
+  const photos = [...current, ...changes, ...earlier].flatMap((option) => option.photoIds.map((photoId) => viewerPhoto(photoId, option.spec, title, letterOf(offered.indexOf(option)), option.spec)))
   const viewed = photos.findIndex((photo) => photo.item.id === viewing.viewed)
-  const compared = { price: several && current.some(({ priceDelta }) => typeof priceDelta === 'number'), lead: several && current.some(({ leadDays }) => leadDays !== undefined) }
+  const compared = { price: several && offered.some(({ priceDelta }) => typeof priceDelta === 'number'), lead: several && offered.some(({ leadDays }) => leadDays !== undefined) }
   const untraded = current.find((option) => missingTrade.has(option.id))
   const suggested = untraded && missingTrade.get(untraded.id)
   const suppliedId = crewSupplied.find((supplied) => current.some((option) => option.id === supplied))
   const comments = [...new Set(current.map(({ clientComment }) => clientComment).filter(Boolean))]
+  const swappable = confirmed && (changing || adding)
+  const swapInfo = useLoaded(swappable ? `swap:${id}` : null, () => loadSwap(first))
+  const swap = swappable ? { original: first, ...(swapInfo.value?.quantity ?? unknownQuantity) } : undefined
+  const warnings = swappable && (
+    <>
+      {swapInfo.phase === 'failed' && <LoadRetryNotice text="沒載入師傅看過了沒，換款前記得先問。" onRetry={swapInfo.reload} />}
+      <SwapWarnings caseName={caseName} original={first} orders={orders} crews={swapInfo.value?.crews ?? []} />
+    </>
+  )
+  const waiting = offered[0]
   const priceNote = confirmed && !first.changeOrderId ? openPriceNote(first) : ''
 
   useEffect(() => {
@@ -83,28 +113,43 @@ function SelectionDetail({ place, linkedId, addAsked, missingTrade, takeBacks, c
     <>
       <ul className={`options options--${Math.min(current.length, 3)}`} aria-label={`${title}的選項`}>
         {current.map((selection, index) => (
-          <SelectionOption key={selection.id} {...actions} selection={selection} label={letterOf(index)} compared={compared} saved={saved?.id === selection.id ? saved.text : ''} below={below} onView={viewing.open} />
+          <SelectionOption key={selection.id} {...actions} selection={selection} label={changing ? '原本' : letterOf(index)} compared={changing ? { price: false, lead: false } : compared} saved={saved?.id === selection.id ? saved.text : ''} below={below} onView={viewing.open} />
         ))}
       </ul>
       <div ref={setBelow} className="options-below" />
       <div className="stack">
         <p className={`place-state${open ? ' place-state--open' : ''}`}>{first.inPersonAt ? `${placeStateLabels[state]}・當面選定` : placeStateLabels[state]}</p>
+        {changing && <p>業主確認前，照原本的這一款。</p>}
+        {changing && warnings}
+        {changing && (
+          <section className="stack" aria-label="想換成">
+            <h3 className="swap-heading">想換成</h3>
+            <ul className={`options options--${Math.min(changes.length, 3)}`} aria-label={`${title}想換的選項`}>
+              {changes.map((selection, index) => (
+                <SelectionOption key={selection.id} {...actions} selection={selection} label={letterOf(index)} compared={compared} saved={saved?.id === selection.id ? saved.text : ''} below={below} swap={swap} onView={viewing.open} />
+              ))}
+            </ul>
+          </section>
+        )}
         {comments.map((comment) => (
           <p key={comment} className="selection-comment pre-wrap">
             業主說：{comment}
           </p>
         ))}
-        {choosing && first.decision && <SelectionDecideBy title={title} decision={first.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(id, day, leadDays))} />}
-        {open && !adding && (
-          <button type="button" className={`button button--block ${choosing ? 'button--secondary' : 'button--primary'}`} onClick={() => setAdding(true)}>
-            {choosing ? '加一個選項' : '補新選項'}
+        {(choosing || changing) && waiting.decision && <SelectionDecideBy title={title} decision={waiting.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(waiting.id, day, leadDays))} />}
+        {(open || confirmed) && !adding && (
+          <button type="button" className={`button button--block ${state === 'redo' ? 'button--primary' : 'button--secondary'}`} onClick={() => setAdding(true)}>
+            {state === 'redo' ? '補新選項' : open ? '加一個選項' : '業主想換'}
           </button>
         )}
-        {adding && (
-          <OpenedForm label="新增選項">
+        {adding && swap && swapInfo.phase === 'loading' && <p className="muted">載入中…</p>}
+        {adding && !(swap && swapInfo.phase === 'loading') && (
+          <OpenedForm label={swap ? '業主想換成' : '新增選項'}>
+            {!changing && warnings}
             <SelectionForm
               caseId={caseId}
               initial={{ ...emptySelection, location, item, trade }}
+              swap={swap}
               taxRate={taxRate}
               submitLabel="加入選項"
               setsDeadline

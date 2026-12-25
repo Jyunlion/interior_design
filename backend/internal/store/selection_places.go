@@ -11,18 +11,31 @@ type selectionProgress struct {
 	hasDraft  bool
 	confirmed *Selection
 	rejected  *Selection
+	kept      *Selection
 }
 
 func (s Selection) place() selectionPlace {
 	return selectionPlace{location: s.Location, item: s.Item}
 }
 
+func (s Selection) keptOriginal() bool {
+	return s.Status == SelectionDeclined && s.RejectedAt != nil
+}
+
 func (p selectionProgress) needsNewOptions() bool {
 	return !p.hasDraft && p.rejected != nil && (p.confirmed == nil || answeredAfter(p.rejected, p.confirmed, p.rejected.RejectedAt, p.confirmed.ConfirmedAt))
 }
 
+func (p selectionProgress) changing() bool {
+	return p.hasDraft && p.confirmed != nil && (p.rejected == nil || answeredAfter(p.confirmed, p.rejected, p.confirmed.ConfirmedAt, p.rejected.RejectedAt))
+}
+
 func (p selectionProgress) undecided() bool {
-	return p.hasDraft || p.needsNewOptions()
+	return p.hasDraft && !p.changing() || p.needsNewOptions()
+}
+
+func (p selectionProgress) keptOriginal() bool {
+	return p.kept != nil && p.confirmed != nil && answeredAfter(p.kept, p.confirmed, p.kept.RejectedAt, p.confirmed.ConfirmedAt)
 }
 
 func selectionProgressByPlace(selections []Selection) map[selectionPlace]selectionProgress {
@@ -40,6 +53,10 @@ func selectionProgressByPlace(selections []Selection) map[selectionPlace]selecti
 		case SelectionRejected:
 			if progress.rejected == nil || answeredAfter(selection, progress.rejected, selection.RejectedAt, progress.rejected.RejectedAt) {
 				progress.rejected = selection
+			}
+		case SelectionDeclined:
+			if selection.keptOriginal() && (progress.kept == nil || answeredAfter(selection, progress.kept, selection.RejectedAt, progress.kept.RejectedAt)) {
+				progress.kept = selection
 			}
 		}
 		places[selection.place()] = progress

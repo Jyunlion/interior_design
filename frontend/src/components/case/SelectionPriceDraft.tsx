@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
-import { priceDeltaText, signedMoney, sumPrices, untaxedNote } from '../../lib/selectionPrice.ts'
-import { earlierChangeOrder, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
+import { signedMoney, untaxedNote } from '../../lib/selectionPrice.ts'
+import { earlierChangeOrder, priceOwed, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
 
 type Props = { caseId: number; selections: Selection[]; taxRate: number; quoteConfirmed: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> }
@@ -12,7 +12,7 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const total = sumPrices(priced)
+  const total = priced.reduce((sum, selection) => sum + priceOwed(selection), 0)
 
   async function createDraft() {
     setBusy(true)
@@ -54,9 +54,13 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
             <li key={selection.id}>
               <div className="row">
                 <span>{selectionTitle(selection)}</span>
-                <span className="selection-price">{priceDeltaText(selection.priceDelta)}</span>
+                <span className="selection-price">{signedMoney(priceOwed(selection))}</span>
               </div>
-              {earlier && <p className="text-danger">這項之前的價差已開在變更單 #{earlier}，草稿的金額要扣掉重複的部分。</p>}
+              {Boolean(selection.priceCovered) && (
+                <p className="muted">
+                  之前那款{signedMoney(selection.priceCovered ?? 0)}，{earlier ? `已開在變更單 #${earlier}` : '另外處理了'}，這次只開差額。
+                </p>
+              )}
             </li>
           )
         })}

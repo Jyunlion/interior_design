@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { materialsApi } from '../../api/client.ts'
-import type { NewSelectionInput, SelectionDeadline, SelectionInput } from '../../api/types.ts'
+import type { NewSelectionInput, Selection, SelectionDeadline, SelectionInput } from '../../api/types.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
-import { emptySelection } from '../../lib/selections.ts'
+import { readSwapPrice, toSwapPriceForm, type SwapPriceForm, type SwapQuantity } from '../../lib/selectionSwap.ts'
+import { emptySelection, selectionTitle } from '../../lib/selections.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import type { Needed } from '../../lib/useLoaded.ts'
@@ -12,6 +13,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionPriceField from '../SelectionPriceField.tsx'
+import SwapPriceField from '../SwapPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import MeasuredSpacePicks from '../case/MeasuredSpacePicks.tsx'
 import NewSelectionDeadline from '../case/NewSelectionDeadline.tsx'
@@ -25,6 +27,7 @@ type Props = TradeNeeds & {
   taxRate: number
   openItems?: (location: string) => string[]
   initial?: SelectionInput
+  swap?: { original: Selection } & SwapQuantity
   submitLabel: string
   setsDeadline?: boolean
   onSubmit: (input: NewSelectionInput) => Promise<boolean>
@@ -32,7 +35,7 @@ type Props = TradeNeeds & {
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptySelection, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
+function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptySelection, swap, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
@@ -41,9 +44,10 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
   const [picking, setPicking] = useState(false)
   const [prefill, setPrefill] = useState<SelectionInput | null>(null)
   const [separateAt, setSeparateAt] = useState('')
-  const [price, setPrice] = useState(() => toPriceForm(initial.priceDelta))
+  const [openedPrice] = useState<SwapPriceForm>(() => (swap ? toSwapPriceForm(initial, swap.original, swap) : { ...toPriceForm(initial.priceDelta), quantity: '', unit: '' }))
+  const [price, setPrice] = useState(openedPrice)
   const [deadline, setDeadline] = useState<SelectionDeadline>({})
-  const priceField = useFieldError<'amount'>()
+  const priceField = useFieldError<'amount' | 'quantity' | 'unit'>()
   const form = useRef<HTMLFormElement>(null)
   const asOption = setsDeadline && initial.item !== ''
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
@@ -53,24 +57,30 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
   const submission = useWhenLoaded(tradePicked ? [] : tradeNeeds, () => void finish())
   const handling = busy || submission.waiting
 
+  function readPrice(): Partial<SelectionInput> | null {
+    const read = swap ? readSwapPrice(price, swap.original) : readPriceForm(price)
+    if ('error' in read) {
+      priceField.fail(read.field, read.error)
+      return null
+    }
+    const { delta, ...counted } = read
+    return { priceDelta: delta, ...counted }
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const priced = readPriceForm(price)
-    if ('error' in priced) {
-      priceField.fail('amount', priced.error)
-    } else if (!handling) {
+    if (readPrice() && !handling) {
       submission.start()
     }
   }
 
   async function store(): Promise<boolean> {
-    const priced = readPriceForm(price)
-    if ('error' in priced) {
-      priceField.fail('amount', priced.error)
+    const priced = readPrice()
+    if (!priced) {
       return false
     }
     setBusy(true)
-    const stored = await onSubmit({ ...input, trade, priceDelta: priced.delta, ...deadline, decideBy: deadline.decideBy || undefined })
+    const stored = await onSubmit({ ...input, trade, ...priced, ...deadline, decideBy: deadline.decideBy || undefined })
     setBusy(false)
     return stored
   }
@@ -83,7 +93,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
 
   const complete = photosPending === 0 && input.item.trim() !== '' && input.spec.trim() !== ''
   useUnsavedEdit({
-    dirty: !done && (differs(input, initial) || differs(price, toPriceForm(initial.priceDelta)) || Boolean(deadline.decideBy)),
+    dirty: !done && (differs(input, initial) || differs(price, openedPrice) || Boolean(deadline.decideBy)),
     what: input.item.trim() || '選材',
     save: async () => complete && !handling && (tradePicked || allLoaded(tradeNeeds)) && store(),
     element: form,
@@ -110,20 +120,28 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
   return (
     <>
       <form ref={form} className="card stack" onSubmit={handleSubmit}>
+        {swap && (
+          <div className="swap-from">
+            <strong>{[selectionTitle(swap.original), swap.original.trade, price.quantity.trim() && `${price.quantity.trim()} ${price.unit.trim()}`].filter(Boolean).join('・')}</strong>
+            <span>原本：{swap.original.spec}</span>
+          </div>
+        )}
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從材料庫帶入
         </button>
         {!asOption && <MeasuredSpacePicks caseId={caseId} value={input.location} onPick={(location) => set({ location })} />}
-        <div className="grid-2">
-          <label className="field">
-            <span>位置</span>
-            <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>項目</span>
-            <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
-          </label>
-        </div>
+        {!swap && (
+          <div className="grid-2">
+            <label className="field">
+              <span>位置</span>
+              <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>項目</span>
+              <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
+            </label>
+          </div>
+        )}
         {askWhichItem && (
           <div className="notice notice--warning stack" role="group" aria-label="是不是同一項的選項">
             <p>「{input.location.trim()}」已經有還沒定案的選材，這個材料是其中一項的另一個選項嗎？</p>
@@ -139,24 +157,30 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
             </div>
           </div>
         )}
-        {joined && <p className="hint">會和「{input.item.trim()}」的其他選項放在一起，讓業主挑一個。</p>}
+        {joined && !swap && <p className="hint">會和「{input.item.trim()}」的其他選項放在一起，讓業主挑一個。</p>}
         <label className="field">
-          <span>品牌、型號或色號</span>
+          <span>{swap ? '改成哪一款（品牌、型號或色號）' : '品牌、型號或色號'}</span>
           <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
         </label>
         <label className="field">
           <span>備註（選填）</span>
           <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
         </label>
-        <SelectionPriceField value={price} taxRate={taxRate} field={priceField} onChange={setPrice} />
-        <SelectionTradeField
-          value={trade}
-          scheduled={scheduled}
-          onChange={(next) => {
-            setTradePicked(true)
-            set({ trade: next })
-          }}
-        />
+        {swap ? (
+          <SwapPriceField value={price} taxRate={taxRate} field={priceField} onChange={setPrice} />
+        ) : (
+          <SelectionPriceField value={price} taxRate={taxRate} field={priceField} onChange={(next) => setPrice((current) => ({ ...current, ...next }))} />
+        )}
+        {!swap?.original.trade && (
+          <SelectionTradeField
+            value={trade}
+            scheduled={scheduled}
+            onChange={(next) => {
+              setTradePicked(true)
+              set({ trade: next })
+            }}
+          />
+        )}
         {setsDeadline && <NewSelectionDeadline caseId={caseId} planned={{ ...input, trade }} value={deadline} onChange={setDeadline} />}
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
         {submission.failed && (

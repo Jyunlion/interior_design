@@ -113,12 +113,12 @@ func TestReplacedSelectionLeavesTheCrewLink(t *testing.T) {
 	assertCrewSelections(t, tc.crewSelections(link), []shareCrewSelection{{Location: "客浴", Item: "地磚", Spec: "霧面灰", PhotoIDs: []int64{oldPhoto.ID}}})
 
 	tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "木紋磚", Trade: "泥作"})
-	assertCrewSelections(t, tc.crewSelections(link), []shareCrewSelection{{Location: "客浴", Item: "地磚", PhotoIDs: []int64{}, Waiting: true}})
-	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link, oldPhoto.ID), nil, http.StatusNotFound, nil)
+	assertCrewSelections(t, tc.crewSelections(link), []shareCrewSelection{{Location: "客浴", Item: "地磚", Spec: "霧面灰", PhotoIDs: []int64{oldPhoto.ID}, Changing: true}})
 
 	*tc.clock = tc.clock.Add(1)
 	tc.confirmSelections(caseID)
 	assertCrewSelections(t, tc.crewSelections(link), []shareCrewSelection{{Location: "客浴", Item: "地磚", Spec: "木紋磚", PhotoIDs: []int64{}}})
+	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link, oldPhoto.ID), nil, http.StatusNotFound, nil)
 }
 
 func TestCrewEntryTextsCountSelectionsOfTheTrade(t *testing.T) {

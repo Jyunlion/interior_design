@@ -60,7 +60,7 @@ func (s *Store) ChooseSelectionInPerson(ctx context.Context, id int64, input Sel
 
 func standingInPerson(selections []Selection, place selectionPlace) *Selection {
 	progress := selectionProgressByPlace(selections)[place]
-	if progress.undecided() || progress.confirmed == nil || progress.confirmed.InPersonAt == nil {
+	if progress.hasDraft || progress.undecided() || progress.confirmed == nil || progress.confirmed.InPersonAt == nil {
 		return nil
 	}
 	return progress.confirmed
