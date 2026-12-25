@@ -108,3 +108,18 @@ func TestAMovedVisitIsUntoldUntilTheCrewHearsTheNewDates(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, nil)
 	expect("the crew opened the link", "", "")
 }
+
+func TestAVisitCalledOffNoLongerWaitsForAnAnswer(t *testing.T) {
+	t.Parallel()
+	tc, visit, token := newCrewDatesPendingTest(t)
+	crew := tc.anonymous()
+	crew.shareView(token)
+	crew.do(http.MethodPost, "/api/share/"+token+"/reschedule", map[string]any{"name": "阿明", "startsOn": "2026-12-20", "reason": "前一場延誤"}, http.StatusOK, nil)
+	if asks := tc.summary().CrewReschedules; len(asks) != 1 {
+		t.Fatalf("asks = %+v", asks)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/leftover-visits/call-off", tc.caseID), store.VisitsCalledOffInput{VisitIDs: []int64{visit.ID}}, http.StatusOK, nil)
+	if summary := tc.summary(); len(summary.CrewReschedules) != 0 || len(summary.CrewDatesUntold) != 0 {
+		t.Fatalf("a visit that was called off should not wait: %+v %+v", summary.CrewReschedules, summary.CrewDatesUntold)
+	}
+}

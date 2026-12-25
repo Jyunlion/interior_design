@@ -47,13 +47,13 @@ const crewAsksReschedule = `ka.done_at IS NULL AND ka.reschedule_requested_at IS
 
 var crewReschedulesColumn = `(SELECT json_agg(json_build_object('assignmentId', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name,
 			'entersOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'wantsOn', ` + crewEntryDayBetween("ka", "reschedule_starts_on", "reschedule_ends_on") + `) ORDER BY ka.starts_on, ka.id)
-			FROM crew_assignments ka WHERE ka.case_id = cases.id AND ` + crewAsksReschedule + `)`
+			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ` + crewAsksReschedule + `)`
 
 var crewDatesMovedColumn = `(SELECT json_agg(json_build_object('assignmentId', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name,
 			'entersOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'knownConfirmed', ka.known_confirmed,
 			'known', CASE WHEN ka.dates_changed_at IS NOT NULL AND ka.known_starts_on <> '' THEN json_build_object('entersOn', ` + crewEntryDayBetween("ka", "known_starts_on", "known_ends_on") + `, 'endsOn', ka.known_ends_on) END,
 			'told', CASE WHEN told.starts_on IS NOT NULL THEN json_build_object('startsOn', told.starts_on, 'endsOn', told.ends_on) END) ORDER BY ka.starts_on, ka.id)
-			FROM crew_assignments ka LEFT JOIN LATERAL (SELECT d.starts_on, d.ends_on FROM crew_date_sends d WHERE d.crew_assignment_id = ka.id ORDER BY d.sent_at DESC LIMIT 1) told ON TRUE
+			FROM ` + siteVisits + ` ka LEFT JOIN LATERAL (SELECT d.starts_on, d.ends_on FROM crew_date_sends d WHERE d.crew_assignment_id = ka.id ORDER BY d.sent_at DESC LIMIT 1) told ON TRUE
 			WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.reschedule_requested_at IS NULL AND ka.confirmed_at IS NULL AND ka.dates_seen_at IS NULL
 				AND (ka.dates_changed_at IS NOT NULL OR told.starts_on IS NOT NULL))`
 
