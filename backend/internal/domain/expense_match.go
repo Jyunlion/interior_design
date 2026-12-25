@@ -26,6 +26,7 @@ type ExpenseCandidate struct {
 	PaidOn        string
 	ExpectedPayOn string
 	Identity      PayeeIdentity
+	StudioCost    bool
 }
 
 type ExpenseOption struct {
@@ -66,7 +67,11 @@ func (c ExpenseCandidate) optionGap(date string) (int, bool) {
 		return c.payableGap(date)
 	}
 	gap, ok := c.recordedGap(date)
-	return gap, ok && gap <= ExpensePossibleWindowDays
+	return gap, ok && (gap <= ExpensePossibleWindowDays || c.sameMonthAsStudioCost(date))
+}
+
+func (c ExpenseCandidate) sameMonthAsStudioCost(date string) bool {
+	return c.StudioCost && len(date) >= len(monthLayout) && strings.HasPrefix(c.SpentOn, date[:len(monthLayout)])
 }
 
 func (c ExpenseCandidate) ownNames() []string {
@@ -152,7 +157,7 @@ func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidat
 			if !c.Paid || c.Amount != w.Amount || (mentions[i].any && !mentions[i].named[j]) {
 				continue
 			}
-			if gap, ok := c.recordedGap(w.Date); ok && gap <= ExpenseRecordedWindowDays {
+			if gap, ok := c.recordedGap(w.Date); ok && (gap <= ExpenseRecordedWindowDays || (mentions[i].named[j] && c.sameMonthAsStudioCost(w.Date))) {
 				pairs = append(pairs, pair{i, j, gap})
 			}
 		}

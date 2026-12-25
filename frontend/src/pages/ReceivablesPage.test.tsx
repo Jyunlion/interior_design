@@ -69,8 +69,8 @@ describe('ReceivablesPage', () => {
     expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain(completeStudio.bankAccount)
   })
 
-  it('shows no elapsed days for a request dated in the future', async () => {
-    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const, daysOverdue: 0, dueAgreed: false }] }
+  it('writes the same deadline as the case page for a request without its own date', async () => {
+    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const, daysOverdue: 0, dueOn: '2027-02-11' }] }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : future)),
@@ -81,8 +81,8 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/^(2027\/)?2\/4 請款，沒寫期限/)).toBeInTheDocument()
-    expect(screen.queryByText(/-47/)).toBeNull()
+    expect(await screen.findByText(/^期限 (2027\/)?2\/11/)).toBeInTheDocument()
+    expect(screen.queryByText(/沒寫期限|-47/)).toBeNull()
   })
 
   it('shows totals, overdue receivables and an empty month', async () => {
@@ -744,7 +744,7 @@ describe('ReceivablesPage', () => {
     const rows = within(section).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
     expect(within(rows[0]).getByRole('link', { name: /王宅.*工程款（第 2 期）.*NT\$ 100,000.*逾期 12 天/ })).toBeInTheDocument()
-    expect(within(rows[0]).getByText(/^已收 NT\$ 300,000・12\/8 到期・業主還沒打開連結・(2026\/)?12\/10 催過$/)).toBeInTheDocument()
+    expect(within(rows[0]).getByText(/^已收 NT\$ 300,000・期限 12\/8・業主還沒打開連結・(2026\/)?12\/10 催過$/)).toBeInTheDocument()
     expect(within(rows[1]).getByRole('link', { name: '核對匯款：陳宅 設計費' })).toHaveAttribute('href', '/cases/4?tab=payments#payment-5')
     expect(rows[1]).toHaveTextContent('NT$ 50,000逾期 11 天')
     expect(rows[1]).toHaveTextContent('業主說已匯 NT$ 30,000')

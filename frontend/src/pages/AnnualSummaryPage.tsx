@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { annualSummaryExportUrl, api, errorMessage } from '../api/client.ts'
 import type { AnnualSummary } from '../api/types.ts'
@@ -13,6 +13,7 @@ import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { monthName } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 
 function NetCell({ value }: { value: number }) {
   return (
@@ -279,26 +280,15 @@ function AnnualSummaryPage() {
   const [summary, setSummary] = useState<AnnualSummary | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .annualSummary(year)
-      .then((loaded) => {
-        if (active) {
-          setSummary(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setSummary(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [year])
+  useMoneyLoad(
+    year,
+    () => api.annualSummary(year),
+    (loaded) => {
+      setSummary(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = summary && summary.year === year ? summary : null
 

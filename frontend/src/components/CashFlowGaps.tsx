@@ -1,8 +1,14 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import type { MissingCost, UndatedOutgoing } from '../api/types.ts'
-import { missingByCase, undatedByCase, undatedTotal, type CaseGap } from '../lib/cashFlowGaps.ts'
+import type { CashFlow, NotIncludedAmount } from '../api/types.ts'
+import { leftOutOf, leftOutRows, missingByCase, undatedByCase, undatedTotal, type CaseGap } from '../lib/cashFlowGaps.ts'
+import { foldRows } from '../lib/foldRows.ts'
+import { sumOf } from '../lib/moneyDue.ts'
 import Money from './Money.tsx'
 import MoneyFold from './MoneyFold.tsx'
+import MoreRows from './MoreRows.tsx'
+
+const shownRows = 8
 
 function GapList({ gaps }: { gaps: CaseGap[] }) {
   return (
@@ -26,9 +32,41 @@ function GapList({ gaps }: { gaps: CaseGap[] }) {
   )
 }
 
-function CashFlowGaps({ undated, missing }: { undated: UndatedOutgoing[]; missing: MissingCost[] }) {
+function LeftOutFold({ title, left }: { title: string; left: NotIncludedAmount[] }) {
+  const [allShown, setAllShown] = useState(false)
+  if (left.length === 0) {
+    return null
+  }
+  const rows = leftOutRows(left)
+  const { first, hidden } = foldRows(rows, shownRows)
+  return (
+    <MoneyFold title={title} count={left.length} total={sumOf(left)}>
+      <ul className="group">
+        {(allShown ? rows : first).map(({ title: name, note, amount, to }, index) => (
+          <li key={`${to}-${index}`}>
+            <Link className="group__link" to={to}>
+              <span className="group__main">
+                <span className="group__title">{name}</span>
+                <span className="muted">{note}</span>
+              </span>
+              <Money amount={amount} />
+            </Link>
+          </li>
+        ))}
+        <MoreRows hidden={hidden} unit="筆" open={allShown} onToggle={() => setAllShown(!allShown)} />
+      </ul>
+    </MoneyFold>
+  )
+}
+
+function CashFlowGaps({ flow }: { flow: CashFlow }) {
+  const { undatedOut: undated, missingCosts: missing, days } = flow
+  const { income, archived, laterSpending } = leftOutOf(flow.notIncluded)
   return (
     <>
+      <LeftOutFold title={`${days} 天內收不到的錢`} left={income} />
+      <LeftOutFold title="封存案件還沒收的錢" left={archived} />
+      <LeftOutFold title={`${days} 天後才付的支出`} left={laterSpending} />
       {undated.length > 0 && (
         <MoneyFold
           title="沒有付款日的支出"

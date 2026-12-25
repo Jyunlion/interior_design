@@ -195,10 +195,7 @@ func (t tradePayments) itemsOn(day string, item CashFlowItem) []CashFlowItem {
 	if err != nil || item.Amount <= 0 {
 		return nil
 	}
-	on, ok := t.window.place(original)
-	if !ok {
-		return nil
-	}
+	on := t.window.notBeforeToday(original)
 	item.On, item.OriginalOn, item.Direction, item.Estimated = dateString(on), day, CashOut, true
 	item.CaseID, item.CaseName = t.caseID, t.caseName
 	return []CashFlowItem{item}

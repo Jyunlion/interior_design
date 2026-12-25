@@ -50,6 +50,7 @@ type PaymentMilestone struct {
 	AdvanceItems []domain.SettlementAdvance `json:"advanceItems,omitempty"`
 
 	Trigger *MilestoneTrigger `json:"trigger,omitempty"`
+	planned domain.PlannedInstallment
 
 	TransferReports []TransferReport `json:"transferReports"`
 

@@ -14,10 +14,11 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { forgetPhoneBalance, phoneBalance } from '../lib/cashBalance.ts'
 import { weekBalances, type CashFlowMode } from '../lib/cashFlow.ts'
+import { gapsText } from '../lib/cashFlowGaps.ts'
 import { cashOutlook, dayBalances, type CashOutlook, type DayBalance } from '../lib/cashPicture.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { studioCostsPath } from '../lib/studioCosts.ts'
-import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import '../styles/cash-flow.css'
 
 const forecastDays = 60
@@ -87,7 +88,15 @@ function CashFlowPage() {
   const known = flow?.balance != null
   const opening = flow?.balance?.now ?? 0
 
-  const { load } = useFreshLoad('cash-flow', () => withPhoneBalance(api.cashFlow(forecastDays)), setFlow, (failure) => setError(errorMessage(failure)))
+  const { load, changed } = useMoneyLoad(
+    'cash-flow',
+    () => withPhoneBalance(api.cashFlow(forecastDays)),
+    (loaded) => {
+      setFlow(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const forecast = useMemo(() => {
     if (!flow) {
@@ -98,6 +107,7 @@ function CashFlowPage() {
   }, [flow, opening, mode])
 
   function showBalance(balance: CashBalance) {
+    changed()
     setFlow((current) => current && { ...current, balance })
   }
 
@@ -111,7 +121,7 @@ function CashFlowPage() {
             <CashBalanceCard balance={forecast.flow.balance} today={forecast.flow.today} onSaved={showBalance} onCostSaved={load} />
             <p className="cash-now__answer" role="status">
               <Answer days={forecast.days} known={known} outlook={forecast.outlook} />
-              {mode === 'all' && forecast.flow.undatedOut.length + forecast.flow.missingCosts.length > 0 && <a href="#cash-gaps">還有支出沒算進來</a>}
+              {mode === 'all' && gapsText(forecast.flow) && <a href="#cash-gaps">{gapsText(forecast.flow)}</a>}
               {(forecast.flow.studioCostCount ?? 0) === 0 && <Link to={studioCostsPath}>房租、薪水也算進來</Link>}
             </p>
             <CashPicture days={forecast.days} opening={opening} known={known} outlook={forecast.outlook} />
@@ -136,7 +146,7 @@ function CashFlowPage() {
                 </Link>
               </div>
             )}
-            <CashFlowGaps undated={forecast.flow.undatedOut} missing={forecast.flow.missingCosts} />
+            <CashFlowGaps flow={forecast.flow} />
             <HelpFold topic="確定與估計怎麼算">
               <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出、工作室開銷；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。逾期 30 天內的當成今天收到；逾期更久的改算估計，先排在兩週後，「只看確定」不算。支出和案件「預估毛利」用同一份工種成本。
             </HelpFold>

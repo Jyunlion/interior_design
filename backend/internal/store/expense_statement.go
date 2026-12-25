@@ -23,6 +23,7 @@ type ExpenseMatchCandidate struct {
 	ExpectedPayOn string `json:"expectedPayOn"`
 	DayGap        int    `json:"dayGap"`
 	CrewName      string `json:"crewName,omitempty"`
+	StudioCostID  int64  `json:"studioCostId,omitempty"`
 }
 
 type ExpenseMatchLine struct {
@@ -65,7 +66,7 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 		if identity.CrewName != c.Payee {
 			candidates[i].CrewName = identity.CrewName
 		}
-		pool[i] = domain.ExpenseCandidate{Payee: c.Payee, Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn, Identity: identity}
+		pool[i] = domain.ExpenseCandidate{Payee: c.Payee, Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn, Identity: identity, StudioCost: c.StudioCostID != 0}
 	}
 	pick := func(option domain.ExpenseOption) ExpenseMatchCandidate {
 		candidate := candidates[option.Candidate]
@@ -101,6 +102,25 @@ func (s *Store) crewPayeeBook(ctx context.Context) (domain.PayeeBook, error) {
 	return domain.NewPayeeBook(crews), err
 }
 
+func (c plannedStudioCosts) statementCandidates(first, last time.Time) []ExpenseMatchCandidate {
+	from := first.AddDate(0, 0, min(-domain.ExpensePossibleWindowDays, 1-first.Day()))
+	to := later(last.AddDate(0, 0, domain.ExpensePossibleWindowDays), last.AddDate(0, 1, -last.Day()))
+	candidates := []ExpenseMatchCandidate{}
+	for _, payment := range c.dueBetween(from, to) {
+		if payment.Amount > 0 {
+			candidates = append(candidates, ExpenseMatchCandidate{ID: payment.CostID, StudioCostID: payment.CostID, Payee: payment.Name, Amount: payment.Amount, SpentOn: payment.On, Paid: true, PaidOn: payment.On})
+		}
+	}
+	return candidates
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 func (s *Store) expenseMatchCandidates(ctx context.Context, withdrawals []domain.BankWithdrawal) ([]ExpenseMatchCandidate, error) {
 	dates := make([]string, len(withdrawals))
 	for i, w := range withdrawals {
@@ -117,6 +137,11 @@ func (s *Store) expenseMatchCandidates(ctx context.Context, withdrawals []domain
 	}
 	from := first.AddDate(0, 0, -domain.ExpensePossibleWindowDays).Format(time.DateOnly)
 	to := last.AddDate(0, 0, domain.ExpensePossibleWindowDays).Format(time.DateOnly)
+	studioCosts, err := s.plannedStudioCosts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	candidates := studioCosts.statementCandidates(first, last)
 	unpaidBefore := last.AddDate(0, 0, domain.ExpenseRecordedWindowDays).Format(time.DateOnly)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.id, e.case_id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid, COALESCE(e.paid_on, ''), COALESCE(e.expected_pay_on, '')
@@ -128,7 +153,6 @@ func (s *Store) expenseMatchCandidates(ctx context.Context, withdrawals []domain
 		return nil, fmt.Errorf("list expense match candidates: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	candidates := []ExpenseMatchCandidate{}
 	for rows.Next() {
 		var c ExpenseMatchCandidate
 		var paid int

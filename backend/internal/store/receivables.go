@@ -24,7 +24,6 @@ type Receivable struct {
 
 	ClientName       string     `json:"clientName"`
 	DueOn            string     `json:"dueOn"`
-	DueAgreed        bool       `json:"dueAgreed"`
 	DaysOverdue      int        `json:"daysOverdue"`
 	TransferReported bool       `json:"transferReported"`
 	ReportedAmount   int64      `json:"reportedAmount"`
@@ -257,7 +256,6 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
 		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, agreedDueOn, now)
-		r.DueAgreed = agreedDueOn != ""
 		deadline := domain.PaymentDeadline(*requested, agreedDueOn)
 		r.DueOn = deadline.Format(time.DateOnly)
 		r.DaysOverdue = domain.PaymentDaysOverdue(deadline, now)

@@ -1574,14 +1574,13 @@ export type Receivable = {
   status: PaymentStatus
   kind?: MilestoneKind
   clientName?: string
-  dueOn?: string
+  dueOn: string
   daysOverdue?: number
   transferReported?: boolean
   reportedAmount?: number
   lastRemindedAt?: string | null
   remindCount?: number
   shareToken?: string
-  dueAgreed?: boolean
   lastOpenedAt?: string | null
 }
 
@@ -2145,6 +2144,8 @@ export type CashFlowKind =
   | 'deposit'
   | 'client_refund'
   | 'studio_cost'
+  | 'advance'
+  | 'archived_case'
 
 export type CashFlowItem = {
   on: string
@@ -2163,6 +2164,21 @@ export type CashFlowItem = {
   studioCostId?: number
   payAt?: CrewPayMoment
   paymentNote?: string
+}
+
+export type NotIncludedReason = 'after_window' | 'no_date' | 'not_billed' | 'not_accepted' | 'no_warranty_months' | 'archived'
+
+export type NotIncludedAmount = {
+  direction: 'in' | 'out'
+  kind: CashFlowKind
+  reason: NotIncludedReason
+  on?: string
+  caseId: number
+  caseName: string
+  label: string
+  amount: number
+  milestoneId?: number
+  studioCostId?: number
 }
 
 export type UndatedReason = 'not_scheduled' | 'visits_over' | 'no_arrival_day'
@@ -2200,8 +2216,7 @@ export type CashFlow = CashFlowTotals & {
   until: string
   days: number
   weeks: CashFlowWeek[]
-  unscheduledCount: number
-  unscheduledAmount: number
+  notIncluded: NotIncludedAmount[]
   undatedOut: UndatedOutgoing[]
   missingCosts: MissingCost[]
   balance: CashBalance | null
@@ -3343,6 +3358,7 @@ export type ExpenseMatchCandidate = {
   expectedPayOn: string
   dayGap: number
   crewName?: string
+  studioCostId?: number
 }
 
 export type ExpenseMatchLine = {
