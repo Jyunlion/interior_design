@@ -17,6 +17,7 @@ import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
+import DimensionedImage from '../DimensionedImage.tsx'
 import SpaceRow from './SpaceRow.tsx'
 import SpaceSection from './SpaceSection.tsx'
 
@@ -183,7 +184,7 @@ function SpotCard({ caseId, space, spot, today }: { caseId: number; space: strin
       <span className="space-spot__photos">
         {shown.map((photo) => (
           <span key={photo.id}>
-            <img src={thumbUrl(photoUrl(photo.id))} alt="" loading="lazy" />
+            <DimensionedImage photoId={photo.id} src={thumbUrl(photoUrl(photo.id))} alt="" loading="lazy" />
             <span className="space-spot__day">{photoDay(photo, today)}</span>
           </span>
         ))}
@@ -216,7 +217,7 @@ function Photos({ caseId, view: { sheet }, site, onOpen }: PhotosProps) {
         <div className="space-site">
           {site.map(({ item, label }, index) => (
             <button key={index} type="button" aria-label={`看大圖：${label}`} onClick={() => onOpen(index)}>
-              <img src={thumbUrl(photoUrl(item.photoId))} alt="" draggable={false} loading="lazy" />
+              <DimensionedImage photoId={item.photoId} src={thumbUrl(photoUrl(item.photoId))} alt="" draggable={false} loading="lazy" />
             </button>
           ))}
         </div>

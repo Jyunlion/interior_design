@@ -148,7 +148,11 @@ func (s *Store) ReplaceMeasurements(ctx context.Context, caseID int64, inputs []
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := moveSurfaces(ctx, tx, caseID, renamedRooms(before, items)); err != nil {
+		renamed := renamedRooms(before, items)
+		if err := moveSurfaces(ctx, tx, caseID, renamed); err != nil {
+			return err
+		}
+		if err := movePhotoSpaces(ctx, tx, caseID, renamed); err != nil {
 			return err
 		}
 		tx.later(`DELETE FROM case_measurements WHERE case_id = ?`, caseID)

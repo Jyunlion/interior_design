@@ -10,13 +10,15 @@ import PresentPhoto from './PresentPhoto.tsx'
 import SwipeTrack from './SwipeTrack.tsx'
 import '../../styles/photo-slides.css'
 
+export type ViewerAction = { label: string; run: (photoId: number) => void; offered?: (photoId: number) => boolean }
+
 type Props = {
   photos: SpreadPhoto[]
   start: number
   photoSrc: (id: number) => string
   marks?: Record<string, ProposalReaction>
   onMark?: (itemId: number, reaction: ProposalReaction) => void
-  action?: { label: string; run: (photoId: number) => void }
+  actions?: ViewerAction[]
   onClose: () => void
 }
 
@@ -33,10 +35,11 @@ function keepFocusInside(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
-function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, action, onClose }: Props) {
+function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, actions = [], onClose }: Props) {
   const [at, setAt] = useState(start)
   const zoomedIn = useZoomedIn()
   const closing = useRef(false)
+  const offered = actions.filter((action) => action.offered?.(photos[at].item.photoId) ?? true)
   const step = (by: -1 | 1) => setAt((current) => Math.min(Math.max(current + by, 0), photos.length - 1))
 
   function close() {
@@ -69,7 +72,7 @@ function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, action, onCl
           return (
             <>
               <div className="present__stage">
-                {mark ? <MarkedStagePhoto url={url} src={src} label={label} mark={mark} /> : <PresentPhoto url={url} src={src} label={label} />}
+                {mark ? <MarkedStagePhoto photoId={item.photoId} url={url} src={src} label={label} mark={mark} /> : <PresentPhoto photoId={item.photoId} url={url} src={src} label={label} />}
                 {edges}
               </div>
               {(title || spec || onMark || item.reaction) && (
@@ -87,11 +90,13 @@ function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, action, onCl
           )
         }}
       </SwipeTrack>
-      {action && (
+      {offered.length > 0 && (
         <div className="present__action">
-          <button type="button" className="button button--secondary button--block" onClick={() => action.run(photos[at].item.photoId)}>
-            {action.label}
-          </button>
+          {offered.map(({ label, run }) => (
+            <button key={label} type="button" className="button button--secondary" onClick={() => run(photos[at].item.photoId)}>
+              {label}
+            </button>
+          ))}
         </div>
       )}
     </div>

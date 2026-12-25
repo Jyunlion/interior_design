@@ -171,6 +171,8 @@ type shareView struct {
 
 	StopNotices []store.ShareStopNotice `json:"stopNotices,omitempty"`
 
+	PhotoDimensions []store.SharedPhotoDimensions `json:"photoDimensions,omitempty"`
+
 	SeparateDesignFee *shareSeparateDesignFee `json:"separateDesignFee,omitempty"`
 	Questions         *shareQuestions         `json:"questions,omitempty"`
 
@@ -556,7 +558,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""
-		view.Crew, view.StopNotices, err = a.buildCrew(ctx, link, c)
+		view.Crew, view.StopNotices, err = a.buildCrew(ctx, link, c,
+			readInto(&view.PhotoDimensions, func(ctx context.Context) ([]store.SharedPhotoDimensions, error) {
+				return a.sharedPhotoDimensions(ctx, link)
+			}))
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
@@ -572,7 +577,11 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, nil
 	case store.SharePunch:
 		view.Case.ClientName = ""
-		view.Punch, err = a.buildPunch(ctx, link)
+		err = a.store.Together(ctx,
+			readInto(&view.Punch, func(ctx context.Context) (*sharePunch, error) { return a.buildPunch(ctx, link) }),
+			readInto(&view.PhotoDimensions, func(ctx context.Context) ([]store.SharedPhotoDimensions, error) {
+				return a.sharedPhotoDimensions(ctx, link)
+			}))
 		return view, err
 	case store.SharePeer:
 		view.Peer, err = a.buildPeerView(ctx, link.CaseID)
@@ -593,7 +602,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	}
 }
 
-func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case) (*shareCrew, []store.ShareStopNotice, error) {
+func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case, beside ...viewRead) (*shareCrew, []store.ShareStopNotice, error) {
 	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
 	if err != nil {
 		return nil, nil, err
@@ -616,7 +625,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case)
 		stopNotices     []store.ShareStopNotice
 		pins            []store.PlanPin
 	)
-	err = a.store.Together(ctx,
+	reads := append([]viewRead{
 		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
 		readForCrew(&selections, assignment, a.shareCrewSelections),
 		readForCrew(&outlets, assignment, a.store.CrewOutlets),
@@ -639,7 +648,8 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case)
 		readInto(&stopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
 			return a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), assignment.SundayWork)
 		}),
-	)
+	}, beside...)
+	err = a.store.Together(ctx, reads...)
 	if err != nil {
 		return nil, nil, err
 	}

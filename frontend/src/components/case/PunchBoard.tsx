@@ -42,7 +42,7 @@ function PunchTile({ item, grouping, onOpen }: { item: PunchItem; grouping: Punc
   return (
     <li id={punchAnchor(item.id)} className={photoId === undefined ? 'punch-tiles__bare' : undefined}>
       <button type="button" className={`punch-tile punch-tile--${state}`} onClick={onOpen}>
-        {photoId !== undefined && <MarkedPhoto src={thumbUrl(photoUrl(photoId))} alt="" mark={markOn(item, photoId)} frame={1} />}
+        {photoId !== undefined && <MarkedPhoto photoId={photoId} src={thumbUrl(photoUrl(photoId))} alt="" mark={markOn(item, photoId)} frame={1} />}
         {state !== 'open' && <span className="punch-tile__state">{punchStates[state]}</span>}
         <strong>{item.description}</strong>
         <span className="punch-tile__about">{[about, state === 'open' && item.recheck ? '複驗沒過' : ''].filter(Boolean).join('，') || '沒填工種'}</span>

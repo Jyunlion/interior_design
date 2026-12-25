@@ -16,7 +16,7 @@ function LastRecheck({ item }: { item: PunchItem }) {
     <div className="last-recheck">
       {photoId && (
         <button type="button" aria-label="看大圖：上次沒過" onClick={() => viewing.open(photoId)}>
-          <MarkedPhoto src={thumbUrl(photoUrl(photoId))} alt={`${item.location} 上次沒過`} mark={markOn(item, photoId)} frame={1} lazy={false} />
+          <MarkedPhoto photoId={photoId} src={thumbUrl(photoUrl(photoId))} alt={`${item.location} 上次沒過`} mark={markOn(item, photoId)} frame={1} lazy={false} />
         </button>
       )}
       <p>

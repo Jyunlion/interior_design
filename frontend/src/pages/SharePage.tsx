@@ -42,6 +42,7 @@ import {
   type AnyShare,
 } from '../components/share/shareViews.ts'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
+import { DimensionsContext, dimensionsOf } from '../lib/dimensionContext.ts'
 import { openAllFolds } from '../lib/openFold.ts'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { ProgressVisitContext, useArrival, visitFromState } from '../lib/progressVisit.ts'
@@ -158,6 +159,8 @@ function SharedDocument({ token }: { token: string }) {
   }
 
   const fingerprint = view && 'fingerprint' in view ? view.fingerprint : undefined
+  const measured = view && 'photoDimensions' in view ? view.photoDimensions : undefined
+  const dimensions = useMemo(() => dimensionsOf(measured), [measured])
   const page = useMemo(
     () => ({
       fingerprint,
@@ -189,7 +192,9 @@ function SharedDocument({ token }: { token: string }) {
   return (
     <SharedPageContext.Provider value={page}>
       {'case' in view && view.case.sample && <p className="sample-page">範例，內容都是虛構的</p>}
-      <SharedView token={token} view={view} setView={update} />
+      <DimensionsContext.Provider value={dimensions}>
+        <SharedView token={token} view={view} setView={update} />
+      </DimensionsContext.Provider>
     </SharedPageContext.Provider>
   )
 }

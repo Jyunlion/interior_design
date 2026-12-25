@@ -20,7 +20,7 @@ function MarkedDefect({ token, item, photoId }: { token: string; item: Defect; p
   return (
     <>
       <button type="button" className="defect-photo" aria-label={`放大看：${item.description}`} onClick={() => viewing.open(photoId)}>
-        <MarkedPhoto src={screenUrl(srcFor(photoId))} alt="圈出位置的缺失照片" mark={mark} />
+        <MarkedPhoto photoId={photoId} src={screenUrl(srcFor(photoId))} alt="圈出位置的缺失照片" mark={mark} />
       </button>
       {viewing.viewed === photoId && (
         <Suspense fallback={null}>

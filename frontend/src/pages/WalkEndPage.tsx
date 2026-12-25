@@ -52,7 +52,7 @@ function WalkEnd({ of, rooms: stored, items, drafts }: OpenWalk) {
                 </span>
                 <span className="walk-rooms__photos">
                   {photos.slice(0, thumbsShown).map(({ id, photoId, mark, description }) => (
-                    <MarkedPhoto key={id} src={thumbUrl(photoUrl(photoId))} alt={`${name} ${description}`} mark={mark} frame={1} />
+                    <MarkedPhoto key={id} photoId={photoId} src={thumbUrl(photoUrl(photoId))} alt={`${name} ${description}`} mark={mark} frame={1} />
                   ))}
                   {photos.length > thumbsShown && <span className="muted">＋{photos.length - thumbsShown}</span>}
                 </span>

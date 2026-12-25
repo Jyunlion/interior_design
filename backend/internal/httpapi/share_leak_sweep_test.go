@@ -149,6 +149,7 @@ const (
 	canaryQuestionedB   leakCanary = "crew B's question about the work order"
 	canaryCrewAMemo     leakCanary = "designer's private line about crew A"
 	canaryPlanNote      leakCanary = "designer note pinned on a drawing"
+	canaryDimension     leakCanary = "dimension the designer drew on a photo"
 )
 
 var commonDeniedKeys = []string{
@@ -340,7 +341,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDrawingSeenA: "DRAWINGSEENACANARY", canaryDrawingSeenB: "DRAWINGSEENBCANARY",
 			canaryStandardA: "STANDARDACANARY", canaryStandardB: "STANDARDBCANARY", canaryStandardList: "STANDARDLISTCANARY",
 			canaryPriceNote: "PRICENOTECANARY", canaryCrewAQuoted: "CREWAQUOTEDCANARY", canaryCrewBQuoted: "CREWBQUOTEDCANARY", canaryCrewBPrice: "8675309",
-			canaryWorkOrderA: "WORKORDERACANARY", canaryClaimReasonA: "CLAIMREASONACANARY", canaryWorkOrderB: "WORKORDERBCANARY", canaryQuestionedB: "QUESTIONEDBCANARY", canaryPlanNote: "PLANNOTECANARY",
+			canaryWorkOrderA: "WORKORDERACANARY", canaryClaimReasonA: "CLAIMREASONACANARY", canaryWorkOrderB: "WORKORDERBCANARY", canaryQuestionedB: "QUESTIONEDBCANARY", canaryPlanNote: "PLANNOTECANARY", canaryDimension: "DIMENSIONCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -409,6 +410,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	sitePhoto := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除完成", PhotoIDs: []int64{sitePhoto.ID}}, http.StatusCreated, nil)
+	tc.measurePhoto(caseID, "sweep", store.PhotoDimensionsInput{PhotoID: sitePhoto.ID, Lines: []store.DimensionLine{dimension("a", value(canaryDimension), 180)}}, http.StatusOK)
 	seed.weeklyPhoto = tc.uploadPhoto(caseID).ID
 	tc.sendWeekly(caseID, store.WeeklyReportInput{Words: value(canaryWeekly), Done: value(canaryWeekly), Photos: weeklyPhotos(seed.weeklyPhoto)}, http.StatusOK)
 	mistaken := tc.sendWeekly(caseID, store.WeeklyReportInput{Words: value(canaryWeeklyDraft)}, http.StatusOK)

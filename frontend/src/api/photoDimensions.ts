@@ -1,0 +1,9 @@
+import { request } from './client.ts'
+import { photoDimensionsCopyInput } from './inputs.ts'
+import type { CasePhotoDimensions, PhotoDimensions } from './types.ts'
+
+export const photoDimensionsApi = {
+  listOfCase: (caseId: number) => request<CasePhotoDimensions>('GET', `/cases/${caseId}/photo-dimensions`),
+  copy: (photoId: number, fromPhotoId: number) => request<PhotoDimensions>('POST', `/photos/${photoId}/dimensions/copies`, photoDimensionsCopyInput({ fromPhotoId })),
+  remove: (photoId: number) => request<void>('DELETE', `/photos/${photoId}/dimensions`),
+}

@@ -17,6 +17,7 @@ const offersUndoElsewhere: readonly string[] = [
   './ProposalEditor.tsx: () => removeOption(option)',
   './case/DesignStepForm.tsx: onDelete',
   "./desk/GridRow.tsx: () => onAct('remove', key)",
+  './dimensions/DimensionEditor.tsx: () => removeLine(line.id)',
   './proposal/PhotoSheet.tsx: onRemove',
   './proposal/SpaceLayout.tsx: onRemove, danger: true',
   './weekly/WeekEditor.tsx: onRemove',

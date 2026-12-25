@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { api, photoUrl } from '../../api/client.ts'
 import type { PhotoCaptions } from '../../api/types.ts'
+import { DimensionsContext } from '../../lib/dimensionContext.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { useUndoableUpdate } from '../../lib/useUndoableRemoval.ts'
+import DimensionedImage from '../DimensionedImage.tsx'
 import PhotoMarkup from '../PhotoMarkup.tsx'
 import PhotoUploader, { type PhotoIdsChange } from '../PhotoUploader.tsx'
 import UndoNotice from '../UndoNotice.tsx'
@@ -25,6 +27,7 @@ type Props = {
 function LogPhotos({ caseId, upload, photoIds, onChange, captions = {}, onCaptions, ...uploading }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [marking, setMarking] = useState<number | null>(null)
+  const { carry } = useContext(DimensionsContext)
   const removal = useUndoableUpdate(photoIds, onChange)
   const strip = useRef<HTMLDivElement>(null)
   const moved = useRef<number | null>(null)
@@ -50,6 +53,7 @@ function LogPhotos({ caseId, upload, photoIds, onChange, captions = {}, onCaptio
 
   async function replaceMarked(marked: number, file: File) {
     const photo = await send(file)
+    await carry?.(marked, photo.id)
     onChange((current) => current.map((id) => (id === marked ? photo.id : id)))
     onCaptions?.((current) => ({ ...current, [photo.id]: current[marked] ?? '' }))
     setMarking(null)
@@ -58,7 +62,7 @@ function LogPhotos({ caseId, upload, photoIds, onChange, captions = {}, onCaptio
   const tiles = photoIds.map((id, index) => (
     <figure key={id} className="photo-grid__item log-photo" data-photo={id}>
       <span className="log-photo__frame">
-        <img src={screenUrl(photoUrl(id))} alt={`照片 ${index + 1}`} loading="lazy" />
+        <DimensionedImage photoId={id} src={screenUrl(photoUrl(id))} alt={`照片 ${index + 1}`} loading="lazy" />
         {several && (
           <span className="log-photo__count" aria-hidden="true">
             {index + 1}／{photoIds.length}

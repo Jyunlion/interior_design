@@ -2106,3 +2106,13 @@ CREATE INDEX IF NOT EXISTS family_opinions_selection ON family_opinions (selecti
 CREATE INDEX IF NOT EXISTS family_opinions_proposal ON family_opinions (proposal_id) WHERE proposal_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS family_opinions_proposal_option ON family_opinions (proposal_option_id) WHERE proposal_option_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS family_opinions_proposal_item ON family_opinions (proposal_item_id) WHERE proposal_item_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS photo_dimensions (
+    photo_id BIGINT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    space TEXT NOT NULL DEFAULT '',
+    lines JSONB NOT NULL DEFAULT '[]',
+    measure_photo BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS photo_dimensions_case ON photo_dimensions (case_id);

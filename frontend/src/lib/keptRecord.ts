@@ -3,7 +3,7 @@ import { quickApi } from '../api/quick.ts'
 import { todayInTaipei } from './format.ts'
 import { savePendingPhoto } from './pendingPhotos.ts'
 import { contentToSend } from './quickContent.ts'
-import { dropQuickDraft, loadQuickDraft, newQuickDraft, photoScopeOf, saveQuickDraft, withPhotoIds, type QuickDraft, type QuickKind } from './quickDrafts.ts'
+import { dropQuickDraft, loadQuickDraft, newQuickDraft, photoIdsOf, photoScopeOf, saveQuickDraft, withPhotoIds, type QuickDraft, type QuickKind } from './quickDrafts.ts'
 import { canSendLater, holdDraft } from './quickSend.ts'
 import { announceRecorded } from './recorded.ts'
 import { currentLogin } from './sessionHint.ts'
@@ -35,20 +35,35 @@ async function keepOnPhone(draft: QuickDraft, files: File[]): Promise<KeptRecord
     hold.release()
     return null
   }
+  return recordOnPhone(draft.id, hold.release)
+}
+
+function recordOnPhone(draftId: string, release: () => void): KeptRecord {
   return {
     onPhone: true,
     change: (value) => {
-      const latest = loadQuickDraft(draft.id)
+      const latest = loadQuickDraft(draftId)
       if (latest) {
         saveQuickDraft({ ...latest, value })
       }
     },
-    finish: async () => hold.release(),
+    finish: async () => release(),
     drop: async () => {
-      await dropQuickDraft(draft.id)
-      hold.release()
+      await dropQuickDraft(draftId)
+      release()
     },
   }
+}
+
+export async function resumeRecord(draftId: string): Promise<KeptRecord | null> {
+  const hold = holdDraft(draftId)
+  await hold.held
+  const waiting = loadQuickDraft(draftId)
+  if (!waiting || photoIdsOf(waiting.value).length > 0) {
+    hold.release()
+    return null
+  }
+  return recordOnPhone(draftId, hold.release)
 }
 
 function sendOnFinish(draft: QuickDraft, files: File[]): KeptRecord {

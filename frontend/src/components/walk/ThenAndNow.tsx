@@ -26,7 +26,7 @@ function ThenAndNow({ item }: { item: PunchItem }) {
         <div key={label} className="then-now__side" style={{ aspectRatio: wide ? 3 / 4 : 4 / 3 }}>
           {photoId ? (
             <button type="button" aria-label={`看大圖：${label}`} onClick={() => viewing.open(photoId)}>
-              <MarkedPhoto src={screenUrl(photoUrl(photoId))} alt={`${location} ${label}`} mark={label === then.label ? markOn(item, photoId) : undefined} frame={wide ? 3 / 4 : 4 / 3} lazy={false} />
+              <MarkedPhoto photoId={photoId} src={screenUrl(photoUrl(photoId))} alt={`${location} ${label}`} mark={label === then.label ? markOn(item, photoId) : undefined} frame={wide ? 3 / 4 : 4 / 3} lazy={false} />
             </button>
           ) : (
             <p>{missing}</p>

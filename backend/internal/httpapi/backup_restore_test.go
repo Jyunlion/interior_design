@@ -265,6 +265,7 @@ func seedEveryBackupTable(tc *testClient) {
 	choices := tc.weekly(caseID).Photos
 	sameAngle := choices[slices.IndexFunc(choices, func(choice store.WeeklyPhotoChoice) bool { return choice.BeforePhotoID != 0 })]
 	tc.sendWeekly(caseID, store.WeeklyReportInput{Words: "浴室的顏色出來了", Photos: []store.WeeklyReportPhotoInput{{PhotoID: sameAngle.PhotoID, BeforePhotoID: sameAngle.BeforePhotoID, Caption: "客浴"}}}, http.StatusOK)
+	tc.measurePhoto(caseID, "backup", store.PhotoDimensionsInput{PhotoID: tc.uploadPhoto(caseID).ID, Space: "主臥", MeasurePhoto: true, Lines: []store.DimensionLine{dimension("a", "樑下", 236)}}, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-spots/%d/before-after", bathSpot), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	var appointment store.Appointment
@@ -505,6 +506,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["photo_spots"], "name", "客浴角落") || !anyRowContains(t, tables["photos"], "spot_taken_on", "2026-11-02") || !anyRowHas(t, tables["before_after_pairs"], "photo_spot_id") {
 		t.Fatal("seed data must include a photo spot whose first and last photos became a before-after pair")
+	}
+	if !anyRowContains(t, tables["photo_dimensions"], "space", "主臥") || !anyRowIsTrue(t, tables["photo_dimensions"], "measure_photo") {
+		t.Fatal("seed data must include dimensions drawn on a measure photo")
 	}
 	if !anyRowHas(t, tables["client_supplied_items"], "status_at") || !anyRowContains(t, tables["client_supplied_items"], "status_by", store.ClientItemByClient) {
 		t.Fatal("seed data must include a client supplied item the client marked bought")

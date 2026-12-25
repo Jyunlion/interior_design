@@ -1,8 +1,11 @@
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, useContext, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { api, photoUrl } from '../../api/client.ts'
 import type { PunchItem } from '../../api/types.ts'
+import { CaseDimensionsContext, drawPath, mayDraw } from '../../lib/caseDimensions.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import { DimensionsContext } from '../../lib/dimensionContext.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { mainPhotoOf, markOn } from '../../lib/photoMark.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
@@ -11,6 +14,7 @@ import { useModalFocus } from '../../lib/useModalFocus.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
 import MarkedPhoto from '../MarkedPhoto.tsx'
+import MeasuredPhotoLink from '../MeasuredPhotoLink.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
@@ -29,6 +33,8 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
   const state = punchStateOf(item)
   const place = [item.location, item.trade].filter(Boolean).join('・') || '未填位置'
   const mainPhoto = mainPhotoOf(item)
+  const dimensions = useContext(CaseDimensionsContext)
+  const measured = useContext(DimensionsContext)
   const others = item.photoIds.filter((id) => id !== mainPhoto)
   useModalFocus(sheet, opener, editing)
 
@@ -50,7 +56,7 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
   const mark = (done: boolean) => void single.run(() => run(() => api.setPunchItemFixed(item.id, done)))
 
   function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && !event.nativeEvent.isComposing && !editing) {
+    if (event.key === 'Escape' && event.currentTarget.contains(event.target as Node) && !event.nativeEvent.isComposing && !editing) {
       onClose()
     }
   }
@@ -98,9 +104,18 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
               <div className="punch-detail__photos">
                 {mainPhoto && (
                   <figure>
-                    <a href={photoUrl(mainPhoto)} target="_blank" rel="noreferrer">
-                      <MarkedPhoto src={screenUrl(photoUrl(mainPhoto))} alt={`${item.location} 缺失照片`} mark={markOn(item, mainPhoto)} />
-                    </a>
+                    {measured.linesOf(mainPhoto).length > 0 ? (
+                      <MeasuredPhotoLink photoId={mainPhoto} srcFor={photoUrl} src={screenUrl(photoUrl(mainPhoto))} alt={`${item.location} 缺失照片`} mark={markOn(item, mainPhoto)} />
+                    ) : (
+                      <a href={photoUrl(mainPhoto)} target="_blank" rel="noreferrer">
+                        <MarkedPhoto src={screenUrl(photoUrl(mainPhoto))} alt={`${item.location} 缺失照片`} mark={markOn(item, mainPhoto)} />
+                      </a>
+                    )}
+                    {mayDraw(dimensions, mainPhoto) && (
+                      <Link className="button button--quiet button--small" to={drawPath(caseId, mainPhoto, item.location)}>
+                        標尺寸
+                      </Link>
+                    )}
                     <PhotoLinks ids={others} srcFor={photoUrl} alt={`${item.location} 缺失照片`} />
                   </figure>
                 )}
