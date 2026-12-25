@@ -104,7 +104,7 @@ func (sc selectionCase) latestActivity() store.Activity {
 func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)
-	oak := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "白橡木", Trade: "木作"})
+	oak := sc.addSelection(sc.caseID, store.SelectionInput{Location: "主臥", Item: "地板", Spec: "白橡木", Trade: "木作"})
 	sc.confirmSelections(sc.caseID)
 	*sc.clock = sc.clock.Add(time.Minute)
 	walnut := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "胡桃木", Trade: "木作"})
@@ -137,7 +137,7 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	if rejected := kinds[store.ActivitySelectionsRejected]; rejected.Title != "客廳 地板" || rejected.Detail != "客廳 地板：都太深了" || rejected.By != "陳小姐" || kinds[store.ActivitySelectionsConfirmed].Title != "選材 1 項" {
 		t.Fatalf("activity = %+v", activity[:2])
 	}
-	held := []shareCrewSelection{{Location: "客廳", Item: "地板", PhotoIDs: []int64{}, Waiting: true}}
+	held := []shareCrewSelection{{Location: "客廳", Item: "地板", PhotoIDs: []int64{}, Waiting: true}, {Location: "主臥", Item: "地板", Spec: "白橡木", PhotoIDs: []int64{}}}
 	assertCrewSelections(t, sc.crewSelections(crewLink), held)
 
 	summary := sc.caseSummary()
@@ -153,7 +153,7 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	}
 	assertCrewSelections(t, sc.crewSelections(crewLink), held)
 	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{light.ID}})
-	assertCrewSelections(t, sc.crewSelections(crewLink), []shareCrewSelection{{Location: "客廳", Item: "地板", Spec: "淺橡木", PhotoIDs: []int64{}}})
+	assertCrewSelections(t, sc.crewSelections(crewLink), []shareCrewSelection{held[1], {Location: "客廳", Item: "地板", Spec: "淺橡木", PhotoIDs: []int64{}}})
 	if summary = sc.caseSummary(); summary.CrewReadiness[0].Gaps[0].Kind != store.GapCrew {
 		t.Fatalf("readiness after the new option is confirmed = %+v", summary.CrewReadiness)
 	}
@@ -166,11 +166,9 @@ func (sc selectionCase) caseSummary() store.CaseSummary {
 	return c.Summary
 }
 
-func TestDeletingRejectedOptionsRestoresTheEarlierConfirmation(t *testing.T) {
+func TestDeletingRejectedOptionsLeavesNothingToHoldTheCrew(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)
-	sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "白橡木", Trade: "木作"})
-	sc.confirmSelections(sc.caseID)
 	walnut := sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "胡桃木", Trade: "木作"})
 	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true}}})
 	link := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-23", EndsOn: "2026-12-26"}))
@@ -178,7 +176,9 @@ func TestDeletingRejectedOptionsRestoresTheEarlierConfirmation(t *testing.T) {
 		t.Fatalf("crew must hold while the client wants other options: %+v", shown)
 	}
 	sc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", walnut.ID), nil, http.StatusNoContent, nil)
-	assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{{Item: "地板", Spec: "白橡木", PhotoIDs: []int64{}}})
+	if shown := sc.crewSelections(link); len(shown) != 0 {
+		t.Fatalf("crew still holds deleted options: %+v", shown)
+	}
 }
 
 func TestConfirmedPriceDifferencesBecomeOneChangeOrderDraft(t *testing.T) {

@@ -26,7 +26,7 @@ function EarlierOption({ selection, run, onDeleted, onView }: Props) {
         <div className="earlier__text">
           <span>{spec}</span>
           <span className="muted">{[outcomes[status], priceDeltaText(selection.priceDelta)].filter(Boolean).join('・')}</span>
-          {status !== 'declined' && answerText(selection) && <span className="muted">{answerText(selection)}</span>}
+          {answerText(selection) && <span className="muted">{answerText(selection)}</span>}
           {clientComment && <span className="pre-wrap">業主說：{clientComment}</span>}
           {changeOrderId && changeOrder && <Link to={`/change-orders/${changeOrderId}`}>{changeOrder}</Link>}
         </div>

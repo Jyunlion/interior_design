@@ -13,8 +13,8 @@ export function selectionOrdersPath(caseId: number): string {
 
 export type OrderChoice = 'order' | 'crew' | 'later'
 
-export function defaultChoice(selection: Pick<SelectionToOrder, 'priceUnsigned' | 'previouslyItem'>): OrderChoice {
-  return selection.priceUnsigned || selection.previouslyItem ? 'later' : 'order'
+export function defaultChoice(selection: Pick<SelectionToOrder, 'priceUnsigned' | 'previouslyItem' | 'changing'>): OrderChoice {
+  return selection.changing || selection.priceUnsigned || selection.previouslyItem ? 'later' : 'order'
 }
 
 export type VendorGroup<T> = { vendor: string; orders: T[] }

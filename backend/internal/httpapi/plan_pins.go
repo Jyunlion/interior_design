@@ -123,7 +123,7 @@ func (a *api) deletePlanPin(w http.ResponseWriter, r *http.Request) {
 func crewPlans(assignment store.CrewAssignment, drawings []store.CaseDocument, pins []store.PlanPin, crew shareCrew) []store.SharedPlan {
 	content := store.CrewPlanContent{Trade: assignment.Trade, Drawings: drawings, Pins: pins, Outlets: crew.Outlets, Cabinets: crew.Cabinets}
 	for _, selection := range crew.Selections {
-		content.Selections = append(content.Selections, store.CrewPlanSelection{Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Settled: !selection.Waiting && !selection.PriceUnsigned})
+		content.Selections = append(content.Selections, store.CrewPlanSelection{Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Settled: !selection.Waiting && !selection.PriceUnsigned, Changing: selection.Changing})
 	}
 	for _, punch := range crew.PunchItems {
 		content.Punch = append(content.Punch, store.CrewPlanPunch{ID: punch.ID, Location: punch.Location, Description: punch.Description})

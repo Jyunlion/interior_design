@@ -1977,3 +1977,5 @@ CREATE TABLE IF NOT EXISTS cancelled_acceptances (
     cancelled_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS cancelled_acceptances_case ON cancelled_acceptances (case_id);
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS quantity_milli BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS unit TEXT NOT NULL DEFAULT '';

@@ -35,7 +35,7 @@ func (s *Store) SetSelectionPricesSettled(ctx context.Context, caseID int64, inp
 		now := s.timestamp()
 		settledAt := sql.NullString{String: now, Valid: input.Settled}
 		result, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET price_settled_at = ? WHERE id = ANY(?) AND case_id = ? AND status = ? AND price_delta <> 0 AND change_order_id IS NULL`,
+			`UPDATE material_selections SET price_settled_at = ? WHERE id = ANY(?) AND case_id = ? AND status = ? AND price_delta <> `+coveredPriceOf("material_selections")+` AND change_order_id IS NULL`,
 			settledAt, input.SelectionIDs, caseID, SelectionConfirmed)
 		if err != nil {
 			return fmt.Errorf("settle selection prices: %w", err)
@@ -132,7 +132,7 @@ func (o ChangeOrder) hasGeneratedTitle(selections []Selection) bool {
 func ownReason(reason string, selections []Selection) string {
 	generated := []string{selectionReasonHeading, inPersonReasonHeading}
 	for _, selection := range selections {
-		generated = append(generated, selectionReasonLine(selection))
+		generated = append(generated, selectionReasonLine(selection), selection.chosenLine())
 	}
 	return strings.TrimSpace(strings.Join(slices.DeleteFunc(strings.Split(reason, "\n"), func(line string) bool { return slices.Contains(generated, line) }), "\n"))
 }
@@ -164,6 +164,7 @@ func lockSelections(ctx context.Context, tx *Tx, caseID int64) ([]Selection, err
 			selections = append(selections, selection)
 			return nil
 		})
+	markReplacedSpecs(selections)
 	return selections, err
 }
 
@@ -180,8 +181,8 @@ func pricedSelections(selections []Selection, ids []int64) (chosen []Selection, 
 			continue
 		}
 		progress := places[selection.place()]
-		current := progress.confirmed != nil && progress.confirmed.ID == selection.ID && !progress.undecided()
-		if !current || selection.PriceDelta == nil || *selection.PriceDelta == 0 {
+		current := progress.confirmed != nil && progress.confirmed.ID == selection.ID && !progress.hasDraft && !progress.undecided()
+		if !current || selection.priceOwed() == 0 {
 			return nil, 0, fmt.Errorf("%w: only a confirmed price difference can be billed", ErrWrongState)
 		}
 	}
@@ -209,12 +210,9 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 	items := make([]domain.LineItem, len(selections))
 	lines := make([]string, len(selections))
 	for i, selection := range selections {
-		quantity, price := int64(1000), *selection.PriceDelta
-		if price < 0 {
-			quantity, price = -quantity, -price
-		}
+		quantity, unit, price := selection.owedLine()
 		space, place := selectionSpace(selection.Location)
-		items[i] = domain.LineItem{Trade: selection.Trade, Space: space, Name: selectionLineName(place, selection.Item), Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
+		items[i] = domain.LineItem{Trade: selection.Trade, Space: space, Name: selectionLineName(place, selection.Item), Unit: unit, QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
 		lines[i] = selectionReasonLine(selection)
 	}
 	heading := selectionReasonHeading
@@ -229,7 +227,28 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 }
 
 func selectionReasonLine(selection Selection) string {
-	return strings.TrimSpace(selection.Location+" "+selection.Item) + "：" + selection.Spec
+	if selection.replacedSpec == "" {
+		return selection.chosenLine()
+	}
+	return selection.placeName() + "：原本 " + selection.replacedSpec + "，改成 " + selection.Spec
+}
+
+func (s Selection) chosenLine() string {
+	return s.placeName() + "：" + s.Spec
+}
+
+func (s Selection) owedLine() (quantityMilli int64, unit string, price int64) {
+	owed, sign := s.priceOwed(), int64(1)
+	if owed < 0 {
+		owed, sign = -owed, -1
+	}
+	if s.QuantityMilli > 0 {
+		each := domain.LineItem{QuantityMilli: s.QuantityMilli, UnitPrice: (owed*1000 + s.QuantityMilli/2) / s.QuantityMilli}
+		if each.Amount() == owed {
+			return sign * s.QuantityMilli, s.Unit, each.UnitPrice
+		}
+	}
+	return sign * 1000, "式", owed
 }
 
 func lockSelectionsOfOrder(ctx context.Context, tx *Tx, orderID int64) ([]Selection, error) {
@@ -299,7 +318,7 @@ func (s *Store) dropSelectionFromDraft(ctx context.Context, tx *Tx, orderID int6
 	if len(left) > 0 && title == selectionChangeOrderInput(billed).Title {
 		title = selectionChangeOrderInput(left).Title
 	}
-	reason := strings.Join(slices.DeleteFunc(strings.Split(order.Reason, "\n"), func(line string) bool { return line == selectionReasonLine(dropped) }), "\n")
+	reason := strings.Join(slices.DeleteFunc(strings.Split(order.Reason, "\n"), func(line string) bool { return line == selectionReasonLine(dropped) || line == dropped.chosenLine() }), "\n")
 	if reason == selectionReasonHeading || reason == inPersonReasonHeading {
 		reason = ""
 	}

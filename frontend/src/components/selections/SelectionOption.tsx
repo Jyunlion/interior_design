@@ -4,7 +4,8 @@ import { api, photoUrl } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
 import { leadTimeText } from '../../lib/materialWall.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
-import { priceDeltaText } from '../../lib/selectionPrice.ts'
+import type { SwapQuantity } from '../../lib/selectionSwap.ts'
+import { priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
 import { selectionAnchor, selectionTitle } from '../../lib/selections.ts'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
 import SelectionForm, { type TradeNeeds } from './SelectionForm.tsx'
@@ -25,6 +26,7 @@ type Props = OptionActions & {
   compared: { price: boolean; lead: boolean }
   saved: string
   below: HTMLElement | null
+  swap?: { original: Selection } & SwapQuantity
   onView: (photoId: number) => void
 }
 
@@ -46,12 +48,12 @@ function Photo({ selection, title, onView, onAdded }: { selection: Selection; ti
   )
 }
 
-function SelectionOption({ selection, label, compared, saved, below, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
+function SelectionOption({ selection, label, compared, saved, below, swap, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
   const [editing, setEditing] = useState(false)
   const { id, status, spec, note } = selection
   const draft = status === 'draft'
   const title = selectionTitle(selection)
-  const price = priceDeltaText(selection.priceDelta)
+  const price = swap ? swapPriceText(swap.original, selection) : priceDeltaText(selection.priceDelta)
   const lead = leadTimeText(selection.leadDays)
   function edit() {
     onSaved(id, '')
@@ -67,6 +69,7 @@ function SelectionOption({ selection, label, compared, saved, below, taxRate, sc
           caseId={selection.caseId}
           taxRate={taxRate}
           initial={selection}
+          swap={swap}
           submitLabel="儲存"
           scheduled={scheduled}
           suggest={suggest}

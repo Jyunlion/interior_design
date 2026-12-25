@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../api/types.ts'
-import { currentOptions, draftGroups, earlierChangeOrder, openItemsAt, openPriceNote, optionLabels, rejectedPlaces, unbilledDifferences } from './selections.ts'
+import { currentOptions, draftGroups, earlierChangeOrder, keptPlaces, openItemsAt, openPriceNote, optionLabels, rejectedPlaces, replacedIds, unbilledDifferences } from './selections.ts'
 
 function selection(id: number, location: string, item: string, status: Selection['status'] = 'draft'): Selection {
   return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', trade: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
@@ -48,6 +48,19 @@ describe('answered selections', () => {
     expect(earlierChangeOrder([confirmed(1, first, { changeOrderId: 3, changeOrderNumber: 1, changeOrderStatus: 'rejected' }), next], next)).toBeUndefined()
   })
 
+  it('bills only what an earlier change order did not cover, in either direction', () => {
+    const swapped = (priceDelta: number) => unbilledDifferences([confirmed(1, first, { priceDelta: 9000, changeOrderId: 3 }), confirmed(2, later, { priceDelta, priceCovered: 9000 })]).map((s) => s.id)
+    expect([swapped(12000), swapped(4000), swapped(0), swapped(9000)]).toEqual([[2], [2], [2], []])
+  })
+
+  it('tells the replaced choice apart, and the one the client kept after seeing another', () => {
+    const list = [confirmed(1, first), confirmed(2, later)]
+    expect([...replacedIds(list)]).toEqual([1])
+    const passed: Selection = { ...selection(3, '客廳', '地板', 'declined'), rejectedAt: '2026-12-22T00:00:00Z' }
+    expect(keptPlaces([...list, passed]).map((s) => s.id)).toEqual([3])
+    expect(keptPlaces([...list, passed, selection(4, '客廳', '地板')])).toEqual([])
+  })
+
   it('lists undecided items at a location once each', () => {
     const list = [selection(1, '客廳', '地板'), selection(2, '客廳', '地板'), selection(3, '客廳', '窗簾', 'confirmed'), selection(4, '主臥', '木皮')]
     expect(openItemsAt(list, ' 客廳 ')).toEqual(['地板'])
@@ -64,8 +77,17 @@ describe('currentOptions', () => {
     return [stage, current.map(({ id }) => id)]
   }
 
-  it('shows the options still waiting, whatever was decided before', () => {
-    expect(shape([confirmed(1, '窗簾'), selection(2, '客廳', '窗簾'), selection(3, '客廳', '窗簾')])).toEqual(['choosing', [2, 3]])
+  it('keeps showing the decided one while the client thinks about another', () => {
+    const rows = [confirmed(1, '窗簾'), selection(2, '客廳', '窗簾'), selection(3, '客廳', '窗簾')]
+    expect(shape(rows)).toEqual(['changing', [1]])
+    expect(currentOptions(rows).changes?.map(({ id }) => id)).toEqual([2, 3])
+    expect(draftGroups(rows)[0].original?.id).toBe(1)
+  })
+
+  it('shows only the new options after the client disliked what was decided', () => {
+    const rows = [confirmed(1, '窗簾', '2026-12-01T00:00:00Z'), rejected(2, '2026-12-11T00:00:00Z'), selection(3, '客廳', '窗簾')]
+    expect(shape(rows)).toEqual(['choosing', [3]])
+    expect(draftGroups(rows)[0].original).toBeUndefined()
   })
 
   it('shows the picked one, or the last round when the client liked none', () => {

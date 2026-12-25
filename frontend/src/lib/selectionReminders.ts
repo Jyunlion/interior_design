@@ -46,7 +46,8 @@ function rank(reminder: SelectionReminder): number {
 }
 
 export function selectionReminders(facts: SelectionFacts, today: string): SelectionReminder[] {
-  const { selections, orders, toOrder, missing, summary } = facts
+  const { selections, orders, missing, summary } = facts
+  const toOrder = facts.toOrder.filter(({ changing }) => !changing)
   const open = orders.filter((order) => !materialOrderArrived(order))
   const late = open.filter((order) => order.warnings.length > 0)
   const changed = open.filter((order) => order.selectionState)

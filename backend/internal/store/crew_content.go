@@ -103,7 +103,7 @@ type crewWithUnseenContent struct {
 	Pinnables []crewPinnable `json:"pinnables"`
 }
 
-const (
+var (
 	electricalCrew = `a.trade LIKE '%` + electricalTrade + `%'`
 	cabinetCrew    = `a.trade ~ '木|系統|廚'`
 

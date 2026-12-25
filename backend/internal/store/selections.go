@@ -27,6 +27,9 @@ type SelectionInput struct {
 	PhotoIDs []int64 `json:"photoIds"`
 
 	PriceDelta *int64 `json:"priceDelta"`
+
+	QuantityMilli int64  `json:"quantityMilli,omitempty"`
+	Unit          string `json:"unit,omitempty"`
 }
 
 type NewSelectionInput struct {
@@ -65,6 +68,11 @@ type Selection struct {
 	ChangeOrderNumber int64             `json:"changeOrderNumber,omitempty"`
 	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus,omitempty"`
 	PriceSettled      bool              `json:"priceSettled,omitempty"`
+	PriceCovered      int64             `json:"priceCovered,omitempty"`
+	QuantityMilli     int64             `json:"quantityMilli,omitempty"`
+	Unit              string            `json:"unit,omitempty"`
+	coveredUnsigned   bool
+	replacedSpec      string
 
 	Fingerprint   string     `json:"fingerprint,omitempty"`
 	TakeBackUntil *time.Time `json:"takeBackUntil,omitempty"`
@@ -79,7 +87,14 @@ type Selection struct {
 }
 
 func (s Selection) priceUnsigned() bool {
-	return s.PriceDelta != nil && *s.PriceDelta != 0 && s.ChangeOrderStatus != ChangeOrderApproved && !s.PriceSettled
+	return s.coveredUnsigned || s.priceOwed() != 0 && s.ChangeOrderStatus != ChangeOrderApproved && !s.PriceSettled
+}
+
+func (s Selection) priceOwed() int64 {
+	if s.PriceDelta == nil {
+		return 0
+	}
+	return *s.PriceDelta - s.PriceCovered
 }
 
 func SelectionsForClient(selections []Selection) []Selection {
@@ -90,7 +105,8 @@ func SelectionsForClient(selections []Selection) []Selection {
 			selection.Fingerprint = fingerprints[selection.place()]
 		}
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
-		selection.PriceSettled = false
+		selection.PriceSettled, selection.PriceCovered = false, 0
+		selection.QuantityMilli, selection.Unit = 0, ""
 		selection.Decision = selection.Decision.forClient()
 		selection.LeadDays = nil
 		shown[i] = selection
@@ -106,6 +122,13 @@ func (input SelectionInput) normalized() (SelectionInput, error) {
 	input.Trade = strings.TrimSpace(input.Trade)
 	if input.Item == "" || input.Spec == "" {
 		return input, fmt.Errorf("%w: selection item and spec are required", ErrInvalid)
+	}
+	input.Unit = strings.TrimSpace(input.Unit)
+	if input.QuantityMilli < 0 || input.QuantityMilli > maxCrewPriceQuantityMilli || tooLong(input.Unit, maxMaterialUnitRunes) {
+		return input, fmt.Errorf("%w: selection quantity is out of range", ErrInvalid)
+	}
+	if input.QuantityMilli == 0 || input.Unit == "" {
+		input.QuantityMilli, input.Unit = 0, ""
 	}
 	return input, nil
 }
@@ -144,11 +167,11 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 	return selections, nil
 }
 
-const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade,
+var selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade,
 	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
-	COALESCE(answer_id, 0), taken_back_at, in_person_at`
+	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit`
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
@@ -158,7 +181,7 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	targets := []any{&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
-		&selection.AnswerID, &takenBackAt, &inPersonAt}
+		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
@@ -231,9 +254,9 @@ func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionI
 	}
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, decide_by_set) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, quantity_milli, unit, decide_by_set) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			(SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?)) RETURNING id`,
-		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta,
+		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta, input.QuantityMilli, input.Unit,
 		caseID, input.Location, input.Item, SelectionDraft).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert selection: %w", err)
@@ -263,8 +286,8 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ? WHERE id = ?`,
-			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, id); err != nil {
+			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ?, quantity_milli = ?, unit = ? WHERE id = ?`,
+			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, input.QuantityMilli, input.Unit, id); err != nil {
 			return fmt.Errorf("update selection: %w", err)
 		}
 		if err := detachSelectionPhotos(ctx, tx, id); err != nil {

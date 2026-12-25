@@ -1,6 +1,7 @@
 import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
 import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
 import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
+import { crewSwapHold } from './crewSelections.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
@@ -96,7 +97,8 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...(drawingsShown ? [] : drawingHolds(crew)),
     ...(crew.issues ?? []).flatMap(issueHold),
     ...selectionHold('selections-waiting', selections.filter((selection) => selection.waiting), '還在等業主確認，先不要施作'),
-    ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
+    ...selectionHold('selections-changing', selections.filter((selection) => selection.changing), crewSwapHold),
+    ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && !selection.changing && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
     ...outletHold(crew),
     ...pendingOutletHold(crew),
     ...cabinetHold(crew),

@@ -213,7 +213,7 @@ import { materialInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
-import type { SelectionAnswers, SelectionsReminder, SelectionTakeBack, SelectionTakeBackInput } from './types.ts'
+import type { SelectionAnswers, SelectionsReminder, SelectionSwap, SelectionTakeBack, SelectionTakeBackInput } from './types.ts'
 import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, newSelectionInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
@@ -522,6 +522,7 @@ export const api = {
     request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
   setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
   setSelectionDecideBy: (id: number, decideBy: string | null, leadDays?: number) => request<void>('PUT', `/selections/${id}/decide-by`, selectionDecideByInput({ decideBy, leadDays })),
+  selectionSwap: (id: number) => request<SelectionSwap>('GET', `/selections/${id}/swap`),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>

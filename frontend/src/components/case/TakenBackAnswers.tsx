@@ -9,6 +9,9 @@ function answerText({ answer, answeredBy, spec, priceDelta }: SelectionTakeBack)
   if (answer === 'rejected') {
     return `回覆都不喜歡（${spec}）`
   }
+  if (answer === 'declined') {
+    return `看過「${spec}」，回覆維持原本的`
+  }
   const price = priceDeltaText(priceDelta)
   return `${answeredBy ? '確認' : '當面選定'}「${spec}」${price && `（${price}）`}`
 }

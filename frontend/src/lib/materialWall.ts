@@ -13,6 +13,7 @@ export type MaterialPlace = {
   trade: string
   state: PlaceState
   current: Selection[]
+  changes: Selection[]
   earlier: Selection[]
   orders: MaterialOrder[]
 }
@@ -23,6 +24,7 @@ export type PlaceGroup = { name: string; places: MaterialPlace[]; decided: numbe
 
 export const placeStateLabels: Record<PlaceState, string> = {
   choosing: '業主還在選',
+  changing: '業主想換',
   redo: '要補新選項',
   decided: '已定',
   ordered: '已下訂',
@@ -33,7 +35,7 @@ export const placeStateLabels: Record<PlaceState, string> = {
 const noGroupNames: Record<WallGrouping, string> = { space: '沒寫位置', trade: '沒設工種' }
 
 export function isOpenPlace({ state }: Pick<MaterialPlace, 'state'>): boolean {
-  return state === 'choosing' || state === 'redo'
+  return state === 'choosing' || state === 'changing' || state === 'redo'
 }
 
 function orderedState(orders: MaterialOrder[]): PlaceState {
@@ -49,7 +51,7 @@ export function materialPlaces(selections: Selection[], orders: MaterialOrder[])
     places.set(placeKey(selection), [...(places.get(placeKey(selection)) ?? []), selection])
   }
   return [...places].map(([key, rows]) => {
-    const { stage, current } = currentOptions(rows)
+    const { stage, current, changes = [] } = currentOptions(rows)
     const [first] = current
     const placed = orders.filter(({ selectionId }) => current.some(({ id }) => id === selectionId))
     return {
@@ -61,7 +63,8 @@ export function materialPlaces(selections: Selection[], orders: MaterialOrder[])
       trade: current.find(({ trade }) => trade)?.trade ?? '',
       state: stage === 'decided' ? orderedState(placed) : stage,
       current,
-      earlier: rows.filter((row) => !current.includes(row)).reverse(),
+      changes,
+      earlier: rows.filter((row) => !current.includes(row) && !changes.includes(row)).reverse(),
       orders: placed,
     }
   })
@@ -82,8 +85,12 @@ export function groupPlaces(places: MaterialPlace[], by: WallGrouping): PlaceGro
   }))
 }
 
+export function rowsOf({ current, changes, earlier }: Pick<MaterialPlace, 'current' | 'changes' | 'earlier'>): Selection[] {
+  return [...current, ...changes, ...earlier]
+}
+
 export function placeOfSelection(places: MaterialPlace[], selectionId: number): MaterialPlace | undefined {
-  return places.find(({ current, earlier }) => [...current, ...earlier].some(({ id }) => id === selectionId))
+  return places.find((place) => rowsOf(place).some(({ id }) => id === selectionId))
 }
 
 export function specsText({ current }: Pick<MaterialPlace, 'current'>): string {

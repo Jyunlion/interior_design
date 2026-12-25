@@ -23,6 +23,7 @@ const verbs: Record<ActivityKind, string> = {
   case_accepted: '簽認了',
   selections_confirmed: '確認了',
   selections_rejected: '都不喜歡',
+  selections_kept: '看過換款，維持原本的',
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
   crew_done: '回報',
@@ -66,6 +67,7 @@ const tabs: Record<ActivityKind, string> = {
   case_accepted: 'punch',
   selections_confirmed: 'selections',
   selections_rejected: 'selections',
+  selections_kept: 'selections',
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
@@ -178,6 +180,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'proposal_replied':
     case 'selections_confirmed':
     case 'selections_rejected':
+    case 'selections_kept':
     case 'selection_taken_back':
     case 'needs_change_asked':
     case 'outlets_change_asked':

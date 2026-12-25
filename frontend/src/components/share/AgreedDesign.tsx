@@ -41,6 +41,7 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
       <span className="group__title">{selection.item}</span>
       <span>{selection.spec}</span>
       {selection.inPerson && <span className="muted">見面時選的，設計師記下</span>}
+      {selection.changing && <span>您正在考慮換款，選好之前照這個。</span>}
       {selection.surfaces && <span className="muted">用在：{selection.surfaces.join('、')}</span>}
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
       {selection.photoIds.length > 0 && (

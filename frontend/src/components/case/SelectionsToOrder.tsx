@@ -99,6 +99,7 @@ function OrderRow({ selection, choice, vendor, note, vendorList, onEdit, onLeadD
           <strong>{title}</strong>
           <span>{selection.spec}</span>
           <span className={day.urgent ? 'text-danger' : 'muted'}>{day.text}</span>
+          {selection.changing && <span className="text-warning">業主想換這一項，選定再訂</span>}
           {selection.priceUnsigned && <span className="text-warning">價差還沒簽，簽好再訂比較保險</span>}
           {selection.previouslyItem && <span className="text-warning">這項訂過「{selection.previouslyItem}」，先跟廠商改單</span>}
         </span>
