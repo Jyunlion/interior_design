@@ -8,6 +8,7 @@ import (
 const (
 	offlineWorkerPath = "/sw.js"
 	offlineWorkerFile = "sw.js"
+	offlineAppHeader  = "X-Offline-App"
 
 	homeScreenLinks = `<link rel="manifest" href="/app.webmanifest">` + "\n" +
 		`<link rel="apple-touch-icon" href="/app-icon-180.png">` + "\n"
@@ -23,7 +24,9 @@ self.addEventListener('activate', (event) => {
 func (s *staticSite) serveOfflineWorker(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", revalidateCacheControl)
 	body := []byte(offlineWorkerRemoval)
-	if !s.offlineOff {
+	if s.offlineOff {
+		w.Header().Set(offlineAppHeader, "off")
+	} else {
 		built, err := s.root.ReadFile(offlineWorkerFile)
 		if err != nil {
 			http.NotFound(w, r)

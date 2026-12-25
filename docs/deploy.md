@@ -187,7 +187,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 設計師的手機會裝一支 Service Worker（`/sw.js`），沒網路也能打開 App（規則見 [open-offline](plans/2026-12-24-open-offline.md)）。
 
-- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App 時，手機上的 Service Worker 與它存的資料會一起移除，之後和以前一樣要連線才能打開。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
+- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App，或把開著的 App 切回畫面、恢復連線時，手機上的 Service Worker 與它存的資料會在幾秒內一起移除，之後和以前一樣要連線才能打開；還沒送出的草稿與照片不受影響。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
 - **再打開**：拿掉這個變數，下次打開會重新安裝。
 - **退回沒有 `/sw.js` 的舊版**：不用做任何事。連線時一律拿伺服器上的版本，手機留著的那支只在沒網路時出現。要連它也移除，部署有這個開關的版本並設成 `off`。
 

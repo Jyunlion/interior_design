@@ -28,6 +28,10 @@ func TestOfflineWorkerIsAlwaysRevalidatedByContent(t *testing.T) {
 		t.Errorf("an older build after a rollback must not answer 304: %v", header)
 	}
 
+	if got := header.Get("X-Offline-App"); got != "" {
+		t.Errorf("pages would remove a worker that is on: %q", got)
+	}
+
 	worker := filepath.Join(dir, "sw.js")
 	if err := os.WriteFile(worker, []byte("older build"), 0o600); err != nil {
 		t.Fatal(err)
@@ -64,9 +68,15 @@ func TestOfflineWorkerSwitchedOffRemovesItself(t *testing.T) {
 		"build without a worker": {"index.html": shareFixtureIndex},
 	} {
 		dir := writeStaticFixture(t, files)
-		body := fetchStatic(t, NewRouter(Config{StaticDir: dir, OfflineOff: true}), "/sw.js", "").Body.String()
+		handler := NewRouter(Config{StaticDir: dir, OfflineOff: true})
+		body := fetchStatic(t, handler, "/sw.js", "").Body.String()
 		if !strings.Contains(body, "registration.unregister()") || !strings.Contains(body, "caches.delete") || strings.Contains(body, "'fetch'") {
 			t.Errorf("%s: %q", name, body)
+		}
+		asked := httptest.NewRecorder()
+		handler.ServeHTTP(asked, httptest.NewRequest(http.MethodHead, "/sw.js?removal=1", nil))
+		if asked.Code != http.StatusOK || asked.Header().Get("X-Offline-App") != "off" {
+			t.Errorf("%s: an open page cannot tell it is switched off: %d %v", name, asked.Code, asked.Header())
 		}
 	}
 }

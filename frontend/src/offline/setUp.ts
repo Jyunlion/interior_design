@@ -16,6 +16,43 @@ const fetchesAtOnce = 3
 const casesToFill = 6
 const openedForMs = 4000
 const photosPerCase = 6
+const workerPath = '/sw.js'
+const removal = { tries: 30, retryMs: 2000 }
+
+let switchedOff = false
+let removing = false
+
+async function somethingLeft(): Promise<boolean> {
+  return (await navigator.serviceWorker.getRegistration()) !== undefined || (await caches.keys()).length > 0
+}
+
+async function removeWorker(): Promise<void> {
+  const workers = navigator.serviceWorker
+  workers.oncontrollerchange = null
+  removing = true
+  try {
+    for (let tries = 0; tries < removal.tries && (await somethingLeft()); tries++) {
+      await workers.register(`${workerPath}?removal=${tries}`, { updateViaCache: 'none' }).catch(() => undefined)
+      await new Promise((resolve) => setTimeout(resolve, removal.retryMs))
+    }
+  } finally {
+    removing = false
+  }
+}
+
+async function checkSwitch(): Promise<void> {
+  const { headers } = await fetch(workerPath, { method: 'HEAD', cache: 'no-store' })
+  switchedOff = headers.get('X-Offline-App') === 'off'
+  if (switchedOff && !removing) {
+    removeWorker().catch(() => undefined)
+  }
+}
+
+function checkSwitchWhenBack() {
+  if (document.visibilityState === 'visible') {
+    checkSwitch().catch(() => undefined)
+  }
+}
 
 type Filled = { at: number; login: string | null }
 
@@ -58,6 +95,10 @@ async function readCase(caseId: number): Promise<void> {
 const onDay = (day: string) => `from=${day}&to=${day}`
 
 async function fill(earlierCases: number[]): Promise<void> {
+  await checkSwitch()
+  if (switchedOff) {
+    return
+  }
   const login = currentLogin()
   const today = todayInTaipei()
   const tomorrow = addDays(today, 1)
@@ -77,7 +118,7 @@ function readOpenedCase() {
   clearTimeout(opened)
   opened = setTimeout(() => {
     const id = shownQuickPageCase()?.id
-    if (id && navigator.serviceWorker.controller && isOnline() && !readCases.has(id)) {
+    if (id && !switchedOff && navigator.serviceWorker.controller && isOnline() && !readCases.has(id)) {
       readCase(id).catch(() => readCases.delete(id))
     }
   }, openedForMs)
@@ -102,8 +143,11 @@ export async function setUpOffline(): Promise<void> {
   if (workers.controller && isOnline() && !filledLately()) {
     fillNow()
   } else {
+    checkSwitchWhenBack()
     readOpenedCase()
   }
   onShown(readOpenedCase)
-  await workers.register('/sw.js', { updateViaCache: 'none' })
+  document.addEventListener('visibilitychange', checkSwitchWhenBack)
+  window.addEventListener('online', checkSwitchWhenBack)
+  await workers.register(workerPath, { updateViaCache: 'none' })
 }
