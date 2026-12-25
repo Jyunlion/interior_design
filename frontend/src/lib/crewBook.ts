@@ -107,10 +107,6 @@ export function crewSections(crews: CrewListing[], { trade, query }: { trade: st
   return [{ title: '最近合作', crews: recent }, ...sections].filter((section) => section.crews.length > 0)
 }
 
-export function splitWork(assignments: CrewContactAssignment[], today: string): { ahead: CrewContactAssignment[]; past: CrewContactAssignment[] } {
-  const isAhead = ({ doneAt, archived, endsOn }: CrewContactAssignment) => !doneAt && !archived && endsOn >= today
-  return {
-    ahead: assignments.filter(isAhead).sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
-    past: assignments.filter((assignment) => !isAhead(assignment)),
-  }
+export function workAhead(assignments: CrewContactAssignment[], today: string): CrewContactAssignment[] {
+  return assignments.filter(({ doneAt, archived, endsOn }) => !doneAt && !archived && endsOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
 }

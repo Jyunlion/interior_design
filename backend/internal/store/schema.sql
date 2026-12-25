@@ -2019,3 +2019,6 @@ CREATE TABLE IF NOT EXISTS cash_balance (
     updated_at TEXT NOT NULL
 );
 ALTER TABLE case_documents ADD COLUMN IF NOT EXISTS version_pins TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS designer_memo TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_after_move BOOLEAN NOT NULL DEFAULT FALSE;

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../../api/types.ts'
-import { splitWork } from '../../lib/crewBook.ts'
+import { workAhead } from '../../lib/crewBook.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { useCrewLink } from '../../lib/useCrewLink.ts'
@@ -16,7 +16,8 @@ import CrewMoney from './CrewMoney.tsx'
 import CrewPhotos from './CrewPhotos.tsx'
 import CrewScheduleLink from './CrewScheduleLink.tsx'
 import CrewStatementLink from './CrewStatementLink.tsx'
-import { PastWork, WorkAhead } from './CrewWork.tsx'
+import CrewRecordPanel from './CrewRecordPanel.tsx'
+import { WorkAhead } from './CrewWork.tsx'
 
 type Props = { id: number; onChanged?: () => void; onDeleted: () => void }
 
@@ -78,7 +79,7 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
   }
 
   const { contact } = detail
-  const { ahead, past } = splitWork(detail.assignments, today)
+  const ahead = workAhead(detail.assignments, today)
 
   return (
     <div className="crew-profile">
@@ -102,13 +103,13 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
         />
       )}
       <WorkAhead visits={ahead} today={today} />
+      <CrewRecordPanel name={contact.name} record={detail.record} today={today} onChanged={reload} />
       <CrewAliasSuggestions contactId={id} name={contact.name} suggestions={detail.payeeSuggestions} onChanged={reload} />
       <CrewMoney detail={detail} />
       <CrewClaims detail={detail} resolved={resolved} onResolved={markResolved} onChanged={reload} />
       <CrewPhotos photos={detail.workPhotos} today={today} />
       <div className="group">
         <CrewInsuranceCard contact={contact} onSaved={reload} />
-        <PastWork visits={past} today={today} />
         <CrewScheduleLink link={schedule} name={contact.name} token={detail.scheduleToken} lastOpenedAt={detail.scheduleLastOpenedAt} open={scheduleOpen} onOpenChange={setScheduleOpen} />
         <CrewStatementLink detail={detail} onChanged={load} />
       </div>

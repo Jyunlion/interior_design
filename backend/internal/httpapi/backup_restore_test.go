@@ -223,6 +223,7 @@ func seedEveryBackupTable(tc *testClient) {
 	for _, entry := range schedule {
 		if entry.Handoff != nil {
 			tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/handoff-hidden", entry.ID), store.CrewHandoffHiddenInput{Hidden: true}, http.StatusOK, nil)
+			tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/crew-memo", entry.ID), store.CrewMemoInput{Memo: "收邊細、會準時"}, http.StatusOK, nil)
 			tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", entry.ID), store.CrewReworkInput{Note: "門檻收邊再補", PhotoIDs: []int64{tc.uploadPhoto(caseID).ID}}, http.StatusOK, nil)
 			client.do(http.MethodPost, "/api/share/"+crewToken+"/rework-done", store.CrewReworkDoneInput{Name: "阿明", Note: "已補好"}, http.StatusOK, nil)
 			tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", entry.ID), store.CrewDoneConfirmInput{Confirmed: true}, http.StatusOK, nil)
@@ -524,6 +525,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["crew_assignments"], "handoff_note", "冷熱水管走天花") || !anyRowHas(t, tables["crew_assignments"], "handoff_hidden_at") || !anyRowHas(t, tables["photos"], "crew_handoff_assignment_id") {
 		t.Fatal("seed data must include a hidden crew handoff note with a photo")
+	}
+	if !anyRowContains(t, tables["crew_assignments"], "designer_memo", "收邊細、會準時") {
+		t.Fatal("seed data must include a private line about a crew")
 	}
 	if !anyRowContains(t, tables["crew_assignments"], "rework_note", "門檻收邊再補") || !anyRowHas(t, tables["crew_assignments"], "rework_done_at") ||
 		!anyRowHas(t, tables["crew_assignments"], "done_confirmed_at") || !anyRowHas(t, tables["photos"], "crew_rework_assignment_id") {

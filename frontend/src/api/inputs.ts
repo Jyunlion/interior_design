@@ -383,3 +383,5 @@ export const crewDatesToldInput = (input: CrewDatesToldInput) => crewDatesToldFi
 export const crewDatesUntoldInput = only<CrewDatesUntoldInput>({ visitIds: true, sentAt: true })
 import type { CashBalanceInput } from './types.ts'
 export const cashBalanceInput = only<CashBalanceInput>({ amount: true, fromPhone: true })
+import type { CrewMemoInput } from './types.ts'
+export const crewMemoInput = only<CrewMemoInput>({ memo: true })

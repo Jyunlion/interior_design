@@ -1,0 +1,63 @@
+.crew-glance {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.crew-record__sum {
+  padding: 14px 16px;
+}
+
+.crew-record__sum > p {
+  margin: 0;
+}
+
+.crew-record__sum > p:first-child {
+  font-weight: 700;
+}
+
+.crew-record__cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-record__cases > li {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-record__cases .group__main > .muted {
+  display: block;
+}
+
+.crew-record__memo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -8px;
+  padding: 0 4px 4px 16px;
+}
+
+.crew-record__memo > p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.crew-record__memo > .button {
+  flex: none;
+}
+
+.crew-record__memo > .button:only-child {
+  margin-left: -12px;
+}
+
+.crew-record__cases .crew-memo {
+  padding: 4px 16px 16px;
+}

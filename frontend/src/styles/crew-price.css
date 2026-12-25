@@ -172,6 +172,10 @@
   font-size: 0.9375rem;
 }
 
+.crew-price-choices .checkbox > input {
+  flex: none;
+}
+
 .crew-price-choices .checkbox > span {
   overflow-wrap: anywhere;
   min-width: 0;

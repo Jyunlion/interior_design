@@ -1,4 +1,4 @@
-import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput, WorkCalendar } from '../api/types.ts'
+import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, WorkCalendar } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange, scheduledCrewsOnDay } from './schedule.ts'
 import { sameTrade } from './tradeKey.ts'
@@ -159,13 +159,6 @@ export function pastDay(isoDate: string, today: string): string {
 
 export function pastDayRange(startsOn: string, endsOn: string, today: string): string {
   return startsOn === endsOn ? pastDay(startsOn, today) : `${pastDay(startsOn, today)}～${pastDay(endsOn, today)}`
-}
-
-export function assignmentState(assignment: CrewContactAssignment, today: string): 'done' | 'scheduled' | 'unreported' {
-  if (assignment.doneAt) {
-    return 'done'
-  }
-  return assignment.endsOn >= today ? 'scheduled' : 'unreported'
 }
 
 function phoneDigits(phone: string): string {

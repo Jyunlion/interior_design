@@ -143,6 +143,7 @@ const (
 	canaryWorkOrderB    leakCanary = "note of crew B's work order"
 	canaryClaimReasonA  leakCanary = "why crew A's claim was recorded for less"
 	canaryQuestionedB   leakCanary = "crew B's question about the work order"
+	canaryCrewAMemo     leakCanary = "designer's private line about crew A"
 	canaryPlanNote      leakCanary = "designer note pinned on a drawing"
 )
 
@@ -150,7 +151,7 @@ var commonDeniedKeys = []string{
 	"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "surfaceKind", "surfaceAmount", "targetMarginPercent", "areaCheck", "margins", "margin", "undatedOut", "missingCosts",
 	"expenses", "expenseTotal", "expenseId", "expenseIds", "unpaidExpenses",
 	"lastRemindedAt", "remindCount", "lineSentAt", "weeklyReport",
-	"notes", "clientPhone", "crewPhone",
+	"notes", "clientPhone", "crewPhone", "crewMemo", "designerMemo", "track", "record", "lastMemo",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "unseenCrewChanges", "contentChange", "contentSeenAt", "doneChange", "sentLines", "revisionTrades", "needsCrewCheck",
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
@@ -318,7 +319,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
-			canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
+			canaryCrewAMemo: "CREWAMEMOCANARY", canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
 			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryContract:  "CONTRACTCANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
@@ -434,6 +435,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewB.ID), nil, http.StatusOK, &linkB)
 	seed.link(store.ShareCrew, linkA.Token)
 	seed.crewAVisit, seed.crewBVisit = crewA.ID, crewB.ID
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/crew-memo", crewA.ID), store.CrewMemoInput{Memo: value(canaryCrewAMemo)}, http.StatusOK, nil)
 	seed.tokens[linkB.Token] = store.ShareCrew
 	var crewAView shareView
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-requests", map[string]any{"name": "甲師傅", "item": value(canaryCrewARequest), "quantity": "3 支"}, http.StatusCreated, &crewAView)

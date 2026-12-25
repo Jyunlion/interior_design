@@ -5,6 +5,7 @@ import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, un
 test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
   const caseName = `E2E 周宅泥作 ${uniqueSuffix()}`
   const crewName = `阿強${uniqueSuffix()}`
+  const privateLine = '收邊細、要提早一週約'
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '泥作', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '台北市大安區和平東路 20 號')
@@ -70,6 +71,9 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await review.getByRole('alertdialog', { name: '照片還沒拍齊' }).getByRole('button', { name: '仍要確認完工' }).click()
     await expect(review.getByText('已確認完工，告訴師傅')).toBeVisible()
     await expect(review.getByText(/^✓ 已確認完工・/)).toBeVisible()
+    await review.getByRole('textbox', { name: new RegExp(`記一句${crewName}`) }).fill(privateLine)
+    await review.getByRole('button', { name: '儲存' }).click()
+    await expect(review.getByText('✓ 記下了，下次選師傅時會看到')).toBeVisible()
   })
 
   await test.step('crew link shows the confirmation', async () => {
@@ -77,6 +81,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await expect(crewPage.getByText(/^設計師已確認完工（.+），辛苦了！$/)).toBeVisible()
     await expect(crewPage.getByRole('region', { name: '設計師請您補做' })).toHaveCount(0)
     await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
+    await expect(crewPage.getByText(privateLine)).toHaveCount(0)
   })
 
   await crew.close()

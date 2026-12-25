@@ -1441,6 +1441,7 @@ export type CrewContact = CrewContactInput & {
   lastWorkedOn: string
   caseCount: number
   insurance?: CrewInsurance
+  track?: CrewTrack
 }
 
 export type CrewContactAssignment = {
@@ -1472,6 +1473,7 @@ export type CrewContactDetail = {
   claims: CrewContactClaim[]
   lastPays: CrewLastPay[]
   workPhotos: CrewWorkPhoto[]
+  record: CrewRecord
   payeeSuggestions: CrewPayeeSuggestion[]
   statementToken: string
   statementOpens: CrewStatementOpens
@@ -4761,3 +4763,29 @@ export type CashBalance = {
 export type CashBalanceInput = { amount: number; fromPhone: boolean }
 
 export type EarlierPins = { known: boolean; marks: PlanPin[]; items: PlanItem[]; changes: CrewPinChange[] }
+
+export type CrewTrack = { jobs: number; kept: number; asked: number; reworks: number; defects: number; failedRechecks: number; lastMemo: string; lastMemoCase: string }
+
+export type CrewJobRecord = {
+  id: number
+  trade: string
+  startsOn: string
+  endsOn: string
+  reported: boolean
+  dates: 'kept' | 'asked' | ''
+  rework: boolean
+  agreedPay: number | null
+  dayRate: number | null
+  workerDays: number
+  memo: string
+}
+
+export type CrewCaseRecord = { caseId: number; caseName: string; jobs: CrewJobRecord[]; defects: number; failedRechecks: number; defectsShared: boolean }
+
+export type CrewRecord = CrewTrack & { cases: CrewCaseRecord[] }
+
+export type CrewMemoInput = { memo: string }
+
+export type CrewMemo = { memo: string }
+
+export type ConfirmedCrewDone = CrewAssignment & { crewMemo: string }
