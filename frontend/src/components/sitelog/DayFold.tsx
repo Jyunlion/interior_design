@@ -33,7 +33,7 @@ function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, labor
       )}
       <label className="checkbox">
         <input type="checkbox" checked={stopped} onChange={(event) => onStopped(event.target.checked)} />
-        今天停工
+        {day === today || day === '' ? '今天' : '這天'}停工
       </label>
       {stopped && (
         <>

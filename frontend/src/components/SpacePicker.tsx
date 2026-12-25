@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { maxListSpace, wholeHome } from '../lib/clientList.ts'
 
 function SpacePicker({ value, spaces, onChange }: { value: string | null; spaces: string[]; onChange: (space: string) => void }) {
+  const [first] = useState(spaces)
+  const listed = [...first.filter((space) => spaces.includes(space)), ...spaces.filter((space) => !first.includes(space))]
   const [typed, setTyped] = useState<string | null>(null)
   const custom = value !== null && (value === typed || !spaces.includes(value))
 
@@ -13,7 +15,7 @@ function SpacePicker({ value, spaces, onChange }: { value: string | null; spaces
   return (
     <>
       <div className="chip-row need-spaces" role="group" aria-label="空間">
-        {spaces.map((space) => (
+        {listed.map((space) => (
           <button
             key={space}
             type="button"

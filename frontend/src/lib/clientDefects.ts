@@ -1,6 +1,5 @@
 import type { DefectReportInput, ShareDefectReport } from '../api/types.ts'
 import { clear, isFields, load, store } from './localDrafts.ts'
-import { spaceNames } from './measurements.ts'
 import { randomKey } from './randomKey.ts'
 
 export type DefectDraft = Omit<DefectReportInput, 'name'>
@@ -9,12 +8,6 @@ export const maxDefectPhotos = 5
 export const maxDefectText = 500
 export const maxDefectRoom = 40
 export const seePhoto = '見照片'
-
-const enoughRooms = 3
-
-export function roomChoices(rooms: string[]): string[] {
-  return rooms.length >= enoughRooms ? rooms : [...new Set([...rooms, ...spaceNames])]
-}
 
 export function blankDefect(location = ''): DefectDraft {
   return { key: randomKey(), location, description: '', photoIds: [] }

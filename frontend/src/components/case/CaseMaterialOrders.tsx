@@ -10,6 +10,7 @@ import {
   materialOrderCanExpense,
   materialOrderDay,
   materialOrdersAnchor,
+  materialOrderToInput,
   maxMaterialOrderItem,
   selectionOrderItem,
 } from '../../lib/materialOrders.ts'
@@ -27,6 +28,8 @@ import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import ArrivalDayButton from '../ArrivalDayButton.tsx'
+import { useArrivalDay } from '../useArrivalDay.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -37,11 +40,6 @@ type Trades = CaseMaterialOrdersData['trades']
 
 function emptyInput(today: string): MaterialOrderInput {
   return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '', selectionId: null }
-}
-
-function toInput(order: MaterialOrder): MaterialOrderInput {
-  const { item, vendor, note, trade, orderedOn, expectedOn, selectionId } = order
-  return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
 }
 
 type FormProps = {
@@ -201,16 +199,36 @@ type RowProps = {
   onEdit: () => void
   onExpense: (open: boolean) => void
   onExpenseRecorded: () => void
+  onDated: (order: MaterialOrder) => void
 }
 
-function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
+function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded, onDated }: RowProps) {
   const arrived = materialOrderArrived(order)
   const alert = materialOrderAlert(order, today)
   const canExpense = materialOrderCanExpense(order)
+  const dated = order.expectedOn !== ''
+  const arrival = useArrivalDay({ order, today, onSaved: onDated })
   const { menu } = useRowMenu({
     subject: order.item,
     actions: [{ label: '編輯', onSelect: onEdit }, ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : [])],
   })
+  function startDating() {
+    arrival.start()
+    if (!open) {
+      onToggle()
+    }
+  }
+
+  function mainAction() {
+    if (arrived) {
+      return canExpense && recordExpense
+    }
+    if (!dated) {
+      return !(open && arrival.choosing) && <ArrivalDayButton order={order} main onStart={startDating} />
+    }
+    return alert && <AskVendorLink order={order} place={caseData} beside />
+  }
+
   const recordExpense = (
     <button type="button" className="button button--secondary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
       記成支出
@@ -220,7 +238,7 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
     <MaterialOrderRow
       title={order.item}
       meta={[materialOrderDay(order, today), order.vendor, order.note].filter(Boolean).join('・')}
-      alert={alert}
+      alert={arrival.warns && open ? '' : alert}
       badge={arrived && <span className="badge badge--confirmed">已到貨</span>}
       note={
         <>
@@ -230,21 +248,25 @@ function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onA
       }
       open={open || expensing}
       onToggle={onToggle}
-      action={!expensing && (alert ? <AskVendorLink order={order} place={caseData} beside /> : arrived && canExpense && recordExpense)}
+      action={!expensing && mainAction()}
     >
       <span className="muted">{[`${formatDay(order.orderedOn)}下訂`, order.trade && `${order.trade}用`].filter(Boolean).join('・')}</span>
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
       ) : (
-        <div className="card-foot">
-          {!arrived && (
-            <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
-              已到貨
-            </button>
-          )}
-          {!arrived && !alert && <AskVendorLink order={order} place={caseData} />}
-          {menu}
-        </div>
+        <>
+          {!arrived && arrival.panel}
+          <div className="card-foot">
+            {!arrived && (
+              <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+                已到貨
+              </button>
+            )}
+            {!arrived && dated && !arrival.choosing && <ArrivalDayButton order={order} onStart={startDating} />}
+            {!arrived && !(alert && dated) && <AskVendorLink order={order} place={caseData} />}
+            {menu}
+          </div>
+        </>
       )}
     </MaterialOrderRow>
   )
@@ -363,7 +385,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                 <RowEditor rows={rows} row={order.id}>
                   <MaterialOrderForm
                     caseId={caseData.id}
-                    initial={toInput(order)}
+                    initial={materialOrderToInput(order)}
                     trades={data.trades}
                     onSave={(input) => run(() => api.updateMaterialOrder(order.id, input), order.id)}
                     onDelete={() => run(() => api.deleteMaterialOrder(order.id), order.id)}
@@ -389,6 +411,10 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                 }}
                 onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
                 onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
+                onDated={(saved) => {
+                  setData((current) => current && { ...current, orders: current.orders.map((other) => (other.id === saved.id ? saved : other)) })
+                  onChanged()
+                }}
                 onEdit={() => rows.open(order.id)}
               />
             ),

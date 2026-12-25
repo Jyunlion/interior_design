@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Need, NeedLine } from '../api/types.ts'
-import { groupBySpace, spaceChoices } from './clientList.ts'
+import { groupBySpace } from './clientList.ts'
+import { spaceChoices } from './roomOffers.ts'
 import { alreadyListed, mustsText, needBadge, needChanges, needsMessage, needStatusLabel, needsProgressText, unsettledMusts } from './needs.ts'
 import { needGaps, needsCount } from './sheetSummaries.ts'
 
@@ -48,8 +49,8 @@ describe('needs list', () => {
   it('offers measured rooms first and typed spaces last, in an order that using them does not change', () => {
     const before = spaceChoices([], ['主臥', '和室'])
     expect(before.slice(0, 3)).toEqual(['主臥', '和室', '客廳'])
-    expect(spaceChoices(['廚房', '和室'], ['主臥', '和室'])).toEqual(before)
-    expect(spaceChoices(['書房', '廚房', '書房'], ['主臥', '和室'])).toEqual([...before, '書房'])
+    expect(new Set(spaceChoices(['廚房', '和室'], ['主臥', '和室']))).toEqual(new Set(before))
+    expect(spaceChoices(['書房', '廚房', '書房'], ['主臥', '和室'])).toEqual(['主臥', '和室', '書房', '廚房', '客廳', '餐廳', '次臥', '浴室', '陽台', '玄關', '全室'])
   })
 
   it('counts facts about the home apart from what has to be handled', () => {

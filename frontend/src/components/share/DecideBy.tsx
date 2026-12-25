@@ -24,8 +24,14 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
   if (!by) {
     return changedFrom ? (
       <p className="decide-by">
-        原本請您在 <Day day={changedFrom} />
-        前決定，這個日期取消了
+        {changedFrom < todayInTaipei() ? (
+          '原本的決定期限取消了，不用趕'
+        ) : (
+          <>
+            原本請您在 <Day day={changedFrom} />
+            前決定，這個日期取消了
+          </>
+        )}
       </p>
     ) : null
   }
@@ -40,7 +46,7 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
           前決定，{item}要先訂貨
         </>
       )}
-      {changedFrom && (
+      {changedFrom && !passed && (
         <span className="decide-by__change">
           <DayMoved says="日期改了" from={changedFrom} to={by} />
         </span>
@@ -51,12 +57,13 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
 
 export function NextDecision({ decision, count }: { decision: OpenDecision; count: number }) {
   const { by, changedFrom } = decision
+  const passed = by < todayInTaipei()
   return (
     <span className="decide-by">
       <strong>{selectionTitle(decision)}</strong>
       {count > 1 && <span className="decide-by__more">還有 {count - 1} 項</span>}
       <span className="decide-by__when">
-        {by < todayInTaipei() ? (
+        {passed ? (
           orderFirst
         ) : (
           <>
@@ -65,7 +72,7 @@ export function NextDecision({ decision, count }: { decision: OpenDecision; coun
           </>
         )}
       </span>
-      {changedFrom && by < changedFrom && (
+      {changedFrom && !passed && by < changedFrom && (
         <span className="decide-by__change">
           <DayMoved says="日期提前了" from={changedFrom} to={by} />
         </span>

@@ -60,7 +60,7 @@ func (input SiteLogInput) normalized() (SiteLogInput, error) {
 		return input, fmt.Errorf("%w: unknown stop reason", ErrInvalid)
 	}
 	if input.Summary == "" && input.StopReason != "" {
-		input.Summary = "今日停工（" + label + "）"
+		input.Summary = "停工（" + label + "）"
 	}
 	if input.Summary == "" && len(input.PhotoIDs) > 0 {
 		input.Summary = photoOnlySummary

@@ -1,4 +1,4 @@
-import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderWarning, Selection } from '../api/types.ts'
+import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -42,6 +42,10 @@ export function materialOrderAlert(order: WarnedOrder, today: string): string {
     return [`逾期未到 ${daysBetween(order.expectedOn, today)} 天`, materialOrderCrewDay(order)].filter(Boolean).join('，')
   }
   return ''
+}
+
+export function materialOrderToInput({ item, vendor, note, trade, orderedOn, expectedOn, selectionId }: MaterialOrder): MaterialOrderInput {
+  return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
 }
 
 export function materialOrderDay(order: Pick<MaterialOrder, 'expectedOn' | 'arrivedOn'>, today: string): string {

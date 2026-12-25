@@ -79,7 +79,7 @@ export function stopAdjustment(stops: StopDays, finishOn: string, calendar?: Wor
 
 export function isAutoStopSummary(log: Pick<SiteLog, 'summary' | 'stopReason'>): boolean {
   const reason = log.stopReason
-  return reason ? log.summary.trim() === `今日停工（${shortLabels[reason]}）` : false
+  return reason ? [`停工（${shortLabels[reason]}）`, `今日停工（${shortLabels[reason]}）`].includes(log.summary.trim()) : false
 }
 
 export function stopDaysFromLogs(logs: Pick<SiteLog, 'logDate' | 'stopReason'>[]): StopDay[] {

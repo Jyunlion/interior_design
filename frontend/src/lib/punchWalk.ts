@@ -1,8 +1,8 @@
 import type { PunchItem, PunchItemInput, PunchRecheckInput, PunchRoom, PunchRoomInput } from '../api/types.ts'
-import { spaceNames } from './measurements.ts'
 import { openItemsByTrade } from './punch.ts'
 import { itemsByPlace } from './punchPlaces.ts'
 import type { QuickDraft } from './quickDrafts.ts'
+import { roomsToInspect } from './roomOffers.ts'
 
 export type RecheckDraft = PunchRecheckInput & { what: string }
 
@@ -13,7 +13,6 @@ export type ThisVisit = { found: Record<string, number>; clear: Record<string, b
 type Round = { rooms: PunchRoom[]; items: PunchItem[]; drafts: QuickDraft[]; visit?: ThisVisit; extra?: string; now?: number }
 
 const pauseMs = 3 * 60 * 60 * 1000
-const fewRooms = 3
 
 export const looked = ({ found, clear }: WalkRoom) => clear || found > 0
 
@@ -32,7 +31,7 @@ export function punchDrafts(drafts: QuickDraft[], caseId: number): QuickDraft[] 
 
 function placesToWalk(rooms: PunchRoom[], extra: string): { name: string; known: boolean }[] {
   const known = rooms.filter(({ kind }) => kind === 'room').map(({ name }) => name)
-  const guessed = known.length < fewRooms ? spaceNames.filter((name) => !known.includes(name)) : []
+  const guessed = roomsToInspect(known).filter((name) => !known.includes(name))
   const added = extra && ![...known, ...guessed].includes(extra) ? [extra] : []
   return [...known.map((name) => ({ name, known: true })), ...[...guessed, ...added].map((name) => ({ name, known: false }))]
 }

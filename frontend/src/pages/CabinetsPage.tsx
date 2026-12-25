@@ -15,7 +15,7 @@ import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
 import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsReminderMessage, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
 import { cabinetGaps, sharedCabinetSpecs } from '../lib/sheetSummaries.ts'
-import { spaceChoices } from '../lib/clientList.ts'
+import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 
 async function cabinetsOf(caseId: number): Promise<CabinetInput[]> {

@@ -72,7 +72,7 @@ function SpotFromPhoto({ of, spots, photoId, backTo }: Props) {
             </div>
           </div>
         )}
-        <SpotNameField used={spots.map((spot) => spot.name)} value={name} onChange={setName} />
+        <SpotNameField caseId={of.id} used={spots.map((spot) => spot.name)} value={name} onChange={setName} />
         {error && (
           <p className="spot-camera__error" role="alert">
             {error}

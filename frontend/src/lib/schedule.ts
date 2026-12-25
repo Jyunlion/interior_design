@@ -154,6 +154,11 @@ export function crewPrefillLines(assignments: CrewAssignment[], isoDate: string)
     })
 }
 
+export function crewsAlreadyThere(assignments: CrewAssignment[], isoDate: string, today: string): string[] {
+  const known = isoDate < today ? assignments.filter((a) => laborWorkersOn(a, isoDate) > 0 || crewReportsOn([a], isoDate).length > 0) : assignments
+  return crewPrefillLines(known, isoDate)
+}
+
 export function appendLines(summary: string, lines: string[]): string {
   const existing = summary.split('\n')
   const fresh = lines.filter((line) => !existing.includes(line))

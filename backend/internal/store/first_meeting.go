@@ -227,7 +227,7 @@ func (s *Store) CaseFirstMeeting(ctx context.Context, caseID int64) (FirstMeetin
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			meeting.Rooms, err = s.measuredRooms(ctx, caseID)
+			meeting.Rooms, err = s.roomsNamedInCase(ctx, caseID)
 			return err
 		},
 		func(ctx context.Context) (err error) {

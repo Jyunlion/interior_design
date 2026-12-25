@@ -15,7 +15,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionPriceField from '../SelectionPriceField.tsx'
 import SwapPriceField from '../SwapPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
-import MeasuredSpacePicks from '../case/MeasuredSpacePicks.tsx'
+import CaseRoomPicks from '../case/CaseRoomPicks.tsx'
 import NewSelectionDeadline from '../case/NewSelectionDeadline.tsx'
 
 export type Suggest = (place: Pick<SelectionInput, 'location' | 'item'>) => string
@@ -129,7 +129,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從材料庫帶入
         </button>
-        {!asOption && <MeasuredSpacePicks caseId={caseId} value={input.location} onPick={(location) => set({ location })} />}
+        {!asOption && <CaseRoomPicks caseId={caseId} value={input.location} onPick={(location) => set({ location })} />}
         {!swap && (
           <div className="grid-2">
             <label className="field">

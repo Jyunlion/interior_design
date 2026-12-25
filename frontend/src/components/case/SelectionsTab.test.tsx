@@ -5,6 +5,8 @@ import type { Case, Selection } from '../../api/types.ts'
 import SelectionsTab from './SelectionsTab.tsx'
 import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
+vi.mock('../../lib/caseRooms.ts', () => ({ useCaseRooms: () => ({ rooms: ['主臥', '主浴'], ready: true }) }))
+
 const caseData = { id: 7, name: '陳宅' } as Case
 
 const confirmed: Selection = {
@@ -174,12 +176,12 @@ describe('SelectionsTab', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('fills the place from a measured space, and leaves it alone for another option', async () => {
-    const answers = (url: string) => (url.endsWith('/measurements') ? [{ name: '主臥' }, { name: '主浴' }] : url.endsWith('/selections') ? [{ ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '' }] : [])
+  it('fills the place from a room of the case, and leaves it alone for another option', async () => {
+    const answers = (url: string) => (url.endsWith('/selections') ? [{ ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '' }] : [])
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(answers(String(input))))))
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
-    const spaces = within(await screen.findByRole('group', { name: '丈量過的空間' }))
+    const spaces = within(await screen.findByRole('group', { name: '這案的空間' }))
     fireEvent.click(spaces.getByRole('button', { name: '主浴' }))
     expect(screen.getByLabelText('位置')).toHaveValue('主浴')
     expect(spaces.getByRole('button', { name: '主浴', pressed: true })).toBeInTheDocument()

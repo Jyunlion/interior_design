@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
+import type { PhotoCaptions } from '../../api/types.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
-import { joinsLog, logOfDay, photoOnlySummary, type QuickNote } from '../../lib/quickLog.ts'
-import { crewPrefillLines, crewsOnDay, formatDay } from '../../lib/schedule.ts'
+import { joinsLog, logOfDay, photoOnlySummary, type QuickNote, writtenCaptions } from '../../lib/quickLog.ts'
+import { crewPrefillLines, crewsAlreadyThere, crewsOnDay, formatDay } from '../../lib/schedule.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import ConcealedFold from '../sitelog/ConcealedFold.tsx'
@@ -23,6 +24,7 @@ function QuickLogForm({ target, day, today, kept, submitLabel, onSubmit }: Props
   const [summary, setSummary] = useState(kept.initial?.summary ?? '')
   const [concealedWork, setConcealedWork] = useState(kept.initial?.concealedWork ?? false)
   const [photoIds, setPhotoIds] = useState<number[]>(kept.initial?.photoIds ?? [])
+  const [captions, setCaptions] = useState<PhotoCaptions>(kept.initial?.captions ?? {})
   const [corrected, setCorrected] = useState<{ of: number; crews: string[] } | null>(kept.initial?.crews ? { of: target.id, crews: kept.initial.crews } : null)
   const [photosPending, setPhotosPending] = useState(kept.waiting)
   const [busy, setBusy] = useState(false)
@@ -34,12 +36,12 @@ function QuickLogForm({ target, day, today, kept, submitLabel, onSubmit }: Props
   const crews = crewsOnDay(schedule.value ?? [], day)
   const onSite = crewPrefillLines(schedule.value ?? [], day)
   const own = corrected?.of === target.id ? corrected.crews : null
-  const there = own ?? (kept.initial ? [] : onSite)
-  const recordedCrews = own || (schedule.value && !kept.initial) ? JSON.stringify(there) : ''
+  const there = own ?? (kept.initial ? [] : crewsAlreadyThere(schedule.value ?? [], day, today))
+  const recordedCrews = own || (schedule.value && !kept.initial && (day >= today || there.length > 0)) ? JSON.stringify(there) : ''
 
   useEffect(
-    () => kept.keep({ ...kept.initial, summary, concealedWork, photoIds, ...(recordedCrews && { crews: JSON.parse(recordedCrews) as string[] }) }, photosPending),
-    [kept, summary, concealedWork, photoIds, recordedCrews, photosPending],
+    () => kept.keep({ ...kept.initial, summary, concealedWork, photoIds, captions: writtenCaptions(captions, photoIds), ...(recordedCrews && { crews: JSON.parse(recordedCrews) as string[] }) }, photosPending),
+    [kept, summary, concealedWork, photoIds, captions, recordedCrews, photosPending],
   )
 
   const photos = photoIds.length + photosPending
@@ -63,8 +65,8 @@ function QuickLogForm({ target, day, today, kept, submitLabel, onSubmit }: Props
   return (
     <form className="card stack" onSubmit={handleSubmit}>
       {day !== today && <p className="notice">{formatDay(day)}的日誌</p>}
-      <LogPhotos photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} {...kept.photos} />
-      <LogWords summary={summary} trades={crews.map((crew) => crew.trade)} photos={photos} placeholder={sameDayLog ? '可不填' : `可不填，會存成「${photoOnlySummary}」`} onChange={setSummary} />
+      <LogPhotos photoIds={photoIds} onChange={setPhotoIds} captions={captions} onCaptions={setCaptions} onPendingChange={setPhotosPending} {...kept.photos} />
+      <LogWords day={day} today={today} summary={summary} trades={crews.map((crew) => crew.trade)} photos={photos} placeholder={sameDayLog ? '可不填' : `可不填，會存成「${photoOnlySummary}」`} onChange={setSummary} />
       {(onSite.length > 0 || there.length > 0) && <LogCrews onSite={onSite} crews={there} onChange={(next) => setCorrected({ of: target.id, crews: next })} />}
       <ConcealedFold crews={crews} schedule={schedule.value ?? []} day={day} concealed={concealedWork} onConcealed={setConcealedWork} />
       {progressLink.value && <p className="hint">業主在進度頁看得到這篇日誌</p>}

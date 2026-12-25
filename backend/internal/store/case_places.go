@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -69,6 +70,27 @@ func quotedPlacesQuery(scope caseScope) (string, []any) {
 	return `SELECT DISTINCT '` + string(placeLine) + `', q.case_id, CAST(0 AS BIGINT), li.space, '', NULL, NULL, 0, 0
 		FROM (SELECT DISTINCT ON (q.case_id) q.case_id, q.id FROM quotes q WHERE ` + where + ` ORDER BY q.case_id, (q.status = '` + string(QuoteConfirmed) + `') DESC, q.version DESC) q
 		JOIN line_items li ON li.owner_kind = '` + string(ownerQuote) + `' AND li.owner_id = q.id WHERE li.space <> ''`, args
+}
+
+func (s *Store) CaseRooms(ctx context.Context, caseID int64) ([]string, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	return s.roomsNamedInCase(ctx, caseID)
+}
+
+func (s *Store) roomsNamedInCase(ctx context.Context, caseID int64) ([]string, error) {
+	found := newSpaceSources()
+	if err := s.readPlacesWithQuotes(ctx, oneCase(caseID), found); err != nil {
+		return nil, err
+	}
+	rooms := []string{}
+	for _, sheet := range found.spacesOf(Case{ID: caseID}).Spaces {
+		if sheet.Kind == SpaceRoom && !slices.Contains(rooms, sheet.Name) {
+			rooms = append(rooms, sheet.Name)
+		}
+	}
+	return rooms, nil
 }
 
 func newSpaceSources() *spaceSources {

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api, ApiError, designStepsApi, errorMessage } from '../../api/client.ts'
 import type { DesignDateChange } from '../../api/types.ts'
+import { designDateChangeText } from '../../lib/designSchedule.ts'
+import { todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -8,6 +10,7 @@ import type { UpdateProps } from './updateProps.ts'
 type Props = UpdateProps & { changes: DesignDateChange[]; onSent: (text: string) => void }
 
 function DesignDateChanges({ token, changes, onUpdated, onSent }: Props) {
+  const today = todayInTaipei()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -37,7 +40,13 @@ function DesignDateChanges({ token, changes, onUpdated, onSent }: Props) {
       <ul>
         {changes.map((change) => (
           <li key={change.stepId}>
-            {change.name}：<span className="no-break">{formatDay(change.from)}</span>改到 <span className="no-break">{formatDay(change.dueOn)}</span>
+            {change.dueOn < today ? (
+              designDateChangeText(change, today)
+            ) : (
+              <>
+                {change.name}：<span className="no-break">{formatDay(change.from)}</span>改到 <span className="no-break">{formatDay(change.dueOn)}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

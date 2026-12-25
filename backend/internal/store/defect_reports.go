@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -343,15 +342,6 @@ func reopenReportOfDeletedPunchItem(ctx context.Context, tx *Tx, punchItemID int
 }
 
 func (s *Store) DefectReportRooms(ctx context.Context, caseID int64) ([]string, error) {
-	rooms, err := s.PunchRooms(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	names := []string{}
-	for _, room := range rooms {
-		if room.Kind == SpaceRoom && !slices.Contains(names, room.Name) && len(names) < maxDefectReportRooms {
-			names = append(names, room.Name)
-		}
-	}
-	return names, nil
+	rooms, err := s.roomsNamedInCase(ctx, caseID)
+	return rooms[:min(len(rooms), maxDefectReportRooms)], err
 }

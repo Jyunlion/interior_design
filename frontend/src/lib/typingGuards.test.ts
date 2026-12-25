@@ -19,6 +19,8 @@ const theParentHoldsTheValue: readonly string[] = [
 
 const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.tsx', 'components/case/PhotoListField.tsx', 'components/sitelog/LogCrews.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
+const savedAtOnceWithUndo: readonly string[] = ['components/useArrivalDay.tsx']
+
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
   'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/QuotePage.tsx',
 ]
@@ -35,6 +37,6 @@ describe('typing on a designer page', () => {
     const silent = Object.entries(sources)
       .filter(([, source]) => typesText.test(source) && !keepsTyping.test(source))
       .map(([path]) => path.replace(/^\.\.\//, ''))
-    expect(silent.sort()).toEqual([...theParentHoldsTheValue, ...addedToTheParentOnBlur, ...savedWhileTypingOrKeptOnThePhone, ...onlySearchesOrChoosesWhatToShow, ...confirmsOneAction].sort())
+    expect(silent.sort()).toEqual([...theParentHoldsTheValue, ...addedToTheParentOnBlur, ...savedAtOnceWithUndo, ...savedWhileTypingOrKeptOnThePhone, ...onlySearchesOrChoosesWhatToShow, ...confirmsOneAction].sort())
   })
 })

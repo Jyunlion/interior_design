@@ -121,6 +121,20 @@ describe('CaseMaterialOrders', () => {
     await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/material-orders/2/reopen'))).toBe(true))
   })
 
+  it('fills in a missing arrival day from the closed row and keeps the row in place', async () => {
+    const calls = stubApi([{ ...tile, expectedOn: '', crewStartsOn: '2027-01-08', warnings: [] }])
+    const onChanged = renderOrders()
+    const row = (await screen.findByText('霧面灰地磚')).closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '填到貨日：霧面灰地磚' }))
+    expect(within(row).getByRole('link', { name: 'LINE 問廠商：霧面灰地磚' })).toBeInTheDocument()
+    fireEvent.change(within(row).getByLabelText('預計到貨日'), { target: { value: '2027-01-05' } })
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
+    const put = calls.find(({ method }) => method === 'PUT')
+    expect(put?.url).toMatch(/material-orders\/1$/)
+    expect(JSON.parse(put?.body ?? '{}')).toEqual({ item: '霧面灰地磚', vendor: '大同建材', note: '40 箱', trade: '泥作', orderedOn: '2026-12-15', expectedOn: '2027-01-05', selectionId: null })
+    expect(calls.filter(({ url, method }) => method === 'GET' && url.endsWith('/material-orders'))).toHaveLength(1)
+  })
+
   it('records an arrived order as a prefilled expense and shows the linked amount', async () => {
     const arrivedTile: MaterialOrder = { ...tile, id: 3, arrivedOn: '2026-12-18', warnings: [] }
     const recorded: MaterialOrder = { ...faucet, id: 4, item: '龍頭', expenseId: 9, expenseAmount: 3200 }
