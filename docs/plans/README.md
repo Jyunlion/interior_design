@@ -360,3 +360,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [signed-off-client-page](2026-12-25-signed-off-client-page.md) | 簽完驗收的業主頁是完工畫面，不再催選材簽圖 | #622 |
 | [cash-flow-same-basis](2026-12-25-cash-flow-same-basis.md) | 現金流的收款與工錢用同一份排程，沒算進去的每筆列原因 | #620 |
 | [materials-at-risk](2026-12-25-materials-at-risk.md) | 還沒到場的料一張表，問過廠商記日期 | #621 |
+| [dimensions-on-photos](2026-12-25-dimensions-on-photos.md) | 丈量與現場照片直接標尺寸，一點帶入丈量 | #628 |
+| [studio-settings-in-sections](2026-12-25-studio-settings-in-sections.md) | 工作室資料分段，一段一行現況、各自儲存 | #609 |
+| [family-choose-together](2026-12-25-family-choose-together.md) | 業主家人在選材與提案連結各自標喜歡，再一起決定 | #626 |
+| [find-stand-in-crew](2026-12-25-find-stand-in-crew.md) | 師傅不能來時問同工種誰可以，選定後逐位通知 | #627 |
+| [cash-flow-what-if](2026-12-25-cash-flow-what-if.md) | 現金流試算晚收、先付或多一筆，不改紀錄 | #625 |
+| [home-summary-query](2026-12-25-home-summary-query.md) | 首頁案件摘要少讀七成資料 | #629 |
