@@ -81,6 +81,31 @@ describe('TomorrowReminders', () => {
     expect(calls).toContain('POST /api/cases/1/progress-link')
   })
 
+  it('leaves out crews who confirmed the week plan or got it today, and asks the rest again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const friday = '2026-12-08T10:00:00Z'
+    const crews = [
+      { ...crew(1, '水電', '阿明', 'crew-a'), sentAt: friday, confirmedAt: '2026-12-08T11:00:00Z' },
+      { ...crew(2, '泥作', '阿土', 'crew-b'), sentAt: '2026-12-10T11:00:00Z' },
+      { ...crew(3, '木作', '阿木', 'crew-c'), sentAt: friday },
+    ]
+    const posted: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.body) {
+        posted.push(JSON.parse(String(init.body)))
+      }
+      return json({ crews, appointments: [] })
+    }))
+    renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天 還有 1 個沒提醒' })).toBeInTheDocument()
+    expect(screen.getByText('✓ 傳過行程，已確認')).toBeInTheDocument()
+    expect(screen.getByText('✓ 今天已傳行程')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '用 LINE 提醒阿木' }))
+    expect(screen.getByRole('heading', { name: '明天 都提醒過了' })).toBeInTheDocument()
+    expect(posted).toEqual([{ visits: [{ id: 3, startsOn: '2026-12-11', endsOn: '2026-12-11' }] }])
+  })
+
   it('confirms tomorrow with a new client by LINE, without a case or a link to make', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))

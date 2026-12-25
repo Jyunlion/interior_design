@@ -1,6 +1,7 @@
 import type { Case, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { clientTodosWaiting } from './attention.ts'
 import { homeReadiness } from './crewReadiness.ts'
+import { comingMonday } from './crewWeek.ts'
 import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
 import { compareRank, ranksByKind, urgencyOf } from './taskRank.ts'
@@ -42,6 +43,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   materialOrders: 'prepare',
   crewReports: 'prepare',
   addedWork: 'prepare',
+  crewWeek: 'prepare',
   selectionsToPrice: 'send',
   changeDrafts: 'send',
   changeTotal: 'send',
@@ -81,7 +83,7 @@ export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; un
 
 export type HomeGroup = { place: LaterPlace; title: string; count: number; tasks: HomeTask[] }
 
-export type HomeSources = { cases: Case[]; payables?: Payable[]; notices?: StopNotice[]; overpayments?: OpenOverpayment[]; leads?: StaleLead[]; todos?: Todo[] }
+export type HomeSources = { cases: Case[]; payables?: Payable[]; notices?: StopNotice[]; overpayments?: OpenOverpayment[]; leads?: StaleLead[]; todos?: Todo[]; weekCrews?: string[] }
 
 function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, today: string): string | undefined {
   switch (group) {
@@ -164,6 +166,8 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
       return listed('案', overpayments.map((open) => itemOf(overpaymentsTask([open]), { key: overpaymentKey(open), caseId: open.caseId }, open.caseName)))
     case 'stopNotice':
       return listed('案', [itemOf(task, { key: task.key, dueOn: notices.find(({ id }) => task.key === `stopNotice-${id}`)?.startsOn })])
+    case 'crewWeek':
+      return listed('案', [itemOf(task, { key: task.key, dueOn: comingMonday(today) })])
     case 'leads':
     case 'resume':
       return listed('案', [itemOf(task, { key: task.key })])
@@ -179,9 +183,9 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
 }
 
 export function homeTasks(sources: HomeSources, today: string): HomeTask[] {
-  const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [] } = sources
+  const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [], weekCrews = [] } = sources
   const tasksOfCase = new Map(cases.map((c) => [c, todayTasks([c], [], today, notices)]))
-  return byRank(todayTasks(cases, payables, today, notices, overpayments, leads, todos).map((task) => homeTask(task, sources, tasksOfCase, today)), today)
+  return byRank(todayTasks(cases, payables, today, notices, overpayments, leads, todos, weekCrews).map((task) => homeTask(task, sources, tasksOfCase, today)), today)
 }
 
 function taskOfItems({ task, group }: HomeTask, items: HomeItem[], { cases, payables = [], overpayments = [], todos = [] }: HomeSources, today: string): TodayTask {
@@ -225,7 +229,7 @@ export function laterGroups(tasks: HomeTask[], cases: Case[]): HomeGroup[] {
     .filter(({ tasks: own }) => own.length > 0)
 }
 
-export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'stopNotice', 'resume'])
+export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'crewWeek', 'stopNotice', 'resume'])
 
 export type CaseCounts = { urgent: number; waiting: number; later: number }
 

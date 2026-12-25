@@ -96,16 +96,23 @@ describe('every kind of reminder has a place on home', () => {
         overpayments: [{ caseId: 7, caseName: '林宅', amount: 4000 }],
         notices: [notice(2, '2026-12-30'), resuming],
         leads: [lead],
+        weekCrews: ['阿木', '阿水'],
       },
       today,
     )
     const places = Object.fromEntries(all.map(({ group, place }) => [group, place]))
-    expect(places).toEqual({ payables: 'now', todos: 'now', lateFinish: 'now', overpayments: 'other', stopNotice: 'other', resume: 'other', leads: 'other' })
+    expect(places).toEqual({ payables: 'now', todos: 'now', lateFinish: 'now', overpayments: 'other', stopNotice: 'other', resume: 'other', leads: 'other', crewWeek: 'prepare' })
     expect(all.find(({ group }) => group === 'lateFinish')?.items[0].title).toBe('超過預計完工 9 天')
   })
 
+  it('names the crews without next week\'s plan, first thing on Sunday', () => {
+    const planOn = (day: string) => homeTasks({ cases: [], weekCrews: ['阿木', '阿水', '阿漆'] }, day)[0]
+    expect(planOn('2026-12-18')).toMatchObject({ place: 'prepare', task: { label: '下週行程還有 3 位師傅沒傳', detail: '阿木、阿水 等 3 位', to: '/schedule/week' } })
+    expect(planOn('2026-12-20').place).toBe('now')
+  })
+
   it('leaves no kind without a sample here', () => {
-    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads'])
+    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek'])
     expect([...covered].sort()).toEqual([...todayTaskOrder].sort())
     expect(Object.keys(taskPlaces).sort()).toEqual([...todayTaskOrder].sort())
   })

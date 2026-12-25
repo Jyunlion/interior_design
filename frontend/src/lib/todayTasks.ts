@@ -17,6 +17,7 @@ import { type ListKind, listPath } from './clientList.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { profitDropText } from './caseProfit.ts'
 import { caseMarginPath } from './expenses.ts'
+import { crewWeekPath } from './crewWeek.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewPricesAnchor } from './crewPrices.ts'
@@ -33,13 +34,13 @@ import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
 }
 
-export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
+export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
@@ -60,6 +61,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'selectionsToOrder',
   'workOrders',
   'addedWork',
+  'crewWeek',
   'quoteCredit',
   'unsentShares',
   'remind',
@@ -643,6 +645,7 @@ export function todayTasks(
   overpayments: OpenOverpayment[] = [],
   staleLeads: StaleLead[] = [],
   todos: Todo[] = [],
+  weekCrews: string[] = [],
 ): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
@@ -744,6 +747,9 @@ export function todayTasks(
       detail: caseNames(quiet.map((lead) => ({ name: leadTitle(lead) })), '位'),
       to: leadsPath,
     })
+  }
+  if (weekCrews.length > 0) {
+    tasks.push({ key: 'crewWeek', label: `下週行程還有 ${weekCrews.length} 位師傅沒傳`, detail: caseNames(weekCrews.map((name) => ({ name })), '位'), to: crewWeekPath })
   }
   const clientItems = countsBy(cases, clientItemsDueCount)
   if (clientItems.length > 0) {

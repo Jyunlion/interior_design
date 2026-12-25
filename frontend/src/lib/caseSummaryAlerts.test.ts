@@ -32,7 +32,7 @@ const missingSelection = [crew(tomorrow, [{ kind: 'selections', names: ['客浴 
 
 type Sample = Partial<CaseSummary>
 
-const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>, Sample> = {
+const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'stopNotice' | 'resume'>, Sample> = {
   crewIssuesWaiting: { openCrewIssues: 1, waitingCrewIssues: 1 },
   crewChangeDrafts: { crewChangeDrafts: [4] },
   crewResults: { crewResultsToTell: [4] },
@@ -184,7 +184,7 @@ describe('the case page lists everything home counts', () => {
   it('knows every kind of row on home, with a reason for the ones it leaves out', () => {
     expect(Object.keys(homeTaskAlerts).sort()).toEqual([...todayTaskOrder].sort())
     const left = Object.entries(homeTaskAlerts).filter(([, source]) => typeof source !== 'function').map(([group]) => group)
-    expect(left).toEqual(['leads', 'stopNotice', 'resume'])
+    expect(left).toEqual(['leads', 'crewWeek', 'stopNotice', 'resume'])
   })
 
   it.each(['payables', 'billing', 'overpayments', 'invoiceReady', 'todos', 'lateFinish', 'permit'] as const)('%s, which home counts in its own way', (group) => {

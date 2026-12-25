@@ -80,6 +80,7 @@ var tableLabels = map[string]string{
 	"case_surfaces":              "面材表",
 	"case_finish_changes":        "完工日異動",
 	"crew_shifts":                "工班順延前的日期",
+	"crew_date_sends":            "傳給師傅的日期紀錄",
 	"case_deposits":              "押金",
 	"crew_leftover_reports":      "師傅補做回報",
 	"crew_requests":              "師傅叫料與準備事項",

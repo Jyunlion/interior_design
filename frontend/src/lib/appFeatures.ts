@@ -7,6 +7,7 @@ const appFeatures: AppFeature[] = [
   { name: '材料庫的材質板', to: '/catalog/materials/board', words: '材質板 樣品 色票 拼貼 圖片' },
   { name: '報價項目庫', to: '/catalog', words: '項目庫 單價 套組 素材庫 工程項目' },
   { name: '工班行程', to: '/schedule', words: '行程 排程 看板 行事曆 進場 工期' },
+  { name: '傳下週行程', to: '/schedule/week', words: '週行程 通知師傅 LINE 進場 確認' },
   { name: '師傅通訊錄', to: '/crews', words: '工班 師傅 電話 廠商 聯絡' },
   { name: '停工公告', to: '/studio/stop-notices', words: '停工 放假 過年 春節 公告' },
   { name: '洽談中的客人', to: '/intakes', words: '新客 需求調查 問卷 見面' },

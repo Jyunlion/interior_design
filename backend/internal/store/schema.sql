@@ -2001,3 +2001,11 @@ CREATE INDEX IF NOT EXISTS defect_reports_case ON defect_reports (case_id);
 CREATE INDEX IF NOT EXISTS defect_reports_punch_item ON defect_reports (punch_item_id) WHERE punch_item_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS defect_reports_client_key ON defect_reports (case_id, client_key) WHERE client_key <> '';
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS defect_report_id BIGINT;
+
+CREATE TABLE IF NOT EXISTS crew_date_sends (
+    crew_assignment_id BIGINT NOT NULL REFERENCES crew_assignments(id) ON DELETE CASCADE,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (crew_assignment_id, sent_at)
+);

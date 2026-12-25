@@ -1,0 +1,108 @@
+.week-count {
+  margin: 4px 0 0;
+  font-size: 1.125rem;
+}
+
+.week-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  scroll-margin: calc(var(--header-height) + 8px) 0 calc(var(--bar-height) + 16px + env(safe-area-inset-bottom));
+}
+
+.week-person--next {
+  padding-left: 12px;
+  border-left: 4px solid var(--tape);
+}
+
+.week-person__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.week-person__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.week-person > .button {
+  flex: none;
+}
+
+.week-visits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-visits > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.week-visits__days {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-visits__site {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.week-visits__alert {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.week-sent__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+}
+
+.week-sent__toggle {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 0 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.week-sent__name {
+  font-weight: 700;
+}
+
+.week-sent__toggle > :last-child {
+  font-size: 0.875rem;
+}
+
+.week-sent__details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 14px;
+}

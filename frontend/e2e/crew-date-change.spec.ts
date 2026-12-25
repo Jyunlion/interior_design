@@ -1,10 +1,19 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
+import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, sendToLine, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-').map(Number)
   return `${month}/${day}`
+}
+
+function comingMonday(): string {
+  const weekday = new Date(`${taipeiToday()}T00:00:00Z`).getUTCDay()
+  return taipeiDaysFromToday(weekday === 0 ? 1 : 8 - weekday)
+}
+
+function nextDay(isoDate: string): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 }
 
 test('crew sees what the date was after the designer moves it, confirms again, finishes and claims from the reopened link', async ({ page, browser }) => {
@@ -15,7 +24,7 @@ test('crew sees what the date was after the designer moves it, confirms again, f
   const changeText = `日期改了：原本 ${monthDay(confirmed)}，改成 ${monthDay(moved)}，請重新確認`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
-  const caseId = await seedConfirmedQuote(page, `E2E 磁磚改期 ${suffix}`, [{ trade: '磁磚', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號')
+  const caseId = await seedConfirmedQuote(page, `E2E 磁磚改期 ${suffix}`, [{ trade: '磁磚', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號', worksEveryDay)
   const input = { trade: '磁磚', crewName, crewPhone: '', startsOn: confirmed, endsOn: confirmed, note: '', sundayWork: false, agreedPay: 36000, dayRate: null, photoList: ['防水層'] }
   const assignment = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, input)
   const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
@@ -60,6 +69,30 @@ test('crew sees what the date was after the designer moves it, confirms again, f
     await crewPage.goto(`/s/${schedule.token}`)
     await expect(crewPage.getByText('已確認進場')).toBeVisible()
     await expect(crewPage.getByText(/日期改了/)).toHaveCount(0)
+  })
+
+  await test.step('designer sends next week from the crew list and it follows the crew until they confirm', async () => {
+    const [startsOn, endsOn] = [comingMonday(), nextDay(comingMonday())]
+    await apiCall(page, 'PUT', `/schedule/${assignment.id}`, { ...input, startsOn, endsOn })
+    await page.goto('/schedule')
+    await page.getByRole('link', { name: '傳下週行程' }).click()
+    const toSend = page.getByRole('list', { name: '要傳的師傅' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: crewName }) })
+    await expect(toSend.getByText('改過')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    const line = page.getByRole('link', { name: `傳 LINE 給${crewName}`, exact: true })
+    await expectLinkText(line, `改成 ${monthDay(startsOn)}`)
+    await expectLinkText(line, `/s/${schedule.token}`)
+    await sendToLine(line)
+    const sent = page.getByRole('listitem').filter({ hasText: crewName })
+    await expect(sent).toContainText('已傳，還沒確認')
+    await sent.getByRole('button', { name: `復原，其實沒傳給${crewName}` }).click()
+    await expect(toSend.getByText('改過')).toBeVisible()
+    await sendToLine(line)
+    await crewPage.goto(`/s/${crewLink.token}`)
+    await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await expect(crewPage.getByText('已確認進場')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('region', { name: '不用再傳' }).getByRole('listitem').filter({ hasText: crewName })).toContainText('師傅已確認')
   })
 
   await test.step('after finishing with photos missing the claim stays right under the photos and needs no details', async () => {

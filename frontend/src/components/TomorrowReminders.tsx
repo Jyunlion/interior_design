@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import { rememberDatesTold } from '../api/crewWeek.ts'
 import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import { telHref } from '../lib/contactLinks.ts'
+import { weekPlanCovers } from '../lib/crewWeekSend.ts'
 import {
   appointmentReminderKey,
   appointmentReminderMessage,
@@ -30,6 +32,7 @@ type RowProps = {
   status?: ReactNode
   below?: ReactNode
   reminded: boolean
+  remindedText?: string
   who: string
   message: string | null
   busy: boolean
@@ -38,7 +41,7 @@ type RowProps = {
   onReminded: () => void
 }
 
-function ReminderRow({ to, title, detail, warning, status, below, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
+function ReminderRow({ to, title, detail, warning, status, below, reminded, remindedText = '今天已提醒', who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
   return (
     <li className="crew-row">
       <Link className="group__link" to={to}>
@@ -47,7 +50,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, who,
           <span className="muted">{detail}</span>
           {warning && <span className="text-danger">{warning}</span>}
           {status && <span>{status}</span>}
-          {reminded && <span className="reminder-done">✓ 今天已提醒</span>}
+          {reminded && <span className="reminder-done">✓ {remindedText}</span>}
         </span>
         <span className="chevron" aria-hidden="true">
           ›
@@ -123,6 +126,8 @@ function TomorrowReminders() {
     setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)) })
   }
 
+  const crewReminded = (crew: CrewReminder) => reminded.includes(crewReminderKey(crew)) || weekPlanCovers(crew, today)
+
   function crewRow(crew: CrewReminder) {
     const key = crewReminderKey(crew)
     const token = crewTokens[crew.id] || crew.shareToken
@@ -135,7 +140,8 @@ function TomorrowReminders() {
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
         below={crew.agreedPay === null && !crew.dayRate ? <CrewPayQuickEdit crew={crew} who={who} onSaved={(saved) => paySaved(crew.id, saved)} /> : undefined}
-        reminded={reminded.includes(key)}
+        reminded={crewReminded(crew)}
+        remindedText={reminded.includes(key) ? undefined : crew.confirmedAt ? '傳過行程，已確認' : '今天已傳行程'}
         who={who}
         message={token ? crewReminderMessage(crew, token) : null}
         busy={busy === key}
@@ -146,7 +152,10 @@ function TomorrowReminders() {
             setCrewTokens((tokens) => ({ ...tokens, [crew.id]: link.token }))
           })
         }
-        onReminded={() => markReminded(key)}
+        onReminded={() => {
+          rememberDatesTold(crew)
+          markReminded(key)
+        }}
       />
     )
   }
@@ -197,9 +206,8 @@ function TomorrowReminders() {
     )
   }
 
-  const keys = [...data.appointments.map(appointmentReminderKey), ...data.crews.map(crewReminderKey)]
   const who = [...data.appointments.map(({ caseName, startsAt, intakeId }) => [startsAt, intakeId ? caseName || '新客' : `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
-  const left = keys.filter((key) => !reminded.includes(key)).length
+  const left = data.appointments.filter((appointment) => !reminded.includes(appointmentReminderKey(appointment))).length + data.crews.filter((crew) => !crewReminded(crew)).length
 
   return (
     <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`} line={who.join('、')}>

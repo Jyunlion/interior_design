@@ -13,6 +13,7 @@ type CrewReminder struct {
 	ShareToken string             `json:"shareToken"`
 	Work       []CrewMessageItem  `json:"work"`
 	Selections CrewSelectionCount `json:"selections"`
+	SentAt     *time.Time         `json:"sentAt"`
 
 	CrewDrawingNames
 }
@@ -68,6 +69,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	var crewWork map[crewWorkKey][]CrewWorkItem
 	var selections byCase[Selection]
 	var drawings byCase[tradeDrawing]
+	var sends map[int64]crewDatesSend
 	err = s.concurrently(ctx,
 		func(ctx context.Context) (err error) {
 			crewTokens, err = s.activeShareTokensFor(ctx, ShareCrew, assignmentIDs)
@@ -92,6 +94,10 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		func(ctx context.Context) (err error) {
 			drawings, err = s.latestDrawings(ctx, crewCaseIDs)
 			return err
+		},
+		func(ctx context.Context) (err error) {
+			sends, err = s.latestCrewDateSends(ctx, assignmentIDs)
+			return err
 		})
 	if err != nil {
 		return DayReminders{}, err
@@ -99,7 +105,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments))}
 	for _, a := range assignments {
 		work := CrewMessageItems(a.MarkExtraPay(crewWork[workKeyFor(a.CaseID, a.Trade)]))
-		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), CrewDrawingNames: drawingNamesFor(drawings.of(a.CaseID), a.Trade)})
+		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], SentAt: sentWithDates(sends, a), Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), CrewDrawingNames: drawingNamesFor(drawings.of(a.CaseID), a.Trade)})
 	}
 	for _, appointment := range appointments {
 		client := clients[appointment.CaseID]

@@ -357,6 +357,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   quoteCredit: countedAlert('quoteCredit'),
   designSteps: designStepAlerts,
   leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },
+  crewWeek: { notOnCasePage: '一位師傅跨好幾案只傳一則，到「傳下週行程」一次處理' },
   clientItems: waitingClientAlert('clientItems'),
   materialOrders: materialOrdersAlert,
   crewClaims: crewClaimsAlert,

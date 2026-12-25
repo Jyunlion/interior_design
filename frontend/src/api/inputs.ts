@@ -375,3 +375,9 @@ export const defectAcceptInput = only<DefectAcceptInput>({ id: true, location: t
 const defectAcceptancesFields = only<DefectAcceptancesInput>({ items: true })
 export const defectAcceptancesInput = (input: DefectAcceptancesInput) => defectAcceptancesFields({ items: input.items.map(defectAcceptInput) })
 export const defectDeclineInput = only<DefectDeclineInput>({ reply: true })
+import type { CrewDatesTold, CrewDatesToldInput, CrewDatesUntoldInput, CrewWeekLinksInput } from './types.ts'
+export const crewWeekLinksInput = only<CrewWeekLinksInput>({ from: true })
+export const crewDatesTold = only<CrewDatesTold>({ id: true, startsOn: true, endsOn: true })
+const crewDatesToldFields = only<CrewDatesToldInput>({ visits: true })
+export const crewDatesToldInput = (input: CrewDatesToldInput) => crewDatesToldFields({ visits: input.visits.map(crewDatesTold) })
+export const crewDatesUntoldInput = only<CrewDatesUntoldInput>({ visitIds: true, sentAt: true })
