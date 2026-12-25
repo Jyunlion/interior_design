@@ -38,6 +38,7 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
   const open = acceptance.items.filter((item) => item.status === 'open')
   return (
     <section className="stack">
+      {acceptance.cancelledAt && <p className="notice">您先前的驗收簽名已在 {formatDateTime(acceptance.cancelledAt)} 取消，全部完成後請再簽一次。</p>}
       <AcceptanceItems token={token} items={acceptance.items} />
       {acceptance.acceptedAt ? (
         <>
@@ -48,6 +49,8 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
           <NextStep />
           <AcceptanceNextSteps warrantyEndsOn={acceptance.warrantyEndsOn} progressToken={progressToken} />
         </>
+      ) : acceptance.unfinished ? (
+        <p className="hint">{acceptance.unfinished === 'not_started' ? '還沒開工，全部完成後可以在這裡簽認驗收。' : '工程還在進行，全部完成後可以在這裡簽認驗收。'}</p>
       ) : open.length > 0 ? (
         <p className="hint">還有 {open.length} 項待改善，全部完成後可以在這裡簽認驗收。</p>
       ) : (

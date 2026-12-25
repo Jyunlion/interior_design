@@ -340,8 +340,12 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
 		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
 	var acceptance shareLinkResponse
+	tc.sayWorkIsDone(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
 	signature, _ := signaturePNG(tc.t)
+	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance/cancel", caseID), store.CancelAcceptanceInput{Reason: "簽錯人"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/warranty-checkin-sent", tc.caseWarrantyEndingOn("保固將到期", "2025-12-15", 12)), nil, http.StatusOK, nil)

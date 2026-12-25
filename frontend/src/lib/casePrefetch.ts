@@ -1,3 +1,4 @@
+import { acceptanceApi } from '../api/acceptance.ts'
 import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
 import { crewShiftApi } from '../api/crewShift.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
@@ -84,6 +85,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
+    acceptanceApi.record(caseId)
     punchWalkApi.rooms(caseId)
     plansApi.spots(caseId)
     keptPhotosApi.listOfCase(caseId)

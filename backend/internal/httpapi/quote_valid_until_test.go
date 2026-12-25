@@ -146,9 +146,7 @@ func TestAcceptedCaseDropsAnExpiredQuoteFromTheProgressLink(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID, _ := tc.sentQuote("驗收後的舊報價")
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	tc.acceptCase(caseID)
 	*tc.clock = time.Date(2027, 1, 5, 1, 0, 0, 0, time.UTC)
 	tc.login()
 	if todos := tc.caseProgressTodos(caseID); len(todos) != 1 || todos[0].Kind == todoQuote {

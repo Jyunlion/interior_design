@@ -147,6 +147,16 @@ func (s *Store) ResolveShareLink(ctx context.Context, token string) (ShareLink, 
 
 const revokedWithdrawn = "withdrawn"
 
+func withdrawShareLinks(ctx context.Context, tx *Tx, kind ShareKind, targetID int64, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE share_links SET revoked_at = ?, revoked_reason = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`,
+		now, revokedWithdrawn, kind, targetID)
+	if err != nil {
+		return fmt.Errorf("withdraw share links: %w", err)
+	}
+	return nil
+}
+
 type ClosedShareLink struct {
 	Kind      ShareKind
 	Withdrawn bool

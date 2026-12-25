@@ -562,6 +562,8 @@ describe('CaseDetailPage', () => {
                 ? { items: [], progressToken: '', trades: [] }
                 : url.endsWith('/material-orders')
                   ? { orders: [], trades: [] }
+                  : url.endsWith('/acceptance')
+                  ? { holds: [], cancelled: [] }
                   : url.endsWith('/before-after')
                   ? { pairs: [], photos: [] }
                   : url.endsWith('/handover')

@@ -176,6 +176,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerAcceptance(mux)
 	a.registerPeerShare(mux)
 	a.registerRepairs(mux)
 	a.registerClientRequests(mux)

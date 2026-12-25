@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../../api/client.ts'
+import { acceptanceApi } from '../../api/acceptance.ts'
+import { api, errorMessage } from '../../api/client.ts'
 import { punchWalkApi } from '../../api/punchWalk.ts'
-import SignatureImage from '../SignatureImage.tsx'
-import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '../../api/types.ts'
-import { acceptanceMessage } from '../../lib/clientMessages.ts'
+import type { AcceptanceLink, Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '../../api/types.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
-import { formatNearDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, dispatchPlace, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
 import { punchDrafts } from '../../lib/punchWalk.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -21,9 +19,11 @@ import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
+import AcceptancePanel from './AcceptancePanel.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
 import PunchBoard from './PunchBoard.tsx'
 import PunchForm from './PunchForm.tsx'
+import SignedAcceptance from './SignedAcceptance.tsx'
 import '../../styles/punch-board.css'
 
 type Props = { caseData: Case; onChanged: () => void }
@@ -32,7 +32,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
   const [rooms, setRooms] = useState<PunchRoom[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [linkToken, setLinkToken] = useState('')
+  const [link, setLink] = useState<AcceptanceLink | null>(null)
   const [dispatched, setDispatched] = useState<PunchDispatch & { tradeKey: string } | null>(null)
   const [error, setError] = useState('')
   const [acceptanceTodo, setAcceptanceTodo] = useState<CaseClientTodo | null>(null)
@@ -78,7 +78,8 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const handleLink = useGuardedSend(async () => {
     try {
-      setLinkToken((await api.acceptanceLink(caseData.id)).token)
+      setLink(await acceptanceApi.link(caseData.id))
+      setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -121,14 +122,7 @@ function PunchTab({ caseData, onChanged }: Props) {
     <section className="stack">
       <ErrorText message={error} reveal />
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
-      {caseData.acceptedAt && (
-        <>
-          <p className="notice">
-            {caseData.acceptedBy} 已於 {formatNearDateTime(caseData.acceptedAt)} 簽認驗收完成
-          </p>
-          {caseData.acceptanceSigned && <SignatureImage src={signatureUrl('acceptance', caseData.id)} name={caseData.acceptedBy} />}
-        </>
-      )}
+      <SignedAcceptance caseData={caseData} onChanged={refresh} />
       <h2 className="section-title">
         <span>
           缺失 {counts && <span className="muted">{counts}</span>}
@@ -187,18 +181,21 @@ function PunchTab({ caseData, onChanged }: Props) {
           <PunchBoard caseId={caseData.id} items={items} rooms={rooms} tradeGroups={tradeGroups} run={run} error={error} onDispatch={handleDispatch} />
         </PlanSpots>
       )}
-      {!caseData.acceptedAt && !linkToken && (
+      {!caseData.acceptedAt && !link && (
         <button type="button" className="button button--secondary" onClick={() => handleLink()}>
           驗收連結給業主
         </button>
       )}
-      {linkToken && (
-        <ShareActions
-          reveal
-          token={linkToken}
-          title="驗收連結"
-          message={acceptanceMessage(caseData)}
-          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+      {!caseData.acceptedAt && link && (
+        <AcceptancePanel
+          of={caseData}
+          link={link}
+          onLink={(next) => {
+            setLink(next)
+            refresh()
+          }}
+          onShared={() => void run(() => api.recordShareLinkSent(link.token))}
+          onClose={() => setLink(null)}
         />
       )}
       {!adding && editable && (

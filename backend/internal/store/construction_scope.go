@@ -16,6 +16,17 @@ type ConstructionScope struct {
 	UnscheduledTrades []string                 `json:"unscheduledTrades,omitempty"`
 	AddedAfterDone    []domain.TradeToSchedule `json:"-"`
 	FinishedAt        *time.Time               `json:"constructionFinishedAt,omitempty"`
+
+	facts      domain.ConstructionFacts
+	lastDoneAt *time.Time
+}
+
+func (scope ConstructionScope) WorkLeft(today string) *domain.WorkLeft {
+	return domain.LeftToFinish(scope.facts, today)
+}
+
+func (scope ConstructionScope) DeclaredDone(visit CrewAssignment) bool {
+	return domain.DeclaredDone(scope.facts.DeclaredDoneOn, visit.StartsOn, taipeiDate(visit.DoneAt))
 }
 
 type agreedTradeScan struct {
@@ -29,12 +40,21 @@ type agreedTradeScan struct {
 }
 
 type constructionWork struct {
-	Agreed             []agreedTradeScan `json:"agreed"`
-	WentToAcceptanceAt string            `json:"wentToAcceptanceAt"`
-	Visits             []struct {
-		Trade  string `json:"trade"`
-		DoneAt string `json:"doneAt"`
-	} `json:"visits"`
+	Agreed             []agreedTradeScan   `json:"agreed"`
+	WentToAcceptanceAt string              `json:"wentToAcceptanceAt"`
+	StartOn            string              `json:"startOn"`
+	QuoteUnsigned      bool                `json:"quoteUnsigned"`
+	FinishedAt         string              `json:"finishedAt"`
+	Visits             []constructionVisit `json:"visits"`
+}
+
+type constructionVisit struct {
+	Trade       string       `json:"trade"`
+	CrewName    string       `json:"crewName"`
+	EntersOn    crewEntryDay `json:"entersOn"`
+	EndsOn      string       `json:"endsOn"`
+	DoneAt      string       `json:"doneAt"`
+	ConfirmedAt string       `json:"confirmedAt"`
 }
 
 func constructionWorkOf(cases string) string {
@@ -52,8 +72,11 @@ func constructionWorkOf(cases string) string {
 		) work JOIN line_items li ON li.owner_kind = work.owner_kind AND li.owner_id = work.id
 		GROUP BY work.owner_kind, work.id, work.agreed_at, work.number, work.no_visit_trades, li.trade, in_work_order) agreed),
 	'wentToAcceptanceAt', GREATEST(@.construction_finished_at, @.accepted_at, @.handover_signed_at,
-		(SELECT MAX(l.sent_at) FROM share_links l WHERE l.case_id = @.id AND l.kind IN ('`+string(ShareAcceptance)+`', '`+string(ShareHandover)+`') AND l.revoked_at IS NULL AND l.sent_at <> '')),
-	'visits', (SELECT json_agg(json_build_object('trade', visit.trade, 'doneAt', visit.done_at)) FROM crew_assignments visit WHERE visit.case_id = @.id))`, "@", cases)
+		(SELECT MAX(l.sent_at) FROM share_links l WHERE l.case_id = @.id AND l.kind IN ('`+string(ShareAcceptance)+`', '`+string(ShareHandover)+`') AND l.sent_means_done AND l.revoked_at IS NULL AND l.sent_at <> '')),
+	'startOn', @.start_on, 'finishedAt', @.construction_finished_at,
+	'quoteUnsigned', EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id) AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id AND q.status = '`+string(QuoteConfirmed)+`'),
+	'visits', (SELECT json_agg(json_build_object('trade', a.trade, 'crewName', a.crew_name, 'entersOn', `+crewEntryDayOf("a")+`, 'endsOn', a.ends_on, 'doneAt', a.done_at, 'confirmedAt', a.done_confirmed_at)
+		ORDER BY a.starts_on, a.id) FROM crew_assignments a WHERE a.case_id = @.id))`, "@", cases)
 }
 
 var workAddedAfterDoneColumn = `CASE WHEN EXISTS (SELECT 1 FROM change_orders late JOIN crew_assignments finished ON finished.case_id = late.case_id
@@ -86,23 +109,44 @@ func readConstructionScope(ctx context.Context, q scopeQueryer, caseID int64) (C
 }
 
 func readConstructionScopeWith(ctx context.Context, q scopeQueryer, caseID int64, extra extraColumns) (ConstructionScope, error) {
-	var finishedAt sql.NullString
 	var raw string
-	err := q.QueryRowContext(ctx, `SELECT c.construction_finished_at, CAST(`+constructionWorkOf("c")+` AS TEXT)`+extra.selected+` FROM cases c WHERE c.id = ?`,
-		append(slices.Clone(extra.args), caseID)...).Scan(append([]any{&finishedAt, &raw}, extra.targets...)...)
+	err := q.QueryRowContext(ctx, `SELECT CAST(`+constructionWorkOf("c")+` AS TEXT)`+extra.selected+` FROM cases c WHERE c.id = ?`,
+		append(slices.Clone(extra.args), caseID)...).Scan(append([]any{&raw}, extra.targets...)...)
 	if err != nil {
 		return ConstructionScope{}, notFoundIfNoRows(err)
 	}
+	return decodeConstructionScope(raw)
+}
+
+func decodeConstructionScope(raw string) (ConstructionScope, error) {
 	var work constructionWork
 	if err := json.Unmarshal([]byte(raw), &work); err != nil {
 		return ConstructionScope{}, fmt.Errorf("decode construction scope: %w", err)
 	}
+	return work.scope(), nil
+}
+
+func (work constructionWork) scope() ConstructionScope {
 	trades := work.toSchedule()
-	scope := ConstructionScope{FinishedAt: parseTime(finishedAt), AddedAfterDone: domain.AddedAfterDone(trades)}
+	finishedAt := timeOf(work.FinishedAt)
+	scope := ConstructionScope{FinishedAt: finishedAt, AddedAfterDone: domain.AddedAfterDone(trades), lastDoneAt: finishedAt}
 	for _, trade := range trades {
 		scope.UnscheduledTrades = append(scope.UnscheduledTrades, trade.Trade)
 	}
-	return scope, nil
+	scope.facts = domain.ConstructionFacts{StartOn: work.StartOn, QuoteUnsigned: work.QuoteUnsigned, TradesLeft: scope.UnscheduledTrades}
+	if finishedAt != nil {
+		scope.facts.DeclaredDoneOn = taipeiDate(finishedAt)
+	}
+	for _, visit := range work.Visits {
+		scope.facts.Visits = append(scope.facts.Visits, domain.SiteVisit{Trade: visit.Trade, CrewName: visit.CrewName, EntersOn: string(visit.EntersOn), EndsOn: visit.EndsOn,
+			ReportedOn: taipeiDate(timeOf(visit.DoneAt)), Confirmed: visit.DoneAt != "" && visit.ConfirmedAt != ""})
+		scope.lastDoneAt = laterTime(scope.lastDoneAt, timeOf(visit.ConfirmedAt))
+	}
+	return scope
+}
+
+func timeOf(stamp string) *time.Time {
+	return parseTime(sql.NullString{String: stamp, Valid: stamp != ""})
 }
 
 type NoVisitNeededInput struct {
@@ -133,20 +177,20 @@ type ConstructionFinishedInput struct {
 
 func (s *Store) SetConstructionFinished(ctx context.Context, caseID int64, input ConstructionFinishedInput) error {
 	return s.inTx(ctx, func(tx *Tx) error {
+		scope, err := readConstructionScope(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		if input.Finished && !scope.WorkLeft(s.today()).CanBeDeclaredDone() {
+			return fmt.Errorf("%w: some crews have not come yet", ErrWrongState)
+		}
 		now := s.timestamp()
 		var finishedAt any
 		if input.Finished {
 			finishedAt = now
 		}
-		var openCrews int
-		err := tx.QueryRowContext(ctx,
-			`UPDATE cases SET construction_finished_at = ? WHERE id = ?
-			 RETURNING (SELECT COUNT(*) FROM crew_assignments a WHERE a.case_id = cases.id AND a.done_confirmed_at IS NULL)`, finishedAt, caseID).Scan(&openCrews)
-		if err != nil {
-			return notFoundIfNoRows(err)
-		}
-		if input.Finished && openCrews > 0 {
-			return fmt.Errorf("%w: some crews are not confirmed done", ErrWrongState)
+		if _, err := tx.ExecContext(ctx, `UPDATE cases SET construction_finished_at = ? WHERE id = ?`, finishedAt, caseID); err != nil {
+			return fmt.Errorf("set construction finished: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

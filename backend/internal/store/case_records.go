@@ -66,6 +66,8 @@ type CaseRecords struct {
 	FirstMeetingAnswers []FirstMeetingRecord `json:"firstMeetingAnswers"`
 
 	WeeklyReports []WeeklyReport `json:"weeklyReports"`
+
+	CancelledAcceptances []CancelledAcceptance `json:"cancelledAcceptances"`
 }
 
 type caseRecordSets struct {
@@ -125,6 +127,8 @@ type caseRecordSets struct {
 	meetingAgenda      byCase[AgendaEdit]
 	firstMeeting       byCase[FirstMeetingRecord]
 	weeklyReports      byCase[WeeklyReport]
+
+	cancelledAcceptances byCase[CancelledAcceptance]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -221,6 +225,10 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.meetingAgenda, err = s.listAgendaEdits(ctx, scope); return err },
 		func() (err error) { sets.firstMeeting, err = s.listFirstMeetingAnswers(ctx, scope); return err },
 		func() (err error) { sets.weeklyReports, err = s.listWeeklyReports(ctx, scope); return err },
+		func() (err error) {
+			sets.cancelledAcceptances, err = s.listCancelledAcceptances(ctx, scope)
+			return err
+		},
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -291,5 +299,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		ConstructionContracts: sets.contracts.of(caseID),
 
 		WeeklyReports: sets.weeklyReports.of(caseID),
+
+		CancelledAcceptances: sets.cancelledAcceptances.of(caseID),
 	}
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { acceptanceApi } from '../../api/acceptance.ts'
 import { api, errorMessage } from '../../api/client.ts'
 import type { WalkCase } from '../../api/punchWalk.ts'
-import type { PunchDispatch } from '../../api/types.ts'
-import { acceptanceMessage } from '../../lib/clientMessages.ts'
+import type { AcceptanceLink, PunchDispatch } from '../../api/types.ts'
 import { dispatchPlace, type TradeGroup, tradeWho } from '../../lib/punch.ts'
 import { alreadySent, rememberPunchSent, sentPunch } from '../../lib/punchSends.ts'
 import { punchTabPath } from '../../lib/usePunchWalk.ts'
@@ -11,6 +11,7 @@ import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import AcceptancePanel from '../case/AcceptancePanel.tsx'
 
 type Props = {
   of: WalkCase
@@ -23,7 +24,9 @@ type Props = {
 
 const clientKey = 'client'
 
-type Panel = { key: string; dispatch: PunchDispatch | null; token: string }
+type Panel = { key: string; dispatch: PunchDispatch | null; acceptance: AcceptanceLink | null }
+
+const clientPanel = (acceptance: AcceptanceLink): Panel => ({ key: clientKey, dispatch: null, acceptance })
 
 const labelOf = (group: TradeGroup) => `${group.tradeKey ? '傳給' : '傳'}${tradeWho(group)}（${group.items.length}）`
 
@@ -50,10 +53,10 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
   const openCrew = ({ tradeKey }: TradeGroup) =>
     open(async () => {
       const dispatch = await api.dispatchPunchTrade(of.id, tradeKey)
-      return { key: tradeKey, dispatch, token: dispatch.token }
+      return { key: tradeKey, dispatch, acceptance: null }
     })
 
-  const openClient = () => open(async () => ({ key: clientKey, dispatch: null, token: (await api.acceptanceLink(of.id)).token }))
+  const openClient = () => open(async () => clientPanel(await acceptanceApi.link(of.id)))
 
   async function tellClient(token: string) {
     try {
@@ -115,7 +118,9 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
         </ul>
       )}
       {!clientFirst && panel?.key !== clientKey && clientButton('button--secondary')}
-      {panel?.key === clientKey && <ShareActions reveal token={panel.token} title="驗收連結" message={acceptanceMessage(of)} onShared={() => void tellClient(panel.token)} onClose={() => setPanel(null)} />}
+      {panel?.acceptance && (
+        <AcceptancePanel of={of} link={panel.acceptance} onLink={(link) => setPanel(clientPanel(link))} onShared={() => void tellClient(panel.acceptance?.token ?? '')} onClose={() => setPanel(null)} />
+      )}
       <ActionBar status={waiting > 0 ? `${waiting} 項還在存，存好就能傳` : undefined}>
         {next && (panel === null || openIsSent) ? (
           <button type="button" className="button button--primary" disabled={busy || waiting > 0} onClick={() => openCrew(next)}>

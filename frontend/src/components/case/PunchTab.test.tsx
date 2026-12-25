@@ -59,6 +59,8 @@ const door: PunchItem = {
   fixReport: { by: '阿明', note: '鉸鏈調好了', at: '2026-12-10T02:00:00Z', photoIds: [9] },
 }
 
+const noAcceptance = { holds: [], cancelled: [] }
+
 function json(body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
@@ -70,7 +72,7 @@ function stubApi(items: PunchItem[], onRequest: (url: string, init?: RequestInit
     if (answer !== undefined) {
       return json(answer)
     }
-    return json(url.endsWith('/punch-items') ? items : [])
+    return json(url.endsWith('/punch-items') ? items : url.endsWith('/acceptance') ? noAcceptance : [])
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -171,7 +173,7 @@ describe('PunchTab', () => {
           items = items.map((item) => (url.includes(`/punch-items/${item.id}/`) ? { ...item, status: 'fixed', fixedAt: '2026-12-13T00:00:00Z' } : item))
           return json({})
         }
-        return json(url.endsWith('/punch-items') ? items : [])
+        return json(url.endsWith('/punch-items') ? items : url.endsWith('/acceptance') ? noAcceptance : [])
       }),
     )
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
@@ -211,6 +213,9 @@ describe('PunchTab', () => {
           const id = Number(url.split('/')[3])
           items = items.map((item) => (item.id === id ? { ...item, status: 'fixed', fixedAt: '2026-12-13T00:00:00Z' } : item))
           return json(items.find((item) => item.id === id))
+        }
+        if (url.endsWith('/acceptance')) {
+          return json(noAcceptance)
         }
         if (!url.includes('/punch-items')) {
           return json([])
@@ -280,5 +285,85 @@ describe('PunchTab', () => {
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
     await screen.findByText(/還沒有缺失/)
     expect(screen.queryByRole('region', { name: '驗收簽名提醒' })).toBeNull()
+  })
+
+  describe('acceptance', () => {
+    const accepted: Case = { ...caseData, acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '林美華' }
+    const requestsOf = (fetchMock: ReturnType<typeof stubApi>) => fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET').map(([url, init]) => `${init?.method} ${String(url)} ${init?.body ?? ''}`.trim())
+
+    it('says what is unfinished before the link goes out and lets the designer open the signature', async () => {
+      let done = false
+      const fetchMock = stubApi([], (url) => {
+        if (url.endsWith('/construction-finished')) {
+          done = true
+          return caseData
+        }
+        if (url.endsWith('/acceptance-link')) {
+          return done
+            ? { token: 'acc', canClose: true }
+            : { token: 'acc', canClose: true, workLeft: { visits: [{ trade: '木作', crewName: '阿木', startsOn: '2026-12-01', endsOn: '2026-12-03', reported: true }], trades: ['窗簾'] } }
+        }
+      })
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+
+      const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
+      expect(within(warning).getByText('還沒全部做完，業主現在不能簽驗收')).toBeInTheDocument()
+      expect(within(warning).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['木作 阿木說做完了，等你確認', '窗簾還沒排師傅'])
+      expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+
+      fireEvent.click(within(warning).getByRole('button', { name: '都做完了，讓業主簽' }))
+      expect(await screen.findByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('全部改好後可以直接在連結上簽認驗收')))
+      expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link', 'PUT /api/cases/7/construction-finished {"finished":true}', 'POST /api/cases/7/acceptance-link'])
+    })
+
+    it('can send only the progress, and never offers to close work that has not come', async () => {
+      const fetchMock = stubApi([], (url) =>
+        url.endsWith('/acceptance-link') ? { token: 'acc', canClose: false, workLeft: { notStarted: true, visits: [{ trade: '拆除', startsOn: '2027-01-05', endsOn: '2027-01-06', coming: true }] } } : undefined,
+      )
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
+      expect(within(warning).getByText('還沒開工，業主現在不能簽驗收')).toBeInTheDocument()
+      expect(within(warning).queryByRole('button', { name: '都做完了，讓業主簽' })).not.toBeInTheDocument()
+
+      fireEvent.click(within(warning).getByRole('button', { name: '先只給業主看改善進度' }))
+      const line = await screen.findByRole('link', { name: '傳到 LINE' })
+      expect(line).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('工程全部做完後，我會再請您簽認驗收')))
+      expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
+    })
+
+    it('cancels a mistaken acceptance with a reason and keeps the old signature in sight', async () => {
+      const kept = { id: 3, acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '林美華', signature: 'data:image/png;base64,AAAA', reason: '還沒做完就簽了', cancelledAt: '2026-12-21T02:00:00Z' }
+      const fetchMock = stubApi([], (url) => {
+        if (url.endsWith('/acceptance/cancel')) {
+          return { holds: [], cancelled: [kept] }
+        }
+      })
+      const onChanged = vi.fn()
+      render(<PunchTab caseData={accepted} onChanged={onChanged} />)
+      fireEvent.click(await screen.findByRole('button', { name: '取消驗收' }))
+      const confirm = await screen.findByRole('alertdialog', { name: '取消驗收' })
+      fireEvent.click(within(confirm).getByRole('button', { name: '確定取消驗收' }))
+      expect(await within(confirm).findByText('請選或寫下原因')).toBeInTheDocument()
+
+      fireEvent.click(within(confirm).getByRole('button', { name: '還沒做完就簽了' }))
+      fireEvent.click(within(confirm).getByRole('button', { name: '確定取消驗收' }))
+      expect(await screen.findByText('取消過的驗收（1）')).toBeInTheDocument()
+      expect(screen.getByText(/取消：還沒做完就簽了$/)).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: '林美華 的簽名', hidden: true })).toHaveAttribute('src', kept.signature)
+      expect(onChanged).toHaveBeenCalled()
+      expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance/cancel {"reason":"還沒做完就簽了"}'])
+    })
+
+    it('says what has to be undone first', async () => {
+      stubApi([], (url) => (url.endsWith('/acceptance') ? { holds: [{ kind: 'payment_requested', name: '第 3 期 驗收款', milestoneId: 12 }], cancelled: [] } : undefined))
+      render(<PunchTab caseData={accepted} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '取消驗收' }))
+      const blocked = await screen.findByRole('group', { name: '不能取消驗收' })
+      expect(within(blocked).getByText('「第 3 期 驗收款」已經請款，先撤回請款')).toBeInTheDocument()
+      expect(within(blocked).getByRole('link', { name: '去撤回' })).toHaveAttribute('href', '/cases/7?tab=payments#payment-12')
+      expect(screen.queryByRole('button', { name: '確定取消驗收' })).not.toBeInTheDocument()
+    })
   })
 })

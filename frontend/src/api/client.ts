@@ -426,7 +426,6 @@ export const api = {
   setPunchItemFixed: (id: number, fixed: boolean) =>
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
-  acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
   recordAcceptanceReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/acceptance-reminded`),
   dispatchPunchTrade: (caseId: number, trade: string) =>
     request<PunchDispatch>('POST', `/cases/${caseId}/punch-dispatch`, punchDispatchInput({ trade })),

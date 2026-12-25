@@ -282,6 +282,9 @@ type shareAcceptance struct {
 	Signed     bool              `json:"signed"`
 
 	WarrantyEndsOn string `json:"warrantyEndsOn,omitempty"`
+
+	Unfinished  stagePhase `json:"unfinished,omitempty"`
+	CancelledAt *time.Time `json:"cancelledAt,omitempty"`
 }
 
 type confirmRequest struct {
@@ -467,11 +470,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.unseenDecideDays = view.Progress.unseenDecideDays
 		return view, err
 	case store.ShareAcceptance:
-		items, err := a.store.ListPunchItems(ctx, link.CaseID)
-		for index := range items {
-			items[index] = items[index].ForClient()
-		}
-		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
+		view.Acceptance, err = a.shareAcceptanceView(ctx, c)
 		if c.AcceptedAt != nil {
 			view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
 			if c.Warranty != nil {
@@ -733,7 +732,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if design.OpenOnly {
 		designSteps, openDesignSteps = nil, designSteps
 	}
-	stage := progressStage(c, plan.assignments, scope.UnscheduledTrades, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei())
+	stage := progressStage(c, plan.assignments, scope, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei())
 	stage = progressStageWithDesign(stage, c.StartOn, designStageOf(stageFacts, sources, nil, "").forClient())
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {

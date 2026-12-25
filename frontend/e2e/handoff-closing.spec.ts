@@ -93,11 +93,23 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '油漆', name: '全室粉刷', unit: '式', quantity: 1, unitPrice: 60000 }])
   const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
-  const acceptance = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/acceptance-link`)
+  await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '油漆', crewName: `阿漆${suffix}`, crewPhone: '', startsOn: taipeiDaysFromToday(-3), endsOn: taipeiDaysFromToday(-1), note: '' })
   await apiCall(page, 'POST', `/cases/${caseId}/handover-items`, { name: handoverItem, quantity: 1, note: '', photoId: null })
   const handover = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/handover-link`)
   const { client, clientPage, clientFailures } = await openClient(browser)
   const closingButton = clientPage.getByRole('link', { name: /結案資料/ })
+  const signButton = clientPage.getByRole('button', { name: '我確認驗收完成' })
+  const acceptancePath = async (title: string) => {
+    await expect(page.getByText(title, { exact: true })).toBeVisible()
+    return (await page.getByRole('link', { name: '預覽業主畫面' }).first().getAttribute('href')) ?? ''
+  }
+  const signAcceptance = async () => {
+    await clientPage.getByLabel('您的姓名').fill('簡美玲')
+    await signOnPad(clientPage)
+    await signButton.click()
+    await expect(clientPage.getByText(/簡美玲 已於 .+簽認驗收完成/)).toBeVisible()
+  }
+  let firstAcceptancePath = ''
 
   await test.step('before acceptance the progress link has no closing pack entry', async () => {
     await clientPage.goto(`/s/${progress.token}`)
@@ -107,12 +119,40 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     expect(response.status()).toBe(404)
   })
 
-  await test.step('client signs the acceptance', async () => {
-    await clientPage.goto(`/s/${acceptance.token}`)
-    await clientPage.getByLabel('您的姓名').fill('簡美玲')
-    await signOnPad(clientPage)
-    await clientPage.getByRole('button', { name: '我確認驗收完成' }).click()
-    await expect(clientPage.getByText(/簡美玲 已於 .+簽認驗收完成/)).toBeVisible()
+  await test.step('the designer is warned while a crew has not finished, and the client sees progress only', async () => {
+    await page.goto(`/cases/${caseId}?tab=punch`)
+    await page.getByRole('button', { name: '驗收連結給業主' }).click()
+    const warning = page.getByRole('group', { name: '還沒做完就傳驗收連結' })
+    await expect(warning).toContainText(`油漆 阿漆${suffix}`)
+    await warning.getByRole('button', { name: '先只給業主看改善進度' }).click()
+    firstAcceptancePath = await acceptancePath('傳改善進度，業主還不能簽')
+    await clientPage.goto(firstAcceptancePath)
+    await expect(clientPage.getByText('工程還在進行，全部完成後可以在這裡簽認驗收。')).toBeVisible()
+    await expect(signButton).toHaveCount(0)
+  })
+
+  await test.step('client signs once the designer says all work is done', async () => {
+    await page.reload()
+    await page.getByRole('button', { name: '驗收連結給業主' }).click()
+    await page.getByRole('button', { name: '都做完了，讓業主簽' }).click()
+    expect(await acceptancePath('驗收連結')).toBe(firstAcceptancePath)
+    await clientPage.reload()
+    await signAcceptance()
+  })
+
+  await test.step('the designer cancels the acceptance and the client signs the new link', async () => {
+    await page.reload()
+    await page.getByRole('button', { name: '取消驗收', exact: true }).click()
+    const form = page.getByRole('alertdialog', { name: '取消驗收' })
+    await form.getByRole('button', { name: '還沒做完就簽了' }).click()
+    await form.getByRole('button', { name: '確定取消驗收' }).click()
+    await expect(page.getByText('取消過的驗收（1）')).toBeVisible()
+    await page.getByRole('button', { name: '驗收連結給業主' }).click()
+    const newPath = await acceptancePath('驗收連結')
+    expect(newPath).not.toBe(firstAcceptancePath)
+    await clientPage.goto(newPath)
+    await expect(clientPage.getByText(/您先前的驗收簽名已在 .+ 取消/)).toBeVisible()
+    await signAcceptance()
   })
 
   await test.step('closing page shows acceptance and warranty but no handover record yet', async () => {
