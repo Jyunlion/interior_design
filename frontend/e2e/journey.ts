@@ -4,10 +4,14 @@ export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
+function isCoverDeletedByAnotherSpec(page: Page, response: Response): boolean {
+  return response.status() === 404 && /\/api\/photos\/\d+\?size=thumb$/.test(response.url()) && new URL(page.url()).pathname === '/'
+}
+
 export function failedApiCalls(page: Page): string[] {
   const failures: string[] = []
   page.on('response', (response: Response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
+    if (response.url().includes('/api/') && response.status() >= 400 && !isCoverDeletedByAnotherSpec(page, response)) {
       failures.push(`${response.status()} ${response.request().method()} ${response.url()}`)
     }
   })
