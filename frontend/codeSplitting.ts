@@ -2,9 +2,9 @@ import { resolve } from 'node:path'
 
 type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
-type Reach = Record<'entry' | 'share' | 'home' | 'case', Set<string>>
+type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case', Set<string>>
 
-const chunkNames = ['core', 'shared', 'designer', 'home', 'case'] as const
+const chunkNames = ['core', 'routes', 'shared', 'designer', 'home', 'case'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
@@ -35,6 +35,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (reach.entry.has(id)) {
     return 'core'
   }
+  if (reach.routes.has(id)) {
+    return reach.share.has(id) ? 'core' : 'routes'
+  }
   const onHome = reach.home.has(id)
   const onCase = reach.case.has(id)
   if (!onHome && !onCase) {
@@ -55,6 +58,7 @@ export function firstLoadGroups() {
     name: (id: string, graph: ModuleGraph) => {
       reach ??= {
         entry: reachableFrom(graph, 'main.tsx'),
+        routes: reachableFrom(graph, 'DesignerApp.tsx'),
         share: reachableFrom(graph, 'sharePage.ts', true),
         home: reachableFrom(graph, 'pages/CaseListPage.tsx'),
         case: reachableFrom(graph, 'pages/CaseDetailPage.tsx'),

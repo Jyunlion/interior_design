@@ -104,6 +104,20 @@ func TestDesignerPagesPreloadOnlyTheirFirstChunks(t *testing.T) {
 	}
 }
 
+func TestOnlyDesignerPagesPreloadTheDesignerRoutes(t *testing.T) {
+	t.Parallel()
+	manifest := strings.Replace(shareFixtureManifest, "{\n", `{
+  "_routes-r1.js": {"file": "assets/routes-r1.js", "name": "routes", "imports": ["_core-k0.js"]},
+`, 1)
+	handler := NewRouter(Config{StaticDir: writeStaticFixture(t, map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": manifest})})
+	const link = `<link rel="modulepreload" crossorigin href="/assets/routes-r1.js">`
+	for path, want := range map[string]int{"/": 1, "/login": 1, "/cases/1": 1, "/cases/1?tab=payments": 1, "/quotes/3": 1, "/s/token123": 0} {
+		if got := strings.Count(fetchStatic(t, handler, path, "").Body.String(), link); got != want {
+			t.Errorf("%s preloads the designer routes %d times, want %d", path, got, want)
+		}
+	}
+}
+
 func TestSPAHandlerShareIndexFollowsNewBuild(t *testing.T) {
 	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{
@@ -170,9 +184,9 @@ func TestDesignerChunkNamesMatchTheBuild(t *testing.T) {
 	t.Parallel()
 	source, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "codeSplitting.ts"))
 	if err != nil {
-		t.Fatalf("chunk names moved, update homeChunk, caseChunk and designerChunk: %v", err)
+		t.Fatalf("chunk names moved, update routesChunk, homeChunk, caseChunk and designerChunk: %v", err)
 	}
-	if want := "const chunkNames = ['core', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "']"; !strings.Contains(string(source), want) {
+	if want := "const chunkNames = ['core', '" + routesChunk + "', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "']"; !strings.Contains(string(source), want) {
 		t.Errorf("codeSplitting.ts has no %q", want)
 	}
 }

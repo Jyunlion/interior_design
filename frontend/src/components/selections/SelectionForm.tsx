@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { materialsApi } from '../../api/client.ts'
+import { materialsApi } from '../../api/materials.ts'
 import type { NewSelectionInput, Selection, SelectionDeadline, SelectionInput } from '../../api/types.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { intakePhotoUrl } from '../../api/client.ts'
+import { intakePhotoUrl } from '../../api/intakes.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { useBackLayer } from '../../lib/backLayer.ts'

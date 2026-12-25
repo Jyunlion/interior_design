@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const budgetsKB = { js: 103, css: 20 }
+const budgetsKB = { js: 92, css: 20 }
 const firstLoadBudgetsKB = { home: 207, case: 225 }
 const distDir = process.argv[2] ?? 'dist'
 
@@ -32,9 +32,9 @@ for (const kind of Object.keys(budgetsKB)) {
 const manifest = JSON.parse(readFileSync(join(distDir, '.vite/manifest.json'), 'utf8'))
 
 function firstLoadFiles(chunkName) {
-  const start = Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === chunkName)
-  if (!start) return null
-  const keys = new Set(['index.html', start])
+  const starts = ['routes', chunkName].map((name) => Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === name))
+  if (starts.includes(undefined)) return null
+  const keys = new Set(['index.html', ...starts])
   for (const key of keys) for (const imported of manifest[key].imports ?? []) keys.add(imported)
   return [...keys].map((key) => manifest[key].file)
 }
@@ -43,7 +43,7 @@ for (const [chunkName, budget] of Object.entries(firstLoadBudgetsKB)) {
   const files = firstLoadFiles(chunkName)
   if (!files) {
     failed = true
-    console.error(`no chunk named ${chunkName} in the manifest`)
+    console.error(`no chunk named routes or ${chunkName} in the manifest`)
     continue
   }
   const total = files.reduce((sum, file) => sum + gzipKB(file), 0)

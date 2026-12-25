@@ -1,4 +1,5 @@
-import { api, materialsApi } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
+import { materialsApi } from '../../api/materials.ts'
 import type { Selection } from '../../api/types.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { selectionTitle } from '../../lib/selections.ts'

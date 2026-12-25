@@ -1,4 +1,4 @@
-import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
+import { CaseDetailPage, CaseListPage, DesignerApp, LoginPage } from './homePages.ts'
 import { isSharePath, SharePage } from './sharePage.ts'
 
 export function firstPage(pathname: string) {
@@ -13,4 +13,9 @@ export function firstPage(pathname: string) {
     return CaseListPage
   }
   return /^\/cases\/\d+\/?$/.test(pathname) ? CaseDetailPage : null
+}
+
+export function loadFirstPage(pathname: string): Promise<unknown> {
+  const app = isSharePath(pathname) ? undefined : DesignerApp.preload()
+  return Promise.all([app, firstPage(pathname)?.preload()])
 }

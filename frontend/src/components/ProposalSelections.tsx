@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
+import { materialsApi } from '../api/materials.ts'
 import type { Proposal, ProposalSelection, Selection } from '../api/types.ts'
 import { chosenMaterials, likelyMaterial, pretickedMaterial, type ProposalMaterial } from '../lib/proposalSelections.ts'
 import { openTrades, suggestedTrade } from '../lib/selectionTrades.ts'

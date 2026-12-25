@@ -1,5 +1,6 @@
 import { type DragEvent, useRef, useState } from 'react'
-import { materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
+import { photoUrl, thumbUrl } from '../../api/client.ts'
+import { materialsApi } from '../../api/materials.ts'
 import type { ProposalItemInput } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { type DropSpot, type LaidPhoto, laidOut, type PhotoPlace } from '../../lib/proposalLayout.ts'

@@ -1,5 +1,6 @@
 import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { materialPhotoUrl, materialsApi, thumbUrl } from '../api/client.ts'
+import { thumbUrl } from '../api/client.ts'
+import { materialPhotoUrl, materialsApi } from '../api/materials.ts'
 import type { Material } from '../api/types.ts'
 import { everyMaterial, filterMaterials, type MaterialFind, materialPrice, materialTrades, materialVendorLine } from '../lib/materials.ts'
 import { sameTrade } from '../lib/tradeKey.ts'

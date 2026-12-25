@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage, intakeApi, thumbUrl } from '../../api/client.ts'
+import { errorMessage, thumbUrl } from '../../api/client.ts'
+import { intakeApi } from '../../api/intakes.ts'
 import { portfolioApi, portfolioPhotoUrl } from '../../api/portfolio.ts'
 import type { ClientIntake, Portfolio, PortfolioLink, PortfolioWork } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { errorMessage, intakeApi } from '../../api/client.ts'
+import { errorMessage } from '../../api/client.ts'
+import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'

@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { errorMessage, intakeApi, shareIntakePhotoUrl } from '../../api/client.ts'
+import { errorMessage } from '../../api/client.ts'
+import { intakeApi, shareIntakePhotoUrl } from '../../api/intakes.ts'
 import type { ClientIntakeForm, ClientIntakeShare, IntakeHouseType } from '../../api/types.ts'
 import { houseTypes, intakeSummary, parseAreaPing } from '../../lib/clientIntakes.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
