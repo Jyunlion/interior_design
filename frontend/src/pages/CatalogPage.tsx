@@ -19,6 +19,8 @@ import { deskPart } from '../lib/deskPart.ts'
 import type { CatalogDeskProps } from '../components/desk/CatalogDesk.tsx'
 import type { SaveCatalogItem } from '../components/desk/CatalogGridRow.tsx'
 import '../styles/catalog.css'
+import '../styles/chip-strip.css'
+import '../styles/library-find.css'
 import '../styles/list-cards.css'
 
 type Editing = { item: CatalogItem | null; place: string }
@@ -171,7 +173,7 @@ function CatalogPage() {
   }
 
   const findRow = (
-    <div className="catalog-find">
+    <div className="library-find">
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => search(e.target.value)} />
       <button ref={addButton} type="button" className="button button--secondary" onClick={() => setEditing({ item: null, place: '' })}>
         ＋ 新增項目
@@ -265,7 +267,7 @@ function CatalogPage() {
       <LibrarySwitch />
       {findRow}
       {unpriced.length > 0 && (
-        <div className="chip-row" role="group" aria-label="篩選項目庫">
+        <div className="chip-strip" role="group" aria-label="篩選項目庫">
           <button
             type="button"
             className={`chip-link${filtering ? ' chip-link--active' : ''}`}

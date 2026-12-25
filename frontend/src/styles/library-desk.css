@@ -1,47 +1,3 @@
-@media screen and (min-width: 768px) {
-  .page--wide .material-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--tile, 176px), 1fr));
-    gap: 20px 16px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  .page--wide .material-list > li {
-    border: 0;
-  }
-
-  .page--wide .material-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 0;
-    border-radius: var(--radius-control);
-    scroll-margin: calc(var(--header-height) + 12px) 0 16px;
-  }
-
-  .page--wide .material-row:active {
-    background: none;
-  }
-
-  .page--wide .material-row > .material-thumb {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    border-radius: var(--radius-control);
-  }
-
-  .page--wide .material-row > .material-thumb--blank {
-    border: 1px solid var(--rule);
-  }
-
-  .page--wide .material-row > .chevron {
-    display: none;
-  }
-}
-
 @media screen and (min-width: 1024px) {
   .page--wide.inspirations {
     row-gap: 8px;
@@ -132,21 +88,50 @@
     --desk-side: clamp(384px, 34vw, 440px);
   }
 
-  .page--wide .material-find {
-    display: flex;
-    gap: 8px;
+  .page.materials .library-find {
+    position: static;
+    margin: 0;
+    padding: 0;
   }
 
-  .page--wide .material-find > .button {
-    flex: none;
-  }
-
-  .page--wide .material-find > .input {
+  .page.materials .library-find > .input {
     flex: 0 1 480px;
     margin-right: auto;
   }
 
-  .material-row[aria-current] {
+  .page.materials .chip-strip {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+
+  .page.materials .material-card {
+    line-height: 1.5;
+    scroll-margin: calc(var(--header-height) + 12px) 0 16px;
+  }
+
+  .page.materials .material-card__photo {
+    margin-bottom: 8px;
+  }
+
+  .page.materials .material-card__spec {
+    margin-top: 2px;
+    display: block;
+    color: inherit;
+    font-size: 1rem;
+  }
+
+  .page.materials .material-card__price {
+    display: none;
+  }
+
+  .page.materials .material-card__vendor {
+    margin-top: 2px;
+    display: block;
+    color: var(--muted);
+  }
+
+  .material-card[aria-current] {
     outline: 3px solid var(--primary);
     outline-offset: 5px;
   }
@@ -204,7 +189,7 @@
     display: none;
   }
 
-  .material-list {
+  .page.materials .material-grid {
     --tile: 220px;
   }
 }
