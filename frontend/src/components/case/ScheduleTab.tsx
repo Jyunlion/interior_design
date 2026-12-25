@@ -50,7 +50,7 @@ import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, worki
 import { shareUrl } from '../../lib/share.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
-import { dayOfVisit, emptyDaysBefore, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
+import { dayOfVisit, emptyDaysBefore, restReason, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -259,7 +259,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   if (assignments && settledBefore === null) {
     setSettledBefore(placed.filter(({ settled }) => settled).map(({ assignment }) => assignment.id))
   }
-  const grouped = placed.map((visit) => ({ ...visit, group: visitGroup(visit.assignment, today, visit.settled && (settledBefore ?? []).includes(visit.assignment.id)) }))
+  const grouped = placed.map((visit) => ({ ...visit, group: visitGroup(visit.assignment, caseData.workCalendar, today, visit.settled && (settledBefore ?? []).includes(visit.assignment.id)) }))
   const inGroup = (group: VisitGroup) => grouped.filter((visit) => visit.group === group).map(({ assignment }) => assignment)
   const finished = inGroup('finished')
   const arrivedAt = `${arrival}${hash}`
@@ -360,8 +360,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ul className="visits">
         {visitGroups.flatMap((group) => {
           const visits = grouped.filter((visit) => visit.group === group)
-          const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length} />
-          const issues = group === 'now' && (
+          const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} restReason={visits.length > 0 ? restReason(visits[0].assignment, caseData.workCalendar, today) : ''} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length && inGroup('resting').length === 0} />
+          const issues = group === 'resting' && (
             <li key="issues" className="visits__issues">
               <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
             </li>
@@ -369,7 +369,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           return [
             head,
             ...visits.flatMap(({ assignment, waits }, index) => {
-              const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
+              const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('resting'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
               return [
                 emptyDays >= notedEmptyDays && (
                   <li key={`empty-${assignment.id}`} className="visits__empty">
@@ -885,6 +885,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
   const changesSeen = changesSeenText(assignment)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
   const tape = visitTape(assignment, calendar, today)
+  const inProgress = group === 'now' || group === 'resting'
   const sharing = linkToken !== '' || reply !== null || news !== null
   const payWaiting = payUnconfirmed(assignment)
   const withPay = payIncluded ?? payWaiting
@@ -1042,7 +1043,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
         {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
       </span>
       <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
-      {group === 'now' && dayOfVisit(tape) && <span className="visit__day">{dayOfVisit(tape)}</span>}
+      {inProgress && dayOfVisit(tape, group === 'resting') && <span className="visit__day">{dayOfVisit(tape, group === 'resting')}</span>}
     </>
   )
   const foldRow = fold && (
@@ -1081,7 +1082,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     return (
       <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
         {foldRow}
-        {(group === 'now' || (leads && group === 'coming')) && foot}
+        {(inProgress || (leads && group === 'coming')) && foot}
         {confirm}
       </li>
     )

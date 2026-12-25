@@ -129,7 +129,7 @@ function SiteReminders({ reminders, assignments, onChanged, ...shared }: Props) 
           {reminders.length === 0 && <span>都處理好了</span>}
         </span>
         <span className="reminders__more">
-          {open ? '收起' : `共 ${reminders.length} 件`}
+          {open ? '收起' : '展開'}
           <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
         </span>
       </button>

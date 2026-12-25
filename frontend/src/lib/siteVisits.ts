@@ -1,29 +1,37 @@
 import type { CaseCrewAssignment, WorkCalendar } from '../api/types.ts'
 import { addDays } from './schedule.ts'
 import { daysBetween } from './todos.ts'
-import { crewCalendar, workingDaysBetween } from './workCalendar.ts'
+import { crewCalendar, offReason, workingDaysBetween } from './workCalendar.ts'
 
-export type VisitGroup = 'now' | 'closing' | 'coming' | 'finished'
+export type VisitGroup = 'now' | 'resting' | 'closing' | 'coming' | 'finished'
 
-export const visitGroups: VisitGroup[] = ['now', 'closing', 'coming', 'finished']
+export const visitGroups: VisitGroup[] = ['now', 'resting', 'closing', 'coming', 'finished']
 
-type Dated = Pick<CaseCrewAssignment, 'startsOn' | 'endsOn' | 'doneAt'>
+type Dated = Pick<CaseCrewAssignment, 'startsOn' | 'endsOn' | 'doneAt'> & { sundayWork?: boolean }
 
-export function visitGroup({ startsOn, endsOn, doneAt }: Dated, today: string, settled: boolean): VisitGroup {
+export function visitGroup(visit: Dated, calendar: WorkCalendar | undefined, today: string, settled: boolean): VisitGroup {
+  const { startsOn, endsOn, doneAt } = visit
   if (settled) {
     return 'finished'
   }
   if (doneAt !== null || endsOn < today) {
     return 'closing'
   }
-  return startsOn <= today ? 'now' : 'coming'
+  if (startsOn > today) {
+    return 'coming'
+  }
+  return restReason(visit, calendar, today) ? 'resting' : 'now'
+}
+
+export function restReason({ sundayWork }: Pick<Dated, 'sundayWork'>, calendar: WorkCalendar | undefined, today: string): string {
+  return offReason(crewCalendar(calendar, sundayWork), today)
 }
 
 export type VisitTape = { days: number; gone: number }
 
 const longestTape = 30
 
-export function visitTape(visit: Dated & { sundayWork?: boolean }, calendar: WorkCalendar | undefined, today: string): VisitTape {
+export function visitTape(visit: Dated, calendar: WorkCalendar | undefined, today: string): VisitTape {
   const own = crewCalendar(calendar, visit.sundayWork)
   const days = Math.max(workingDaysBetween(own, visit.startsOn, visit.endsOn), 1)
   if (visit.doneAt !== null || visit.endsOn < today) {
@@ -36,8 +44,11 @@ export function tapeTicks({ days }: VisitTape): number {
   return Math.min(days, longestTape)
 }
 
-export function dayOfVisit({ days, gone }: VisitTape): string {
-  return days > 1 && gone > 0 ? `第 ${gone} 天，共 ${days} 天` : ''
+export function dayOfVisit({ days, gone }: VisitTape, resting = false): string {
+  if (days <= 1 || gone === 0) {
+    return ''
+  }
+  return resting ? `已做 ${gone} 天，共 ${days} 天` : `第 ${gone} 天，共 ${days} 天`
 }
 
 export function emptyDaysBefore(visit: Dated, earlier: Dated[], calendar: WorkCalendar | undefined, today: string): number {

@@ -14,6 +14,7 @@ var waitingSinceColumn = `json_strip_nulls(json_build_object(
 	'crewChangeDrafts', (SELECT MIN(i.created_at) FROM change_orders o JOIN crew_issues i ON i.change_order_id = o.id JOIN crew_assignments ka ON ka.id = i.crew_assignment_id
 		WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderDraft) + `' AND o.parked_at IS NULL AND i.status = '` + string(CrewIssueHandled) + `' AND i.waiting AND ka.done_at IS NULL),
 	'crewResults', (SELECT MIN(o.decided_at) FROM crew_issues i JOIN change_orders o ON o.id = i.change_order_id WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
+	'crewReschedules', (SELECT MIN(ka.reschedule_requested_at) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ` + crewAsksReschedule + `),
 	'clientReplies', ` + clientReplySince + `,
 	'transferReports', (SELECT MIN(tr.reported_at) FROM payment_transfer_reports tr JOIN payment_milestones m ON m.id = tr.milestone_id
 		WHERE m.case_id = cases.id AND tr.resolution = '' AND ` + awaitingClientPayment + `),

@@ -138,6 +138,9 @@ type CaseSummary struct {
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned,omitempty"`
 
+	CrewReschedules []CrewRescheduleAsk `json:"crewReschedules,omitempty"`
+	CrewDatesUntold []UntoldCrewDates   `json:"crewDatesUntold,omitempty"`
+
 	AddedAfterDone       []domain.TradeToSchedule `json:"addedAfterDone,omitempty"`
 	OutdatedCreditQuotes []int64                  `json:"outdatedCreditQuotes,omitempty"`
 	UnsentSharesBlocking int                      `json:"unsentSharesBlocking,omitempty"`
@@ -573,7 +576,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		c.Warranty = warrantyOf(c, now)
 		summary.WarrantyCheckinDue = c.warrantyCheckinDue()
 		summary.DelayRisks = delayRisks(c, parseOpenCrewEntries(openCrew), today)
-		if err := summary.addPendingFollowUps(followUps); err != nil {
+		if err := summary.addPendingFollowUps(followUps, today); err != nil {
 			return nil, err
 		}
 		if summary.DesignStepsDue, err = parseDueDesignSteps(designSteps); err != nil {

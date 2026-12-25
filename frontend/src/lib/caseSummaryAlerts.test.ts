@@ -7,7 +7,7 @@ import { alertTiming, sortCaseAlerts, splitCaseAlerts, type CaseAlert } from './
 import { caseSummaryAlerts, homeTaskAlerts } from './caseSummaryAlerts.ts'
 import { todayInTaipei } from './format.ts'
 import { homeTasks, notOnCasePage } from './homeTasks.ts'
-import { addDays } from './schedule.ts'
+import { addDays, formatDay } from './schedule.ts'
 import { focusCounts, todayTaskOrder, todayTasks, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 
 const today = todayInTaipei()
@@ -36,6 +36,8 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'stopNotice'
   crewIssuesWaiting: { openCrewIssues: 1, waitingCrewIssues: 1 },
   crewChangeDrafts: { crewChangeDrafts: [4] },
   crewResults: { crewResultsToTell: [4] },
+  crewReschedules: { crewReschedules: [{ assignmentId: 9, trade: '水電', crewName: '阿明', startsOn: addDays(today, 4), endsOn: addDays(today, 5), wantsStartsOn: addDays(today, 11) }] },
+  crewDatesUntold: { crewDatesUntold: [{ assignmentId: 10, trade: '木作', startsOn: addDays(today, 11), endsOn: addDays(today, 12), knownStartsOn: addDays(today, 2) }] },
   delayRisk: { delayRisks: [{ kind: 'unreported', assignmentId: 3, trade: '木作', endsOn: addDays(today, -2) }] },
   payables: { payablesDue: 1, payablesDueAmount: 9000, payablesDueOn: today },
   billing: { billingReady: 2, retentionDue: 1 },
@@ -154,6 +156,8 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   changeDrafts: homeSamples.changeDrafts,
   outdatedCreditQuotes: homeSamples.quoteCredit,
   crewResultsToTell: homeSamples.crewResults,
+  crewReschedules: homeSamples.crewReschedules,
+  crewDatesUntold: homeSamples.crewDatesUntold,
   selectionsToRedo: homeSamples.selectionsToRedo,
   selectionsToPrice: homeSamples.selectionsToPrice,
   selectionsToOrder: homeSamples.selectionsToOrder,
@@ -244,7 +248,7 @@ describe('crews entering soon', () => {
   it('names the first crew and leaves the ones after seven days to the schedule', () => {
     const later = crew(addDays(today, 8), [{ kind: 'crew', sent: true }])
     const [row] = caseSummaryAlerts(caseWith({ crewReadiness: [...missingSelection, later] }), today)
-    expect(row).toMatchObject({ title: '進場前還缺東西', onSite: false, dueOn: tomorrow })
+    expect(row).toMatchObject({ title: '進場前還缺東西', siteDay: tomorrow, dueOn: tomorrow })
     expect(row.note).toContain('還缺 1 項選材')
     expect(alertTiming(row, today)).toBe('明天進場')
     expect(row.note).not.toContain('另有')
@@ -263,12 +267,12 @@ describe('one ranking for home and the case page', () => {
   const enteredWithoutOrder: Sample = { selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: addDays(today, -4), orderBy: '' }] }
   const merged = (alerts: CaseAlert[]) => alerts.filter(({ key }) => key !== 'waitingClient')
 
-  it('leads with people on site doing the wrong thing, then today and tomorrow, then money', () => {
+  it('leads with who enters tomorrow, then people on site doing the wrong thing, then what is due today and tomorrow, then money', () => {
     const c = caseWith({ ...working, ...enteredWithoutOrder, ...homeSamples.billing, ...homeSamples.payables, ...homeSamples.designSteps, ...homeSamples.crewClaims, crewReadiness: missingSelection })
     const { all, shown, folded, foldedUrgent } = splitCaseAlerts(caseSummaryAlerts(c, today), today)
-    expect(likes(all)).toEqual(['drawingUpdates', 'selectionsToOrder', 'designSteps', 'crewReadiness', 'payables', 'billing', 'crewClaims'])
+    expect(likes(all)).toEqual(['crewReadiness', 'drawingUpdates', 'selectionsToOrder', 'designSteps', 'payables', 'billing', 'crewClaims'])
     expect(shown).toHaveLength(3)
-    expect(likes(folded)).toEqual(['crewReadiness', 'payables', 'billing', 'crewClaims'])
+    expect(likes(folded)).toEqual(['designSteps', 'payables', 'billing', 'crewClaims'])
     expect(foldedUrgent).toBe(4)
   })
 
@@ -282,8 +286,15 @@ describe('one ranking for home and the case page', () => {
     expect(alsoHome).toEqual(atHome)
   })
 
+  it('opens the visit a crew wants to move and says when it was planned', () => {
+    const [row] = caseSummaryAlerts(caseWith({ ...homeSamples.crewReschedules, waitingSince: { crewReschedules: addDays(today, -3) } }), today)
+    expect(alertTiming(row, today)).toBe(`${formatDay(addDays(today, 4))}前`)
+    expect(row).toMatchObject({ like: 'crewReschedules', opens: { to: '/cases/7?tab=schedule#schedule-9' }, dueOn: addDays(today, 4) })
+    expect(row.title).toMatch(/^水電 阿明 要改期：/)
+  })
+
   it('counts everything that goes wrong on site as urgent when three rows cannot hold it', () => {
-    const site = (n: number): CaseAlert => ({ key: `site-${n}`, title: '', opens: { to: '/' }, onSite: true })
+    const site = (n: number): CaseAlert => ({ key: `site-${n}`, title: '', opens: { to: '/' }, siteDay: today })
     const { shown, folded, foldedUrgent } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
     expect(shown).toHaveLength(3)
     expect(folded).toHaveLength(5)

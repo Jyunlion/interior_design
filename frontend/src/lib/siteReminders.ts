@@ -30,7 +30,7 @@ type Sources = {
 
 export function silentCrews(visits: CaseCrewAssignment[], today: string): SilentCrew[] {
   return visits.flatMap((visit) => {
-    if (visit.doneAt !== null || visit.endsOn < today || !startsSoon(visit.startsOn, today)) {
+    if (visit.reschedule || visit.doneAt !== null || visit.endsOn < today || !startsSoon(visit.startsOn, today)) {
       return []
     }
     if (unseenChangeText(visit) !== '') {

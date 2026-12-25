@@ -140,6 +140,8 @@ export type CaseSummary = {
   crewReadiness?: CrewReadiness[]
   unseenDrawings?: UnseenDrawing[]
   unseenCrewChanges?: UnseenCrewChange[]
+  crewReschedules?: CrewRescheduleAsk[]
+  crewDatesUntold?: UntoldCrewDates[]
   crewChangeDrafts?: number[]
   changeDrafts?: number[]
   outdatedCreditQuotes?: number[]
@@ -4812,3 +4814,9 @@ export type StudioCostPayment = StudioCostDue & { costId: number; once?: boolean
 export type StudioCost = StudioCostInput & { id: number; keepsPast: boolean; editFrom: string; months: StudioCostDue[] }
 
 export type StudioCosts = { today: string; monthlyTotal: number; costs: StudioCost[]; savedId?: number }
+
+type PendingCrewDates = CrewDates & { assignmentId: number; trade: string; crewName?: string }
+
+export type CrewRescheduleAsk = PendingCrewDates & { wantsStartsOn: string }
+
+export type UntoldCrewDates = PendingCrewDates & { knownStartsOn: string }

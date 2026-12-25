@@ -60,6 +60,31 @@ describe('ScheduleTab', () => {
     expect(screen.getByRole('button', { name: /^做完了/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('says the site cannot work today and how many days are done, as home does', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: '2026-01-01T00:00:00Z', confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const visits = [{ ...base, id: 2, trade: '拆除', crewName: '阿忠', startsOn: addDays(today, -4), endsOn: addDays(today, 1) }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? visits : []))))
+    render(<ScheduleTab caseData={{ ...caseData, workCalendar: { offWeekdays: [], offDates: [{ date: today, reason: '行憲紀念日' }] } }} />, { wrapper: MemoryRouter })
+    expect(await screen.findByRole('heading', { name: '今天不能施工 行憲紀念日' })).toBeInTheDocument()
+    expect(screen.queryByText(/今天在場|今天沒有人在場/)).toBeNull()
+    expect(screen.getByText('已做 4 天，共 5 天')).toBeInTheDocument()
+  })
+
+  it('counts crews that have not answered once, without a second total', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const visits = [
+      { ...base, id: 2, trade: '拆除', crewName: '阿忠', startsOn: addDays(today, 1), endsOn: addDays(today, 1) },
+      { ...base, id: 3, trade: '水電', crewName: '阿明', startsOn: addDays(today, 2), endsOn: addDays(today, 2) },
+    ]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? visits : []))))
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const [line] = within(await screen.findByRole('region', { name: '工地要處理的事' })).getAllByRole('button')
+    expect(line.textContent).toMatch(/^2 組師傅還沒回覆/)
+    expect(line.textContent).not.toMatch(/共 \d+ 件/)
+  })
+
   it('warns about expired accident insurance and copies the crew roster for the building office', async () => {
     const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
     const expired = { ...base, id: 4, trade: '水電', crewName: '阿明', crewPhone: '0912-345-678', startsOn: '2099-12-14', endsOn: '2099-12-16', insurance: { contactId: 3, expiresOn: '2099-12-15', note: '富邦產險', phone: '' } }

@@ -16,7 +16,7 @@ const (
 )
 
 var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewResults": true, "workOrders": true,
-	"overduePayments": true, "transferReports": true, "clientLate": true, "crewRequests": true, "todos": true, "crewWeek": true}
+	"overduePayments": true, "transferReports": true, "clientLate": true, "crewRequests": true, "todos": true, "crewWeek": true, "crewReschedules": true, "crewDatesUntold": true}
 
 var neverSnoozed = map[string]bool{"crewIssuesWaiting": true, "crewChangeDrafts": true}
 

@@ -29,7 +29,7 @@ export type CaseAlert = {
   overdue?: boolean
   timing?: string
   waitingDays?: number
-  onSite?: boolean
+  siteDay?: string
   line?: AlertLine
   until?: CaseAlertSource
 }
