@@ -113,11 +113,15 @@ type orderingWork struct {
 	Materials  []unorderedMaterial  `json:"materials"`
 }
 
-const selectionSamePlace = `other.case_id = s.case_id AND other.location = s.location AND other.item = s.item`
+func samePlace(selection, compared string) string {
+	return strings.NewReplacer("@", selection, "#", compared).Replace(`@.case_id = #.case_id AND left(@.item, 40) = left(#.item, 40) AND @.location = #.location AND @.item = #.item`)
+}
 
-const selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.crew_supplied_at IS NOT NULL)`
+var selectionSamePlace = samePlace("other", "s")
 
-const awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + ` AND NOT ` + selectionBeingChanged + `
+var selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.crew_supplied_at IS NOT NULL)`
+
+var awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + ` AND NOT ` + selectionBeingChanged + `
 	AND EXISTS (SELECT 1 FROM ` + siteVisits + ` ka WHERE ka.case_id = s.case_id AND ka.done_at IS NULL)`
 
 const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
@@ -448,7 +452,7 @@ type orderedPlaceSelection struct {
 	RejectedAt  *time.Time      `json:"rejectedAt"`
 }
 
-const orderedPlaceColumn = `COALESCE((SELECT CAST(json_agg(json_build_object('id', other.id, 'item', other.item, 'spec', other.spec, 'status', other.status,
+var orderedPlaceColumn = `COALESCE((SELECT CAST(json_agg(json_build_object('id', other.id, 'item', other.item, 'spec', other.spec, 'status', other.status,
 	'confirmedAt', other.confirmed_at, 'rejectedAt', other.rejected_at)) AS TEXT)
 	FROM material_selections s JOIN material_selections other ON ` + selectionSamePlace + ` WHERE s.id = mo.selection_id), '')`
 

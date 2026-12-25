@@ -61,7 +61,7 @@ var (
 	latestDocument = `NOT EXISTS (SELECT 1 FROM case_documents newer WHERE newer.group_id = d.group_id AND newer.version > d.version)`
 
 	settledSelection = `(SELECT chosen.* FROM material_selections chosen
-		WHERE chosen.case_id = s.case_id AND chosen.location = s.location AND chosen.item = s.item AND chosen.status = 'confirmed'
+		WHERE ` + samePlace("chosen", "s") + ` AND chosen.status = 'confirmed'
 			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'rejected'
 				AND (COALESCE(other.rejected_at, chosen.confirmed_at), other.id) > (chosen.confirmed_at, chosen.id))
 			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'confirmed' AND (other.confirmed_at, other.id) > (chosen.confirmed_at, chosen.id))

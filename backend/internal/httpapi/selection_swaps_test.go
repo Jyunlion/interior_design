@@ -175,6 +175,25 @@ func TestTheCrewWaitsWhileThePriceOfTheReplacedChoiceIsUnsigned(t *testing.T) {
 	assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{shown})
 }
 
+func TestVeryLongItemNamesAreToldApartAndReplaced(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	named := func(ending, spec string) store.SelectionInput {
+		input := floorOf(spec, 1000)
+		input.Item = strings.Repeat("主臥更衣室與浴室交界的地板", 100) + ending
+		return input
+	}
+	sc.decide(named("左", "橡木"))
+	sc.decide(named("右", "橡木"))
+	if toPrice := sc.caseSummary().SelectionsToPrice; toPrice != 2 {
+		t.Fatalf("two items alike in their first letters: %d to price", toPrice)
+	}
+	sc.decide(named("左", "胡桃"))
+	if toPrice := sc.caseSummary().SelectionsToPrice; toPrice != 2 {
+		t.Fatalf("a replaced choice still counts: %d to price", toPrice)
+	}
+}
+
 func TestASwapBillsByQuantityWhenItAddsUp(t *testing.T) {
 	t.Parallel()
 	for name, tt := range map[string]struct {

@@ -50,9 +50,9 @@ const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.chang
 	OR EXISTS (SELECT 1 FROM client_requests cr WHERE cr.change_order_id = o.id)
 	OR EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id))`
 
-const selectionReplacedAfter = `(` + selectionBeingChanged + ` OR ` + selectionAnsweredAfter + `)`
+var selectionReplacedAfter = `(` + selectionBeingChanged + ` OR ` + selectionAnsweredAfter + `)`
 
-const selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+var selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
 	AND ((newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
 		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
 

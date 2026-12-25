@@ -34,12 +34,12 @@ type SelectionSwap struct {
 	Crews         []SwapCrew `json:"crews"`
 }
 
-const selectionBeingChanged = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+var selectionBeingChanged = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
 	AND newer.status = '` + string(SelectionDraft) + `')`
 
 func coveringSelectionOf(selection, column string) string {
 	return `(SELECT ` + column + strings.ReplaceAll(` FROM material_selections earlier
-		WHERE earlier.case_id = @.case_id AND earlier.location = @.location AND earlier.item = @.item AND earlier.status = '`+string(SelectionConfirmed)+`'
+		WHERE `+samePlace("earlier", "@")+` AND earlier.status = '`+string(SelectionConfirmed)+`'
 			AND (earlier.confirmed_at, earlier.id) < (@.confirmed_at, @.id)
 			AND (earlier.price_settled_at IS NOT NULL OR EXISTS (SELECT 1 FROM change_orders billed WHERE billed.id = earlier.change_order_id AND billed.status <> '`+string(ChangeOrderRejected)+`'))
 		ORDER BY earlier.confirmed_at DESC, earlier.id DESC LIMIT 1)`, "@", selection)
