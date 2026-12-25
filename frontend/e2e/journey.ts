@@ -198,3 +198,10 @@ export async function drawnPhotos(page: Page, count: number) {
   }, count)
   return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
 }
+
+export async function openOrder(row: Locator, item: string) {
+  const toggle = row.getByRole('button', { name: new RegExp(`^${item}`) })
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click()
+  }
+}

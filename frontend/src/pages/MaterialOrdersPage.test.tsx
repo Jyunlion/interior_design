@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OpenMaterialOrder } from '../api/types.ts'
+import { pickFromRowMenu } from '../test/rowMenu.ts'
 import MaterialOrdersPage from './MaterialOrdersPage.tsx'
 
 const base: OpenMaterialOrder = {
@@ -53,9 +54,23 @@ function renderPage(path = '/materials') {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/materials" element={<MaterialOrdersPage />} />
+        <Route path="/cases/:id" element={<CasePlace />} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+async function findRow(item: string): Promise<HTMLElement> {
+  return (await screen.findByText(item)).closest('li') as HTMLElement
+}
+
+async function openRow(item: string) {
+  fireEvent.click(within(await findRow(item)).getByRole('button', { expanded: false }))
+}
+
+function CasePlace() {
+  const { pathname, search, hash } = useLocation()
+  return <p>案件 {pathname.replace('/cases/', '') + search + hash}</p>
 }
 
 function lineText(link: HTMLElement): string {
@@ -73,27 +88,57 @@ describe('MaterialOrdersPage', () => {
     vi.useRealTimers()
   })
 
-  it('groups open orders by urgency with links to each case', async () => {
+  it('puts what holds up a crew first and asks that vendor without opening the row', async () => {
     stubApi(orders)
     renderPage()
 
     expect(await screen.findByText('2 個案件共 4 項還沒到')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['逾期未到 1 項', '到貨晚於進場 1 項', '等待到貨 1 項', '到貨日未定 1 項'])
-    const overdue = within(screen.getByRole('region', { name: '逾期未到' }))
-    expect(overdue.getByRole('link', { name: '林宅 ›' })).toHaveAttribute('href', '/cases/7?tab=selections#material-orders')
-    expect(overdue.getByText('逾期未到 2 天')).toBeInTheDocument()
-    expect(overdue.getByText('林木行・木作用')).toBeInTheDocument()
-    const late = within(screen.getByRole('region', { name: '到貨晚於進場' }))
-    expect(late.getByText('到貨晚於進場：泥作 12/23（三）進場')).toBeInTheDocument()
-    expect(lineText(late.getByRole('link', { name: 'LINE 問廠商' }))).toContain('大同建材您好，想確認「陳宅」訂的 地磚')
-    expect(screen.getByRole('region', { name: '到貨日未定' })).toHaveTextContent('乳膠漆')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['會耽誤進場 1 項', '逾期未到 1 項', '到貨日未定 1 項', '下週到 1 項'])
+    const late = within(screen.getByRole('region', { name: '會耽誤進場' }))
+    expect(late.getByText('泥作 12/23（三）進場，晚 2 天到')).toBeInTheDocument()
+    expect(late.getByText('12/25（五）到・陳宅・大同建材')).toBeInTheDocument()
+    const ask = late.getByRole('link', { name: 'LINE 問廠商：地磚' })
+    expect(ask).toHaveTextContent('問廠商')
+    expect(lineText(ask)).toContain('大同建材您好，想確認「陳宅」訂的 地磚')
+    expect(late.queryByRole('button', { name: /已到貨/ })).toBeNull()
+    expect(within(screen.getByRole('region', { name: '逾期未到' })).getByText('原訂 12/17（四）到・林宅・林木行')).toBeInTheDocument()
+    expect(screen.getByText('逾期未到 2 天')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '到貨日未定' })).getByRole('link', { name: 'LINE 問廠商：乳膠漆' })).toBeInTheDocument()
+    const nextWeek = within(screen.getByRole('region', { name: '下週到' }))
+    expect(nextWeek.queryByRole('link')).toBeNull()
+  })
+
+  it('opens the actions in place, asks about every order of the vendor and leads to the case', async () => {
+    stubApi(orders)
+    renderPage()
+
+    const row = await findRow('壁磚')
+    const toggle = within(row).getByRole('button', { name: /^壁磚/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(within(row).getByRole('button', { name: '已到貨：壁磚' })).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'LINE 問廠商：壁磚' })).toBeInTheDocument()
+    expect(lineText(within(row).getByRole('link', { name: 'LINE 一次問大同建材（2 項）' }))).toContain('陳宅：地磚')
+    pickFromRowMenu('只看大同建材', { within: row })
+    expect(screen.queryByText('木皮')).toBeNull()
+    pickFromRowMenu('到案件修改', { within: row })
+    expect(await screen.findByText('案件 7?tab=selections#material-orders')).toBeInTheDocument()
+  })
+
+  it('shows the photo of the matching selection when there is one', async () => {
+    stubApi([{ ...base, photoId: 31 }, orders[1]])
+    renderPage()
+
+    expect((await findRow('木皮')).querySelector('img')).toHaveAttribute('src', expect.stringContaining('/photos/31'))
+    expect((await findRow('地磚')).querySelector('img')).toBeNull()
   })
 
   it('marks an order arrived in one tap and can undo it', async () => {
     const calls = stubApi(orders)
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: '已到貨：木皮' }))
+    await openRow('木皮')
+    fireEvent.click(screen.getByRole('button', { name: '已到貨：木皮' }))
     expect(await screen.findByRole('button', { name: '復原（改回未到）：木皮' })).toBeInTheDocument()
     expect(screen.getByText('今天到貨')).toBeInTheDocument()
     expect(screen.getByText('2 個案件共 3 項還沒到')).toBeInTheDocument()
@@ -119,7 +164,7 @@ describe('MaterialOrdersPage', () => {
       }),
     )
     renderPage()
-    expect(await screen.findByText('木皮')).toBeInTheDocument()
+    await openRow('木皮')
     expect(screen.queryByRole('button', { name: '記成支出：木皮' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '已到貨：木皮' }))
     fireEvent.click(await screen.findByRole('button', { name: '記成支出：木皮' }))

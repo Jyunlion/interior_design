@@ -19,7 +19,7 @@ const order = (id: number, item: string): MaterialOrder => ({ id, caseId: 3, ite
 const appointment = (id: number, title: string): Appointment => ({ id, caseId: 3, caseName: '林宅', createdAt: '', startsOn: todayInTaipei(), startsAt: '', title, place: '', note: '', agreed: false, reply: null })
 const pair = (id: number, space: string): BeforeAfterPair => ({ id, caseId: 3, space, beforePhotoId: 21, afterPhotoId: 22, position: id })
 
-type Section = { name: string; element: ReactElement; list: string; body: unknown; put: string; edit: string; field: string }
+type Section = { name: string; element: ReactElement; list: string; body: unknown; put: string; edit: string; field: string; folded?: boolean }
 
 const sections: Section[] = [
   {
@@ -39,6 +39,7 @@ const sections: Section[] = [
     put: 'PUT /material-orders/1',
     edit: '編輯',
     field: '龍頭',
+    folded: true,
   },
   {
     name: 'client visits',
@@ -63,7 +64,7 @@ const sections: Section[] = [
 describe('a save that answers after the next edit was opened', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each(sections)('leaves the open form and its typing alone in $name', async ({ element, list, body, put, edit, field }) => {
+  it.each(sections)('leaves the open form and its typing alone in $name', async ({ element, list, body, put, edit, field, folded }) => {
     const api = heldServer({ [list]: { body }, [put]: { body: {} } })
     const release = api.hold(put)
     render(element, { wrapper: MemoryRouter })
@@ -74,6 +75,10 @@ describe('a save that answers after the next edit was opened', () => {
       if (inMenu) {
         fireEvent.click(inMenu)
       }
+    }
+    if (folded) {
+      await waitFor(() => expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(2))
+      screen.getAllByRole('button', { expanded: false }).forEach((row) => fireEvent.click(row))
     }
     await waitFor(() => expect(waysToEdit()).toHaveLength(2))
     editFirst()

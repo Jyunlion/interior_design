@@ -4675,10 +4675,6 @@ html.share-large .items-table tfoot tr {
   }
 }
 
-.material-order__actions > .button {
-  flex: 1;
-}
-
 .crew-review {
   margin-top: 8px;
   padding-top: 8px;
@@ -4694,17 +4690,6 @@ html.share-large .items-table tfoot tr {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
-}
-
-.material-order__case {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: -8px 0 -4px;
-  color: var(--primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .rework-request > summary {

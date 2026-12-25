@@ -5,23 +5,24 @@ import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder,
 import { todayInTaipei } from '../../lib/format.ts'
 import { materialOrderFrom } from '../../lib/materials.ts'
 import {
+  materialOrderAlert,
   materialOrderArrived,
   materialOrderCanExpense,
-  materialOrderDatesLine,
+  materialOrderDay,
   materialOrdersAnchor,
-  materialOrderWarningLines,
   maxMaterialOrderItem,
   selectionOrderItem,
-  vendorDeliveryMessage,
 } from '../../lib/materialOrders.ts'
+import { formatDay } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
 import { orderableSelections } from '../../lib/selections.ts'
-import { lineShareUrl } from '../../lib/share.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import AskVendorLink from '../AskVendorLink.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
+import MaterialOrderRow from '../MaterialOrderRow.tsx'
 import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
@@ -192,7 +193,9 @@ type RowProps = {
   order: MaterialOrder
   today: string
   busy: boolean
+  open: boolean
   expensing: boolean
+  onToggle: () => void
   onArrived: () => void
   onReopen: () => void
   onEdit: () => void
@@ -200,56 +203,50 @@ type RowProps = {
   onExpenseRecorded: () => void
 }
 
-function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
+function OrderRow({ caseData, order, today, busy, open, expensing, onToggle, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
   const arrived = materialOrderArrived(order)
-  const warnings = arrived ? [] : materialOrderWarningLines(order, today)
+  const alert = materialOrderAlert(order, today)
+  const canExpense = materialOrderCanExpense(order)
   const { menu } = useRowMenu({
     subject: order.item,
-    actions: [
-      { label: '編輯', onSelect: onEdit },
-      ...(!arrived && materialOrderCanExpense(order) ? [{ label: '記成支出', onSelect: () => onExpense(true) }] : []),
-      ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : []),
-    ],
+    actions: [{ label: '編輯', onSelect: onEdit }, ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : [])],
   })
+  const recordExpense = (
+    <button type="button" className="button button--secondary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
+      記成支出
+    </button>
+  )
   return (
-    <li className="group__item material-order stack">
-      <div className="row">
-        <span className="group__title">{order.item}</span>
-        <span className={`badge ${arrived ? 'badge--confirmed' : 'badge--requested'}`}>{arrived ? '已到貨' : '已下訂'}</span>
-      </div>
-      {(order.vendor || order.note) && <span>{[order.vendor, order.note].filter(Boolean).join('・')}</span>}
-      <span className="muted">{materialOrderDatesLine(order)}</span>
-      {warnings.map((line) => (
-        <span key={line} className="text-danger">
-          {line}
-        </span>
-      ))}
-      <OrderSelectionNote order={order} />
-      <MaterialOrderExpenseBadge order={order} />
+    <MaterialOrderRow
+      title={order.item}
+      meta={[materialOrderDay(order, today), order.vendor, order.note].filter(Boolean).join('・')}
+      alert={alert}
+      badge={arrived && <span className="badge badge--confirmed">已到貨</span>}
+      note={
+        <>
+          <OrderSelectionNote order={order} />
+          <MaterialOrderExpenseBadge order={order} />
+        </>
+      }
+      open={open || expensing}
+      onToggle={onToggle}
+      action={!expensing && (alert ? <AskVendorLink order={order} place={caseData} beside /> : arrived && canExpense && recordExpense)}
+    >
+      <span className="muted">{[`${formatDay(order.orderedOn)}下訂`, order.trade && `${order.trade}用`].filter(Boolean).join('・')}</span>
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
       ) : (
         <div className="card-foot">
-          {arrived ? (
-            materialOrderCanExpense(order) && (
-              <button type="button" className="button button--secondary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
-                記成支出
-              </button>
-            )
-          ) : (
-            <>
-              <button type="button" className="button button--secondary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
-                已到貨
-              </button>
-              <a className="button button--quiet button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
-                LINE 問廠商
-              </a>
-            </>
+          {!arrived && (
+            <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+              已到貨
+            </button>
           )}
+          {!arrived && !alert && <AskVendorLink order={order} place={caseData} />}
           {menu}
         </div>
       )}
-    </li>
+    </MaterialOrderRow>
   )
 }
 
@@ -280,6 +277,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
   const rows = useRowEditors()
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [opened, setOpened] = useState<number[]>([])
   const [expensing, setExpensing] = useState<number[]>([])
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
@@ -380,6 +378,8 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                 order={order}
                 today={today}
                 busy={busyId === order.id}
+                open={opened.includes(order.id)}
+                onToggle={() => setOpened(opened.includes(order.id) ? opened.filter((other) => other !== order.id) : [...opened, order.id])}
                 expensing={expensing.includes(order.id)}
                 onExpense={(open) => (open ? setExpensing([...expensing, order.id]) : stopExpensing(order.id))}
                 onExpenseRecorded={() => {
