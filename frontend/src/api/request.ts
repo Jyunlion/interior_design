@@ -1,5 +1,6 @@
 import type { Studio } from './types.ts'
 import { isOnline, isRetryableStatus, needsNetworkMessage, networkErrorMessage } from '../lib/network.ts'
+import { forgetPageWork, pageWork } from '../lib/pageWork.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { kept, tellKept } from '../offline/keptData.ts'
 import { keptAtHeader, mayBeKeptHeader } from '../offline/names.ts'
@@ -54,6 +55,7 @@ export function prefetch(start: () => void) {
 
 export function forgetSharedRequests() {
   sharedGets.clear()
+  forgetPageWork()
 }
 
 function reusableGet(path: string): SharedGet | undefined {
@@ -70,7 +72,7 @@ function sharedGet<T>(path: string): Promise<T> {
     reusable.prefetched ||= prefetching
     return reusable.promise as Promise<T>
   }
-  const promise = send<T>('GET', path)
+  const promise = pageWork(send<T>('GET', path))
   const shared: SharedGet = { promise, keepUntil: null, prefetched: prefetching }
   sharedGets.set(path, shared)
   promise.then(

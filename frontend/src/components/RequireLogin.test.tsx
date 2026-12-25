@@ -1,6 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
 import { probablySignedIn, rememberSignedIn } from '../lib/sessionHint.ts'
 import RequireLogin from './RequireLogin.tsx'
 
@@ -18,13 +21,13 @@ function authAnswer(authenticated: boolean) {
   return () => answer(new Response(JSON.stringify({ authenticated }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
 
-function renderGuarded(onSignedIn?: () => void) {
+function renderGuarded(onSignedIn?: () => void, page: ReactNode = <p>案件內容<Link to="/money">收支</Link></p>) {
   render(
     <MemoryRouter initialEntries={['/cases/1']}>
       <Routes>
         <Route path="/login" element={<p>登入頁</p>} />
         <Route element={<RequireLogin onSignedIn={onSignedIn} />}>
-          <Route path="/cases/:caseId" element={<p>案件內容<Link to="/money">收支</Link></p>} />
+          <Route path="/cases/:caseId" element={page} />
           <Route path="/money" element={<p>帳務內容<Link to="/cases/1">回案件</Link></p>} />
         </Route>
       </Routes>
@@ -109,6 +112,48 @@ describe('RequireLogin', () => {
     renderGuarded(signedIn)
     expect(signedIn).not.toHaveBeenCalled()
     answerIn()
+    await vi.waitFor(() => expect(signedIn).toHaveBeenCalledTimes(1))
+  })
+
+  it('leaves the other pages until the open page has its own code and data', async () => {
+    vi.stubGlobal('requestIdleCallback', (task: () => void) => setTimeout(task, 0))
+    vi.stubGlobal('cancelIdleCallback', (handle: number) => clearTimeout(handle))
+    rememberSignedIn(true)
+    let giveCode = () => {}
+    let giveData = () => {}
+    vi.stubGlobal('fetch', (path: string) =>
+      path === '/api/cases/1'
+        ? new Promise<Response>((done) => {
+            giveData = () => done(new Response('{"name":"林宅"}'))
+          })
+        : Promise.resolve(new Response('{"authenticated":true}')),
+    )
+    function CasePage() {
+      const [name, setName] = useState('')
+      useEffect(() => void api.getCase(1).then((found) => setName(found.name)), [])
+      return <p>{name}</p>
+    }
+    const SlowPage = lazyPage(
+      () =>
+        new Promise<{ default: typeof CasePage }>((done) => {
+          giveCode = () => done({ default: CasePage })
+        }),
+    )
+    const signedIn = vi.fn()
+    const longerThanAQuietMoment = () => act(() => new Promise((done) => setTimeout(done, 700)))
+    renderGuarded(
+      signedIn,
+      <Suspense>
+        <SlowPage />
+      </Suspense>,
+    )
+    await longerThanAQuietMoment()
+    expect(signedIn).not.toHaveBeenCalled()
+    await act(async () => giveCode())
+    await longerThanAQuietMoment()
+    expect(signedIn).not.toHaveBeenCalled()
+    giveData()
+    expect(await screen.findByText('林宅')).toBeInTheDocument()
     await vi.waitFor(() => expect(signedIn).toHaveBeenCalledTimes(1))
   })
 
