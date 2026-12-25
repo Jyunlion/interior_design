@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openAddItems, openSelection } from './designer.ts'
-import { apiCall, designAgreementInput, estimateInput, openClient, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, estimateInput, openClient, openOrder, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -70,6 +70,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '浴室', item: '壁磚', spec: '霧面灰', note: '', photoIds: [] })
   await apiCall(page, 'POST', `/cases/${caseId}/todos`, { title: '確認插座位置', dueOn: taipeiToday(), forClient: false })
   await apiCall(page, 'POST', '/catalog', { trade: '水電', name: `插座迴路${suffix}`, unit: '處', unitPrice: 1800, brandModel: '', unitCost: null })
+  await apiCall(page, 'POST', `/cases/${caseId}/material-orders`, { item: `水龍頭${suffix}`, vendor: '大同建材', note: '', trade: '', orderedOn: taipeiDaysFromToday(-9), expectedOn: taipeiDaysFromToday(-2) })
   const material = await apiCall<Id>(page, 'POST', '/materials', { trade: '泥作', name: `地磚${suffix}`, spec: '霧面灰', vendor: '大同建材', vendorContact: '0912-345-678', price: 1800, unit: '坪', note: '', photoIds: [] })
   const [bare, finish] = await Promise.all(['bare.png', 'finish.png'].map(async (name) => (await (await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name, mimeType: 'image/png', buffer: png } } })).json()) as Id))
   await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiToday(), summary: '廚房完成', concealedWork: false, photoIds: [bare.id, finish.id] })
@@ -206,6 +207,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: '依報價排初稿' }).click()
     await page.getByRole('list', { name: '工種和日期' }).getByRole('button', { expanded: false }).first().click()
     await designer.check('依報價排初稿')
+    await designer.open('材料未到貨', '/materials')
+    await openOrder(page.getByRole('listitem'), `水龍頭${suffix}`)
+    await designer.check('材料未到貨展開動作')
     await designer.open('材料庫', '/catalog/materials')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
     await designer.open('靈感圖庫', '/catalog/inspiration')

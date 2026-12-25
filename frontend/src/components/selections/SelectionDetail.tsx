@@ -4,7 +4,7 @@ import { api, photoUrl, surfacesApi } from '../../api/client.ts'
 import type { Selection, SelectionTakeBack } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { isOpenPlace, placeStateLabels, type MaterialPlace } from '../../lib/materialWall.ts'
-import { materialOrderDatesLine, materialOrdersAnchor, materialOrderWarningLines } from '../../lib/materialOrders.ts'
+import { materialOrderDatesLine, materialOrdersAnchor } from '../../lib/materialOrders.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
 import { emptySelection, openPriceNote, optionLetter, selectionAnchor } from '../../lib/selections.ts'
 import { measuredQuantity } from '../../lib/selectionSwap.ts'
@@ -15,6 +15,7 @@ import SelectionDecideBy from '../case/SelectionDecideBy.tsx'
 import TakenBackAnswers from '../case/TakenBackAnswers.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import OpenedForm from '../OpenedForm.tsx'
+import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
 import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
@@ -215,12 +216,7 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
             <Fact key={order.id} label="下訂">
               <span className="place-fact__order">
                 {[order.vendor, materialOrderDatesLine(order)].filter(Boolean).join('・')}
-                {!order.arrivedOn &&
-                  materialOrderWarningLines(order, today).map((line) => (
-                    <span key={line} className="text-danger">
-                      {line}
-                    </span>
-                  ))}
+                <MaterialOrderAlert order={order} today={today} />
                 <OrderSelectionNote order={order} />
               </span>
               <button type="button" className="button button--quiet button--small" onClick={() => onJump(materialOrdersAnchor)}>

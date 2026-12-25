@@ -1,7 +1,7 @@
 # 跨案件材料未到貨總表（自主開發 #389）
 
 - 日期：2026-12-20
-- 狀態：完成
+- 狀態：完成；分組、排序與列的版面改由 [late-materials-first](2026-12-25-late-materials-first.md) 決定
 - PR：https://github.com/Jyunlion/interior_design/pull/446
 
 ## 目標

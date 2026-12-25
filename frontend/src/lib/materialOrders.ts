@@ -1,12 +1,12 @@
 import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderWarning, Selection } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
+import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export const materialOrdersAnchor = 'material-orders'
 export const materialOrdersPagePath = '/materials'
 export const maxMaterialOrderItem = 100
 
-type WarnedOrder = Pick<MaterialOrder, 'warnings' | 'expectedOn' | 'crewStartsOn' | 'trade'>
+type WarnedOrder = Pick<MaterialOrder, 'warnings' | 'arrivedOn' | 'expectedOn' | 'crewStartsOn' | 'trade'>
 
 export function materialOrderArrived(order: Pick<MaterialOrder, 'arrivedOn'>): boolean {
   return order.arrivedOn !== ''
@@ -16,15 +16,42 @@ export function hasWarning(order: Pick<MaterialOrder, 'warnings'>, warning: Mate
   return order.warnings.includes(warning)
 }
 
-export function materialOrderWarningLines(order: WarnedOrder, today: string): string[] {
-  const lines: string[] = []
+function earliestArrival(order: Pick<MaterialOrder, 'expectedOn'>, today: string): string {
+  return order.expectedOn > today ? order.expectedOn : today
+}
+
+export function materialOrderHoldsUpCrew(order: WarnedOrder, today: string): boolean {
+  if (materialOrderArrived(order)) {
+    return false
+  }
+  return hasWarning(order, 'late_for_crew') || (order.crewStartsOn !== '' && order.crewStartsOn <= earliestArrival(order, today))
+}
+
+export function materialOrderCrewDay(order: Pick<MaterialOrder, 'crewStartsOn' | 'trade'>): string {
+  return order.crewStartsOn && `${order.trade} ${formatDay(order.crewStartsOn)}進場`
+}
+
+export function materialOrderAlert(order: WarnedOrder, today: string): string {
+  if (materialOrderHoldsUpCrew(order, today)) {
+    const lateDays = daysBetween(order.crewStartsOn, earliestArrival(order, today))
+    const dated = order.expectedOn >= today
+    const late = dated ? `晚 ${lateDays} 天到` : `已經晚 ${lateDays} 天`
+    return `${materialOrderCrewDay(order)}，${lateDays > 0 ? late : dated ? '當天才到' : '還沒到'}`
+  }
   if (hasWarning(order, 'overdue')) {
-    lines.push(`逾期未到 ${daysBetween(order.expectedOn, today)} 天`)
+    return [`逾期未到 ${daysBetween(order.expectedOn, today)} 天`, materialOrderCrewDay(order)].filter(Boolean).join('，')
   }
-  if (hasWarning(order, 'late_for_crew')) {
-    lines.push(`到貨晚於進場：${order.trade} ${formatDay(order.crewStartsOn)}進場`)
+  return ''
+}
+
+export function materialOrderDay(order: Pick<MaterialOrder, 'expectedOn' | 'arrivedOn'>, today: string): string {
+  if (materialOrderArrived(order)) {
+    return `${formatDay(order.arrivedOn)}到貨`
   }
-  return lines
+  if (!order.expectedOn) {
+    return '到貨日未定'
+  }
+  return `${order.expectedOn < today ? '原訂 ' : ''}${formatDay(order.expectedOn)}到`
 }
 
 export function materialOrderDatesLine(order: Pick<MaterialOrder, 'orderedOn' | 'expectedOn' | 'arrivedOn' | 'trade'>): string {
@@ -56,23 +83,59 @@ export function materialOrderAlertCount(summary: CaseSummary): number {
   return (summary.materialOrdersOverdue ?? 0) + (summary.materialOrdersLate ?? 0)
 }
 
-export type MaterialOrderUrgency = 'overdue' | 'late_for_crew' | 'dated' | 'undated'
+export type MaterialOrderUrgency = 'holds_up_crew' | 'overdue' | 'undated' | 'this_week' | 'next_week' | 'later'
 
 export const materialOrderUrgencyLabels: Record<MaterialOrderUrgency, string> = {
+  holds_up_crew: '會耽誤進場',
   overdue: '逾期未到',
-  late_for_crew: '到貨晚於進場',
-  dated: '等待到貨',
   undated: '到貨日未定',
+  this_week: '這週到',
+  next_week: '下週到',
+  later: '之後到',
 }
 
-export function materialOrderUrgency(order: Pick<MaterialOrder, 'warnings' | 'expectedOn'>): MaterialOrderUrgency {
+function sundayOf(day: string): string {
+  return addDays(day, (7 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7)
+}
+
+export function materialOrderUrgency(order: WarnedOrder, today: string): MaterialOrderUrgency {
+  if (materialOrderHoldsUpCrew(order, today)) {
+    return 'holds_up_crew'
+  }
   if (hasWarning(order, 'overdue')) {
     return 'overdue'
   }
-  if (hasWarning(order, 'late_for_crew')) {
-    return 'late_for_crew'
+  if (!order.expectedOn) {
+    return 'undated'
   }
-  return order.expectedOn ? 'dated' : 'undated'
+  const sunday = sundayOf(today)
+  if (order.expectedOn <= sunday) {
+    return 'this_week'
+  }
+  return order.expectedOn <= addDays(sunday, 7) ? 'next_week' : 'later'
+}
+
+export function needsVendorAnswer(urgency: MaterialOrderUrgency): boolean {
+  return urgency === 'holds_up_crew' || urgency === 'overdue' || urgency === 'undated'
+}
+
+type GroupedOrder = WarnedOrder & Pick<MaterialOrder, 'id' | 'orderedOn'>
+
+function sortDays(order: GroupedOrder, urgency: MaterialOrderUrgency): string[] {
+  const never = '9999-12-31'
+  const crewDay = order.crewStartsOn || never
+  return urgency === 'holds_up_crew' || urgency === 'undated' ? [crewDay, order.expectedOn, order.orderedOn] : [order.expectedOn, crewDay, order.orderedOn]
+}
+
+export function groupMaterialOrders<T extends GroupedOrder>(orders: T[], today: string): { urgency: MaterialOrderUrgency; orders: T[] }[] {
+  return (Object.keys(materialOrderUrgencyLabels) as MaterialOrderUrgency[])
+    .map((urgency) => ({
+      urgency,
+      orders: orders
+        .filter((order) => materialOrderUrgency(order, today) === urgency)
+        .sort((a, b) => sortDays(a, urgency).join().localeCompare(sortDays(b, urgency).join()) || a.id - b.id),
+    }))
+    .filter((group) => group.orders.length > 0)
 }
 
 export function materialOrderCasePath(caseId: number): string {

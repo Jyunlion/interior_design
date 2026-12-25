@@ -3431,7 +3431,7 @@ export type SelectionLeadDaysInput = { leadDays: number; vendor: string }
 
 export type CaseMaterialOrders = { orders: MaterialOrder[]; trades: { trade: string; startsOn: string }[] }
 
-export type OpenMaterialOrder = MaterialOrder & { caseName: string; caseAddress: string }
+export type OpenMaterialOrder = MaterialOrder & { caseName: string; caseAddress: string; photoId?: number }
 
 export type OpenMaterialOrders = { orders: OpenMaterialOrder[] }
 

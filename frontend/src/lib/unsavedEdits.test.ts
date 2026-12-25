@@ -27,7 +27,7 @@ const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pag
 
 const plainLineLinks: readonly string[] = [
   'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',
-  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseMaterialOrders.tsx', 'components/case/CaseRepairs.tsx', 'components/case/ClientAppointments.tsx',
+  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx', 'components/case/ClientAppointments.tsx',
   'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/useProspectActions.tsx',
   'pages/MaterialOrdersPage.tsx',
 ]

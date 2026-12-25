@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { MaterialOrder } from '../api/types.ts'
 import {
+  groupMaterialOrders,
+  materialOrderAlert,
   materialOrderAlertCount,
   materialOrderCanExpense,
   materialOrderExpenseDraft,
   materialOrderDatesLine,
   materialOrderUrgency,
   materialOrderVendors,
-  materialOrderWarningLines,
   selectionOrderItem,
   vendorBatchMessage,
   vendorDeliveryMessage,
@@ -34,13 +35,19 @@ const order: MaterialOrder = {
 const caseData = { name: '林宅', address: '台北市信義路 1 號' }
 
 describe('materialOrders', () => {
-  it('describes each warning', () => {
-    expect(materialOrderWarningLines(order, '2026-12-19')).toEqual(['到貨晚於進場：泥作 12/23（三）進場'])
-    expect(materialOrderWarningLines({ ...order, expectedOn: '2026-12-16', warnings: ['late_for_crew', 'overdue'] }, '2026-12-19')).toEqual([
-      '逾期未到 3 天',
-      '到貨晚於進場：泥作 12/23（三）進場',
-    ])
-    expect(materialOrderWarningLines({ ...order, warnings: [] }, '2026-12-19')).toEqual([])
+  it.each([
+    ['later than the crew', {}, '泥作 12/23（三）進場，晚 2 天到'],
+    ['on the day the crew starts', { expectedOn: '2026-12-23', warnings: [] }, '泥作 12/23（三）進場，當天才到'],
+    ['before the crew', { expectedOn: '2026-12-22', warnings: [] }, ''],
+    ['past its day with the crew already there', { expectedOn: '2026-12-15', crewStartsOn: '2026-12-17', warnings: ['overdue'] }, '泥作 12/17（四）進場，已經晚 2 天'],
+    ['past its day with the crew starting today', { expectedOn: '2026-12-16', crewStartsOn: '2026-12-19', warnings: ['overdue'] }, '泥作 12/19（六）進場，還沒到'],
+    ['past its day with the crew still to come', { expectedOn: '2026-12-16', warnings: ['overdue'] }, '逾期未到 3 天，泥作 12/23（三）進場'],
+    ['past its day without a crew', { expectedOn: '2026-12-16', trade: '', crewStartsOn: '', warnings: ['overdue'] }, '逾期未到 3 天'],
+    ['without a day while the crew is there', { expectedOn: '', crewStartsOn: '2026-12-18', warnings: [] }, '泥作 12/18（五）進場，已經晚 1 天'],
+    ['without a day before the crew', { expectedOn: '', warnings: [] }, ''],
+    ['already arrived', { arrivedOn: '2026-12-24', warnings: [] }, ''],
+  ] as [string, Partial<MaterialOrder>, string][])('says what an order %s holds up', (_, overrides, alert) => {
+    expect(materialOrderAlert({ ...order, ...overrides }, '2026-12-19')).toBe(alert)
   })
 
   it('summarises the dates on one line', () => {
@@ -71,11 +78,37 @@ describe('materialOrders', () => {
     expect(selectionOrderItem({ item: '磚', spec: 'x'.repeat(120) })).toHaveLength(100)
   })
 
-  it('ranks overdue before late for crew, then dated, then undated', () => {
-    expect(materialOrderUrgency({ warnings: ['late_for_crew', 'overdue'], expectedOn: '2026-12-10' })).toBe('overdue')
-    expect(materialOrderUrgency(order)).toBe('late_for_crew')
-    expect(materialOrderUrgency({ warnings: [], expectedOn: '2026-12-30' })).toBe('dated')
-    expect(materialOrderUrgency({ warnings: [], expectedOn: '' })).toBe('undated')
+  it('groups what holds up a crew first, then what needs an answer, then by week', () => {
+    const open = (id: number, expectedOn: string, overrides: Partial<MaterialOrder> = {}): MaterialOrder => ({ ...order, id, expectedOn, crewStartsOn: '', warnings: [], ...overrides })
+    const groups = groupMaterialOrders(
+      [
+        open(1, '2026-12-28'),
+        open(2, '2026-12-27'),
+        open(3, ''),
+        open(4, '', { crewStartsOn: '2026-12-29' }),
+        open(5, '2026-12-20'),
+        open(6, '2026-12-21'),
+        open(7, '2026-12-17', { warnings: ['overdue'] }),
+        open(8, '2026-12-26', { crewStartsOn: '2026-12-24', warnings: ['late_for_crew'] }),
+        open(9, '2026-12-23', { crewStartsOn: '2026-12-23' }),
+        open(10, '2026-12-18', { crewStartsOn: '2026-12-18', warnings: ['overdue'] }),
+      ],
+      '2026-12-19',
+    )
+    expect(groups.map(({ urgency, orders }) => [urgency, ...orders.map(({ id }) => id)])).toEqual([
+      ['holds_up_crew', 10, 9, 8],
+      ['overdue', 7],
+      ['undated', 4, 3],
+      ['this_week', 5],
+      ['next_week', 6, 2],
+      ['later', 1],
+    ])
+  })
+
+  it('counts Sunday as the last day of this week', () => {
+    const sunday = { ...order, expectedOn: '2026-12-20', crewStartsOn: '', warnings: [] }
+    expect(materialOrderUrgency(sunday, '2026-12-20')).toBe('this_week')
+    expect(materialOrderUrgency({ ...sunday, expectedOn: '2026-12-21' }, '2026-12-20')).toBe('next_week')
   })
 
   it('counts vendors, most orders first, skipping blanks', () => {

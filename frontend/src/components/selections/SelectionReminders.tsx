@@ -4,11 +4,12 @@ import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { remindedOnText, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { itemSizesAnchor } from '../../lib/itemSizes.ts'
-import { materialOrdersAnchor, materialOrderWarningLines, vendorDeliveryMessage } from '../../lib/materialOrders.ts'
+import { materialOrdersAnchor, vendorDeliveryMessage } from '../../lib/materialOrders.ts'
 import { earliestOrderDay, orderSelectionNote } from '../../lib/selectionOrders.ts'
 import { reminderText, waitingText, type MissingTrade, type SelectionReminder } from '../../lib/selectionReminders.ts'
 import { selectionTitle } from '../../lib/selections.ts'
 import { shareUrl } from '../../lib/share.ts'
+import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import SelectionPriceDraft from '../case/SelectionPriceDraft.tsx'
 import SelectionsToRedo from '../case/SelectionsToRedo.tsx'
@@ -57,11 +58,7 @@ function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTr
               <li key={order.id} className="row">
                 <span>
                   {order.item}
-                  {materialOrderWarningLines(order, today).map((line) => (
-                    <span key={line} className="reminders__late">
-                      {line}
-                    </span>
-                  ))}
+                  <MaterialOrderAlert order={order} today={today} className="reminders__late" />
                 </span>
                 <LineShareLink className="button button--secondary button--small" label={`LINE 問廠商：${order.item}`} message={vendorDeliveryMessage(caseData, order)}>
                   LINE 問廠商
