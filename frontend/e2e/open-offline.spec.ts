@@ -20,10 +20,12 @@ const test = base.extend<{ server: Own }>({
   serviceWorkers: 'allow',
 })
 
+const sitePhoto = { name: 'site.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
 const label = /^\d\d\/\d\d \d\d:\d\d 的資料/
 
 const cacheNames = (page: Page) => page.evaluate(async () => (await caches.keys()).sort())
 const keptPaths = (page: Page) => page.evaluate(async () => (await (await caches.open('kept-answers')).keys()).map(({ url }) => new URL(url).pathname))
+const workers = (page: Page) => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
 const entryOf = (page: Page) => page.locator('script[type="module"]').getAttribute('src')
 const today = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 
@@ -162,6 +164,48 @@ test('a new build is used on the next open, a rollback without a worker still wo
     const opened = await coldStart(context, '/')
     await home(opened)
     await expect.poll(() => cacheNames(opened), { timeout: 30_000 }).toEqual([])
-    await expect.poll(() => opened.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0)
+    await expect.poll(() => workers(opened)).toBe(0)
+  })
+})
+
+test('switching it off also clears an app that stays open, and what waits to be sent is kept', async ({ page, context, server }) => {
+  await logIn(page)
+  const caseName = `關閉離線宅 ${uniqueSuffix()}`
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐' })
+  await page.goto(`/cases/${caseId}`)
+  await expect.poll(() => keptPaths(page), { timeout: 30_000 }).toContain(`/api/cases/${caseId}`)
+  const plus = page.getByRole('button', { name: /^快速新增/ })
+  const waiting = '快速新增，1 筆還沒存'
+
+  await test.step('a log with a photo is saved but does not reach the server', async () => {
+    await plus.click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('button', { name: '寫日誌' })).toBeEnabled()
+    await loseConnection(context, server)
+    await sheet.getByLabel('拍照記日誌').setInputFiles(sitePhoto)
+    await sheet.getByLabel('今日施工內容').fill('關閉前記的')
+    await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
+    await expect(sheet.getByText(`先記在手機，連上網路就自動存到 ${caseName}`)).toBeVisible()
+    await sheet.getByRole('button', { name: '關閉', exact: true }).click()
+    await expect(plus).toHaveAccessibleName(waiting)
+  })
+
+  await test.step('coming back to the open app removes the worker and its data, not what waits', async () => {
+    await context.route('**/api/**', (route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.continue()))
+    await server.start({ OFFLINE_APP: 'off' })
+    await context.setOffline(false)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toEqual([])
+    await expect.poll(() => workers(page)).toBe(0)
+    await expect(plus).toHaveAccessibleName(waiting)
+  })
+
+  await test.step('the log and its photo are stored on the next open', async () => {
+    await context.unroute('**/api/**')
+    await page.reload()
+    await expect(plus).toHaveAccessibleName('快速新增', { timeout: 30_000 })
+    const logs = (await (await page.request.get(`/api/cases/${caseId}/site-logs`)).json()) as { summary: string; photoIds: number[] }[]
+    expect(logs.map(({ summary, photoIds }) => [summary, photoIds.length])).toEqual([['關閉前記的', 1]])
+    await expect.poll(() => workers(page)).toBe(0)
   })
 })
