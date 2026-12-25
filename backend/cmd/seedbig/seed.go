@@ -491,6 +491,16 @@ var seedStatements = []string{
 	 WHERE id IN (SELECT photo_id FROM design_proposal_items) AND id % 3 = 0`,
 
 	`UPDATE site_log_phrases SET created_at = :now`,
+
+	`UPDATE share_links SET token = ` + realShareToken(`token`),
+
+	`UPDATE crew_contacts SET statement_token = ` + realShareToken(`statement_token`) + `, schedule_token = ` + realShareToken(`schedule_token`),
+
+	`UPDATE client_intakes SET token = ` + realShareToken(`token`),
+}
+
+func realShareToken(column string) string {
+	return `rtrim(translate(encode(sha256(` + column + `::bytea), 'base64'), '+/', '-_'), '=')`
 }
 
 func seed(ctx context.Context, db *sql.DB, cases, siteLogsPerCase int, today time.Time) error {

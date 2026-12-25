@@ -1,7 +1,8 @@
 import { Fragment, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { sessionApi } from '../api/request.ts'
-import { lazyPage, whenIdle } from '../lib/lazyPage.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
+import { whenPageReady } from '../lib/pageWork.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
 import { useOnline } from '../lib/network.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
@@ -43,7 +44,7 @@ function RequireLogin({ onSignedIn }: Props) {
     if (state !== 'in') {
       return
     }
-    return whenIdle(() => {
+    return whenPageReady(() => {
       onSignedIn?.()
       import('./quick/QuickSender.tsx').then(
         (loaded) => setSender(() => loaded.default),

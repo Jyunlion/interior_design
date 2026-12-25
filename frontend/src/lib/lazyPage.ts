@@ -1,9 +1,9 @@
 import { lazy, type ComponentType } from 'react'
 import { isOnline } from './network.ts'
+import { pageWork } from './pageWork.ts'
 
 export const chunkReloadKey = 'chunk-reload-at'
 const reloadGuardMs = 30_000
-const idleFallbackMs = 2000
 
 type PageModule<P> = { default: ComponentType<P> }
 type PageImporter<P> = () => Promise<PageModule<P>>
@@ -54,17 +54,7 @@ export function lazyPage<P = object>(importer: PageImporter<P>) {
       return page
     })
   return Object.assign(
-    lazy(() => (loaded ? settledPage(loaded) : loadPage(importOnce))),
+    lazy(() => (loaded ? settledPage(loaded) : pageWork(loadPage(importOnce)))),
     { preload: () => importOnce().then(() => undefined, () => undefined) },
   )
-}
-
-export function whenIdle(task: () => void): () => void {
-  const { requestIdleCallback, cancelIdleCallback } = window
-  if (typeof requestIdleCallback === 'function' && typeof cancelIdleCallback === 'function') {
-    const handle = requestIdleCallback(task)
-    return () => cancelIdleCallback(handle)
-  }
-  const timer = window.setTimeout(task, idleFallbackMs)
-  return () => window.clearTimeout(timer)
 }

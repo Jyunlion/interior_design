@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ErrorBoundary from '../components/ErrorBoundary.tsx'
-import { chunkReloadKey, lazyPage, loadPage, reloadOnceAfterChunkError, whenIdle } from './lazyPage.ts'
+import { chunkReloadKey, lazyPage, loadPage, reloadOnceAfterChunkError } from './lazyPage.ts'
 
 const chunkError = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/QuotePage-old.js'))
 
@@ -93,25 +93,5 @@ describe('chunk-load error recovery', () => {
     const Page = lazyPage(chunkError)
     await expect(Page.preload()).resolves.toBeUndefined()
     expect(reload).not.toHaveBeenCalled()
-  })
-})
-
-describe('whenIdle', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
-
-  it('runs the task later and can be cancelled', () => {
-    vi.useFakeTimers()
-    vi.stubGlobal('requestIdleCallback', undefined)
-    const task = vi.fn()
-    const cancel = whenIdle(task)
-    cancel()
-    vi.runAllTimers()
-    expect(task).not.toHaveBeenCalled()
-    whenIdle(task)
-    vi.runAllTimers()
-    expect(task).toHaveBeenCalledTimes(1)
   })
 })

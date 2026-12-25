@@ -7,7 +7,7 @@ import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
 import { installErrorReporting } from './lib/errorReport.ts'
 import { firstPage } from './firstPage.ts'
-import { whenIdle } from './lib/lazyPage.ts'
+import { whenIdle } from './lib/pageWork.ts'
 
 installErrorReporting()
 

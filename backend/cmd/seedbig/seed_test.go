@@ -288,3 +288,18 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 		t.Fatalf("%d active cases, %d moved dates, %d drawing updates, %d content changes", len(cases), movedDates, drawingUpdates, contentChanges)
 	}
 }
+
+func TestSeededShareLinksOpenLikeRealOnes(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		token, err := dataStore.EnsureShareLink(ctx, caseID, store.ShareProgress, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview, err := dataStore.SharePreview(ctx, token)
+		if err != nil || preview.Kind != store.ShareProgress {
+			t.Fatalf("case %d progress link: preview %+v, error %v; without a kind the page does not preload its view", caseID, preview, err)
+		}
+	}
+}
