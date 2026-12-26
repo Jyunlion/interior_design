@@ -161,12 +161,11 @@ import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoListInput } from './types
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
-import { createQuoteInput } from './inputs.ts'
 import { clientRefundDeleteInput, clientRefundInput, clientRefundInvoiceInput } from './inputs.ts'
 import type { ClientRefund, ClientRefundInput, ClientRefundInvoiceInput } from './types.ts'
 import { invoiceInfoInput } from './inputs.ts'
 import type { InvoiceInfoInput } from './types.ts'
-import type { CreateQuoteInput } from './types.ts'
+import type { PastQuote } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { CrewDrawingNames, CrewMessageItem, CrewSelectionCount } from './types.ts'
 import type { CrewAgreedPaySaved } from './types.ts'
@@ -285,9 +284,9 @@ export const api = {
   quoteBundleItems: (id: number) => request<QuoteBundleItems>('GET', `/quote-bundles/${id}/items`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
-  createQuote: (caseId: number, copy?: CreateQuoteInput) =>
-    request<Quote>('POST', `/cases/${caseId}/quotes`, copy ? createQuoteInput(copy) : undefined),
+  createQuote: (caseId: number) => request<Quote>('POST', `/cases/${caseId}/quotes`),
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
+  getPastQuote: (caseId: number, quoteId: number, changes: boolean) => request<PastQuote>('GET', `/cases/${caseId}/quote-sources/${quoteId}${changes ? '?changes=true' : ''}`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
   updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean, exclusions: string[]) =>
     request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit, exclusions }),

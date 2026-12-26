@@ -59,7 +59,7 @@ import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
+import { draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
@@ -214,14 +214,13 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           setEdited(true)
           setRestoredAt(local.savedAt)
         } else {
-          const startBlank = loaded.status === 'draft' && loaded.items.length === 0
-          setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
+          setDrafts(toDraftItems(loaded.items))
           setTerms(loaded.terms)
           setExclusions(loaded.exclusions ?? [])
           setDiscount(discountText(loaded.discount))
           setTaxRate(loaded.taxRate ?? 0)
           setCreditApplied(loaded.designCreditApplied ?? false)
-          setDirty(startBlank || designCreditStale(loaded))
+          setDirty(designCreditStale(loaded))
         }
         if (loaded.status === 'draft') {
           api
@@ -558,6 +557,12 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     }
   }
 
+  async function saveAreaPing(areaPing: number) {
+    if (caseData) {
+      caseInfo.set({ ...caseData, ...(await api.updateCase(caseData.id, { ...caseData, areaPing })) })
+    }
+  }
+
   async function dismissAreaCheck() {
     const previous = areaChange
     setAreaChange(null)
@@ -657,7 +662,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                   : quote.confirmedBy
                     ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
                     : quote.status === 'draft'
-                      ? `${caseData?.name ?? ''}，點項目即可修改`
+                      ? `${caseData?.name ?? ''}${drafts.length > 0 ? '，點項目即可修改' : ''}`
                       : '等業主在 LINE 點連結確認'}
               </span>
             </p>
@@ -719,6 +724,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               spaces={spaces}
               needSpaces={needSpaces}
               addsFromMeasurements
+              offersStart
+              onAreaPing={caseData ? saveAreaPing : undefined}
               caseId={quote.caseId}
               lists={lists}
               menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}

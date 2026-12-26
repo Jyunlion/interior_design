@@ -128,6 +128,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/quotes":                       a.listQuotes,
 		"POST /api/cases/{id}/quotes":                      a.createQuote,
 		"GET /api/cases/{id}/quote-sources":                a.listQuoteSources,
+		"GET /api/cases/{id}/quote-sources/{quoteId}":      a.getPastQuote,
 		"GET /api/quotes/{id}":                             a.getQuote,
 		"PUT /api/quotes/{id}":                             a.updateQuote,
 		"POST /api/quotes/{id}/send":                       a.sendQuote,
@@ -463,6 +464,19 @@ func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
 	}
 	sources, err := a.store.ListQuoteSources(r.Context(), id)
 	respond(w, http.StatusOK, sources, err)
+}
+
+func (a *api) getPastQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quoteID, ok := pathID(w, r, "quoteId")
+	if !ok {
+		return
+	}
+	past, err := a.store.PastQuote(r.Context(), id, store.QuoteCopy{FromQuoteID: quoteID, WithApprovedChanges: r.URL.Query().Get("changes") == "true"})
+	respond(w, http.StatusOK, past, err)
 }
 
 func (a *api) getQuote(w http.ResponseWriter, r *http.Request) {

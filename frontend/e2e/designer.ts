@@ -98,7 +98,7 @@ export async function openDrawing(page: Page, title: string) {
 }
 
 export async function openAddItems(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: '＋ 加項目' }).click()
+  await page.getByRole('button', { name: /^(＋ 加項目|從項目庫挑)$/ }).click()
   const sheet = page.getByRole('dialog', { name: '加項目' })
   await expect(sheet).toBeVisible()
   return sheet

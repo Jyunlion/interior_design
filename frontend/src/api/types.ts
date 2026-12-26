@@ -1357,11 +1357,16 @@ export type QuoteSource = {
   approvedChangeOrders: number
   finalTotal: number
   finalItemCount: number
+  houseType: IntakeHouseType
+  rank: number
 }
 
-export type CreateQuoteInput = {
-  copyFromQuoteId: number
-  includeApprovedChanges: boolean
+export type PastQuoteItem = LineItem & { oldUnitPrice?: number; oneSpace?: boolean }
+
+export type PastQuote = {
+  areaPing: number
+  quotedAt: string
+  items: PastQuoteItem[]
 }
 
 export type CrewAssignmentInput = {

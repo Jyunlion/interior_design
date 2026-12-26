@@ -30,7 +30,7 @@ const onlySearchesOrChoosesWhatToShow: readonly string[] = [
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/SiteWallPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 
-const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx', 'components/trial/TrialCard.tsx']
+const confirmsOneAction: readonly string[] = ['components/CaseAreaAsk.tsx', 'components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx', 'components/trial/TrialCard.tsx']
 
 describe('typing on a designer page', () => {
   it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {

@@ -92,6 +92,17 @@ export function measuredWorks(catalog: CatalogItem[]): MeasuredWork[] {
   return [...fromLibrary, ...common]
 }
 
+export function measuredQuantity({ name, unit }: Pick<DraftItem, 'name' | 'unit'>, spaces: Measurement[]): number | null {
+  const kind = unitKind(unit)
+  const basis = kind && (kind !== 'perimeter' || roomEdgePattern.test(name)) ? guessBasis(name, kind) : null
+  if (!basis) {
+    return null
+  }
+  const rooms = roomsNamedIn(name, spaces)
+  const { tenths, withoutHeight } = sumMeasurements(rooms ? rooms.map((index) => spaces[index]) : spaces, kindFor(basis, unit))
+  return withoutHeight.length === 0 && tenths > 0 ? tenths * 100 : null
+}
+
 export type WorkGroup = { label: string; works: MeasuredWork[] }
 
 export function groupWorks(works: MeasuredWork[]): WorkGroup[] {

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { contractsApi } from '../../api/contracts.ts'
 import { api, errorMessage, estimatesApi } from '../../api/client.ts'
-import type { Case, ConstructionContract, CreateQuoteInput, Estimate, Quote } from '../../api/types.ts'
+import type { Case, ConstructionContract, Estimate, Quote } from '../../api/types.ts'
 import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
 import { contractPath } from '../../lib/contractStatus.ts'
 import { expiryNeedsReminder, daysWaitingSince, quoteReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
@@ -21,7 +21,7 @@ import ContractNow from './ContractNow.tsx'
 import ContractRow from './ContractRow.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
 import QuoteCard from './QuoteCard.tsx'
-import { LaterItemsCard, QuoteSourcePicker } from './lazyTabs.ts'
+import { LaterItemsCard } from './lazyTabs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import '../../styles/list-cards.css'
 
@@ -111,9 +111,9 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   const barAction = billingFirst ? null : quoteAction('')
   const quoteTone = nextStep || barAction ? 'button--secondary' : 'button--primary'
 
-  async function handleCreate(copy?: CreateQuoteInput) {
+  async function handleCreate() {
     try {
-      const quote = await api.createQuote(caseData.id, copy)
+      const quote = await api.createQuote(caseData.id)
       navigate(quotePath(quote.id, caseData.id))
     } catch (failure) {
       setError(errorMessage(failure))
@@ -151,20 +151,13 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
     <section className="stack">
       <ErrorText message={error} />
       {quotes?.length === 0 && estimateRow}
-      {quotes?.length === 0 && (
-        <>
-          <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>
-          <Suspense>
-            <QuoteSourcePicker caseId={caseData.id} onPick={handleCreate} />
-          </Suspense>
-        </>
-      )}
+      {quotes?.length === 0 && <p className="empty">還沒有報價。按「建立報價」，可以帶入類似的舊案並照這次的坪數換算，或從丈量、套組和項目庫開始。</p>}
       {caseData.summary && showsContract && <ContractNow summary={caseData.summary} />}
       {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {shown && (
         <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} blocked={blocked} opened={openedLabel(findOpen('quote', shown.id))} today={today}>
           {canRevise ? (
-            <button type="button" className="button button--secondary button--small" onClick={() => handleCreate()}>
+            <button type="button" className="button button--secondary button--small" onClick={() => void handleCreate()}>
               建立新版本報價（複製已確認版）
             </button>
           ) : (
@@ -224,7 +217,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
               {`${open.status === 'draft' ? '編輯' : '看'}第 ${open.version} 版`}
             </Link>
           ) : (
-            <button type="button" className={`button ${quoteTone}`} onClick={() => handleCreate()}>
+            <button type="button" className={`button ${quoteTone}`} onClick={() => void handleCreate()}>
               建立報價
             </button>
           )}

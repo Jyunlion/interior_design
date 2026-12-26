@@ -14,6 +14,7 @@ test('items get a room while quoting and the client reads the same total by room
 
   await page.goto(`/quotes/${quote.id}`)
   const rooms = page.getByRole('group', { name: '選空間' })
+  await page.getByRole('button', { name: '從空白開始' }).click()
   await page.getByLabel('項目名稱').fill(`書櫃${suffix}`)
   await fillItemTrade(page, '木作')
   await rooms.getByRole('button', { name: '書房' }).click()
