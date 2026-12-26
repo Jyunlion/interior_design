@@ -8,6 +8,13 @@ const linesOnRow = 2
 
 type Props = { event: CaseEvent; caseId: number; query: string; onOpen: (event: CaseEvent) => void }
 
+function noteLabel({ kind }: CaseEvent): string {
+  if (kind === 'phone_agreed') {
+    return '講好的：'
+  }
+  return kind.startsWith('date') || kind === 'crew_done' ? '師傅寫：' : '你寫的原因：'
+}
+
 function RowBody({ event, query }: Pick<Props, 'event' | 'query'>) {
   const terms = historyTerms(query)
   const { found } = linesFirst(event, query)
@@ -36,7 +43,7 @@ function RowBody({ event, query }: Pick<Props, 'event' | 'query'>) {
       {found.length > linesOnRow && <span className="muted">還有 {found.length - linesOnRow} 項符合</span>}
       {event.privateNote && (
         <span className="muted">
-          {event.kind.startsWith('date') || event.kind === 'crew_done' ? '師傅寫：' : '你寫的原因：'}
+          {noteLabel(event)}
           <Marked text={event.privateNote} terms={terms} />
         </span>
       )}

@@ -33,12 +33,27 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     return new URL(href ?? '', page.url()).pathname
   })
 
+  await test.step('designer writes down what was agreed on the phone', async () => {
+    await page.reload()
+    const visit = page.getByRole('listitem').filter({ hasText: `水電・${crewName}` })
+    await visit.getByRole('button', { name: `更多：水電 ${crewName}` }).click()
+    await page.getByRole('menuitem', { name: '記下講好的' }).click()
+    await visit.getByLabel(`和${crewName}講好什麼？`).fill('加一個迴路 3000')
+    await expect(visit.getByRole('button', { name: '價錢' })).toHaveAttribute('aria-pressed', 'true')
+    await visit.getByRole('button', { name: '記下來' }).click()
+    await expect(visit.getByText('議定工錢還沒改')).toBeVisible()
+    await expect(visit.getByRole('link', { name: '傳 LINE 請他回一聲' })).toHaveAttribute('href', new RegExp(encodeURIComponent('加一個迴路 3000')))
+    await visit.getByRole('button', { name: '好了', exact: true }).click()
+    await expect(visit.getByRole('region', { name: '電話講好的' }).getByRole('listitem')).toContainText('加一個迴路 3000')
+  })
+
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const claims = crewPage.getByRole('region', { name: '請款', exact: true })
 
   await test.step('crew submits a claim with an amount and a receipt photo', async () => {
     await crewPage.goto(crewLink)
     await expect(crewPage.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await expect(crewPage.getByText('加一個迴路')).toHaveCount(0)
     await claims.getByText('請款', { exact: true }).click()
     await claims.getByRole('button', { name: '回報請款' }).click()
     const form = crewPage.getByRole('form', { name: '回報請款' })
@@ -67,6 +82,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
     await expect(claim.getByText(`水電・${crewName}`)).toBeVisible()
     await expect(claim.getByRole('img', { name: '師傅附的請款單據' })).toHaveCount(1)
+    await expect(claim.getByRole('group', { name: '電話講好的' })).toContainText('加一個迴路 3000')
     await claim.getByRole('button', { name: '記成支出' }).click()
     const form = claim.getByRole('form', { name: '記成支出' })
     await expect(form.getByLabel('金額（NT$）')).toHaveValue('36000')

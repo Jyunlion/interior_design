@@ -34,6 +34,7 @@ const (
 	EventDateAsked     EventKind = "date_asked"
 	EventDateTold      EventKind = "date_told"
 	EventCrewDone      EventKind = "crew_done"
+	EventPhoneAgreed   EventKind = "phone_agreed"
 )
 
 type EventDocument struct {
@@ -103,7 +104,7 @@ func (s *Store) CaseHistory(ctx context.Context, caseID int64) (CaseHistory, err
 	readers := []func(context.Context, int64, *historySources) ([]CaseEvent, error){
 		s.readCaseMilestones, s.readSignedKinds, s.readDocumentNames, s.readHistoryLinks, s.readHistoryItems,
 		s.readPriceDecisions, s.readDocumentDecisions, s.readListConfirmations, s.readSelectionAnswers, s.readClientWords,
-		s.readMoneyEvents, s.readDateEvents, s.readCrewDateEvents,
+		s.readMoneyEvents, s.readDateEvents, s.readCrewDateEvents, s.readPhoneAgreementEvents,
 	}
 	found.events = make([][]CaseEvent, len(readers))
 	steps := make([]func(context.Context) error, len(readers), len(readers)+1)

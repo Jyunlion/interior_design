@@ -37,11 +37,12 @@ type RowProps = {
   message: string | null
   busy: boolean
   phone?: string
+  visitId?: number
   onCreateLink?: () => void
   onReminded: () => void
 }
 
-function ReminderRow({ to, title, detail, warning, status, below, reminded, remindedText = '今天已提醒', who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
+function ReminderRow({ to, title, detail, warning, status, below, reminded, remindedText = '今天已提醒', who, message, busy, phone, visitId, onCreateLink, onReminded }: RowProps) {
   return (
     <li className="crew-row">
       <Link className="group__link" to={to}>
@@ -74,7 +75,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, remi
           </button>
         )}
         {phone && (
-          <a className="button button--secondary button--small" href={telHref(phone)} aria-label={`撥打給${who}`}>
+          <a className="button button--secondary button--small" href={telHref(phone)} data-call={visitId && `visit:${visitId}`} aria-label={`撥打給${who}`}>
             撥打
           </a>
         )}
@@ -146,6 +147,7 @@ function TomorrowReminders() {
         message={token ? crewReminderMessage(crew, token) : null}
         busy={busy === key}
         phone={crew.crewPhone}
+        visitId={crew.id}
         onCreateLink={() =>
           createLink(key, async () => {
             const link = await api.crewAssignmentLink(crew.id)

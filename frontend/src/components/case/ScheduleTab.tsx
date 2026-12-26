@@ -1,6 +1,8 @@
 import MoneyField from '../MoneyField.tsx'
 import { type CSSProperties, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { telHref } from '../../lib/contactLinks.ts'
+import { rememberCall } from '../../lib/phoneCalls.ts'
+import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
@@ -904,6 +906,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const [payIncluded, setPayIncluded] = useState<boolean | null>(null)
   const [saves, setSaves] = useState(0)
   const [undoKey, setUndoKey] = useState('')
+  const [recordingCall, setRecordingCall] = useState(false)
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
@@ -951,7 +954,8 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       { label: '改期、編輯', onSelect: startEditing },
       ...(assignment.doneAt === null && !past ? [{ label: assignment.crewName ? '找別人來做' : '找師傅來做', onSelect: () => void navigate(standInPath(assignment.id)) }] : []),
       ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
-      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
+      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => dialCrew(dial) }] : []),
+      { label: '記下講好的', onSelect: () => recordCall() },
       ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
       ...(assignment.doneAt === null ? [{ label: '不用再進場', onSelect: () => onCallOff(assignment.id) }] : []),
     ],
@@ -961,6 +965,16 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       onDelete: deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id)),
     },
   })
+
+  function dialCrew(number: string) {
+    rememberCall(`visit:${assignment.id}`)
+    window.location.assign(number)
+  }
+
+  function recordCall() {
+    keepOpen()
+    setRecordingCall(true)
+  }
 
   function stopSharing() {
     setLinkToken('')
@@ -1102,7 +1116,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
         </Link>
       )}
       {showsDial && (
-        <a className="button button--secondary button--small" href={dial}>
+        <a className="button button--secondary button--small" href={dial} data-call={`visit:${assignment.id}`}>
           撥打
         </a>
       )}
@@ -1161,6 +1175,16 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
+      <PhoneAgreements
+        place={{ visitId: assignment.id, contactId: 0 }}
+        crewName={assignment.crewName}
+        visit={assignment}
+        agreements={assignment.phoneAgreements ?? []}
+        startsOpen={recordingCall}
+        hiddenWhenEmpty
+        onClosed={() => setRecordingCall(false)}
+        onChanged={() => void run(() => Promise.resolve())}
+      />
       <CrewLaborDays assignment={assignment} run={run} />
       {assignment.agreedPay === null && !assignment.dayRate && (
         <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />

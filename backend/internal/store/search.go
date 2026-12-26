@@ -42,6 +42,8 @@ const (
 	SearchLight         SearchKind = "light"
 	SearchSurface       SearchKind = "surface"
 
+	SearchPhoneAgreement SearchKind = "phone_agreement"
+
 	SearchDesignAgreement SearchKind = "design_agreement"
 
 	SearchConstructionContract SearchKind = "construction_contract"
@@ -235,6 +237,14 @@ var searchSources = []searchSource{
 		sortAt: `i.created_at`, status: `i.status`,
 	},
 	{
+		kind: SearchPhoneAgreement, id: `said.id`, cased: true,
+		from:   `crew_phone_agreements said LEFT JOIN cases c ON c.id = said.case_id LEFT JOIN crew_assignments a ON a.id = said.crew_assignment_id`,
+		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), COALESCE(NULLIF(said.crew_name, ''), '師傅'))`,
+		body:   `said.said`,
+		extra:  `'電話講好'`,
+		sortAt: `said.agreed_at`, status: `said.kind`, parent: `COALESCE(a.id, CASE WHEN c.id IS NULL THEN said.crew_contact_id END, 0)`,
+	},
+	{
 		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,
 		body:   `concat_ws(E'\n', a.place, a.note, a.reply_message)`,
 		extra:  meetingSearchWords,
@@ -320,7 +330,7 @@ func orDefault(expr, fallback string) string {
 func (src searchSource) query(groups [][]string) (string, []any) {
 	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived, false AS finished, '' AS case_text`
 	if src.cased {
-		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived, c.accepted_at IS NOT NULL AS finished, ` + caseSearchText + ` AS case_text`
+		caseColumns = `COALESCE(c.id, 0) AS case_id, COALESCE(c.name, '') AS case_name, c.archived_at IS NOT NULL AS archived, c.accepted_at IS NOT NULL AS finished, ` + caseSearchText + ` AS case_text`
 	}
 	all := make([]string, len(groups))
 	some := []string{}

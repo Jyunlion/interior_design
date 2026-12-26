@@ -114,6 +114,8 @@ type CrewContactDetail struct {
 	ScheduleLastOpenedAt *time.Time `json:"scheduleLastOpenedAt"`
 
 	BankAccount *CrewBankAccount `json:"bankAccount"`
+
+	PhoneAgreements []PlacedPhoneAgreement `json:"phoneAgreements"`
 }
 
 type CrewImportResult struct {
@@ -394,14 +396,19 @@ func (s *Store) AddCrewAlias(ctx context.Context, id int64, alias CrewAliasInput
 }
 
 func (s *Store) DeleteCrewContact(ctx context.Context, id int64) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM crew_contacts WHERE id = ?`, id)
-	if err != nil {
-		return fmt.Errorf("delete crew contact: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM crew_phone_agreements WHERE crew_contact_id = ? AND case_id IS NULL`, id); err != nil {
+			return fmt.Errorf("delete phone agreements of a crew: %w", err)
+		}
+		result, err := tx.ExecContext(ctx, `DELETE FROM crew_contacts WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("delete crew contact: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContactDetail, error) {
@@ -417,12 +424,11 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		readOf(&detail.Payments, id, s.crewContactPayments),
 		readOf(&detail.WorkPhotos, id, s.crewContactPhotos),
 		readOf(&detail.Record, id, s.crewRecord),
-		readOf(&detail.StatementToken, id, s.CrewStatementToken),
 		readOf(&detail.StatementOpens, id, s.crewStatementOpens),
 		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),
-		readOf(&detail.ScheduleToken, id, s.CrewScheduleToken),
-		readOf(&detail.ScheduleLastOpenedAt, id, s.CrewScheduleLastOpened),
+		func(ctx context.Context) error { return s.readCrewLinks(ctx, id, &detail) },
 		readOf(&detail.BankAccount, id, s.crewBankAccount),
+		readOf(&detail.PhoneAgreements, id, s.contactPhoneAgreements),
 		func(ctx context.Context) (err error) {
 			detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames())
 			return err
@@ -440,6 +446,17 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		detail.UnpaidTotal += payment.Unpaid
 	}
 	return detail, nil
+}
+
+func (s *Store) readCrewLinks(ctx context.Context, id int64, detail *CrewContactDetail) error {
+	var statement, schedule, lastOpened sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT statement_token, schedule_token, schedule_last_opened_at FROM crew_contacts WHERE id = ?`, id).
+		Scan(&statement, &schedule, &lastOpened)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	detail.StatementToken, detail.ScheduleToken, detail.ScheduleLastOpenedAt = statement.String, schedule.String, parseTime(lastOpened)
+	return nil
 }
 
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {

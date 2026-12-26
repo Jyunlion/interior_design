@@ -17,15 +17,16 @@ type Props = {
   scheduleOpen: boolean
   onSchedule: () => void
   onEdit: () => void
+  deleteWarning: string
   onDelete: () => Promise<void>
 }
 
-function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpen, onSchedule, onEdit, onDelete }: Props) {
+function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpen, onSchedule, onEdit, deleteWarning, onDelete }: Props) {
   const { menu, confirm } = useRowMenu({
     subject: contact.name,
     bare: true,
     actions: [{ label: '編輯', onSelect: onEdit }],
-    remove: { label: contact.name, consequence: '過去的排程和支出不受影響。', linkSent: false, onDelete },
+    remove: { label: contact.name, consequence: deleteWarning, linkSent: false, onDelete },
   })
 
   return (
@@ -40,7 +41,7 @@ function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpe
       {confirm}
       <div className="crew-namecard__reach">
         {contact.phone && (
-          <a className="button button--primary" href={telHref(contact.phone)}>
+          <a className="button button--primary" href={telHref(contact.phone)} data-call={`contact:${contact.id}`}>
             撥打 {contact.phone}
           </a>
         )}

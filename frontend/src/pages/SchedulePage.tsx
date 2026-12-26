@@ -259,11 +259,12 @@ function SchedulePage() {
       {shown && 'crew' in shown && (
         <VisitSheet key={choice?.opened} beside={onDesk} title={[shown.crew.trade, shown.crew.crewName].filter(Boolean).join('・')} opener={opener} onClose={close}>
           <CrewVisitDetails
-            crew={shown.crew}
+            crew={{ ...shown.crew, phoneAgreements: assignments?.find(({ id }) => id === shown.crew.id)?.phoneAgreements }}
             calendar={calendarOf(shown.crew.caseId)}
             clashes={clashes.filter((clash) => clash.crews.some((crew) => crew.id === shown.crew.id))}
             today={today}
             onMoved={(saved) => moved(shown.crew, saved)}
+            onAgreed={reload}
             onShift={(target) => shift({ target })}
             desk={onDesk ? { start: shown.change, onPropose: (dates) => setProposed(dates && { crew: shown.crew, dates }) } : undefined}
           />

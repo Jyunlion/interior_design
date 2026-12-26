@@ -153,6 +153,7 @@ const (
 	canaryClaimReasonA  leakCanary = "why crew A's claim was recorded for less"
 	canaryQuestionedB   leakCanary = "crew B's question about the work order"
 	canaryCrewAMemo     leakCanary = "designer's private line about crew A"
+	canaryPhoneTalk     leakCanary = "what the designer and crew A agreed on the phone"
 	canaryPlanNote      leakCanary = "designer note pinned on a drawing"
 	canaryDimension     leakCanary = "dimension the designer drew on a photo"
 )
@@ -333,7 +334,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
-			canaryCrewAMemo: "CREWAMEMOCANARY", canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
+			canaryCrewAMemo: "CREWAMEMOCANARY", canaryPhoneTalk: "PHONETALKCANARY", canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
 			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryContract:  "CONTRACTCANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
@@ -455,6 +456,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.ShareCrew, linkA.Token)
 	seed.crewAVisit, seed.crewBVisit = crewA.ID, crewB.ID
 	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/crew-memo", crewA.ID), store.CrewMemoInput{Memo: value(canaryCrewAMemo)}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/phone-agreements", store.PhoneAgreementInput{PhoneAgreementPlace: store.PhoneAgreementPlace{VisitID: crewA.ID}, Kind: store.AgreedPrice, Text: value(canaryPhoneTalk)}, http.StatusCreated, nil)
 	seed.tokens[linkB.Token] = store.ShareCrew
 	var crewAView shareView
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-requests", map[string]any{"name": "甲師傅", "item": value(canaryCrewARequest), "quantity": "3 支"}, http.StatusCreated, &crewAView)

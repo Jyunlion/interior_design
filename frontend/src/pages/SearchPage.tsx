@@ -96,7 +96,7 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
               </Link>
               {hit.phone && (
                 <span className="crew-row__actions">
-                  <a className="button button--secondary button--small" href={telHref(hit.phone)} aria-label={`撥打給${hitTitle(group, hit)}`}>
+                  <a className="button button--secondary button--small" href={telHref(hit.phone)} data-call={group.kind === 'crew' ? `contact:${hit.id}` : undefined} aria-label={`撥打給${hitTitle(group, hit)}`}>
                     撥打
                   </a>
                 </span>

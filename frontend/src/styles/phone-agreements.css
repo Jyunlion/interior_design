@@ -1,0 +1,202 @@
+.call-return {
+  position: fixed;
+  inset: auto 12px calc(84px + env(safe-area-inset-bottom)) calc(var(--rail-width) + 12px);
+  z-index: 11;
+  display: flex;
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-group);
+  box-shadow: 0 6px 20px rgb(28 43 45 / 16%);
+  animation: slide-up 0.22s ease-out;
+}
+
+body:has([aria-modal='true']) .call-return {
+  inset: calc(12px + env(safe-area-inset-top)) 12px auto;
+}
+
+.call-return__ask {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 4px 6px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.call-return__ask strong {
+  flex: none;
+  color: var(--primary);
+}
+
+.call-return__close {
+  flex: none;
+  width: 48px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.phone-sheet__backdrop {
+  z-index: 12;
+}
+
+.phone-sheet {
+  z-index: 13;
+  bottom: var(--keyboard, 0);
+  max-height: calc(100dvh - var(--keyboard, 0px) - 12px);
+}
+
+.phone-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.phone-form p {
+  margin: 0;
+}
+
+.phone-form textarea.input {
+  min-height: 68px;
+}
+
+.phone-form select.input {
+  text-overflow: ellipsis;
+}
+
+.phone-form .chip-link {
+  flex: 1;
+  justify-content: center;
+}
+
+.phone-form__done {
+  color: var(--ok);
+}
+
+.phone-form__quote {
+  padding: 10px 14px;
+  background: var(--primary-soft);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.phone-form__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.phone-form__next a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.agreements {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agreements__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agreements__head .section-title {
+  margin: 0;
+}
+
+.agreements__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agreement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.agreement > * {
+  grid-column: 1;
+}
+
+.agreement > p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.agreement__said {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.agreement__kind {
+  flex: none;
+  padding: 1px 8px;
+  background: var(--primary-soft);
+  border-radius: 999px;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.agreement__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agreement__visit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+
+.agreement > .agreement__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.agreement > .delete-confirm {
+  grid-column: 1 / -1;
+}
+
+.claim-pay__phone {
+  padding: 8px 12px;
+  background: var(--primary-soft);
+  border-radius: var(--radius-control);
+}
+
+.claim-pay__phone ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}

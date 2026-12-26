@@ -1520,9 +1520,11 @@ export type CrewContactDetail = {
   scheduleToken: string
   scheduleLastOpenedAt: string | null
   bankAccount?: CrewBankAccount | null
+  phoneAgreements?: PlacedPhoneAgreement[]
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
+  phoneAgreements?: PhoneAgreement[]
   id: number
   caseId: number
   caseName: string
@@ -2145,7 +2147,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'construction_contract' | 'need' | 'outlet' | 'cabinet' | 'light' | 'surface'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'construction_contract' | 'need' | 'outlet' | 'cabinet' | 'light' | 'surface' | 'phone_agreement'
 
 export type SearchHit = {
   id: number
@@ -2664,6 +2666,7 @@ export type CrewClaimPay = {
   paid: number
   elsewhere: number
   stages?: CrewPayStage[]
+  phoneAgreements?: PhoneAgreement[]
 }
 
 export type ShareCrewClaimStatus = CrewClaimStatus | 'paid'
@@ -5301,3 +5304,10 @@ export type VendorStatement = {
 export type VendorCheckLineInput = { expenseId: number; ticked: boolean; vendorAmount: number | null }
 export type VendorCheckInput = { vendor: string; month: string; total: number | null; lines: VendorCheckLineInput[]; asks: VendorAsk[] }
 export type VendorCheckPayInput = { vendor: string; month: string; total: number; paidOn: string; method: VendorPayMethod; expenses: PayoutExpense[] }
+export type PhoneAgreementKind = 'date' | 'price' | 'method' | 'other'
+export type PhoneAgreement = { id: number; kind: PhoneAgreementKind; text: string; crewName: string; agreedAt: string; toldAt: string | null }
+export type PhoneAgreementVisit = CrewDates & { id: number; caseId: number; caseName: string; trade: string }
+export type PlacedPhoneAgreement = PhoneAgreement & { caseId: number; caseName: string; visit: PhoneAgreementVisit | null }
+export type PhoneAgreementPlace = { visitId: number; contactId: number }
+export type PhoneAgreementDraft = PhoneAgreementPlace & { crewName: string; visits: PhoneAgreementVisit[] }
+export type PhoneAgreementInput = PhoneAgreementPlace & { kind: PhoneAgreementKind; text: string }

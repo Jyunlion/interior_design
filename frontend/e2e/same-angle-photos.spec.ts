@@ -22,7 +22,7 @@ test('the designer photographs the same angle again with the last photo laid ove
   const spots = async () => (await (await page.request.get(`/api/cases/${caseId}/photo-spots`)).json()) as Spot[]
 
   await test.step('the first photo and a space chip make an angle', async () => {
-    const senderReady = page.waitForResponse(/QuickSender-.*\.js$/)
+    const senderReady = page.waitForResponse(/AfterSignIn-.*\.js$/)
     await page.goto(`/cases/${caseId}?tab=logs`)
     await senderReady
     await page.getByRole('button', { name: '同角度拍照' }).click()

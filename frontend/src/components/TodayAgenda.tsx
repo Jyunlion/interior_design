@@ -30,7 +30,7 @@ function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }
       </Link>
       {phone && (
         <span className="crew-row__actions">
-          <a className="button button--secondary button--small" href={`tel:${phone.number}`} aria-label={`撥打給${phone.who}`}>
+          <a className="button button--secondary button--small" href={`tel:${phone.number}`} data-call={`visit:${phone.visitId}`} aria-label={`撥打給${phone.who}`}>
             撥打
           </a>
         </span>

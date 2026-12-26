@@ -46,7 +46,7 @@ function RequireLogin({ onSignedIn }: Props) {
     }
     return whenPageReady(() => {
       onSignedIn?.()
-      import('./quick/QuickSender.tsx').then(
+      import('./AfterSignIn.tsx').then(
         (loaded) => setSender(() => loaded.default),
         () => undefined,
       )
