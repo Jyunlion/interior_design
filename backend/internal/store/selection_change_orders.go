@@ -35,7 +35,7 @@ func (s *Store) SetSelectionPricesSettled(ctx context.Context, caseID int64, inp
 		now := s.timestamp()
 		settledAt := sql.NullString{String: now, Valid: input.Settled}
 		result, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET price_settled_at = ? WHERE id = ANY(?) AND case_id = ? AND status = ? AND price_delta <> `+coveredPriceOf("material_selections")+` AND change_order_id IS NULL`,
+			`UPDATE material_selections SET price_settled_at = ? WHERE id = ANY(?) AND case_id = ? AND status = ? AND price_delta <> `+coveredPriceOf("material_selections")+` AND change_order_id IS NULL AND `+quotedLineOf("material_selections")+` IS NULL`,
 			settledAt, input.SelectionIDs, caseID, SelectionConfirmed)
 		if err != nil {
 			return fmt.Errorf("settle selection prices: %w", err)
@@ -182,7 +182,7 @@ func pricedSelections(selections []Selection, ids []int64) (chosen []Selection, 
 		}
 		progress := places[selection.place()]
 		current := progress.confirmed != nil && progress.confirmed.ID == selection.ID && !progress.hasDraft && !progress.undecided()
-		if !current || selection.priceOwed() == 0 {
+		if !current || selection.priceOwed() == 0 || selection.Quoted != nil {
 			return nil, 0, fmt.Errorf("%w: only a confirmed price difference can be billed", ErrWrongState)
 		}
 	}

@@ -136,3 +136,18 @@
   border-radius: var(--radius-control);
   object-fit: cover;
 }
+
+.selection-pointed {
+  scroll-margin-top: 72px;
+}
+
+.selection-pointed__note {
+  width: fit-content;
+  margin: 0 0 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--tape);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}

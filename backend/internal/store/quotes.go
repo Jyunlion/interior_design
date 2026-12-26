@@ -400,6 +400,9 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		}
 		amounts := domain.QuoteAmountsOf(items, discount, credit.agreed, taxRate)
 		total = amounts.Total
+		if items, err = s.placeSelectionPrices(ctx, tx, caseID, id, items); err != nil {
+			return err
+		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
 			return err
 		}
@@ -599,10 +602,10 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source Q
 	}
 	if source.WithApprovedChanges {
 		scope, err := loadFinalScope(ctx, tx, sourceCaseID, source.FromQuoteID)
-		return withoutListSources(scope.items), scope.quoteID, err
+		return copiedElsewhere(scope.items), scope.quoteID, err
 	}
 	items, err := loadItems(ctx, tx, ownerQuote, source.FromQuoteID)
-	return withoutListSources(items), source.FromQuoteID, err
+	return copiedElsewhere(items), source.FromQuoteID, err
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {

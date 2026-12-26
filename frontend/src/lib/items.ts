@@ -16,6 +16,7 @@ export type DraftItem = {
   deduction: boolean
   unitCost?: string
   selectionId?: number
+  selectionPrice?: { delta: number; unitDelta: number; specBefore: string }
   space?: string
   outlet?: ListQuoteSource
   cabinet?: ListQuoteSource
@@ -55,6 +56,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
+    ...(item.selectionDelta ? { selectionPrice: { delta: item.selectionDelta, unitDelta: item.selectionUnitDelta ?? 0, specBefore: item.selectionSpecBefore ?? '' } } : {}),
     ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
     ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
@@ -149,6 +151,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
       ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
+      ...(draft.selectionId && draft.selectionPrice ? { selectionDelta: draft.selectionPrice.delta, selectionUnitDelta: draft.selectionPrice.unitDelta, selectionSpecBefore: draft.selectionPrice.specBefore } : {}),
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
@@ -171,7 +174,7 @@ export function isUntouchedBlank(item: DraftItem): boolean {
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, light: undefined, surface: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, selectionPrice: undefined, outlet: undefined, cabinet: undefined, light: undefined, surface: undefined }
 }
 
 export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {

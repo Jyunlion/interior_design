@@ -125,6 +125,9 @@ func (s *Store) DropQuoteRevision(ctx context.Context, id int64) (Quote, error) 
 		if err := restoreShownInstallments(ctx, tx, caseID, id, restoredID, shown); err != nil {
 			return err
 		}
+		if err := s.restoreSelectionPrices(ctx, tx, id, restoredID); err != nil {
+			return err
+		}
 		for _, change := range []struct {
 			statement string
 			args      []any

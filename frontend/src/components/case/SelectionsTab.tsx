@@ -146,6 +146,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const suggest: Suggest = (where) => suggestedTrade(where, selections, scheduled)
   const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
   const taxRate = caseData.summary?.taxRate ?? 0
+  const { unsignedQuote } = caseData
   const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
   const nextStep = selectionNextStep(reminders, orders, today)
   const main = linkToken || ordering ? null : nextStep
@@ -258,7 +259,9 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               selections={selections}
               reminders={reminders}
               run={run}
+              unsignedQuote={unsignedQuote !== undefined}
               onAddOption={addOptionTo}
+              onOpen={({ id }) => show({ open: String(id) })}
               onSetTrade={({ selection, trade }) => void run(() => api.setSelectionTrade(selection.id, { trade }))}
               onOrder={onOrder}
               onAsk={() => askClient()}
@@ -319,7 +322,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             <ErrorText message={error} reveal />
             <SelectionDetail
               place={place}
-              caseName={caseData.name}
+              caseData={caseData}
               linkedId={linkedId}
               addAsked={addOption}
               missingTrade={untraded}

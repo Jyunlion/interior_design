@@ -146,7 +146,7 @@ func learnCatalog(ctx context.Context, tx *Tx, caseID int64, items []domain.Line
 		return err
 	}
 	for _, item := range items {
-		if item.QuantityMilli < 0 {
+		if item.QuantityMilli < 0 || item.IsSelectionDifference() {
 			continue
 		}
 		_, err := tx.ExecContext(ctx,

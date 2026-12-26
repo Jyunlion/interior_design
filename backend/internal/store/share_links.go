@@ -201,6 +201,11 @@ func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
 		if err := tx.QueryRowContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ? AND revoked_at IS NULL RETURNING kind, target_id, case_id`, now, token).Scan(&kind, &targetID, &caseID); err != nil {
 			return notFoundIfNoRows(err)
 		}
+		if kind == ShareSelections {
+			if err := askAllSelections(ctx, tx, caseID, now); err != nil {
+				return err
+			}
+		}
 		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
 			return err
 		}

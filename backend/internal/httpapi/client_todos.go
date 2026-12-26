@@ -210,19 +210,25 @@ type caseDetail struct {
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 	DesignStage *designStage       `json:"designStage,omitempty"`
 
+	UnsignedQuote *store.QuoteVersion `json:"unsignedQuote,omitempty"`
+
 	NeverConfirmed []designerClientTodo `json:"neverConfirmed,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
 	var assignments []store.CrewAssignment
-	var budgetQuote *store.BudgetQuote
+	var latestQuote, budgetQuote *store.BudgetQuote
 	readAssignments := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
 		assignments, err = a.store.AssignmentsOfCases(ctx, []int64{id})
 		return err
 	}
 	readBudgetQuote := func(ctx context.Context, cases []store.CaseWithSummary) (err error) {
-		if len(cases) == 1 && cases[0].Budget > 0 {
-			budgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		if len(cases) != 1 {
+			return nil
+		}
+		latestQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		if cases[0].Budget > 0 {
+			budgetQuote = latestQuote
 		}
 		return err
 	}
@@ -248,6 +254,9 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
 	for _, todo := range neverConfirmedTodos(today.Format(time.DateOnly), *sources) {
 		detail.NeverConfirmed = append(detail.NeverConfirmed, designerTodo(todo, dateOnlyIn(today)))
+	}
+	if !sources.ConfirmedQuote() {
+		detail.UnsignedQuote = latestQuote.Unsigned()
 	}
 	detail.Stage = progressStage(c.Case, assignments, scope, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
 	facts.Building = constructionBegan(detail.Stage)

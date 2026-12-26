@@ -27,6 +27,35 @@ type LineItem struct {
 	LightKind      string `json:"lightKind,omitempty"`
 	LightAmount    int64  `json:"lightAmount,omitempty"`
 	ListDetail     string `json:"listDetail,omitempty"`
+
+	SelectionDelta      int64  `json:"selectionDelta,omitempty"`
+	SelectionUnitDelta  int64  `json:"selectionUnitDelta,omitempty"`
+	SelectionSpecBefore string `json:"selectionSpecBefore,omitempty"`
+}
+
+func (item LineItem) IsSelectionDifference() bool {
+	return item.SelectionDelta != 0 && item.SelectionUnitDelta == 0
+}
+
+func (item LineItem) WithoutSelection() LineItem {
+	item.SelectionID = 0
+	return item.withoutSelectionPrice()
+}
+
+func (item LineItem) withoutSelectionPrice() LineItem {
+	item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore = 0, 0, ""
+	return item
+}
+
+func (item LineItem) WithQuoteSelection() LineItem {
+	if item.SelectionID == 0 || item.SelectionDelta == 0 {
+		return item.WithoutSelection()
+	}
+	return item
+}
+
+func (item LineItem) WithChangeOrderSelection() LineItem {
+	return item.withoutSelectionPrice()
 }
 
 func (item LineItem) WithoutListSource() LineItem {

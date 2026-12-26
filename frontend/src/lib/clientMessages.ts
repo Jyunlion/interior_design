@@ -74,6 +74,10 @@ export function progressMessage(caseData: MessageCase, beforeSiteWork = false): 
   return `${clientGreeting(caseData)}，「${caseData.name}」${contents}都在這裡：`
 }
 
+export function selectionMessage(caseData: MessageCase, title: string, options: number): string {
+  return `${clientGreeting(caseData)}，「${caseData.name}」的「${title}」${options > 1 ? `有 ${options} 款，麻煩看過選一款` : '麻煩看過，可以的話直接確認'}：`
+}
+
 export function selectionsMessage(caseData: MessageCase): string {
   return `${clientGreeting(caseData)}，「${caseData.name}」這次討論的選材整理在這裡，麻煩對照樣品看過，沒問題的話直接在連結上確認：`
 }

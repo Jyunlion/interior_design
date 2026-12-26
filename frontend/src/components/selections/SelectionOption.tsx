@@ -34,12 +34,15 @@ type Props = OptionActions & {
 }
 
 function Photo({ selection, title, onView, onAdded }: { selection: Selection; title: string; onView: (photoId: number) => void; onAdded: () => void }) {
-  const { photoIds, spec, item, status } = selection
+  const { photoIds, spec, status } = selection
+  if (photoIds.length === 0 && status !== 'draft') {
+    return null
+  }
   if (photoIds.length === 0) {
     return (
-      <div className="option__photo option__photo--card">
-        <span aria-hidden="true">{item}</span>
-        {status === 'draft' && <AddSelectionPhoto selection={selection} onAdded={onAdded} />}
+      <div className="option__bare">
+        <span className="muted">沒有照片</span>
+        <AddSelectionPhoto selection={selection} onAdded={onAdded} />
       </div>
     )
   }

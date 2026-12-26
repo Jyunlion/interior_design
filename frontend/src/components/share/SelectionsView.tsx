@@ -6,9 +6,9 @@ import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, replacedBy, replacedIds, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
+import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
 import { firstToDecide } from '../../lib/selectionDecisions.ts'
-import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
+import { revealHeading, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -51,8 +51,13 @@ function SelectionDetails({ token, selection, original, priceMissing = false }: 
   )
 }
 
+function pointedSelection(): number {
+  return Number(window.location.hash.replace(`#${selectionAnchor(0).slice(0, -1)}`, '')) || 0
+}
+
 type ItemProps = {
   token: string
+  pointed: boolean
   group: SelectionGroup
   answer: ItemAnswer
   previous?: Selection
@@ -119,14 +124,19 @@ function OriginalChoice({ token, original }: { token: string; original: Selectio
   )
 }
 
-function WaitingItem({ token, group, answer, previous, change, priceMissing, family, onOpinion, onChange }: ItemProps) {
+function WaitingItem({ token, pointed, group, answer, previous, change, priceMissing, family, onOpinion, onChange }: ItemProps) {
   const single = group.options.length === 1
   const { original } = group
   const name = `selection-${group.key}`
   const ids = group.options.map(({ id }) => id)
   const { member, opinions } = family
+  const place = useRef<HTMLLIElement>(null)
+
+  useEffect(() => (pointed && place.current ? revealWhenSettled(place.current) : undefined), [pointed])
+
   return (
-    <li className="group__item">
+    <li ref={place} className={`group__item${pointed ? ' selection-pointed' : ''}`}>
+      {pointed && <p className="selection-pointed__note">設計師想請您先看這一項</p>}
       <fieldset className="selection-choice stack">
         <legend className="group__title">
           {group.title} <span className="muted">{original ? '要不要換' : single ? '請確認' : '請選一個'}</span>
@@ -192,7 +202,7 @@ function PriceTotal({ picks, taxRate, swapping }: { picks: Priced[]; taxRate: nu
     <div className="notice selection-total" role="status">
       {anyStated && <p className="selection-price">{pickedTotalText(picks.filter(hasPrice), taxRate, swapping)}</p>}
       {anyStated && unstated > 0 && <p>另外 {unstated} 項設計師還沒寫價差，沒算在內。</p>}
-      <p>現在只是確認款式，不會直接多收錢。有加減金額的，要等您在變更單上簽名才算數。</p>
+      <p>現在只是確認款式，不會直接多收錢。有加減金額的，會寫進報價或變更單，等您簽名才算數。</p>
     </div>
   )
 }
@@ -332,6 +342,7 @@ function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpda
   const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
   const answered = useRef<HTMLDivElement>(null)
+  const [pointed] = useState(pointedSelection)
   const answeredIds = sent?.answeredIds ?? []
 
   useEffect(() => {
@@ -426,6 +437,7 @@ function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpda
             <WaitingItem
               key={group.key}
               token={token}
+              pointed={groups.length > 1 && group.options.some(({ id }) => id === pointed)}
               group={group}
               answer={answers[group.key] ?? unanswered}
               previous={lastRejection(selections, group)}
@@ -440,7 +452,7 @@ function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpda
       )}
       {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} swapping={swapping} />}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
-        <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
+        <p className="notice">有加減金額的項目，以您簽過名的報價或變更單為準。</p>
       )}
       {items.length > 0 && leftForLater.length > 0 && (
         <p className="notice">

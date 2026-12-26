@@ -32,6 +32,10 @@ export const placeStateLabels: Record<PlaceState, string> = {
   passed: '業主沒選',
 }
 
+export function placeStateText({ state, current }: Pick<MaterialPlace, 'state' | 'current'>): string {
+  return state === 'choosing' && current.every(({ unasked }) => unasked) ? '還沒請業主選' : placeStateLabels[state]
+}
+
 const noGroupNames: Record<WallGrouping, string> = { space: '沒寫位置', trade: '沒設工種' }
 
 export function isOpenPlace({ state }: Pick<MaterialPlace, 'state'>): boolean {
