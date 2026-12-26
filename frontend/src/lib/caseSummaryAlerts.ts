@@ -390,6 +390,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
   warrantyCheckin: warrantyAlerts,
   crewInsurance: countedAlert('crewInsurance'),
+  keysToCollect: countedAlert('keysToCollect'),
   weeklyReport: (caseData, today) => countedAlert('weeklyReport', { note: weeklySentText(caseData.summary) || undefined })(caseData, today),
   feedback: countedAlert('feedback'),
   invoiceReady: invoiceAlert,

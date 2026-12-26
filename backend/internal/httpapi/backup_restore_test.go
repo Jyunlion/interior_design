@@ -413,6 +413,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	cleaning := tc.assign(caseID, store.CrewAssignmentInput{Trade: "清潔", CrewName: "阿潔", StartsOn: "2027-03-01"})
 	tc.do(http.MethodPost, "/api/phone-agreements", store.PhoneAgreementInput{PhoneAgreementPlace: store.PhoneAgreementPlace{VisitID: cleaning}, Kind: store.AgreedPrice, Text: "窗戶外側加 1500"}, http.StatusCreated, nil)
+	tc.registerKey(caseID, domain.KeyDoor, 2, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "阿潔"})
 	tc.do(http.MethodPost, "/api/crew-dates-told", store.CrewDatesToldInput{Visits: []store.CrewDatesTold{{ID: cleaning, StartsOn: "2027-03-01"}}}, http.StatusOK, nil)
 	var plan store.CrewShiftPlan
 	shift := fmt.Sprintf("/api/schedule/%d/shift", cleaning)

@@ -1,5 +1,6 @@
 import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { formatDay } from './dateText.ts'
+import { keyPlace } from './keyPlace.ts'
 import { listNames } from './clientListNames.ts'
 import { listedNames, startsSoon } from './crewReadiness.ts'
 
@@ -100,6 +101,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return `${gap.trade}師傅停下來等你回覆：${nameList(names)}`
     case 'drawing_update':
       return `圖面更新，師傅還沒按「我看過新版」：${nameList(names)}`
+    case 'keys':
+      return `${names.join('、')}在${keyPlace(gap.holder)}，${gap.holder?.kind === 'me' ? '還沒交給師傅' : gap.holder?.kind === 'client' ? '要先跟業主拿' : '請他交接過來'}`
     case 'crew':
       return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
     case 'quote':

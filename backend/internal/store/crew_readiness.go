@@ -37,6 +37,7 @@ const (
 	GapIssue         ReadinessGapKind = "issue"
 	GapPhotos        ReadinessGapKind = "photos"
 	GapCrew          ReadinessGapKind = "crew"
+	GapKeys          ReadinessGapKind = "keys"
 
 	GapQuote          ReadinessGapKind = "quote"
 	GapChangeOrder    ReadinessGapKind = "change_order"
@@ -66,6 +67,8 @@ type ReadinessGap struct {
 	Reason string `json:"reason,omitempty"`
 
 	BeforeSigning bool `json:"beforeSigning,omitempty"`
+
+	Holder domain.KeyHolder `json:"holder,omitzero"`
 }
 
 type CrewReadiness struct {
@@ -86,6 +89,8 @@ type upcomingWork struct {
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
+
+	keys *keyLedger
 }
 
 type upcomingWorkCrew struct {
@@ -231,6 +236,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 			continue
 		}
 		gaps := []ReadinessGap{}
+		gaps = append(gaps, work.keys.entryGaps(crew.ID, today)...)
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)

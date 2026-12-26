@@ -501,6 +501,12 @@ func (s *story) showCrewsTheMarks(ctx context.Context) error {
 	return nil
 }
 
+func (s *story) handOutKeys(ctx context.Context) error {
+	s.on(-28, 11, 0)
+	_, err := s.AddCaseKey(ctx, s.CaseID, store.CaseKeyInput{CaseKeyDetails: store.CaseKeyDetails{Kind: domain.KeyDoor, Quantity: 3}, Holder: domain.KeyHolder{Kind: domain.KeyInLockbox}})
+	return err
+}
+
 func (s *story) promiseHandover(ctx context.Context) error {
 	s.on(-2, 16, 0)
 	_, err := s.CreateHandoverItems(ctx, s.CaseID, handoverItems)

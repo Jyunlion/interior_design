@@ -83,6 +83,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     casePageApi.listWorkStandards()
     crewShiftApi.notices(caseId)
     leftoverVisitsApi.list(caseId)
+    casePageApi.listCaseKeys(caseId)
   } else if (tab === 'site') {
     casePageApi.listSiteLogs(caseId)
     casePageApi.listCaseSchedule(caseId)
@@ -103,6 +104,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     casePageApi.listBeforeAfter(caseId)
     casePageApi.caseFeedback(caseId)
     casePageApi.caseHandover(caseId)
+    casePageApi.listCaseKeys(caseId)
   }
 }
 

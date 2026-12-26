@@ -4,6 +4,7 @@ import { datesPending } from './crewDatesPending.ts'
 import { todayInTaipei } from './format.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { scheduleAnchor } from './casePlaces.ts'
+import { keyPlace } from './keyPlace.ts'
 
 export const listedNames = 3
 const readinessWindowDays = 7
@@ -58,6 +59,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
   return [
+    ...gaps.filter((gap) => gap.kind === 'keys').map((gap) => `${(gap.names ?? []).join('、')}（在${keyPlace(gap.holder)}）`),
     ...counted.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`),
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),

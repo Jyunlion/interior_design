@@ -57,6 +57,15 @@ describe('CrewReadinessGaps', () => {
     expect(calls).toContain('POST /api/cases/7/selections-reminded')
   })
 
+  it('asks the crew who has the key to pass it on, and points to where the handover is recorded', async () => {
+    stubApi({})
+    renderGaps({ ...readinessWith({ kind: 'keys', id: 4, names: ['大門鑰匙'], holder: { kind: 'crew', name: '王師傅' } }), startsOn: addDays(todayInTaipei(), 1) })
+    fireEvent.click(screen.getByRole('button', { name: 'LINE 請他交接：大門鑰匙在王師傅那裡，請他交接過來' }))
+    expect(await screen.findByText('請王師傅交鑰匙')).toBeInTheDocument()
+    expect(lineText('傳到 LINE')).toContain('「林宅」明天阿泥師傅要進場，大門鑰匙在你那邊，麻煩交給他')
+    expect(screen.getByRole('link', { name: '交了就記一下 ›' })).toHaveAttribute('href', '#site-keys')
+  })
+
   it('tells the crew about a changed drawing from the schedule', async () => {
     const crew = { documentId: 12, groupId: 10, title: '配電圖', version: 2, updatedAt: '2026-12-22T02:00:00Z', contentType: 'image/png', assignmentId: 5, trade: '泥作', crewName: '阿泥', startsOn, state: 'waiting', changes: [{ version: 2, updatedAt: '2026-12-22T02:00:00Z', note: '洩水改方向' }] }
     stubApi({ 'GET /api/cases/7/drawing-views': { crews: [{ ...crew, assignmentId: 4 }, crew], views: [] }, 'POST /api/schedule/5/link': { token: 'crew-1' } })

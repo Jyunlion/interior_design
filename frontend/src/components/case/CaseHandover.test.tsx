@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, CaseHandover as CaseHandoverData, HandoverItem } from '../../api/types.ts'
+import type { Case, CaseHandover as CaseHandoverData, CaseKey, HandoverItem } from '../../api/types.ts'
 import { settleEffects } from '../../test/settle.ts'
 import CaseHandover from './CaseHandover.tsx'
 
@@ -17,7 +17,7 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function stubApi(data: CaseHandoverData) {
+function stubApi(data: CaseHandoverData, keys: CaseKey[] = []) {
   const requests: { method: string; url: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -31,7 +31,7 @@ function stubApi(data: CaseHandoverData) {
       if (url.endsWith('/handover-link')) {
         return Promise.resolve(jsonResponse({ token: 'tok123' }))
       }
-      return Promise.resolve(jsonResponse(data))
+      return Promise.resolve(jsonResponse(url.endsWith('/keys') ? keys : data))
     }),
   )
   return requests
@@ -61,6 +61,24 @@ describe('CaseHandover', () => {
     fireEvent.click(within(card).getByRole('button', { name: '＋ 大門鑰匙' }))
     await vi.waitFor(() => expect(requests.some((r) => r.method === 'POST' && r.url === '/api/cases/3/handover-items')).toBe(true))
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ name: '大門鑰匙', quantity: 1, note: '', photoId: null })
+  })
+
+  it('brings in the keys registered on site and says which are not back yet', async () => {
+    const since = '2026-12-19T02:00:00Z'
+    const keys: CaseKey[] = [{ id: 4, kind: 'door', note: '', quantity: 3, moves: [], holdings: [{ holder: { kind: 'me', name: '' }, quantity: 2, since, collect: false }, { holder: { kind: 'crew', name: '王師傅' }, quantity: 1, since, collect: true }] }]
+    const requests = stubApi(empty, keys)
+    renderCard()
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 大門鑰匙 ×3' }))
+    expect(screen.queryByRole('button', { name: '＋ 大門鑰匙' })).not.toBeInTheDocument()
+    expect(screen.getByText(/還沒收回：王師傅那裡 大門鑰匙 1 把/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去收回' })).toHaveAttribute('href', '/cases/3?tab=schedule#site-keys')
+    await vi.waitFor(() => expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ name: '大門鑰匙', quantity: 3, note: '', photoId: null }))
+    cleanup()
+    stubApi({ ...empty, items: [item(1, '大門鑰匙')], signedAt: since, signedBy: '王小姐', signed: true }, keys)
+    renderCard()
+    await screen.findByText(/清單已鎖定/)
+    await settleEffects()
+    expect(screen.queryByText(/還沒收回/)).not.toBeInTheDocument()
   })
 
   it('scrolls to the link it just made, not to one that was already there', async () => {

@@ -68,6 +68,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   punch: 'other',
   warrantyCheckin: 'other',
   crewInsurance: 'other',
+  keysToCollect: 'other',
   feedback: 'other',
   invoiceReady: 'other',
   permit: 'other',

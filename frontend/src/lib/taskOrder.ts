@@ -52,6 +52,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'punch',
   'warrantyCheckin',
   'crewInsurance',
+  'keysToCollect',
   'weeklyReport',
   'feedback',
   'invoiceReady',

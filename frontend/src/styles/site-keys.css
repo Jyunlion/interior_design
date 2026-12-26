@@ -1,0 +1,139 @@
+.site-keys {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+
+.site-keys__head,
+.site-keys__moved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.site-keys__list,
+.key-row__holdings,
+.key-row__moves ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.key-row:last-child {
+  padding-bottom: 0;
+}
+
+.key-row__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.key-holding {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.key-holding__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.key-tag {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  padding: 6px 12px 6px 26px;
+  border-radius: 999px 6px 6px 999px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.key-tag::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--primary);
+  transform: translateY(-50%);
+}
+
+.key-holding--collect .key-tag {
+  background: var(--tape-soft);
+  color: var(--ink);
+}
+
+.key-holding--collect .key-tag::before {
+  box-shadow: 0 0 0 1.5px var(--tape);
+}
+
+.key-holding__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+}
+
+.key-holding__line .button {
+  flex: none;
+}
+
+.key-holding__give {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.key-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.key-picker__hint {
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+
+.key-row__moves summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.key-row__moves li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.875rem;
+}

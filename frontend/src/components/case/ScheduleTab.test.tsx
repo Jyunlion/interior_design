@@ -411,7 +411,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
@@ -462,7 +462,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices') || url.includes('/schedule?from=')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices') || url.includes('/schedule?from=')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(saved.length > 0 ? [moved] : [pending]))
@@ -498,7 +498,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {

@@ -26,7 +26,10 @@ import { designApi } from '../../api/design.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import { needsApi, outletsApi, cabinetsApi, lightsApi } from '../../api/clientLists.ts'
 import { ApiError, errorMessage } from '../../api/request.ts'
-import { listPath, scheduleAnchor, crewIssuesAnchor } from '../../lib/casePlaces.ts'
+import { siteKeysAnchor, listPath, scheduleAnchor, crewIssuesAnchor } from '../../lib/casePlaces.ts'
+import { addDays, formatDay } from '../../lib/dateText.ts'
+import { keyPerson } from '../../lib/keyPlace.ts'
+import { askClientForKeys, passOnTo } from '../../lib/siteKeys.ts'
 import { readinessGapText } from '../../lib/readinessGaps.ts'
 
 type Share = { token?: string; title: string; message: string; previewLabel?: string; onShared?: () => Promise<unknown> }
@@ -92,7 +95,20 @@ async function drawingUpdateShare(caseData: Case, assignmentId: number, gap: Rea
   return { token, title: '告訴師傅圖面更新了', message: drawingUpdateMessage(caseData, crew), previewLabel: '預覽師傅畫面' }
 }
 
-function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, screen = finalPath(caseData.id)): GapAction | null {
+function keysAction(caseData: Case, assignmentId: number, { holder, names = [] }: ReadinessGap, startsOn: string): GapAction {
+  const today = todayInTaipei()
+  const day = startsOn === today ? '今天' : startsOn === addDays(today, 1) ? '明天' : formatDay(startsOn)
+  const entering = caseData.summary.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
+  if (holder?.kind === 'crew') {
+    return { label: 'LINE 請他交接', prepare: async () => ({ title: `請${keyPerson(holder.name)}交鑰匙`, message: passOnTo(caseData.name, holder.name, names, entering?.crewName || `${entering?.trade ?? ''}師傅`, day) }) }
+  }
+  if (holder?.kind === 'client') {
+    return { label: 'LINE 跟業主拿', prepare: async () => ({ title: '跟業主拿鑰匙', message: askClientForKeys(caseData, names, day) }) }
+  }
+  return { label: '記交接', anchor: siteKeysAnchor }
+}
+
+function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, startsOn: string, screen = finalPath(caseData.id)): GapAction | null {
   switch (gap.kind) {
     case 'selections':
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => selectionsShare(caseData, Boolean(gap.sent)) }
@@ -141,6 +157,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
       return { label: '看尺寸', to: screen }
     case 'selection_price':
       return { label: gap.beforeSigning ? '看這一項' : '做變更單', to: screen }
+    case 'keys':
+      return keysAction(caseData, assignmentId, gap, startsOn)
     case 'crew':
       return null
   }
@@ -153,7 +171,7 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, o
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const text = readinessGapText(gap, startsOn, todayInTaipei())
-  const action = gapAction(caseData, assignmentId, gap, screen)
+  const action = gapAction(caseData, assignmentId, gap, startsOn, screen)
   const shown = row ? (
     <>
       <span className="final-row__title">{row.title}</span>
@@ -210,6 +228,11 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, o
       </div>
       <ErrorText message={error} />
       {share && <ShareActions reveal token={share.token} title={share.title} message={share.message} previewLabel={share.previewLabel} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
+      {share && gap.kind === 'keys' && (
+        <a className="button button--quiet button--small" href={`#${siteKeysAnchor}`}>
+          交了就記一下 ›
+        </a>
+      )}
     </li>
   )
 }
