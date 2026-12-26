@@ -1,4 +1,5 @@
 import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import { caseLookbackPath } from './caseLookbackPath.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
@@ -181,7 +182,7 @@ export const costVarianceAnchor = 'cost-variance'
 export const caseProfitAnchor = 'profit'
 
 export function caseMarginPath(caseId: number, completed: boolean): string {
-  return `/cases/${caseId}?tab=expenses#${completed ? costVarianceAnchor : caseProfitAnchor}`
+  return completed ? caseLookbackPath(caseId) : `/cases/${caseId}?tab=expenses#${caseProfitAnchor}`
 }
 
 export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'>[]): CostVariance {

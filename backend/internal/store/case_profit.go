@@ -27,6 +27,7 @@ type profitContractRow struct {
 }
 
 type profitExpenseRow struct {
+	ID           int64  `json:"id"`
 	Trade        string `json:"trade"`
 	Payee        string `json:"payee"`
 	Amount       int64  `json:"amount"`
@@ -55,6 +56,8 @@ type caseProfitRow struct {
 	Advanced    []string              `json:"advanced"`
 
 	Name       string              `json:"name"`
+	AcceptedAt string              `json:"acceptedAt"`
+	Learned    string              `json:"learned"`
 	Completed  bool                `json:"completed"`
 	SeenLevel  domain.ProfitLevel  `json:"seenLevel"`
 	Target     int                 `json:"target"`
@@ -66,7 +69,7 @@ type caseProfitRow struct {
 	Orders     []string            `json:"orders"`
 }
 
-const profitItemsOf = `(SELECT json_agg(json_build_object('trade', li.trade, 'name', li.name, 'unit', li.unit, 'quantityMilli', li.quantity_milli, 'unitPrice', li.unit_price, 'unitCost', li.unit_cost)
+const profitItemsOf = `(SELECT json_agg(json_build_object('trade', li.trade, 'name', li.name, 'unit', li.unit, 'quantityMilli', li.quantity_milli, 'unitPrice', li.unit_price, 'unitCost', li.unit_cost, 'brandModel', li.brand_model)
 	ORDER BY li.position) FROM line_items li WHERE li.owner_kind = `
 
 const laborOnlyWorkOrders = `(SELECT bool_or(CAST(current.terms AS JSON)->>'withMaterials' = 'false')
@@ -74,6 +77,8 @@ const laborOnlyWorkOrders = `(SELECT bool_or(CAST(current.terms AS JSON)->>'with
 
 const caseProfitColumn = `json_build_object(
 	'name', c.name,
+	'acceptedAt', COALESCE(c.accepted_at, ''),
+	'learned', c.learned_costs,
 	'completed', c.accepted_at IS NOT NULL OR c.archived_at IS NOT NULL,
 	'seenLevel', c.profit_level_seen,
 	'target', COALESCE((SELECT target_margin_percent FROM studio_profile WHERE id = 1), ?),
@@ -82,7 +87,7 @@ const caseProfitColumn = `json_build_object(
 		FROM quotes q WHERE q.case_id = c.id AND q.status = '` + string(QuoteConfirmed) + `' ORDER BY q.version DESC LIMIT 1),
 	'changes', (SELECT json_agg(json_build_object('total', o.total, 'tax', o.tax, 'items', ` + profitItemsOf + `'` + string(ownerChangeOrder) + `' AND li.owner_id = o.id)) ORDER BY o.id)
 		FROM change_orders o WHERE o.case_id = c.id AND o.status = '` + string(ChangeOrderApproved) + `'),
-	'expenses', (SELECT json_agg(json_build_object('trade', e.trade, 'payee', e.payee, 'amount', e.amount, 'assignmentId', COALESCE((SELECT k.crew_assignment_id FROM crew_claims k WHERE k.expense_id = e.id), 0),
+	'expenses', (SELECT json_agg(json_build_object('id', e.id, 'trade', e.trade, 'payee', e.payee, 'amount', e.amount, 'assignmentId', COALESCE((SELECT k.crew_assignment_id FROM crew_claims k WHERE k.expense_id = e.id), 0),
 			'material', EXISTS (SELECT 1 FROM material_orders mo WHERE mo.expense_id = e.id)) ORDER BY e.id)
 		FROM case_expenses e WHERE e.case_id = c.id AND NOT e.reimbursable),
 	'advanced', (SELECT json_agg(DISTINCT e.trade) FROM case_expenses e WHERE e.case_id = c.id AND e.reimbursable),
@@ -157,7 +162,7 @@ func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitI
 		input.Changes.Items = append(input.Changes.Items, change.Items...)
 	}
 	for _, expense := range row.Expenses {
-		input.Expenses = append(input.Expenses, domain.ProfitExpense{Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID, Material: expense.Material})
+		input.Expenses = append(input.Expenses, domain.ProfitExpense{ID: expense.ID, Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID, Material: expense.Material})
 	}
 	for _, crew := range row.Crews {
 		agreed := crew.expectedPay()

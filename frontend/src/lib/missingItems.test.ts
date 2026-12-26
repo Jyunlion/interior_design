@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
 import { blankItem, type DraftItem } from './items.ts'
-import { compactName, habitText, missingItems, missingTitle, splitDetails, splitUnneeded } from './missingItems.ts'
+import { compactName, habitText, missingItems, missingTitle, relevantLessons, splitDetails, splitUnneeded } from './missingItems.ts'
 
 const none: QuoteUsualItems = { quotes: 0, sameHouseType: false, trades: [], items: [], unneeded: [] }
 
@@ -105,5 +105,23 @@ describe('missing items by what the quote says', () => {
     expect(missing).toHaveLength(1)
     expect(missing[0]).toMatchObject({ keys: ['rule:waste', 'item:垃圾清運', 'trade:清運'], name: '垃圾清運', unitPrice: 6000, reason: '有拆除，沒有清運', quotes: 8 })
     expect(splitUnneeded(missing, ['trade:清運']).needed).toEqual([])
+  })
+})
+
+describe('以前報少的工種', () => {
+  const taught: QuoteUsualItems = { ...none, lessons: [{ key: '泥作', trade: '泥作', cases: 2, percent: 12 }, { key: '油漆', trade: '油漆', cases: 3, percent: 8 }] }
+
+  it('報價用到那個工種才提醒，按過知道了就不再出現', () => {
+    const items = [line('泥作工程', '浴室貼磚'), line('油漆', '折讓', { deduction: true })]
+    expect(relevantLessons(taught, items)).toEqual([{ keys: ['lesson:泥作'], trade: '泥作', text: '最近 2 案實際比報的多花約 12%' }])
+    expect(relevantLessons({ ...taught, unneeded: ['lesson:泥作'] }, items)).toEqual([])
+    expect(relevantLessons(null, items)).toEqual([])
+  })
+
+  it('和漏項寫在同一行', () => {
+    const lessons = relevantLessons(taught, [line('泥作', '貼磚')])
+    const missing = missingItems(usual, [line('水電', '全室配線')])
+    expect(missingTitle({ main: [], details: [] }, lessons)).toBe('泥作以前報少了')
+    expect(missingTitle(splitDetails(missing), lessons)).toBe('可能漏了 1 項，泥作以前報少了')
   })
 })

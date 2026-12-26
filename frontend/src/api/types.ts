@@ -409,7 +409,9 @@ export type UsualItem = { key: string; trade: string; name: string; unit: string
 
 export type UsualTrade = { key: string; trade: string; quotes: number; top: UsualItem }
 
-export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[]; exclusions?: PastExclusion[] }
+export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[]; exclusions?: PastExclusion[]; lessons?: TradeLesson[] }
+
+export type TradeLesson = { key: string; trade: string; cases: number; percent: number }
 
 export type UnneededItemsInput = { keys: string[]; unneeded: boolean }
 
@@ -4747,7 +4749,7 @@ export type ScheduleDraftInput = { visits: CrewAssignmentInput[] }
 export type ScheduleDraftResult = { key: string; visits: number }
 
 export type SearchAnswer = {
-  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'history' | 'case'
+  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'history' | 'lookback' | 'case'
   caseId: number
   caseName: string
   clientName: string

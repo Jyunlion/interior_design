@@ -183,7 +183,7 @@ describe('ReceivablesPage', () => {
     )
 
     const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利・報價最多 30%.*25%/ })
-    expect(accepted).toHaveAttribute('href', '/cases/1?tab=expenses#cost-variance')
+    expect(accepted).toHaveAttribute('href', '/cases/1/lookback')
     const uncosted = screen.getByRole('link', { name: /林宅/ })
     expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
     expect(within(uncosted).getByText('還算不出來')).toBeInTheDocument()

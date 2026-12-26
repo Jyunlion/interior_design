@@ -18,6 +18,7 @@ type QuoteUsualItems struct {
 	Unneeded      []string            `json:"unneeded"`
 
 	Exclusions []domain.PastExclusion `json:"exclusions"`
+	Lessons    []domain.TradeLesson   `json:"lessons"`
 }
 
 type UnneededItemsInput struct {
@@ -49,7 +50,10 @@ func (s *Store) QuoteUsualItems(ctx context.Context, quoteID int64) (QuoteUsualI
 	if usual.Unneeded, err = parseUnneededKeys(unneeded); err != nil {
 		return QuoteUsualItems{}, err
 	}
-	past, err := quotedCases(ctx, s.db, caseID)
+	var past []domain.QuotedCase
+	err = s.Together(ctx,
+		readInto(&past, func(ctx context.Context) ([]domain.QuotedCase, error) { return quotedCases(ctx, s.db, caseID) }),
+		readInto(&usual.Lessons, func(ctx context.Context) ([]domain.TradeLesson, error) { return s.tradeLessons(ctx, caseID) }))
 	if err != nil {
 		return QuoteUsualItems{}, err
 	}

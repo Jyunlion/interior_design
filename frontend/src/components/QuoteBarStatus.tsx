@@ -41,7 +41,7 @@ function QuoteBarStatus({ wrong, missing, notice, save, onJump, noteRef }: Props
     unread && hint('wrong', `還有 ${wrong.length} 格要改`, '去改', () => onJump(wrong)),
     !unread && unpriced.length > 0 && hint('unpriced', `還有 ${unpriced.length} 項未填單價`, '去填', () => onJump(unpriced)),
     !unread && withoutQuantity.length > 0 && hint('quantity', `還有 ${withoutQuantity.length} 項未填數量`, '去填', () => onJump(withoutQuantity)),
-    !missing.seen && missing.needed.length > 0 && hint('missing', missing.main.length > 0 ? missing.title : '還有常報的細項', '看一下', missing.open),
+    !missing.seen && (missing.needed.length > 0 || missing.lessons.length > 0) && hint('missing', missing.main.length + missing.lessons.length > 0 ? missing.title : '還有常報的細項', '看一下', missing.open),
   ].filter(Boolean)
 
   return (

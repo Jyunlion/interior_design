@@ -15,6 +15,7 @@ const appFeatures: AppFeature[] = [
   { name: '業主回饋', to: '/feedback', words: '回饋 評價 滿意度 評分' },
   { name: '還沒到場的料', to: '/materials', words: '叫料 到貨 材料 材料未到貨 未到貨 訂料 選材 自備品' },
   { name: '收支', to: '/money', words: '收款 付款 請款 毛利 未收' },
+  { name: '各案毛利與結案檢討', to: '/money#margins', words: '結案檢討 賺多少 毛利 超支 報太少 報少了 回顧 下次報價' },
   { name: '這次要付誰', to: '/money/pay', words: '付師傅 轉帳 匯款 工錢 付款 銀行帳號' },
   { name: '對帳', to: '/money/reconcile', words: '銀行 網銀 匯款 收支' },
   { name: '月報', to: '/money/report', words: '每月 收支 報表' },
