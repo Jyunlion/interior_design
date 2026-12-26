@@ -36,6 +36,7 @@ type StandInBefore struct {
 	Name string `json:"name"`
 	CrewDates
 	VisitID    int64      `json:"visitId,omitempty"`
+	Covers     bool       `json:"covers,omitempty"`
 	Keeps      *CrewDates `json:"keeps,omitempty"`
 	ClaimedPay int64      `json:"claimedPay,omitempty"`
 	Told       bool       `json:"told"`
@@ -56,6 +57,7 @@ type StandIn struct {
 	Blocked    bool               `json:"blocked"`
 	Reported   []CrewReport       `json:"reported,omitempty"`
 	Rest       *StandInRest       `json:"rest,omitempty"`
+	Days       []string           `json:"days,omitempty"`
 	HandedTo   *HandedTo          `json:"handedTo,omitempty"`
 	Candidates []StandInCandidate `json:"candidates"`
 	Found      *StandInFound      `json:"found,omitempty"`
@@ -63,7 +65,7 @@ type StandIn struct {
 
 type StandInPlace struct {
 	VisitID int64
-	From    string
+	CrewDates
 }
 
 type StandInChoiceInput struct {
@@ -108,11 +110,15 @@ func (s *Store) StandIn(ctx context.Context, place StandInPlace) (StandIn, error
 	if err != nil {
 		return StandIn{}, err
 	}
-	need, err := needOf(view.Visit, reports, place.From, s.today())
+	if place.CrewDates == (CrewDates{}) && row == nil {
+		place.CrewDates = lastPicked(asks, view.Visit, reports, s.today())
+	}
+	need, err := needOf(view.Visit, reports, place.CrewDates, s.today())
 	if err != nil {
 		return StandIn{}, err
 	}
 	view.Blocked, view.Reported, view.Rest, view.HandedTo = len(reports.kinds) > 0, reports.kinds, need.rest, reports.handedTo
+	view.Days = reports.daysLeft(view.Visit, s.today())
 	if row != nil {
 		view.Found = row.found(asks, view.Visit)
 	}
@@ -125,6 +131,25 @@ func (s *Store) StandIn(ctx context.Context, place StandInPlace) (StandIn, error
 	}
 	slices.SortStableFunc(view.Candidates, func(a, b StandInCandidate) int { return cmp.Compare(min(len(a.Busy), 1), min(len(b.Busy), 1)) })
 	return view, nil
+}
+
+func lastPicked(asks []VisitAsk, visit CrewAssignment, reports visitReports, today string) CrewDates {
+	var picked CrewDates
+	var latest time.Time
+	for _, ask := range asks {
+		for _, at := range []*time.Time{ask.SentAt, ask.AnsweredAt} {
+			if at == nil || !at.After(latest) {
+				continue
+			}
+			if need, err := needOf(visit, reports, ask.picks(reports), today); err == nil && need.question() == ask.question {
+				picked, latest = CrewDates{}, *at
+				if ask.someDays {
+					picked = ask.question.CrewDates
+				}
+			}
+		}
+	}
+	return picked
 }
 
 func (need visitNeed) candidate(contact CrewContact, visits []CrewBookVisit, lastCase string, pays []CrewLastPay, asks []VisitAsk) StandInCandidate {
@@ -174,12 +199,12 @@ func (s *Store) allCrewPays(ctx context.Context) (map[int64][]CrewLastPay, error
 }
 
 var standInRowQuery = `SELECT i.ask_id, i.before_name, i.before_starts_on, i.before_ends_on, i.before_told, i.before_told_at,
-	EXISTS (SELECT 1 FROM crew_date_sends d WHERE d.crew_assignment_id = a.id AND d.sent_at >= i.chosen_at)
+	EXISTS (SELECT 1 FROM crew_date_sends d WHERE d.crew_assignment_id = a.id AND d.sent_at >= i.chosen_at AND d.by_phone IS NOT TRUE)
 	  OR EXISTS (SELECT 1 FROM share_links l WHERE l.kind = 'crew' AND l.target_id = a.id AND l.revoked_at IS NULL AND l.sent_at >= i.chosen_at),
 	a.confirmed_at IS NULL AND a.called_off_at IS NULL AND a.reschedule_requested_at IS NULL AND COALESCE(a.dates_changed_at, '') <= i.chosen_at
 	  AND NOT EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND i.before_name <> '')
-	  AND (i.handed_before = '' OR v.id IS NOT NULL AND v.done_at IS NULL AND v.dates_seen_at IS NULL AND v.called_off_told_at IS NULL AND COALESCE(v.dates_changed_at, '') <= i.chosen_at), ` + crewReportedWork + `,
-	i.chosen_at, i.handed_before <> '', COALESCE(v.id, 0), v.id IS NOT NULL AND v.called_off_at IS NULL, CAST(` + crewEntryDayOf("v") + ` AS TEXT), COALESCE(v.ends_on, ''),
+	  AND (i.handed_before = '' OR a.covers_days OR v.id IS NOT NULL AND v.done_at IS NULL AND v.dates_seen_at IS NULL AND v.called_off_told_at IS NULL AND COALESCE(v.dates_changed_at, '') <= i.chosen_at), ` + crewReportedWork + `,
+	i.chosen_at, i.handed_before <> '', i.handed_before <> '' AND a.covers_days, COALESCE(v.id, 0), v.id IS NOT NULL AND v.called_off_at IS NULL, CAST(` + crewEntryDayOf("v") + ` AS TEXT), COALESCE(v.ends_on, ''),
 	COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = v.id AND k.status NOT IN ('returned', 'withdrawn')), 0)
 	FROM crew_stand_ins i JOIN crew_assignments a ON a.id = i.crew_assignment_id
 	LEFT JOIN crew_assignments v ON i.handed_before <> '' AND v.id = a.continues_visit_id WHERE a.id = ?`
@@ -196,7 +221,7 @@ func readStandInRow(ctx context.Context, q interface {
 	var keeps CrewDates
 	var kept bool
 	err := q.QueryRowContext(ctx, standInRowQuery, visitID).Scan(&found.askID, &found.before.Name, &found.before.StartsOn, &found.before.EndsOn, &found.before.Told, &toldAt, &found.notified, &found.untouched, &found.recorded,
-		&chosenAt, &found.split, &found.before.VisitID, &kept, scanEntryDay(&keeps.StartsOn), &keeps.EndsOn, &found.before.ClaimedPay)
+		&chosenAt, &found.split, &found.before.Covers, &found.before.VisitID, &kept, scanEntryDay(&keeps.StartsOn), &keeps.EndsOn, &found.before.ClaimedPay)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -219,7 +244,7 @@ func (row standInRow) found(asks []VisitAsk, visit CrewAssignment) *StandInFound
 	heard := row.notified || row.before.ToldAt != nil
 	for _, ask := range slices.Backward(asks) {
 		sameContact := func(other VisitAsk) bool { return ask.ContactID != 0 && other.ContactID == ask.ContactID }
-		if !found.waitsToHear(ask, visit) || slices.ContainsFunc(found.Others, sameContact) {
+		if !found.waitsToHear(ask, visit, row.split) || slices.ContainsFunc(found.Others, sameContact) {
 			continue
 		}
 		found.Others = append(found.Others, ask)
@@ -230,8 +255,13 @@ func (row standInRow) found(asks []VisitAsk, visit CrewAssignment) *StandInFound
 	return &found
 }
 
-func (found StandInFound) waitsToHear(ask VisitAsk, visit CrewAssignment) bool {
-	aboutThisVisit := ask.question.EndsOn == found.Ask.question.EndsOn || ask.question.CrewDates == questionOf(visit).CrewDates
+func (found StandInFound) others(askID int64) bool {
+	return slices.ContainsFunc(found.Others, func(other VisitAsk) bool { return other.ID == askID })
+}
+
+func (found StandInFound) waitsToHear(ask VisitAsk, visit CrewAssignment, split bool) bool {
+	sharesDays := (split || ask.someDays) && ask.question.overlaps(found.Ask.question.StartsOn, found.Ask.question.EndsOn)
+	aboutThisVisit := sharesDays || ask.question.EndsOn == found.Ask.question.EndsOn || ask.question.CrewDates == questionOf(visit).CrewDates
 	toldAsBefore := found.Before.Told && ask.CrewName == found.Before.Name
 	return aboutThisVisit && !toldAsBefore && ask.ID != found.Ask.ID && ask.CrewName != visit.CrewName && (ask.SentAt != nil || ask.ByPhone && ask.Answer != VisitAskNo)
 }
@@ -258,9 +288,12 @@ func (s *Store) ChooseStandIn(ctx context.Context, place StandInPlace, input Sta
 			return 0, ErrNotFound
 		}
 		ask = asks[index]
-		place.From = ask.question.StartsOn
+		place.CrewDates = ask.picks(reports)
+		if found != nil && len(reports.kinds) == 0 && found.others(ask.ID) {
+			place.CrewDates = CrewDates{}
+		}
 	}
-	need, err := needOf(visit, reports, place.From, s.today())
+	need, err := needOf(visit, reports, place.CrewDates, s.today())
 	switch {
 	case !need.open():
 		return 0, errVisitNeedsNobody
@@ -269,7 +302,7 @@ func (s *Store) ChooseStandIn(ctx context.Context, place StandInPlace, input Sta
 	case err != nil:
 		return 0, err
 	}
-	stillAsked := ask.question == need.question() || found != nil && need.rest == nil && slices.ContainsFunc(found.Others, func(other VisitAsk) bool { return other.ID == ask.ID })
+	stillAsked := ask.question == need.question() || found != nil && need.rest == nil && found.others(ask.ID)
 	if input.AskID != 0 && !stillAsked {
 		return 0, errVisitAskOutdated
 	}
@@ -396,7 +429,7 @@ func (s *Store) UndoStandIn(ctx context.Context, place StandInPlace) (int64, err
 			return errStandInAlreadyHeard
 		}
 		if row.split {
-			return s.takeBackHandOver(ctx, tx, returned, visitID)
+			return s.takeBackHandOver(ctx, tx, returned, visitID, row.before.Covers)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareCrew, visitID, s.timestamp()); err != nil {
 			return err

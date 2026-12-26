@@ -38,6 +38,7 @@ type CrewWeekVisit struct {
 	OffDays     []domain.OffDay `json:"offDays"`
 	CoverHolds  []CoverHold     `json:"coverHolds,omitempty"`
 	State       CrewWeekState   `json:"state"`
+	ByPhone     bool            `json:"byPhone,omitempty"`
 	Before      *CrewDates      `json:"before,omitempty"`
 	SentAt      *time.Time      `json:"sentAt"`
 	SeenAt      *time.Time      `json:"seenAt"`
@@ -178,7 +179,7 @@ func crewWeekVisit(a CrewAssignment, sends map[int64]crewDatesSend, today string
 	case a.Reschedule != nil:
 		visit.State = CrewWeekReschedule
 	case a.ConfirmedAt != nil:
-		visit.State = CrewWeekConfirmed
+		visit.State, visit.ByPhone = CrewWeekConfirmed, a.ByPhone
 	case a.StartsOn < today:
 		visit.State = CrewWeekWorking
 	case sent && (send.CrewDates == dates || a.DatesSeenAt != nil):

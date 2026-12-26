@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
+import { confirmedText } from '../../lib/phoneConfirm.ts'
 import { appointmentWhen } from '../../lib/appointments.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { type BoardDelivery, type BoardMeeting, type BoardRow, type BoardVisit, bookCrewPath, type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
@@ -138,7 +139,7 @@ function weekdayOf(day: string): string {
 }
 
 function visitStatus(crew: ScheduledCrew): string {
-  return crew.doneAt ? '已完工' : crew.reschedule ? '師傅要求改期' : crew.confirmedAt ? '師傅已確認' : '還沒確認進場'
+  return crew.doneAt ? '已完工' : crew.reschedule ? '師傅要求改期' : confirmedText(crew) || '還沒確認進場'
 }
 
 function ProposedBar({ crew, shape, lane }: { crew: ScheduledCrew; shape: ProposedSpan; lane: number }) {

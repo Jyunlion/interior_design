@@ -13,7 +13,7 @@ import FoundPanel from '../components/standIn/FoundPanel.tsx'
 import RestPanel from '../components/standIn/RestPanel.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDayRange, schedulePath } from '../lib/schedule.ts'
-import { canCome, candidateAnchor, daysLeft, newestAnswer, notNeededText, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
+import { canCome, candidateAnchor, newestAnswer, notNeededText, pickedDates, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
 import { calledCrews, rememberCall } from '../lib/standInCalls.ts'
 import { standInPath } from '../lib/standInPath.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -34,12 +34,19 @@ async function openStandIn(place: StandInPlace): Promise<StandIn> {
   return standIn.found && !standIn.visit.reschedule ? standIn : withQuestions(place, standIn)
 }
 
+function shownPlace(chosen: StandInPlace, standIn: StandIn | null | undefined): StandInPlace {
+  const rest = standIn?.rest
+  const allThatIsLeft = !rest || (!rest.covers && rest.startsOn === standIn.days?.[0])
+  return chosen.from || allThatIsLeft ? chosen : { ...chosen, from: rest.startsOn, to: rest.endsOn }
+}
+
 function StandInPage() {
   const visitId = Number(useParams().visitId)
-  const [chosenDay, setChosenDay] = useState({ visitId, from: '' })
-  const place = chosenDay.visitId === visitId ? chosenDay : { visitId, from: '' }
-  const loaded = useLoaded(`stand-in:${visitId}`, () => openStandIn(place))
+  const [chosenDays, setChosenDays] = useState<StandInPlace>({ visitId, from: '', to: '' })
+  const chosen = chosenDays.visitId === visitId ? chosenDays : { visitId, from: '', to: '' }
+  const loaded = useLoaded(`stand-in:${visitId}`, () => openStandIn(chosen))
   const { value, reload } = loaded
+  const place = shownPlace(chosen, value)
   const visit = value?.visit
   const who = visit?.crewName ? '找別人來做' : '找師傅來做'
 
@@ -52,7 +59,7 @@ function StandInPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title={value ? who : '找別人來做'} backTo={visit ? schedulePath(visit.caseId, visit.id) : '/schedule'} />
-      {value && <StandInBody key={visitId} standIn={value} place={place} onPlace={setChosenDay} onLoaded={loaded.set} onReload={reload} />}
+      {value && <StandInBody key={visitId} standIn={value} place={place} onPlace={setChosenDays} onLoaded={loaded.set} onReload={reload} />}
       {!value && (loaded.phase === 'failed' ? <LoadRetryNotice text={`可以找的師傅沒載入。${loaded.error}`} onRetry={reload} /> : <p className="muted">載入中…</p>)}
       <AppNav />
     </main>
@@ -62,7 +69,7 @@ function StandInPage() {
 type BodyProps = { standIn: StandIn; place: StandInPlace; onPlace: (place: StandInPlace) => void; onLoaded: (standIn: StandIn) => void; onReload: () => void }
 
 function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps) {
-  const { visit, found, candidates, district, rest } = standIn
+  const { visit, found, candidates, district } = standIn
   const navigate = useNavigate()
   const [searchingAgain, setSearchingAgain] = useState(false)
   const [error, setError] = useState('')
@@ -73,7 +80,7 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
   const next = groups.can[0] ?? groups.waiting.find(({ ask }) => ask?.shareToken && !ask.sentAt)
   const [calls, setCalls] = useState(() => calledCrews(visit.id))
   const [calledBefore] = useState(() => calls.at(-1))
-  const [firstLeft] = useState(rest?.startsOn ?? '')
+  const { startsOn, endsOn } = showsFound ? visit : pickedDates(standIn)
   const inCall = (listed: StandInCandidate[]) => listed.some(({ contactId }) => contactId === calledBefore)
 
   useEffect(() => {
@@ -118,7 +125,7 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
         <CandidateRow
           key={candidate.contactId}
           candidate={candidate}
-          standIn={{ visit: { ...visit, startsOn: rest?.startsOn ?? visit.startsOn }, district }}
+          standIn={{ visit: { ...visit, startsOn, endsOn }, district }}
           next={candidate === next}
           busy={busy}
           called={calls.includes(candidate.contactId)}
@@ -136,7 +143,7 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
     <>
       <p className="stand-in-visit">
         <strong>
-          {visit.trade} {formatDayRange(rest?.startsOn ?? visit.startsOn, visit.endsOn)}
+          {visit.trade} {formatDayRange(startsOn, endsOn)}
         </strong>
         <span className="muted">
           {visit.caseName}
@@ -183,14 +190,13 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
         <>
           <RestPanel
             standIn={standIn}
-            days={daysLeft(standIn, firstLeft)}
             busy={busy}
-            onFrom={(from) =>
+            onPick={(dates) =>
               void act(async () => {
-                const moved = { visitId: visit.id, from }
-                const standInFrom = await withQuestions(moved, await standInApi.open(moved))
+                const moved = { visitId: visit.id, from: dates.startsOn, to: dates.endsOn }
+                const standInThen = await withQuestions(moved, await standInApi.open(moved))
                 onPlace(moved)
-                return standInFrom
+                return standInThen
               })
             }
           />

@@ -151,17 +151,10 @@
   margin: 0;
 }
 
-.stand-in-rest__from {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.stand-in-rest__from .input {
-  flex: 0 1 auto;
-  width: auto;
+.stand-in-rest__days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .stand-in-kept {
@@ -173,4 +166,8 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+
+.stand-in-phone {
+  padding: 6px 12px 6px 16px;
 }

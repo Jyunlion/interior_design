@@ -2259,3 +2259,7 @@ CREATE TABLE IF NOT EXISTS crew_phone_agreements (
 CREATE INDEX IF NOT EXISTS crew_phone_agreements_case ON crew_phone_agreements (case_id, id);
 CREATE INDEX IF NOT EXISTS crew_phone_agreements_visit ON crew_phone_agreements (crew_assignment_id);
 CREATE INDEX IF NOT EXISTS crew_phone_agreements_contact ON crew_phone_agreements (crew_contact_id);
+ALTER TABLE crew_date_sends ADD COLUMN IF NOT EXISTS by_phone BOOLEAN;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS covers_days BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS crew_assignments_covers ON crew_assignments (continues_visit_id) WHERE covers_days;
+ALTER TABLE crew_visit_asks ADD COLUMN IF NOT EXISTS some_days BOOLEAN NOT NULL DEFAULT FALSE;

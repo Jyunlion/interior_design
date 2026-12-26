@@ -109,7 +109,7 @@ func keepHeardDates(ctx context.Context, tx *Tx, id int64, now string) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE crew_assignments changed SET
 		   known_starts_on = COALESCE(heard.starts_on, changed.known_starts_on), known_ends_on = COALESCE(heard.ends_on, changed.known_ends_on),
-		   known_confirmed = changed.known_confirmed AND (heard.at IS NULL OR (changed.known_starts_on = heard.starts_on AND changed.known_ends_on = heard.ends_on)),
+		   known_confirmed = (a.confirmed_at IS NOT NULL AND a.confirmed_by = '') OR changed.known_confirmed AND (heard.at IS NULL OR (changed.known_starts_on = heard.starts_on AND changed.known_ends_on = heard.ends_on)),
 		   dates_changed_at = ?, dates_seen_at = NULL
 		 FROM crew_assignments a `+crewLastHeard+`
 		 WHERE changed.id = a.id AND a.id = ?`, now, id)

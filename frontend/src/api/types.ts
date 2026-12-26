@@ -1110,6 +1110,7 @@ export type ShareCrew = {
   workCalendar?: WorkCalendar
   confirmedAt: string | null
   confirmedBy: string
+  confirmedByPhone?: boolean
   doneAt: string | null
   doneBy: string
   doneNote: string
@@ -1532,6 +1533,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   siteRules: string
   confirmedAt: string | null
   confirmedBy: string
+  confirmedByPhone?: boolean
   doneAt: string | null
   doneBy: string
   doneNote: string
@@ -1550,6 +1552,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   laborDays?: CrewLaborDay[]
   workHours?: string
   offDays?: OffDay[]
+  coveredDays?: OffDay[]
   handoff?: CrewHandoff | null
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
@@ -4860,6 +4863,7 @@ export type CrewWeekState = 'reschedule' | 'changed' | 'unsent' | 'sent' | 'work
 export type CrewWeekVisit = CrewDates &
   Pick<CrewAssignment, 'id' | 'caseId' | 'caseName' | 'caseAddress' | 'trade' | 'workHours' | 'offDays' | 'coverHolds'> & {
     state: CrewWeekState
+    byPhone?: boolean
     before?: CrewDates
     sentAt: string | null
     seenAt: string | null
@@ -5043,13 +5047,13 @@ export type StandInCandidate = {
   ask?: VisitAsk
 }
 
-export type StandInBefore = CrewDates & { name: string; told: boolean; toldAt: string | null; visitId?: number; keeps?: CrewDates; claimedPay?: number }
+export type StandInBefore = CrewDates & { name: string; told: boolean; toldAt: string | null; visitId?: number; covers?: boolean; keeps?: CrewDates; claimedPay?: number }
 
 export type StandInFound = { ask: VisitAsk; before: StandInBefore; others: VisitAsk[]; notified: boolean; canUndo: boolean }
 
 export type CrewReport = 'done' | 'labor' | 'claim' | 'request' | 'issue'
 
-export type StandInRest = CrewDates & { keeps?: CrewDates }
+export type StandInRest = CrewDates & { keeps?: CrewDates; covers?: boolean }
 
 export type StandIn = {
   visit: CrewAssignment & { calledOffAt?: string }
@@ -5057,6 +5061,7 @@ export type StandIn = {
   blocked: boolean
   reported?: CrewReport[]
   rest?: StandInRest
+  days?: string[]
   handedTo?: { visitId: number; crewName: string }
   candidates: StandInCandidate[]
   found?: StandInFound
@@ -5306,8 +5311,9 @@ export type VendorCheckInput = { vendor: string; month: string; total: number | 
 export type VendorCheckPayInput = { vendor: string; month: string; total: number; paidOn: string; method: VendorPayMethod; expenses: PayoutExpense[] }
 export type PhoneAgreementKind = 'date' | 'price' | 'method' | 'other'
 export type PhoneAgreement = { id: number; kind: PhoneAgreementKind; text: string; crewName: string; agreedAt: string; toldAt: string | null }
-export type PhoneAgreementVisit = CrewDates & { id: number; caseId: number; caseName: string; trade: string }
+export type PhoneAgreementVisit = CrewDates & { id: number; caseId: number; caseName: string; trade: string; unconfirmed?: boolean }
 export type PlacedPhoneAgreement = PhoneAgreement & { caseId: number; caseName: string; visit: PhoneAgreementVisit | null }
 export type PhoneAgreementPlace = { visitId: number; contactId: number }
 export type PhoneAgreementDraft = PhoneAgreementPlace & { crewName: string; visits: PhoneAgreementVisit[] }
 export type PhoneAgreementInput = PhoneAgreementPlace & { kind: PhoneAgreementKind; text: string }
+export type PhoneConfirmationInput = { confirmed: boolean }

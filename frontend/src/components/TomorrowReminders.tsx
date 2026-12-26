@@ -138,11 +138,11 @@ function TomorrowReminders() {
         key={key}
         to={schedulePath(crew.caseId, crew.id)}
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
-        detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
+        detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? (crew.confirmedByPhone ? '・電話確認' : '・師傅已確認') : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
         below={crew.agreedPay === null && !crew.dayRate ? <CrewPayQuickEdit crew={crew} who={who} onSaved={(saved) => paySaved(crew.id, saved)} /> : undefined}
         reminded={crewReminded(crew)}
-        remindedText={reminded.includes(key) ? undefined : crew.confirmedAt ? '傳過行程，已確認' : '今天已傳行程'}
+        remindedText={reminded.includes(key) ? undefined : crew.confirmedByPhone ? '電話確認過' : crew.confirmedAt ? '傳過行程，已確認' : '今天已傳行程'}
         who={who}
         message={token ? crewReminderMessage(crew, token) : null}
         busy={busy === key}

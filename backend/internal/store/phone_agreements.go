@@ -43,6 +43,7 @@ type PhoneAgreementVisit struct {
 	CaseName string `json:"caseName"`
 	Trade    string `json:"trade"`
 	CrewDates
+	Unconfirmed bool `json:"unconfirmed,omitempty"`
 }
 
 type PlacedPhoneAgreement struct {
@@ -157,15 +158,16 @@ func (s *Store) phoneAgreementVisits(ctx context.Context, visitID int64, owner p
 	visits := []PhoneAgreementVisit{}
 	since := s.Now().AddDate(0, 0, -phoneAgreementLookback).Format(time.DateOnly)
 	err := eachRow(ctx, s.db, "visits a phone agreement can be about",
-		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on
+		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on,
+		   a.confirmed_at IS NULL AND a.done_at IS NULL AND a.called_off_at IS NULL AND a.reschedule_requested_at IS NULL AND a.crew_name <> '' AND a.ends_on >= ?
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		 WHERE a.id = ? OR (NOT ? AND NOT c.is_sample AND c.archived_at IS NULL AND a.called_off_at IS NULL AND a.ends_on >= ?
 		   AND ((? <> '' AND a.crew_name = ?) OR a.id IN (SELECT m.assignment_id FROM `+crewAssignmentMatches+` m WHERE m.contact_id = ?)))
 		 ORDER BY a.id = ? DESC, a.ends_on >= ? DESC, CASE WHEN a.ends_on >= ? THEN a.starts_on END, a.ends_on DESC, a.id LIMIT ?`,
-		[]any{visitID, owner.sample, since, owner.crewName, owner.crewName, owner.contactID, visitID, s.today(), s.today(), maxPhoneAgreementPlace},
+		[]any{s.today(), visitID, owner.sample, since, owner.crewName, owner.crewName, owner.contactID, visitID, s.today(), s.today(), maxPhoneAgreementPlace},
 		func(row rowScanner) error {
 			var visit PhoneAgreementVisit
-			err := row.Scan(&visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn)
+			err := row.Scan(&visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn, &visit.Unconfirmed)
 			visits = append(visits, visit)
 			return err
 		})

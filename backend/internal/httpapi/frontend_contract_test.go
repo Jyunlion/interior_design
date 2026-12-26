@@ -44,6 +44,7 @@ var frontendInputTypes = map[string]any{
 	"VisitAsksInput":              store.VisitAsksInput{},
 	"VisitAnswersSeenInput":       store.VisitAnswersSeenInput{},
 	"StandInChoiceInput":          store.StandInChoiceInput{},
+	"PhoneConfirmationInput":      store.PhoneConfirmationInput{},
 	"StandInPhoneInput":           store.StandInPhoneInput{},
 	"StandInToldInput":            store.StandInToldInput{},
 	"VisitAnswerInput":            store.VisitAnswerInput{},

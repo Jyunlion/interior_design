@@ -1,10 +1,12 @@
 package store
 
 import (
+	"cmp"
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -19,9 +21,12 @@ const (
 	CrewReportIssue   CrewReport = "issue"
 )
 
+var errDayNotLeft = fmt.Errorf("%w: pick one of the days that are left", ErrInvalid)
+
 type StandInRest struct {
 	CrewDates
-	Keeps *CrewDates `json:"keeps,omitempty"`
+	Keeps  *CrewDates `json:"keeps,omitempty"`
+	Covers bool       `json:"covers,omitempty"`
 }
 
 type HandedTo struct {
@@ -52,7 +57,7 @@ func (s *Store) visitReports(ctx context.Context, visitID int64) (visitReports, 
 		   EXISTS (SELECT 1 FROM crew_claims k WHERE k.crew_assignment_id = a.id), EXISTS (SELECT 1 FROM crew_requests r WHERE r.crew_assignment_id = a.id),
 		   EXISTS (SELECT 1 FROM crew_issues i WHERE i.crew_assignment_id = a.id), CAST(`+crewEntryDayOf("a")+` AS TEXT), COALESCE(n.id, 0), COALESCE(n.crew_name, '')
 		 FROM crew_assignments a LEFT JOIN LATERAL (
-		   SELECT n.id, n.crew_name FROM crew_assignments n WHERE n.case_id = a.case_id AND n.continues_visit_id = a.id ORDER BY n.id DESC LIMIT 1) n ON TRUE
+		   SELECT n.id, n.crew_name FROM crew_assignments n WHERE n.case_id = a.case_id AND n.continues_visit_id = a.id AND NOT n.covers_days ORDER BY n.id DESC LIMIT 1) n ON TRUE
 		 WHERE a.id = ?`, visitID).Scan(&crewName, &done, &reports.lastWorked, &claimed, &requested, &raised, &entry, &next.VisitID, &next.CrewName)
 	if err != nil {
 		return reports, notFoundIfNoRows(err)
@@ -76,42 +81,66 @@ func (s *Store) visitReports(ctx context.Context, visitID int64) (visitReports, 
 	return reports, nil
 }
 
-func needOf(visit CrewAssignment, reports visitReports, from, today string) (visitNeed, error) {
-	rest, err := reports.restOf(visit, from, today)
+func needOf(visit CrewAssignment, reports visitReports, picked CrewDates, today string) (visitNeed, error) {
+	rest, err := reports.restOf(visit, picked, today)
 	return visitNeed{visit: visit, reports: reports, rest: rest}, err
 }
 
-func (reports visitReports) restOf(visit CrewAssignment, from, today string) (*StandInRest, error) {
-	if len(reports.kinds) == 0 || visit.DoneAt != nil || visit.CalledOffAt != nil || reports.handedTo != nil {
-		return nil, nil
+func (reports visitReports) daysLeft(visit CrewAssignment, today string) []string {
+	handedOn := reports.handedTo != nil && visit.EndsOn <= today
+	if visit.CrewName == "" || visit.DoneAt != nil || visit.CalledOffAt != nil || handedOn {
+		return nil
 	}
 	first := max(today, visit.StartsOn)
 	if reports.lastWorked >= first {
 		first = shiftDate(reports.lastWorked, 1)
 	}
-	open, ok := reports.calendar.FirstCrewWorkingDay(first, visit.EndsOn, false)
-	if !ok {
-		return nil, nil
+	var days []string
+	for day := first; day <= visit.EndsOn; day = shiftDate(day, 1) {
+		if reports.calendar.OffReason(day) == "" {
+			days = append(days, day)
+		}
 	}
-	rest := &StandInRest{CrewDates: CrewDates{StartsOn: open, EndsOn: visit.EndsOn}}
-	rest.Keeps = reports.keptBefore(visit, open, today)
-	if from == "" {
-		return rest, nil
-	}
-	if _, err := time.Parse(time.DateOnly, from); err != nil || from < first {
-		return rest, fmt.Errorf("%w: pick one of the days that are left", ErrInvalid)
-	}
-	start, ok := reports.calendar.FirstCrewWorkingDay(from, visit.EndsOn, false)
-	if !ok {
-		return rest, fmt.Errorf("%w: pick one of the days that are left", ErrInvalid)
-	}
-	rest.StartsOn, rest.Keeps = start, reports.keptBefore(visit, start, today)
-	return rest, nil
+	return days
 }
 
-func (reports visitReports) keptBefore(visit CrewAssignment, from, today string) *CrewDates {
+func (reports visitReports) restOf(visit CrewAssignment, picked CrewDates, today string) (*StandInRest, error) {
+	reported := len(reports.kinds) > 0
+	whole := cmp.Or(picked.StartsOn, visit.StartsOn) == visit.StartsOn && cmp.Or(picked.EndsOn, visit.EndsOn) == visit.EndsOn
+	if !reported && whole {
+		return nil, nil
+	}
+	days := reports.daysLeft(visit, today)
+	if len(days) == 0 && reported {
+		return nil, nil
+	}
+	left := slices.Clone(days)
+	if picked.StartsOn != "" {
+		left = slices.DeleteFunc(left, func(day string) bool { return day < picked.StartsOn })
+	}
+	if picked.EndsOn != "" {
+		left = slices.DeleteFunc(left, func(day string) bool { return day > picked.EndsOn })
+	}
+	inside := picked.StartsOn == "" || validDate(picked.StartsOn) == nil && len(days) > 0 && picked.StartsOn >= max(today, visit.StartsOn) && picked.StartsOn > reports.lastWorked
+	inside = inside && (picked.EndsOn == "" || validDate(picked.EndsOn) == nil && picked.EndsOn <= visit.EndsOn)
+	if len(left) == 0 || !inside {
+		if len(days) == 0 {
+			return nil, errDayNotLeft
+		}
+		return &StandInRest{CrewDates: CrewDates{StartsOn: days[0], EndsOn: visit.EndsOn}, Keeps: reports.keptBefore(visit, days[0])}, errDayNotLeft
+	}
+	if !reported && len(left) == len(days) && left[0] == visit.StartsOn {
+		return nil, nil
+	}
+	if last := left[len(left)-1]; last < days[len(days)-1] {
+		return &StandInRest{CrewDates: CrewDates{StartsOn: left[0], EndsOn: last}, Covers: true}, nil
+	}
+	return &StandInRest{CrewDates: CrewDates{StartsOn: left[0], EndsOn: visit.EndsOn}, Keeps: reports.keptBefore(visit, left[0])}, nil
+}
+
+func (reports visitReports) keptBefore(visit CrewAssignment, from string) *CrewDates {
 	last := reports.lastWorked
-	for day := visit.StartsOn; day < from && day <= today; day = shiftDate(day, 1) {
+	for day := visit.StartsOn; day < from; day = shiftDate(day, 1) {
 		if reports.calendar.OffReason(day) == "" {
 			last = max(last, day)
 		}
@@ -127,6 +156,21 @@ func (need visitNeed) dates() CrewDates {
 		return need.rest.CrewDates
 	}
 	return questionOf(need.visit).CrewDates
+}
+
+func (need visitNeed) someDays() bool {
+	return need.rest != nil && (need.rest.Covers || len(need.reports.kinds) == 0)
+}
+
+func (ask VisitAsk) picks(reports visitReports) CrewDates {
+	switch {
+	case ask.someDays:
+		return ask.question.CrewDates
+	case len(reports.kinds) > 0:
+		return CrewDates{StartsOn: ask.question.StartsOn}
+	default:
+		return CrewDates{}
+	}
 }
 
 func (need visitNeed) question() visitQuestion {
@@ -154,7 +198,7 @@ func (s *Store) handOver(ctx context.Context, tx *Tx, need visitNeed, ask VisitA
 	}
 	input.AgreedPay, input.DayRate, input.Standards = nil, nil, visit.Standards
 	for _, item := range visit.PhotoItems {
-		if !item.Waived && len(item.PhotoIDs) == 0 {
+		if !need.rest.Covers && !item.Waived && len(item.PhotoIDs) == 0 {
 			input.PhotoList = append(input.PhotoList, item.Name)
 		}
 	}
@@ -167,14 +211,17 @@ func (s *Store) handOver(ctx context.Context, tx *Tx, need visitNeed, ask VisitA
 		return 0, err
 	}
 	if err := tx.execTogether(ctx, []statement{
-		{`UPDATE crew_assignments SET continues_visit_id = ? WHERE id = ?`, []any{visit.ID, coming}},
-		{`UPDATE crew_visit_asks SET crew_assignment_id = ? WHERE crew_assignment_id = ? AND replaces = ? AND ends_on = ?`, []any{coming, visit.ID, visit.CrewName, need.dates().EndsOn}},
+		{`UPDATE crew_assignments SET continues_visit_id = ?, covers_days = ? WHERE id = ?`, []any{visit.ID, need.rest.Covers, coming}},
+		{`UPDATE crew_visit_asks SET crew_assignment_id = ? WHERE crew_assignment_id = ? AND replaces = ? AND starts_on <= ? AND ends_on >= ?`, []any{coming, visit.ID, visit.CrewName, need.dates().EndsOn, need.dates().StartsOn}},
 	}); err != nil {
 		return 0, fmt.Errorf("link handed over visit: %w", err)
 	}
-	if need.rest.Keeps == nil {
+	switch {
+	case need.rest.Covers:
+		_, err = tx.ExecContext(ctx, `UPDATE crew_assignments SET reschedule_requested_at = NULL WHERE id = ?`, visit.ID)
+	case need.rest.Keeps == nil:
 		err = callOffVisit(ctx, tx, visit.ID, now)
-	} else {
+	default:
 		err = endVisitOn(ctx, tx, visit, need.rest.Keeps.EndsOn, now)
 	}
 	if err != nil {
@@ -193,12 +240,17 @@ func endVisitOn(ctx context.Context, tx *Tx, visit CrewAssignment, endsOn, now s
 	return nil
 }
 
-func (s *Store) takeBackHandOver(ctx context.Context, tx *Tx, visitID, comingVisitID int64) error {
+func (s *Store) takeBackHandOver(ctx context.Context, tx *Tx, visitID, comingVisitID int64, covers bool) error {
 	before := `(SELECT CAST(handed_before AS jsonb) FROM crew_stand_ins WHERE crew_assignment_id = ?)`
-	if err := tx.execTogether(ctx, []statement{
-		{`UPDATE crew_assignments a SET ends_on = b.ends_on, confirmed_at = b.confirmed_at, confirmed_by = b.confirmed_by, known_starts_on = b.known_starts_on, known_ends_on = b.known_ends_on, known_confirmed = b.known_confirmed,
+	putBack := statement{`UPDATE crew_assignments a SET ends_on = b.ends_on, confirmed_at = b.confirmed_at, confirmed_by = b.confirmed_by, known_starts_on = b.known_starts_on, known_ends_on = b.known_ends_on, known_confirmed = b.known_confirmed,
 		   dates_changed_at = b.dates_changed_at, dates_seen_at = b.dates_seen_at, reschedule_requested_at = b.reschedule_requested_at, called_off_at = NULL, called_off_told_at = NULL, called_off_before = ''
-		 FROM jsonb_populate_record(CAST(NULL AS crew_assignments), ` + before + ` -> 'visit') b WHERE a.id = ?`, []any{comingVisitID, visitID}},
+		 FROM jsonb_populate_record(CAST(NULL AS crew_assignments), ` + before + ` -> 'visit') b WHERE a.id = ?`, []any{comingVisitID, visitID}}
+	if covers {
+		putBack.query = `UPDATE crew_assignments a SET reschedule_requested_at = COALESCE(a.reschedule_requested_at, b.reschedule_requested_at)
+		 FROM jsonb_populate_record(CAST(NULL AS crew_assignments), ` + before + ` -> 'visit') b WHERE a.id = ?`
+	}
+	if err := tx.execTogether(ctx, []statement{
+		putBack,
 		{`UPDATE crew_visit_asks SET crew_assignment_id = ? WHERE crew_assignment_id = ?`, []any{visitID, comingVisitID}},
 	}); err != nil {
 		return fmt.Errorf("take back handed over visit: %w", err)
@@ -207,11 +259,19 @@ func (s *Store) takeBackHandOver(ctx context.Context, tx *Tx, visitID, comingVis
 }
 
 func recordHandOverTold(ctx context.Context, tx *Tx, comingVisitID int64, now string) error {
+	var startsOn string
+	err := tx.QueryRowContext(ctx, `SELECT CAST(`+crewEntryDayOf("v")+` AS TEXT) FROM crew_assignments v JOIN crew_assignments n ON n.continues_visit_id = v.id WHERE n.id = ?`, comingVisitID).Scan(scanEntryDay(&startsOn))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read handed over visit: %w", err)
+	}
 	const handed = ` FROM crew_stand_ins i JOIN crew_assignments n ON n.id = i.crew_assignment_id WHERE i.crew_assignment_id = ? AND i.handed_before <> '' AND `
 	if err := tx.execTogether(ctx, []statement{
 		{`UPDATE crew_assignments v SET called_off_told_at = ?` + handed + `v.id = n.continues_visit_id AND v.called_off_at IS NOT NULL`, []any{now, comingVisitID}},
 		{`INSERT INTO crew_date_sends (crew_assignment_id, starts_on, ends_on, sent_at)
-		  SELECT v.id, v.starts_on, v.ends_on, ? FROM crew_assignments v WHERE v.called_off_at IS NULL AND v.id IN (SELECT n.continues_visit_id` + handed + `TRUE) ON CONFLICT DO NOTHING`, []any{now, comingVisitID}},
+		  SELECT v.id, ?, v.ends_on, ? FROM crew_assignments v WHERE v.called_off_at IS NULL AND v.id IN (SELECT n.continues_visit_id` + handed + `TRUE) ON CONFLICT DO NOTHING`, []any{startsOn, now, comingVisitID}},
 	}); err != nil {
 		return fmt.Errorf("record handed over crew told: %w", err)
 	}
@@ -249,7 +309,7 @@ func (s *Store) openNeed(ctx context.Context, place StandInPlace) (visitNeed, er
 	if err := s.Together(ctx, readOf(&visit, place.VisitID, s.CrewAssignmentAlone), readOf(&reports, place.VisitID, s.visitReports)); err != nil {
 		return visitNeed{}, err
 	}
-	need, err := needOf(visit, reports, place.From, s.today())
+	need, err := needOf(visit, reports, place.CrewDates, s.today())
 	if err == nil && !need.open() {
 		err = errVisitNeedsNobody
 	}

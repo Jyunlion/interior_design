@@ -57,6 +57,7 @@ var messages = map[string]string{
 	"nobody is needed for this visit any more":                "這次已經不用回覆了，謝謝您",
 	"the visit changed after the crew was asked":              "這次進場的日期或師傅剛改過，請重新整理後再問一次",
 	"somebody was already told about the stand-in":            "已經有人知道換人了，不能復原。要換回來，請到工地排程改師傅",
+	"this visit is not waiting for a confirmation":            "這次進場現在不用確認。重新整理後再看一次",
 	"who comes instead is required":                           "請選要請哪一位師傅",
 	"pick one of the days that are left":                      "這一天不在剩下的日子裡，請換一天",
 	"ask 1 to 20 crews about a visit":                         "一次請選 1 到 20 位師傅",

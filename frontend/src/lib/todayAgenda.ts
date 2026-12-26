@@ -44,7 +44,7 @@ function crewRow(crew: CrewAssignment, today: string): AgendaRow {
     key: `crew-${crew.id}`,
     when: crew.startsOn === today ? '進場' : '施工',
     title: joined(crew.trade, crew.crewName),
-    detail: joined(crew.caseName, crew.confirmedAt && '師傅已確認'),
+    detail: joined(crew.caseName, crew.confirmedAt && (crew.confirmedByPhone ? '電話確認' : '師傅已確認')),
     to: schedulePath(crew.caseId, crew.id),
     done: doneOnDay(crew, today),
     warning: crew.reschedule ? '師傅要求改期，請到排程處理' : undefined,

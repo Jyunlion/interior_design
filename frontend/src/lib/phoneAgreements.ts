@@ -46,7 +46,11 @@ export function phoneAgreementMessage({ text, crewName, agreedAt }: PhoneAgreeme
 const changed = 'phone-agreements-changed'
 
 export function announceAgreement({ visit }: PlacedPhoneAgreement, contactId: number): void {
-  window.dispatchEvent(new CustomEvent<PhoneAgreementPlace>(changed, { detail: { visitId: visit?.id ?? 0, contactId } }))
+  announceVisit(visit?.id ?? 0, contactId)
+}
+
+export function announceVisit(visitId: number, contactId: number): void {
+  window.dispatchEvent(new CustomEvent<PhoneAgreementPlace>(changed, { detail: { visitId, contactId } }))
 }
 
 export function onAgreement(place: PhoneAgreementPlace, act: () => void): () => void {

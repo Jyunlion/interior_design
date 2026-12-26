@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { errorMessage } from '../../api/client.ts'
 import { phoneAgreementsApi } from '../../api/phoneAgreements.ts'
 import type { PhoneAgreementDraft, PhoneAgreementKind, PhoneAgreementPlace, PlacedPhoneAgreement } from '../../api/types.ts'
-import { announceAgreement, guessedKind, maxPhoneAgreement, phoneAgreementKinds, phoneAgreementLabels, phoneAgreementMessage, visitChoiceText } from '../../lib/phoneAgreements.ts'
-import { schedulePath } from '../../lib/schedule.ts'
+import { announceAgreement, announceVisit, guessedKind, maxPhoneAgreement, phoneAgreementKinds, phoneAgreementLabels, phoneAgreementMessage, visitChoiceText } from '../../lib/phoneAgreements.ts'
+import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import PhoneConfirm from './PhoneConfirm.tsx'
 import '../../styles/phone-agreements.css'
 
 type Props = { place: PhoneAgreementPlace; onSaved?: (agreement: PlacedPhoneAgreement) => void; onClose: () => void }
@@ -43,6 +44,8 @@ function Fields({ draft, onSaved }: { draft: PhoneAgreementDraft; onSaved: (agre
   const [visitId, setVisitId] = useState(draft.visitId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [phoned, setPhoned] = useState<number[]>([])
+  const about = visits.find(({ id }) => id === visitId)
   const kind = picked ?? guessedKind(text)
   const who = crewName.trim() || '師傅'
 
@@ -91,6 +94,19 @@ function Fields({ draft, onSaved }: { draft: PhoneAgreementDraft; onSaved: (agre
         </label>
       ) : (
         <p className="muted">{visits.length === 1 ? `記在 ${visitChoiceText(visits[0])}` : `記在${who}的頁面`}</p>
+      )}
+      {about?.unconfirmed && (
+        <PhoneConfirm
+          visitId={about.id}
+          who={who}
+          byPhone={phoned.includes(about.id)}
+          onChanged={({ id, confirmedByPhone }) => {
+            setPhoned((before) => [...before.filter((other) => other !== id), ...(confirmedByPhone ? [id] : [])])
+            announceVisit(id, contactId)
+          }}
+        >
+          <p>{phoned.includes(about.id) ? `✓ 電話確認 ${formatDayRange(about.startsOn, about.endsOn)}進場` : `${formatDayRange(about.startsOn, about.endsOn)}還沒確認進場`}</p>
+        </PhoneConfirm>
       )}
       <ErrorText message={error} />
       <button type="submit" className="button button--primary button--block" disabled={busy}>

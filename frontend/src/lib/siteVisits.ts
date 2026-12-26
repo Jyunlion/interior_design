@@ -7,7 +7,7 @@ export type VisitGroup = 'now' | 'resting' | 'closing' | 'coming' | 'finished'
 
 export const visitGroups: VisitGroup[] = ['now', 'resting', 'closing', 'coming', 'finished']
 
-type Dated = Pick<CaseCrewAssignment, 'startsOn' | 'endsOn' | 'doneAt'> & { sundayWork?: boolean }
+type Dated = Pick<CaseCrewAssignment, 'startsOn' | 'endsOn' | 'doneAt' | 'coveredDays'> & { sundayWork?: boolean }
 
 export function visitGroup(visit: Dated, calendar: WorkCalendar | undefined, today: string, settled: boolean): VisitGroup {
   const { startsOn, endsOn, doneAt } = visit
@@ -23,8 +23,8 @@ export function visitGroup(visit: Dated, calendar: WorkCalendar | undefined, tod
   return restReason(visit, calendar, today) ? 'resting' : 'now'
 }
 
-export function restReason({ sundayWork }: Pick<Dated, 'sundayWork'>, calendar: WorkCalendar | undefined, today: string): string {
-  return offReason(crewCalendar(calendar, sundayWork), today)
+export function restReason({ sundayWork, coveredDays }: Pick<Dated, 'sundayWork' | 'coveredDays'>, calendar: WorkCalendar | undefined, today: string): string {
+  return offReason(crewCalendar(calendar, sundayWork, coveredDays), today)
 }
 
 export type VisitTape = { days: number; gone: number }
@@ -32,7 +32,7 @@ export type VisitTape = { days: number; gone: number }
 const longestTape = 30
 
 export function visitTape(visit: Dated, calendar: WorkCalendar | undefined, today: string): VisitTape {
-  const own = crewCalendar(calendar, visit.sundayWork)
+  const own = crewCalendar(calendar, visit.sundayWork, visit.coveredDays)
   const days = Math.max(workingDaysBetween(own, visit.startsOn, visit.endsOn), 1)
   if (visit.doneAt !== null || visit.endsOn < today) {
     return { days, gone: days }

@@ -2,7 +2,7 @@ import type { CrewAssignment, CrewBookVisit, CrewDates, CrewLastPay, CrewReport,
 import { formatMoney, formatNearDateTime } from './format.ts'
 import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
-import { addDays, formatDay, formatDayRange } from './schedule.ts'
+import { formatDay, formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
 export const asksAtOnce = 20
@@ -31,6 +31,9 @@ export function notThisTimeMessage(name: string, visit: Visit, dates: CrewDates,
 
 export function takenOverMessage(name: string, visit: Visit, before: StandInBefore): string {
   const { keeps, claimedPay = 0 } = before
+  if (before.covers) {
+    return toCrew(name, `「${visit.caseName}」${tradeHeading(visit.trade)} ${daysOf(visit)}我另外找人來做，您${visit.startsOn === visit.endsOn ? '那天' : '那幾天'}不用來，其他天照常，謝謝您！`)
+  }
   if (!keeps) {
     return notThisTimeMessage(name, visit, before, claimedPay > 0 ? '之前的請款照常處理。' : '')
   }
@@ -43,17 +46,22 @@ export function reportedText(reported: CrewReport[] = []): string {
   return reported.map((report) => reportNames[report]).join('、')
 }
 
-export function daysLeft({ visit, rest }: Pick<StandIn, 'visit' | 'rest'>, firstLeft: string): string[] {
+export function daysToGive({ visit, days = [] }: Pick<StandIn, 'visit' | 'days'>): string[] {
+  return days.length > 0 && visit.startsOn < days[0] ? [visit.startsOn, ...days] : days
+}
+
+export function pickedDates({ visit, rest }: Pick<StandIn, 'visit' | 'rest'>): CrewDates {
+  return { startsOn: rest?.startsOn ?? visit.startsOn, endsOn: rest?.endsOn ?? visit.endsOn }
+}
+
+export function whoWorksText({ visit: { crewName }, rest }: Pick<StandIn, 'visit' | 'rest'>): string {
   if (!rest) {
-    return []
+    return `整段都換人，${crewName}這次不用來。`
   }
-  const days: string[] = []
-  for (let day = firstLeft; day <= rest.endsOn; day = addDays(day, 1)) {
-    if (!visit.offDays?.some(({ date }) => date === day)) {
-      days.push(day)
-    }
+  if (rest.covers) {
+    return `只換 ${daysOf(rest)}，其他天還是${crewName}來做。`
   }
-  return days
+  return rest.keeps ? `${crewName}做到 ${formatDay(rest.keeps.endsOn)}，後面交給別人。` : `${crewName}這次改成不用再進場，整段交給別人。`
 }
 
 export function candidateAnchor(contactId: number): string {

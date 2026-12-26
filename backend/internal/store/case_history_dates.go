@@ -135,7 +135,7 @@ func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *history
 	never := `CAST(NULL AS TEXT), ''`
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "crew date events", `
-		SELECT 'date_confirmed', a.id, a.id, a.trade, a.crew_name, a.confirmed_by, a.confirmed_at, `+now+`, `+never+`, '', FALSE`+visit+`a.confirmed_at IS NOT NULL
+		SELECT 'date_confirmed', a.id, a.id, a.trade, a.crew_name, a.confirmed_by, a.confirmed_at, `+now+`, `+never+`, '', FALSE`+visit+`a.confirmed_at IS NOT NULL AND a.confirmed_by <> ''
 		UNION ALL
 		SELECT 'date_changed', a.id, a.id, a.trade, a.crew_name, '', a.dates_changed_at, `+known+`, `+now+`, '', a.known_confirmed`+visit+`a.dates_changed_at IS NOT NULL AND a.known_starts_on <> '' AND a.called_off_at IS NULL
 		UNION ALL
@@ -145,8 +145,8 @@ func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *history
 		UNION ALL
 		SELECT 'called_off', a.id, a.id, a.trade, a.crew_name, '', a.called_off_at, `+never+`, `+never+`, '', FALSE`+visit+`a.called_off_at IS NOT NULL
 		UNION ALL
-		SELECT 'date_told', told.id, told.visit_id, told.trade, told.crew_name, '', told.sent_at, CAST(`+crewEntryDayOf("told")+` AS TEXT), told.ends_on, `+never+`, '', FALSE
-		FROM (SELECT row_number() OVER (ORDER BY d.sent_at, d.crew_assignment_id) AS id, a.id AS visit_id, a.case_id, a.trade, a.crew_name, a.sunday_work, d.sent_at, d.starts_on, d.ends_on
+		SELECT CASE WHEN told.by_phone THEN 'date_phoned' ELSE 'date_told' END, told.told_id, told.id, told.trade, told.crew_name, '', told.sent_at, CAST(`+crewEntryDayOf("told")+` AS TEXT), told.ends_on, `+never+`, '', FALSE
+		FROM (SELECT row_number() OVER (ORDER BY d.sent_at, d.crew_assignment_id) AS told_id, a.id, a.case_id, a.trade, a.crew_name, a.sunday_work, d.sent_at, d.starts_on, d.ends_on, d.by_phone
 		      FROM crew_date_sends d JOIN crew_assignments a ON a.id = d.crew_assignment_id WHERE a.case_id = ?) told
 		UNION ALL
 		SELECT 'visit_answered', q.id, a.id, a.trade, q.crew_name, q.crew_name, q.answered_at, CAST(NULL AS TEXT), q.answer, CAST(NULL AS TEXT), CASE WHEN q.answer_starts_on = '' THEN q.starts_on ELSE q.answer_starts_on END, q.answer_note, FALSE
@@ -184,6 +184,9 @@ func (event *CaseEvent) describeCrewDates(source, crew string, from, to CrewDate
 		}
 	case "date_asked":
 		event.What = fmt.Sprintf("想改進場日期：%s 改到 %s", slashedDates(from), slashedDates(to))
+	case "date_phoned":
+		event.Kind, event.Who = EventDateConfirmed, byDesigner
+		event.What = fmt.Sprintf("電話跟%s確認進場日期 %s", crew, slashedDates(from))
 	case "date_told":
 		event.Who, event.What = byDesigner, "傳進場日期給"+crew+"："+slashedDates(from)
 	case "called_off":

@@ -16,6 +16,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/cases/{id}/schedule":                   a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                          a.updateCrewAssignment,
 		"PUT /api/schedule/{id}/agreed-pay":               a.setCrewAgreedPay,
+		"PUT /api/schedule/{id}/phone-confirmation":       a.setPhoneConfirmation,
 		"DELETE /api/schedule/{id}":                       a.deleteCrewAssignment,
 		"GET /api/schedule/{id}/work-order-draft":         a.crewWorkOrderDraft,
 		"POST /api/schedule/{id}/work-orders":             a.saveCrewWorkOrder,
@@ -141,6 +142,19 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, crewVisitSaved{crewAgreedPaySaved: crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)}, UndoKey: undoKey})
+}
+
+func (a *api) setPhoneConfirmation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PhoneConfirmationInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.SetPhoneConfirmation(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
 }
 
 func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {

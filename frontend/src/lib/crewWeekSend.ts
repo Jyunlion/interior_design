@@ -14,7 +14,7 @@ function visitHeading(visit: CrewWeekVisit): string {
   if (visit.state === 'changed' && visit.before) {
     return `${site}${datesMovedText(visit, visit.before)}`
   }
-  return `${site} ${formatDayRange(visit.startsOn, visit.endsOn)}${visit.state === 'confirmed' ? '（您已確認）' : ''}`
+  return `${site} ${formatDayRange(visit.startsOn, visit.endsOn)}${visit.state === 'confirmed' ? (visit.byPhone ? '（電話講好的）' : '（您已確認）') : ''}`
 }
 
 function askingLines({ scheduleToken, visits }: CrewWeekPerson): string[] {
@@ -44,7 +44,7 @@ export function crewWeekMessage(person: CrewWeekPerson, week: Pick<CrewWeek, 'fr
   return toCrew(person.name, lines.join('\n'), changed ? 'visitChange' : 'visit')
 }
 
-export function visitNote({ state, before }: Pick<CrewWeekVisit, 'state' | 'before'>): string {
+export function visitNote({ state, before, byPhone }: Pick<CrewWeekVisit, 'state' | 'before' | 'byPhone'>): string {
   switch (state) {
     case 'changed':
       return before ? `原本 ${shortRange(before)}` : ''
@@ -55,7 +55,7 @@ export function visitNote({ state, before }: Pick<CrewWeekVisit, 'state' | 'befo
     case 'working':
       return '已進場'
     case 'confirmed':
-      return '已確認'
+      return byPhone ? '電話確認' : '已確認'
     default:
       return ''
   }
@@ -70,7 +70,7 @@ export function personStatus({ state, sentAt, visits }: CrewWeekPerson): string 
   if (state === 'working') {
     return visits.some((visit) => visit.state === 'confirmed') ? '已進場、已確認' : '已進場'
   }
-  return state === 'confirmed' ? '✓ 師傅已確認' : when
+  return state === 'confirmed' ? (visits.every(({ byPhone }) => byPhone) ? '✓ 電話確認' : '✓ 師傅已確認') : when
 }
 
 export function afterSending(person: CrewWeekPerson, sentAt: string): CrewWeekPerson {

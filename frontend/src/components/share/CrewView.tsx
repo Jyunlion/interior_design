@@ -52,7 +52,7 @@ import '../../styles/crew-link.css'
 
 type CrewStage = 'pending' | 'confirmed' | 'done'
 
-type CrewBadge = CrewStage | 'late' | 'rework' | 'accepted'
+type CrewBadge = CrewStage | 'phoned' | 'late' | 'rework' | 'accepted'
 
 function crewStage(crew: ShareCrew): CrewStage {
   if (crew.doneAt) {
@@ -63,6 +63,7 @@ function crewStage(crew: ShareCrew): CrewStage {
 
 const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
   pending: { text: '請確認能否進場', badge: 'warning' },
+  phoned: { text: '電話裡說好了', badge: 'confirmed' },
   confirmed: { text: '已確認進場', badge: 'confirmed' },
   late: { text: '日期過了，還沒回報完工', badge: 'warning' },
   done: { text: '已回報完工', badge: 'confirmed' },
@@ -78,7 +79,7 @@ function crewBadge(crew: ShareCrew, today: string): CrewBadge {
   if (review === 'rework') {
     return 'rework'
   }
-  return review === 'confirmed' ? 'accepted' : crewStage(crew)
+  return review === 'confirmed' ? 'accepted' : crew.confirmedByPhone && !crew.confirmedAt && !crew.doneAt ? 'phoned' : crewStage(crew)
 }
 
 function CrewSummary({ crew, address, settled, navigates, ref }: { crew: ShareCrew; address: string; settled: boolean; navigates: boolean; ref?: RefObject<HTMLElement | null> }) {
@@ -281,7 +282,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }:
       <ConfirmForm
         label="可以進場，確認"
         compactName
-        hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : undefined}
+        hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : crew.confirmedByPhone ? '設計師記了您在電話裡說可以。按一下留個紀錄；不行的話，按「無法如期進場」。' : undefined}
         onConfirm={(name) => confirm(name)}
         onUpdated={onUpdated}
       />

@@ -213,10 +213,10 @@ func TestStartedVisitKeepsTheFinishedDaysWithTheFirstCrew(t *testing.T) {
 		t.Fatalf("new visit = %+v", chosen.Visit)
 	}
 	old := f.view().Visit
-	if old.CalledOffAt != nil || old.StartsOn != "2026-12-07" || old.EndsOn != "2026-12-08" || len(old.LaborDays) != 2 || old.ClaimedPay != 20000 || old.DayRate == nil {
+	if old.CalledOffAt != nil || old.StartsOn != "2026-12-07" || old.EndsOn != "2026-12-09" || len(old.LaborDays) != 2 || old.ClaimedPay != 20000 || old.DayRate == nil {
 		t.Fatalf("old visit = %+v", old)
 	}
-	if keeps := chosen.Found.Before.Keeps; keeps == nil || keeps.EndsOn != "2026-12-08" {
+	if keeps := chosen.Found.Before.Keeps; keeps == nil || keeps.EndsOn != "2026-12-09" {
 		t.Fatalf("before = %+v", chosen.Found.Before)
 	}
 	f.at(chosen.Visit.ID).act("undo", nil, http.StatusOK)

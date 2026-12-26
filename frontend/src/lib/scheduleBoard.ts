@@ -142,7 +142,7 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
       deliveries: items.flatMap(({ orders, start, span, lane }) => (orders ? { orders, start, span, lane } : [])),
       lanes: Math.max(1, ...items.map(({ lane }) => lane + 1)),
       days: dates.map((date, index) => {
-        const off = offReason(calendar, date) || (visits.map((visit) => offDayOf(visit.crew, date)?.reason).find(Boolean) ?? '')
+        const off = offReason(calendar, date) || (visits.map(({ crew }) => (crew.coveredDays?.some((day) => day.date === date) ? '' : offDayOf(crew, date)?.reason)).find(Boolean) ?? '')
         const covered = visits.some((visit) => visit.start <= index && index < visit.start + visit.span)
         return { date, off, free: caseId > 0 && !off && !covered && date >= today }
       }),
