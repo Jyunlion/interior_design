@@ -315,3 +315,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.dimension-panel__goes {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+}

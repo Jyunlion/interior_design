@@ -18,8 +18,8 @@ function LoadDimensions({ caseId, onFound }: { caseId: number; onFound: (found: 
     const drawn = dimensionsOf(photos)
     return {
       ...drawn,
-      carry: async (from, to) => {
-        if (drawn.linesOf(from).length > 0) {
+      carry: async (from, to, justDrawn = false) => {
+        if (justDrawn || drawn.linesOf(from).length > 0) {
           await photoDimensionsApi.copy(to, from)
           reload()
         }

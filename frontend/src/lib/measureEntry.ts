@@ -1,4 +1,4 @@
-import { draftMeasurement, type MeasurementDraft, type MeasurementField, openingLabels } from './measurements.ts'
+import { draftMeasurement, type MeasurementDraft, type MeasurementField, openingGaps, openingLabels } from './measurements.ts'
 
 export type MeasureStop = { key: string; field: MeasurementField | 'note' }
 
@@ -43,5 +43,5 @@ export function measuredSizeText(draft: MeasurementDraft): string {
     const count = openings.reduce((sum, opening) => sum + (opening.kind === kind ? opening.count : 0), 0)
     return count > 0 ? [`${openingLabels[kind]} ${count}`] : []
   })
-  return [`${[lengthCm, widthCm, ...(heightCm > 0 ? [heightCm] : [])].join(' × ')} cm`, heightCm === 0 && '沒量天花高', counted.join('、')].filter(Boolean).join('・')
+  return [`${[lengthCm, widthCm, ...(heightCm > 0 ? [heightCm] : [])].join(' × ')} cm`, heightCm === 0 && '沒量天花高', counted.join('、'), openingGaps(measured)].filter(Boolean).join('・')
 }

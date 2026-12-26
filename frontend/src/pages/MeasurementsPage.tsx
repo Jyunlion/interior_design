@@ -35,6 +35,9 @@ import {
   spaceNames,
   totalPingTenths,
 } from '../lib/measurements.ts'
+import { fillBlanks, type FilledRoom, filledText } from '../lib/takeSize.ts'
+import { isOnline } from '../lib/network.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import { type MeasureStop, nextStop, spaceOf } from '../lib/measureEntry.ts'
 import { keepKeyboard } from '../lib/focus.ts'
 import { keptOnPhoneText } from '../lib/saveStatus.ts'
@@ -42,6 +45,8 @@ import { spaceBackPath } from '../lib/spacePaths.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+
+type Fill = { text: string; space: string; before: MeasurementDraft[]; stored: boolean }
 
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
@@ -64,6 +69,8 @@ function MeasurementsPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [last, setLast] = useState<MeasureStop | null>(null)
   const [adding, setAdding] = useState(false)
+  const [fill, setFill] = useState<Fill | null>(null)
+  const form = useRef<HTMLFormElement>(null)
   const wide = useWideScreen()
   const landing = useRef<'start' | 'nearest'>('nearest')
   const bar = useRef<HTMLDivElement>(null)
@@ -189,6 +196,7 @@ function MeasurementsPage() {
     showDrafts(next)
     setDirty(true)
     setStatus('')
+    setFill(null)
     saveLocalMeasurements(caseId, savedSpaces, next)
     setStashedAt(new Date())
   }
@@ -237,17 +245,13 @@ function MeasurementsPage() {
     change([...drafts, draft])
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!drafts) {
-      return
-    }
+  async function save(drafts: MeasurementDraft[], stayIn?: string): Promise<boolean> {
     const parsed = parseMeasurements(drafts)
     if ('error' in parsed) {
       setError(parsed.error)
       setInvalid({ key: parsed.key, field: parsed.field })
       goTo(parsed)
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -257,15 +261,47 @@ function MeasurementsPage() {
       if (latest.current === drafts) {
         clearLocalMeasurements(caseId)
         showSaved(saved)
+        if (stayIn !== undefined) {
+          setOpen(latest.current?.find(({ name }) => name === stayIn.trim())?.key ?? null)
+        }
       } else if (latest.current) {
         saveLocalMeasurements(caseId, saved, latest.current)
       }
       setStatus(`已儲存 ${saved.length} 個空間`)
       measure.reload()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
+    }
+  }
+
+  const saveNow = useUnsavedEdit({ dirty: dirty && drafts !== null, what: '丈量尺寸', save: async () => (drafts ? save(drafts) : true), element: form, notSent: true })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void saveNow()
+  }
+
+  function fillIn(next: MeasurementDraft[], rooms: FilledRoom[]) {
+    const before = drafts ?? []
+    const stored = !dirty && isOnline() && 'items' in parseMeasurements(next)
+    const [{ space }] = rooms
+    landing.current = 'nearest'
+    change(next)
+    setOpen(next.find(({ name }) => name.trim() === space.trim())?.key ?? open)
+    setFill({ text: filledText(rooms), space, before, stored })
+    if (stored) {
+      void save(next, space)
+    }
+  }
+
+  function undoFill({ space, before, stored }: Fill) {
+    change(before)
+    if (stored) {
+      void save(before, space)
     }
   }
 
@@ -290,6 +326,8 @@ function MeasurementsPage() {
   }
   const spaces = [...new Set([...used, ...rooms, ...(measure.session ? [measure.session.opened.space] : []), ...spaceNames])].filter(Boolean)
 
+  const notTaken = drafts && !measure.session ? fillBlanks(drafts, [...measure.photos, ...measure.waiting]) : { drafts: [], rooms: [] }
+
   const help = <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
 
   return (
@@ -309,7 +347,15 @@ function MeasurementsPage() {
       )}
       {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的丈量。`} action="放棄修改" disabled={busy} onDiscard={discardUnsaved} />}
       {drafts && (
-        <form className="stack" onSubmit={handleSubmit}>
+        <form ref={form} className="stack" onSubmit={handleSubmit}>
+          {!fill && notTaken.rooms.length > 0 && (
+            <div className="notice notice--action">
+              <span>照片上量好、丈量還空著：{filledText(notTaken.rooms)}</span>
+              <button type="button" className="button button--secondary button--small" aria-label="把照片上的尺寸帶入丈量" disabled={busy} onClick={() => fillIn(notTaken.drafts, notTaken.rooms)}>
+                帶入
+              </button>
+            </div>
+          )}
           {drafts.length === 0 ? (
             <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長，報價時直接帶入數量。不規則的空間可以拆成幾個長方形。</p>
           ) : (
@@ -353,7 +399,18 @@ function MeasurementsPage() {
           <div ref={bar} className="measure-bar">
             <ActionBar
               status={dirty && !busy ? keptOnPhoneText(stashedAt) : status}
-              notice={picking && <SpaceNamePicks rooms={rooms} used={used} onPick={add} />}
+              notice={
+                fill ? (
+                  <div className="notice notice--action measure-filled" role="status">
+                    <span>已帶入丈量：{fill.text}</span>
+                    <button type="button" className="button button--quiet button--small" aria-label="復原帶入丈量" disabled={busy} onClick={() => undoFill(fill)}>
+                      復原
+                    </button>
+                  </div>
+                ) : (
+                  picking && <SpaceNamePicks rooms={rooms} used={used} onPick={add} />
+                )
+              }
             >
               {(dirty || busy) && (
                 <button className={`button ${editing ? 'button--secondary' : 'button--primary'}`} type="submit" disabled={busy || !dirty}>
@@ -361,7 +418,10 @@ function MeasurementsPage() {
                 </button>
               )}
               {drafts.length > 0 && (
-                <button type="button" className={`button ${editing || dirty || busy ? 'button--secondary' : 'button--primary'}`} aria-expanded={picking} onClick={() => setAdding(!adding)}>
+                <button type="button" className={`button ${editing || dirty || busy ? 'button--secondary' : 'button--primary'}`} aria-expanded={picking} onClick={() => {
+                  setFill(null)
+                  setAdding(!adding)
+                }}>
                   ＋ 加空間
                 </button>
               )}
@@ -381,10 +441,9 @@ function MeasurementsPage() {
           session={measure.session}
           spaces={spaces}
           drafts={drafts}
-          onTake={(next, space) => {
+          onTake={(next, filled) => {
             measure.taken()
-            change(next)
-            setOpen(next.find(({ name }) => name.trim() === space.trim())?.key ?? open)
+            fillIn(next, [filled])
           }}
           onRemovePhoto={measure.remove}
           onClose={measure.close}

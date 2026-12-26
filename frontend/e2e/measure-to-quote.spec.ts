@@ -33,8 +33,7 @@ async function drawSize(page: Page, [fromX, fromY]: [number, number], [toX, toY]
   await expect(editor.getByRole('textbox', { name: /的長度（公分）$/ })).toBeFocused()
   await page.keyboard.type(cm)
   await editor.getByRole('button', { name: label, exact: true }).click()
-  await editor.getByRole('button', { name: '帶入丈量' }).click()
-  await expect(editor.getByRole('button', { name: '✓ 已帶入' })).toBeVisible()
+  await expect(editor.getByText('完成後帶入')).toBeVisible()
   return editor
 }
 
@@ -59,6 +58,7 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   await drawSize(page, [0.2, 0.2], [0.8, 0.2], '180', '窗寬')
   const editor = await drawSize(page, [0.8, 0.25], [0.8, 0.75], '120', '窗高')
   await editor.getByRole('button', { name: '完成' }).click()
+  await expect(page.getByText('已帶入丈量：客廳 窗寬 180、窗高 120')).toBeVisible()
   await expect(living.getByLabel('窗寬 cm')).toHaveValue('180')
   await expect(living.getByLabel('窗高 cm')).toHaveValue('120')
   await expect(living.getByRole('button', { name: '客廳照片，2 條尺寸' })).toBeVisible()
@@ -129,6 +129,9 @@ test('measurements typed but not saved survive leaving the page, and 地壁 item
   await addRoom(page, '客廳', ['520', '410', '280'])
   await addRoom(page, '浴室', ['240', '180', '240'])
   await page.getByRole('link', { name: '回報價' }).click()
+  const unsaved = page.getByRole('alertdialog', { name: '還沒儲存' })
+  await expect(unsaved).toContainText('「丈量尺寸」還沒儲存。')
+  await unsaved.getByRole('button', { name: '不存' }).click()
   await page.getByRole('tab', { name: '設計', exact: true }).click()
   await page.getByRole('link', { name: /丈量尺寸.*沒儲存/ }).click()
   await expect(page.getByRole('button', { name: /^浴室/ })).toContainText('240 × 180 × 240 cm')

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Measurement } from '../api/types.ts'
 import { formatQuantity } from '../lib/format.ts'
-import { pickedUnit, quantityOptions, sumFormula, sumMeasurements, withoutHeightText, type QuantityOption } from '../lib/measurements.ts'
+import { leftOutText, pickedUnit, quantityOptions, sumFormula, sumMeasurements, type QuantityOption } from '../lib/measurements.ts'
 import SpaceChips from './SpaceChips.tsx'
 
 type Props = {
@@ -63,7 +63,7 @@ function MeasurementPicker({ spaces, unit, onPick, startsOpen = false, onClose }
                   {option.label} {quantity} {option.unit}
                 </button>
                 {chosenSpaces.length > 1 && <span className="hint">{sumFormula(sum, option.unit)}</span>}
-                {sum.withoutHeight.length > 0 && <span className="hint text-warning">{withoutHeightText(sum)}</span>}
+                {leftOutText(sum) && <span className="hint text-warning">{leftOutText(sum)}</span>}
               </div>
             )
           })}

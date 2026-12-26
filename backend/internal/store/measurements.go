@@ -45,11 +45,14 @@ func (opening MeasurementOpeningInput) validate() error {
 	if opening.Kind != OpeningDoor && opening.Kind != OpeningWindow {
 		return fmt.Errorf("%w: opening kind must be door or window", ErrInvalid)
 	}
-	if opening.WidthCm < 1 || opening.WidthCm > maxMeasurementSideCm {
-		return fmt.Errorf("%w: opening width must be between 1 and 10000 cm", ErrInvalid)
+	if opening.WidthCm < 0 || opening.WidthCm > maxMeasurementSideCm {
+		return fmt.Errorf("%w: opening width must be between 1 and 10000 cm, or 0 when not measured yet", ErrInvalid)
 	}
-	if opening.HeightCm < 1 || opening.HeightCm > maxMeasurementHeightCm {
-		return fmt.Errorf("%w: opening height must be between 1 and 1000 cm", ErrInvalid)
+	if opening.HeightCm < 0 || opening.HeightCm > maxMeasurementHeightCm {
+		return fmt.Errorf("%w: opening height must be between 1 and 1000 cm, or 0 when not measured yet", ErrInvalid)
+	}
+	if opening.WidthCm == 0 && opening.HeightCm == 0 {
+		return fmt.Errorf("%w: an opening needs a width or a height", ErrInvalid)
 	}
 	if opening.Count < 1 || opening.Count > maxOpeningCount {
 		return fmt.Errorf("%w: opening count must be between 1 and 99", ErrInvalid)

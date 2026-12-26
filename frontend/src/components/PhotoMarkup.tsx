@@ -5,7 +5,8 @@ import ErrorText from './ErrorText.tsx'
 
 type Props = {
   src: string
-  onSave: (file: File) => Promise<void>
+  onSave: (file: File, thenMeasure: boolean) => Promise<void>
+  onMeasure?: () => void
   onClose: () => void
 }
 
@@ -25,7 +26,7 @@ function toJpeg(canvas: HTMLCanvasElement): Promise<File> {
   })
 }
 
-function PhotoMarkup({ src, onSave, onClose }: Props) {
+function PhotoMarkup({ src, onSave, onMeasure, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
   const [ready, setReady] = useState(false)
@@ -97,7 +98,7 @@ function PhotoMarkup({ src, onSave, onClose }: Props) {
     setDrawing(null)
   }
 
-  async function handleSave() {
+  async function handleSave(thenMeasure = false) {
     const canvas = canvasRef.current
     if (!canvas) {
       return
@@ -105,7 +106,7 @@ function PhotoMarkup({ src, onSave, onClose }: Props) {
     setBusy(true)
     setError('')
     try {
-      await onSave(await toJpeg(canvas))
+      await onSave(await toJpeg(canvas), thenMeasure)
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -129,6 +130,11 @@ function PhotoMarkup({ src, onSave, onClose }: Props) {
                 {option.label}
               </button>
             ))}
+            {onMeasure && (
+              <button type="button" className="segmented__option" disabled={busy} onClick={() => (strokes.length > 0 ? void handleSave(true) : onMeasure())}>
+                標尺寸
+              </button>
+            )}
           </div>
           <div className="markup__colors" role="group" aria-label="顏色">
             {markupColors.map((option) => (
@@ -163,10 +169,10 @@ function PhotoMarkup({ src, onSave, onClose }: Props) {
             取消
           </button>
         </div>
-        <button type="button" className="button button--primary button--block" disabled={!ready || strokes.length === 0 || busy} onClick={handleSave}>
+        <button type="button" className="button button--primary button--block" disabled={!ready || strokes.length === 0 || busy} onClick={() => void handleSave()}>
           {busy ? '儲存中…' : '儲存標註'}
         </button>
-        <p className="hint">儲存後會換成標註過的照片。</p>
+        <p className="hint">儲存後會換成標註過的照片。{onMeasure && '尺寸另外存，不會畫進照片。'}</p>
       </div>
     </>
   )

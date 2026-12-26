@@ -12,7 +12,7 @@ const nothingHereIsSent: readonly string[] = [
   'components/case/DepositsTab.tsx', 'components/case/DismissReportForm.tsx', 'components/case/DrawingReviewPanel.tsx', 'components/case/ExpensesTab.tsx', 'components/case/PaymentDeleteConfirm.tsx',
   'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/desk/TradeSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/IntakeTextForm.tsx', 'components/leads/MeetingForm.tsx', 'components/leads/PauseForm.tsx',
   'components/portfolio/SendPortfolio.tsx', 'components/quick/QuickLogForm.tsx', 'components/selections/SelectionTradeEditor.tsx', 'components/spots/SpotRename.tsx', 'components/walk/RoomTape.tsx',
-  'components/templates/TemplateEditor.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
+  'components/templates/TemplateEditor.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/SiteLogFormPage.tsx',
   'components/studio/StudioPartForm.tsx', 'pages/TodoTemplatesPage.tsx',
   'components/case/ClientCoverWords.tsx', 'components/weekly/WeekEditor.tsx', 'components/crews/CrewMemoForm.tsx', 'components/StudioCostForm.tsx', 'components/StudioCostMonth.tsx', 'components/cash/TrialSheet.tsx',
 ]

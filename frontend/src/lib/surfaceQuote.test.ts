@@ -53,6 +53,13 @@ describe('surfacesForQuote', () => {
     expect(note).toBe('還沒量，沒算進去：主臥牆面。還沒選材料，沒算進去：客廳牆面、客廳天花、主臥天花、主浴天花、主浴踢腳。')
   })
 
+  it('says which wall still has a window without its height, and does not deduct it', () => {
+    const [living, bedroom, bath] = home.rooms
+    const half = surfacesForQuote({ ...home, rooms: [living, bedroom, { ...bath, openings: [{ kind: 'window', widthCm: 90, heightCm: 0, count: 1 }] }] })
+    expect(half.counts).toEqual(counts)
+    expect(half.note).toBe(`主浴的窗還缺高度，還沒扣。${note}`)
+  })
+
   it('keeps each number and its unit together in the client detail', () => {
     expect(listDetailText(surfaceQuote.detailText(floor))).toBe('含：客廳\u00a06.7\u00a0坪（含損耗 10%）、主臥\u00a04.0\u00a0坪（含損耗 10%）')
   })

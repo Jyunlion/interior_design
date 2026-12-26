@@ -253,7 +253,7 @@ function SiteLogFormPage() {
       {!loading && (
         <form ref={form} className="log-form" onSubmit={handleSubmit}>
           <div className="log-form__photos">
-            <LogPhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} captions={captions} onCaptions={setCaptions} onPendingChange={setPhotosPending} persistKey={photoScope} />
+            <LogPhotos key={uploaderRound} caseId={caseId} caseName={caseInfo.value?.name} photoIds={photoIds} onChange={setPhotoIds} captions={captions} onCaptions={setCaptions} onPendingChange={setPhotosPending} persistKey={photoScope} />
           </div>
           <div className="log-form__rest">
             <LogWords

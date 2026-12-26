@@ -1,7 +1,7 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { designerPassword, logIn } from './designer.ts'
 import { expect, test as base } from './fixtures.ts'
-import { apiCall, uniqueSuffix, worksEveryDay } from './journey.ts'
+import { apiCall, drawnPhotos, uniqueSuffix, worksEveryDay } from './journey.ts'
 import { ownServer } from './ownServer.ts'
 
 type Own = Awaited<ReturnType<typeof ownServer>>
@@ -37,6 +37,17 @@ async function loseConnection(context: BrowserContext, server: Own) {
 async function regainConnection(context: BrowserContext, server: Own) {
   await server.start()
   await context.setOffline(false)
+}
+
+async function dragByTouch(page: Page, photo: Locator, [fromX, fromY]: [number, number], [toX, toY]: [number, number]) {
+  const box = (await photo.boundingBox())!
+  const at = (share: number) => ({ x: box.x + box.width * (fromX + (toX - fromX) * share), y: box.y + box.height * (fromY + (toY - fromY) * share) })
+  const touch = await page.context().newCDPSession(page)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] })
+  for (const share of [0.25, 0.5, 0.75, 1]) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(share)] })
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
 async function coldStart(context: BrowserContext, path: string): Promise<Page> {
@@ -82,6 +93,20 @@ test('the app opens without a connection, shows the case with the time of its da
     await sheet.getByLabel('新增待辦').fill('補防水照片')
     await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
     await expect(sheet.getByText('待辦：補防水照片')).toBeVisible()
+    await sheet.getByRole('button', { name: '再記一筆' }).click()
+    const [wall] = await drawnPhotos(capture, 1)
+    await sheet.getByLabel('拍照標尺寸').setInputFiles(wall)
+    const editor = capture.getByRole('dialog', { name: '在照片上標尺寸' })
+    const photo = editor.getByRole('group', { name: /^照片/ }).locator('> img')
+    await expect(photo).toBeVisible()
+    await editor.getByRole('group', { name: '量的是哪個空間' }).getByRole('button', { name: '主臥' }).click()
+    await dragByTouch(capture, photo, [0.2, 0.5], [0.8, 0.5])
+    await expect(editor.getByRole('textbox', { name: /的長度（公分）$/ })).toBeFocused()
+    await capture.keyboard.type('385')
+    await editor.getByRole('button', { name: '長', exact: true }).click()
+    await editor.getByRole('button', { name: '完成' }).click()
+    await expect(capture.getByText('已帶入丈量：主臥 長 385')).toBeVisible()
+    await expect(capture.getByLabel('長 cm')).toHaveValue('385')
     await coldStart(context, 'about:blank')
     await regainConnection(context, server)
     const back = await coldStart(context, '/')
@@ -89,6 +114,15 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(back.getByRole('status').filter({ hasText: label })).toBeHidden()
     const todos = (await (await back.request.get(`/api/cases/${caseId}/todos`)).json()) as { title: string }[]
     expect(todos.map(({ title }) => title)).toEqual(['補防水照片'])
+    const drawn = async () => ((await (await back.request.get(`/api/cases/${caseId}/photo-dimensions`)).json()) as { photos: { space: string; lines: { label: string; lengthCm: number }[] }[] }).photos.map(({ space, lines }) => [space, ...lines.map((line) => [line.label, line.lengthCm])])
+    await expect.poll(drawn).toEqual([['主臥', ['長', 385]]])
+    await back.goto(`/cases/${caseId}/measurements`)
+    await expect(back.getByText(/已還原 .+ 還沒儲存的丈量/)).toBeVisible()
+    await back.getByRole('button', { name: /^主臥/ }).click()
+    await back.getByLabel('寬 cm', { exact: true }).fill('360')
+    await back.getByRole('button', { name: '儲存丈量' }).click()
+    await expect(back.getByText('已儲存 1 個空間')).toBeVisible()
+    expect(await drawn()).toEqual([['主臥', ['長', 385]]])
   })
 
   await test.step('an open page refreshes itself when the connection returns', async () => {

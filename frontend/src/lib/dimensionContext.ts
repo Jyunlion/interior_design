@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 import type { DimensionLine } from '../api/types.ts'
 
-export type Dimensions = { linesOf: (photoId: number) => DimensionLine[]; carry?: (fromPhotoId: number, toPhotoId: number) => Promise<void> }
+export type Dimensions = { linesOf: (photoId: number) => DimensionLine[]; carry?: (fromPhotoId: number, toPhotoId: number, justDrawn?: boolean) => Promise<void> }
 
 const none: DimensionLine[] = []
 

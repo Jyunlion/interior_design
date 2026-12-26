@@ -12,6 +12,7 @@ type Props = {
   chosen: { id: number; name: string } | undefined
   today: string
   onStart: (kind: QuickKind, files?: File[]) => void
+  onMeasure: (photo: File) => void
   onContinue: (draft: QuickDraft) => void
 }
 
@@ -82,7 +83,7 @@ function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'
   )
 }
 
-function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
+function QuickMenu({ chosen, today, onStart, onMeasure, onContinue }: Props) {
   const waiting = chosen === undefined
 
   function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
@@ -90,6 +91,14 @@ function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
     if (files.length > 0) {
       onStart('log', files)
     }
+  }
+
+  function handleMeasure(event: ChangeEvent<HTMLInputElement>) {
+    const [photo] = event.target.files ?? []
+    if (photo) {
+      onMeasure(photo)
+    }
+    event.target.value = ''
   }
 
   return (
@@ -105,6 +114,11 @@ function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
           <QuickIcon shape="log" />
           寫日誌
         </button>
+        <label className={`quick-tile${waiting ? ' is-disabled' : ''}`}>
+          <QuickIcon shape="measure" />
+          拍照標尺寸
+          <input className="visually-hidden" type="file" accept="image/*" capture="environment" disabled={waiting} onChange={handleMeasure} />
+        </label>
         {smallTiles.map(({ kind, label, shape }) => (
           <button key={kind} type="button" className="quick-tile" disabled={waiting} onClick={() => onStart(kind)}>
             <QuickIcon shape={shape} />

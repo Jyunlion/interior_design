@@ -6,7 +6,8 @@ import { blankMeasurement, type MeasurementDraft } from '../../lib/measurements.
 import type { Drawing } from '../../lib/photoDimensions.ts'
 import DimensionEditor from './DimensionEditor.tsx'
 
-function open(lines: DimensionLine[] = [], room: Partial<MeasurementDraft> = {}, finish = () => Promise.resolve(), onlyHere = false) {
+function open(lines: DimensionLine[] = [], room: Partial<MeasurementDraft> = {}, finish = () => Promise.resolve(), onlyHere = false, space = '客廳') {
+  const onTake = vi.fn()
   const change = vi.fn<(drawing: Drawing) => void>()
   const onClose = vi.fn()
   function Page() {
@@ -14,10 +15,13 @@ function open(lines: DimensionLine[] = [], room: Partial<MeasurementDraft> = {},
     return (
       <>
         <DimensionEditor
-          session={{ url: '/photo.jpg', measurePhoto: true, opened: { space: '客廳', lines }, onlyHere, change, finish }}
+          session={{ url: '/photo.jpg', measurePhoto: true, opened: { space, lines }, onlyHere, change, finish }}
           spaces={['客廳', '主臥']}
           drafts={drafts}
-          onTake={setDrafts}
+          onTake={(next, filled) => {
+            setDrafts(next)
+            onTake(filled)
+          }}
           onRemovePhoto={() => Promise.resolve()}
           onClose={onClose}
         />
@@ -26,7 +30,7 @@ function open(lines: DimensionLine[] = [], room: Partial<MeasurementDraft> = {},
     )
   }
   render(<Page />)
-  return { change, onClose, latest: () => change.mock.lastCall?.[0].lines ?? [] }
+  return { change, onClose, onTake, latest: () => change.mock.lastCall?.[0].lines ?? [] }
 }
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
@@ -34,28 +38,67 @@ const size = () => screen.getByRole('textbox', { name: /的長度（公分）$/ 
 const type = (text: string) => fireEvent.change(size(), { target: { value: text } })
 
 describe('DimensionEditor', () => {
-  it('goes from a new line straight to the number, then into the room measurement with one tap', () => {
-    const { latest } = open()
+  it('goes from a new line straight to the number, and finishing puts it into the room measurement', () => {
+    const { latest, onTake, onClose } = open()
     press('＋ 加一條')
     expect(size()).toHaveFocus()
     expect(size()).toHaveAttribute('inputmode', 'numeric')
     type('180')
-    expect(screen.queryByRole('button', { name: '帶入丈量' })).toBeNull()
+    expect(screen.queryByText('完成後帶入')).toBeNull()
     press('窗寬')
-    press('帶入丈量')
-    expect(screen.getByRole('button', { name: '✓ 已帶入' })).toBeDisabled()
+    expect(screen.getByText('完成後帶入')).toBeInTheDocument()
+    press('完成')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onTake).toHaveBeenCalledWith({ space: '客廳', lines: [expect.objectContaining({ label: '窗寬', lengthCm: 180 })] })
     expect(screen.getByText('[{"name":"客廳","length":"","openings":[["180",""]]}]')).toBeInTheDocument()
     expect(latest()).toMatchObject([{ lengthCm: 180, label: '窗寬' }])
   })
 
-  it('asks before replacing a different size', () => {
-    open([{ id: 'a', fromX: 0, fromY: 0, toX: 1, toY: 0, lengthCm: 520, label: '長' }], { length: '500' })
-    press('長 520')
-    press('帶入丈量')
-    expect(screen.getByRole('alert')).toHaveTextContent('客廳的長現在是 500 公分')
-    expect(screen.getByText(/"length":"500"/)).toBeInTheDocument()
+  function drawLength(cm: string) {
+    press('＋ 加一條')
+    type(cm)
+    press('長')
+    press('完成')
+  }
+
+  it('asks which one to keep when the room already has a different size', () => {
+    const { onClose } = open([], { length: '500' })
+    drawLength('520')
+    expect(screen.getByRole('alert')).toHaveTextContent('客廳的長現在是 500 公分，照片上是 520')
+    expect(onClose).not.toHaveBeenCalled()
     press('改成 520')
     expect(screen.getByText(/"length":"520"/)).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the size already there when told to', () => {
+    const { onClose, onTake } = open([], { length: '500' })
+    drawLength('520')
+    press('保留 500')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onTake).not.toHaveBeenCalled()
+  })
+
+  it('asks for the room once when none was picked', () => {
+    const { onClose, onTake, change } = open([], {}, undefined, false, '')
+    drawLength('385')
+    expect(onClose).not.toHaveBeenCalled()
+    press('主臥')
+    expect(onTake).toHaveBeenCalledWith({ space: '主臥', lines: [expect.objectContaining({ lengthCm: 385 })] })
+    expect(change.mock.lastCall?.[0].space).toBe('主臥')
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the measurement alone when an old line was not touched, unless asked', () => {
+    const line = { id: 'a', fromX: 0, fromY: 0, toX: 1, toY: 0, lengthCm: 520, label: '長' }
+    const { onTake, onClose } = open([line], { length: '500' })
+    press('完成')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onTake).not.toHaveBeenCalled()
+    press('長 520')
+    press('帶入丈量')
+    press('完成')
+    expect(screen.getByRole('alert')).toHaveTextContent('客廳的長現在是 500 公分')
   })
 
   it('does not finish with a number that looks like millimetres until it is answered', () => {

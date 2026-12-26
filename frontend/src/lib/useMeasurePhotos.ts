@@ -2,6 +2,7 @@ import { useContext, useEffect, useEffectEvent, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { photoDimensionsApi } from '../api/photoDimensions.ts'
 import { CaseDimensionsContext, mayDraw } from './caseDimensions.ts'
+import { takeHandedOver } from './measureHandoff.ts'
 import type { WaitingPhoto } from './photoDimensions.ts'
 import { useDimensionSession } from './useDimensionSession.ts'
 
@@ -42,7 +43,11 @@ export function useMeasurePhotos(target: { id: number; name: string }) {
       held.close()
       took.current = false
     } else if (opened === notOnServerYet) {
-      if (!session) {
+      const handed = takeHandedOver(target.id)
+      if (handed) {
+        took.current = true
+        held.openTaken(handed)
+      } else if (!held.holding()) {
         void navigate(pathWith(null), { replace: true })
       }
     } else if (ofCase.phase === 'ready' && !refused && session?.photoId !== Number(opened)) {

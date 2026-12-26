@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import type { CaseDimensions } from '../lib/caseDimensions.ts'
+import { CaseDimensionsContext } from '../lib/caseDimensions.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MeasurementsPage from './MeasurementsPage.tsx'
 
@@ -119,6 +121,9 @@ describe('MeasurementsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '＋ 窗' }))
     expect(screen.getByLabelText('窗寬 cm')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('窗寬 cm'), { target: { value: '180' } })
+    expect(screen.getByText('窗還缺高度，先不扣牆面，也可以先儲存')).toBeInTheDocument()
+    expect(screen.getByText('6.4 坪・21.3 m²・周長 61.4 尺・牆面 50.2 m²（已扣門窗 1.9）')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('窗高 cm'), { target: { value: '1200' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存丈量' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('「客廳」的窗高請填 1 到 1000 的整數公分')
     expect(screen.getByLabelText('窗高 cm')).toHaveAttribute('aria-invalid', 'true')
@@ -248,6 +253,41 @@ describe('MeasurementsPage', () => {
     expect(await screen.findByText('案件坪數：6.4 坪')).toBeInTheDocument()
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ name: '王宅', areaPing: 6.4 })
+  })
+
+  it('takes sizes from photos into empty fields, stores them at once, and undo puts the old ones back', async () => {
+    const bath = { name: '浴室', lengthCm: 240, widthCm: 180, heightCm: 0, note: '' }
+    const puts: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          puts.push(JSON.parse(String(init.body)).items)
+          return Promise.resolve(jsonResponse(puts.at(-1)))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? [bath] : { id: 7, name: '王宅', areaPing: 30 }))
+      }),
+    )
+    const line = (id: string, label: string, lengthCm: number) => ({ id, label, lengthCm, fromX: 0, fromY: 0, toX: 1, toY: 0 })
+    const measured: CaseDimensions = { photos: [{ photoId: 3, space: '浴室', measurePhoto: true, lines: [line('a', '長', 250), line('b', '天花高', 230)] }], waiting: [], sentByOthers: [], phase: 'ready', reload: () => undefined }
+    render(
+      <CaseDimensionsContext value={measured}>
+        <MemoryRouter initialEntries={['/cases/7/measurements']}>
+          <Routes>
+            <Route path="/cases/:caseId/measurements" element={<MeasurementsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CaseDimensionsContext>,
+    )
+    expect(await screen.findByText('照片上量好、丈量還空著：浴室 天花高 230')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '把照片上的尺寸帶入丈量' }))
+    expect(await screen.findByText('已儲存 1 個空間')).toBeInTheDocument()
+    expect(puts).toEqual([[{ ...bath, heightCm: 230 }]])
+    expect(screen.getByText('已帶入丈量：浴室 天花高 230')).toBeInTheDocument()
+    expect(screen.getByLabelText('天花高 cm')).toHaveValue('230')
+    fireEvent.click(screen.getByRole('button', { name: '復原帶入丈量' }))
+    await waitFor(() => expect(puts).toEqual([[{ ...bath, heightCm: 230 }], [bath]]))
+    await waitFor(() => expect(screen.getByLabelText('天花高 cm')).toHaveValue(''))
   })
 
   describe('unsaved drafts on this phone', () => {
