@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pageWork, whenIdle, whenPageReady } from './pageWork.ts'
+import { oneAtATime, pageWork, whenIdle, whenPageReady } from './pageWork.ts'
 
 describe('whenIdle', () => {
   afterEach(() => {
@@ -18,6 +18,52 @@ describe('whenIdle', () => {
     whenIdle(task)
     vi.runAllTimers()
     expect(task).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('oneAtATime', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('starts each task in its own idle moment, after the one before is done', async () => {
+    const idle: (() => void)[] = []
+    vi.stubGlobal('requestIdleCallback', (task: () => void) => idle.push(task))
+    vi.stubGlobal('cancelIdleCallback', () => undefined)
+    const nextIdle = async () => {
+      idle.shift()?.()
+      await new Promise((settled) => setTimeout(settled))
+    }
+    const finish: (() => void)[] = []
+    const started: string[] = []
+    const task = (name: string) => () => {
+      started.push(name)
+      return new Promise<void>((done) => finish.push(done))
+    }
+    const all = oneAtATime([task('a'), task('b')])
+    expect(started).toEqual([])
+    await nextIdle()
+    expect(started).toEqual(['a'])
+    await nextIdle()
+    expect(started).toEqual(['a'])
+    finish[0]()
+    await nextIdle()
+    expect(idle).toHaveLength(1)
+    expect(started).toEqual(['a'])
+    await nextIdle()
+    expect(started).toEqual(['a', 'b'])
+    finish[1]()
+    await all
+  })
+
+  it('does not wait long between tasks on browsers without idle callbacks', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('requestIdleCallback', undefined)
+    const task = vi.fn(async () => undefined)
+    void oneAtATime(Array.from({ length: 60 }, () => task))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(task).toHaveBeenCalledTimes(60)
   })
 })
 

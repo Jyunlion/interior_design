@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
 import { blankItem, type DraftItem } from './items.ts'
-import { compactName, habitText, missingItems, missingTitle, relevantLessons, splitDetails, splitUnneeded } from './missingItems.ts'
+import { compactName, habitText, missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded } from './missingItems.ts'
 
 const none: QuoteUsualItems = { quotes: 0, sameHouseType: false, trades: [], items: [], unneeded: [] }
 
@@ -27,8 +27,26 @@ const usual: QuoteUsualItems = {
 }
 
 function titles(quoteItems: DraftItem[], from = usual): string[] {
-  return missingItems(from, quoteItems).map((item) => item.title)
+  return missingItems(from, quotedWork(quoteItems)).map((item) => item.title)
 }
+
+describe('missing items of a long quote', () => {
+  it('reads each usual item a fixed number of times, however many lines the quote has', () => {
+    const readsFor = (length: number) => {
+      let reads = 0
+      const counted = {
+        ...outlets,
+        get trade() {
+          reads++
+          return '水電工程'
+        },
+      }
+      missingItems({ ...usual, items: [counted] }, Array.from({ length }, (_, index) => line('油漆', `批土 ${index}`)))
+      return reads
+    }
+    expect(readsFor(200)).toBe(readsFor(2))
+  })
+})
 
 describe('missing items by habit', () => {
   it('names a missing trade once, and its items only after the trade is quoted', () => {
@@ -113,9 +131,9 @@ describe('以前報少的工種', () => {
 
   it('報價用到那個工種才提醒，按過知道了就不再出現', () => {
     const items = [line('泥作工程', '浴室貼磚'), line('油漆', '折讓', { deduction: true })]
-    expect(relevantLessons(taught, items)).toEqual([{ keys: ['lesson:泥作'], trade: '泥作', text: '最近 2 案實際比報的多花約 12%' }])
-    expect(relevantLessons({ ...taught, unneeded: ['lesson:泥作'] }, items)).toEqual([])
-    expect(relevantLessons(null, items)).toEqual([])
+    expect(relevantLessons(taught, quotedWork(items))).toEqual([{ keys: ['lesson:泥作'], trade: '泥作', text: '最近 2 案實際比報的多花約 12%' }])
+    expect(relevantLessons({ ...taught, unneeded: ['lesson:泥作'] }, quotedWork(items))).toEqual([])
+    expect(relevantLessons(null, quotedWork(items))).toEqual([])
   })
 
   it('和漏項寫在同一行', () => {
