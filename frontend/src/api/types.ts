@@ -1574,6 +1574,7 @@ export type Activity = {
   appointment?: Appointment
   photoCount?: number
   clientName?: string
+  handled?: boolean
 }
 
 export type Receivable = {
@@ -5175,3 +5176,7 @@ export type LaterItem = { key: string; item: LineItem; amount: number; taxRate: 
 export type LaterItems = { items: LaterItem[]; earlier: { caseId: number; caseName: string; items: LaterItem[] }[] }
 export type LaterItemInput = { key: string; left: number; item: LineItem }
 export type LaterItemsInput = { batch: string; taxRate: number; items: LaterItemInput[] }
+export type NextQuoteTerms = {
+  terms: string
+  from?: { quoteId: number; caseId: number; caseName: string; version: number; status: QuoteStatus }
+}

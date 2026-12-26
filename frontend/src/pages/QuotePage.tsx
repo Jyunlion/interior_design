@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
@@ -174,6 +174,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const excelLink = useRef<HTMLAnchorElement>(null)
   const savedForExcel = useRef(false)
   const [settingMilestones, setSettingMilestones] = useState(false)
+  const [milestoneNote, setMilestoneNote] = useState('')
   const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
   const unitGuard = useDefaultUnitGuard()
@@ -546,10 +547,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       await refreshVersionDiff()
       setMilestonePrompt(false)
       setError('')
-      const renamed = tradeSteps.renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(tradeSteps.renamed)}。` : ''
-      const later = current.splitBase?.basis === 'contract' ? '' : '；填好按「儲存」，各期金額會照比例更新'
-      const waiting = dirty && unfinished ? `${unfinished}，報價還沒儲存${later}。` : ''
-      setNotice(`已排好付款分期（${preset.label}）。${waiting}${renamed}期別名稱可按「到帳務修改」改。`)
+      const renamed = tradeSteps.renamed.length > 0 ? `報價裡沒有範本寫的工種，所以${renamedStepsText(tradeSteps.renamed)}。` : ''
+      const waiting = dirty && unfinished ? `${unfinished}，報價還沒儲存` : ''
+      setNotice(`已排好付款分期（${preset.label}）${waiting && `。${waiting}`}`)
+      setMilestoneNote(renamed)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -607,7 +608,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   if (!quote) {
     return (
-      <main className="page">
+      <main className="page page--wide">
         <PageHeader title="報價" backTo="/" />
         <ErrorText message={error} />
       </main>
@@ -635,230 +636,239 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   )
 
   return (
-    <main className={quote.status === 'draft' ? 'page page--with-bar page--wide' : 'page page--with-bar'}>
+    <main className="page page--with-bar page--wide">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
-      <div className="held-while-sending" inert={sending.busy}>
-      {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
-      {awaitingClient && explanation && (
-        <div ref={noteBox} tabIndex={-1}>
-          <QuoteEstimateNote note={note} suggested={explanation} />
-        </div>
-      )}
-      {awaitingClient ? (
-        <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} sentFromBar />
-      ) : (
-        <p className="row">
-          <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
-          <span className="muted">
-            {quote.status === 'superseded'
-              ? quote.sentAt && `${formatDateTime(quote.sentAt)} 傳給業主`
-              : quote.confirmedBy
-                ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
-                : quote.status === 'draft'
-                  ? `${caseData?.name ?? ''}，點項目即可修改`
-                  : '等業主在 LINE 點連結確認'}
-          </span>
-        </p>
-      )}
-      {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
-      {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
-      {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
-      <NoticeStack>
-        {quote.status === 'sent' && (
-          <QuoteValidity
-            quote={quote}
-            caseData={caseData ?? { name: '', clientName: '' }}
-            needs={[caseInfo]}
-            onReminded={(updated) => {
-              setQuote(updated)
-              setError('')
-            }}
-            onUpdated={(updated) => {
-              setQuote(updated)
-              setError('')
-              setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
-            }}
-            onError={setError}
-          />
-        )}
-        <WaitingQuestions count={waitingQuestions} />
-      </NoticeStack>
-      {quote.status === 'sent' && (
-        <div className="button-row button-row--split">
-          {!quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
-          <QuoteTrialLink quoteId={quote.id} to={trialPath()} />
-        </div>
-      )}
-      <ErrorText message={error || caseInfo.error} reveal />
-      {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
-      {areaCheck && areaCheckCount > 0 && (
-        <div className="notice notice--action notice--warning" role="status">
-          <span>{areaCheckNotice(areaCheck, areaCheckCount)}</span>
-          <button type="button" className="button button--secondary button--small" onClick={() => void dismissAreaCheck()}>
-            數量沒問題
-          </button>
-        </div>
-      )}
-      {quote.status === 'draft' && (
-        <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
-      )}
-      {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
-      {pricesFirst && crewPrices}
-      {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
-      {quote.status === 'draft' ? (
-        <LineItemsEditor
-          editorRef={editor}
-          items={drafts}
-          restored={restoredAt !== null}
-          areaPing={caseData?.areaPing ?? 0}
-          needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
-          spaces={spaces}
-          needSpaces={needSpaces}
-          addsFromMeasurements
-          caseId={quote.caseId}
-          lists={lists}
-          menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
-          deskNote={deskNote}
-          onDiscount={() => revealField(discountInput.current)}
-          onChange={changeItems}
-        />
-      ) : (
-        <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
-      )}
-      {quote.status === 'draft' && (
-        <>
-          <QuoteSpaceGaps items={drafts} rooms={[...spaces.map(({ name }) => name), ...needSpaces]} onChange={changeItems} />
-          {lists.map(({ list, listed }) => (
-            <ListQuoteImport key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />
-          ))}
-          <MissingItems missing={missingItems} items={drafts} onChange={changeItems} onFillQuantity={(key) => editor.current?.revealItem(key, 'quantity')} />
-        </>
-      )}
-      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} onWaiting={setWaitingQuestions} />
-      {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
-      <div className="quote-desk">
-        <div className="quote-desk__column">
-          <QuoteBudget
-            budget={caseData?.budget}
-            budgetText={caseData?.budgetQuote?.budgetText}
-            total={amounts.total}
-            quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
-            note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
-            items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
-            trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
-          />
-          {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
-          {comparison && (
-            <div ref={estimateBox} tabIndex={-1}>
-              <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
+      <div className={quote.status === 'draft' ? 'held-while-sending' : 'held-while-sending quote-sent'} inert={sending.busy}>
+        <div className="quote-sent__head">
+          {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+          {awaitingClient && explanation && (
+            <div ref={noteBox} tabIndex={-1}>
+              <QuoteEstimateNote note={note} suggested={explanation} />
             </div>
           )}
-          {!pricesFirst && crewPrices}
-          <QuoteMargin
-            drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
-            discount={amounts.discount + amounts.designCredit}
-            editable={quote.status === 'draft'}
-          />
-          {quote.status === 'draft' && (
-            <label className="field">
-              <span>優惠折讓（選填）</span>
-              <input
-                ref={discountInput}
-                className="input"
-                inputMode="numeric"
-                placeholder="例：抹零 3456"
-                value={discount}
-                onChange={(event) => {
-                  setDiscount(event.target.value)
-                  markEdited()
-                }}
-              />
-              <span className="hint">合約金額以折讓後的總計為準。</span>
-            </label>
-          )}
-          {quote.status === 'draft' && <MoneyReading text={discount} />}
-          {quote.status === 'draft' && (
-            <QuoteDesignCredit
-              quote={quote}
-              applied={creditApplied}
-              credit={amounts.designCredit}
-              warning={doubleCreditWarning(drafts, discount, amounts.designCredit)}
-              onChange={changeCredit}
-            />
-          )}
-          {quote.status === 'draft' && (
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={taxRate > 0}
-                onChange={(event) => {
-                  setTaxRate(event.target.checked ? BUSINESS_TAX_PERCENT : 0)
-                  markEdited()
-                }}
-              />
-              <span>
-                加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）
-                {taxRate > 0 && (
-                  <span className="hint">
-                    {' '}
-                    營業稅 <Money amount={amounts.tax} />
-                    ，請款分期和之後的變更單也含稅。
-                  </span>
-                )}
+          {awaitingClient ? (
+            <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} sentFromBar />
+          ) : (
+            <p className="row">
+              <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
+              <span className="muted">
+                {quote.status === 'superseded'
+                  ? quote.sentAt && `${formatDateTime(quote.sentAt)} 傳給業主`
+                  : quote.confirmedBy
+                    ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
+                    : quote.status === 'draft'
+                      ? `${caseData?.name ?? ''}，點項目即可修改`
+                      : '等業主在 LINE 點連結確認'}
               </span>
-            </label>
+            </p>
           )}
-        </div>
-        <div className="quote-desk__column">
-          {quote.status === 'draft' ? (
-            <div ref={exclusionBox} tabIndex={-1}>
-              <QuoteExclusions
-                exclusions={exclusions}
-                terms={terms}
-                items={drafts}
-                sources={{ past: missingItems.usual?.exclusions, estimated: estimateToCompare(estimates)?.lines.filter((line) => !line.included).map((line) => line.name) }}
-                onChange={changeWording}
-                onSeeItem={(key) => editor.current?.revealItem(key, 'name')}
-              />
-            </div>
-          ) : (
-            <QuoteLeftOut exclusions={quote.exclusions} items={quote.items} />
-          )}
-          {quote.status === 'draft' ? (
-            <label className="field">
-              <span>備註與條款（業主會看到）</span>
-              <textarea
-                className="input"
-                rows={5}
-                value={terms}
-                onChange={(event) => {
-                  setTerms(event.target.value)
-                  markEdited()
+          {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
+          {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
+          {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
+          <NoticeStack>
+            {quote.status === 'sent' && (
+              <QuoteValidity
+                quote={quote}
+                caseData={caseData ?? { name: '', clientName: '' }}
+                needs={[caseInfo]}
+                onReminded={(updated) => {
+                  setQuote(updated)
+                  setError('')
                 }}
+                onUpdated={(updated) => {
+                  setQuote(updated)
+                  setError('')
+                  setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
+                }}
+                onError={setError}
               />
-              <span className="hint">下一份新報價會沿用這次的內容。</span>
-            </label>
-          ) : (
-            quote.terms && <QuoteTerms terms={quote.terms} />
+            )}
+            <WaitingQuestions count={waitingQuestions} />
+          </NoticeStack>
+          {quote.status === 'sent' && (
+            <div className="button-row button-row--split">
+              {!quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+              <QuoteTrialLink quoteId={quote.id} to={trialPath()} />
+            </div>
           )}
-          {showMilestones && (
-            <QuoteMilestones
-              caseId={quote.caseId}
-              milestones={milestones}
-              isRevision={isRevision}
-              quoteGap={quoteGapText(payments?.reconciliation, { version: quote.version, total: amounts.total })}
-              pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
-              presetsRef={milestonePresets}
-              busy={settingMilestones}
-              onPreset={(preset) => void applyPreset(quote.caseId, preset)}
-            />
-          )}
-          <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
-            下載 Excel
-          </a>
-          {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
+          <ErrorText message={error || caseInfo.error} reveal />
+          {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
         </div>
-      </div>
+        <div className="quote-sent__main">
+          {areaCheck && areaCheckCount > 0 && (
+            <div className="notice notice--action notice--warning" role="status">
+              <span>{areaCheckNotice(areaCheck, areaCheckCount)}</span>
+              <button type="button" className="button button--secondary button--small" onClick={() => void dismissAreaCheck()}>
+                數量沒問題
+              </button>
+            </div>
+          )}
+          {quote.status === 'draft' && (
+            <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+          )}
+          {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
+          {pricesFirst && crewPrices}
+          {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
+          {quote.status === 'draft' ? (
+            <LineItemsEditor
+              editorRef={editor}
+              items={drafts}
+              restored={restoredAt !== null}
+              areaPing={caseData?.areaPing ?? 0}
+              needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
+              spaces={spaces}
+              needSpaces={needSpaces}
+              addsFromMeasurements
+              caseId={quote.caseId}
+              lists={lists}
+              menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
+              deskNote={deskNote}
+              onDiscount={() => revealField(discountInput.current)}
+              onChange={changeItems}
+            />
+          ) : (
+            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+          )}
+          {quote.status === 'draft' && (
+            <>
+              <QuoteSpaceGaps items={drafts} rooms={[...spaces.map(({ name }) => name), ...needSpaces]} onChange={changeItems} />
+              {lists.map(({ list, listed }) => (
+                <ListQuoteImport key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />
+              ))}
+              <MissingItems missing={missingItems} items={drafts} onChange={changeItems} onFillQuantity={(key) => editor.current?.revealItem(key, 'quantity')} />
+            </>
+          )}
+          <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} onWaiting={setWaitingQuestions} />
+          {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
+        </div>
+        <div className="quote-desk">
+          <div className="quote-desk__column">
+            <QuoteBudget
+              budget={caseData?.budget}
+              budgetText={caseData?.budgetQuote?.budgetText}
+              total={amounts.total}
+              quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
+              note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
+              items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
+              trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
+            />
+            {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
+            {comparison && (
+              <div ref={estimateBox} tabIndex={-1}>
+                <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
+              </div>
+            )}
+            {!pricesFirst && crewPrices}
+            <QuoteMargin
+              drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
+              discount={amounts.discount + amounts.designCredit}
+              editable={quote.status === 'draft'}
+            />
+            {quote.status === 'draft' && (
+              <label className="field">
+                <span>優惠折讓（選填）</span>
+                <input
+                  ref={discountInput}
+                  className="input"
+                  inputMode="numeric"
+                  placeholder="例：抹零 3456"
+                  value={discount}
+                  onChange={(event) => {
+                    setDiscount(event.target.value)
+                    markEdited()
+                  }}
+                />
+                <span className="hint">合約金額以折讓後的總計為準。</span>
+              </label>
+            )}
+            {quote.status === 'draft' && <MoneyReading text={discount} />}
+            {quote.status === 'draft' && (
+              <QuoteDesignCredit
+                quote={quote}
+                applied={creditApplied}
+                credit={amounts.designCredit}
+                warning={doubleCreditWarning(drafts, discount, amounts.designCredit)}
+                onChange={changeCredit}
+              />
+            )}
+            {quote.status === 'draft' && (
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={taxRate > 0}
+                  onChange={(event) => {
+                    setTaxRate(event.target.checked ? BUSINESS_TAX_PERCENT : 0)
+                    markEdited()
+                  }}
+                />
+                <span>
+                  加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）
+                  {taxRate > 0 && (
+                    <span className="hint">
+                      {' '}
+                      營業稅 <Money amount={amounts.tax} />
+                      ，請款分期和之後的變更單也含稅。
+                    </span>
+                  )}
+                </span>
+              </label>
+            )}
+          </div>
+          <div className="quote-desk__column">
+            {quote.status === 'draft' ? (
+              <div ref={exclusionBox} tabIndex={-1}>
+                <QuoteExclusions
+                  exclusions={exclusions}
+                  terms={terms}
+                  items={drafts}
+                  sources={{ past: missingItems.usual?.exclusions, estimated: estimateToCompare(estimates)?.lines.filter((line) => !line.included).map((line) => line.name) }}
+                  onChange={changeWording}
+                  onSeeItem={(key) => editor.current?.revealItem(key, 'name')}
+                />
+              </div>
+            ) : (
+              <QuoteLeftOut exclusions={quote.exclusions} items={quote.items} />
+            )}
+            {quote.status === 'draft' ? (
+              <div className="stack">
+                <label className="field">
+                  <span>備註與條款（業主會看到）</span>
+                  <textarea
+                    className="input"
+                    rows={5}
+                    value={terms}
+                    onChange={(event) => {
+                      setTerms(event.target.value)
+                      markEdited()
+                    }}
+                  />
+                </label>
+                <p className="hint">
+                  新案子的報價會照抄這次的內容。<Link to="/studio/quote">看報價預設</Link>
+                </p>
+              </div>
+            ) : (
+              quote.terms && <QuoteTerms terms={quote.terms} />
+            )}
+            {showMilestones && (
+              <QuoteMilestones
+                caseId={quote.caseId}
+                milestones={milestones}
+                note={milestoneNote}
+                isRevision={isRevision}
+                quoteGap={quoteGapText(payments?.reconciliation, { version: quote.version, total: amounts.total })}
+                pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
+                presetsRef={milestonePresets}
+                busy={settingMilestones}
+                onPreset={(preset) => void applyPreset(quote.caseId, preset)}
+              />
+            )}
+            <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
+              下載 Excel
+            </a>
+            {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
+          </div>
+        </div>
       </div>
       {quote.status === 'draft' && checkThenSend.failed && (
         <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />

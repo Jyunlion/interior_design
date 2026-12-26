@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openOrder, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openOrder, showAllMaterials, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer reviews unarrived materials across two cases, asks a vendor, filters by stage and marks one arrived then undoes it', async ({ page }) => {
   const suffix = uniqueSuffix()
@@ -43,6 +43,7 @@ test('designer reviews unarrived materials across two cases, asks a vendor, filt
     await today.getByRole('link', { name: /^材料到貨要追 \d+ 項，一起看/ }).click()
     await expect(page).toHaveURL(/\/materials$/)
     await expect(page.getByRole('heading', { name: '還沒到場的料', level: 1 })).toBeVisible()
+    await showAllMaterials(page)
   })
 
   await test.step('both orders are listed as holding up a crew, and asking a vendor is remembered until undone', async () => {
@@ -57,6 +58,7 @@ test('designer reviews unarrived materials across two cases, asks a vendor, filt
     await (await opened).close()
     await expect(lateRow.getByText(/^\d+\/\d+ 問過$/)).toBeVisible()
     await page.reload()
+    await showAllMaterials(page)
     await expect(lateRow.getByText(/^\d+\/\d+ 問過$/)).toBeVisible()
     await openOrder(lateRow, lateItem)
     await lateRow.getByRole('button', { name: `更多：${lateItem}` }).click()
@@ -79,6 +81,7 @@ test('designer reviews unarrived materials across two cases, asks a vendor, filt
     const lamp = `嵌燈${suffix}`
     await apiCall(page, 'POST', `/cases/${other.id}/client-items`, { name: lamp, quantity: 1, specNote: '', neededBy: taipeiDaysFromToday(1), trade: '', status: 'pending', needsSize: false })
     await page.reload()
+    await showAllMaterials(page)
     const chips = page.getByRole('group', { name: '依進度篩選' })
     await expect(page.getByText(lamp)).toBeVisible()
     await chips.getByRole('button', { name: /^沒到 \d+$/ }).click()

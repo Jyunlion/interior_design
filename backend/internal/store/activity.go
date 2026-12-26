@@ -70,6 +70,7 @@ type Activity struct {
 	By       string       `json:"by"`
 	At       time.Time    `json:"at"`
 	Detail   string       `json:"detail"`
+	Handled  bool         `json:"handled,omitempty"`
 	SourceID int64        `json:"-"`
 
 	CrewContactID int64        `json:"crewContactId,omitempty"`
@@ -99,7 +100,8 @@ const (
 func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	since := formatTime(s.Now().Add(-activityWindow))
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT kind, case_id, case_name, title, actor, happened_at, detail, source_id FROM (
+		`SELECT kind, case_id, case_name, title, actor, happened_at, detail, source_id,
+		        kind = ? AND NOT EXISTS (SELECT 1 FROM client_requests open WHERE open.id = activity.source_id AND open.status = ?) AS handled FROM (
 		   SELECT CAST(? AS TEXT) AS kind, c.id AS case_id, c.name AS case_name, '第 ' || q.version || ' 版報價' AS title,
 		          q.confirmed_by AS actor, q.confirmed_at AS happened_at, '' AS detail, CAST(0 AS BIGINT) AS source_id
 		   FROM quotes q JOIN cases c ON c.id = q.case_id
@@ -309,6 +311,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		 WHERE `+notOfSample("case_id")+`
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
+		ActivityClientRequest, ClientRequestReceived,
 		ActivityQuoteConfirmed, since,
 		ChangeOrderApproved, ActivityChangeOrderApproved, ActivityChangeOrderRejected, since,
 		ActivityCaseAccepted, since,
@@ -358,7 +361,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	for rows.Next() {
 		var activity Activity
 		var at string
-		if err := rows.Scan(&activity.Kind, &activity.CaseID, &activity.CaseName, &activity.Title, &activity.By, &at, &activity.Detail, &activity.SourceID); err != nil {
+		if err := rows.Scan(&activity.Kind, &activity.CaseID, &activity.CaseName, &activity.Title, &activity.By, &at, &activity.Detail, &activity.SourceID, &activity.Handled); err != nil {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)

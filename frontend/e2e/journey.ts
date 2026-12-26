@@ -199,6 +199,14 @@ export async function drawnPhotos(page: Page, count: number) {
   return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
 }
 
+export async function showAllMaterials(page: Page) {
+  await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
+  const folded = page.getByRole('main').getByRole('button', { name: /^還有 \d+ 項/ })
+  while ((await folded.count()) > 0) {
+    await folded.first().click()
+  }
+}
+
 export async function openOrder(row: Locator, item: string) {
   const toggle = row.getByRole('button', { name: new RegExp(`^${item}`) })
   if ((await toggle.getAttribute('aria-expanded')) === 'false') {

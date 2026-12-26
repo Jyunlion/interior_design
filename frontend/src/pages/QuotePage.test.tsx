@@ -774,7 +774,7 @@ describe('QuotePage payment milestones', () => {
         { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
-    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
   })
 
   it('names the trade milestone after a trade the quote actually has', async () => {
@@ -797,7 +797,8 @@ describe('QuotePage payment milestones', () => {
         { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
-    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
+    expect(within(section).getByText('報價裡沒有範本寫的工種，所以「木作進場」改叫「水電進場」。')).toBeInTheDocument()
   })
 
   it('saves unsaved quote edits before splitting so amounts follow the new total', async () => {
@@ -823,7 +824,7 @@ describe('QuotePage payment milestones', () => {
     fireEvent.click(await screen.findByRole('button', { name: '3 期 30/40/30' }))
     expect(await screen.findByText('第 2 期 木作進場')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'PUT').map((call) => call.url)).toEqual(['/api/cases/7/payments'])
-    expect(screen.getByText(`已排好付款分期（3 期 30/40/30）。${reason}，報價還沒儲存；填好按「儲存」，各期金額會照比例更新。期別名稱可按「到帳務修改」改。`)).toBeInTheDocument()
+    expect(screen.getByText(`已排好付款分期（3 期 30/40/30）。${reason}，報價還沒儲存`)).toBeInTheDocument()
     expect(screen.queryByLabelText(label)).toBeNull()
   })
 

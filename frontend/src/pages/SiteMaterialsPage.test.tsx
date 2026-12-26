@@ -108,26 +108,28 @@ describe('SiteMaterialsPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '還沒到場的料' })).toBeInTheDocument()
     expect(await screen.findByText('2 個案件共 10 項還沒到場')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['會拖到師傅 7 項', '下週要用 1 項', '之後要用 1 項', '還沒排進場日 1 項'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['會拖到師傅 3 項', '快來不及 4 項', '下週要用 1 項', '之後要用 1 項', '還沒排進場日 1 項'])
     const late = within(screen.getByRole('region', { name: '會拖到師傅' }))
-    const rows = late.getAllByRole('listitem').map((row) => row.textContent)
+    const tight = within(screen.getByRole('region', { name: '快來不及' }))
+    const rows = [late, tight].flatMap((group) => group.getAllByRole('listitem').map((row) => row.textContent))
     expect(rows).toEqual([
-      expect.stringMatching(/^矽利康（2 條） 林宅・泥作 阿昌 12\/15（二）要，已晚 4 天.*回師傅$/),
+      expect.stringMatching(/^先處理這件矽利康（2 條） 林宅・泥作 阿昌 12\/15（二）要，已晚 4 天.*回師傅$/),
       expect.stringMatching(/^木皮.*原訂 12\/17（四）到・林宅・林木行 逾期未到 2 天.*問廠商$/),
+      expect.stringMatching(/^地磚.*12\/25（五）到・陳宅・大同建材 泥作 12\/23（三）進場，晚 2 天到.*問廠商$/),
       expect.stringMatching(/^客廳・磁磚 陳宅・霧面灰 拆除 12\/20（日）進場，還沒填交期.*下訂$/),
       expect.stringMatching(/^嵌燈 ×12 陳宅・業主自備，未買 12\/22（二）前送到.*催業主$/),
-      expect.stringMatching(/^地磚.*12\/25（五）到・陳宅・大同建材 泥作 12\/23（三）進場，晚 2 天到.*問廠商$/),
       expect.stringMatching(/^客浴・壁磚 林宅・等業主選 泥作 12\/24（四）進場，12\/18（五）就該決定了.*催業主$/),
       expect.stringMatching(/^主浴・面盆 林宅・業主都不喜歡 水電 12\/26（六）進場.*補選項$/),
     ])
     expect(late.getByRole('link', { name: '回師傅：矽利康（2 條）' })).toHaveAttribute('href', '/cases/7#crew-requests')
-    expect(late.getByRole('link', { name: '下訂：客廳・磁磚' })).toHaveAttribute('href', '/cases/8?tab=selections#selections-to-order')
+    expect(screen.getByText('先處理這件').closest('li')).toHaveTextContent('矽利康')
+    expect(tight.getByRole('link', { name: '下訂：客廳・磁磚' })).toHaveAttribute('href', '/cases/8?tab=selections#selections-to-order')
     expect(screen.getByText('之後要用').closest('details')).not.toHaveAttribute('open')
 
-    const remind = late.getByRole('link', { name: 'LINE 催業主選：客浴・壁磚' })
+    const remind = tight.getByRole('link', { name: 'LINE 催業主選：客浴・壁磚' })
     expect(lineText(remind)).toContain('/s/sel')
     fireEvent.click(remind)
-    expect(await late.findByText('12/19 提醒過')).toBeInTheDocument()
+    expect(await tight.findByText('12/19 提醒過')).toBeInTheDocument()
     expect(calls.at(-1)).toMatchObject({ method: 'POST', url: '/api/cases/7/selections-reminded' })
 
     fireEvent.click(screen.getByRole('button', { name: '沒下訂 2' }))

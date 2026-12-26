@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityKind, CaseSummary } from '../api/types.ts'
-import { withoutListed } from './recentActivity.ts'
+import { splitListed } from './recentActivity.ts'
 
 function reply(kind: ActivityKind, title: string, hour: number, extra: Partial<Activity> = {}): Activity {
   return { kind, caseId: 3, caseName: '王宅', title, by: '某人', at: `2026-12-10T${String(hour).padStart(2, '0')}:00:00Z`, detail: '', nextTrade: null, ...extra }
@@ -10,7 +10,7 @@ function caseWaiting(summary: Partial<CaseSummary>) {
   return [{ id: 3, summary: summary as CaseSummary }]
 }
 
-const titles = (activities: Activity[], summary: Partial<CaseSummary>, intakes: number[] = []) => withoutListed(activities, caseWaiting(summary), intakes).map(({ title }) => title)
+const titles = (activities: Activity[], summary: Partial<CaseSummary>, intakes: number[] = []) => splitListed(activities, caseWaiting(summary), intakes).others.map(({ title }) => title)
 
 describe('replies still listed above', () => {
   const claims = [reply('crew_claim', '已付清', 1), reply('crew_claim', '新的請款', 9), reply('crew_claim', '中間那筆', 5)]
@@ -23,6 +23,7 @@ describe('replies still listed above', () => {
   it.each([
     ['crew_request', { openCrewRequests: 1 }],
     ['crew_issue', { openCrewIssues: 1 }],
+    ['crew_reschedule', { crewReschedules: [{ assignmentId: 1 } as never] }],
     ['crew_done', { crewDoneToConfirm: 1 }],
     ['client_request', { openClientRequests: 1 }],
     ['appointment_reschedule', { appointmentRequests: 1 }],
@@ -35,6 +36,11 @@ describe('replies still listed above', () => {
   ] as [ActivityKind, Partial<CaseSummary>][])('hides %s only while the home row is there', (kind, summary) => {
     expect(titles([reply(kind, '這件', 3)], summary)).toEqual([])
     expect(titles([reply(kind, '這件', 3)], {})).toEqual(['這件'])
+  })
+
+  it('keeps a question that was answered even while an older one waits', () => {
+    const asked = [reply('client_request', '剛回完的', 9, { handled: true }), reply('client_request', '還在等的', 2)]
+    expect(titles(asked, { openClientRequests: 1 })).toEqual(['剛回完的'])
   })
 
   it('counts each case on its own and never hides what home does not list', () => {

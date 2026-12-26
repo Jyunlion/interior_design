@@ -694,23 +694,21 @@ function LineItemsEditor({
           })}
           {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
           {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
-          <p className="items-editor__total">
-            合計 <Money amount={total} />
-          </p>
-          {(!openItem || notice) && (
-            <div className="items-editor__add">
-              {notice && (
-                <p className="items-editor__notice" role="status">
-                  {notice}
-                </p>
-              )}
-              {!openItem && (
-                <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
-                  ＋ 加項目
-                </button>
-              )}
-            </div>
-          )}
+          <div className={openItem && !notice ? 'items-editor__foot' : 'items-editor__foot items-editor__foot--held'}>
+            {notice && (
+              <p className="items-editor__notice" role="status">
+                {notice}
+              </p>
+            )}
+            {!openItem && (
+              <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+                ＋ 加項目
+              </button>
+            )}
+            <p className="items-editor__total">
+              合計 <Money amount={total} />
+            </p>
+          </div>
         </>
       )}
       {sheet === 'add' && (

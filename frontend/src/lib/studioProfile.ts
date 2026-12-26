@@ -11,6 +11,10 @@ export const setupCardText = '先填工作室資料，業主連結才會有抬�
 const skippedKeyPrefix = 'studioGateSkipped:'
 export const setupCardDismissedKey = 'studioSetupCardDismissed'
 
+export function holderMissing({ bankAccount, accountName }: Pick<Studio, 'bankAccount' | 'accountName'>): boolean {
+  return !blank(bankAccount) && blank(accountName)
+}
+
 function blank(value: string | undefined): boolean {
   return !value || value.trim() === ''
 }

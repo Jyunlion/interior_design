@@ -626,10 +626,8 @@ func copiedTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQu
 	case latestID.Valid:
 		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE id = ?`, latestID.Int64).Scan(&terms)
 	default:
-		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE terms <> '' ORDER BY created_at DESC, id DESC LIMIT 1`).Scan(&terms)
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.DefaultQuoteTerms, nil
-		}
+		next, err := newCaseTerms(ctx, tx)
+		return next.Terms, err
 	}
 	if err != nil {
 		return "", fmt.Errorf("load starting terms: %w", err)

@@ -233,9 +233,9 @@ func (s Studio) WithoutBankAccount() Studio {
 	return s
 }
 
-func quoteValidDays(ctx context.Context, tx *Tx) (int, error) {
+func quoteValidDays(ctx context.Context, db studioRows) (int, error) {
 	var days int
-	err := tx.QueryRowContext(ctx, `SELECT quote_valid_days FROM studio_profile WHERE id = 1`).Scan(&days)
+	err := db.QueryRowContext(ctx, `SELECT quote_valid_days FROM studio_profile WHERE id = 1`).Scan(&days)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultQuoteValidDays, nil
 	}

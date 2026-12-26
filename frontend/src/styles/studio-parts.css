@@ -44,3 +44,17 @@
     max-width: 640px;
   }
 }
+
+.next-quote > h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.next-quote__terms {
+  padding-left: 12px;
+  border-left: 4px solid var(--rule);
+}
+
+.next-quote > .button {
+  align-self: flex-start;
+}

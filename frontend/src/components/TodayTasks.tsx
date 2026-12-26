@@ -1,30 +1,39 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Case } from '../api/types.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { foldRows } from '../lib/foldRows.ts'
+import { freshReplies, type ReplyFeed } from '../lib/freshReplies.ts'
 import { focusIsLost, focusRegion } from '../lib/focus.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
 import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
 import { type SnoozedEntry, type SnoozeTarget } from '../lib/taskSnooze.ts'
 import type { HomeTaskList } from '../lib/useHomeTasks.ts'
 import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
 import '../styles/today-tasks.css'
 
+const FreshReplies = lazyPage(() => import('./FreshReplies.tsx'))
+
 const urgentShown = 3
 
 type Settled = { message: string; taskKey?: SnoozeTarget['taskKey'] }
 
-type Props = { cases: Case[]; list: HomeTaskList; notices?: string[]; onReminded: (caseId: number) => void; children?: ReactNode }
+type Props = { cases: Case[]; list: HomeTaskList; notices?: string[]; onReminded: (caseId: number) => void; replies?: ReplyFeed; children?: ReactNode }
 
 function TaskRows({ tasks, actions }: { tasks: HomeTask[]; actions: RowActions }) {
   return tasks.map((home) => <HomeTaskRow key={home.task.key} home={home} {...actions} />)
 }
 
+function shownFirst(tasks: HomeTask[]): HomeTask[] {
+  return foldRows(tasks, urgentShown).first
+}
+
 function UrgentTasks({ tasks, actions }: { tasks: HomeTask[]; actions: RowActions }) {
   const [all, setAll] = useState(false)
-  const folded = tasks.length > urgentShown + 1 ? tasks.length - urgentShown : 0
+  const folded = tasks.length - shownFirst(tasks).length
   return (
     <ul className="group today-tasks">
-      <TaskRows tasks={folded > 0 && !all ? tasks.slice(0, urgentShown) : tasks} actions={actions} />
+      <TaskRows tasks={all ? tasks : shownFirst(tasks)} actions={actions} />
       {folded > 0 && (
         <li>
           <button type="button" className="today-tasks__toggle today-tasks__toggle--center" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -95,7 +104,7 @@ function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedEntry[]; onUnsn
   )
 }
 
-function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) {
+function TodayTasks({ cases, list, notices = [], onReminded, replies, children }: Props) {
   const [open, setOpen] = useState<HomeGroup['place'][]>([])
   const [settled, setSettled] = useState<Settled>({ message: '' })
   const section = useRef<HTMLElement>(null)
@@ -135,10 +144,16 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
     setOpen((current) => (current.includes(place) ? current.filter((entry) => entry !== place) : [...current, place]))
   }
 
+  const fresh = replies ? freshReplies({ ...replies, cases, atTop: shownFirst(urgent), snoozed }) : []
   const listed = visible.length + snoozed.length > 0 || folded
   return (
-    <section ref={section} className="stack home-tasks" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
+    <section ref={section} className="stack home-tasks" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0 && fresh.length === 0}>
       {listed && <h2 className="section-title">今天要做的事</h2>}
+      {fresh.length > 0 && (
+        <Suspense fallback={null}>
+          <FreshReplies replies={fresh} />
+        </Suspense>
+      )}
       {urgent.length > 0 && <UrgentTasks tasks={urgent} actions={actions} />}
       {groups.length > 0 && (
         <ul className="group" aria-label="不急的事">
