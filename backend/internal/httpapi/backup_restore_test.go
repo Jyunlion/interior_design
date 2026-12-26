@@ -221,6 +221,8 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(electrician)+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: secondPlan.ID}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
+	tc.do(http.MethodPut, fmt.Sprintf("/api/crew-contacts/%d/bank-account", contact.ID), store.CrewBankAccount{BankCode: "822", BankName: "中國信託", AccountNo: "123456789012", Holder: "王小明"}, http.StatusOK, nil)
+	tc.startPayouts(tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "這次要付的師傅", Trade: "木作", Amount: 7000}))
 	var schedule []store.CrewAssignment
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)
 	for _, entry := range schedule {
@@ -574,6 +576,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["crew_contacts"], "insurance_note", "國泰產險") || !anyRowContains(t, tables["crew_contacts"], "insurance_updated_by", store.CrewInsuranceByCrew) {
 		t.Fatal("seed data must include crew insurance the crew filled in")
+	}
+	if !anyRowContains(t, tables["crew_bank_accounts"], "account_no", "123456789012") || !anyRowHas(t, tables["crew_payouts"], "payee") || !anyRowHas(t, tables["crew_payout_expenses"], "payout_id") {
+		t.Fatal("seed data must include a crew bank account and a crew waiting to be paid")
 	}
 	if !anyRowIsTrue(t, tables["design_proposal_options"], "chosen") || !anyRowContains(t, tables["design_proposal_items"], "reaction", store.ProposalLiked) ||
 		!anyRowContains(t, tables["design_proposals"], "client_comment", "喜歡深一點") {

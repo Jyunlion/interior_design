@@ -313,6 +313,62 @@ describe('one crew member', () => {
     await vi.waitFor(() => expect(calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length).toBe(loads + 1))
   })
 
+  it('keeps the bank account on the page of the person and asks before deleting it', async () => {
+    const account = { bankCode: '822', bankName: '中國信託', accountNo: '901540123456', holder: '王大明' }
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      payeeSuggestions: [],
+      lastPays: [],
+      workPhotos: [],
+      record: noRecord,
+      recentPaid: [],
+      claims: [],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: '',
+      scheduleLastOpenedAt: null,
+      bankAccount: null,
+    }
+    const requests: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/bank-account')) {
+          requests.push(`${init?.method} ${String(init?.body ?? '')}`)
+          detail.bankAccount = init?.method === 'PUT' ? account : null
+          return Promise.resolve(init?.method === 'PUT' ? jsonResponse(account) : new Response(null, { status: 204 }))
+        }
+        return Promise.resolve(jsonResponse(detail))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = () => screen.getByRole('region', { name: '匯款帳號' })
+    await screen.findByRole('region', { name: '匯款帳號' })
+    expect(card()).toHaveTextContent('還沒填')
+    fireEvent.click(within(card()).getByRole('button', { name: '填寫' }))
+    fireEvent.change(within(card()).getByLabelText('銀行'), { target: { value: '中信' } })
+    fireEvent.change(within(card()).getByLabelText('帳號'), { target: { value: '9015-4012-3456' } })
+    fireEvent.change(within(card()).getByLabelText('戶名（選填）'), { target: { value: '王大明' } })
+    fireEvent.click(within(card()).getByRole('button', { name: '存帳號' }))
+    expect(await screen.findByText('9015 4012 3456')).toBeInTheDocument()
+    fireEvent.click(within(card()).getByRole('button', { name: '刪除帳號' }))
+    expect(requests).toEqual([`PUT ${JSON.stringify(account)}`])
+    fireEvent.click(within(card()).getByRole('button', { name: /^確定刪除/ }))
+    await vi.waitFor(() => expect(card()).toHaveTextContent('還沒填'))
+    expect(requests[1]).toBe('DELETE ')
+  })
+
   it('records all pending claims as paid expenses in one step and drafts one LINE note', async () => {
     const claim = { crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, returnReason: '', createdAt: '2026-12-12T02:00:00Z' }
     const pendingClaims = [

@@ -140,6 +140,17 @@ function ExpenseLine({ line, done, actions }: { line: ExpenseMatchLine; done: st
         <p className="muted">
           已記錄：{expenseCandidateTitle(line.recorded)}（{expenseCandidateNote(line.recorded)}）
         </p>
+      ) : line.together ? (
+        <div className="muted">
+          已記錄，{line.together.length} 筆一起付：
+          <ul className="expense-together">
+            {line.together.map((candidate) => (
+              <li key={candidate.id}>
+                {expenseCandidateTitle(candidate)} <Money amount={candidate.amount} />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : adding ? (
         <AddExpense line={line} actions={actions} onCancel={() => setAdding(false)} />
       ) : (

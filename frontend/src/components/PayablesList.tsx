@@ -129,12 +129,12 @@ function PayeeFold({ dues, due, contacts, today, open, sendsFirst, onOpenChange,
   )
 }
 
-type Props = { payables: Payable[]; contacts: CrewContact[] | null; today: string; arrived: boolean; onPaid: MarkPaid }
+type Props = { payables: Payable[]; payoutsLeft?: number; contacts: CrewContact[] | null; today: string; arrived: boolean; onPaid: MarkPaid }
 
 const payeesFirst = 3
 const payeesFirstOnDesk = 6
 
-function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
+function PayablesList({ payables, payoutsLeft = 0, contacts, today, arrived, onPaid }: Props) {
   const wide = useWideScreen()
   const due = duePayables(payables, today)
   const dueOf = (payee: string) => due.filter((item) => item.payee === payee)
@@ -161,7 +161,10 @@ function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
   )
 
   return (
-    <section className="stack" aria-label="該付的錢" id="payables">
+    <section className="stack payables" aria-label="該付的錢" id="payables">
+      <Link className={`button ${due.length > 0 || payoutsLeft > 0 ? 'button--primary' : 'button--secondary'} payables__pay`} to="/money/pay">
+        {payoutsLeft > 0 ? `接著付，還有 ${payoutsLeft} 位沒轉` : '這次要付誰，一次轉完'}
+      </Link>
       {due.length > 0 ? (
         <>
           <h2 className="section-title">

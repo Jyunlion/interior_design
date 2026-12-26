@@ -93,7 +93,7 @@ export function payableMessage(dues: PayeeDues): string {
   return [`${crewGreeting(dues.payee)}，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
 }
 
-export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[] }
+export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[]; byCash?: boolean }
 
 export function paidBatches(paid: Payable[]): PaidBatch[] {
   const groups = new Map<string, PaidBatch>()
@@ -138,7 +138,8 @@ export function paymentNotice(batch: PaidBatch): string {
   if (batch.items.length > shown.length) {
     lines.push(`…等 ${batch.items.length} 筆`)
   }
-  return [`${crewGreeting(batch.payee)}，以下款項已於 ${monthDay(batch.paidOn)} 匯出，共 ${formatMoney(batch.total)}：`, ...lines, '請查收，謝謝！'].join('\n')
+  const [paid, thanks] = batch.byCash ? ['付現金給您', '謝謝！'] : ['匯出', '請查收，謝謝！']
+  return [`${crewGreeting(batch.payee)}，以下款項已於 ${monthDay(batch.paidOn)} ${paid}，共 ${formatMoney(batch.total)}：`, ...lines, thanks].join('\n')
 }
 
 export function validPaidOn(value: string, today = todayInTaipei()): boolean {

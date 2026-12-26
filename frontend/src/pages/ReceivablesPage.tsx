@@ -284,7 +284,7 @@ function ReceivablesPage() {
                 </section>
               )}
               {overview.payables.length > 0 ? (
-                <PayablesList payables={overview.payables} contacts={contacts} today={today} arrived={anchor === 'payables'} onPaid={markPaid} />
+                <PayablesList payables={overview.payables} payoutsLeft={overview.payoutsLeft} contacts={contacts} today={today} arrived={anchor === 'payables'} onPaid={markPaid} />
               ) : (
                 <p className="empty">沒有還沒付師傅的錢。</p>
               )}

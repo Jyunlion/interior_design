@@ -10,6 +10,7 @@ import CrewContactForm from '../CrewContactForm.tsx'
 import CrewInsuranceCard from '../CrewInsuranceCard.tsx'
 import ErrorText from '../ErrorText.tsx'
 import CrewAliasSuggestions from './CrewAliasSuggestions.tsx'
+import CrewBankCard from './CrewBankCard.tsx'
 import CrewCard from './CrewCard.tsx'
 import CrewClaims from './CrewClaims.tsx'
 import CrewMoney from './CrewMoney.tsx'
@@ -109,6 +110,7 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
       <CrewClaims detail={detail} resolved={resolved} onResolved={markResolved} onChanged={reload} />
       <CrewPhotos photos={detail.workPhotos} today={today} />
       <div className="group">
+        <CrewBankCard contact={contact} account={detail.bankAccount ?? null} onChanged={load} />
         <CrewInsuranceCard contact={contact} onSaved={reload} />
         <CrewScheduleLink link={schedule} name={contact.name} token={detail.scheduleToken} lastOpenedAt={detail.scheduleLastOpenedAt} open={scheduleOpen} onOpenChange={setScheduleOpen} />
         <CrewStatementLink detail={detail} onChanged={load} />

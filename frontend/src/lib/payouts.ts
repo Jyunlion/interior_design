@@ -1,0 +1,102 @@
+import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
+import { paymentNotice } from './expenses.ts'
+import { formatDay } from './schedule.ts'
+import { daysBetween } from './todos.ts'
+
+export type PayoutStep = 'choose' | 'transfer' | 'tell'
+
+export type PayWhen = 'now' | 'week' | 'later'
+
+export function sumOfItems(items: Pick<Payable, 'amount'>[]): number {
+  return items.reduce((sum, { amount }) => sum + amount, 0)
+}
+
+function firstDue(items: Payable[]): string {
+  return items.map(({ dueOn }) => dueOn ?? '').filter(Boolean).sort()[0] ?? ''
+}
+
+export function payWhen(items: Payable[], { today, weekEnd }: Pick<PayoutBoard, 'today' | 'weekEnd'>): PayWhen {
+  const due = firstDue(items)
+  if (!due || due > weekEnd) {
+    return 'later'
+  }
+  return due <= today ? 'now' : 'week'
+}
+
+export function dueInTime(payee: PayoutPayee, { weekEnd }: Pick<PayoutBoard, 'weekEnd'>): Payable[] {
+  return payee.items.filter(({ dueOn }) => dueOn && dueOn <= weekEnd)
+}
+
+export function payeesWhen(board: PayoutBoard, when: PayWhen): PayoutPayee[] {
+  return board.payees
+    .filter(({ items }) => payWhen(items, board) === when)
+    .sort((a, b) => (firstDue(a.items) || '9').localeCompare(firstDue(b.items) || '9') || sumOfItems(b.items) - sumOfItems(a.items))
+}
+
+export function firstChoice(board: PayoutBoard): Set<number> {
+  const waiting = waitingPayouts(board)
+  const items = waiting.length > 0 ? waiting.flatMap((payout) => payout.items) : board.payees.flatMap((payee) => dueInTime(payee, board))
+  return new Set(items.map(({ expenseId }) => expenseId))
+}
+
+export type Chosen = { people: number; total: number; expenses: PayoutExpense[] }
+
+export function chosenOf(board: PayoutBoard, picked: ReadonlySet<number>): Chosen {
+  const inOrder = (['now', 'week', 'later'] as const).flatMap((when) => payeesWhen(board, when))
+  const perPerson = inOrder.map(({ items }) => items.filter(({ expenseId }) => picked.has(expenseId))).filter((items) => items.length > 0)
+  const items = perPerson.flat()
+  return { people: perPerson.length, total: sumOfItems(items), expenses: items.map(({ expenseId, amount }) => ({ id: expenseId, amount })) }
+}
+
+export function dueText(dueOn: string | undefined, today: string): string {
+  if (!dueOn) {
+    return '沒寫付款日'
+  }
+  const late = daysBetween(dueOn, today)
+  return late > 0 ? `已過 ${late} 天` : late === 0 ? '今天到期' : `${formatDay(dueOn)}到期`
+}
+
+export function payeeDueText(items: Payable[], today: string): string {
+  return dueText(firstDue(items), today)
+}
+
+export function whatFor(items: Payable[]): string {
+  const cases = [...new Set(items.map(({ caseName }) => caseName))]
+  const trades = [...new Set(items.map(({ trade }) => trade).filter(Boolean))]
+  const what = trades.length === 1 ? trades[0] : ''
+  return [cases.length === 1 ? cases[0] : `${cases.length} 案`, what, items.length > 1 ? `${items.length} 筆` : ''].filter(Boolean).join('・')
+}
+
+export function itemText({ caseName, trade, note }: Payable): string {
+  return [caseName, trade, note.trim()].filter(Boolean).join('・')
+}
+
+export function waitingPayouts({ payouts }: PayoutBoard): Payout[] {
+  return payouts.filter(({ paidAt }) => paidAt === null)
+}
+
+export function paidPayouts({ payouts }: PayoutBoard): Payout[] {
+  return payouts.filter(({ paidAt }) => paidAt !== null)
+}
+
+export function stepOf(board: PayoutBoard, wanted: PayoutStep | null = null): PayoutStep {
+  if (board.payouts.length === 0 || wanted === 'choose') {
+    return 'choose'
+  }
+  const allPaid = waitingPayouts(board).length === 0
+  return allPaid || (wanted === 'tell' && paidPayouts(board).length > 0) ? 'tell' : 'transfer'
+}
+
+export function nextWaiting(board: PayoutBoard, currentId: number | null, skipped: readonly number[]): Payout | undefined {
+  const waiting = waitingPayouts(board)
+  return waiting.find(({ id }) => id === currentId) ?? waiting.find(({ id }) => !skipped.includes(id)) ?? waiting.toSorted((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id))[0]
+}
+
+export function payoutNotice({ name, paidOn, total, items, byCash }: Payout): string {
+  return paymentNotice({ payee: name, paidOn, total, items, byCash })
+}
+
+export function paidText({ paidOn, byCash }: Payout): string {
+  return `${monthDay(paidOn)} ${byCash ? '付現金' : '轉好了'}`
+}
