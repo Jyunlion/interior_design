@@ -21,7 +21,7 @@ only point here. Keep it short: every line costs context in every session.
 | E2E       | `cd frontend && E2E_DATABASE_URL=<throwaway postgres url> npm run e2e` (Playwright, phone viewport; builds the SPA and Go server itself; CI job `e2e`). The `studio-global` specs change studio-wide settings and are skipped when a `main` spec fails; run them alone with `-- --project=studio-global --no-deps`. `E2E_BROWSER=webkit` runs only the tests tagged `@iphone` on WebKit with an iPhone profile (needs `npx playwright install --with-deps webkit`) |
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` (oxlint + stylelint CSS syntax and undefined-variable rules) |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
-| Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build && npm run size` (gzip budget: entry JS ≤ 92 kB, CSS ≤ 20 kB, first load of home ≤ 164 kB and case page ≤ 176 kB) |
+| Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build && npm run size` (gzip budget: entry JS ≤ 92 kB, CSS ≤ 20 kB, first load of home ≤ 164 kB and case page ≤ 176 kB, direct open of quote ≤ 332 kB, schedule ≤ 304 kB, selections ≤ 280 kB) |
 | Audit     | `cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` (needs vuln.go.dev; CI job `security` runs it with the latest Go 1.26 patch) · `cd frontend && npm audit --audit-level=high` |
 
 ### Project rules
