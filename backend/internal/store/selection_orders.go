@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -80,6 +81,7 @@ type unorderedSelection struct {
 	CrewSupplied   bool   `json:"crewSupplied"`
 	PreviouslyItem string `json:"previouslyItem"`
 	Changing       bool   `json:"changing"`
+	SeenVendor     string `json:"seenVendor"`
 }
 
 type unorderedMaterial struct {
@@ -131,7 +133,7 @@ var orderingWorkQuery = `WITH open_orders AS (
 	SELECT mo.id, mo.case_id, mo.item, mo.vendor, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
 ), unordered AS (
-	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days,
+	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days, s.seen_vendor,
 		` + coveredPriceUnsignedOf("s") + ` OR (s.price_delta IS NOT NULL AND s.price_delta <> ` + coveredPriceOf("s") + ` AND s.price_settled_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM change_orders o WHERE o.id = s.change_order_id AND o.status = '` + string(ChangeOrderApproved) + `')) AS price_unsigned,
 		` + selectionCrewSupplied + ` AS crew_supplied, ` + selectionBeingChanged + ` AS changing,
@@ -144,7 +146,7 @@ var orderingWorkQuery = `WITH open_orders AS (
 		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'vendor', oo.vendor, 'trade', oo.trade, 'expectedOn', oo.expected_on)
 			ORDER BY oo.expected_on = '', oo.expected_on, oo.id) FROM open_orders oo),
 		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade, 'leadDays', u.lead_days,
-			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item, 'changing', u.changing) ORDER BY u.id) FROM unordered u),
+			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item, 'changing', u.changing, 'seenVendor', u.seen_vendor) ORDER BY u.id) FROM unordered u),
 		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `))
 			FROM ` + siteVisits + ` ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
 		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN ` + libraryLeadTimes + ` END) AS TEXT)`
@@ -191,6 +193,7 @@ func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder 
 			order.Trade = material.Trade
 		}
 	}
+	order.Vendor = cmp.Or(order.Vendor, selection.SeenVendor)
 	if order.LeadDays == 0 && selection.LeadDays != nil {
 		order.LeadDays, order.InStock = *selection.LeadDays, *selection.LeadDays == 0
 	}
@@ -207,7 +210,7 @@ func materialOfSelection(name, spec, item, itemSpec string) bool {
 }
 
 func selectedMaterialText(item, spec string) domain.MaterialText {
-	if spec == sameAsProposalPhoto {
+	if spec == sameAsProposalPhoto || spec == specOnTag {
 		spec = ""
 	}
 	return domain.NewMaterialText(item, spec)

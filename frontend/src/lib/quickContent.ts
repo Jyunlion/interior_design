@@ -10,6 +10,7 @@ import { punchAnchor } from './planPins.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
 import { parseInputInvoiceNo } from './receiptNo.ts'
+import { candidateToSend, type CandidateDraft } from './showroom.ts'
 import { siteLogAnchor } from './siteLogs.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { formatDay } from './dateText.ts'
@@ -56,6 +57,9 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
     const { itemId, trade, name, photoIds } = draft.value as ConcealedDraft
     return { ...record, photoItem: { itemId, photoId: photoIds[0], ...(trade && { trade, name }) } }
   }
+  if (draft.kind === 'candidate') {
+    return { ...record, candidate: candidateToSend(draft.value as CandidateDraft) }
+  }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
 
@@ -90,11 +94,15 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
     const { trade, name } = draft.value as ConcealedDraft
     return `${trade ? `${trade}的照片` : '封起來前的照片'}：${name}`
   }
+  if (draft.kind === 'candidate') {
+    const { location, item, spec } = draft.value as CandidateDraft
+    return `選材候選：${[location, item, spec].filter(Boolean).join('・')}`
+  }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`
 }
 
 export function recordPath(draft: QuickDraft, record: QuickRecord): string {
-  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}`, measure: '/measurements', concealed: '/site-visit' }
+  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}`, measure: '/measurements', concealed: '/site-visit', candidate: '/showroom' }
   return `/cases/${draft.caseId}${places[draft.kind]}`
 }

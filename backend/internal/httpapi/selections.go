@@ -15,10 +15,14 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/selections/{id}/in-person":      listInput(a.store.ChooseSelectionInPerson),
+		"PUT /api/selections/{id}/seen":            listInput(a.store.SetSelectionSeen),
 		"POST /api/selections/{id}/asked":          a.recordSelectionAsked,
 		"GET /api/selections/{id}/swap":            a.selectionSwap,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
+
+		"GET /api/cases/{id}/showroom-trip": listAction(a.store.Showroom),
+		"PUT /api/cases/{id}/showroom-trip": listInput(a.store.PlanShowroomTrip),
 
 		"GET /api/cases/{id}/selection-decision":   a.previewSelectionDecision,
 		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,

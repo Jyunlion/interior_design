@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const worksOffline = /^\/(?:$|crews$|site-visit$|cases\/(?:new|\d+)\/?$|cases\/\d+\/(?:outlets|lights|cabinets|surfaces|measurements|site-logs\/new|site-visit|spots)(?:\/|$))/
+const worksOffline = /^\/(?:$|crews$|site-visit$|cases\/(?:new|\d+)\/?$|cases\/\d+\/(?:outlets|lights|cabinets|surfaces|measurements|site-logs\/new|site-visit|showroom|spots)(?:\/|$))/
 
 export function needsNetwork(pathname: string): boolean {
   return !worksOffline.test(pathname)

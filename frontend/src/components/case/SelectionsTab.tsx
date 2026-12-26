@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client.ts'
 import { agendaApi } from '../../api/agenda.ts'
 import type { Case, CaseClientTodo, FamilyOpinion, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
@@ -17,6 +17,7 @@ import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../..
 import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { showroomPath } from '../../lib/shopTag.ts'
 import { spaceBackPath } from '../../lib/spacePaths.ts'
 import { useTileGrid } from '../../lib/tileGrid.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
@@ -292,6 +293,15 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
           )}
           {orderPanel}
           {phase === 'ready' && selections.length === 0 && adding === null && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
+          {phase === 'ready' && !caseData.archivedAt && (
+            <Link className="group__link measure-link" to={showroomPath(caseId)}>
+              <span className="group__main">
+                <span className="group__title">今天去挑</span>
+                <span className="muted">逛建材行一項一項拍，型號、價格記在照片旁</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </Link>
+          )}
           {places.length > 0 && (
             <MaterialWall
               grid={grid}

@@ -32,6 +32,8 @@ type QuickRecordInput struct {
 	PhotoDimensions *PhotoDimensionsInput `json:"photoDimensions,omitempty"`
 
 	PhotoItem *PhotoItemShotInput `json:"photoItem,omitempty"`
+
+	Candidate *SelectionCandidateInput `json:"candidate,omitempty"`
 }
 
 type QuickRecord struct {
@@ -135,6 +137,9 @@ func (s *Store) quickInsertFor(input QuickRecordInput) (quickInsert, error) {
 	}
 	if input.PhotoItem != nil {
 		add(s.quickPhotoItemShot(*input.PhotoItem))
+	}
+	if input.Candidate != nil {
+		add(s.quickSelectionCandidate(*input.Candidate))
 	}
 	if len(inserts) != 1 {
 		return nil, fmt.Errorf("%w: a quick record holds exactly one thing", ErrInvalid)

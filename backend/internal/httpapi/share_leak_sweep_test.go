@@ -96,6 +96,9 @@ const (
 	canaryLibraryPhone  leakCanary = "library material vendor contact"
 	canaryLibraryPrice  leakCanary = "library material price"
 	canaryLibraryNote   leakCanary = "library material note"
+	canarySeenShop      leakCanary = "shop a selection was seen in"
+	canarySeenPrice     leakCanary = "price tag of a selection"
+	canaryShowroom      leakCanary = "showroom trip"
 	canaryInspireNote   leakCanary = "inspiration note"
 	canaryInspireSource leakCanary = "inspiration source"
 	canaryProposal      leakCanary = "design proposal content"
@@ -335,7 +338,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryClientLimit:  "2357911",
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
-			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
+			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canarySeenShop: "SEENSHOPCANARY", canarySeenPrice: "6428571", canaryShowroom: "SHOWROOMCANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
 			canaryCrewAMemo: "CREWAMEMOCANARY", canaryPhoneTalk: "PHONETALKCANARY", canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
 			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryContract:  "CONTRACTCANARY",
@@ -439,6 +442,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	faucetPhoto := tc.uploadPhoto(caseID)
 	seed.selectionPhoto = faucetPhoto.ID
 	faucet := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "面盆龍頭", Spec: value(canarySelection), Trade: "水電工程", PhotoIDs: []int64{faucetPhoto.ID}, PriceDelta: canaryAmount(value(canaryPriceDelta))})
+	seenPrice, err := strconv.ParseInt(value(canarySeenPrice), 10, 64)
+	if err != nil {
+		tc.t.Fatal(err)
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/seen", faucet.ID), store.SelectionSeenInput{Spec: faucet.Spec, SelectionSeen: store.SelectionSeen{Vendor: value(canarySeenShop), Price: seenPrice, Unit: "組"}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/showroom-trip", caseID), store.ShowroomTrip{Day: "2026-12-20", Stops: []string{value(canaryShowroom)}, Items: []store.ShowroomItem{{Location: "主浴", Item: "面盆龍頭", Stop: value(canaryShowroom)}}}, http.StatusOK, nil)
 	seed.otherSelectionPhoto = addSelection(store.SelectionInput{Location: "主臥", Item: "木皮", Spec: value(canarySelectionElse), Note: value(canarySelectionElse), Trade: "木作"})
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "水電驗收", Place: "現場"}, http.StatusCreated, &appointment)

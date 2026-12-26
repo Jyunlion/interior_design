@@ -5,7 +5,7 @@ import { randomKey } from './randomKey.ts'
 import { currentLogin } from './sessionHint.ts'
 import { isFields, load, store } from './deviceStore.ts'
 
-export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失', spot: '同角度照片', room: '看過的空間', recheck: '複驗', measure: '丈量照片', concealed: '封起來前的照片' } as const
+export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失', spot: '同角度照片', room: '看過的空間', recheck: '複驗', measure: '丈量照片', concealed: '封起來前的照片', candidate: '選材候選' } as const
 
 export type QuickKind = keyof typeof quickKinds
 
@@ -25,7 +25,7 @@ export type QuickDraft = {
   quiet?: boolean
 }
 
-const nothingToFillIn: readonly QuickKind[] = ['spot', 'room', 'recheck', 'measure', 'concealed']
+const nothingToFillIn: readonly QuickKind[] = ['spot', 'room', 'recheck', 'measure', 'concealed', 'candidate']
 
 export function opensInForm(kind: QuickKind): boolean {
   return !nothingToFillIn.includes(kind)
@@ -59,6 +59,7 @@ const contentOf: Record<QuickKind, (value: Record<string, unknown>) => unknown[]
   recheck: ({ what }) => [what],
   measure: ({ space }) => [space],
   concealed: ({ name }) => [name],
+  candidate: ({ location, item, spec }) => [location, item, spec],
 }
 
 export function photoIdsOf(value: QuickDraft['value']): number[] {
