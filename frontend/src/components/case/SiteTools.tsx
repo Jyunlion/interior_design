@@ -5,6 +5,7 @@ import type { Case, ConcealedPhotoGroup } from '../../api/types.ts'
 import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
 import { finalPath } from '../../lib/listEntry.ts'
+import { siteVisitPath } from '../../lib/siteVisitPath.ts'
 import { siteWallPath } from '../../lib/siteWallPath.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
@@ -52,6 +53,7 @@ function SiteTools({ caseData, progressLink, concealed, hasPhotos, pendingDigest
   return (
     <div className="site-tools">
       <div className="site-tools__row" role="group" aria-label="工地工具">
+        {!caseData.archivedAt && !caseData.acceptedAt && <Link to={siteVisitPath(caseId)}>到場清單</Link>}
         <button type="button" onClick={() => onShowTab('documents')}>
           圖面
         </button>

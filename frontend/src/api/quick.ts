@@ -1,9 +1,9 @@
 import { request } from './client.ts'
-import { expenseInput, photoDimensionsInput, punchItemInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput, todoInput } from './inputs.ts'
+import { expenseInput, photoDimensionsInput, photoItemShotInput, punchItemInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput, todoInput } from './inputs.ts'
 import type { ExpensePayee, QuickRecord, QuickRecordInput } from './types.ts'
 
 export const quickApi = {
-  record: (caseId: number, { key, siteLog, expense, todo, punchItem, spotPhoto, punchRoom, punchRecheck, photoDimensions }: QuickRecordInput) =>
+  record: (caseId: number, { key, siteLog, expense, todo, punchItem, spotPhoto, punchRoom, punchRecheck, photoDimensions, photoItem }: QuickRecordInput) =>
     request<QuickRecord>(
       'POST',
       `/cases/${caseId}/quick-records`,
@@ -17,6 +17,7 @@ export const quickApi = {
         punchRoom: punchRoom && punchRoomInput(punchRoom),
         punchRecheck: punchRecheck && punchRecheckInput(punchRecheck),
         photoDimensions: photoDimensions && photoDimensionsInput(photoDimensions),
+        photoItem: photoItem && photoItemShotInput(photoItem),
       }),
     ),
   listPayees: () => request<ExpensePayee[]>('GET', '/expense-payees'),

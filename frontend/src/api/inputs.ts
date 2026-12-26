@@ -332,7 +332,7 @@ export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemI
 export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })
 import type { QuickRecordInput, SiteLogInput } from './types.ts'
 export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true, crews: true, captions: true })
-export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true, punchRoom: true, punchRecheck: true, photoDimensions: true })
+export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true, punchRoom: true, punchRecheck: true, photoDimensions: true, photoItem: true })
 import type { CrewShiftInput, CrewShiftUndoInput, ShiftNoticeInput } from './types.ts'
 const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
@@ -437,3 +437,5 @@ import type { LearnCostItem, LearnCostsInput, UnlearnCostsInput } from './caseLo
 export const learnCostItem = only<LearnCostItem>({ id: true, from: true, to: true })
 export const learnCostsInput = only<LearnCostsInput>({ trade: true, items: true })
 export const unlearnCostsInput = only<UnlearnCostsInput>({ trade: true })
+import type { PhotoItemShotInput } from './types.ts'
+export const photoItemShotInput = only<PhotoItemShotInput>({ itemId: true, photoId: true })

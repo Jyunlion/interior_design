@@ -5,7 +5,7 @@ import type { Appointment, Case } from '../api/types.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDay, offCasesOnDay } from '../lib/schedule.ts'
-import { agendaRows, nextVisit, nextVisitText, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
+import { agendaRows, nextVisit, nextVisitText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
 import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import AgendaLink from './AgendaLink.tsx'
 import MoreRows from './MoreRows.tsx'
@@ -49,6 +49,7 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
   const rows = agendaRows(visits.value ?? [], crews.value ?? [], cases, today)
   const offCases = offCasesOnDay(crews.value ?? [], today)
   const { first, hidden } = foldRows(rows, Math.max(rowsShown, rows.filter(({ visit }) => visit).length))
+  const siteList = siteListPath(visits.value ?? [], crews.value ?? [], today)
   const next = nextVisit(visits.value ?? [], today)
   const free = rows.length === 0 && !offCases
 
@@ -59,6 +60,11 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
     <section className="stack" aria-label="今天的行程">
       <div className="today-agenda__head">
         <h2 className="section-title">今天 {formatDay(today)}</h2>
+        {siteList && (
+          <Link className="today-agenda__more" to={siteList}>
+            到場清單 ›
+          </Link>
+        )}
         <Link className="today-agenda__more" to="/schedule">
           看兩週行程 ›
         </Link>

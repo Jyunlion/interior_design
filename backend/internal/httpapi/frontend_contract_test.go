@@ -69,6 +69,7 @@ var frontendInputTypes = map[string]any{
 	"PunchFixInput":               store.PunchFixInput{},
 	"PunchRoomInput":              store.PunchRoomInput{},
 	"PunchRecheckInput":           store.PunchRecheckInput{},
+	"PhotoItemShotInput":          store.PhotoItemShotInput{},
 	"CrewRequestInput":            store.CrewRequestInput{},
 	"CrewRequestHandleInput":      store.CrewRequestHandleInput{},
 	"CrewIssueInput":              store.CrewIssueInput{},

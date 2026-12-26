@@ -73,9 +73,9 @@ describe('SiteLogFormPage new log draft', () => {
     localStorage.clear()
   })
 
-  function renderNewPage() {
+  function renderNewPage(state?: unknown) {
     return render(
-      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+      <MemoryRouter initialEntries={[{ pathname: '/cases/7/site-logs/new', state }]}>
         <Routes>
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
@@ -83,6 +83,16 @@ describe('SiteLogFormPage new log draft', () => {
       </MemoryRouter>,
     )
   }
+
+  it('帶入到場清單做完的事，重新整理不會再加一次', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    const page = renderNewPage({ siteVisit: { lines: ['看過水電：水平一致'], leftOut: true } })
+    expect(await screen.findByDisplayValue('看過水電：水平一致')).toBeInTheDocument()
+    expect(screen.getByText(/業主可能看得到日誌/)).toBeInTheDocument()
+    page.unmount()
+    renderNewPage()
+    expect(await screen.findByDisplayValue('看過水電：水平一致')).toBeInTheDocument()
+  })
 
   it('restores unsaved text after leaving the page and clears it once saved', async () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
