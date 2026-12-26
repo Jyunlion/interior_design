@@ -14,48 +14,50 @@ type SelectionInPersonInput struct {
 }
 
 func (s *Store) ChooseSelectionInPerson(ctx context.Context, id int64, input SelectionInPersonInput) (Selection, error) {
-	err := s.inTx(ctx, func(tx *Tx) error {
-		var caseID int64
-		if err := tx.QueryRowContext(ctx, `SELECT case_id FROM material_selections WHERE id = ?`, id).Scan(&caseID); err != nil {
-			return notFoundIfNoRows(err)
-		}
-		if err := lockCase(ctx, tx, caseID); err != nil {
-			return err
-		}
-		selections, err := lockSelections(ctx, tx, caseID)
-		if err != nil {
-			return err
-		}
-		index := slices.IndexFunc(selections, func(selection Selection) bool { return selection.ID == id })
-		if index < 0 {
-			return ErrNotFound
-		}
-		selection, now := selections[index], s.timestamp()
-		placedOn, err := s.placeOnAgenda(ctx, tx, selection)
-		if err != nil {
-			return err
-		}
-		standing := standingInPerson(selections, selection.place())
-		switch {
-		case input.Chosen && standing != nil && standing.ID == id:
-			return nil
-		case input.Chosen && selection.Status == SelectionDraft:
-			return recordInPersonSelection(ctx, tx, selections, selection, placedOn, now)
-		case standing == nil || standing.AnswerID != selection.AnswerID || !input.Chosen && standing.ID != id:
-			return fmt.Errorf("%w: this option is not open for an in-person choice", ErrWrongState)
-		}
-		if err := s.undoInPersonSelection(ctx, tx, *standing, selections, now); err != nil {
-			return err
-		}
-		if !input.Chosen {
-			return forgetInPersonLine(ctx, tx, selection)
-		}
-		return recordInPersonSelection(ctx, tx, answeredTogether(selections, standing.AnswerID), selection, placedOn, now)
-	})
+	err := s.inTx(ctx, func(tx *Tx) error { return s.chooseInPerson(ctx, tx, id, input.Chosen) })
 	if err != nil {
 		return Selection{}, err
 	}
 	return s.GetSelection(ctx, id)
+}
+
+func (s *Store) chooseInPerson(ctx context.Context, tx *Tx, id int64, wanted bool) error {
+	var caseID int64
+	if err := tx.QueryRowContext(ctx, `SELECT case_id FROM material_selections WHERE id = ?`, id).Scan(&caseID); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if err := lockCase(ctx, tx, caseID); err != nil {
+		return err
+	}
+	selections, err := lockSelections(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(selections, func(selection Selection) bool { return selection.ID == id })
+	if index < 0 {
+		return ErrNotFound
+	}
+	selection, now := selections[index], s.timestamp()
+	placedOn, err := s.placeOnAgenda(ctx, tx, selection)
+	if err != nil {
+		return err
+	}
+	standing := standingInPerson(selections, selection.place())
+	switch {
+	case wanted && standing != nil && standing.ID == id:
+		return nil
+	case wanted && selection.Status == SelectionDraft:
+		return recordInPersonSelection(ctx, tx, selections, selection, placedOn, now)
+	case standing == nil || standing.AnswerID != selection.AnswerID || !wanted && standing.ID != id:
+		return fmt.Errorf("%w: this option is not open for an in-person choice", ErrWrongState)
+	}
+	if err := s.undoInPersonSelection(ctx, tx, *standing, selections, now); err != nil {
+		return err
+	}
+	if !wanted {
+		return forgetInPersonLine(ctx, tx, selection)
+	}
+	return recordInPersonSelection(ctx, tx, answeredTogether(selections, standing.AnswerID), selection, placedOn, now)
 }
 
 func standingInPerson(selections []Selection, place selectionPlace) *Selection {

@@ -78,6 +78,7 @@ type Selection struct {
 	Quoted    *SelectionQuoted `json:"quoted,omitempty"`
 	LeftQuote bool             `json:"leftQuote,omitempty"`
 	Unasked   bool             `json:"unasked,omitempty"`
+	Seen      *SelectionSeen   `json:"seenAtShop,omitempty"`
 
 	Fingerprint   string     `json:"fingerprint,omitempty"`
 	TakeBackUntil *time.Time `json:"takeBackUntil,omitempty"`
@@ -113,6 +114,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		selection.PriceSettled, selection.PriceCovered = false, 0
 		selection.QuantityMilli, selection.Unit = 0, ""
 		selection.Quoted, selection.LeftQuote, selection.Unasked = nil, false, false
+		selection.Seen = nil
 		selection.Decision = selection.Decision.forClient()
 		selection.LeadDays = nil
 		shown[i] = selection
@@ -178,7 +180,8 @@ var selectionColumns = `id, case_id, location, item, spec, note, status, confirm
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
 	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit,
-	` + quotedLineOf("material_selections") + `, quoted_at IS NOT NULL, ` + selectionUnaskedOf("material_selections") + ` AS unasked`
+	` + quotedLineOf("material_selections") + `, quoted_at IS NOT NULL, ` + selectionUnaskedOf("material_selections") + ` AS unasked,
+	seen_vendor, seen_price, seen_unit`
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
@@ -187,11 +190,12 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var priceDelta, changeOrderID sql.NullInt64
 	var quoted sql.NullString
 	var quotedBefore bool
+	var seen SelectionSeen
 	targets := []any{&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
 		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit,
-		&quoted, &quotedBefore, &selection.Unasked}
+		&quoted, &quotedBefore, &selection.Unasked, &seen.Vendor, &seen.Price, &seen.Unit}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
@@ -201,6 +205,9 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 		}
 	}
 	selection.LeftQuote = quotedBefore && selection.Quoted == nil && selection.Status == SelectionConfirmed && selection.ChangeOrderID == nil && !selection.PriceSettled
+	if seen != (SelectionSeen{}) {
+		selection.Seen = &seen
+	}
 	selection.CreatedAt = mustParseTime(createdAt)
 	selection.ConfirmedAt = parseTime(confirmedAt)
 	selection.RejectedAt = parseTime(rejectedAt)
@@ -278,6 +285,7 @@ type selectionRow struct {
 	SelectionInput
 	leadDays       *int
 	proposalItemID sql.NullInt64
+	seen           SelectionSeen
 }
 
 func insertSelections(ctx context.Context, tx *Tx, caseID int64, selections []selectionRow, now string) ([]int64, error) {
@@ -286,11 +294,11 @@ func insertSelections(ctx context.Context, tx *Tx, caseID int64, selections []se
 	}
 	rows := make([][]any, len(selections))
 	for i, selection := range selections {
-		rows[i] = []any{caseID, selection.Location, selection.Item, selection.Spec, selection.Note, selection.Trade, SelectionDraft, now, selection.proposalItemID, selection.PriceDelta, selection.QuantityMilli, selection.Unit, selection.leadDays,
+		rows[i] = []any{caseID, selection.Location, selection.Item, selection.Spec, selection.Note, selection.Trade, SelectionDraft, now, selection.proposalItemID, selection.PriceDelta, selection.QuantityMilli, selection.Unit, selection.leadDays, selection.seen.Vendor, selection.seen.Price, selection.seen.Unit,
 			caseID, selection.Location, selection.Item, SelectionDraft}
 	}
-	ids, err := addRows(ctx, tx, "selections", `material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, quantity_milli, unit, lead_days, decide_by_set)`,
-		`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?))`, rows)
+	ids, err := addRows(ctx, tx, "selections", `material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, quantity_milli, unit, lead_days, seen_vendor, seen_price, seen_unit, decide_by_set)`,
+		`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?))`, rows)
 	if err != nil {
 		return nil, err
 	}

@@ -10,7 +10,7 @@ import { photosApi } from '../api/photos.ts'
 
 type Value = Record<string, unknown>
 
-export type KeptRecord = { onPhone: boolean; change: (value: Value) => void; finish: () => Promise<void>; drop: () => Promise<void> }
+export type KeptRecord = { onPhone: boolean; change: (value: Value) => void; addPhoto: (photo: File) => Promise<boolean>; finish: () => Promise<void>; drop: () => Promise<void> }
 
 async function savePhotos(draft: QuickDraft, files: File[]): Promise<boolean> {
   for (const file of files) {
@@ -47,6 +47,16 @@ function recordOnPhone(draftId: string, release: () => void): KeptRecord {
         saveQuickDraft({ ...latest, value })
       }
     },
+    addPhoto: async (photo) => {
+      if ((await savePendingPhoto(photoScopeOf(draftId), photo.name, photo)) === null) {
+        return false
+      }
+      const latest = loadQuickDraft(draftId)
+      if (latest) {
+        saveQuickDraft({ ...latest, photosWaiting: latest.photosWaiting + 1 })
+      }
+      return latest !== null
+    },
     finish: async () => release(),
     drop: async () => {
       await dropQuickDraft(draftId)
@@ -66,7 +76,8 @@ export async function resumeRecord(draftId: string): Promise<KeptRecord | null> 
   return recordOnPhone(draftId, hold.release)
 }
 
-function sendOnFinish(draft: QuickDraft, files: File[]): KeptRecord {
+function sendOnFinish(draft: QuickDraft, chosen: File[]): KeptRecord {
+  const files = [...chosen]
   const photoIds: number[] = []
   let value = draft.value
   let sent = false
@@ -74,6 +85,10 @@ function sendOnFinish(draft: QuickDraft, files: File[]): KeptRecord {
     onPhone: false,
     change: (next) => {
       value = next
+    },
+    addPhoto: async (photo) => {
+      files.push(photo)
+      return true
     },
     finish: async () => {
       if (sent) {

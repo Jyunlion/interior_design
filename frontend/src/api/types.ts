@@ -1813,6 +1813,7 @@ export type Selection = SelectionInput & {
   quoted?: SelectionQuoted
   leftQuote?: boolean
   unasked?: boolean
+  seenAtShop?: SelectionSeen
 }
 
 export type SelectionQuoted = { quoteId: number; version: number; signed?: boolean; delta: number; line: string; ownLine?: boolean }
@@ -4486,6 +4487,7 @@ export type QuickRecordInput = {
   punchRecheck?: PunchRecheckInput
   photoDimensions?: PhotoDimensionsInput
   photoItem?: PhotoItemShotInput
+  candidate?: SelectionCandidateInput
 }
 
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
@@ -5326,3 +5328,11 @@ export type PhoneAgreementInput = PhoneAgreementPlace & { kind: PhoneAgreementKi
 export type PhoneConfirmationInput = { confirmed: boolean }
 
 export type ClientLimitInput = { limit: number; asBudget: boolean }
+
+export type SelectionSeen = { vendor: string; price: number; unit: string }
+export type SelectionSeenInput = SelectionSeen & { spec: string }
+export type SelectionCandidateInput = SelectionSeenInput & { location: string; item: string; photoIds: number[]; chosen: boolean }
+export type ShowroomItem = { location: string; item: string; stop: string }
+export type ShowroomTrip = { day: string; stops: string[]; items: ShowroomItem[] }
+export type ShowroomSample = { vendor: string; name: string; returnOn: string }
+export type Showroom = { caseName: string; clientName: string; archived?: boolean; day: string; trip: ShowroomTrip | null; selections: Selection[]; vendors: string[]; samples: ShowroomSample[] }

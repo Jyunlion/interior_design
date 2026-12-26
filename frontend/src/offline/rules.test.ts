@@ -6,7 +6,7 @@ const now = Date.parse('2026-12-24T06:05:00Z')
 const minutesAgo = (minutes: number) => taipeiMinute(now - minutes * 60_000)
 
 describe('what may be kept on the phone', () => {
-  it.each(['/api/cases', '/api/cases/12', '/api/cases/12/schedule', '/api/cases/12/outlets', '/api/cases/12/site-visit', '/api/crew-contacts', '/api/appointments?from=2026-12-24&to=2026-12-24'])('keeps %s', (path) => {
+  it.each(['/api/cases', '/api/cases/12', '/api/cases/12/schedule', '/api/cases/12/outlets', '/api/cases/12/site-visit', '/api/cases/12/showroom-trip', '/api/crew-contacts', '/api/appointments?from=2026-12-24&to=2026-12-24'])('keeps %s', (path) => {
     expect(isKeptAnswer(path)).toBe(true)
   })
 
@@ -52,7 +52,7 @@ describe('which pages the worker opens', () => {
   })
 
   it('asks for a connection on pages whose data is not kept', () => {
-    expect(['/', '/cases/3', '/cases/3/', '/cases/new', '/cases/3/outlets', '/cases/3/site-logs/new', '/cases/3/spots/2/shoot', '/cases/3/site-visit', '/site-visit', '/crews'].some(needsNetwork)).toBe(false)
+    expect(['/', '/cases/3', '/cases/3/', '/cases/new', '/cases/3/outlets', '/cases/3/site-logs/new', '/cases/3/spots/2/shoot', '/cases/3/site-visit', '/cases/3/showroom', '/site-visit', '/crews'].some(needsNetwork)).toBe(false)
     expect(['/money', '/quotes/3', '/cases/3/edit', '/cases/3/site-logs/9/edit', '/crews/4', '/catalog', '/cases/3/outletsx'].every(needsNetwork)).toBe(true)
   })
 

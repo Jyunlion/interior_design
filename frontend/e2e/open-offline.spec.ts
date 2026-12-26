@@ -63,6 +63,7 @@ test('the app opens without a connection, shows the case with the time of its da
   const { id: caseId } = await apiCall<{ id: number }>(first, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐', address: '台北市信義路 9 號' })
   await apiCall(first, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '主臥', kind: 'duplex', purpose: '床頭燈', quantity: 2, heightCm: 30, note: '' }] }).catch(() => undefined)
   await apiCall(first, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', crewPhone: '0912345678', startsOn: today(), endsOn: today(), note: '', agreedPay: null, sundayWork: true })
+  await apiCall(first, 'PUT', `/cases/${caseId}/showroom-trip`, { day: today(), stops: ['磁磚行'], items: [{ location: '客浴', item: '壁磚', stop: '磁磚行' }] })
   await first.goto(`/cases/${caseId}`)
   await expect.poll(() => keptPaths(first), { timeout: 30_000 }).toContain(`/api/cases/${caseId}/client-items`)
   await loseConnection(context, server)
@@ -87,6 +88,15 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(seen).toBeChecked()
   })
 
+  await test.step('a sample photographed in the shop is still on the list after a reload', async () => {
+    await page.goto(`/cases/${caseId}/showroom`)
+    await page.getByLabel('拍：客浴・壁磚').setInputFiles(sitePhoto)
+    await page.getByRole('region', { name: '剛拍的客浴・壁磚' }).getByRole('button', { name: '存好', exact: true }).click()
+    await expect(page.getByText('先留在手機，連上就存')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('img', { name: '還沒存好的客浴・壁磚' })).toBeVisible()
+  })
+
   await test.step('a page without kept data asks for a connection, and client links are left alone', async () => {
     await page.goto('/money')
     await expect(page.getByText('這裡要連線才看得到，連上後會自己打開。')).toBeVisible()
@@ -95,7 +105,7 @@ test('the app opens without a connection, shows the case with the time of its da
 
   await test.step('what is captured is stored after another cold start with a connection', async () => {
     const capture = await coldStart(context, `/cases/${caseId}`)
-    await capture.getByRole('button', { name: '快速新增', exact: true }).click()
+    await capture.getByRole('button', { name: /^快速新增/ }).click()
     const sheet = capture.getByRole('dialog')
     await sheet.getByRole('button', { name: '加待辦' }).click()
     await sheet.getByLabel('新增待辦').fill('補防水照片')
@@ -122,6 +132,8 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(back.getByRole('status').filter({ hasText: label })).toBeHidden()
     const todos = (await (await back.request.get(`/api/cases/${caseId}/todos`)).json()) as { title: string }[]
     expect(todos.map(({ title }) => title)).toEqual(['補防水照片'])
+    const candidates = async () => ((await (await back.request.get(`/api/cases/${caseId}/selections`)).json()) as { spec: string; photoIds: number[] }[]).map(({ spec, photoIds }) => [spec, photoIds.length])
+    await expect.poll(candidates).toEqual([['型號見照片', 1]])
     const drawn = async () => ((await (await back.request.get(`/api/cases/${caseId}/photo-dimensions`)).json()) as { photos: { space: string; lines: { label: string; lengthCm: number }[] }[] }).photos.map(({ space, lines }) => [space, ...lines.map((line) => [line.label, line.lengthCm])])
     await expect.poll(drawn).toEqual([['主臥', ['長', 385]]])
     await back.goto(`/cases/${caseId}/measurements`)

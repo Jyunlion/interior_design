@@ -5,7 +5,7 @@ import { probablySignedIn } from '../lib/sessionHint.ts'
 import { useKept } from '../offline/keptData.ts'
 import { KeptNotice } from '../offline/lazy.ts'
 
-const walkingPath = /^\/cases\/\d+\/walk/
+const walkingPath = /^\/cases\/\d+\/(?:walk|showroom)/
 
 function OfflineBanner() {
   const online = useOnline()
