@@ -72,6 +72,16 @@ describe('ExpenseReconcile', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)).toEqual(['/api/bank-statements/match-expenses'])
   })
 
+  it('counts one transfer that paid several expenses as recorded and offers nothing to add', async () => {
+    const together = [recorded, { ...recorded, id: 9, caseName: '林宅', amount: 3000 }]
+    vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match-expenses' ? { ignoredLines: 1, lines: [{ ...firstMatch.lines[0], amount: 4200, recorded: null, together }, firstMatch.lines[1], firstMatch.lines[2]] } : [])))
+    await pasteStatement()
+    const line = screen.getByText(/已記錄，2 筆一起付/)
+    expect(within(line).getAllByRole('listitem')).toHaveLength(2)
+    expect(line).toHaveTextContent('林宅')
+    expect(within(line).queryByRole('button')).toBeNull()
+  })
+
   it('says who an alias belongs to and that a shared name is never picked', async () => {
     const aliased = { ...payable, payee: '阿明水電', trade: '水電', crewName: '陳大明' }
     vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match-expenses' ? { ignoredLines: 0, lines: [{ ...firstMatch.lines[1], contested: true, possible: [aliased] }] } : [])))

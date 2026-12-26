@@ -60,6 +60,7 @@ const (
 	canarySignature     leakCanary = "signature image"
 	canaryBankAccount   leakCanary = "bank account"
 	canaryCashBalance   leakCanary = "cash balance"
+	canaryCrewAccount   leakCanary = "bank account of a crew"
 	canaryStudioCost    leakCanary = "studio fixed cost"
 	canaryStudioAmount  leakCanary = "studio fixed cost amount"
 	canaryOtherCase     leakCanary = "other case"
@@ -309,7 +310,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
 			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMeetingAnswer: "MEETINGANSWERCANARY", canaryMeetingValue: "MEETINGVALUECANARY", canaryMeetingOwn: "MEETINGOWNCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
-			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664", canaryStudioCost: "STUDIOCOSTCANARY", canaryStudioAmount: "141421356",
+			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664", canaryCrewAccount: "1618033988749", canaryStudioCost: "STUDIOCOSTCANARY", canaryStudioAmount: "141421356",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
 			canaryIntakeStyle: "INTAKESTYLECANARY",
 			canaryIntakeNote:  "INTAKENOTECANARY",
@@ -522,6 +523,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var contactA, contactB store.CrewContact
 	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "甲師傅", Trades: []string{"水電"}, Phone: value(canaryCrewAPhone), LineID: value(canaryContactLine), Note: value(canaryContactNote)}, http.StatusCreated, &contactA)
 	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "乙師傅", Trades: []string{"木作"}, Phone: value(canaryCrewBPhone), Note: value(canaryContactNote)}, http.StatusCreated, &contactB)
+	for _, contact := range []store.CrewContact{contactA, contactB} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/crew-contacts/%d/bank-account", contact.ID), store.CrewBankAccount{BankCode: "822", AccountNo: value(canaryCrewAccount), Holder: value(canaryCrewAccount)}, http.StatusOK, nil)
+	}
 	var statement shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contactA.ID), nil, http.StatusOK, &statement)
 	seed.link(store.ShareCrewStatement, statement.Token)

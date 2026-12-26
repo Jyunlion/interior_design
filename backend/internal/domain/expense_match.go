@@ -37,6 +37,7 @@ type ExpenseOption struct {
 type WithdrawalMatch struct {
 	Status    ExpenseMatchStatus
 	Recorded  *ExpenseOption
+	Together  []ExpenseOption
 	Contested bool
 	Possible  []ExpenseOption
 }
@@ -176,7 +177,18 @@ func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidat
 		matches[p.line] = WithdrawalMatch{Status: ExpenseRecorded, Recorded: &ExpenseOption{Candidate: p.candidate, DayGap: p.gap}, Possible: []ExpenseOption{}}
 	}
 	for i, w := range withdrawals {
-		if matches[i].Recorded != nil {
+		if matches[i].Recorded != nil || mentions[i].contested {
+			continue
+		}
+		if together := paidTogether(w, candidates, used); len(together) > 0 {
+			for _, option := range together {
+				used[option.Candidate] = true
+			}
+			matches[i] = WithdrawalMatch{Status: ExpenseRecorded, Together: together, Possible: []ExpenseOption{}}
+		}
+	}
+	for i, w := range withdrawals {
+		if matches[i].Status == ExpenseRecorded {
 			continue
 		}
 		possible := []ExpenseOption{}
@@ -201,6 +213,47 @@ func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidat
 		}
 	}
 	return matches
+}
+
+type paymentOfPerson struct {
+	crewID int64
+	payee  string
+	paidOn string
+}
+
+func paidTogether(w BankWithdrawal, candidates []ExpenseCandidate, used []bool) []ExpenseOption {
+	payments := map[paymentOfPerson][]ExpenseOption{}
+	totals := map[paymentOfPerson]int64{}
+	order := []paymentOfPerson{}
+	for j, c := range candidates {
+		gap, ok := DayGap(w.Date, c.PaidOn)
+		if used[j] || !c.Paid || c.StudioCost || !ok || gap > ExpenseRecordedWindowDays {
+			continue
+		}
+		payment := paymentOfPerson{crewID: c.Identity.CrewID, paidOn: c.PaidOn}
+		if payment.crewID == 0 {
+			payment.payee = payeeKey(c.Payee)
+		}
+		if payments[payment] == nil {
+			order = append(order, payment)
+		}
+		payments[payment] = append(payments[payment], ExpenseOption{Candidate: j, DayGap: gap})
+		totals[payment] += c.Amount
+	}
+	memo := strings.ToLower(w.Memo)
+	var best []ExpenseOption
+	bestNamed := false
+	for _, payment := range order {
+		options := payments[payment]
+		if len(options) < 2 || totals[payment] != w.Amount {
+			continue
+		}
+		named := mentionsOwnName(memo, candidates[options[0].Candidate].ownNames(), nil)
+		if best == nil || (named && !bestNamed) || (named == bestNamed && options[0].DayGap < best[0].DayGap) {
+			best, bestNamed = options, named
+		}
+	}
+	return best
 }
 
 func addDays(date string, days int) string {

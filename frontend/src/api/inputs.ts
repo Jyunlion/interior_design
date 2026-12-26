@@ -425,3 +425,9 @@ export const confirmLightsInput = (input: ConfirmLightsInput) =>
 const askLightsChangeFields = only<AskLightsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
 export const askLightsChangeInput = (input: AskLightsChangeInput) =>
   askLightsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(lightAdditionInput) })
+import type { CrewBankAccount, PayoutExpense, PayoutPaidInput, PayoutsFinishInput, PayoutsInput } from './types.ts'
+export const crewBankAccount = only<CrewBankAccount>({ bankCode: true, bankName: true, accountNo: true, holder: true })
+export const payoutExpense = only<PayoutExpense>({ id: true, amount: true })
+export const payoutsInput = ({ expenses }: PayoutsInput): PayoutsInput => only<PayoutsInput>({ expenses: true })({ expenses: expenses.map(payoutExpense) })
+export const payoutPaidInput = only<PayoutPaidInput>({ paidOn: true, byCash: true })
+export const payoutsFinishInput = only<PayoutsFinishInput>({ ids: true })

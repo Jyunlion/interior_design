@@ -1,0 +1,186 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CrewBankAccount, PayoutBoard } from '../api/types.ts'
+import { heldServer } from '../test/heldServer.ts'
+import { boardOf, payableOf, payeeOf, payoutOf } from '../test/payouts.ts'
+import PayCrewsPage from './PayCrewsPage.tsx'
+
+const account: CrewBankAccount = { bankCode: '822', bankName: '中國信託', accountNo: '901540123456', holder: '王大明' }
+const mingItems = [payableOf(1, '阿明', 30000, '2026-12-23'), payableOf(2, '阿明', 12000, '2026-12-25', { caseName: '林宅' })]
+const chenItems = [payableOf(3, '陳師傅', 50000, '2026-12-27')]
+const payees = [payeeOf('阿明', mingItems, { bankAccount: account }), payeeOf('陳師傅', chenItems, { contactId: undefined })]
+const ming = payoutOf(11, '阿明', mingItems, { bankAccount: account })
+const chen = payoutOf(12, '陳師傅', chenItems, { contactId: undefined })
+const mingPaid = { ...ming, paidAt: '2026-12-25T02:00:00Z', paidOn: '2026-12-25' }
+const chenPaid = { ...chen, paidAt: '2026-12-25T02:01:00Z', paidOn: '2026-12-25', byCash: true }
+const choosing = boardOf({ payees, cashNow: 200000 })
+const paying = boardOf({ payees, payouts: [ming, chen] })
+const halfPaid = boardOf({ payees: [payees[1]], payouts: [mingPaid, chen] })
+const allPaid = boardOf({ payouts: [mingPaid, chenPaid] })
+
+function open(board: PayoutBoard, answers: Parameters<typeof heldServer>[0] = {}) {
+  const server = heldServer({ 'GET /payouts': { body: board }, ...answers })
+  render(
+    <MemoryRouter>
+      <PayCrewsPage />
+    </MemoryRouter>,
+  )
+  return server
+}
+
+const paidButton = (name: string) => screen.findByRole('button', { name })
+
+describe('PayCrewsPage', () => {
+  const writeText = vi.fn(() => Promise.resolve())
+
+  beforeEach(() => {
+    writeText.mockClear()
+    vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { clipboard: { writeText } }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('starts with everyone due this week ticked and shows what is left in the bank', async () => {
+    const server = open(choosing, { 'POST /payouts': { body: paying } })
+    const sum = await screen.findByRole('region', { name: '這次要付的' })
+    expect(sum).toHaveTextContent('選了 2 位，共')
+    expect(sum).toHaveTextContent(/付完帳上約剩 NT\$.108,000/)
+    fireEvent.click(screen.getByRole('checkbox', { name: /陳師傅/ }))
+    expect(sum).toHaveTextContent('選了 1 位，共')
+    fireEvent.click(screen.getByRole('button', { name: '開始付這 1 位' }))
+    expect(await screen.findByRole('button', { name: /轉好了：阿明/ })).toBeInTheDocument()
+    expect(server.sent('POST', '/payouts')[0].body).toEqual({
+      expenses: [
+        { id: 1, amount: 30000 },
+        { id: 2, amount: 12000 },
+      ],
+    })
+  })
+
+  it('lets one case of a person wait', async () => {
+    open(choosing)
+    fireEvent.click(await screen.findByRole('button', { name: '看每一筆：阿明' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /林宅/ }))
+    expect(screen.getByRole('region', { name: '這次要付的' })).toHaveTextContent(/選了 2 位，共NT\$.80,000/)
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /^阿明/ }).indeterminate).toBe(true)
+  })
+
+  it('warns when the bank does not have enough', async () => {
+    open({ ...choosing, cashNow: 80000 })
+    expect(await screen.findByRole('region', { name: '這次要付的' })).toHaveTextContent(/帳上約 NT\$.80,000，還差 NT\$.12,000/)
+  })
+
+  it('keeps claims that are not checked yet out of the choice and links to them', async () => {
+    open({ ...choosing, pendingClaims: [{ id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000 }] })
+    const claims = await screen.findByRole('region', { name: '師傅請款，還沒核對' })
+    expect(within(claims).getByRole('link')).toHaveAttribute('href', '/cases/4?tab=expenses#crew-claims')
+    expect(within(claims).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('copies the code, the account and the amount as the bank app wants them', async () => {
+    open(paying)
+    fireEvent.click(await screen.findByRole('button', { name: '銀行代碼 822 中國信託 複製' }))
+    fireEvent.click(screen.getByRole('button', { name: '帳號 9015 4012 3456 複製' }))
+    fireEvent.click(screen.getByRole('button', { name: /^金額 NT\$.42,000/ }))
+    await waitFor(() => expect(writeText.mock.calls).toEqual([['822'], ['901540123456'], ['42000']]))
+    expect(await screen.findByText('已複製金額')).toBeInTheDocument()
+  })
+
+  it('records one person per tap, and a double tap does not reach the next one', async () => {
+    const server = open(paying, { 'POST /payouts/11/paid': { body: halfPaid }, 'POST /payouts/12/paid': { body: allPaid } })
+    fireEvent.click(await paidButton('轉好了：阿明 NT$ 42,000'))
+    const next = await paidButton('轉好了：陳師傅 NT$ 50,000')
+    expect(next).toBeDisabled()
+    fireEvent.click(next)
+    expect(server.sent('POST', '/payouts/12/paid')).toHaveLength(0)
+    await waitFor(() => expect(next).toBeEnabled())
+    expect(server.sent('POST', '/payouts/11/paid').map(({ body }) => body)).toEqual([{ paidOn: '', byCash: false }])
+    expect(screen.getByText(/✓ 阿明 NT\$.42,000 記好了/)).toBeInTheDocument()
+  })
+
+  it('continues where it was after coming back and undoes one person', async () => {
+    const server = open(halfPaid, { 'POST /payouts/11/undo': { body: paying } })
+    expect(await screen.findByText('第 2 位，共 2 位')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原付款：阿明' }))
+    expect(await screen.findByText('第 1 位，共 2 位')).toBeInTheDocument()
+    expect(server.sent('POST', '/payouts/11/undo')).toHaveLength(1)
+  })
+
+  it('reads the round again when the phone comes back from the bank app', async () => {
+    const answers = { 'GET /payouts': { body: paying } }
+    open(paying, answers)
+    await screen.findByText('第 1 位，共 2 位')
+    answers['GET /payouts'].body = halfPaid
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(await screen.findByText('第 2 位，共 2 位')).toBeInTheDocument()
+  })
+
+  it('pays in cash without an account', async () => {
+    const server = open(halfPaid, { 'POST /payouts/12/paid': { body: allPaid } })
+    expect(await screen.findByRole('form', { name: '陳師傅的匯款帳號' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '現金' }))
+    expect(screen.queryByRole('form')).toBeNull()
+    fireEvent.click(await paidButton('付好了：陳師傅 NT$ 50,000'))
+    expect(await screen.findByText('✓ 2 位付好了，共')).toBeInTheDocument()
+    expect(server.sent('POST', '/payouts/12/paid')[0].body).toEqual({ paidOn: '', byCash: true })
+  })
+
+  it('adds the missing account on the spot, with a contact for someone not in the book', async () => {
+    const answers = {
+      'GET /payouts': { body: halfPaid },
+      'POST /crew-contacts': { body: { id: 5 } },
+      'PUT /crew-contacts/5/bank-account': { body: account },
+    }
+    const server = open(halfPaid, answers)
+    const form = await screen.findByRole('form', { name: '陳師傅的匯款帳號' })
+    fireEvent.click(within(form).getByRole('button', { name: '存帳號' }))
+    expect(await within(form).findByText('請填銀行，或 3 位數的銀行代碼')).toBeInTheDocument()
+    fireEvent.click(within(form).getByRole('button', { name: '822 中國信託' }))
+    fireEvent.change(within(form).getByLabelText(/帳號/), { target: { value: '9015-4012-3456' } })
+    answers['GET /payouts'].body = { ...halfPaid, payouts: [mingPaid, { ...chen, contactId: 5, bankAccount: account }] }
+    fireEvent.click(within(form).getByRole('button', { name: '存帳號' }))
+    expect(await screen.findByRole('button', { name: '帳號 9015 4012 3456 複製' })).toBeInTheDocument()
+    expect(server.sent('POST', '/crew-contacts')[0].body).toMatchObject({ name: '陳師傅', trades: ['水電'] })
+    expect(server.sent('PUT', '/crew-contacts/5/bank-account')[0].body).toEqual({ ...account, holder: '' })
+  })
+
+  it('says so instead of recording when an expense changed meanwhile, then takes the new amount', async () => {
+    const changed = { ...ming, items: [mingItems[0]], changed: true }
+    const answers = {
+      'GET /payouts': { body: paying },
+      'POST /payouts/11/paid': { status: 409, body: { error: 'wrong_state', message: '款項剛改過' } },
+      'POST /payouts/11/refresh': { body: boardOf({ payouts: [{ ...changed, changed: false, total: 30000 }, chen] }) },
+    }
+    const server = open(paying, answers)
+    const pay = await paidButton('轉好了：阿明 NT$ 42,000')
+    answers['GET /payouts'].body = boardOf({ payouts: [changed, chen] })
+    fireEvent.click(pay)
+    fireEvent.click(await screen.findByRole('button', { name: /改成 NT\$.30,000/ }))
+    expect(await paidButton('轉好了：阿明 NT$ 30,000')).toBeInTheDocument()
+    expect(server.sent('POST', '/payouts/11/refresh')).toHaveLength(1)
+  })
+
+  it('tells one person at a time by LINE and then ends the round', async () => {
+    const told = boardOf({ payouts: [{ ...mingPaid, toldAt: '2026-12-25T03:00:00Z' }, chenPaid] })
+    const server = open(allPaid, { 'POST /payouts/11/told': { body: told }, 'POST /payouts/finish': { body: boardOf() } })
+    const link = await screen.findByRole('link', { name: /傳給阿明：付款通知/ })
+    expect(new URL(link.getAttribute('href') ?? '').searchParams.get('text')).toContain('共 NT$ 42,000')
+    fireEvent.click(link)
+    expect(await screen.findByRole('link', { name: /傳給陳師傅：付款通知/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '先跳過陳師傅' }))
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    await waitFor(() => expect(server.sent('POST', '/payouts/finish')[0]?.body).toEqual({ ids: [11, 12] }))
+  })
+
+  it('leaves no account, name or amount in the browser', async () => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem')
+    open(paying, { 'POST /payouts/11/paid': { body: halfPaid } })
+    fireEvent.click(await paidButton('轉好了：阿明 NT$ 42,000'))
+    await screen.findByText('第 2 位，共 2 位')
+    expect(stored).not.toHaveBeenCalled()
+  })
+})

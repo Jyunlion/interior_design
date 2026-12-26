@@ -1,0 +1,412 @@
+.payouts > .section-title,
+.payouts .section-title {
+  align-items: center;
+}
+
+.payout-sum {
+  position: sticky;
+  top: calc(var(--header-height) + 8px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.payout-sum__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-weight: 700;
+}
+
+.payout-sum__line > .money {
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+.payout-sum__cash {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0 -10px;
+  font-size: 0.875rem;
+}
+
+.payout-tape .tape__track {
+  height: 18px;
+}
+
+.payout-tape__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 0.9375rem;
+}
+
+.payout-tape--over .tape__fill {
+  background: var(--danger);
+}
+
+.payout-all {
+  margin: -8px -12px -8px 0;
+}
+
+.payee-pick__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.payee-pick input[type='checkbox'] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.payee-pick__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.payee-pick__who > .group__title {
+  font-size: 1rem;
+}
+
+.payee-pick__missing {
+  color: var(--muted);
+}
+
+.payee-pick__off {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.payee-pick__more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: -8px;
+  padding: 0 16px 0 54px;
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.payee-pick__items {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.payee-pick__items label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 16px 6px 54px;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.payee-pick__items label > span:not(.money) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.payee-pick__items label > span > span {
+  font-size: 0.8125rem;
+}
+
+.payee-pick__items input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+
+.payout-claim__amount {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+}
+
+.payout-current {
+  scroll-margin: calc(var(--header-height) + 8px) 0 calc(var(--bar-height) + 16px);
+}
+
+.transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 4px solid var(--tape);
+}
+
+.transfer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfer__head > h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.transfer__how {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  width: 144px;
+}
+
+.copy-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.copy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 64px;
+  padding: 8px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.copy-row:active,
+.copy-row[data-copied] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.copy-row__what {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.copy-row__value {
+  grid-column: 1;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.copy-row__do {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.copy-rows__failed {
+  margin: 0;
+}
+
+.transfer__holder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 -4px;
+}
+
+.transfer__holder > .button {
+  flex: none;
+  margin-right: -12px;
+}
+
+.transfer__account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transfer__missing {
+  font-weight: 700;
+}
+
+.transfer__cash {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfer__cash > .money {
+  font-size: 1.625rem;
+}
+
+.transfer__items {
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.transfer__items > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfer__items > li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.transfer__items .money {
+  font-weight: 400;
+}
+
+.payout-day > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.payout-day > summary::after {
+  content: "　改";
+  font-weight: 700;
+}
+
+.payout-day[open] > summary::after {
+  content: "";
+}
+
+.payout-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+}
+
+.payout-row > .button {
+  flex: none;
+  margin-right: -12px;
+}
+
+.payout-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px dashed var(--rule);
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.payout-row[data-state='paid'] > .payout-row__mark {
+  background: var(--ok-soft);
+  border: 0;
+  color: var(--ok);
+}
+
+.payout-row[data-state='current'] {
+  background: var(--tape-soft);
+}
+
+.payout-row[data-state='current'] > .payout-row__mark {
+  background: var(--tape);
+  border: 0;
+}
+
+.payout-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.payout-row__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.payout-row .money {
+  flex: none;
+}
+
+.payout-done {
+  flex-direction: column;
+  gap: 0;
+}
+
+.payout-done > small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.payout-tell__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.payout-tell__text {
+  padding: 12px 14px;
+  background: var(--paper);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.payout-tell__copy {
+  align-self: flex-start;
+}

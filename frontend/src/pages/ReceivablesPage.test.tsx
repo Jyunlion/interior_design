@@ -114,6 +114,25 @@ describe('ReceivablesPage', () => {
     localStorage.clear()
   })
 
+  it('leads from the crew side to paying everyone in one go, or back to the round left half way', async () => {
+    const open = async (body: ReceivablesOverview) => {
+      vi.stubGlobal('fetch', vi.fn(() => respond(body)))
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/money#payables']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const entry = await within(await screen.findByRole('region', { name: '該付的錢' })).findByRole('link', { name: /這次要付誰|接著付/ })
+      expect(entry).toHaveAttribute('href', '/money/pay')
+      const words = entry.textContent
+      unmount()
+      return words
+    }
+    expect(await open(overview)).toBe('這次要付誰，一次轉完')
+    expect(await open({ ...overview, payoutsLeft: 2 })).toBe('接著付，還有 2 位沒轉')
+    localStorage.clear()
+  })
+
   it('shows this month first and any of the last six months on tap', async () => {
     vi.stubGlobal('fetch', vi.fn(() => respond(overview)))
     render(

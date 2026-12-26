@@ -112,6 +112,8 @@ type CrewContactDetail struct {
 
 	ScheduleToken        string     `json:"scheduleToken"`
 	ScheduleLastOpenedAt *time.Time `json:"scheduleLastOpenedAt"`
+
+	BankAccount *CrewBankAccount `json:"bankAccount"`
 }
 
 type CrewImportResult struct {
@@ -420,6 +422,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),
 		readOf(&detail.ScheduleToken, id, s.CrewScheduleToken),
 		readOf(&detail.ScheduleLastOpenedAt, id, s.CrewScheduleLastOpened),
+		readOf(&detail.BankAccount, id, s.crewBankAccount),
 		func(ctx context.Context) (err error) {
 			detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames())
 			return err

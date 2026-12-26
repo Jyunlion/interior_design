@@ -1495,6 +1495,7 @@ export type CrewContactDetail = {
   latestStatementReply: CrewStatementReply | null
   scheduleToken: string
   scheduleLastOpenedAt: string | null
+  bankAccount?: CrewBankAccount | null
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -1689,6 +1690,7 @@ export type ReceivablesOverview = {
   depositsOutstanding?: number
   deposits?: DepositDue[]
   unbilledCases?: UnbilledCase[]
+  payoutsLeft?: number
 }
 
 export type UnbilledCase = { caseId: number; caseName: string; amount: number }
@@ -3382,6 +3384,7 @@ export type ExpenseMatchLine = {
   status: ExpenseMatchStatus
   recorded: ExpenseMatchCandidate | null
   possible: ExpenseMatchCandidate[]
+  together?: ExpenseMatchCandidate[]
   contested?: boolean
 }
 
@@ -5053,3 +5056,33 @@ export type CasePhotoDimensions = { photos: PhotoDimensions[]; sentByOthers: num
 export type PhotoDimensionsInput = PhotoDimensions & { removed: string[] }
 
 export type PhotoDimensionsCopyInput = { fromPhotoId: number }
+
+export type CrewBankAccount = { bankCode: string; bankName: string; accountNo: string; holder: string }
+
+export type PayoutPayee = { key: string; name: string; contactId?: number; bankAccount: CrewBankAccount | null; items: Payable[] }
+
+export type Payout = {
+  id: number
+  name: string
+  contactId?: number
+  bankAccount: CrewBankAccount | null
+  items: Payable[]
+  total: number
+  changed?: boolean
+  byCash?: boolean
+  paidOn: string
+  paidAt: string | null
+  toldAt: string | null
+}
+
+export type PendingCrewClaim = { id: number; caseId: number; caseName: string; crewAssignmentId: number; trade: string; payee: string; amount: number }
+
+export type PayoutBoard = { today: string; weekEnd: string; payees: PayoutPayee[]; payouts: Payout[]; pendingClaims: PendingCrewClaim[]; cashNow: number | null }
+
+export type PayoutExpense = { id: number; amount: number }
+
+export type PayoutsInput = { expenses: PayoutExpense[] }
+
+export type PayoutPaidInput = { paidOn: string; byCash: boolean }
+
+export type PayoutsFinishInput = { ids: number[] }

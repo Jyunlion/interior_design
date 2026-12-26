@@ -4557,6 +4557,11 @@ html.share-large .items-table tfoot tr {
   border-radius: var(--radius-control);
 }
 
+.expense-together {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
 .expense-match__title {
   margin: 0;
   overflow-wrap: anywhere;

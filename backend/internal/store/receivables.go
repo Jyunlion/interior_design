@@ -155,6 +155,8 @@ type ReceivablesOverview struct {
 
 	DepositsOutstanding int64        `json:"depositsOutstanding"`
 	Deposits            []DepositDue `json:"deposits"`
+
+	PayoutsLeft int `json:"payoutsLeft,omitempty"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -188,6 +190,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			return s.caseProfits(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
 		}),
 		readInto(&overview.Payables, s.listPayables),
+		readInto(&overview.PayoutsLeft, s.countPayoutsLeft),
 		readInto(&overview.RecentlyPaid, func(ctx context.Context) ([]Payable, error) {
 			return s.listRecentlyPaid(ctx, now, nil)
 		}),

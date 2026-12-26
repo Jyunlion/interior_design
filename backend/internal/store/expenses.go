@@ -349,13 +349,12 @@ func (s *Store) MarkExpensesPaid(ctx context.Context, input MarkExpensesPaidInpu
 		now := s.timestamp()
 		touched := map[int64]bool{}
 		for _, id := range input.IDs {
-			var caseID int64
-			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1, paid_on = ?, expected_pay_on = NULL WHERE id = ? AND paid = 0 RETURNING case_id`, paidOn, id).Scan(&caseID)
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
+			caseID, marked, err := markExpensePaid(ctx, tx, id, paidOn)
 			if err != nil {
-				return fmt.Errorf("mark expense paid: %w", err)
+				return err
+			}
+			if !marked {
+				continue
 			}
 			updated++
 			if !touched[caseID] {
@@ -368,4 +367,15 @@ func (s *Store) MarkExpensesPaid(ctx context.Context, input MarkExpensesPaidInpu
 		return nil
 	})
 	return updated, err
+}
+
+func markExpensePaid(ctx context.Context, tx *Tx, id int64, paidOn string) (caseID int64, marked bool, err error) {
+	err = tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1, paid_on = ?, expected_pay_on = NULL WHERE id = ? AND paid = 0 RETURNING case_id`, paidOn, id).Scan(&caseID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("mark expense paid: %w", err)
+	}
+	return caseID, true, nil
 }

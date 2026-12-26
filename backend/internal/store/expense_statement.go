@@ -32,7 +32,8 @@ type ExpenseMatchLine struct {
 	Recorded *ExpenseMatchCandidate    `json:"recorded"`
 	Possible []ExpenseMatchCandidate   `json:"possible"`
 
-	Contested bool `json:"contested,omitempty"`
+	Together  []ExpenseMatchCandidate `json:"together,omitempty"`
+	Contested bool                    `json:"contested,omitempty"`
 }
 
 type ExpenseStatementMatch struct {
@@ -78,6 +79,9 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 		if match.Recorded != nil {
 			recorded := pick(*match.Recorded)
 			line.Recorded = &recorded
+		}
+		for _, option := range match.Together {
+			line.Together = append(line.Together, pick(option))
 		}
 		for _, option := range match.Possible {
 			line.Possible = append(line.Possible, pick(option))
