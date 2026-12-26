@@ -1,7 +1,7 @@
 import type { PhotoSpot, SpotPhoto } from '../api/types.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 import { ownRoomsFirst } from './roomOffers.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export type SpotDraft = { spotId: number; name: string; photoIds: number[] }
 

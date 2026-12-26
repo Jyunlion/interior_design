@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { revealField } from '../../lib/reveal.ts'
 import type { TradeLines } from '../../lib/tradeLists.ts'
 import { type Entry, templateProblem, type TradeTemplateRules, writtenLines } from '../../lib/tradeTemplates.ts'
@@ -7,6 +6,7 @@ import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import ErrorText from '../ErrorText.tsx'
 import TemplateLines from './TemplateLines.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   start: TradeLines

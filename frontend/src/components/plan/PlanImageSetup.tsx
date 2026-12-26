@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { documentFileUrl, errorMessage } from '../../api/client.ts'
 import { plansApi } from '../../api/plans.ts'
 import type { DrawingPlan } from '../../api/types.ts'
 import type { PdfFile } from '../../lib/pdfPage.ts'
 import { shrinkPhoto } from '../../lib/photoResize.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
+import { documentFileUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { plan: DrawingPlan; onReady: (plan: DrawingPlan) => void; onCancel?: () => void }
 

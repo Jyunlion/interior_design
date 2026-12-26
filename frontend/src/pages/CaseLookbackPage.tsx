@@ -8,10 +8,10 @@ import TradeRow from '../components/lookback/TradeRow.tsx'
 import WhoPaid from '../components/lookback/WhoPaid.tsx'
 import { canCompare, gapParts, gapResult, lookbackGaps, lookbackStory, teachingTrades, tradeBar } from '../lib/caseLookback.ts'
 import { lookbackName } from '../lib/caseLookbackPath.ts'
-import { caseMarginPath } from '../lib/expenses.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/case-lookback.css'
+import { caseMarginPath } from '../lib/casePlaces.ts'
 
 function Trades({ lookback }: { lookback: CaseLookback }) {
   const compared = lookback.trades.filter(canCompare)

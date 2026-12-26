@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { SpaceSheet } from '../../api/types.ts'
 import { heightText, pingText } from '../../lib/spaceFacts.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
@@ -10,6 +9,7 @@ import LineShareLink from '../LineShareLink.tsx'
 import PaintBand from '../PaintBand.tsx'
 import '../../styles/proposal-board.css'
 import RoomOutline from './RoomOutline.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 const stripLength = 4
 const outlineBox = { width: 200, height: 150 }

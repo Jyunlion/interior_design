@@ -10,9 +10,9 @@ import { punchAnchor } from './planPins.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
 import { parseInputInvoiceNo } from './receiptNo.ts'
-import { formatDay } from './schedule.ts'
 import { siteLogAnchor } from './siteLogs.ts'
 import { caseTodosAnchor } from './todos.ts'
+import { formatDay } from './dateText.ts'
 
 function expenseOf({ input, amount, invoiceNo }: ExpenseDraft): ExpenseInput | null {
   const parsedAmount = parseMoney(amount)

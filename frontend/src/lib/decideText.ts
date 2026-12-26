@@ -1,4 +1,4 @@
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export const orderFirst = '要先訂貨，麻煩您先選這項'
 

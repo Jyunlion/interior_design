@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { siteMaterialsApi } from '../api/siteMaterials.ts'
 import type { MaterialOrder, MaterialOrderAsk } from '../api/types.ts'
 import { formatShortDate } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import type { ItemAction } from './ItemActionsMenu.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Asked = { before: MaterialOrderAsk[]; what: string }
 

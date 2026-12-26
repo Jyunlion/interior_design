@@ -1,6 +1,7 @@
 import type { DefectAcceptInput, DefectReport, PunchItem } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { guessDefectTrade } from './defectWords.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export type DefectEdit = Partial<Omit<DefectAcceptInput, 'id'>>
 

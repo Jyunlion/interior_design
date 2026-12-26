@@ -1,10 +1,8 @@
-import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
+import type { Case, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
 import { toVendor } from './myWords.ts'
-import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { formatDay } from './dateText.ts'
 
-export const materialOrdersAnchor = 'material-orders'
-export const materialOrdersPagePath = '/materials'
 export const maxMaterialOrderItem = 100
 
 type WarnedOrder = Pick<MaterialOrder, 'warnings' | 'arrivedOn' | 'expectedOn' | 'crewStartsOn' | 'trade'>
@@ -81,14 +79,6 @@ export function vendorDeliveryMessage(caseData: Pick<Case, 'name' | 'address'>, 
 
 export function selectionOrderItem(selection: Pick<Selection, 'item' | 'spec'>): string {
   return [selection.item, selection.spec].map((part) => part.trim()).filter(Boolean).join(' ').slice(0, maxMaterialOrderItem)
-}
-
-export function materialOrderAlertCount(summary: CaseSummary): number {
-  return (summary.materialOrdersOverdue ?? 0) + (summary.materialOrdersLate ?? 0)
-}
-
-export function materialOrderCasePath(caseId: number): string {
-  return `/cases/${caseId}?tab=selections#${materialOrdersAnchor}`
 }
 
 type VendorOrder = Pick<MaterialOrder, 'item' | 'note' | 'orderedOn' | 'expectedOn' | 'trade' | 'crewStartsOn'> & { caseName: string }

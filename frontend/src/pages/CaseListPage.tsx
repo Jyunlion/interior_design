@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
 import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
@@ -18,8 +18,6 @@ import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, whole
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
-import { materialOrdersPagePath } from '../lib/materialOrders.ts'
-import { netReceived } from '../lib/settlement.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
 import { splitListed } from '../lib/recentActivity.ts'
@@ -29,6 +27,9 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/home-desk.css'
+import { errorMessage } from '../api/request.ts'
+import { materialOrdersPagePath } from '../lib/casePlaces.ts'
+import { netReceived } from '../lib/refundText.ts'
 
 const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
 const FirstDayGuide = lazyPage(() => import('../components/FirstDayGuide.tsx'))

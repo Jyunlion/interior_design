@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { outletsApi } from '../api/client.ts'
 import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
@@ -20,9 +19,11 @@ import { outletQuote } from '../lib/outletQuote.ts'
 import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsTotalText, outletTitle, requestedKind } from '../lib/outlets.ts'
 import { outletGaps, sharedOutletSpecs } from '../lib/sheetSummaries.ts'
 import '../styles/outlets.css'
+import { casePageApi } from '../api/casePage.ts'
+import { outletsApi } from '../api/clientLists.ts'
 
 async function outletsOf(caseId: number): Promise<OutletInput[]> {
-  const { outlets } = await outletsApi.list(caseId)
+  const { outlets } = await casePageApi.listOutlets(caseId)
   return outlets.filter(({ kind }) => kind !== requestedKind).map(({ space, kind, quantity, heightCm, purpose, note }) => ({ space, kind, quantity, heightCm, purpose, note }))
 }
 

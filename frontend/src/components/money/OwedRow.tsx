@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone, Receivable, Studio } from '../../api/types.ts'
-import { installmentPath } from '../../lib/billingTrigger.ts'
 import { howLongText, isLate, lastContactLines, partPaidText } from '../../lib/moneyDue.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { deadlineLabel } from '../../lib/payments.ts'
@@ -9,6 +8,7 @@ import type { Loaded } from '../../lib/useLoaded.ts'
 import Money from '../Money.tsx'
 import OwedActions from './OwedActions.tsx'
 import RecordPayment from './RecordPayment.tsx'
+import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedRowProps = {
   receivable: Receivable

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, offCasesOnDay, rescheduleReply, scheduledCrewsOnDay, workCalendarLines } from './schedule.ts'
+import { addCrewReport, addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, nextTradeMessage, rescheduleReply, workCalendarLines } from './schedule.ts'
+import { addDays, formatDayRange } from './dateText.ts'
+import { crewsOnDay, doneOnDay, scheduledCrewsOnDay, offCasesOnDay } from './crewsOnDay.ts'
 
 const assignment: CrewAssignment = {
   id: 1,

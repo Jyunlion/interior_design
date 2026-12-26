@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -57,7 +56,7 @@ import { exclusionConflicts } from '../lib/exclusionConflicts.ts'
 import { filledExclusions } from '../lib/exclusions.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
@@ -94,6 +93,14 @@ import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
 import { useQuoteNote } from '../lib/useQuoteNote.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 import '../styles/quote-desk.css'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { quoteXlsxUrl } from '../api/exportUrls.ts'
+import { signatureUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 const noEstimates: Estimate[] = []
 
@@ -132,7 +139,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const needsGate = useNeedsGate(quote?.caseId ?? 0)
   const needSpaces = useNeedSpaces(quote?.caseId ?? 0, quote?.status === 'draft')
   const caseId = quote?.caseId
-  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => api.getCase(caseId ?? 0))
+  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => casePageApi.getCase(caseId ?? 0))
   const caseData = caseInfo.value
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
@@ -143,7 +150,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [taxRate, setTaxRate] = useState(0)
   const [creditApplied, setCreditApplied] = useState(false)
   const [creditPrompt, setCreditPrompt] = useState(false)
-  const estimatesInfo = useLoaded(caseId ? `estimates:${caseId}` : null, () => estimatesApi.list(caseId ?? 0).then((listed) => listed.estimates ?? []))
+  const estimatesInfo = useLoaded(caseId ? `estimates:${caseId}` : null, () => casePageApi.listEstimates(caseId ?? 0).then((listed) => listed.estimates ?? []))
   const estimates = estimatesInfo.value ?? noEstimates
   const [estimatePrompt, setEstimatePrompt] = useState(false)
   const estimateBox = useRef<HTMLDivElement>(null)
@@ -162,7 +169,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const discountInput = useRef<HTMLInputElement>(null)
   const [deskNote, setDeskNote] = useState<HTMLElement | null>(null)
   const pricing = quote?.status === 'draft' || quote?.status === 'sent'
-  const paymentsInfo = useLoaded(caseId && pricing ? `payments:${caseId}` : null, () => api.listPayments(caseId ?? 0))
+  const paymentsInfo = useLoaded(caseId && pricing ? `payments:${caseId}` : null, () => casePageApi.listPayments(caseId ?? 0))
   const payments = paymentsInfo.value
   const typed = useRef(0)
   const sending = useSingleRun()
@@ -198,7 +205,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     if (caseHint) {
       prefetchQuoteCase(caseHint)
     }
-    api
+    quotesApi
       .getQuote(quoteId)
       .then((loaded) => {
         setQuote(loaded)
@@ -224,7 +231,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           setDirty(designCreditStale(loaded))
         }
         if (loaded.status === 'draft') {
-          api
+          casePageApi
             .listMeasurements(loaded.caseId)
             .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
             .catch(() => undefined)
@@ -301,7 +308,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     const typedBefore = typed.current
     try {
       const shown = shownAmounts(quote, drafts, discount, taxRate, creditApplied ? agreedDesignCredit(quote) : 0)
-      const updated = await api.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied, filledExclusions(exclusions))
+      const updated = await quotesApi.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied, filledExclusions(exclusions))
       if (typed.current !== typedBefore) {
         setQuote(updated)
         setSaveState({ phase: 'saved', at: new Date() })
@@ -325,7 +332,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   }
 
   async function refreshPayments(caseId: number) {
-    const latest = await api.listPayments(caseId).catch(() => null)
+    const latest = await casePageApi.listPayments(caseId).catch(() => null)
     if (latest) {
       paymentsInfo.set(latest)
     }
@@ -333,7 +340,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   async function refreshVersionDiff() {
     if (quote?.versionDiff) {
-      const latest = await api.getQuote(quoteId).catch(() => null)
+      const latest = await quotesApi.getQuote(quoteId).catch(() => null)
       setQuote((shown) => shown && latest ? { ...shown, versionDiff: latest.versionDiff } : shown)
     }
   }
@@ -382,7 +389,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       return
     }
     try {
-      apply(await api.sendQuote(quoteId))
+      apply(await quotesApi.sendQuote(quoteId))
       setNotice('已產生確認連結，傳給業主即可')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -540,10 +547,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         setError((reason) => `${reason.replace(/。$/, '')}。付款分期還沒套用，請再點一次「${preset.label}」。`)
         return
       }
-      const current = await api.listPayments(caseId)
+      const current = await casePageApi.listPayments(caseId)
       const unfilled = new Set([...unpricedItems(drafts), ...itemsWithoutQuantity(drafts)].map(({ key }) => key))
       const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: unfilled.has(draft.key) ? Math.max(draftAmount(draft), 1) : draftAmount(draft) })))
-      paymentsInfo.set(await api.replacePayments(caseId, splitByPercents(current.splitBase?.total ?? 0, tradeSteps.steps)))
+      paymentsInfo.set(await paymentsApi.replacePayments(caseId, splitByPercents(current.splitBase?.total ?? 0, tradeSteps.steps)))
       await refreshVersionDiff()
       setMilestonePrompt(false)
       setError('')
@@ -560,7 +567,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   async function saveAreaPing(areaPing: number) {
     if (caseData) {
-      caseInfo.set({ ...caseData, ...(await api.updateCase(caseData.id, { ...caseData, areaPing })) })
+      caseInfo.set({ ...caseData, ...(await casesApi.updateCase(caseData.id, { ...caseData, areaPing })) })
     }
   }
 
@@ -568,7 +575,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     const previous = areaChange
     setAreaChange(null)
     try {
-      await api.dismissQuoteAreaCheck(quoteId)
+      await quotesApi.dismissQuoteAreaCheck(quoteId)
     } catch (failure) {
       setAreaChange(previous)
       setError(errorMessage(failure))
@@ -577,7 +584,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   async function withdraw() {
     try {
-      apply(await api.withdrawQuote(quoteId))
+      apply(await quotesApi.withdrawQuote(quoteId))
       setNotice('')
       setTakenBack(true)
     } catch (failure) {
@@ -587,7 +594,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   async function revise() {
     try {
-      const next = await api.reviseQuote(quoteId)
+      const next = await quotesApi.reviseQuote(quoteId)
       void navigate(keepAgenda(quotePath(next.id, next.caseId), params), { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -595,7 +602,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   }
 
   async function dropRevision() {
-    const restored = await api.dropQuoteRevision(quoteId)
+    const restored = await quotesApi.dropQuoteRevision(quoteId)
     clearLocalQuote(quoteId)
     void navigate(keepAgenda(quotePath(restored.id, restored.caseId), params), { replace: true })
   }

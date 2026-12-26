@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { Case, MaterialOrder, SelectionOrders } from '../../api/types.ts'
-import { materialOrdersAnchor } from '../../lib/materialOrders.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { selectionOrdersAnchor } from '../../lib/selectionOrders.ts'
 import CaseClientItems from './CaseClientItems.tsx'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
 import SelectionsToOrder from './SelectionsToOrder.tsx'
+import { materialOrdersAnchor, selectionOrdersAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
 

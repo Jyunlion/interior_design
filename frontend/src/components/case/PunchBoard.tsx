@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { PunchItem, PunchRoom } from '../../api/types.ts'
 import { mainPhotoOf, markOn } from '../../lib/photoMark.ts'
 import { punchAnchor } from '../../lib/planPins.ts'
@@ -9,6 +8,7 @@ import { keepGrouping, keptGrouping, openGroups, type PunchGrouping, punchStateO
 import { sameTrade } from '../../lib/tradeKey.ts'
 import MarkedPhoto from '../MarkedPhoto.tsx'
 import PunchDetail from './PunchDetail.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   caseId: number

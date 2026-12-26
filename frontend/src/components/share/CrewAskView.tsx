@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { answerVisitAsk } from '../../api/visitAsk.ts'
 import type { ShareView, VisitAnswer, VisitAskSheet, VisitAskState } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { revealMessage } from '../../lib/reveal.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/crew-ask-share.css'
+import { errorMessage } from '../../api/request.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 type Props = { token: string; sheet: VisitAskSheet; onUpdated: (view: ShareView) => void }
 

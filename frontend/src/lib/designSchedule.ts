@@ -1,10 +1,11 @@
 import type { AgreedDesignEnd, DesignDateChange, DesignSchedule, DesignStep, DesignStepProof, ShareDesignStep, WorkCalendar } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
-import { formatDay } from './schedule.ts'
 import { shareUrlAt } from './share.ts'
 import { daysBetween } from './todos.ts'
 import { shiftLater } from './workCalendar.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const designStepNameLimit = 30
 

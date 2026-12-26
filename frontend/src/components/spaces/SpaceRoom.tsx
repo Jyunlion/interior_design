@@ -1,6 +1,5 @@
 import { type CSSProperties, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { photoUrl } from '../../api/client.ts'
 import type { CaseSpaces } from '../../api/types.ts'
 import { hasBoardPieces } from '../../lib/boardPieces.ts'
 import { caseBoardPath } from '../../lib/boardPaths.ts'
@@ -18,6 +17,7 @@ import PhotoViewer from '../present/PhotoViewer.tsx'
 import { partLabels } from './partLabels.ts'
 import { SpaceBoards, SpaceGaps, SpaceHero, SpaceSize } from './SpaceHead.tsx'
 import SpaceLists from './SpaceLists.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 const SpaceAddSheet = lazyPage(() => import('./SpaceAddSheet.tsx'))
 

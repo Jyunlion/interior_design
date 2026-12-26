@@ -1,5 +1,4 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { api, errorMessage, isRetryableError, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
 import UndoNotice from './UndoNotice.tsx'
@@ -8,6 +7,9 @@ import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
 import { type PickOrder, placeByPick } from '../lib/pickOrder.ts'
 import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
+import { photosApi } from '../api/photos.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
+import { errorMessage, isRetryableError } from '../api/request.ts'
 
 export type PhotoIdsChange = (current: number[]) => number[]
 export type PickPlace = (current: number[]) => number
@@ -97,7 +99,7 @@ function PhotoUploader({
   camera = false,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
-  const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
+  const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
   const [preparing, setPreparing] = useState(initialFiles.length)
   const [restoring, setRestoring] = useState(Boolean(persistKey))

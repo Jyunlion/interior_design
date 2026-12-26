@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import type { ClientRefund, Settlement, SettlementPayment } from '../api/types.ts'
 import { slashDate } from '../lib/dateText.ts'
 import { formatMoney } from '../lib/format.ts'
-import { refundedTotal, refundHowText } from '../lib/settlement.ts'
+import { refundedTotal } from '../lib/settlement.ts'
+import { refundHowText } from '../lib/refundText.ts'
 
 type RowProps = { label: ReactNode; note?: string; amount: number; signed?: boolean; tone?: 'total' | 'due' }
 

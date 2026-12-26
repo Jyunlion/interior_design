@@ -1,5 +1,6 @@
 import type { Selection } from '../../api/types.ts'
-import { rejectedPlaces, selectionTitle } from '../../lib/selections.ts'
+import { rejectedPlaces } from '../../lib/selections.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { selections: Selection[]; onAddOption: (selection: Selection) => void }
 

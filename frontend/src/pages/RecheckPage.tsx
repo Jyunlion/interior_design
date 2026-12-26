@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import CameraBar from '../components/spots/CameraBar.tsx'
 import LastRecheck from '../components/walk/LastRecheck.tsx'
 import StillWrong, { type Complaint } from '../components/walk/StillWrong.tsx'
@@ -12,6 +11,7 @@ import { leaveQuietly } from '../lib/leaving.ts'
 import { type OpenWalk, punchTabPath, usePunchWalk } from '../lib/usePunchWalk.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import { useGoBack } from '../lib/useSpotCase.ts'
+import { errorMessage } from '../api/request.ts'
 
 function Recheck({ of, rooms, items, drafts }: OpenWalk) {
   const navigate = useNavigate()

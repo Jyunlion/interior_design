@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { CaseHabits, CashFlow, CashFlowItem, WorkloadRow } from '../api/types.ts'
 import { cashOutlook, dayBalances } from './cashPicture.ts'
 import { applyTrial, nextCaseKey } from './cashTrial.ts'
-import { assumptionText, basisLines, costOf, finishDay, laterText, nextCaseAnswer, nextCaseItems, planText, receipts, splitChoices, splitText, suggestedStart, weeksFrom, weeksOf, withoutPlanOf, type NextCase } from './nextCase.ts'
-import { addDays } from './schedule.ts'
+import { assumptionText, costOf, finishDay, laterText, nextCaseAnswer, nextCaseItems, planText, receipts, splitChoices, splitText, suggestedStart, weeksOf, withoutPlanOf, basisLines, weeksFrom } from './nextCase.ts'
+import type { NextCase } from './nextCase.ts'
+import { addDays } from './dateText.ts'
 
 const today = '2026-12-26'
 const steady = [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]

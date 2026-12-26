@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MaterialOrder } from '../api/types.ts'
-import {
-  materialOrderAlert,
-  materialOrderAlertCount,
-  materialOrderCanExpense,
-  materialOrderExpenseDraft,
-  materialOrderDatesLine,
-  selectionOrderItem,
-  vendorBatchMessage,
-  vendorDeliveryMessage,
-} from './materialOrders.ts'
+import { materialOrderAlert, materialOrderCanExpense, materialOrderExpenseDraft, materialOrderDatesLine, selectionOrderItem, vendorBatchMessage, vendorDeliveryMessage } from './materialOrders.ts'
+import { materialOrderAlertCount } from './summaryCounts.ts'
 
 const order: MaterialOrder = {
   id: 1,

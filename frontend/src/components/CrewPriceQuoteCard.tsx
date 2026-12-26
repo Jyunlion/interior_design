@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client.ts'
 import type { CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { askMessage, changedWords, changeMessage, lineTitle, type PricedOld, quantityText, type RankedQuote } from '../lib/crewPrices.ts'
+import { askMessage, changedWords, changeMessage, type PricedOld, type RankedQuote } from '../lib/crewPrices.ts'
 import { formatMoney, formatShortDate, formatShortDateTime } from '../lib/format.ts'
 import { newWorkOrderPath } from '../lib/workOrders.ts'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casesApi } from '../api/cases.ts'
+import { lineTitle, quantityText } from '../lib/workOrderText.ts'
 
 type Props = {
   caseId: number
@@ -80,7 +81,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
   const incomplete = result !== null && result.unpriced > 0
 
   async function recordSent() {
-    await api.recordShareLinkSent(quote.shareToken).catch(() => undefined)
+    await casesApi.recordShareLinkSent(quote.shareToken).catch(() => undefined)
     onShared()
   }
 

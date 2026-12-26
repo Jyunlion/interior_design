@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { sampleCaseApi } from '../api/sampleCase.ts'
 import { wholeCase } from '../lib/attention.ts'
 import ErrorText from './ErrorText.tsx'
+import { errorMessage } from '../api/request.ts'
 
 const slowAfterMs = 8000
 

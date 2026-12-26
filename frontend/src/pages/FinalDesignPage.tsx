@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, finalDesignApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, CaseClientTodo, FinalDesign, FinalKind } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -18,6 +18,9 @@ import { agreedDesignPath } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/crew-readiness.css'
 import '../styles/final-design.css'
+import { casePageApi } from '../api/casePage.ts'
+import { finalDesignApi } from '../api/designSteps.ts'
+import { errorMessage } from '../api/request.ts'
 
 type PlaceProps = { caseId: number; from: ListEntry }
 
@@ -75,7 +78,7 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
 
   async function share() {
     try {
-      const { token } = await api.progressLink(caseData.id)
+      const { token } = await casePageApi.progressLink(caseData.id)
       setClientLink(`${window.location.origin}${agreedDesignPath(token)}`)
       setError('')
     } catch (failure) {
@@ -123,7 +126,7 @@ function FinalDesignPage() {
 
   const { load: reload } = useFreshLoad(
     caseId,
-    () => Promise.all([api.getCase(caseId), finalDesignApi.get(caseId), api.clientTodos(caseId)]),
+    () => Promise.all([casePageApi.getCase(caseId), finalDesignApi.get(caseId), api.clientTodos(caseId)]),
     ([caseData, design, todos]) => {
       setLoaded({ caseData, design, todos })
       setError('')

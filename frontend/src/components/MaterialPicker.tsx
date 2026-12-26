@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import type { Material } from '../api/types.ts'
 import { newMaterialPath } from '../lib/materials.ts'
 import ErrorText from './ErrorText.tsx'
 import MaterialBrowser, { MaterialCard } from './MaterialBrowser.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   onPick: (material: Material) => void | Promise<void>

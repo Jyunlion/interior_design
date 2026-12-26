@@ -1,7 +1,7 @@
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import PhotoViewer from '../present/PhotoViewer.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 function RequestPhotos({ ids, place }: { ids: number[]; place: string }) {
   const viewing = usePhotoViewing()

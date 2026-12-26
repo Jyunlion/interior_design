@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { defectAcceptancesInput, defectAnswersToldInput, defectDeclineInput } from './inputs.ts'
 import type { DefectAcceptInput, DefectReport } from './types.ts'
+import { request } from './request.ts'
 
 export const defectReportsApi = {
   list: (caseId: number) => request<DefectReport[]>('GET', `/cases/${caseId}/defect-reports`),

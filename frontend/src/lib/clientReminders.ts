@@ -1,12 +1,11 @@
 import type { MeetingNote, OpenDecision } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
-import { changeAmountText, toCaseClient, type MessageCase } from './clientMessages.ts'
-import { monthDay, taipeiDay } from './dateText.ts'
+import { monthDay, taipeiDay, formatDay } from './dateText.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
-import { formatDay } from './schedule.ts'
-import { formatMoney, todayInTaipei } from './format.ts'
-import { toClient } from './myWords.ts'
+import { formatMoney, todayInTaipei, changeAmountText } from './format.ts'
+import { toClient, toCaseClient } from './myWords.ts'
 import { datedDecisions } from './selectionDecisions.ts'
+import type { MessageCase } from './myWords.ts'
 
 type ReminderQuote = { validUntil: string; expired: boolean }
 
@@ -119,4 +118,12 @@ export function designAgreementReminderMessage(caseData: MessageCase, { total, v
   }
   const deadline = validUntil ? `，有效到 ${formatDay(validUntil)}` : ''
   return toCaseClient(caseData, `之前傳給您的設計委託單（設計費共 ${formatMoney(total)}${deadline}），不知道您看過了嗎？服務內容或付款方式想調整都歡迎跟我說；沒問題的話麻煩在連結上簽名，簽好就開始設計，謝謝！\n${link}`, 'waiting')
+}
+
+export function sizesReminderMessage(caseData: MessageCase, count: number, link: string): string {
+  return toCaseClient(caseData, `「${caseData.name}」還有 ${count} 項家電家具的尺寸等您填，櫃子和插座要照尺寸做，填好才能定下來。不確定的可以先空著，或拍標籤給我看，謝謝！\n${link}`, 'waiting')
+}
+
+export function needsReminderMessage(caseData: MessageCase, link: string): string {
+  return toCaseClient(caseData, `之前傳給您的需求清單，不知道您看過了嗎？設計和報價會照這份清單逐項核對，有漏掉的可以直接在連結上補充；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }

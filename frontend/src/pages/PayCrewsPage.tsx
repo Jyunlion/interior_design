@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, ApiError, errorMessage } from '../api/client.ts'
 import { payoutsApi } from '../api/payouts.ts'
 import type { CrewBankAccount, Payout, PayoutBoard, PayoutExpense } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -13,6 +12,8 @@ import { formatMoney } from '../lib/format.ts'
 import { stepOf, type PayoutStep } from '../lib/payouts.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/payouts.css'
+import { crewsApi } from '../api/crews.ts'
+import { ApiError, errorMessage } from '../api/request.ts'
 
 const titles: Record<PayoutStep, string> = { choose: '這次要付誰', transfer: '一位一位轉', tell: '通知師傅' }
 
@@ -72,7 +73,7 @@ function PayCrewsPage() {
 
   async function saveAccount(payout: Payout, account: CrewBankAccount) {
     const trades = [...new Set(payout.items.map(({ trade }) => trade).filter(Boolean))].slice(0, 5)
-    const contactId = payout.contactId ?? (await api.createCrewContact({ name: payout.items[0].payee, trades, phone: '', lineId: '', note: '', aliases: [] })).id
+    const contactId = payout.contactId ?? (await crewsApi.createCrewContact({ name: payout.items[0].payee, trades, phone: '', lineId: '', note: '', aliases: [] })).id
     try {
       await payoutsApi.saveAccount(contactId, account)
     } finally {

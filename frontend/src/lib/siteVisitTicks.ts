@@ -1,4 +1,5 @@
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type Ticks = Record<string, boolean>
 

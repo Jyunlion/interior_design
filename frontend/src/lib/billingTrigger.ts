@@ -1,8 +1,8 @@
-import type { Case, MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
-import { monthDay } from './dateText.ts'
+import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
+import { monthDay, formatDay } from './dateText.ts'
 import { formatDate, formatMoney } from './format.ts'
-import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
-import { formatDay } from './schedule.ts'
+import { installmentLabel, billingReadyMilestones } from './installments.ts'
+import { reportedTransferTotal, paymentShortfall } from './paymentText.ts'
 
 export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): string {
   if (trigger.kind === 'accepted') {
@@ -31,29 +31,7 @@ export function metConditionText({ trigger, retentionDue, retentionDueOn }: Paym
   return trigger?.metOn ? `${triggerName(trigger)} ${monthDay(trigger.metOn)}` : ''
 }
 
-export const billingDueAnchor = 'billing-due'
-
 export const milestoneSplitAnchor = 'milestone-split'
-
-export function billingDuePath(caseId: number): string {
-  return `/cases/${caseId}?tab=payments#${billingDueAnchor}`
-}
-
-export function installmentAnchor(id: number): string {
-  return `payment-${id}`
-}
-
-export function installmentPath(caseId: number, id: number): string {
-  return `/cases/${caseId}?tab=payments#${installmentAnchor(id)}`
-}
-
-export function transferReportPath({ id, summary }: Pick<Case, 'id' | 'summary'>): string {
-  return summary.firstReportedMilestoneId ? installmentPath(id, summary.firstReportedMilestoneId) : `/cases/${id}?tab=payments`
-}
-
-export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {
-  return milestones.filter((milestone) => milestone.status === 'pending' && (milestone.trigger?.ready || milestone.retentionDue))
-}
 
 export function combinedBillingWaitText(milestones: PaymentMilestone[]): string {
   const waiting = milestones.filter((milestone) => milestone.status === 'pending' && milestone.trigger)

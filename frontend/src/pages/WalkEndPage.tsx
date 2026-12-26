@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import MarkedPhoto from '../components/MarkedPhoto.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CrewSends from '../components/walk/CrewSends.tsx'
@@ -8,6 +7,7 @@ import { mainPhotoOf, markOn } from '../lib/photoMark.ts'
 import { openItemsByTrade, punchMessage } from '../lib/punch.ts'
 import { leftToFix, looked, notLookedAt, recordedOnWalk, stillSending, walkEndTitle, walkRooms } from '../lib/punchWalk.ts'
 import { type OpenWalk, usePunchWalk, walkPath } from '../lib/usePunchWalk.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 const thumbsShown = 4
 

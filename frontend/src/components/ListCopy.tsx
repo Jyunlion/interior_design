@@ -1,10 +1,10 @@
 import { type ReactNode, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { ListSource } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import ListImport from './ListImport.tsx'
 import OpenedForm from './OpenedForm.tsx'
 import SheetActionItem from './sheet/SheetActionItem.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props<I> = {
   name: string

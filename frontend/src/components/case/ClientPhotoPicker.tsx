@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { documentFileUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import { clientPhotoApi } from '../../api/clientPhoto.ts'
 import { thumbOf } from '../../api/plans.ts'
 import type { ClientPhoto, ClientPhotoChoices, ClientPhotoInput, ClientPhotoSource } from '../../api/types.ts'
@@ -9,6 +8,8 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ClientCoverWords, { type CoverWords } from './ClientCoverWords.tsx'
 import '../../styles/client-photo.css'
+import { documentFileUrl, photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const noPhoto = 0
 

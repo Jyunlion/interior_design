@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { StopNotice, StopNoticeResume, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
-import { formatDay } from '../lib/schedule.ts'
-import { resumeClientMessage, resumeCrewMessage, unconfirmedResumeCrews } from '../lib/stopNotices.ts'
+import { resumeClientMessage, resumeCrewMessage } from '../lib/stopNotices.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
+import { unconfirmedResumeCrews } from '../lib/stopNoticeStatus.ts'
 
 type Props = { notice: Pick<StopNotice, 'title'> & { resume: StopNoticeResume } }
 
@@ -28,12 +30,12 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
   }
 
   async function clientTarget(): Promise<Target> {
-    const { token } = await api.progressLink(entry.caseId)
+    const { token } = await casePageApi.progressLink(entry.caseId)
     return { key: 'client', token, message: resumeClientMessage(entry), title: `傳給${entry.clientName.trim() || '業主'}`, previewLabel: '預覽進度連結' }
   }
 
   async function crewTarget(crew: StopNoticeResumeCrew): Promise<Target> {
-    const { token, coverHolds } = await api.crewAssignmentLink(crew.assignmentId)
+    const { token, coverHolds } = await casePageApi.crewAssignmentLink(crew.assignmentId)
     return { key: `crew-${crew.assignmentId}`, token, message: resumeCrewMessage(notice, entry, crew, coverHolds), title: `傳給${crew.crewName || crew.trade}`, previewLabel: '預覽師傅連結' }
   }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { mapHref } from '../../lib/contactLinks.ts'
@@ -16,6 +15,9 @@ import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
 import '../../styles/crew-link.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { crewScheduleCalendarUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
 
@@ -177,15 +179,15 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   const finished = schedule.finished ?? []
 
   async function confirmVisit(visit: CrewScheduleVisit) {
-    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
+    onUpdated(await crewShareApi.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
   }
 
   async function reportLabor(visit: CrewScheduleVisit, workers: number) {
-    onUpdated(await api.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
+    onUpdated(await crewShareApi.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
   }
 
   async function saveInsurance(input: CrewInsuranceInput) {
-    onUpdated(await api.setCrewScheduleInsurance(token, input))
+    onUpdated(await crewShareApi.setCrewScheduleInsurance(token, input))
   }
 
   return (

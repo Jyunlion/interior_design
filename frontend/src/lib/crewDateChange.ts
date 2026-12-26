@@ -1,10 +1,9 @@
 import type { CrewAssignment, CrewDates } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, formatDayRange } from './dateText.ts'
 import { formatShortDateTime } from './format.ts'
-import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
-import { formatDayRange } from './schedule.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 export function shortRange({ startsOn, endsOn }: CrewDates): string {
   return startsOn === endsOn ? monthDay(startsOn) : `${monthDay(startsOn)}～${monthDay(endsOn)}`

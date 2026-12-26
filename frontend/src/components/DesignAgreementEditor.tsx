@@ -1,7 +1,6 @@
 import UndoNotice from './UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useCallback, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { DesignAgreement, DesignCreditMode, DesignFeeMode } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import {
@@ -24,7 +23,6 @@ import {
 } from '../lib/designAgreements.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import { extendedValidUntil, maxQuoteValidDaysAway } from '../lib/quoteValidity.ts'
-import { addDays } from '../lib/schedule.ts'
 import { BUSINESS_TAX_PERCENT } from '../lib/tax.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -37,6 +35,9 @@ import MoneyReading from './MoneyReading.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import StudioGateNotice from './StudioGateNotice.tsx'
 import '../styles/design-agreement.css'
+import { designApi } from '../api/design.ts'
+import { errorMessage } from '../api/request.ts'
+import { addDays } from '../lib/dateText.ts'
 
 const feeModes: { key: DesignFeeMode; label: string }[] = [
   { key: 'area', label: '每坪計價' },
@@ -66,7 +67,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
   const field = useFieldError<AgreementField>()
   const studioGate = useStudioGate('contact')
 
-  const save = useCallback((value: DesignAgreementDraft) => api.updateDesignAgreement(agreement.id, toAgreementInput(value)), [agreement.id])
+  const save = useCallback((value: DesignAgreementDraft) => designApi.updateDesignAgreement(agreement.id, toAgreementInput(value)), [agreement.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
 
   const handling = busy || studioGate.checking
@@ -119,7 +120,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
     setBusy(true)
     try {
       if (await flush()) {
-        onSent(await api.sendDesignAgreement(agreement.id))
+        onSent(await designApi.sendDesignAgreement(agreement.id))
       }
     } catch (failure) {
       setError(errorMessage(failure))
@@ -140,7 +141,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
 
   async function remove() {
     stop()
-    await api.deleteDesignAgreement(agreement.id)
+    await designApi.deleteDesignAgreement(agreement.id)
     onDeleted()
   }
 

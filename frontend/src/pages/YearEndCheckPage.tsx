@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { YearEndCheck, YearEndExpense, YearEndList, YearEndRefund } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -8,10 +7,12 @@ import PageHeader from '../components/PageHeader.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { refundMethodLabel } from '../lib/settlement.ts'
 import { taxPeriodLabel } from '../lib/taxPeriod.ts'
 import { defaultYearEndYear, yearEndVisible } from '../lib/yearEndCheck.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { errorMessage } from '../api/request.ts'
+import { refundMethodLabel } from '../lib/refundText.ts'
 
 type Row = { key: string | number; to: string; title: string; sub: string; amount: number }
 
@@ -264,7 +265,7 @@ function YearEndCheckPage() {
 
   useMoneyLoad(
     year,
-    () => api.yearEndCheck(year),
+    () => reportsApi.yearEndCheck(year),
     (loaded) => {
       setCheck(loaded)
       setError('')

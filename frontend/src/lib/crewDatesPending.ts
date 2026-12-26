@@ -1,7 +1,7 @@
 import type { CaseSummary, CrewRescheduleAsk, UntoldCrewDates } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { crewLabel } from './drawingUpdates.ts'
-import { addDays, formatDay, formatDayRange } from './schedule.ts'
+import { formatDay, addDays, formatDayRange } from './dateText.ts'
 
 function earlier(a: string, b: string): string {
   return a < b ? a : b

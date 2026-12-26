@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { api, ApiError } from '../../api/client.ts'
 import type { ClientList, ListAsk, ListNoteInput, ShareView } from '../../api/types.ts'
 import { changedNotes, type ListWording, maxClientAdditions, type RefusedList, reviewRefusal } from '../../lib/clientList.ts'
 import { listRooms, roomsOpenAtFirst } from '../../lib/clientRooms.ts'
@@ -19,6 +18,8 @@ import ClientListRooms from './ClientListRooms.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
+import { shareApi } from '../../api/share.ts'
+import { ApiError } from '../../api/request.ts'
 
 type Reply<A> = { name: string; seen: string; notes: ListNoteInput[]; added: A[] }
 
@@ -189,7 +190,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       if (!(failure instanceof ApiError && failure.status === 409)) {
         throw failure
       }
-      const view = (await api.getShare(token)) as ShareView
+      const view = (await shareApi.getShare(token)) as ShareView
       const latest = desk.read(view)
       if (!latest || latest.seen === list.seen) {
         throw failure

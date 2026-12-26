@@ -1,8 +1,7 @@
 import type { DayBalance } from './cashPicture.ts'
-import { monthDay } from './dateText.ts'
+import { addDays, monthDay } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
 import { finishDay, nextCaseItems, type NextCase } from './nextCase.ts'
-import { addDays } from './schedule.ts'
 
 export const startSearchDays = 120
 const steadyDays = 7

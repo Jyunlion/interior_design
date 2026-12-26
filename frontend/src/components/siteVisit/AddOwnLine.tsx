@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { keepRecord } from '../../lib/keptRecord.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 const longest = 100
 

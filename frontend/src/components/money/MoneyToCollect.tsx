@@ -4,8 +4,7 @@ import type { StopNotice } from '../../api/types.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { type OwedGroup, sumOf, type UnaskedRow } from '../../lib/moneyDue.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
-import { noticeStatus, preBreakBillingTotal } from '../../lib/stopNotices.ts'
+import { preBreakBillingTotal } from '../../lib/stopNotices.ts'
 import { type StudioGate, useStudioGate } from '../../lib/useStudioGate.ts'
 import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
 import Money from '../Money.tsx'
@@ -13,6 +12,8 @@ import MoreRows from '../MoreRows.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
 import OwedMoney from './OwedMoney.tsx'
 import type { OwedRowProps } from './OwedRow.tsx'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { noticeStatus } from '../../lib/stopNoticeStatus.ts'
 
 type RowLinkProps = { row: UnaskedRow; what: string; detail: string }
 

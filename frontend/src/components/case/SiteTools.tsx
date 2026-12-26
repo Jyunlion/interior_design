@@ -1,6 +1,5 @@
 import { Suspense, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { casePhotosUrl } from '../../api/client.ts'
 import type { Case, ConcealedPhotoGroup } from '../../api/types.ts'
 import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
@@ -10,6 +9,7 @@ import { siteWallPath } from '../../lib/siteWallPath.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { SpotStrip } from './lazyTabs.ts'
+import { casePhotosUrl } from '../../api/exportUrls.ts'
 
 type Props = {
   caseData: Case

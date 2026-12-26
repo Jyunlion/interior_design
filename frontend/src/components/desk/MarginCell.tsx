@@ -1,6 +1,6 @@
-import { grossMargin } from '../../lib/expenses.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { draftMargin, type DraftItem } from '../../lib/items.ts'
+import { grossMargin } from '../../lib/profitDrop.ts'
 
 function marginText(rows: DraftItem[]): { text: string; title: string; loss: boolean } | null {
   const { revenue, cost, missingCost } = draftMargin(rows)

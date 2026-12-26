@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { Selection, ShareView } from '../../api/types.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
-import { canTakeBack, selectionTitle, takeBackBlockedText } from '../../lib/selections.ts'
+import { canTakeBack, takeBackBlockedText } from '../../lib/selections.ts'
 import { useSignerName } from '../../lib/signerName.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import { shareApi } from '../../api/share.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { token: string; selection: Selection; onTakenBack: (view: ShareView) => void }
 
@@ -34,7 +35,7 @@ function TakeBackAnswer({ token, selection, onTakenBack }: Props) {
         initialName={signer || selection.confirmedBy || selection.rejectedBy}
         label="確定收回"
         hint="收回後這一項變回還沒回覆，您可以重新選。設計師會看到您收回過。"
-        onConfirm={(name) => api.takeBackSelection(token, selection.id, { name })}
+        onConfirm={(name) => shareApi.takeBackSelection(token, selection.id, { name })}
         onUpdated={onTakenBack}
       />
       <button type="button" className="button button--quiet button--small" onClick={() => setAsking(false)}>

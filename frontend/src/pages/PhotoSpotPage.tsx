@@ -1,6 +1,5 @@
 import { type CSSProperties, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import { photoSpotsApi, type SpotCase } from '../api/photoSpots.ts'
 import type { PhotoSpot } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -24,6 +23,8 @@ import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import { siteTabPath, useSpotCase } from '../lib/useSpotCase.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 type ViewProps = { of: SpotCase; spots: PhotoSpot[]; spot: PhotoSpot; backTo: string; onChange: (spot: PhotoSpot) => void; onRemoved: () => void }
 

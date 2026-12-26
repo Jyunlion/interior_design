@@ -1,7 +1,7 @@
 import type { Appointment, Lead, LeadStep, LeadYear, StaleLead } from '../api/types.ts'
 import { remindedOnText } from './clientReminders.ts'
-import { rangeText } from './estimates.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
+import { rangeText } from './estimateStatus.ts'
 
 export const leadsPath = '/intakes'
 

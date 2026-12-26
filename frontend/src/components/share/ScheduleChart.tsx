@@ -1,6 +1,6 @@
 import { scheduleChart, type ScheduleItem } from '../../lib/scheduleChart.ts'
-import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 
 function ScheduleChart({ items, today }: { items: ScheduleItem[]; today: string }) {
   const chart = scheduleChart(items, today)

@@ -7,8 +7,12 @@ import { alertTiming, sortCaseAlerts, splitCaseAlerts, type CaseAlert } from './
 import { caseSummaryAlerts, homeTaskAlerts } from './caseSummaryAlerts.ts'
 import { todayInTaipei } from './format.ts'
 import { homeTasks, notOnCasePage } from './homeTasks.ts'
-import { addDays, formatDay } from './schedule.ts'
-import { focusCounts, todayTaskOrder, todayTasks, type TaskGroup, type TodayFocus } from './todayTasks.ts'
+import { todayTasks } from './todayTasks.ts'
+import { formatDay, addDays } from './dateText.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { todayTaskOrder } from './taskOrder.ts'
+import type { TodayFocus } from './caseFocus.ts'
+import { focusCounts } from './caseFocus.ts'
 
 const today = todayInTaipei()
 const tomorrow = addDays(today, 1)

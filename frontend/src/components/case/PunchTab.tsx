@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { acceptanceApi } from '../../api/acceptance.ts'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import { punchWalkApi } from '../../api/punchWalk.ts'
 import type { AcceptanceLink, Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '../../api/types.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
@@ -26,6 +26,10 @@ import PunchBoard from './PunchBoard.tsx'
 import PunchForm from './PunchForm.tsx'
 import SignedAcceptance from './SignedAcceptance.tsx'
 import '../../styles/punch-board.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { punchApi } from '../../api/punch.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -43,7 +47,7 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const { load: loadItems } = useFreshLoad(
     caseData.id,
-    () => Promise.all([api.listPunchItems(caseData.id), punchWalkApi.rooms(caseData.id)]),
+    () => Promise.all([casePageApi.listPunchItems(caseData.id), punchWalkApi.rooms(caseData.id)]),
     ([listed, places]) => {
       setItems(listed)
       setRooms(places)
@@ -100,7 +104,7 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const handleDispatch = useGuardedSend(async (tradeKey: string) => {
     try {
-      setDispatched({ ...(await api.dispatchPunchTrade(caseData.id, tradeKey)), tradeKey })
+      setDispatched({ ...(await punchApi.dispatchPunchTrade(caseData.id, tradeKey)), tradeKey })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -158,7 +162,7 @@ function PunchTab({ caseData, onChanged }: Props) {
             added={added}
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
-              const saved = await run(() => api.createPunchItem(caseData.id, input))
+              const saved = await run(() => punchApi.createPunchItem(caseData.id, input))
               setAdded((count) => count + (saved ? 1 : 0))
               return saved
             }}
@@ -197,7 +201,7 @@ function PunchTab({ caseData, onChanged }: Props) {
             setLink(next)
             refresh()
           }}
-          onShared={() => void run(() => api.recordShareLinkSent(link.token))}
+          onShared={() => void run(() => casesApi.recordShareLinkSent(link.token))}
           onClose={() => setLink(null)}
         />
       )}

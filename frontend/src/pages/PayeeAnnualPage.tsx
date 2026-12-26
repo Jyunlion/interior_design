@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage, payeeAnnualExportUrl } from '../api/client.ts'
 import type { PayeeAnnual, PayeeAnnualRow } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -11,6 +10,9 @@ import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { payeeAnnualExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function Totals({ payees }: { payees: PayeeAnnual }) {
   return (
@@ -157,7 +159,7 @@ function PayeeAnnualPage() {
 
   useMoneyLoad(
     year,
-    () => api.payeeAnnual(year),
+    () => reportsApi.payeeAnnual(year),
     (loaded) => {
       setPayees(loaded)
       setError('')

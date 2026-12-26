@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { siteWallApi } from '../../api/siteWall.ts'
-import { errorMessage } from '../../api/client.ts'
 import type { SiteWallLink } from '../../api/types.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Ask = 'renew' | 'stop'
 

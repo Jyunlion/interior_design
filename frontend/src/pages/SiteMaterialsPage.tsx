@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { siteMaterialsApi } from '../api/siteMaterials.ts'
 import type { MaterialOrder, OpenMaterialOrder, SiteMaterials } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -21,8 +21,7 @@ import { useVendorAsk } from '../components/useVendorAsk.tsx'
 import { selectionsReminderMessage } from '../lib/clientReminders.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { materialOrderAlert, materialOrderCanExpense, materialOrderCasePath, materialOrderCrewDay, materialOrderDay, vendorBatchMessage } from '../lib/materialOrders.ts'
-import { formatDay } from '../lib/schedule.ts'
+import { materialOrderAlert, materialOrderCanExpense, materialOrderCrewDay, materialOrderDay, vendorBatchMessage } from '../lib/materialOrders.ts'
 import { shareUrl } from '../lib/share.ts'
 import {
   firstToHandle,
@@ -42,6 +41,10 @@ import {
 } from '../lib/siteMaterials.ts'
 import { waitsForVendor } from '../lib/vendorAsks.ts'
 import '../styles/site-materials.css'
+import { selectionsApi } from '../api/selections.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
+import { materialOrderCasePath } from '../lib/casePlaces.ts'
 
 type RowProps = {
   order: OpenMaterialOrder
@@ -230,7 +233,7 @@ function SiteMaterialsPage() {
   async function toggle(order: OpenMaterialOrder, arrived: boolean) {
     setBusyId(order.id)
     try {
-      remember([await (arrived ? api.markMaterialOrderArrived(order.id) : api.reopenMaterialOrder(order.id))])
+      remember([await (arrived ? selectionsApi.markMaterialOrderArrived(order.id) : selectionsApi.reopenMaterialOrder(order.id))])
       setArrivedIds((current) => {
         const next = new Set(current)
         if (arrived) {

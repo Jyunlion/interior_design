@@ -1,6 +1,7 @@
 import type { Case, CaseDocument, DocumentApproval, DocumentCategory } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { monthDay, taipeiDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const documentCategories: { key: DocumentCategory; label: string }[] = [
   { key: 'drawing', label: '圖面' },

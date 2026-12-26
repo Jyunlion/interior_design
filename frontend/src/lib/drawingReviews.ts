@@ -1,6 +1,6 @@
 import type { DrawingReviewAudience, DrawingReviewItem } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
-import { toCrew } from './myWords.ts'
+import { toCrew, toCaseClient } from './myWords.ts'
+import type { MessageCase } from './myWords.ts'
 
 export const reviewAudiences: { key: DrawingReviewAudience; label: string }[] = [
   { key: 'client', label: '問業主' },

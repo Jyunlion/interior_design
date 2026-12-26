@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import { formatTenths } from '../lib/measurements.ts'
 import ErrorText from './ErrorText.tsx'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   caseData: Case
@@ -25,7 +26,7 @@ function MeasuredCaseArea({ caseData, totalTenths, count, onUpdated }: Props) {
     setBusy(true)
     setError('')
     try {
-      const updated = await api.updateCase(caseData.id, { ...caseData, areaPing: measured })
+      const updated = await casesApi.updateCase(caseData.id, { ...caseData, areaPing: measured })
       onUpdated(updated)
       setStatus(`已將案件坪數設為 ${formatTenths(totalTenths)} 坪`)
     } catch (failure) {

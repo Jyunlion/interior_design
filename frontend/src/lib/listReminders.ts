@@ -1,4 +1,5 @@
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export function outletsReminderMessage(caseData: MessageCase, link: string): string {
   return toCaseClient(caseData, `之前傳給您的開關插座表，不知道您看過了嗎？水電會照這張表配線，封牆後要再加或移位就要敲牆；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
 import { useLoaded } from './useLoaded.ts'
+import { errorMessage } from '../api/request.ts'
 
 export type KeptPhotos = {
   idOf: (photoId: number) => number | undefined

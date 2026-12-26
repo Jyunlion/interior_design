@@ -4,12 +4,13 @@ import { api } from '../api/client.ts'
 import type { Appointment, Case } from '../api/types.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { formatDay, offCasesOnDay } from '../lib/schedule.ts'
 import { agendaRows, nextVisit, nextVisitText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
 import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import AgendaLink from './AgendaLink.tsx'
 import MoreRows from './MoreRows.tsx'
 import '../styles/today-agenda.css'
+import { formatDay } from '../lib/dateText.ts'
+import { offCasesOnDay } from '../lib/crewsOnDay.ts'
 
 const rowsShown = 4
 

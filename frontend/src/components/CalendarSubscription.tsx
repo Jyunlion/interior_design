@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import { calendarFeedUrl, webcalUrl } from '../lib/calendarFeed.ts'
 import { copyText } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
+import { studioApi } from '../api/studio.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Confirming = 'reset' | 'disable' | null
 
@@ -14,7 +15,7 @@ function CalendarSubscription() {
   const [confirming, setConfirming] = useState<Confirming>(null)
 
   useEffect(() => {
-    api
+    studioApi
       .getCalendarFeed()
       .then((feed) => setToken(feed.token))
       .catch((failure) => setError(errorMessage(failure)))
@@ -34,10 +35,10 @@ function CalendarSubscription() {
     }
   }
 
-  const rotate = (done: string) => run(async () => (await api.rotateCalendarFeed()).token, done)
+  const rotate = (done: string) => run(async () => (await studioApi.rotateCalendarFeed()).token, done)
   const disable = () =>
     run(async () => {
-      await api.disableCalendarFeed()
+      await studioApi.disableCalendarFeed()
       return ''
     }, '已停止訂閱，舊網址已失效。')
 

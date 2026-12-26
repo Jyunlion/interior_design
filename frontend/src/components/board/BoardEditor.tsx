@@ -1,6 +1,5 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { boardImage, boardLayoutFor, canShareImages, drawBoard, letGo, type Picture, saveImage, shareImage } from '../../lib/boardDrawing.ts'
-import { thumbUrl } from '../../api/client.ts'
 import type { BoardFormat, BoardStudio } from '../../lib/boardLayout.ts'
 import {
   boardContent,
@@ -25,6 +24,7 @@ import { usePictures } from '../../lib/usePictures.ts'
 import ActionBar from '../ActionBar.tsx'
 import BoardPieces from './BoardPieces.tsx'
 import BoardPreview from './BoardPreview.tsx'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type BoardOwner = BoardStudio & { logoUrl?: string }
 
@@ -46,7 +46,6 @@ function Switch<T extends string>({ label, options, value, onPick }: SwitchProps
 
 const styleOptions = boardStyles.map(({ style, name }) => ({ value: style, name }))
 const formatOptions = boardFormats.map(({ format, name }) => ({ value: format, name }))
-
 
 type Printing = { url: string; format: BoardFormat }
 

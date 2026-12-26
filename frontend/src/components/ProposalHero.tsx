@@ -1,10 +1,10 @@
 import type { ReactNode, Ref } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import type { ProposalOption } from '../api/types.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import { coverPhoto } from '../lib/proposalSpread.ts'
 import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import '../styles/proposal-hero.css'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 const coverColors = 5
 

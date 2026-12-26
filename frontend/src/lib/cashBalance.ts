@@ -1,7 +1,7 @@
 import type { CashBalance, CashMove } from '../api/types.ts'
-import { installmentPath } from './billingTrigger.ts'
 import { formatMoney, formatNearDate, parseMoney } from './format.ts'
 import { studioCostPath } from './studioCosts.ts'
+import { installmentPath } from './casePlaces.ts'
 
 export const phoneBalanceKey = 'cashFlowOpeningBalance'
 

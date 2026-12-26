@@ -3,9 +3,9 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 vi.mock('./CaseCrewIssues.tsx', () => ({ default: () => null }))

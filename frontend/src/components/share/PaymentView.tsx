@@ -13,7 +13,8 @@ import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
 import { dueChangedText } from '../../lib/paymentDue.ts'
 import { sharedTransferText } from '../../lib/transferBills.ts'
-import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, installmentLabel, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
+import { installmentLabel } from '../../lib/installments.ts'
+import { reportedTransferTotal, paymentShortfall, remainingDueText, paymentDueText, transferReportedLabel, dismissedReportNotice, changeOrderDeltas, changeOrderNotes } from '../../lib/paymentText.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 

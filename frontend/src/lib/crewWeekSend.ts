@@ -2,12 +2,12 @@ import type { CrewWeek, CrewWeekPerson, CrewWeekVisit } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { datesMovedText, shortRange } from './crewDateChange.ts'
 import { needsSending } from './crewWeek.ts'
-import { taipeiDay } from './dateText.ts'
+import { taipeiDay, addDays, formatDayRange } from './dateText.ts'
 import { formatNearDateTime } from './format.ts'
-import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
-import { addDays, formatDayRange, workCalendarLines } from './schedule.ts'
+import { workCalendarLines } from './schedule.ts'
 import { shareUrl } from './share.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 function visitHeading(visit: CrewWeekVisit): string {
   const site = `「${visit.caseName}」${tradeHeading(visit.trade)}`

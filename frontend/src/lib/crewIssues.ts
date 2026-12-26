@@ -1,24 +1,11 @@
-import type { CaseSummary, CrewIssue, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
+import type { CrewIssue, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
 import { toCrew } from './myWords.ts'
 
-export const crewIssuesAnchor = 'crew-issues'
 export const maxCrewIssuePhotos = 5
 export const maxCrewIssueText = 500
 export const maxCrewIssueReply = 300
 
 const labelRunes = 20
-
-export function crewIssuesPath(caseId: number): string {
-  return `/cases/${caseId}?tab=schedule#${crewIssuesAnchor}`
-}
-
-export function waitingCrewIssues(summary: Pick<CaseSummary, 'waitingCrewIssues'>): number {
-  return summary.waitingCrewIssues ?? 0
-}
-
-export function otherOpenCrewIssues(summary: Pick<CaseSummary, 'openCrewIssues' | 'waitingCrewIssues'>): number {
-  return (summary.openCrewIssues ?? 0) - (summary.waitingCrewIssues ?? 0)
-}
 
 export type CrewIssueLabel = { text: string; badge: string }
 

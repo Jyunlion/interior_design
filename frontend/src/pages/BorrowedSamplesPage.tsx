@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { borrowedApi } from '../api/borrowed.ts'
-import { errorMessage } from '../api/client.ts'
 import type { BorrowedSample } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import SampleForm from '../components/borrowed/SampleForm.tsx'
@@ -15,9 +14,10 @@ import { groupBorrowed, returnState, sampleLabel } from '../lib/borrowedSamples.
 import { formatShortDate, todayInTaipei } from '../lib/format.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import { materialsPath } from '../lib/materials.ts'
-import { formatDay } from '../lib/schedule.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/borrowed-samples.css'
+import { errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
 
 const returnedShown = 10
 

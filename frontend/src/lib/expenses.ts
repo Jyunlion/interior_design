@@ -1,10 +1,10 @@
 import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
-import { caseLookbackPath } from './caseLookbackPath.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, formatDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { toCrew } from './myWords.ts'
-import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import type { Margin } from './profitDrop.ts'
+import { grossMargin } from './profitDrop.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -36,14 +36,6 @@ export function advanceTotals(expenses: Expense[]): AdvanceTotals {
     }
   }
   return totals
-}
-
-export type Margin = { amount: number; percent: number | null }
-
-export function grossMargin(contractTotal: number, expenseTotal: number): Margin {
-  const amount = contractTotal - expenseTotal
-  const percent = contractTotal > 0 ? Math.round((amount / contractTotal) * 1000) / 10 : null
-  return { amount, percent }
 }
 
 export type ExpectedMargin = Margin & { atMost: boolean }
@@ -178,12 +170,6 @@ function varianceRow(trade: string, estimatedCost: number, spent: number, missin
 }
 
 export const costVarianceAnchor = 'cost-variance'
-
-export const caseProfitAnchor = 'profit'
-
-export function caseMarginPath(caseId: number, completed: boolean): string {
-  return completed ? caseLookbackPath(caseId) : `/cases/${caseId}?tab=expenses#${caseProfitAnchor}`
-}
 
 export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'>[]): CostVariance {
   const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))

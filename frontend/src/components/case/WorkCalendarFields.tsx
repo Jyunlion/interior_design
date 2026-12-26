@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { CaseInput } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { weekdayLabels } from '../../lib/workCalendar.ts'
 import UndoNotice from '../UndoNotice.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type CalendarFields = Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'>
 

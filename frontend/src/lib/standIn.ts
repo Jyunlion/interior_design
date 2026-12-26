@@ -1,9 +1,9 @@
 import type { CrewAssignment, CrewBookVisit, CrewDates, CrewLastPay, CrewReport, StandIn, StandInBefore, StandInCandidate, VisitAsk, VisitReply } from '../api/types.ts'
 import { formatMoney, formatNearDateTime } from './format.ts'
-import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
-import { formatDay, formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
+import { formatDay, formatDayRange } from './dateText.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 export const asksAtOnce = 20
 

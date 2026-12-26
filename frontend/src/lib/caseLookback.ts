@@ -1,7 +1,8 @@
 import type { CaseLookback, LookbackTrade } from '../api/caseLookback.ts'
 import { tradeName } from './caseProfit.ts'
-import { expectedMargin, grossMargin, quotedMarginName } from './expenses.ts'
+import { expectedMargin, quotedMarginName } from './expenses.ts'
 import { unbrokenMoney } from './format.ts'
+import { grossMargin } from './profitDrop.ts'
 
 export type Story = { clauses: string[]; note: string }
 

@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { api, documentFileUrl, errorMessage } from '../../api/client.ts'
 import type { Case, CaseDocument } from '../../api/types.ts'
 import { categoryLabel, documentMessage, type DocumentGroup } from '../../lib/documents.ts'
 import { drawingAnchor } from '../../lib/drawingUpdates.ts'
 import { formatNearDate } from '../../lib/format.ts'
-import type { FindOpen } from '../../lib/linkOpens.ts'
 import { useDrawingApproval } from '../../lib/useDrawingApproval.ts'
 import ClampedNote from '../ClampedNote.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -12,6 +10,10 @@ import ShareActions from '../ShareActions.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import ApprovalState from './ApprovalState.tsx'
 import VersionList from './VersionList.tsx'
+import { designApi } from '../../api/design.ts'
+import { documentFileUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
 
 type Props = {
   caseData: Case
@@ -32,7 +34,7 @@ function FileRow({ caseData, file: { latest, older }, findOpen, onChanged, onNew
 
   async function openLink() {
     try {
-      setLinkToken((await api.documentLink(latest.id)).token)
+      setLinkToken((await designApi.documentLink(latest.id)).token)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

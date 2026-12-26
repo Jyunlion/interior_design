@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { photoUrl } from '../../api/client.ts'
 import type { Proposal, ProposalItem, ProposalReaction } from '../../api/types.ts'
 import { captionOf } from '../../lib/proposalCaptions.ts'
 import { firstPhoto, type Slide } from '../../lib/proposalSlides.ts'
@@ -7,6 +6,7 @@ import ChooseSlide from './ChooseSlide.tsx'
 import Marks from './Marks.tsx'
 import PresentPhoto from './PresentPhoto.tsx'
 import Swatches from './Swatches.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   slide: Slide

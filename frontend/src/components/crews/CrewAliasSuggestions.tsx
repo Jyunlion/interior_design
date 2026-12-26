@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CrewPayeeSuggestion } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
+import { crewsApi } from '../../api/crews.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   contactId: number
@@ -17,7 +18,7 @@ function CrewAliasSuggestions({ contactId, name, suggestions, onChanged }: Props
   async function addAlias(payee: string) {
     setBusy(payee)
     try {
-      await api.addCrewAlias(contactId, payee)
+      await crewsApi.addCrewAlias(contactId, payee)
       setError('')
       onChanged()
     } catch (failure) {

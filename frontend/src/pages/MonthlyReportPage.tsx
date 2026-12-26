@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
 import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -10,10 +9,15 @@ import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
+import { paymentMethodLabel } from '../lib/payments.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { acceptedMarginsExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import type { Margin } from '../lib/profitDrop.ts'
+import { paymentMethodText } from '../lib/paymentText.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -511,7 +515,7 @@ function MonthlyReportPage() {
 
   useMoneyLoad(
     month,
-    () => api.monthlyReport(month),
+    () => reportsApi.monthlyReport(month),
     (loaded) => {
       setReport(loaded)
       setError('')

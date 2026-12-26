@@ -1,6 +1,7 @@
 import type { ClientDesignStage, ProgressStage, ProgressStageItem } from '../api/types.ts'
 import { monthDay } from './dateText.ts'
-
+import { toCaseClient } from './myWords.ts'
+import type { MessageCase } from './myWords.ts'
 
 function dayRange(item: ProgressStageItem): string {
   return item.startsOn === item.endsOn ? monthDay(item.startsOn) : `${monthDay(item.startsOn)}–${monthDay(item.endsOn)}`
@@ -120,4 +121,9 @@ export function stageSummaryLine(stage: ProgressStage): string {
     parts.push(`約 ${stage.percent}%`)
   }
   return parts.join('・')
+}
+
+export function progressMessage(caseData: MessageCase, beforeSiteWork = false): string {
+  const contents = beforeSiteWork ? '目前進度和要您確認的項目' : '施工進度與付款紀錄'
+  return toCaseClient(caseData, `「${caseData.name}」${contents}都在這裡：`)
 }

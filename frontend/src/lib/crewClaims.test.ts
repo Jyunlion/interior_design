@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  claimPayee,
-  crewClaimable,
-  crewClaimsSummary,
-  crewClaimsBatchReply,
-  claimStatusLabel,
-  designerClaimStatus,
-  parseClaimAmount,
-  pendingClaimCount,
-  statementClaimStatus,
-} from './crewClaims.ts'
+import { claimPayee, crewClaimable, crewClaimsSummary, crewClaimsBatchReply, parseClaimAmount, pendingClaimCount, statementClaimStatus } from './crewClaims.ts'
 import { crewClaimReply } from './crewClaimReply.ts'
+import { designerClaimStatus, claimStatusLabel } from './crewClaimStatus.ts'
 
 describe('crew claims', () => {
   it('accepts only positive whole NT$ amounts within the limit', () => {

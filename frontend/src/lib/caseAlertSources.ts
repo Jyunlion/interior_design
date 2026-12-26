@@ -2,14 +2,13 @@ import type { CaseClientTodo, CrewClaim, CrewRequest, Todo } from '../api/types.
 import { sentTodos, waitingClientAnchor } from './attention.ts'
 import type { CaseAlert, CaseAlertSource } from './caseAlerts.ts'
 import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from './clientTodoText.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
 import { formatMoney } from './format.ts'
-import { addDays } from './schedule.ts'
-import { datedDecisions, firstDecideDay } from './selectionDecisions.ts'
-import { selectionTitle } from './selections.ts'
+import { datedDecisions, firstDecideDay, selectionTitle } from './selectionDecisions.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentTodoText } from './unsentShares.ts'
+import { addDays } from './dateText.ts'
+import { crewClaimsAnchor } from './casePlaces.ts'
 
 const todoWindowDays = 7
 

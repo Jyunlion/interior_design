@@ -1,9 +1,9 @@
 import { api } from '../api/client.ts'
 import type { CrewAssignment, WorkCalendar } from '../api/types.ts'
 import { type Booking, bookingConflicts, bookingRange } from './crews.ts'
-import { addDays } from './schedule.ts'
 import type { Needed } from './useLoaded.ts'
 import { useSettledLoad } from './useSettledLoad.ts'
+import { addDays } from './dateText.ts'
 
 type BookingCheck = Needed & { conflicts: CrewAssignment[] }
 

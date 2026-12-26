@@ -5,11 +5,11 @@ import { crewDateChangeMessage, sameDates, shortRange } from './crewDateChange.t
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
 import { formatShortDateTime } from './format.ts'
 import { payMessageLine } from './crewPay.ts'
-import { tradeHeading } from './items.ts'
 import { lightChanges } from './lights.ts'
 import { toCrew } from './myWords.ts'
 import { outletChanges } from './outlets.ts'
 import { pinChangeLines } from './pinChanges.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 export const changesSeenLabel = '知道改了哪裡'
 

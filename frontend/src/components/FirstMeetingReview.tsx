@@ -2,8 +2,9 @@ import { Link } from 'react-router'
 import type { FirstMeeting, FirstMeetingFields, NeedPriority } from '../api/types.ts'
 import { groupBySpace } from '../lib/clientList.ts'
 import { type MeetingConflict, type MeetingOutcome, pickedNeedsOf, type ReviewChoices } from '../lib/firstMeetingNeeds.ts'
-import { needsPath, isAvoided, priorityLabel } from '../lib/needs.ts'
+import { isAvoided, priorityLabel } from '../lib/needs.ts'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
+import { needsPath } from '../lib/casePlaces.ts'
 
 const priorityCycle: NeedPriority[] = ['must', 'want', 'budget']
 const seenByClient: (keyof FirstMeetingFields)[] = ['startOn', 'finishOn']

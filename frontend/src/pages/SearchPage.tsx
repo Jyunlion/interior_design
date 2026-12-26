@@ -1,6 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { searchAnswers } from '../api/searchAnswers.ts'
 import type { SearchAnswer, SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -19,6 +18,8 @@ import { highlightParts, offersSample, searchHitPath, searchHitStatus, searchKin
 import { halfTyped } from '../lib/searchAnswers.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/search.css'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
 
 const searchDelayMs = 150
 
@@ -165,7 +166,7 @@ function SearchPage() {
         ({ answers }) => answers,
         () => [],
       )
-      Promise.all([api.search(trimmed), answered])
+      Promise.all([casesApi.search(trimmed), answered])
         .then(([matches, answers]) => {
           if (latest.current === trimmed) {
             setFound({ query: trimmed, results: matches, answers, error: '' })

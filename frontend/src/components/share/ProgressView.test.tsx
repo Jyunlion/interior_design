@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ShareMoneyLine, ShareView, SiteLog, WeeklyReport } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays, formatDay } from '../../lib/schedule.ts'
 import { renderInRouter as render } from '../../test/router.tsx'
 import ProgressView from './ProgressView.tsx'
+import { formatDay, addDays } from '../../lib/dateText.ts'
 
 type Progress = NonNullable<ShareView['progress']>
 

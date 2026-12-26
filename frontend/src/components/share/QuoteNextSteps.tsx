@@ -2,9 +2,9 @@ import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { fullDate } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { expectedLabel } from '../../lib/moneyLineState.ts'
-import { installmentLabel } from '../../lib/payments.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import Money from '../Money.tsx'
+import { installmentLabel } from '../../lib/installments.ts'
 
 function firstUnpaid(installments?: ShareInstallments): ShareMoneyLine | undefined {
   return installments?.lines.find((line) => line.status !== 'paid' && !line.retention && line.amount > 0)

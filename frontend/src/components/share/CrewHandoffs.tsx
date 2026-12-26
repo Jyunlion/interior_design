@@ -1,8 +1,8 @@
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { CrewOwnHandoff, ShareCrewHandoff, ShareView } from '../../api/types.ts'
 import { handoffTitle } from '../../lib/crewHandoff.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
 import OwnPhotoGrid from './OwnPhotoGrid.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 type OwnHandoffProps = { token: string; handoff: CrewOwnHandoff; removableIds: number[]; onUpdated: (view: ShareView) => void }
 

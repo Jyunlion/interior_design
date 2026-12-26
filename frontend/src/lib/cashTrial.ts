@@ -3,11 +3,10 @@ import { bareAmount } from './cashBalance.ts'
 import { itemLink, itemTitle, type CashFlowMode } from './cashFlow.ts'
 import type { CashOutlook, DayBalance } from './cashPicture.ts'
 import { tradeName } from './caseProfit.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, addDays } from './dateText.ts'
 import { formatNearDate } from './format.ts'
-import { materialOrdersAnchor } from './materialOrders.ts'
 import { nextCaseItems, totalsOf, type NextCase } from './nextCase.ts'
-import { addDays } from './schedule.ts'
+import { materialOrdersAnchor } from './casePlaces.ts'
 
 export type TrialAdded = { direction: 'in' | 'out'; label: string }
 

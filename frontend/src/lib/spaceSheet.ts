@@ -1,12 +1,11 @@
 import type { Cabinet, CaseSpaces, ClientItem, Light, Need, Outlet, SpaceChoice, SpaceSheet, SurfaceFinish, SurfaceKey } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
-import { itemSizesPath } from './itemSizes.ts'
-import { listPath } from './clientList.ts'
 import { itemPath } from './planPins.ts'
 import { isRequestedLight, lengthMissing } from './lights.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { selectionPath } from './selections.ts'
 import { type FinishState, type FinishView, stateLabels, surfaceKeys, surfaceLabels, viewSurface } from './surfaces.ts'
+import { listPath, itemSizesPath } from './casePlaces.ts'
 
 export type SurfaceRowView = { key: string; surface: SurfaceKey; label: string; view: FinishView; photo: number | null; to: string }
 

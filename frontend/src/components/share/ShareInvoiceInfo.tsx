@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { InvoiceInfoInput, ShareView } from '../../api/types.ts'
 import { emptyInvoiceInfo, invoiceInfoError, invoiceInfoSummary, normalizeInvoiceInfo } from '../../lib/invoiceInfo.ts'
 import ErrorText from '../ErrorText.tsx'
 import InvoiceInfoFields from '../InvoiceInfoFields.tsx'
 import ShareFold from './ShareFold.tsx'
+import { shareApi } from '../../api/share.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; info: InvoiceInfoInput | null; clientName: string; onUpdated: (view: ShareView) => void }
 
@@ -24,7 +25,7 @@ function ShareInvoiceInfo({ token, info, clientName, onUpdated }: Props) {
     setBusy(true)
     setError('')
     try {
-      onUpdated(await api.submitInvoiceInfo(token, normalizeInvoiceInfo(form)))
+      onUpdated(await shareApi.submitInvoiceInfo(token, normalizeInvoiceInfo(form)))
       setSaved(true)
     } catch (failure) {
       setError(errorMessage(failure))

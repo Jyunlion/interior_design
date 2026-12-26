@@ -1,8 +1,9 @@
 import { Link, type Path } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
-import { decidedPrice, isOpenPlace, photographable, placeStateText, specsText, type MaterialPlace } from '../../lib/materialWall.ts'
-import { optionLetter } from '../../lib/selections.ts'
+import { isOpenPlace, photographable, placeStateText, specsText, decidedPrice } from '../../lib/materialWall.ts'
+import type { MaterialPlace } from '../../lib/materialWall.ts'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { optionLetter } from '../../lib/format.ts'
 
 const mostSwatches = 3
 

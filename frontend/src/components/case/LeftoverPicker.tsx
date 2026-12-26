@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import type { LeftoverVisit } from '../../api/types.ts'
 import { keptRecordsText, toldText, visitName } from '../../lib/leftoverVisits.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/leftover-visits.css'
+import { errorMessage } from '../../api/request.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 type Props = { visits: LeftoverVisit[]; onCallOff: (visitIds: number[]) => Promise<void> }
 

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { MilestonePayment, PaymentMethod, PaymentMilestone } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { useReceiptNoInput } from '../../lib/receiptNo.ts'
@@ -7,6 +6,8 @@ import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentDeleteConfirm from './PaymentDeleteConfirm.tsx'
+import { paymentsApi } from '../../api/payments.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   milestone: PaymentMilestone
@@ -34,7 +35,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
     }
     setSaving(true)
     try {
-      const saved = await api.updatePaymentRecord(payment.id, { method, accountLast5: last5, receiptNo: receiptNo.normalized, invoiceNotNeeded })
+      const saved = await paymentsApi.updatePaymentRecord(payment.id, { method, accountLast5: last5, receiptNo: receiptNo.normalized, invoiceNotNeeded })
       onError('')
       onSaved(saved)
       return true

@@ -1,12 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../api/client.ts'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
 import { laterGroups } from '../lib/laterItems.ts'
@@ -32,6 +31,9 @@ import SaveBundleSheet from './SaveBundleSheet.tsx'
 import TradeOrderSheet from './TradeOrderSheet.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/items-editor.css'
+import { catalogApi } from '../api/catalog.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { listDetailText } from '../lib/tradeGroups.ts'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
@@ -173,7 +175,7 @@ function LineItemsEditor({
       return
     }
     catalogRequested.current = true
-    api
+    catalogApi
       .listCatalog('')
       .then((listed) => Array.isArray(listed) && setCatalog(listed))
       .catch(() => undefined)
@@ -184,12 +186,12 @@ function LineItemsEditor({
       return
     }
     sourcesRequested.current = true
-    api
+    catalogApi
       .listQuoteBundles()
       .then((listed) => setBundles(Array.isArray(listed) ? listed : []))
       .catch(() => setBundles('failed'))
     if (caseId) {
-      api
+      quotesApi
         .listQuoteSources(caseId)
         .then((listed) => setPastQuotes(Array.isArray(listed) ? listed : []))
         .catch(() => setPastQuotes('failed'))

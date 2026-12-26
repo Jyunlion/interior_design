@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 function StudioDevices() {
   const [confirming, setConfirming] = useState(false)

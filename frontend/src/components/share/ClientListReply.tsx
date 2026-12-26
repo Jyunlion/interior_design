@@ -1,11 +1,11 @@
 import { type FormEvent, useId, useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import { askChangeLabel, confirmLabel, maxListAsk } from '../../lib/clientList.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   listName: string

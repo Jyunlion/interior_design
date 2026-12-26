@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { OpenMaterialOrder } from '../../api/types.ts'
 import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
-import { materialOrdersAnchor } from '../../lib/materialOrders.ts'
+import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
 
 function DeliveryList({ orders, today }: { orders: OpenMaterialOrder[]; today: string }) {
   return (

@@ -1,5 +1,5 @@
-import { formatDayRange } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { formatDayRange } from './dateText.ts'
 
 export type ScheduleItem = { trade: string; startsOn: string; endsOn: string }
 

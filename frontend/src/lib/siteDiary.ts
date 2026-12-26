@@ -1,7 +1,8 @@
 import type { CrewAssignment, SiteLog } from '../api/types.ts'
 import { photoOnlySummary } from './quickLog.ts'
-import { crewLabel, formatDay } from './schedule.ts'
+import { crewLabel } from './schedule.ts'
 import { isAutoStopSummary, stopReasonLabel } from './stopDays.ts'
+import { formatDay } from './dateText.ts'
 
 export type DiaryMonth = { key: string; logs: SiteLog[]; days: number; photos: number }
 

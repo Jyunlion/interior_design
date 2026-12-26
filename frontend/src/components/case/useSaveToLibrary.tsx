@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../../api/client.ts'
 import type { SavedMaterial } from '../../api/types.ts'
 import { materialPath } from '../../lib/materials.ts'
 import '../../styles/materials.css'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Library = { action: { label: string; onSelect: () => void } | null; busy: boolean; result: ReactNode }
 

@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { rememberDatesTold } from '../api/crewWeek.ts'
 import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
@@ -15,7 +14,6 @@ import {
   saveReminded,
 } from '../lib/dayReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, schedulePath } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { visitPath } from '../lib/todayAgenda.ts'
 import AgendaLink from './AgendaLink.tsx'
@@ -23,6 +21,11 @@ import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 import ErrorText from './ErrorText.tsx'
 import HomeFold from './HomeFold.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
+import { addDays } from '../lib/dateText.ts'
+import { schedulePath } from '../lib/casePlaces.ts'
 
 type RowProps = {
   to: string
@@ -96,7 +99,7 @@ function TomorrowReminders() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    visitsApi
       .dayReminders(tomorrow)
       .then(setData)
       .catch(() => setData(null))
@@ -150,7 +153,7 @@ function TomorrowReminders() {
         visitId={crew.id}
         onCreateLink={() =>
           createLink(key, async () => {
-            const link = await api.crewAssignmentLink(crew.id)
+            const link = await casePageApi.crewAssignmentLink(crew.id)
             setCrewTokens((tokens) => ({ ...tokens, [crew.id]: link.token }))
           })
         }
@@ -199,7 +202,7 @@ function TomorrowReminders() {
         phone={appointment.clientPhone}
         onCreateLink={() =>
           createLink(key, async () => {
-            const link = await api.progressLink(appointment.caseId)
+            const link = await casePageApi.progressLink(appointment.caseId)
             setProgressTokens((tokens) => ({ ...tokens, [appointment.caseId]: link.token }))
           })
         }

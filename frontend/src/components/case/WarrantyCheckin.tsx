@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Warranty, WarrantyCheckin as WarrantyCheckinData } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
-import { warrantyCheckinAnchor, warrantyCheckinMessage } from '../../lib/warranty.ts'
+import { warrantyCheckinMessage } from '../../lib/warranty.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { warrantyCheckinAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseData: Case; warranty: Warranty; onSent: () => void }
 
@@ -27,7 +29,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    casePageApi
       .warrantyCheckin(caseData.id)
       .then((result) => isLatest() && setData(result))
       .catch((failure) => isLatest() && setError(errorMessage(failure)))
@@ -37,7 +39,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
 
   async function prepareLink() {
     try {
-      const { token } = await api.progressLink(caseData.id)
+      const { token } = await casePageApi.progressLink(caseData.id)
       setData((current) => current && { ...current, progressToken: token })
       setError('')
     } catch (failure) {
@@ -47,7 +49,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
 
   async function recordSent() {
     try {
-      const result = await api.recordWarrantyCheckin(caseData.id)
+      const result = await casePageApi.recordWarrantyCheckin(caseData.id)
       setData(result)
       setError('')
       onSent()

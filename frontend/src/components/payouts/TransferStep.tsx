@@ -4,7 +4,6 @@ import { validPaidOn } from '../../lib/expenses.ts'
 import { formatMoney, runningTotals, wholeAmounts } from '../../lib/format.ts'
 import { nextWaiting, paidPayouts, sumOfItems, waitingPayouts } from '../../lib/payouts.ts'
 import { revealPanel } from '../../lib/reveal.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { useGuardedClose } from '../../lib/unsavedEdits.ts'
 import ActionBar from '../ActionBar.tsx'
 import Money from '../Money.tsx'
@@ -12,6 +11,7 @@ import PaidOnField from '../PaidOnField.tsx'
 import PayoutRows from './PayoutRows.tsx'
 import PayoutTape from './PayoutTape.tsx'
 import TransferCard from './TransferCard.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 const secondTapMs = 700
 

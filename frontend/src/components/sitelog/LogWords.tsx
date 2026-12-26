@@ -1,7 +1,8 @@
 import { photoOnlySummary } from '../../lib/quickLog.ts'
-import { addTradeLine, formatDay } from '../../lib/schedule.ts'
+import { addTradeLine } from '../../lib/schedule.ts'
 import { appendPhrase } from '../../lib/phrases.ts'
 import PhrasePicker from '../PhrasePicker.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = {
   day: string

@@ -1,9 +1,10 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { SiteLog } from '../../api/types.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { latestSitePhotos, type SitePhoto } from '../../lib/progressPhotos.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Photos = { token: string; onOpen: (photoId: number) => void }
 

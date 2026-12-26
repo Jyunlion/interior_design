@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
@@ -10,6 +9,7 @@ import { completeStudio } from '../test/studio.ts'
 import { heldServer } from '../test/heldServer.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import { settleEffects } from '../test/settle.ts'
+import { addDays } from '../lib/dateText.ts'
 
 const overview: ReceivablesOverview = {
   month: '2026-12',

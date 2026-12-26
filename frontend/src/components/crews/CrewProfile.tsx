@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../../api/types.ts'
 import { workAhead } from '../../lib/crewBook.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -20,6 +19,8 @@ import CrewScheduleLink from './CrewScheduleLink.tsx'
 import CrewStatementLink from './CrewStatementLink.tsx'
 import CrewRecordPanel from './CrewRecordPanel.tsx'
 import { WorkAhead } from './CrewWork.tsx'
+import { crewsApi } from '../../api/crews.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { id: number; onChanged?: () => void; onDeleted: () => void }
 
@@ -33,7 +34,7 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
 
   const { load, changed } = useFreshLoad(
     id,
-    () => api.getCrewContact(id),
+    () => crewsApi.getCrewContact(id),
     (loaded) => {
       setDetail(loaded)
       setResolved(new Map())
@@ -46,11 +47,11 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
     onChanged?.()
   }
 
-  const schedule = useCrewLink({ make: () => api.crewScheduleLink(id), revoke: () => api.revokeCrewScheduleLink(id), onChanged: load })
+  const schedule = useCrewLink({ make: () => crewsApi.crewScheduleLink(id), revoke: () => crewsApi.revokeCrewScheduleLink(id), onChanged: load })
 
   async function save(input: CrewContactInput): Promise<boolean> {
     try {
-      await api.updateCrewContact(id, input)
+      await crewsApi.updateCrewContact(id, input)
       setEditing(false)
       setError('')
       reload()
@@ -62,7 +63,7 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
   }
 
   async function remove() {
-    await api.deleteCrewContact(id)
+    await crewsApi.deleteCrewContact(id)
     leaveQuietly(onDeleted)
   }
 

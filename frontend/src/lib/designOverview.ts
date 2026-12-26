@@ -2,14 +2,15 @@ import type { Case, CaseSummary, DesignOverview, FinalKind, OpenFinalItem } from
 import { firstMeetingPath } from './agendaPath.ts'
 import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
-import { type ListKind, listPath } from './clientList.ts'
 import { monthDay } from './dateText.ts'
 import { finalHeadline, gapKind } from './finalDesign.ts'
 import { finalPath } from './listEntry.ts'
-import { materialOrderAlertCount } from './materialOrders.ts'
 import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
-import { selectionsToOrderCount } from './todayTasks.ts'
+import type { ListKind } from './casePlaces.ts'
+import { listPath } from './casePlaces.ts'
+import { materialOrderAlertCount } from './summaryCounts.ts'
+import { selectionsToOrderCount } from './caseFocus.ts'
 
 export type RowMark = 'none' | 'started' | 'act' | 'done'
 

@@ -1,5 +1,6 @@
-import { addDays } from './schedule.ts'
-import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
+import { addDays } from './dateText.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { todayTaskOrder } from './taskOrder.ts'
 
 export type Ranked = { group?: TaskGroup; dueOn?: string; overdue?: boolean; siteDay?: string; waitingDays?: number }
 

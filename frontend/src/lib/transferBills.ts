@@ -1,6 +1,7 @@
 import type { PaymentMilestone, ShareOtherDue, TransferReport } from '../api/types.ts'
 import { unbrokenMoney } from './format.ts'
-import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
+import { installmentLabel } from './installments.ts'
+import { reportedTransferTotal, paymentShortfall } from './paymentText.ts'
 
 export type TransferBill = { id: number; name: string; due: number }
 

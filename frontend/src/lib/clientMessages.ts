@@ -1,23 +1,10 @@
-import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
+import type { ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
-import { formatMoney, formatShortDate, todayInTaipei } from './format.ts'
-import { toClient, type MessageKind } from './myWords.ts'
+import { formatMoney, formatShortDate, todayInTaipei, changeAmountText } from './format.ts'
+import { toCaseClient } from './myWords.ts'
 import { quoteDiffSummary, totalDeltaText } from './quoteDiff.ts'
-import { formatDay } from './schedule.ts'
-
-export type MessageCase = Pick<Case, 'name' | 'clientName'>
-
-export function toCaseClient(caseData: MessageCase, body: string, kind?: MessageKind): string {
-  const clientName = caseData.clientName.trim()
-  return toClient(caseData.name.includes(clientName) ? '' : clientName, body, kind)
-}
-
-export function changeAmountText(total: number): string {
-  if (total === 0) {
-    return '金額不變'
-  }
-  return total > 0 ? `追加 ${formatMoney(total)}` : `減少 ${formatMoney(-total)}`
-}
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
 
 export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[], total: number): string {
   const added = items.filter((item) => item.quantityMilli >= 0).length
@@ -68,11 +55,6 @@ export function acceptanceMessage(caseData: MessageCase): string {
 
 export function unfinishedAcceptanceMessage(caseData: MessageCase): string {
   return toCaseClient(caseData, `「${caseData.name}」目前登記的缺失和改善進度都在這裡，工程全部做完後，我會再請您簽認驗收：`)
-}
-
-export function progressMessage(caseData: MessageCase, beforeSiteWork = false): string {
-  const contents = beforeSiteWork ? '目前進度和要您確認的項目' : '施工進度與付款紀錄'
-  return toCaseClient(caseData, `「${caseData.name}」${contents}都在這裡：`)
 }
 
 export function selectionMessage(caseData: MessageCase, title: string, options: number): string {

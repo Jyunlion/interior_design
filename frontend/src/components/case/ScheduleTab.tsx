@@ -6,7 +6,6 @@ import PhoneConfirm from '../phone/PhoneConfirm.tsx'
 import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
 import { rememberDatesTold } from '../../api/crewWeek.ts'
@@ -41,13 +40,12 @@ import { crewFold } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
-import { nothingMissingText, withoutDrawingUpdates, withoutRepeatedIssues } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
+import { crewMessage, rescheduleReply } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
 import { crewCalendar, nextWorkingDay, offDaysText, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
@@ -101,6 +99,15 @@ import ClashLines from '../schedule/ClashLines.tsx'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
+import { scheduleAnchor } from '../../lib/casePlaces.ts'
+import { withoutDrawingUpdates, withoutRepeatedIssues, nothingMissingText } from '../../lib/readinessGaps.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -130,12 +137,12 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [scheduleFailed, setScheduleFailed] = useState(false)
   const [error, setError] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
-  const contactsInfo = useLoaded(`contacts:${caseData.id}`, api.listCrewContacts)
+  const contactsInfo = useLoaded(`contacts:${caseData.id}`, casePageApi.listCrewContacts)
   const contacts = contactsInfo.value ?? noContacts
   const contactsReady = contactsInfo.phase !== 'loading'
-  const photoListsInfo = useLoaded('photo-lists', api.listPhotoLists)
+  const photoListsInfo = useLoaded('photo-lists', casePageApi.listPhotoLists)
   const photoLists = photoListsInfo.value ?? noPhotoLists
-  const standardsInfo = useLoaded('work-standards', api.listWorkStandards)
+  const standardsInfo = useLoaded('work-standards', casePageApi.listWorkStandards)
   const workStandards = standardsInfo.value ?? noStandards
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
@@ -157,17 +164,17 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
 
-  const { load: loadAssignments } = useFreshLoad(caseData.id, () => api.listCaseSchedule(caseData.id), setAssignments, (failure) => {
+  const { load: loadAssignments } = useFreshLoad(caseData.id, () => casePageApi.listCaseSchedule(caseData.id), setAssignments, (failure) => {
     setScheduleFailed(true)
     setError(errorMessage(failure))
   })
 
   const loadNames = useCallback(() => {
-    api
+    casePageApi
       .listCrews()
       .then(setPastCrews)
       .catch(() => setPastCrews([]))
-    api
+    casePageApi
       .listCrewNameDismissals()
       .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
       .catch(() => undefined)
@@ -352,7 +359,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             onClose={stopAdding}
             closeLabel={created ? '完成' : '取消'}
             onSubmit={async (input) => {
-              const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+              const result = await saveWith(run, () => visitsApi.createCrewAssignment(caseData.id, input))
               setCreated(result.value ?? null)
               return result.ok
             }}
@@ -968,7 +975,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     remove: {
       label: `${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`,
       consequence: crewDeleteConsequence(assignment),
-      onDelete: deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id)),
+      onDelete: deleteThenReload(run, () => visitsApi.deleteCrewAssignment(assignment.id)),
     },
   })
 
@@ -1017,7 +1024,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     keepOpen()
     setDecidingExtras(false)
     void run(async () => {
-      const link = await api.crewAssignmentLink(assignment.id)
+      const link = await casePageApi.crewAssignmentLink(assignment.id)
       if (tellsChanges) {
         setLinkToken('')
         setNews({ assignment, before: assignment.dateChange, token: link.token })
@@ -1067,7 +1074,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           offersShift={offersShift}
           onShift={(input, opener) => shiftLater({ dates: input, crewName: input.crewName, edited: input }, opener)}
           onSubmit={async (input) => {
-            const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
+            const result = await saveWith(run, () => visitsApi.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
               setEditing(false)
               keepOpen()
@@ -1176,7 +1183,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} offersShift={offersShift} onShift={(dates, opener) => shiftLater({ dates }, opener)} />}
       <UnfinishedWork
         items={assignment.unfinished}
-        onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
+        onResolve={(key) => run(() => visitsApi.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
       />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
@@ -1289,8 +1296,8 @@ function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift,
   async function resolve(accept: boolean) {
     setBusy(true)
     await run(async () => {
-      const resolved = accept && workable ? await api.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await api.resolveCrewReschedule(assignment.id, accept)
-      const link = await api.crewAssignmentLink(assignment.id)
+      const resolved = accept && workable ? await visitsApi.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await visitsApi.resolveCrewReschedule(assignment.id, accept)
+      const link = await casePageApi.crewAssignmentLink(assignment.id)
       onResolved({ accepted: accept, assignment: resolved, token: link.token })
     })
     setBusy(false)

@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api } from '../../api/client.ts'
 import type { Case, CaseDocument } from '../../api/types.ts'
 import { filesBesideDrawings, needsFilter, type SheetKind, sheetGroups, sheetsInOrder } from '../../lib/drawingGroups.ts'
 import { type CrewNews, sheetStatus, waitingLines } from '../../lib/drawingStatus.ts'
 import { drawingAnchor, drawingPath, groupInAnchor } from '../../lib/drawingUpdates.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { useLinkOpens } from '../../lib/linkOpens.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
 import { useCaseDrawings } from '../../lib/useCaseDrawings.ts'
@@ -21,6 +19,8 @@ import RowEditor from '../RowEditor.tsx'
 import '../../styles/chip-strip.css'
 import '../../styles/drawing-cabinet.css'
 import '../../styles/drawing-updates.css'
+import { designApi } from '../../api/design.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 type Props = { caseData: Case; anchor?: string; onChanged?: () => void }
 
@@ -80,7 +80,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
   }
 
   async function remove(document: CaseDocument) {
-    await api.deleteDocument(document.id)
+    await designApi.deleteDocument(document.id)
     reloadAll()
   }
 

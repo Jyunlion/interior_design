@@ -1,9 +1,10 @@
 import type { FinalDesign, FinalGroup, FinalKind, FinalRecord, OpenFinalItem, ReadinessGap } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
-import { itemSizesPath } from './itemSizes.ts'
 import { type ListEntry, listFromFinal } from './listEntry.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { itemSizesPath } from './casePlaces.ts'
 import { selectionPath } from './selections.ts'
 
 export const finalKindNames: Record<FinalKind, string> = {

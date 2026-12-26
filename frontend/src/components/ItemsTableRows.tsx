@@ -1,10 +1,10 @@
 import type { LineItemView } from '../api/types.ts'
 import { formatMoney, formatQuantity, unbrokenMoney } from '../lib/format.ts'
 import { type ItemsView, itemsViewLabels, totalLabel } from '../lib/itemSections.ts'
-import { listDetailText } from '../lib/items.ts'
 import Money from './Money.tsx'
 import '../styles/items-table-space.css'
 import '../styles/items-table.css'
+import { listDetailText } from '../lib/tradeGroups.ts'
 
 export function SignedMoney({ amount }: { amount: number }) {
   return amount < 0 ? <span className="money">減 {formatMoney(-amount)}</span> : <Money amount={amount} />

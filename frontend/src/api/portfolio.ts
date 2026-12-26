@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { portfolioAgreementInput, portfolioOrderInput, portfolioSendInput, portfolioWorkCreateInput, portfolioWorkInput } from './portfolioInputs.ts'
 import type { Portfolio, PortfolioAgreementInput, PortfolioLink, PortfolioSendInput, PortfolioSource, PortfolioWork, PortfolioWorkInput } from './types.ts'
+import { request } from './request.ts'
 
 export const portfolioApi = {
   get: () => request<Portfolio>('GET', '/portfolio'),

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CaseDocument, CrewDrawingView } from '../../api/types.ts'
 import type { SheetCrews, WaitingCrew } from '../../lib/crewDrawingNews.ts'
 import { viewRecordText } from '../../lib/drawingUpdates.ts'
@@ -8,6 +7,8 @@ import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import '../../styles/drawing-updates.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type UnseenProps = { crew: WaitingCrew; inBar: boolean; asked: boolean }
 
@@ -19,7 +20,7 @@ function UnseenCrew({ crew: { assignmentId, name, status, title, message }, inBa
   const prepare = useLatestCallback(async () => {
     setBusy(true)
     try {
-      setToken((await api.crewAssignmentLink(assignmentId)).token)
+      setToken((await casePageApi.crewAssignmentLink(assignmentId)).token)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

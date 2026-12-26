@@ -1,10 +1,9 @@
 import type { ClientFeedbackInput } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
-import { taipeiDay } from './dateText.ts'
-import { formatDay } from './schedule.ts'
+import { taipeiDay, formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const clientFeedbackAnchor = 'client-feedback'
-export const caseFeedbackAnchor = 'case-feedback'
 export const maxFeedbackComment = 500
 export const maxFeedbackName = 30
 export const feedbackRatings = [1, 2, 3, 4, 5] as const

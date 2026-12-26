@@ -1,9 +1,9 @@
 import { useEffect, useState, type InputHTMLAttributes, type KeyboardEvent, type Ref } from 'react'
 import type { CatalogItem } from '../api/types.ts'
-import { api } from '../api/client.ts'
 import { catalogSuggestions, suggestionQuery } from '../lib/catalogSuggestions.ts'
 import { isComposing } from '../lib/keyPress.ts'
 import CatalogPrice from './CatalogPrice.tsx'
+import { catalogApi } from '../api/catalog.ts'
 
 type Props = {
   itemKey: string
@@ -37,7 +37,7 @@ function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, o
     }
     let current = true
     const timer = setTimeout(() => {
-      api
+      catalogApi
         .listCatalog(query)
         .then((found) => {
           if (current && Array.isArray(found)) {

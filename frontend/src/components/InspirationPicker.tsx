@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { inspirationsApi } from '../api/inspirations.ts'
 import type { Inspiration, ProposalItemInput } from '../api/types.ts'
 import { type ClientTaste, loadClientTaste } from '../lib/clientTaste.ts'
@@ -13,6 +12,7 @@ import ClientStyles from './ClientStyles.tsx'
 import ErrorText from './ErrorText.tsx'
 import InspirationBoard from './InspirationBoard.tsx'
 import InspirationFilters from './InspirationFilters.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   caseId: number

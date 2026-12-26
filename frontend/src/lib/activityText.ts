@@ -1,13 +1,11 @@
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { activityActor } from './activityActor.ts'
-import { type ListKind, listPath } from './clientList.ts'
-import { askedDocumentTab } from './clientRequests.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
-import { crewIssuesPath } from './crewIssues.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
-import { itemSizesPath } from './itemSizes.ts'
 import { standInPath } from './standInPath.ts'
 import { caseTodosAnchor } from './todos.ts'
+import type { ListKind } from './casePlaces.ts'
+import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath } from './casePlaces.ts'
+import { askedDocumentTab } from './clientRequestNames.ts'
 
 const verbs: Record<ActivityKind, string> = {
   quote_confirmed: '確認了',

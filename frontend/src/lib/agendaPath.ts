@@ -1,4 +1,4 @@
-import { addDays } from './schedule.ts'
+import { addDays } from './dateText.ts'
 
 export function agendaPath(caseId: number, from: 'home' | '' = ''): string {
   return `/cases/${caseId}/agenda${from && `?from=${from}`}`

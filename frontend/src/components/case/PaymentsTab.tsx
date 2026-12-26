@@ -6,17 +6,16 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
-import { billingDueAnchor, milestoneSplitAnchor, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, installmentAnchor, metConditionText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
+import { milestoneSplitAnchor, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, metConditionText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
-import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { openedLabel, receiptOpenedLabel } from '../../lib/linkOpens.ts'
 import { feesComeLast, nextInstallment, whenBillableText } from '../../lib/installmentFold.ts'
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
@@ -57,6 +56,16 @@ import BatchedReport from './BatchedReport.tsx'
 import LookupNote from '../LookupNote.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import '../../styles/billing-due.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { paymentsApi } from '../../api/payments.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { billingDueAnchor, installmentAnchor } from '../../lib/casePlaces.ts'
+import { installmentLabel, billingReadyMilestones } from '../../lib/installments.ts'
+import { paymentShortfall, latestPayment, paymentMethodText } from '../../lib/paymentText.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -108,7 +117,6 @@ function differenceText(difference: number, base: string): string {
   }
   return difference > 0 ? `還差 ${formatMoney(difference)}` : `超過 ${formatMoney(-difference)}`
 }
-
 
 const requestCooldownMs = 800
 
@@ -165,7 +173,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
-  const { load, changed } = useFreshLoad(caseData.id, () => api.listPayments(caseData.id), showLoaded, (failure) => setError(errorMessage(failure)))
+  const { load, changed } = useFreshLoad(caseData.id, () => casePageApi.listPayments(caseData.id), showLoaded, (failure) => setError(errorMessage(failure)))
 
   const today = todayInTaipei()
   const milestones = payments?.milestones ?? []
@@ -218,7 +226,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   async function showEstimates(shown: boolean) {
     setSavingOutlook(true)
     try {
-      setPayments(await api.setPaymentOutlook(caseData.id, !shown))
+      setPayments(await paymentsApi.setPaymentOutlook(caseData.id, !shown))
       changed()
       setError('')
     } catch (failure) {
@@ -250,7 +258,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       inputs.push({ name: draft.name.trim(), amount, percentMilli: draft.percentMilli })
     }
     try {
-      const result = await api.replacePayments(caseData.id, inputs)
+      const result = await paymentsApi.replacePayments(caseData.id, inputs)
       setPayments(result)
       const saved = toDrafts(result.milestones)
       setDrafts(saved)
@@ -290,7 +298,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       return
     }
     try {
-      await api.requestPayment(id, requestDues[id])
+      await paymentsApi.requestPayment(id, requestDues[id])
       setError('')
       setCombinedOpen(false)
       setActiveSend({ kind: 'request', id })
@@ -543,8 +551,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                       opened={findOpen('payment', milestone.id)}
                       onChanged={refresh}
                       onError={setError}
-                      onRetention={(months) => api.setRetention(milestone.id, months)}
-                      onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
+                      onRetention={(months) => paymentsApi.setRetention(milestone.id, months)}
+                      onTrigger={(input) => paymentsApi.setMilestoneTrigger(milestone.id, input)}
                       triggerTrades={payments?.triggerTrades ?? []}
                       requesting={locked}
                       sending={sendingOf(milestone)}
@@ -897,7 +905,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
 
   async function addRevision({ number, name: revisionName }: ExtraRevision) {
     setAddingRevision(true)
-    if (await run(() => api.addExtraRevision(caseData.id, number))) {
+    if (await run(() => paymentsApi.addExtraRevision(caseData.id, number))) {
       setAddedRevision(revisionName)
     } else {
       onChanged()
@@ -912,7 +920,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
       return false
     }
     setFormError('')
-    const added = await run(() => api.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))
+    const added = await run(() => paymentsApi.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))
     if (added) {
       setAdding(false)
       setName('')
@@ -985,7 +993,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
               onRequest={() => onRequest(fee)}
               due={due.includes(fee)}
               plannedDue={fee.id === nextFee?.id || due.includes(fee) ? planDue(fee.id) : undefined}
-              onDelete={fee.designAgreementId ? undefined : deleteThenReload(run, () => api.deleteDesignFee(fee.id))}
+              onDelete={fee.designAgreementId ? undefined : deleteThenReload(run, () => paymentsApi.deleteDesignFee(fee.id))}
             />
           ))}
         </ol>
@@ -1053,7 +1061,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
 
   async function bill() {
     setBusy(true)
-    if (await run(() => api.billAdvances(caseData.id, { name: name.trim(), expenseIds: chosen.map((expense) => expense.id) }))) {
+    if (await run(() => paymentsApi.billAdvances(caseData.id, { name: name.trim(), expenseIds: chosen.map((expense) => expense.id) }))) {
       setExcluded(new Set())
       setName(advanceName)
     }
@@ -1100,7 +1108,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
               sending={sendingOf(advance)}
               onRequest={() => onRequest(advance)}
               plannedDue={planDue(advance.id)}
-              onDelete={deleteThenReload(run, () => api.deleteAdvance(advance.id))}
+              onDelete={deleteThenReload(run, () => paymentsApi.deleteAdvance(advance.id))}
               details={<AdvanceItemList items={advance.advanceItems ?? []} />}
             />
           ))}
@@ -1400,7 +1408,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     const { input } = read
     let paid: PaymentMilestone
     try {
-      paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)
+      paid = fromReport ? await paymentsApi.recordTransferReport(fromReport.id, input) : await paymentsApi.markPaid(milestone.id, input)
     } catch (failure) {
       setPayError(errorMessage(failure))
       return false
@@ -1435,7 +1443,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function dismissReport(report: TransferReport, reason: string) {
     try {
-      setDismissed(await api.dismissTransferReport(report.id, reason))
+      setDismissed(await paymentsApi.dismissTransferReport(report.id, reason))
       stopDismissing(report.id)
       sending.onReply()
       onError('')
@@ -1447,7 +1455,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function handleWaive() {
     try {
-      await api.waiveShortfall(milestone.id)
+      await paymentsApi.waiveShortfall(milestone.id)
       setConfirmingWaive(false)
       onError('')
       onChanged()
@@ -1458,7 +1466,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function recordReminder() {
     try {
-      await api.recordPaymentReminder(milestone.id)
+      await paymentsApi.recordPaymentReminder(milestone.id)
       onError('')
       onChanged()
     } catch (failure) {
@@ -1475,7 +1483,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function handleDue(dueOn: string): Promise<boolean> {
     try {
-      await api.setPaymentDue(milestone.id, dueOn)
+      await paymentsApi.setPaymentDue(milestone.id, dueOn)
       onError('')
       onChanged()
       return true
@@ -1487,7 +1495,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function handleWithdraw() {
     try {
-      await api.withdrawPaymentRequest(milestone.id)
+      await paymentsApi.withdrawPaymentRequest(milestone.id)
       setConfirmingWithdraw(false)
       onError('')
       onChanged()
@@ -1498,7 +1506,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function handleReceiptNo(): Promise<boolean> {
     try {
-      await api.setReceiptNo(milestone.id, receiptNo.normalized)
+      await paymentsApi.setReceiptNo(milestone.id, receiptNo.normalized)
       setEditingReceipt(false)
       onChanged()
       return true
@@ -1512,7 +1520,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   async function openReceipt(paid: PaymentMilestone) {
     try {
-      const linked = paid.shareToken ? paid : await api.receiptLink(paid.id)
+      const linked = paid.shareToken ? paid : await paymentsApi.receiptLink(paid.id)
       setReceiptToken(linked.shareToken)
       sending.onReply()
       onError('')

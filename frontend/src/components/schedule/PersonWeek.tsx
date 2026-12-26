@@ -1,10 +1,10 @@
 import { Link } from 'react-router'
 import type { CrewWeek, CrewWeekPerson } from '../../api/types.ts'
 import { crewWeekMessage } from '../../lib/crewWeekSend.ts'
-import { schedulePath } from '../../lib/schedule.ts'
 import { standInPath } from '../../lib/standInPath.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import WeekVisits from './WeekVisits.tsx'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { person: CrewWeekPerson; week: CrewWeek; today: string; next: boolean; onSent: () => void }
 

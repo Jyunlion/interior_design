@@ -1,8 +1,9 @@
 import type { LightAdditionInput, LightInput } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const maxLightKind = 20
 export const maxLightPurpose = 40

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import { borrowedApi, borrowedPhotoUrl } from '../../api/borrowed.ts'
 import type { BorrowedPlaceInput, BorrowedSample } from '../../api/types.ts'
 import { maxBorrowedAtOnce, returnDayPicks, vendorChoices } from '../../lib/borrowedSamples.ts'
@@ -18,6 +17,8 @@ import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import ReturnDayField from './ReturnDayField.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Piece = { key: number; photoId: number; name: string }
 
@@ -51,7 +52,7 @@ function SampleForm({ sample, vendors, files, caseId, onSaved, onDeleted }: Prop
   const [error, setError] = useState('')
   const { fail, clear, message, errorId, control } = useFieldError<'pieces' | 'vendor' | 'day'>()
   const { cases } = useQuickCases()
-  const selections = useLoaded(place.caseId ? `selections-${place.caseId}` : null, () => api.listSelections(place.caseId))
+  const selections = useLoaded(place.caseId ? `selections-${place.caseId}` : null, () => casePageApi.listSelections(place.caseId))
   const removal = useUndoableUpdate(pieces, setPieces)
 
   const set = (change: Partial<BorrowedPlaceInput>) => setPlace((current) => ({ ...current, ...change }))

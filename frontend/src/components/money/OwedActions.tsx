@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import type { Receivable, Studio } from '../../api/types.ts'
-import { installmentPath } from '../../lib/billingTrigger.ts'
 import { isLate, receivableReminder } from '../../lib/moneyDue.ts'
 import type { Loaded } from '../../lib/useLoaded.ts'
 import LineShareLink from '../LineShareLink.tsx'
+import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedActionsProps = {
   receivable: Receivable

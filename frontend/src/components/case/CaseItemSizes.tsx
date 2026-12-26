@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { errorMessage, itemSizesApi, photoUrl } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
-import { answeredByClient, askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
+import { answeredByClient, askedItems, gapsText, isSizeOnly, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
 import { shareUrlAt } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
@@ -12,6 +12,10 @@ import { useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import '../../styles/item-sizes.css'
+import { itemSizesApi } from '../../api/clientLists.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { itemSizesAnchor } from '../../lib/casePlaces.ts'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
@@ -249,7 +253,7 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
             token={progressToken}
             title={`請業主填 ${toAnswer.length} 項尺寸`}
             message={sizesAskMessage(caseData, toAnswer, shareUrlAt(progressToken, itemSizesAnchor))}
-            onShared={() => void run(() => itemSizesApi.recordAsked(caseData.id))}
+            onShared={() => void run(() => api.recordSizesAsked(caseData.id))}
             onClose={() => setSharing(false)}
           />
         ) : (

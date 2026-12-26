@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CatalogInput, CatalogItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CatalogItemSheet from '../components/CatalogItemSheet.tsx'
@@ -22,6 +21,8 @@ import '../styles/catalog.css'
 import '../styles/chip-strip.css'
 import '../styles/library-find.css'
 import '../styles/list-cards.css'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Editing = { item: CatalogItem | null; place: string }
 
@@ -51,7 +52,7 @@ function CatalogPage() {
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    catalogApi
       .wholeCatalog()
       .then((listed) => {
         if (isLatest()) {
@@ -84,7 +85,7 @@ function CatalogPage() {
     }
     const { item, place } = editing
     try {
-      const saved = item ? await api.updateCatalogItem(item.id, input) : await api.createCatalogItem(input)
+      const saved = item ? await catalogApi.updateCatalogItem(item.id, input) : await catalogApi.createCatalogItem(input)
       const savedPlace = desk ? 'desk' : item && !place.startsWith('trade-') ? place : tradePlace(saved)
       const known = items.some(({ id }) => id === saved.id)
       setItems((current) => (known ? current.map((one) => (one.id === saved.id ? saved : one)) : [saved, ...current]))
@@ -110,7 +111,7 @@ function CatalogPage() {
 
   const saveInPlace: SaveCatalogItem = async (id, input) => {
     try {
-      const saved = await api.updateCatalogItem(id, input)
+      const saved = await catalogApi.updateCatalogItem(id, input)
       startRequest()
       setItems((current) => current.map((one) => (one.id === id ? saved : one)))
       return { saved }
@@ -121,7 +122,7 @@ function CatalogPage() {
 
   async function handleDelete(id: number) {
     try {
-      await api.deleteCatalogItem(id)
+      await catalogApi.deleteCatalogItem(id)
       startRequest()
       setItems((current) => current.filter((item) => item.id !== id))
       setEditing(null)
@@ -133,7 +134,7 @@ function CatalogPage() {
 
   async function deleteUnpriced() {
     try {
-      const { deleted } = await api.deleteUnpricedCatalog()
+      const { deleted } = await catalogApi.deleteUnpricedCatalog()
       setConfirmingBulk(false)
       setOnlyUnpriced(false)
       reloaded(`已刪除 ${deleted} 個未定價項目`)

@@ -1,10 +1,10 @@
 import type { MaterialOrder, Selection, SelectionInput, SelectionSwap, SurfaceSchedule, SwapCrew } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { toCrew } from './myWords.ts'
 import { needsAmount, swapDelta, toPriceForm, type PriceForm, type Priced } from './selectionPrice.ts'
-import { selectionTitle } from './selections.ts'
 import { quoteTenths, quoteUnit, scheduleRooms } from './surfaces.ts'
+import { formatDay } from './dateText.ts'
+import { selectionTitle } from './selectionDecisions.ts'
 
 export type SwapQuantity = Pick<SelectionSwap, 'quantityMilli' | 'unit'>
 

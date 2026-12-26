@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { defectReportsApi } from '../../api/defectReports.ts'
 import type { DefectReport, PunchItem } from '../../api/types.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -7,6 +6,7 @@ import ErrorText from '../ErrorText.tsx'
 import ClientDefectsToAnswer from './ClientDefectsToAnswer.tsx'
 import TellDefectAnswers, { type ToldCase } from './TellDefectAnswers.tsx'
 import '../../styles/defect-reports.css'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { of: ToldCase; items: PunchItem[]; onChanged: () => void }
 

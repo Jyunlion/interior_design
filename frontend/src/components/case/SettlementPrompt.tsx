@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
 import { settlementAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
+import { casePageApi } from '../../api/casePage.ts'
 
 function SettlementPrompt({ caseData, onAlerts }: { caseData: Case; onAlerts: ReportCaseAlerts }) {
   const [needed, setNeeded] = useState(false)
@@ -20,7 +20,7 @@ function SettlementPrompt({ caseData, onAlerts }: { caseData: Case; onAlerts: Re
       return
     }
     let active = true
-    api
+    casePageApi
       .getSettlement(caseData.id)
       .then((overview) => {
         if (active) {

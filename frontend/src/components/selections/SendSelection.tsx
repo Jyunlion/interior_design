@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Selection } from '../../api/types.ts'
 import { selectionMessage } from '../../lib/clientMessages.ts'
 import { selectionAnchor } from '../../lib/selections.ts'
@@ -7,6 +6,8 @@ import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function SendSelection({ caseData, title, options, run }: { caseData: Case; title: string; options: Selection[]; run: Run }) {
   const [token, setToken] = useState('')
@@ -15,7 +16,7 @@ function SendSelection({ caseData, title, options, run }: { caseData: Case; titl
 
   const open = useGuardedSend(async () => {
     try {
-      setToken((await api.selectionsLink(caseData.id)).token)
+      setToken((await selectionsApi.selectionsLink(caseData.id)).token)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -30,7 +31,7 @@ function SendSelection({ caseData, title, options, run }: { caseData: Case; titl
         place={selectionAnchor(first.id)}
         title={`只請業主選「${title}」`}
         message={selectionMessage(caseData, title, options.length)}
-        onShared={() => void run(() => api.recordSelectionAsked(first.id))}
+        onShared={() => void run(() => selectionsApi.recordSelectionAsked(first.id))}
         onClose={() => setToken('')}
         extra={<p className="hint">連結打開就停在這一項，其他選材排在同一頁。</p>}
       />

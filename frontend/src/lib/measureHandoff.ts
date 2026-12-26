@@ -1,8 +1,8 @@
 import { todayInTaipei } from './format.ts'
 import { type KeptRecord, keepRecord } from './keptRecord.ts'
-import { load, store } from './localDrafts.ts'
 import type { MeasureDraft } from './photoDimensions.ts'
 import { shrinkPhoto } from './photoResize.ts'
+import { load, store } from './deviceStore.ts'
 
 export type TakenPhoto = { caseId: number; photo: File; space: string; record: Promise<KeptRecord> }
 

@@ -1,8 +1,6 @@
 import type { Case, Warranty, WarrantyItemInput } from '../api/types.ts'
-import { toCaseClient } from './clientMessages.ts'
 import { slashDate } from './dateText.ts'
-
-export const warrantyCheckinAnchor = 'warranty-checkin'
+import { toCaseClient } from './myWords.ts'
 
 export function warrantyCheckinMessage(caseData: Pick<Case, 'name' | 'clientName'>, warranty: Warranty, link: string): string {
   return toCaseClient(caseData, `「${caseData.name}」的保固將在 ${slashDate(warranty.endsOn)} 到期。到期前想請您在家裡看看有沒有需要處理的地方（漏水、門片、五金等），有的話直接在進度連結的「保固報修」拍照回報，我們會安排處理，謝謝！\n${link}`)

@@ -1,8 +1,8 @@
-import { photoUrl } from '../../api/client.ts'
 import type { ConcealedPhotoGroup } from '../../api/types.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
 import '../../styles/crew-photo-list.css'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 const maxTitleLength = 40
 

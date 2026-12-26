@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewBookEntry, CrewContact, CrewContactInput, CrewPayeeSuggestion } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
@@ -17,6 +16,9 @@ import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useListPlace } from '../lib/useListPlace.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/crew-book.css'
+import { casePageApi } from '../api/casePage.ts'
+import { crewsApi } from '../api/crews.ts'
+import { errorMessage } from '../api/request.ts'
 
 function CrewsPage() {
   const { crewId } = useParams()
@@ -40,13 +42,13 @@ function CrewsPage() {
 
   const { load: loadContacts } = useFreshLoad(
     listKey,
-    async () => (profileOnly ? contacts : api.listCrewContacts()),
+    async () => (profileOnly ? contacts : casePageApi.listCrewContacts()),
     setContacts,
     (failure) => setError(errorMessage(failure)),
   )
   const { load: loadBook } = useFreshLoad(
     listKey,
-    async () => (profileOnly ? book : api.getCrewBook()),
+    async () => (profileOnly ? book : crewsApi.getCrewBook()),
     (loaded) => {
       setBook(loaded)
       setBookError('')
@@ -61,7 +63,7 @@ function CrewsPage() {
 
   async function create(input: CrewContactInput): Promise<boolean> {
     try {
-      const created = await api.createCrewContact(input)
+      const created = await crewsApi.createCrewContact(input)
       setAdding(false)
       setError('')
       setNotice(`✓ 已加入 ${created.name}`)
@@ -76,7 +78,7 @@ function CrewsPage() {
   async function importFromSchedule() {
     setImporting(true)
     try {
-      const result = await api.importCrewContacts()
+      const result = await crewsApi.importCrewContacts()
       setNotice(importNotice(result.imported, result.payeeCandidates.length))
       setCandidates(result.payeeCandidates)
       setError('')
@@ -90,7 +92,7 @@ function CrewsPage() {
   async function addPayee(candidate: CrewPayeeSuggestion) {
     setAddingPayee(true)
     try {
-      await api.createCrewContact({ name: candidate.payee, trades: candidate.trades, phone: '', lineId: '', note: '', aliases: [] })
+      await crewsApi.createCrewContact({ name: candidate.payee, trades: candidate.trades, phone: '', lineId: '', note: '', aliases: [] })
       setCandidates((current) => current.filter((entry) => entry.payee !== candidate.payee))
       setError('')
       reload()

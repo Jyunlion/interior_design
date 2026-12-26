@@ -1,8 +1,9 @@
 import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, WorkCalendar } from '../api/types.ts'
 import { toCrew } from './myWords.ts'
-import { formatDay, formatDayRange, scheduledCrewsOnDay } from './schedule.ts'
 import { sameTrade } from './tradeKey.ts'
 import { crewCalendar, datesBetween, offReason } from './workCalendar.ts'
+import { formatDay, formatDayRange } from './dateText.ts'
+import { scheduledCrewsOnDay } from './crewsOnDay.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
   const wanted = name.trim()

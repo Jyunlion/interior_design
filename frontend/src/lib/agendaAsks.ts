@@ -1,8 +1,9 @@
 import type { AgendaLine, MeetingAgenda } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
-import { clientRequestSourceName } from './clientRequests.ts'
 import { agendaWhen } from './meetingAgenda.ts'
 import { shareUrl } from './share.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { clientRequestSourceName } from './clientRequestNames.ts'
 
 export type AgendaAsk = { text: string; link: string }
 

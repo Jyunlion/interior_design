@@ -1,5 +1,5 @@
-import { request } from './client.ts'
 import type { SiteWallDesk, SiteWallLink } from './types.ts'
+import { request } from './request.ts'
 
 export const siteWallApi = {
   get: (caseId: number) => request<SiteWallDesk>('GET', `/cases/${caseId}/site-wall`),

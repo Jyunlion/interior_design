@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Proposal } from '../../api/types.ts'
 import { chosenOption, reactionSummary } from '../../lib/proposals.ts'
 import { firstPhoto } from '../../lib/proposalSlides.ts'
 import ErrorText from '../ErrorText.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { proposal: Proposal; editable: boolean; onChoose: (optionId: number) => Promise<void>; onExit: () => void }
 

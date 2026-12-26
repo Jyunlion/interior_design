@@ -1,10 +1,11 @@
 import type { ClientItem, ClientItemStatus } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { formatDay, addDays } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { quantityText } from './format.ts'
 
 export const clientItemDueSoonDays = 3
-export const clientItemsAnchor = 'client-items'
 
 export const clientItemAnchor = (id: number) => `client-item-${id}`
 export const suggestedLeadDays = 2
@@ -54,10 +55,6 @@ export function clientItemsDueSummary(items: NamedItem[], today: string): string
 
 export function suggestedNeededBy(startsOn: string): string {
   return addDays(startsOn, -suggestedLeadDays)
-}
-
-export function quantityText(quantity: number): string {
-  return quantity > 1 ? ` ×${quantity}` : ''
 }
 
 function lineItemOverdue(item: LineItem, today?: string): boolean {

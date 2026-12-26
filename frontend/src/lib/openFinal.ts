@@ -1,11 +1,11 @@
 import type { CaseClientTodo, CaseSummary, ClientTodoKind, OpenFinalItem, ReadinessGap } from '../api/types.ts'
 import { expiryLabel } from './attention.ts'
-import { listNames } from './clientList.ts'
 import { remindedOnText } from './clientReminders.ts'
 import { isExpired } from './clientTodoList.ts'
 import { todoExpiresIn } from './clientTodoReminders.ts'
 import { startsSoon } from './crewReadiness.ts'
 import { groupByCrew, type OpenGroup } from './finalDesign.ts'
+import { listNames } from './clientListNames.ts'
 
 type GapKind = ReadinessGap['kind']
 

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewContact } from '../api/types.ts'
 import { payeeContactMatch } from '../lib/crews.ts'
 import ErrorText from './ErrorText.tsx'
+import { crewsApi } from '../api/crews.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   contacts: CrewContact[]
@@ -19,7 +20,7 @@ function PayeeMatchHint({ contacts, payee, onUseName, onAliasAdded }: Props) {
   async function addAlias(contactId: number, alias: string) {
     setBusy(true)
     try {
-      onAliasAdded(await api.addCrewAlias(contactId, alias))
+      onAliasAdded(await crewsApi.addCrewAlias(contactId, alias))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

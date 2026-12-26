@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, installmentPath, metConditionText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
+import { combinedBillingWaitText, earlierUnpaidText, earlyRequestText, metConditionText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
+import { installmentPath } from './casePlaces.ts'
+import { billingReadyMilestones } from './installments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,

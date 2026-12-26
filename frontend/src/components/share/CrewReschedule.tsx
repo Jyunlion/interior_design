@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
 import { pastLastDay } from '../../lib/crewFocus.ts'
-import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 
 const maxReasonLength = 300
 
@@ -73,7 +74,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     setBusy(true)
     try {
       onUpdated(
-        await api.requestCrewReschedule(token, {
+        await crewShareApi.requestCrewReschedule(token, {
           name: name.trim(),
           startsOn,
           endsOn,

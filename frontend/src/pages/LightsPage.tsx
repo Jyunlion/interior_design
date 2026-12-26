@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { lightsApi } from '../api/client.ts'
 import type { Light, LightInput, LightLine, LightList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import LightComposer from '../components/LightComposer.tsx'
@@ -12,7 +11,7 @@ import ListCopy from '../components/ListCopy.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { spaceOf } from '../lib/brightness.ts'
-import { listPath, waitsForChange } from '../lib/clientList.ts'
+import { waitsForChange } from '../lib/clientList.ts'
 import { lightsReminderMessage } from '../lib/listReminders.ts'
 import { lightQuote, lightsForQuote } from '../lib/lightQuote.ts'
 import { isRequestedLight, lightAmountText, lightChanges, lightInputOf, lightsMessage, lightsNotListed, lightSpecText, lightsTotalText, lightTitle } from '../lib/lights.ts'
@@ -21,9 +20,12 @@ import { listBackPath } from '../lib/listEntry.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
 import type { SheetNotice } from '../lib/sheetNotices.ts'
 import { lightGaps, sharedLightSpecs } from '../lib/sheetSummaries.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { lightsApi } from '../api/clientLists.ts'
+import { listPath } from '../lib/casePlaces.ts'
 
 async function lightsOf(caseId: number): Promise<LightInput[]> {
-  const { lights } = await lightsApi.list(caseId)
+  const { lights } = await casePageApi.listLights(caseId)
   return lights.filter((light) => !isRequestedLight(light)).map(lightInputOf)
 }
 

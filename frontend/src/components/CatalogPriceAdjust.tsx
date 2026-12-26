@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CatalogPriceAdjustResult } from '../api/types.ts'
 import { defaultPriceAdjustSettings, parseRule, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import ErrorText from './ErrorText.tsx'
 import { PriceAdjustForm, PriceAdjustPreview } from './PriceAdjustForm.tsx'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   onAdjusted: (message: string) => void
@@ -44,7 +45,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     }
     const timer = setTimeout(() => {
       const isLatest = startRequest()
-      api
+      catalogApi
         .previewCatalogPriceAdjust(JSON.parse(requestKey))
         .then((result) => {
           if (isLatest()) {
@@ -70,7 +71,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     }
     setBusy(true)
     try {
-      const result = await api.adjustCatalogPrices(request)
+      const result = await catalogApi.adjustCatalogPrices(request)
       close()
       onAdjusted(adjustedMessage(result))
     } catch (failure) {

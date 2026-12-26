@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
@@ -13,6 +12,8 @@ import DocumentLink from './DocumentLink.tsx'
 import NextStep from './NextStep.tsx'
 import PrintSignatures from './PrintSignatures.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { shareSignatureUrl } from '../../api/shareUrls.ts'
 
 type Props = UpdateProps & { agreement: ShareDesignAgreement; questions?: ShareQuestions }
 
@@ -38,7 +39,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
   }, [submitted])
 
   async function sign(name: string, signature: string) {
-    const view = await api.confirmShare(token, name, { signature })
+    const view = await shareApi.confirmShare(token, name, { signature })
     setSubmitted(true)
     return view
   }

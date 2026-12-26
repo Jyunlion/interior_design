@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import type { ProposalOption, ProposalReaction, ProposalSection } from '../api/types.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import { isGenericTitle, sharedCaption } from '../lib/proposalCaptions.ts'
@@ -10,6 +9,7 @@ import PaintBand from './PaintBand.tsx'
 import PhotoMarks, { MarkedAs } from './PhotoMarks.tsx'
 import PhotoViewer from './present/PhotoViewer.tsx'
 import '../styles/proposal-board.css'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 type Photos = {
   photoSrc: (id: number) => string

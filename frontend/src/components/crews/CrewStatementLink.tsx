@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { CrewContactDetail } from '../../api/types.ts'
 import { crewStatementMessage } from '../../lib/crews.ts'
 import { replySummary, replyTotals } from '../../lib/crewStatementReply.ts'
@@ -8,12 +7,13 @@ import { shareUrl } from '../../lib/share.ts'
 import { useCrewLink } from '../../lib/useCrewLink.ts'
 import CrewFold from './CrewFold.tsx'
 import CrewLinkPanel from './CrewLinkPanel.tsx'
+import { crewsApi } from '../../api/crews.ts'
 
 type Props = { detail: CrewContactDetail; onChanged: () => void }
 
 function CrewStatementLink({ detail, onChanged }: Props) {
   const { contact, statementToken: token, latestStatementReply: reply } = detail
-  const link = useCrewLink({ make: () => api.crewStatementLink(contact.id), revoke: () => api.revokeCrewStatementLink(contact.id), onChanged })
+  const link = useCrewLink({ make: () => crewsApi.crewStatementLink(contact.id), revoke: () => crewsApi.revokeCrewStatementLink(contact.id), onChanged })
   const [sendEmptyAnyway, setSendEmptyAnyway] = useState(false)
   const questioned = reply !== null && reply.status !== 'ok'
   const [open, setOpen] = useState(questioned)

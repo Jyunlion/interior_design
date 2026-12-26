@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
-import { request } from '../../api/client.ts'
 import type { PortfolioSource } from '../../api/types.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
+import { request } from '../../api/request.ts'
 
 function CasePortfolio({ caseId }: { caseId: number }) {
   const { value: source } = useLoaded(`case-portfolio:${caseId}`, () => request<PortfolioSource>('GET', `/cases/${caseId}/portfolio-source`))

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { Case, CrewReadiness } from '../../api/types.ts'
-import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
+import { startsSoon } from '../../lib/crewReadiness.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import PhoneConfirm from '../phone/PhoneConfirm.tsx'
 import MoreRows from '../MoreRows.tsx'
 import ReadinessGapRow from './ReadinessGapRow.tsx'
 import '../../styles/crew-readiness.css'
+import { readinessGapText } from '../../lib/readinessGaps.ts'
 
 const shownGaps = 2
 

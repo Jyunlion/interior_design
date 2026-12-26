@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Proposal } from '../../api/types.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import { chosenText, decidedInPerson, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
 import { presentPath } from '../../lib/proposalSlides.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import '../../styles/proposal-list.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { designApi } from '../../api/design.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'confirmed') {
@@ -58,7 +62,7 @@ function ProposalsTab({ caseData }: { caseData: Case }) {
   const findOpen = useLinkOpens(caseData.id)
 
   useEffect(() => {
-    api
+    casePageApi
       .listProposals(caseData.id)
       .then(setProposals)
       .catch((failure) => setError(errorMessage(failure)))
@@ -67,7 +71,7 @@ function ProposalsTab({ caseData }: { caseData: Case }) {
   async function create() {
     setBusy(true)
     try {
-      const proposal = await api.createProposal(caseData.id, starterProposal())
+      const proposal = await designApi.createProposal(caseData.id, starterProposal())
       navigate(`/proposals/${proposal.id}`)
     } catch (failure) {
       setError(errorMessage(failure))

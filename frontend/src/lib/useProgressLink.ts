@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 export type ProgressLink = {
   token: string
@@ -25,7 +26,7 @@ export function useProgressLink(caseId: number): ProgressLink {
 
   function show() {
     return attempt(async () => {
-      const { token } = await api.progressLink(caseId)
+      const { token } = await casePageApi.progressLink(caseId)
       setLink({ caseId, token, shown: true })
     })
   }
@@ -40,7 +41,7 @@ export function useProgressLink(caseId: number): ProgressLink {
     hide: () => setLink({ caseId, token, shown: false }),
     revoke: () =>
       attempt(async () => {
-        await api.revokeShareLink(token)
+        await casePageApi.revokeShareLink(token)
         setLink({ caseId, token: '', shown: false })
       }),
   }

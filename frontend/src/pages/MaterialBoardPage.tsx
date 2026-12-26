@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, studioLogoApi, studioLogoUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, ProposalOption } from '../api/types.ts'
@@ -13,6 +13,9 @@ import { chosenOption } from '../lib/proposals.ts'
 import { spacePath, spacesPath } from '../lib/spacePaths.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/material-board.css'
+import { designApi } from '../api/design.ts'
+import { studioLogoApi } from '../api/studioLogo.ts'
+import { studioLogoUrl } from '../api/fileUrls.ts'
 
 type Found = { materials: Material[] } | { spaces: CaseSpaces; proposal: Proposal | null }
 
@@ -22,7 +25,7 @@ async function find(caseId: number, proposalId: number): Promise<Found> {
   if (caseId === 0) {
     return { materials: await materialsApi.list() }
   }
-  const [spaces, proposal] = await Promise.all([spacesApi.get(caseId), proposalId ? api.getProposal(proposalId) : null])
+  const [spaces, proposal] = await Promise.all([spacesApi.get(caseId), proposalId ? designApi.getProposal(proposalId) : null])
   return { spaces, proposal }
 }
 

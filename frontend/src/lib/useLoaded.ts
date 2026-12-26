@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, errorMessage } from '../api/client.ts'
 import { loadWithin } from './loadWithin.ts'
 import { useLatestCallback } from './useLatestCallback.ts'
+import { ApiError, errorMessage } from '../api/request.ts'
 
 type State<T> = { key: string | null; phase: 'loading' | 'ready' | 'failed'; value: T | null; error: string; missing: boolean }
 

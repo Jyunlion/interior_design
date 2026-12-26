@@ -1,7 +1,6 @@
 import type { CrewNeighbor, ShareCrew } from '../api/types.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, formatDay, addDays } from './dateText.ts'
 import { daysBetween } from './todos.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { crewCalendar, datesBetween, endAfterWorkingDays, entersOn, nextWorkingDay, nobodyWorksBetween, offDayText, offReason, workingDaysBetween } from './workCalendar.ts'
 
 export const rescheduleReasons = ['前一個工地延誤', '天候（下雨）', '身體不適', '材料未到', '其他'] as const

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { drawStroke, fitSize, isMeaningful, lineWidthFor, markupColors, type MarkupTool, type Stroke, toCanvasPoint } from '../lib/markup.ts'
 import ErrorText from './ErrorText.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   src: string

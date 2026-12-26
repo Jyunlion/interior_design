@@ -1,12 +1,12 @@
-import { photoUrl } from '../api/client.ts'
 import { materialPhotoUrl } from '../api/materials.ts'
 import type { CaseSpaces, Material, Proposal, ProposalColor, ProposalItem, SpaceBoard, SpaceChoice, SpaceSheet } from '../api/types.ts'
 import { type BoardColor, type BoardContent, type BoardFormat, type BoardPiece, type BoardStudio, type BoardStyle, mostColors, mostPieces } from './boardLayout.ts'
 import { choicesHere } from './boardPieces.ts'
 import { withoutPrices } from './boardText.ts'
-import { isFields, load, store } from './localDrafts.ts'
 import { isGenericTitle } from './proposalCaptions.ts'
 import { chosenOption } from './proposals.ts'
+import { photoUrl } from '../api/fileUrls.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type SourcePiece = BoardPiece & { url: string; offered: boolean; scene: boolean; cover?: boolean }
 

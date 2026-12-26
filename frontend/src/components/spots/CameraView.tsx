@@ -1,10 +1,10 @@
 import { type ChangeEvent, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { thumbUrl } from '../../api/client.ts'
 import { centreCrop } from '../../lib/photoSpots.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { type Camera, captureFrame, isHandheld } from '../../lib/useCamera.ts'
 import { useWakeLock } from '../../lib/useWakeLock.ts'
 import CameraBar from './CameraBar.tsx'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type Reference = { url: string; label: string; day: string }
 

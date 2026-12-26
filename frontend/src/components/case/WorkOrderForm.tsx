@@ -1,7 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import type { CrewWorkOrderInput, WorkOrderPayment } from '../../api/types.ts'
-import { lineTitle } from '../../lib/crewPrices.ts'
-import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, percentTotal, type StagePercents, workOrderTitle, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
+import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, percentTotal, type StagePercents, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
 import { payMoments } from '../../lib/payStages.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -12,6 +11,7 @@ import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/work-order.css'
+import { lineTitle, workOrderTitle } from '../../lib/workOrderText.ts'
 
 type Choice<T> = { value: T; label: string }
 

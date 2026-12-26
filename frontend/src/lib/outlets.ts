@@ -1,8 +1,9 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import type { ListCount } from './listQuote.ts'
 import type { SizeRule } from './sizeCheck.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const maxOutletKind = 20
 export const maxOutletPurpose = 40

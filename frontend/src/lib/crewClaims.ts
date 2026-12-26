@@ -5,40 +5,11 @@ import { monthDay } from './dateText.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { toCrew } from './myWords.ts'
 import { countedPay } from './payBalance.ts'
-
-export const crewClaimsAnchor = 'crew-claims'
+import { claimStatusBadge, claimStatusLabel } from './crewClaimStatus.ts'
 
 export const maxClaimAmount = 99_999_999
 export const maxClaimDescription = 200
 export const maxClaimPhotos = 3
-
-const statusLabels: Record<ShareCrewClaimStatus, string> = {
-  pending: '待核對',
-  recorded: '已記帳',
-  paid: '已付款',
-  returned: '退回',
-  withdrawn: '已撤回',
-}
-
-const statusBadges: Record<ShareCrewClaimStatus, string> = {
-  pending: 'open',
-  recorded: 'sent',
-  paid: 'paid',
-  returned: 'rejected',
-  withdrawn: 'draft',
-}
-
-export function claimStatusLabel(status: ShareCrewClaimStatus): string {
-  return statusLabels[status]
-}
-
-export function claimStatusBadge(status: ShareCrewClaimStatus): string {
-  return statusBadges[status]
-}
-
-export function designerClaimStatus(claim: Pick<CrewClaim, 'status' | 'expensePaid'>): ShareCrewClaimStatus {
-  return claim.status === 'recorded' && claim.expensePaid ? 'paid' : claim.status
-}
 
 export function parseClaimAmount(text: string): number | null {
   const amount = parseMoney(text)
@@ -51,10 +22,6 @@ export function pendingClaimCount(claims: { status: ShareCrewClaimStatus }[]): n
 
 export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): string {
   return claim.crewName.trim() || claim.claimant
-}
-
-export function shortfallReason({ amount, expenseAmount, adjustReason }: Pick<CrewClaim, 'amount' | 'expenseAmount' | 'adjustReason'>): string {
-  return expenseAmount != null && expenseAmount < amount ? (adjustReason ?? '') : ''
 }
 
 export function statementClaimStatus(claim: { status: ShareCrewClaimStatus; resubmitted: boolean }): { label: string; badge: string } {

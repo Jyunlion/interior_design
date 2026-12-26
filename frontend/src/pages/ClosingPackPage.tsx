@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { ShareClosing, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -13,6 +12,8 @@ import { slashDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
 import { longestWarranty } from '../lib/warranty.ts'
 import { useStudioLook } from '../lib/useStudioLook.ts'
+import { shareApi } from '../api/share.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Progress = NonNullable<ShareView['progress']>
 
@@ -99,7 +100,6 @@ function Handover({ handover }: { handover: NonNullable<ShareClosing['handover']
   )
 }
 
-
 function Payments({ progress }: { progress: Progress }) {
   const money = progress.money
   const sections = [
@@ -161,7 +161,7 @@ function ClosingPackPage() {
   useStudioLook(view?.color)
 
   useEffect(() => {
-    Promise.all([api.getShare(token), api.getShareClosing(token)])
+    Promise.all([shareApi.getShare(token), shareApi.getShareClosing(token)])
       .then(([shared, extra]) => {
         if (shared.kind !== 'progress') {
           throw new Error('這個連結沒有結案資料')

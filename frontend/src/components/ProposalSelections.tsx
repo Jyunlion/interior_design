@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import { materialsApi } from '../api/materials.ts'
 import type { Proposal, ProposalSelection, Selection } from '../api/types.ts'
 import { chosenMaterials, likelyMaterial, pretickedMaterial, type ProposalMaterial } from '../lib/proposalSelections.ts'
@@ -15,6 +14,10 @@ import SaveToLibrary from './case/SaveToLibrary.tsx'
 import ErrorText from './ErrorText.tsx'
 import LoadRetryNotice from './LoadRetryNotice.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { designApi } from '../api/design.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 const reactionBadges = {
   like: { label: '業主喜歡', className: 'badge--confirmed' },
@@ -26,9 +29,9 @@ const noTrades: string[] = []
 
 function ProposalSelections({ proposal }: { proposal: Proposal }) {
   const [made, setMade] = useState<ProposalSelection[] | null>(null)
-  const selectionsInfo = useLoaded(`selections:${proposal.caseId}`, () => api.listSelections(proposal.caseId))
+  const selectionsInfo = useLoaded(`selections:${proposal.caseId}`, () => casePageApi.listSelections(proposal.caseId))
   const selections = selectionsInfo.value ?? noSelections
-  const scheduleInfo = useLoaded(`schedule:${proposal.caseId}`, () => api.listCaseSchedule(proposal.caseId).then(openTrades))
+  const scheduleInfo = useLoaded(`schedule:${proposal.caseId}`, () => casePageApi.listCaseSchedule(proposal.caseId).then(openTrades))
   const scheduled = scheduleInfo.value ?? noTrades
   const creation = useWhenLoaded([selectionsInfo, scheduleInfo], () => void create())
   const [ticks, setTicks] = useState<Record<number, boolean>>({})
@@ -41,7 +44,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
 
   useEffect(() => {
     let active = true
-    api
+    designApi
       .listProposalSelections(proposal.id)
       .then((list) => active && setMade(list))
       .catch((failure) => active && setError(errorMessage(failure)))
@@ -74,7 +77,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
     setError('')
     try {
       const items = ticked.map((material) => ({ itemId: material.id, name: nameOf(material), trade: tradeOf(material) }))
-      setMade(await api.createProposalSelections(proposal.id, { items }))
+      setMade(await designApi.createProposalSelections(proposal.id, { items }))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

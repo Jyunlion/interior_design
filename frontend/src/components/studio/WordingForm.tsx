@@ -1,6 +1,5 @@
 import { type FormEvent, useId, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { MessageStyle, MessageVoice, Studio } from '../../api/types.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { type ExampleKind, kindNames } from '../../lib/messageExamples.ts'
@@ -11,6 +10,8 @@ import ErrorText from '../ErrorText.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import MessagePreview from './MessagePreview.tsx'
 import '../../styles/wording.css'
+import { studioApi } from '../../api/studio.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const audiences: [Audience, string][] = [
   ['client', '給業主'],
@@ -106,7 +107,7 @@ function WordingForm({ studio, returnTo, onSaved }: Props) {
     setBusy(true)
     setNotice('')
     try {
-      const saved = await api.updateStudio({ messageStyle: trimmed(next) })
+      const saved = await studioApi.updateStudio({ messageStyle: trimmed(next) })
       setStyle(saved.messageStyle ?? noStyle)
       onSaved(saved)
       setError('')

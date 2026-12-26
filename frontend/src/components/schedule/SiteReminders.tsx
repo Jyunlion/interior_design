@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router'
 import type { Case, CaseCrewAssignment, CrewContact, ShiftNotice } from '../../api/types.ts'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
-import { formatDayRange, scheduleAnchor } from '../../lib/schedule.ts'
 import { siteReminderText, type SiteReminder } from '../../lib/siteReminders.ts'
 import { useGuardedClose } from '../../lib/unsavedEdits.ts'
 import CaseDelayRisks from '../case/CaseDelayRisks.tsx'
@@ -11,6 +10,8 @@ import { AddedAfterDone, NeverScheduled } from '../case/ConstructionScope.tsx'
 import DirectoryHint from './DirectoryHint.tsx'
 import ShiftPending from './ShiftPending.tsx'
 import '../../styles/reminders.css'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { scheduleAnchor } from '../../lib/casePlaces.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 

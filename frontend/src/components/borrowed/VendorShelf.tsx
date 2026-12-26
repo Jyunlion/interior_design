@@ -3,10 +3,10 @@ import { Link } from 'react-router'
 import type { BorrowedSample } from '../../api/types.ts'
 import { borrowedPagePath } from '../../lib/borrowedPath.ts'
 import { extendMessage, returnMessage, returnState, returnText, sampleLabel, sampleTitle, type VendorSamples } from '../../lib/borrowedSamples.ts'
-import { addDays, formatDay } from '../../lib/schedule.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import ReturnDayField from './ReturnDayField.tsx'
 import SamplePhoto from './SamplePhoto.tsx'
+import { formatDay, addDays } from '../../lib/dateText.ts'
 
 type Props = {
   group: VendorSamples

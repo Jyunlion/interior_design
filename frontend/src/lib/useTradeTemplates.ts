@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { TradeLines } from './tradeLists.ts'
 import type { TradeTemplate } from './tradeTemplates.ts'
+import { errorMessage } from '../api/request.ts'
 
 export type StoredTemplate = TradeTemplate & { key: number }
 

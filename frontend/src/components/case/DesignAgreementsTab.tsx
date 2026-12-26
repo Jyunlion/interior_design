@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, DesignAgreement } from '../../api/types.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
+import { designApi } from '../../api/design.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 function statusLine(agreement: DesignAgreement, findOpen: FindOpen): string {
   if (agreement.status === 'confirmed') {
@@ -50,7 +54,7 @@ function DesignAgreementsTab({ caseData, onChanged }: { caseData: Case; onChange
   async function create() {
     setBusy(true)
     try {
-      const agreement = await api.startDesignAgreement(caseData.id)
+      const agreement = await designApi.startDesignAgreement(caseData.id)
       navigate(`/design-agreements/${agreement.id}`)
     } catch (failure) {
       setError(errorMessage(failure))

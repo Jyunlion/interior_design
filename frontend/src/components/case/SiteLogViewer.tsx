@@ -1,11 +1,11 @@
 import { useContext } from 'react'
 import { useNavigate } from 'react-router'
-import { photoUrl } from '../../api/client.ts'
 import type { Case, SiteLog } from '../../api/types.ts'
 import { CaseDimensionsContext, drawPath, mayDraw } from '../../lib/caseDimensions.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import PhotoViewer, { type ViewerAction } from '../present/PhotoViewer.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { caseData: Case; logs: SiteLog[]; viewed: number; onClose: () => void }
 

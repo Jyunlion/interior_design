@@ -1,9 +1,10 @@
 import { Link } from 'react-router'
 import type { CrewDoneChange, ListWaiting } from '../../api/types.ts'
-import { type ListKind, listPath } from '../../lib/clientList.ts'
 import { doneChangeLines, doneChangeTitle } from '../../lib/crewChanges.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import '../../styles/needs.css'
+import type { ListKind } from '../../lib/casePlaces.ts'
+import { listPath } from '../../lib/casePlaces.ts'
 
 type WaitingProps = { caseId: number; kind: ListKind; name: string; waiting?: ListWaiting }
 

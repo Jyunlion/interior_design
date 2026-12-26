@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CashBalance, CashFlow, Workload } from '../api/types.ts'
-import { addDays } from '../lib/schedule.ts'
 import { announceRecorded } from '../lib/recorded.ts'
 import { keepTrial } from '../lib/useCashTrial.ts'
 import CashFlowPage from './CashFlowPage.tsx'
+import { addDays } from '../lib/dateText.ts'
 
 const flow: CashFlow = {
   today: '2026-12-09',

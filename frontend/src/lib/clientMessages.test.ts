@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  acceptanceMessage,
-  changeAmountText,
-  changeOrderMessage,
-  changeOrderSummary,
-  progressMessage,
-  quoteMessage,
-  selectionsMessage,
-  toCaseClient,
-} from './clientMessages.ts'
+import { acceptanceMessage, changeOrderMessage, changeOrderSummary, quoteMessage, selectionsMessage } from './clientMessages.ts'
+import { toCaseClient } from './myWords.ts'
+import { changeAmountText } from './format.ts'
+import { progressMessage } from './progressStage.ts'
 
 const wang = { name: '王宅', clientName: '王先生' }
 const lin = { name: '林太太 中和浴室翻新', clientName: '林太太' }

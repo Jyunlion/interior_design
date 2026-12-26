@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { errorMessage, leadApi } from '../../api/client.ts'
 import type { Lead } from '../../api/types.ts'
 import { leadTitle } from '../../lib/leads.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
+import { leadApi } from '../../api/leads.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => void; onCancel: () => void }) {
   const [reason, setReason] = useState('')

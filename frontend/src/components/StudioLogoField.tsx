@@ -1,10 +1,12 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { errorMessage, studioLogoApi, studioLogoUrl } from '../api/client.ts'
 import type { StudioLogo } from '../api/types.ts'
 import { logoAlt } from '../lib/logoAlt.ts'
 import { isLogoType, logoAccept, shrinkLogo } from '../lib/logoResize.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/studio-logo.css'
+import { studioLogoApi } from '../api/studioLogo.ts'
+import { studioLogoUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function StudioLogoField({ studioName, onLogo }: { studioName: string; onLogo?: (logo: StudioLogo | null) => void }) {
   const [logo, setLogo] = useState<StudioLogo | null>(null)

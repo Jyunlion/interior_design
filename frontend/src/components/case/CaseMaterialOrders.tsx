@@ -1,20 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { materialOrderFrom } from '../../lib/materials.ts'
-import {
-  materialOrderAlert,
-  materialOrderArrived,
-  materialOrderCanExpense,
-  materialOrderDay,
-  materialOrdersAnchor,
-  materialOrderToInput,
-  maxMaterialOrderItem,
-  selectionOrderItem,
-} from '../../lib/materialOrders.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { materialOrderAlert, materialOrderArrived, materialOrderCanExpense, materialOrderDay, materialOrderToInput, maxMaterialOrderItem, selectionOrderItem } from '../../lib/materialOrders.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
 import { orderableSelections } from '../../lib/selections.ts'
@@ -38,6 +27,11 @@ import { useLoaded } from '../../lib/useLoaded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import '../../styles/selection-orders.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
 
 type Trades = CaseMaterialOrdersData['trades']
 
@@ -63,7 +57,7 @@ function MaterialOrderForm({ caseId, initial, isNew = false, trades, onSave, onD
   const [picking, setPicking] = useState(false)
   const listId = useId()
   const form = useRef<HTMLFormElement>(null)
-  const selectionsInfo = useLoaded(`selections:${caseId}`, () => api.listSelections(caseId))
+  const selectionsInfo = useLoaded(`selections:${caseId}`, () => casePageApi.listSelections(caseId))
   const selections = orderableSelections(selectionsInfo.value ?? [], opened.selectionId)
 
   function set<K extends keyof MaterialOrderInput>(key: K, value: MaterialOrderInput[K]) {
@@ -322,7 +316,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
 
   const { load } = useFreshLoad(
     `${caseData.id}:${refresh}`,
-    () => api.listMaterialOrders(caseData.id),
+    () => casePageApi.listMaterialOrders(caseData.id),
     (next) => {
       setData(next)
       onLoaded?.(next.orders)
@@ -381,7 +375,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
           initial={emptyInput(today)}
           isNew
           trades={data.trades}
-          onSave={(input) => run(() => api.createMaterialOrder(caseData.id, input), 'new')}
+          onSave={(input) => run(() => selectionsApi.createMaterialOrder(caseData.id, input), 'new')}
           onCancel={() => rows.close('new')}
         />
       </RowEditor>
@@ -395,8 +389,8 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                     caseId={caseData.id}
                     initial={materialOrderToInput(order)}
                     trades={data.trades}
-                    onSave={(input) => run(() => api.updateMaterialOrder(order.id, input), order.id)}
-                    onDelete={() => run(() => api.deleteMaterialOrder(order.id), order.id)}
+                    onSave={(input) => run(() => selectionsApi.updateMaterialOrder(order.id, input), order.id)}
+                    onDelete={() => run(() => selectionsApi.deleteMaterialOrder(order.id), order.id)}
                     onCancel={() => rows.close(order.id)}
                   />
                 </RowEditor>
@@ -417,8 +411,8 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
                   load()
                   onChanged()
                 }}
-                onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
-                onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
+                onArrived={() => void toggleArrival(order, () => selectionsApi.markMaterialOrderArrived(order.id))}
+                onReopen={() => void toggleArrival(order, () => selectionsApi.reopenMaterialOrder(order.id))}
                 onSaved={(saved) => {
                   setData((current) => current && { ...current, orders: current.orders.map((other) => (other.id === saved.id ? saved : other)) })
                   onChanged()

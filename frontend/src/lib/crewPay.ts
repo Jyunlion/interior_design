@@ -4,7 +4,8 @@ import { formatMoney, formatShortDateTime } from './format.ts'
 import { toCrew } from './myWords.ts'
 import { countedPay, directText, payBalance } from './payBalance.ts'
 import { tradeKey } from './tradeKey.ts'
-import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
+import { pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
+import { crewOrderWaiting } from './workOrderText.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
   return payBalance(pay.agreed, countedPay(pay)).left

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage, taxPeriodExportUrl } from '../api/client.ts'
 import type { TaxPeriodReport } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -10,6 +9,9 @@ import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { taxPeriodExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function Totals({ report }: { report: TaxPeriodReport }) {
   const output = report.outputTotals
@@ -315,7 +317,7 @@ function TaxPeriodPage() {
 
   useMoneyLoad(
     period,
-    () => api.taxPeriodReport(period),
+    () => reportsApi.taxPeriodReport(period),
     (loaded) => {
       setReport(loaded)
       setError('')

@@ -1,7 +1,7 @@
 import type { Activity, ActivityKind, Case, TaskSnoozeClearInput } from '../api/types.ts'
 import { taipeiDay } from './dateText.ts'
 import type { HomeTask } from './homeTasks.ts'
-import type { TaskGroup } from './todayTasks.ts'
+import type { TaskGroup } from './taskOrder.ts'
 
 export type ReplyFeed = { waiting: Activity[]; since: string }
 

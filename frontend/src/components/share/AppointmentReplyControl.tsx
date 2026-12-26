@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
 import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText } from '../../lib/appointments.ts'
 import { missingNameError, useSignerField, type SignerField } from '../../lib/signerName.ts'
@@ -7,6 +6,8 @@ import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string; onSent?: (text: string) => void; sent?: string }
 
@@ -34,7 +35,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
     setBusy(true)
     try {
       signer.remember(name)
-      const view = await api.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message, seen: seenContent(appointment.fingerprint) })
+      const view = await shareApi.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message, seen: seenContent(appointment.fingerprint) })
       onSent?.(sentReplyText(appointment, status))
       onUpdated(view)
       setError('')

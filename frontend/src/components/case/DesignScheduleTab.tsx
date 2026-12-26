@@ -1,5 +1,4 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { api, designStepsApi, errorMessage } from '../../api/client.ts'
 import type { Case, DesignSchedule, DesignStep } from '../../api/types.ts'
 import {
   agreedBasisText,
@@ -25,6 +24,10 @@ import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import '../../styles/design-schedule.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { designStepsApi } from '../../api/designSteps.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case; onChanged?: () => void }
 
@@ -140,7 +143,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
 
   async function prepare() {
     try {
-      onToken(schedule.progressToken || (await api.progressLink(caseData.id)).token)
+      onToken(schedule.progressToken || (await casePageApi.progressLink(caseData.id)).token)
       setOpen(true)
     } catch (failure) {
       onError(failure)
@@ -168,7 +171,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
           {pastEnd && schedule.agreedEnd && <p className="text-warning">{agreedEndText(pastEnd, schedule.agreedEnd)}</p>}
         </>
       }
-      onShared={() => void api.recordShareLinkSent(schedule.progressToken).catch(() => undefined)}
+      onShared={() => void casesApi.recordShareLinkSent(schedule.progressToken).catch(() => undefined)}
     />
   )
 }
@@ -183,8 +186,8 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
   const today = todayInTaipei()
 
   const load = useCallback(() => {
-    designStepsApi
-      .schedule(caseId)
+    casePageApi
+      .getDesignSchedule(caseId)
       .then(setSchedule)
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])

@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api/client.ts'
-import type { LinkOpen, PaymentMilestone, ShareKind } from '../api/types.ts'
+import type { LinkOpen, PaymentMilestone } from '../api/types.ts'
 import { formatShortDateTime } from './format.ts'
 
 export function openedLabel(open: LinkOpen | undefined, reader = '業主'): string {
@@ -17,20 +15,4 @@ export function receiptOpenedLabel(open: LinkOpen | undefined, milestone: Pick<P
     return '業主還沒開啟收據'
   }
   return `業主 ${formatShortDateTime(open.lastOpenedAt)} 已開啟收據`
-}
-
-export type FindOpen = (kind: ShareKind, targetId: number) => LinkOpen | undefined
-
-export function useLinkOpens(caseId: number): FindOpen {
-  const [opens, setOpens] = useState<LinkOpen[]>([])
-  useEffect(() => {
-    if (!caseId) {
-      return
-    }
-    api
-      .listLinkOpens(caseId)
-      .then(setOpens)
-      .catch(() => setOpens([]))
-  }, [caseId])
-  return (kind, targetId) => opens.find((open) => open.kind === kind && open.targetId === targetId)
 }

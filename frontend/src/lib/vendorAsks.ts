@@ -1,8 +1,8 @@
 import type { MaterialOrder } from '../api/types.ts'
 import { remindAgainDays } from './clientTodoReminders.ts'
 import { formatShortDate } from './format.ts'
-import { addDays } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { addDays } from './dateText.ts'
 
 type AskedOrder = Pick<MaterialOrder, 'askedOn' | 'crewStartsOn' | 'arrivedOn'>
 

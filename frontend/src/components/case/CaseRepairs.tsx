@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, RepairRequest } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { repairCrewMessage } from '../../lib/repairs.ts'
@@ -10,17 +9,21 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { punchApi } from '../../api/punch.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
   const [repairs, setRepairs] = useState<RepairRequest[]>([])
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
 
-  const { load } = useFreshLoad(caseData.id, () => api.listRepairs(caseData.id), setRepairs, (failure) => setError(errorMessage(failure)))
+  const { load } = useFreshLoad(caseData.id, () => casePageApi.listRepairs(caseData.id), setRepairs, (failure) => setError(errorMessage(failure)))
 
   async function toggle(repair: RepairRequest) {
     try {
-      await api.setRepairHandled(repair.id, repair.status === 'open')
+      await punchApi.setRepairHandled(repair.id, repair.status === 'open')
       setError('')
       load()
       onChanged()

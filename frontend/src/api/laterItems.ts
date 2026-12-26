@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { laterItemInput, laterItemsInput } from './inputs.ts'
 import type { LaterItems, LaterItemsInput } from './types.ts'
+import { request } from './request.ts'
 
 export const laterItemsApi = {
   list: (caseId: number) => request<LaterItems>('GET', `/cases/${caseId}/later-items`),

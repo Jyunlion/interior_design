@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewContact } from '../api/types.ts'
 import { parseTrades } from '../lib/crews.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import ErrorText from './ErrorText.tsx'
+import { crewsApi } from '../api/crews.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = { trade: string; onAdded: (contact: CrewContact) => void }
 
@@ -43,7 +44,7 @@ function ContactFields({ trade, onAdded, onCancel }: Props & { onCancel: () => v
     setBusy(true)
     setError('')
     try {
-      onAdded(await api.createCrewContact({ name, trades: parseTrades(trades), phone, lineId: '', note: '', aliases: [] }))
+      onAdded(await crewsApi.createCrewContact({ name, trades: parseTrades(trades), phone, lineId: '', note: '', aliases: [] }))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

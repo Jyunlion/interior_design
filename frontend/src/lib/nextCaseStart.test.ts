@@ -3,7 +3,7 @@ import type { DayBalance } from './cashPicture.ts'
 import type { NextCase } from './nextCase.ts'
 import { nextCaseItems } from './nextCase.ts'
 import { startAdvice } from './nextCaseStart.ts'
-import { addDays } from './schedule.ts'
+import { addDays } from './dateText.ts'
 
 const today = '2026-12-26'
 const steady = [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]

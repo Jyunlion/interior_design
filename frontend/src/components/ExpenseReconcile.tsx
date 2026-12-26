@@ -1,5 +1,4 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch, StudioCosts } from '../api/types.ts'
 import { payeeOptions, payeeTrade } from '../lib/crews.ts'
 import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, statementCostDraft, statementExpenseInput } from '../lib/expenseStatement.ts'
@@ -13,6 +12,10 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import StudioCostForm from './StudioCostForm.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { reportsApi } from '../api/reports.ts'
+import { expensesApi } from '../api/expenses.ts'
+import { errorMessage } from '../api/request.ts'
 
 const badgeClass: Record<ExpenseMatchLine['status'], string> = {
   recorded: 'badge badge--handled',
@@ -190,7 +193,7 @@ function ExpenseReconcile() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<Record<number, string>>({})
   const [cases, setCases] = useState<Case[]>([])
-  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contactsInfo = useLoaded('crew-contacts', casePageApi.listCrewContacts)
   const contacts = contactsInfo.value ?? []
 
   useEffect(() => {
@@ -205,7 +208,7 @@ function ExpenseReconcile() {
     setMatching(true)
     setError('')
     try {
-      setMatch(await api.matchExpenseStatement(source))
+      setMatch(await reportsApi.matchExpenseStatement(source))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -227,7 +230,7 @@ function ExpenseReconcile() {
 
   async function matchAgain() {
     try {
-      setMatch(await api.matchExpenseStatement(text))
+      setMatch(await reportsApi.matchExpenseStatement(text))
     } catch {
       return
     }
@@ -250,11 +253,11 @@ function ExpenseReconcile() {
       onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
     },
     onMarkPaid: async (line, candidate) => {
-      await api.markExpensesPaid({ ids: [candidate.id], paidOn: line.date })
+      await expensesApi.markExpensesPaid({ ids: [candidate.id], paidOn: line.date })
       await finish(line, `已標記付款：${expenseCandidateTitle(candidate)}`)
     },
     onCreate: async (line, caseId, input) => {
-      const created = await api.createExpense(caseId, input)
+      const created = await expensesApi.createExpense(caseId, input)
       const caseName = cases.find((c) => c.id === caseId)?.name ?? ''
       await finish(line, `已補記支出：${caseName}・${created.payee}`)
     },

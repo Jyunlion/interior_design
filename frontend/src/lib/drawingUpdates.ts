@@ -1,9 +1,9 @@
 import type { Case, CaseSummary, CrewDrawingStatus, CrewDrawingView, DrawingChange, UnseenDrawing } from '../api/types.ts'
 import { formatShortDate } from './format.ts'
 import { contentSectionNames } from './crewSections.ts'
-import { fullDate, taipeiDay } from './dateText.ts'
+import { fullDate, taipeiDay, formatDay } from './dateText.ts'
 import { toCrew } from './myWords.ts'
-import { formatDay, scheduleAnchor } from './schedule.ts'
+import { scheduleAnchor } from './casePlaces.ts'
 
 export const revisionKinds = ['尺寸', '位置', '材質', '取消']
 

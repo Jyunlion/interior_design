@@ -1,7 +1,7 @@
 import type { CrewRequest, ShareCrewRequest } from '../api/types.ts'
 import { formatShortDateTime } from './format.ts'
 import { toCrew } from './myWords.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const crewRequestsAnchor = 'crew-requests'
 

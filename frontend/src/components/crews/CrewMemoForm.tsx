@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { saveCrewMemo } from '../../api/crewMemo.ts'
 import { maxCrewMemo } from '../../lib/crewRecord.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/crew-record.css'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { assignmentId: number; crewName: string; initial: string; skipLabel: string; onSaved: (memo: string) => void; onSkip: () => void }
 

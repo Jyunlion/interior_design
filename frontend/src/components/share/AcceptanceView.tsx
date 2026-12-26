@@ -1,4 +1,3 @@
-import { shareSignatureUrl } from '../../api/client.ts'
 import { useState } from 'react'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
@@ -16,6 +15,7 @@ import NextStep from './NextStep.tsx'
 import OwnDefectReports from './OwnDefectReports.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/defect-reports.css'
+import { shareSignatureUrl } from '../../api/shareUrls.ts'
 
 type Acceptance = NonNullable<ShareView['acceptance']>
 

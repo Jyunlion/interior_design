@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { acceptanceApi } from '../../api/acceptance.ts'
-import { api, errorMessage } from '../../api/client.ts'
 import type { WalkCase } from '../../api/punchWalk.ts'
 import type { AcceptanceLink, PunchDispatch } from '../../api/types.ts'
 import { dispatchPlace, type TradeGroup, tradeWho } from '../../lib/punch.ts'
@@ -12,6 +11,9 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import AcceptancePanel from '../case/AcceptancePanel.tsx'
+import { casesApi } from '../../api/cases.ts'
+import { punchApi } from '../../api/punch.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   of: WalkCase
@@ -52,7 +54,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
 
   const openCrew = ({ tradeKey }: TradeGroup) =>
     open(async () => {
-      const dispatch = await api.dispatchPunchTrade(of.id, tradeKey)
+      const dispatch = await punchApi.dispatchPunchTrade(of.id, tradeKey)
       return { key: tradeKey, dispatch, acceptance: null }
     })
 
@@ -60,7 +62,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
 
   async function tellClient(token: string) {
     try {
-      await api.recordShareLinkSent(token)
+      await casesApi.recordShareLinkSent(token)
       setClientTold(true)
     } catch (failure) {
       setError(errorMessage(failure))

@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { api, ApiError, errorMessage } from '../../api/client.ts'
 import type { PaidVendorCheck, VendorAsk, VendorLine, VendorOrder, VendorPayMethod, VendorStatement } from '../../api/types.ts'
 import { vendorChecksApi } from '../../api/vendorChecks.ts'
 import { monthDay } from '../../lib/dateText.ts'
@@ -21,6 +20,10 @@ import MissingLineForm, { type FoundLine } from './MissingLineForm.tsx'
 import OrderLine from './OrderLine.tsx'
 import PayVendorSheet from './PayVendorSheet.tsx'
 import StatementLine, { type LineChange } from './StatementLine.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { expensesApi } from '../../api/expenses.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { ApiError, errorMessage } from '../../api/request.ts'
 
 type Props = { statement: VendorStatement; onChange: (statement: VendorStatement) => void; back: string }
 type Done = { text: string; undo?: () => Promise<void> }
@@ -122,14 +125,14 @@ function StatementCheck({ statement, onChange, back }: Props) {
   const recordOrder = (order: VendorOrder, amount: number) =>
     run(async () => {
       const note = order.note ? `${order.item}（${order.note}）` : order.item
-      const { expenseId } = await api.createMaterialOrderExpense(order.id, vendorExpense({ spentOn: order.arrivedOn, payee: order.vendor, trade: order.trade, amount, note }))
+      const { expenseId } = await selectionsApi.createMaterialOrderExpense(order.id, vendorExpense({ spentOn: order.arrivedOn, payee: order.vendor, trade: order.trade, amount, note }))
       await tickNew(expenseId ?? 0)
       return { text: `✓「${order.item}」${formatMoney(amount)} 記到${order.caseName}了` }
     })
 
   const recordMissing = (caseId: number, line: FoundLine) =>
     run(async () => {
-      const expense = await api.createExpense(caseId, vendorExpense({ spentOn: line.on, payee: vendor, trade: line.trade, amount: line.amount, note: line.what }))
+      const expense = await expensesApi.createExpense(caseId, vendorExpense({ spentOn: line.on, payee: vendor, trade: line.trade, amount: line.amount, note: line.what }))
       const answered = adding?.ask
       setAdding(null)
       await tickNew(expense.id, asks.filter((ask) => ask !== answered))
@@ -137,9 +140,9 @@ function StatementCheck({ statement, onChange, back }: Props) {
     })
 
   async function setExpenseAmount(line: VendorLine, amount: number) {
-    const expense = (await api.listExpenses(line.caseId)).find(({ id }) => id === line.expenseId)
+    const expense = (await casePageApi.listExpenses(line.caseId)).find(({ id }) => id === line.expenseId)
     if (expense) {
-      await api.updateExpense(expense.id, { ...expense, amount })
+      await expensesApi.updateExpense(expense.id, { ...expense, amount })
     }
   }
 
@@ -272,7 +275,7 @@ function StatementCheck({ statement, onChange, back }: Props) {
                     busy={busy}
                     onArrived={() =>
                       void run(async () => {
-                        await api.markMaterialOrderArrived(order.id)
+                        await selectionsApi.markMaterialOrderArrived(order.id)
                         await reload()
                         return null
                       })

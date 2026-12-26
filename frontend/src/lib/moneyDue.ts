@@ -1,9 +1,10 @@
 import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
-import { billingDuePath } from './billingTrigger.ts'
 import { formatMoney, formatNearDate } from './format.ts'
-import { billingByCase, overdueNudgeMessage, paymentMessage, paymentShortfall } from './payments.ts'
+import { billingByCase, overdueNudgeMessage, paymentMessage } from './payments.ts'
 import { messageWithLink } from './share.ts'
 import { daysBetween } from './todos.ts'
+import { billingDuePath } from './casePlaces.ts'
+import { paymentShortfall } from './paymentText.ts'
 
 export type BillableInstallment = Pick<BillingReadyMilestone, 'milestoneId' | 'caseId' | 'caseName' | 'name' | 'amount'> & { clientName: string }
 

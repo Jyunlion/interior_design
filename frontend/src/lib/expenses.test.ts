@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense, Payable } from '../api/types.ts'
-import { expectedMargin, acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, grossMargin, marginRow, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { expectedMargin, acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, marginRow, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { grossMargin } from './profitDrop.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }

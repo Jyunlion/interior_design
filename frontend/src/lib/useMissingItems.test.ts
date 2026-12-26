@@ -1,9 +1,9 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../api/client.ts'
 import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { useMissingItems } from './useMissingItems.ts'
+import { quotesApi } from '../api/quotes.ts'
 
 const cleaning: UsualItem = { key: '細清', trade: '清潔', name: '細清', unit: '坪', quotes: 7, lastUnitPrice: 300 }
 
@@ -27,7 +27,7 @@ describe('useMissingItems', () => {
 
   it('checks again when the work changes, not when a price or quantity is typed', async () => {
     const { usual, checks } = usualCountingChecks()
-    vi.spyOn(api, 'quoteUsualItems').mockResolvedValue(usual)
+    vi.spyOn(quotesApi, 'quoteUsualItems').mockResolvedValue(usual)
     const paint: DraftItem = { ...blankItem('油漆'), name: '乳膠漆' }
     const { result, rerender } = renderHook(({ drafts }) => useMissingItems(1, drafts), { initialProps: { drafts: [paint] } })
     await waitFor(() => expect(result.current.main).toHaveLength(1))

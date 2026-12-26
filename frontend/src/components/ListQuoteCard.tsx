@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Quote } from '../api/types.ts'
 import { toDraftItems, type DraftItem } from '../lib/items.ts'
 import { loadLocalQuote } from '../lib/localDrafts.ts'
@@ -11,6 +11,8 @@ import ErrorText from './ErrorText.tsx'
 import NoticeRow from './sheet/NoticeRow.tsx'
 import SheetActionItem from './sheet/SheetActionItem.tsx'
 import '../styles/list-quote.css'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Shown = { quote: Quote | null; items: DraftItem[] }
 
@@ -39,7 +41,7 @@ function ListQuoteCard({ list, caseId, listed: { counts, note }, main = false, o
   async function startQuote() {
     setBusy(true)
     try {
-      const quote = await api.createQuote(caseId)
+      const quote = await casePageApi.createQuote(caseId)
       navigate(listSheetPath(quote.id, caseId, list.sheetParam))
     } catch (failure) {
       setError(errorMessage(failure))

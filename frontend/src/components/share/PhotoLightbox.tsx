@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { thumbUrl } from '../../api/client.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type PhotoLightboxProps = {
   urls: string[]

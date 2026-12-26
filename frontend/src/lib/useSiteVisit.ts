@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, isRetryableError } from '../api/client.ts'
 import { seenSiteVisit, siteVisitApi } from '../api/siteVisit.ts'
 import type { SiteVisit } from '../api/types.ts'
 import { todayInTaipei } from './format.ts'
@@ -7,6 +6,8 @@ import { useOnline } from './network.ts'
 import { useWhenRecorded } from './recorded.ts'
 import { loadTicks, saveTicks, todoKey, type Ticks, withoutTick } from './siteVisitTicks.ts'
 import { useLoaded } from './useLoaded.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { isRetryableError } from '../api/request.ts'
 
 function firstUnsent(visit: SiteVisit | null, ticks: Ticks) {
   return visit?.todos.find(({ id }) => ticks[todoKey(id)] !== undefined)
@@ -65,7 +66,7 @@ export function useSiteVisit(caseId: number) {
       change((current) => (current[key] === wanted ? withoutTick(current, key) : current))
     }
     sending.current = true
-    api.setTodoDone(todo.id, wanted).then(
+    casePageApi.setTodoDone(todo.id, wanted).then(
       () => settle(wanted),
       (failure: unknown) => {
         if (isRetryableError(failure)) {

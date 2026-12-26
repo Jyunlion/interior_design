@@ -1,7 +1,8 @@
 import type { FamilyOpinion, ProposalOpinionInput, ProposalReaction, SelectionOpinionInput } from '../api/types.ts'
 import type { AnsweredItem } from './selectionAnswers.ts'
-import { optionLetter, type SelectionGroup } from './selections.ts'
+import type { SelectionGroup } from './selections.ts'
 import { shareUrl } from './share.ts'
+import { optionLetter } from './format.ts'
 
 export const familyPresets = ['先生', '太太', '爸爸', '媽媽'] as const
 export const maxFamilyMember = 12

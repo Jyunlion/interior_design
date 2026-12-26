@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, followsSiteOrder, insertInSiteOrder, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
+import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, followsSiteOrder, insertInSiteOrder, itemProblem, isUnpriced, orderByTrade, toDraftItems, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
+import { groupByTrade, sectionNumber, tradeHeading } from './tradeGroups.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {

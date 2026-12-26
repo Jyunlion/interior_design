@@ -1,7 +1,6 @@
 import type { PhoneAgreement, PhoneAgreementKind, PhoneAgreementPlace, PhoneAgreementVisit, PlacedPhoneAgreement } from '../api/types.ts'
-import { monthDay, taipeiDay } from './dateText.ts'
+import { monthDay, taipeiDay, formatDayRange } from './dateText.ts'
 import { toCrew } from './myWords.ts'
-import { formatDayRange } from './schedule.ts'
 
 export const maxPhoneAgreement = 200
 

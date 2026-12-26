@@ -1,13 +1,15 @@
 import UndoNotice from '../components/UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { TodoDueAnchor, TodoDueOffset } from '../api/types.ts'
 import { draftOffset, itemLines, maxTemplateItems, parseTodoTemplates, todoTemplateDrafts, type TodoTemplateDraft } from '../lib/todoTemplates.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { listTemplatesApi } from '../api/listTemplates.ts'
+import { errorMessage } from '../api/request.ts'
 
 function TodoTemplatesPage() {
   const [drafts, setDrafts] = useState<TodoTemplateDraft[] | null>(null)
@@ -17,7 +19,7 @@ function TodoTemplatesPage() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    api
+    casePageApi
       .listTodoTemplates()
       .then((templates) => showStored(todoTemplateDrafts(templates)))
       .catch((failure) => setError(errorMessage(failure)))
@@ -54,7 +56,7 @@ function TodoTemplatesPage() {
     }
     setBusy(true)
     try {
-      showStored(todoTemplateDrafts(await api.replaceTodoTemplates(parsed.templates)))
+      showStored(todoTemplateDrafts(await listTemplatesApi.replaceTodoTemplates(parsed.templates)))
       setError('')
       setNotice('已儲存，案件待辦的「套用範本」會用新的內容。')
       return true
@@ -71,7 +73,7 @@ function TodoTemplatesPage() {
   async function restoreDefaults() {
     setBusy(true)
     try {
-      showStored(todoTemplateDrafts(await api.resetTodoTemplates()))
+      showStored(todoTemplateDrafts(await listTemplatesApi.resetTodoTemplates()))
       setError('')
       setNotice('已恢復預設範本。')
     } catch (failure) {

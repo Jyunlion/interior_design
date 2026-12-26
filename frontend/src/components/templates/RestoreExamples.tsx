@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 function RestoreExamples({ onRestore }: { onRestore: () => Promise<unknown> }) {
   const [phase, setPhase] = useState<'closed' | 'asking' | 'busy' | 'done'>('closed')

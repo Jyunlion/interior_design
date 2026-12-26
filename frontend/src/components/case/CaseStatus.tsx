@@ -7,7 +7,6 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { handoverSignedLine } from '../../lib/handover.ts'
 import { planStatus } from '../../lib/plannedDates.ts'
 import { designerStageLine, firstCrewStage } from '../../lib/progressStage.ts'
-import { netReceived } from '../../lib/settlement.ts'
 import { noStopFacts } from '../../lib/stopDays.ts'
 import CaseBudget from '../CaseBudget.tsx'
 import Money from '../Money.tsx'
@@ -16,6 +15,7 @@ import CaseFinishChanges from './CaseFinishChanges.tsx'
 import CaseRefundLine from './CaseRefundLine.tsx'
 import CaseStopDays from './CaseStopDays.tsx'
 import '../../styles/case-status.css'
+import { netReceived } from '../../lib/refundText.ts'
 
 type Props = { caseData: Case; moneyShown: boolean; onShowChanges: () => void }
 

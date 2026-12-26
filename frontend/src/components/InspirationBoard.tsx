@@ -1,10 +1,10 @@
 import type { Ref } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import { inspirationPhotoUrl } from '../api/inspirations.ts'
 import type { Inspiration } from '../api/types.ts'
 import type { PhotoMark } from '../lib/inspirationPicks.ts'
 import { tagText } from '../lib/inspirations.ts'
 import '../styles/inspirations.css'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 const largeFavourites = 4
 

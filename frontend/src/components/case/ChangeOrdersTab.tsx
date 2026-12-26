@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, ChangeOrder } from '../../api/types.ts'
 import { signedAmount } from '../../lib/budgetGap.ts'
 import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders } from '../../lib/changeOrderGroups.ts'
 import { changeOrderReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
 import { monthDay, taipeiDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -17,6 +17,9 @@ import CaseClientRequests from './CaseClientRequests.tsx'
 import ChangeOrderRow from './ChangeOrderRow.tsx'
 import ContractNow from './ContractNow.tsx'
 import '../../styles/list-cards.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 function Waited({ days, text, none }: { days: number; text: string; none: string }) {
   return <span className={days >= longWaitDays ? 'text-warning' : undefined}>{days > 0 ? `${text} ${days} 天` : none}</span>
@@ -123,7 +126,7 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
   const today = todayInTaipei()
 
   useEffect(() => {
-    api
+    casePageApi
       .listChangeOrders(caseData.id)
       .then(setOrders)
       .catch((failure) => setError(errorMessage(failure)))

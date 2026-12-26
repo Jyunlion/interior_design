@@ -1,14 +1,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { contractsApi } from '../../api/contracts.ts'
-import { api, errorMessage, estimatesApi } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, ConstructionContract, Estimate, Quote } from '../../api/types.ts'
-import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
 import { contractPath } from '../../lib/contractStatus.ts'
 import { expiryNeedsReminder, daysWaitingSince, quoteReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { remindedRecently } from '../../lib/clientTodoReminders.ts'
 import { formatNearDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import { extendedValidUntil } from '../../lib/quoteValidity.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
@@ -24,6 +23,11 @@ import QuoteCard from './QuoteCard.tsx'
 import { LaterItemsCard } from './lazyTabs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import '../../styles/list-cards.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { estimatePath } from '../../lib/casePlaces.ts'
+import { rangeText, estimateStatus } from '../../lib/estimateStatus.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 function estimateSummary({ version, total, taxRate }: Estimate): string {
   return `第 ${version} 版・${total.high > 0 ? `${rangeText(total)}${taxRate > 0 ? '（含稅）' : '（未稅）'}` : '還沒填金額'}`
@@ -44,8 +48,8 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       .listQuotes(caseData.id)
       .then(setQuotes)
       .catch((failure) => setError(errorMessage(failure)))
-    estimatesApi
-      .list(caseData.id)
+    casePageApi
+      .listEstimates(caseData.id)
       .then((listed) => setEstimate(listed.estimates?.[0] ?? null))
       .catch(() => setEstimate(null))
   }, [caseData.id])
@@ -113,7 +117,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
 
   async function handleCreate() {
     try {
-      const quote = await api.createQuote(caseData.id)
+      const quote = await casePageApi.createQuote(caseData.id)
       navigate(quotePath(quote.id, caseData.id))
     } catch (failure) {
       setError(errorMessage(failure))

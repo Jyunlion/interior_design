@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactClaim } from '../api/types.ts'
 import { claimOver } from '../lib/claimPay.ts'
 import { crewClaimsBatchReply, crewClaimsTotal } from '../lib/crewClaims.ts'
@@ -10,6 +9,8 @@ import ExpectedPayOnField from './ExpectedPayOnField.tsx'
 import Money from './Money.tsx'
 import PaidOnField from './PaidOnField.tsx'
 import ShareActions from './ShareActions.tsx'
+import { crewsApi } from '../api/crews.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   contactId: number
@@ -77,7 +78,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
     }
     setBusy(true)
     try {
-      await api.recordCrewContactClaims(contactId, {
+      await crewsApi.recordCrewContactClaims(contactId, {
         claimIds: pending.map((claim) => claim.id),
         paid,
         paidOn: paid ? paidOn : '',

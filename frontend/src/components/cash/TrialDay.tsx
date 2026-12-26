@@ -1,7 +1,7 @@
 import type { CashFlowMode } from '../../lib/cashFlow.ts'
 import type { TrialEntry, TrialResult } from '../../lib/cashTrial.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import CashItemRow from './CashItemRow.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { on: string; result: TrialResult; mode: CashFlowMode; onOpen: (entry: TrialEntry) => void; onAdd: () => void }
 

@@ -1,5 +1,4 @@
 import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import { materialPhotoUrl, materialsApi } from '../api/materials.ts'
 import type { Material } from '../api/types.ts'
 import { everyMaterial, filterMaterials, type MaterialFind, materialPrice, materialTrades, materialVendorLine } from '../lib/materials.ts'
@@ -9,6 +8,7 @@ import '../styles/chip-strip.css'
 import '../styles/library-find.css'
 import '../styles/materials.css'
 import ErrorText from './ErrorText.tsx'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 export function MaterialCard({ material, busy }: { material: Material; busy?: ReactNode }) {
   const [photo] = material.photoIds

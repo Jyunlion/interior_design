@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  activeNoticeCases,
-  clientStopNoticeMessage,
-  crewStopNoticeMessage,
-  newStopNoticeDraft,
-  noticeStatus,
-  parseStopNotice,
-  preBreakBillingLine,
-  preBreakBillingTotal,
-  preBreakReadyText,
-  resumeClientMessage,
-  resumeCrewMessage,
-  unconfirmedResumeCrews,
-  stopNoticeForwardText,
-  upcomingBillingNotices,
-} from './stopNotices.ts'
+import { activeNoticeCases, clientStopNoticeMessage, crewStopNoticeMessage, newStopNoticeDraft, parseStopNotice, preBreakBillingLine, preBreakBillingTotal, preBreakReadyText, resumeClientMessage, resumeCrewMessage, upcomingBillingNotices } from './stopNotices.ts'
+import { noticeStatus, unconfirmedResumeCrews } from './stopNoticeStatus.ts'
+import { stopNoticeForwardText } from './stopNoticeOnLinks.ts'
 
 const notice = { title: '春節停工公告', startsOn: '2027-02-05', endsOn: '2027-02-14', message: '有急事請 LINE 我' }
 

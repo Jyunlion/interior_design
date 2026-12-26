@@ -1,6 +1,7 @@
 import type { HandoverItem, HandoverItemInput } from '../api/types.ts'
 import { formatDate } from './format.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const handoverAnchor = 'case-handover'
 export const maxHandoverName = 50

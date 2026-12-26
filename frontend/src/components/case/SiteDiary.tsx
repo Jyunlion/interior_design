@@ -3,13 +3,13 @@ import { useLocation } from 'react-router'
 import type { Case, CrewAssignment, SiteLog } from '../../api/types.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { crewsThere, monthsOf, monthTitle, nearestLog, searchLogs } from '../../lib/siteDiary.ts'
 import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
 import { useKeptPhotos } from '../../lib/useKeptPhotos.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import MoreRows from '../MoreRows.tsx'
 import DiaryDay from './DiaryDay.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 const SiteLogViewer = lazyPage(() => import('./SiteLogViewer.tsx'))
 

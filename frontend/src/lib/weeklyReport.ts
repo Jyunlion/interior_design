@@ -1,11 +1,12 @@
 import type { ClientTodo, WeeklyReport } from '../api/types.ts'
-import { toCaseClient } from './clientMessages.ts'
 import { inClientOrder } from './clientTodoList.ts'
 import { withoutPassedDays } from './passedDays.ts'
 import { formatMoney } from './format.ts'
-import { remainingAfterReports, transferPendingText } from './payments.ts'
-import { formatDay } from './schedule.ts'
 import { linesOf, weekHeading } from './weekStory.ts'
+import { formatDay } from './dateText.ts'
+import { toCaseClient } from './myWords.ts'
+import { remainingAfterReports } from './installments.ts'
+import { transferPendingText } from './paymentText.ts'
 
 type MessageCase = { name: string; clientName: string }
 

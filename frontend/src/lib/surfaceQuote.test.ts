@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogItem, SurfaceChoice, SurfaceFinish, SurfaceSchedule } from '../api/types.ts'
-import { duplicateItem, listDetailText, toDraftItems, toLineItems, type DraftItem } from './items.ts'
+import { duplicateItem, toDraftItems, toLineItems, type DraftItem } from './items.ts'
 import { applyChanges, applyPlans, changesSince, keepQuoted, plansFor } from './listQuote.ts'
 import { surfaceCatalogOptions, surfaceQuote, surfacesForQuote } from './surfaceQuote.ts'
+import { listDetailText } from './tradeGroups.ts'
 
 const room = (name: string, lengthCm: number, widthCm: number, heightCm = 280) => ({ name, lengthCm, widthCm, heightCm, note: '', openings: [] })
 const finish = (space: string, surface: SurfaceFinish['surface'], change: Partial<SurfaceFinish>): SurfaceFinish => ({ id: 1, space, surface, part: '', widthCm: 0, heightCm: 0, selectionId: 0, material: '', wastePercent: 0, skipped: false, ...change })

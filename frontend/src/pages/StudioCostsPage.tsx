@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { StudioCost, StudioCosts } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -16,6 +15,8 @@ import { commonCostsLeft, costDraft, costWhen, hasEnded, isOnce, monthStory, new
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useSavedRow } from '../lib/useSavedRow.ts'
 import '../styles/studio-costs.css'
+import { reportsApi } from '../api/reports.ts'
+import { errorMessage } from '../api/request.ts'
 
 const shownPurchases = 6
 
@@ -27,7 +28,7 @@ function CostRow({ cost, today, anchor, savedText, opened, onEdit, onChanged }: 
   const { menu, confirm } = useRowMenu({
     subject: cost.name,
     bare: true,
-    remove: { label: `「${cost.name}」`, consequence: removalConsequence(cost), onDelete: async () => onChanged(await api.deleteStudioCost(cost.id)) },
+    remove: { label: `「${cost.name}」`, consequence: removalConsequence(cost), onDelete: async () => onChanged(await reportsApi.deleteStudioCost(cost.id)) },
   })
   return (
     <li id={anchor} className="studio-cost saved-row">
@@ -81,7 +82,7 @@ function StudioCostsPage() {
 
   const { changed } = useFreshLoad(
     'studio-costs',
-    api.studioCosts,
+    reportsApi.studioCosts,
     (loaded) => {
       setListed(loaded)
       if (linked > 0) {

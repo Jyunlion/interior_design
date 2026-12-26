@@ -1,7 +1,7 @@
 import type { CaseCrewAssignment, WorkCalendar } from '../api/types.ts'
-import { addDays } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 import { crewCalendar, offReason, workingDaysBetween } from './workCalendar.ts'
+import { addDays } from './dateText.ts'
 
 export type VisitGroup = 'now' | 'resting' | 'closing' | 'coming' | 'finished'
 

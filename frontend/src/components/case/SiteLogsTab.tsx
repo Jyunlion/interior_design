@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
 import { sendsByItself } from '../../lib/quickDrafts.ts'
@@ -14,6 +13,7 @@ import SiteDiary from './SiteDiary.tsx'
 import SiteTools from './SiteTools.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
 import '../../styles/site-diary.css'
+import { casePageApi } from '../../api/casePage.ts'
 
 type Props = { caseData: Case; progressLink: ProgressLink; onShowTab: (tab: CaseTabTarget) => void }
 
@@ -21,14 +21,14 @@ function SiteLogsTab({ caseData, progressLink, onShowTab }: Props) {
   const caseId = caseData.id
   const [pendingDigests, setPendingDigests] = useState(0)
   const concealed = useConcealedPhotos(caseId)
-  const written = useLoaded(`site-logs:${caseId}`, () => api.listSiteLogs(caseId))
-  const schedule = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId))
-  const progress = useLoaded(`progress-link:${caseId}:${progressLink.token}`, async () => (await api.listCaseAppointments(caseId)).progressToken ?? '')
+  const written = useLoaded(`site-logs:${caseId}`, () => casePageApi.listSiteLogs(caseId))
+  const schedule = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId))
+  const progress = useLoaded(`progress-link:${caseId}:${progressLink.token}`, async () => (await casePageApi.listCaseAppointments(caseId)).progressToken ?? '')
   const waiting = useUnsavedDrafts().filter((draft) => draft.kind === 'log' && draft.caseId === caseId && sendsByItself(draft)).length
   useWhenRecorded(caseId, written.reload)
 
   useEffect(() => {
-    api
+    casePageApi
       .listLineDays(caseId)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
       .catch(() => undefined)

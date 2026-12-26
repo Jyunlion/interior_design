@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { StudioCostDue, StudioCosts } from '../api/types.ts'
 import { monthName } from '../lib/dateText.ts'
 import { formatMoney, moneyExample, parseMoney } from '../lib/format.ts'
@@ -8,6 +7,8 @@ import ErrorText from './ErrorText.tsx'
 import MoneyField from './MoneyField.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import '../styles/studio-costs.css'
+import { reportsApi } from '../api/reports.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Change = (amount: number | null) => Promise<boolean>
 
@@ -55,7 +56,7 @@ function StudioCostMonth({ costId, due, today, onSaved }: Props) {
   const change: Change = async (amount) => {
     setBusy(true)
     try {
-      onSaved(await api.setStudioCostMonth(costId, due.month, { amount }))
+      onSaved(await reportsApi.setStudioCostMonth(costId, due.month, { amount }))
       setError('')
       setWriting(false)
       return true

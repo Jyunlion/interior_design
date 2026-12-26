@@ -1,8 +1,9 @@
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
 import { clearPendingPhotos } from './pendingPhotos.ts'
 import { announceDrafts, quickDraftKeys, quickDraftPrefix } from './quickDraftKeys.ts'
 import { randomKey } from './randomKey.ts'
 import { currentLogin } from './sessionHint.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export const quickKinds = { log: '日誌', expense: '支出', todo: '待辦', punch: '缺失', spot: '同角度照片', room: '看過的空間', recheck: '複驗', measure: '丈量照片', concealed: '封起來前的照片' } as const
 

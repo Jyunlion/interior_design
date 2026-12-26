@@ -1,7 +1,6 @@
 import MoneyField from '../components/MoneyField.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
 import { intakeApi } from '../api/intakes.ts'
 import { caseInput } from '../api/inputs.ts'
 import type { Case, CaseInput, InvoiceInfoInput, PermitStage } from '../api/types.ts'
@@ -19,7 +18,6 @@ import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
-import { estimatePath } from '../lib/estimates.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
@@ -34,6 +32,11 @@ import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import LookupNote from '../components/LookupNote.tsx'
 import '../styles/case-form.css'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { caseExportUrl, casePhotosUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import { estimatePath } from '../lib/casePlaces.ts'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -66,7 +69,7 @@ function calendarOf(c: Partial<CaseInput>): Pick<CaseInput, 'offWeekdays' | 'wor
 }
 
 async function loadStopDays(id: number) {
-  const stops = await api.listStopDays(id)
+  const stops = await casePageApi.listStopDays(id)
   return { days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }
 }
 
@@ -106,7 +109,7 @@ function CaseFormPage() {
   const [holidayThroughYear, setHolidayThroughYear] = useState(0)
 
   useEffect(() => {
-    api
+    casesApi
       .holidayCoverage()
       .then((coverage) => setHolidayThroughYear(coverage.throughYear))
       .catch(() => setHolidayThroughYear(0))
@@ -114,9 +117,9 @@ function CaseFormPage() {
 
   const intakeInfo = useLoaded(intakeId === null ? null : `intake:${intakeId}`, () => intakeApi.get(intakeId ?? 0))
   const intake = intakeInfo.value
-  const savedInfo = useLoaded(id === null ? null : `edit:${id}:${adjustStops}`, () => Promise.all([api.getCase(id ?? 0), api.listWarrantyItems(id ?? 0), adjustStops ? loadStopDays(id ?? 0) : null]))
+  const savedInfo = useLoaded(id === null ? null : `edit:${id}:${adjustStops}`, () => Promise.all([casePageApi.getCase(id ?? 0), casesApi.listWarrantyItems(id ?? 0), adjustStops ? loadStopDays(id ?? 0) : null]))
   const saved = savedInfo.value
-  const clientInfo = useLoaded(clientCaseId === null ? null : `client:${clientCaseId}`, () => api.getCase(clientCaseId ?? 0))
+  const clientInfo = useLoaded(clientCaseId === null ? null : `client:${clientCaseId}`, () => casePageApi.getCase(clientCaseId ?? 0))
   const clientCase = clientInfo.value
   const prefillSource = id !== null ? `edit:${id}:${adjustStops}` : intakeId !== null ? `intake:${intakeId}` : clientCaseId !== null ? `client:${clientCaseId}` : ''
   const [prefilledFrom, setPrefilledFrom] = useState('')
@@ -163,7 +166,7 @@ function CaseFormPage() {
     loadStopDays(id)
       .then((stops) => setStopSuggestion(finishChangeSuggestion(stops)))
       .catch(() => setStopSuggestion(''))
-    api
+    casePageApi
       .listMeasurements(id)
       .then((items) => setMeasuredTenths(totalPingTenths(items)))
       .catch(() => setMeasuredTenths(0))
@@ -244,17 +247,17 @@ function CaseFormPage() {
     setError('')
     try {
       if (id !== null) {
-        await api.replaceWarrantyItems(id, parsedItems.items)
+        await casesApi.replaceWarrantyItems(id, parsedItems.items)
       }
       const input = { ...form, areaPing, budget: budgetAmount, warrantyMonths }
       const stored =
         id !== null
-          ? await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
+          ? await casesApi.updateCase(id, input, finishChanged ? finishChangeReason : '')
           : intakeId !== null
             ? await intakeApi.createCase(intakeId, input)
-            : await api.createCase(input)
+            : await casesApi.createCase(input)
       if (invoiceInfoChanged) {
-        await api.setCaseInvoiceInfo(stored.id, normalizeInvoiceInfo(invoiceInfo))
+        await casesApi.setCaseInvoiceInfo(stored.id, normalizeInvoiceInfo(invoiceInfo))
       }
       onStored?.(stored)
       return true

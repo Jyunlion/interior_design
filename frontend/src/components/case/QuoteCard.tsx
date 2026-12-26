@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
-import { photoUrl } from '../../api/client.ts'
 import type { Case, Quote } from '../../api/types.ts'
 import { daysWaitingSince, remindedOnText } from '../../lib/clientReminders.ts'
 import { monthDay } from '../../lib/dateText.ts'
@@ -11,6 +10,7 @@ import { longWaitDays } from '../../lib/waitingSince.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import '../../styles/quote-change.css'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { quote: Quote; caseData: Case; replacedVersion: number; blocked: boolean; opened: string; today: string; children?: ReactNode }
 

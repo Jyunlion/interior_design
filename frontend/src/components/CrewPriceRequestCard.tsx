@@ -1,14 +1,17 @@
 import { useState } from 'react'
-import { api, crewPricesApi, errorMessage } from '../api/client.ts'
 import type { CaseCrewPrices, CrewContact, CrewPriceMaterial, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
 import { changedMaterials, updatedLines } from '../lib/crewPriceMaterials.ts'
-import { appliedText, applyCrewPrice, changedQuantities, changedWords, draftsOfLines, lineTitle, pricedOldContent, quantityText, rankQuotes } from '../lib/crewPrices.ts'
+import { appliedText, applyCrewPrice, changedQuantities, changedWords, draftsOfLines, pricedOldContent, rankQuotes } from '../lib/crewPrices.ts'
 import { formatShortDate, todayInTaipei } from '../lib/format.ts'
 import type { DraftItem } from '../lib/items.ts'
 import CrewChoices from './CrewChoices.tsx'
 import CrewPriceQuoteCard from './CrewPriceQuoteCard.tsx'
 import DeleteConfirm from './DeleteConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { crewPricesApi } from '../api/crewPrices.ts'
+import { errorMessage } from '../api/request.ts'
+import { lineTitle, quantityText } from '../lib/workOrderText.ts'
 
 type Props = {
   caseId: number
@@ -144,7 +147,7 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
             changed={told.find(({ quote }) => quote === ranked.quote)?.changed ?? null}
             busy={busy}
             onUse={editable ? () => void use(ranked.quote) : undefined}
-            onStopLink={() => void run(() => api.revokeShareLink(ranked.quote.shareToken))}
+            onStopLink={() => void run(() => casePageApi.revokeShareLink(ranked.quote.shareToken))}
             onRenewLink={() => void run(() => crewPricesApi.renewLink(ranked.quote.id))}
             onShared={onReload}
           />

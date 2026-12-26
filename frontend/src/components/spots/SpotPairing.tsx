@@ -1,23 +1,25 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import { photoSpotsApi } from '../../api/photoSpots.ts'
 import type { PhotoSpot, SpotPair } from '../../api/types.ts'
 import { pairStateOf } from '../../lib/photoSpots.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { punchApi } from '../../api/punch.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { spot: PhotoSpot; editable: boolean; onPaired: (spot: PhotoSpot) => void }
 
 async function putBackPair(caseId: number, pairId: number, earlier: SpotPair | null): Promise<void> {
   if (!earlier) {
-    await api.deleteBeforeAfter(pairId)
+    await punchApi.deleteBeforeAfter(pairId)
     return
   }
-  const { pairs } = await api.listBeforeAfter(caseId)
+  const { pairs } = await casePageApi.listBeforeAfter(caseId)
   const space = pairs.find(({ id }) => id === pairId)?.space
   if (space) {
-    await api.updateBeforeAfter(pairId, { space, beforePhotoId: earlier.beforePhotoId, afterPhotoId: earlier.afterPhotoId })
+    await punchApi.updateBeforeAfter(pairId, { space, beforePhotoId: earlier.beforePhotoId, afterPhotoId: earlier.afterPhotoId })
   }
 }
 

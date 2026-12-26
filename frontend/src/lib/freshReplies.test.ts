@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityKind, CaseSummary, TaskSnoozeClearInput } from '../api/types.ts'
 import { freshReplies } from './freshReplies.ts'
 import type { HomeTask } from './homeTasks.ts'
-import type { TaskGroup } from './todayTasks.ts'
+import type { TaskGroup } from './taskOrder.ts'
 
 const since = '2026-12-19T04:00:00.000Z'
 

@@ -3,9 +3,9 @@ import { phoneAgreementsApi } from '../../api/phoneAgreements.ts'
 import type { PhoneAgreement, PhoneAgreementVisit } from '../../api/types.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
 import { phoneAgreementLabels, phoneAgreementMessage, visitChoiceText } from '../../lib/phoneAgreements.ts'
-import { schedulePath } from '../../lib/schedule.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { agreement: PhoneAgreement; visit: PhoneAgreementVisit | null; crewNow: string; showsVisit: boolean; onChanged: () => void }
 

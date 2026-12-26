@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { api, photoUrl } from '../../api/client.ts'
 import type { FamilyOpinion, Selection } from '../../api/types.ts'
 import { likedBy, whoSaid } from '../../lib/family.ts'
 import { leadTimeText } from '../../lib/materialWall.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import type { SwapQuantity } from '../../lib/selectionSwap.ts'
 import { priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
-import { selectionAnchor, selectionTitle } from '../../lib/selections.ts'
+import { selectionAnchor } from '../../lib/selections.ts'
 import FamilyNames from '../FamilyNames.tsx'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
 import SelectionForm, { type TradeNeeds } from './SelectionForm.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
 import { useOptionMenu } from './useOptionMenu.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 export type OptionActions = TradeNeeds & {
   taxRate: number
@@ -83,7 +85,7 @@ function SelectionOption({ selection, label, compared, family, saved, below, swa
           suggest={suggest}
           tradeNeeds={tradeNeeds}
           onCancel={() => setEditing(false)}
-          onSubmit={(input) => run(() => api.updateSelection(id, input))}
+          onSubmit={(input) => run(() => selectionsApi.updateSelection(id, input))}
           onDone={() => {
             setEditing(false)
             onSaved(id, '已儲存')

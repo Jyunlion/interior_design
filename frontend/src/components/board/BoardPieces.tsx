@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { thumbUrl } from '../../api/client.ts'
 import { mostColors, mostPieces } from '../../lib/boardLayout.ts'
 import { isFull, pieceWords, type ShownBoard, type SourceColor, type SourcePiece } from '../../lib/materialBoard.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { shown: ShownBoard; listId: string; selected: string; onSelect: (key: string) => void; onPutBack: (key: string) => void }
 

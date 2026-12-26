@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseFeedback as CaseFeedbackData, ClientFeedback } from '../../api/types.ts'
-import { caseFeedbackAnchor, editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
+import { editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { punchApi } from '../../api/punch.ts'
+import { errorMessage } from '../../api/request.ts'
+import { caseFeedbackAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseData: Case }
 
@@ -57,7 +60,7 @@ function CaseFeedback({ caseData }: Props) {
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    casePageApi
       .caseFeedback(caseData.id)
       .then((result) => isLatest() && setData(result))
       .catch((failure) => isLatest() && setError(errorMessage(failure)))
@@ -67,7 +70,7 @@ function CaseFeedback({ caseData }: Props) {
 
   async function prepareLink() {
     try {
-      const { token } = await api.progressLink(caseData.id)
+      const { token } = await casePageApi.progressLink(caseData.id)
       setData((current) => current && { ...current, progressToken: token })
       setError('')
     } catch (failure) {
@@ -77,7 +80,7 @@ function CaseFeedback({ caseData }: Props) {
 
   async function recordReminder() {
     try {
-      const reminder = await api.recordFeedbackReminder(caseData.id)
+      const reminder = await punchApi.recordFeedbackReminder(caseData.id)
       setData((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt, remindCount: reminder.remindCount })
       setError('')
     } catch (failure) {

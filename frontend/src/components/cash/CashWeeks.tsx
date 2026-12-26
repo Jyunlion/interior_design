@@ -3,10 +3,9 @@ import { outgoingParts, weekLabel, type CashFlowMode, type WeekBalance } from '.
 import { bareAmount } from '../../lib/cashBalance.ts'
 import { dipWithin, type DayBalance } from '../../lib/cashPicture.ts'
 import type { TrialEntry, TrialRecord } from '../../lib/cashTrial.ts'
-import { monthDay } from '../../lib/dateText.ts'
+import { monthDay, addDays } from '../../lib/dateText.ts'
 import { unbrokenMoney } from '../../lib/format.ts'
 import { usualTrialDays } from '../../lib/nextCase.ts'
-import { addDays } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import CashItemRow from './CashItemRow.tsx'
 

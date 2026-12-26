@@ -1,12 +1,12 @@
 import type { ClientTodo, DesignDateChange, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
-import { upcomingAppointments } from './appointments.ts'
-import { quantityText } from './clientItems.ts'
-import { type ListKind, listNames } from './clientList.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
-import { todayInTaipei, unbrokenMoney } from './format.ts'
-import { remainingAfterReports } from './payments.ts'
+import { todayInTaipei, unbrokenMoney, quantityText } from './format.ts'
 import { decideText } from './decideText.ts'
-import { addDays, compareDue, formatDay } from './schedule.ts'
+import { formatDay, addDays, compareDue } from './dateText.ts'
+import type { ListKind } from './casePlaces.ts'
+import { listNames } from './clientListNames.ts'
+import { remainingAfterReports } from './installments.ts'
+import { upcomingAppointments } from './appointmentDays.ts'
 
 export type ClientTodoEntry = { key: string; date: string } & (
   | { type: 'todo'; todo: ClientTodo }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Settlement, SettlementRecord } from '../api/types.ts'
-import { clientRefundsPath, issueLabel, netReceived, overpaymentLabel, refundedNote, refundedTotal, refundHowText, refundMessage, settlementConfirmHint, settlementMessage, settlementState } from './settlement.ts'
+import { issueLabel, refundedTotal, refundMessage, settlementConfirmHint, settlementMessage, settlementState } from './settlement.ts'
+import { clientRefundsPath } from './casePlaces.ts'
+import { netReceived, refundedNote, overpaymentLabel, refundHowText } from './refundText.ts'
 
 const settlement: Settlement = {
   quote: { version: 1, subtotal: 520000, discount: 20000, total: 500000 },

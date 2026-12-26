@@ -1,6 +1,6 @@
 import type { CrewWeekVisit } from '../../api/types.ts'
 import { visitNote } from '../../lib/crewWeekSend.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 function WeekVisits({ visits }: { visits: CrewWeekVisit[] }) {
   return (

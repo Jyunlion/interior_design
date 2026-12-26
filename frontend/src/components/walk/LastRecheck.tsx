@@ -1,9 +1,9 @@
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { PunchItem } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { markOn } from '../../lib/photoMark.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import MarkedPhoto from '../MarkedPhoto.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 function LastRecheck({ item }: { item: PunchItem }) {
   const viewing = usePhotoViewing()

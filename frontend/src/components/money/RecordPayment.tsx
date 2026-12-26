@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { PaymentMethod, PaymentMilestone, Receivable } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { readPayment } from '../../lib/payments.ts'
@@ -10,6 +9,8 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
+import { paymentsApi } from '../../api/payments.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { receivable: Receivable; onPaid: (paid: PaymentMilestone) => void; onCancel: () => void }
 
@@ -37,7 +38,7 @@ function RecordPayment({ receivable, onPaid, onCancel }: Props) {
     }
     setBusy(true)
     try {
-      onPaid(await api.markPaid(receivable.milestoneId, read.input))
+      onPaid(await paymentsApi.markPaid(receivable.milestoneId, read.input))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

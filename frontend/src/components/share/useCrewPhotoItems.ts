@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { PickPlace } from '../PhotoUploader.tsx'
 import type { ShareCrewPhotoItem } from '../../api/types.ts'
 import { mergePhotoItems, noPhotoItemChanges, withPhotoAdded, withPhotoRemoved } from '../../lib/crewPhotoItems.ts'
+import { crewShareApi } from '../../api/crewShare.ts'
 
 export type CrewPhotoItems = {
   items: ShareCrewPhotoItem[]
@@ -23,7 +23,7 @@ export function useCrewPhotoItems(token: string, saved: ShareCrewPhotoItem[]): C
     uploading: Object.values(pending).some((count) => count > 0),
     add: (itemId, photoId, placeIn) => setChanges((current) => withPhotoAdded(current, itemId, photoId, placeIn)),
     remove: async (itemId, photoId) => {
-      await api.removeCrewPhotoItemPhoto(token, itemId, photoId)
+      await crewShareApi.removeCrewPhotoItemPhoto(token, itemId, photoId)
       setChanges((current) => withPhotoRemoved(current, photoId))
     },
     setPending,

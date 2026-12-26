@@ -5,10 +5,10 @@ import { claimStagesLine } from '../lib/claimStages.ts'
 import { claimPayee } from '../lib/crewClaims.ts'
 import { unbrokenMoney, wholeAmounts } from '../lib/format.ts'
 import { claimPayTable } from '../lib/payTable.ts'
-import { scheduleAnchor } from '../lib/schedule.ts'
 import '../styles/claim-pay.css'
 import PayTable from './PayTable.tsx'
 import SaidOnThePhone from './phone/SaidOnThePhone.tsx'
+import { scheduleAnchor } from '../lib/casePlaces.ts'
 
 export type CheckedClaim = Pick<CrewClaim, 'caseId' | 'crewAssignmentId' | 'amount' | 'trade' | 'crewName' | 'claimant' | 'pay'>
 

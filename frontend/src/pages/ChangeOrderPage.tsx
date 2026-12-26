@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, ApiError, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
 import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
@@ -35,9 +34,8 @@ import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
-import { formatDay } from '../lib/schedule.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { selectionPath, selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
+import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
@@ -57,6 +55,14 @@ import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import '../styles/quote-desk.css'
+import { casePageApi } from '../api/casePage.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { changeOrderXlsxUrl } from '../api/exportUrls.ts'
+import { signatureUrl, photoUrl, thumbUrl } from '../api/fileUrls.ts'
+import { ApiError, errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
+import { selectionTitle } from '../lib/selectionDecisions.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -81,11 +87,11 @@ function ChangeOrderPage() {
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
-  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => api.getCase(caseId))
+  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => casePageApi.getCase(caseId))
   const caseData = caseInfo.value
-  const requestsInfo = useLoaded(caseId ? `requests:${caseId}` : null, () => api.listClientRequests(caseId))
+  const requestsInfo = useLoaded(caseId ? `requests:${caseId}` : null, () => casePageApi.listClientRequests(caseId))
   const selectionsInfo = useLoaded(caseId ? `selections:${caseId}` : null, async () => {
-    const listed = await api.listSelections(caseId)
+    const listed = await casePageApi.listSelections(caseId)
     return Array.isArray(listed) ? listed : []
   })
   const selections = selectionsInfo.value ?? []
@@ -132,7 +138,7 @@ function ChangeOrderPage() {
     if (orderId === null || orderId === createdHere.current) {
       return
     }
-    api
+    quotesApi
       .getChangeOrder(orderId)
       .then((loaded) => {
         const { title, reason, photoIds, replyDays } = loaded
@@ -176,11 +182,11 @@ function ChangeOrderPage() {
 
   useEffect(() => {
     if (caseId) {
-      api
+      casePageApi
         .listSelectionTakeBacks(caseId)
         .then((listed) => setTakeBacks(Array.isArray(listed) ? listed : []))
         .catch(() => undefined)
-      api
+      casePageApi
         .listMeasurements(caseId)
         .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
         .catch(() => undefined)
@@ -214,7 +220,7 @@ function ChangeOrderPage() {
   }
 
   async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
-    const saved = target === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(target, input)
+    const saved = target === null ? await quotesApi.createChangeOrder(caseId, input) : await quotesApi.updateChangeOrder(target, input)
     setOrder(saved)
     setError('')
     setRefused(null)
@@ -287,7 +293,7 @@ function ChangeOrderPage() {
       return false
     }
     const deleted = failure.status === 404
-    const latest = await api.listSelections(caseId).catch(() => null)
+    const latest = await casePageApi.listSelections(caseId).catch(() => null)
     if (!latest || (!deleted && recoverChangeOrder({ drafts, reason }, order, latest).takenBack.length === 0)) {
       return false
     }
@@ -324,7 +330,7 @@ function ChangeOrderPage() {
       if (!saved) {
         return
       }
-      setOrder(await api.sendChangeOrder(saved.id))
+      setOrder(await quotesApi.sendChangeOrder(saved.id))
       setNotice('已產生簽認連結，傳給業主同意後再請師傅施作')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -356,7 +362,7 @@ function ChangeOrderPage() {
       return
     }
     try {
-      setOrder(await api.parkChangeOrder(order.id))
+      setOrder(await quotesApi.parkChangeOrder(order.id))
       caseInfo.reload()
       setError('')
       setNotice('首頁不再提醒這張，再按儲存或送出就會恢復')
@@ -371,7 +377,7 @@ function ChangeOrderPage() {
     }
     setRemoving(true)
     try {
-      await api.deleteChangeOrder(order.id)
+      await quotesApi.deleteChangeOrder(order.id)
       leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setRemoving(false)
@@ -384,7 +390,7 @@ function ChangeOrderPage() {
       return
     }
     try {
-      setOrder(await api.withdrawChangeOrder(order.id))
+      setOrder(await quotesApi.withdrawChangeOrder(order.id))
       caseInfo.reload()
       setNotice('')
       setTakenBackToEdit(true)

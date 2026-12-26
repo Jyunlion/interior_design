@@ -6,13 +6,14 @@ import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { confirmedText, waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { canExtend, canMove, type Clash } from '../../lib/scheduleBoard.ts'
-import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { standInPath } from '../../lib/standInPath.ts'
 import { rangeOffDaysText, crewCalendar, workingDaysHint } from '../../lib/workCalendar.ts'
 import PhoneConfirm from '../phone/PhoneConfirm.tsx'
 import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import ClashLines from './ClashLines.tsx'
 import MoveVisit, { type DeskChange } from './MoveVisit.tsx'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void; onAgreed: () => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
 

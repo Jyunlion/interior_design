@@ -1,12 +1,12 @@
 import type { CaseSpaces, SurfaceChoice } from '../api/types.ts'
 import { withoutPrices } from './boardText.ts'
 import { isRequested, sizeText } from './cabinets.ts'
-import { toCaseClient } from './clientMessages.ts'
 import { specText } from './itemSizes.ts'
 import { amountText, isRequestedLight } from './lights.ts'
 import { requestedKind } from './outlets.ts'
 import { cabinetUndecided, isDecision, lightName, lightUndecided, outletName, outletUndecided, type SpaceView } from './spaceSheet.ts'
 import { choiceSpec, type FinishState } from './surfaces.ts'
+import { toCaseClient } from './myWords.ts'
 
 type Part = 'settled' | 'asked' | 'open'
 

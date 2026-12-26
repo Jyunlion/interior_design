@@ -1,5 +1,5 @@
 import type { CaseSummary, StandInAnswer } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 const usefulFirst = ['yes', 'other_dates', 'no']
 

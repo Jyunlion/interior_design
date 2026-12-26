@@ -1,9 +1,9 @@
 import type { OpenDecision, SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { orderFirst } from '../../lib/decideText.ts'
-import { formatDay } from '../../lib/schedule.ts'
-import { selectionTitle } from '../../lib/selections.ts'
 import '../../styles/selection-decisions.css'
+import { formatDay } from '../../lib/dateText.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Decision = Pick<SelectionDecision, 'by' | 'changedFrom'>
 

@@ -1,7 +1,9 @@
 import type { MaterialOrder, Selection } from '../api/types.ts'
 import { formatAmount } from './format.ts'
 import { materialOrderArrived } from './materialOrders.ts'
-import { currentOptions, placeKey, priceOwed, selectionTitle, type PlaceStage } from './selections.ts'
+import { currentOptions, placeKey, priceOwed } from './selections.ts'
+import type { PlaceStage } from './selections.ts'
+import { selectionTitle } from './selectionDecisions.ts'
 
 export type PlaceState = PlaceStage | 'ordered' | 'arrived'
 

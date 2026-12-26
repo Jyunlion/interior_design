@@ -1,4 +1,4 @@
-import { load, store } from './localDrafts.ts'
+import { load, store } from './deviceStore.ts'
 
 export type ScheduleView = 'board' | 'list'
 

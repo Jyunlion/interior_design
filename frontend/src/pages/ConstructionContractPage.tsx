@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { contractsApi } from '../api/contracts.ts'
-import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import type { ConstructionContract } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
@@ -23,11 +22,15 @@ import { contractPath, contractStatusLabel, isOpenContract } from '../lib/contra
 import { olderAfterDelete } from '../lib/designAgreements.ts'
 import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { openAllFolds } from '../lib/openFold.ts'
-import { formatDay } from '../lib/schedule.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { signatureUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function printContract() {
   openAllFolds()
@@ -44,7 +47,7 @@ function ConstructionContractPage() {
   const contract = loaded?.id === contractId ? loaded : null
   const caseId = contract?.caseId ?? 0
   const findOpen = useLinkOpens(caseId)
-  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => api.getCase(caseId))
+  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => casePageApi.getCase(caseId))
   const caseData = caseInfo.value
   const hasOlder = contract !== null && contract.status !== 'confirmed' && contract.version > 1
   const versions = useLoaded(hasOlder ? `contracts:${contractId}` : null, () => contractsApi.list(caseId))

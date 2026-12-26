@@ -1,4 +1,3 @@
-import { api, shareProgressDocumentUrl } from '../../api/client.ts'
 import type { DrawingVersionRef, SharedPlan, ShareCrew, ShareDrawingUpdate } from '../../api/types.ts'
 import { seenButtonLabel } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -7,6 +6,8 @@ import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/drawing-updates.css'
+import { shareApi } from '../../api/share.ts'
+import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 
 type VersionProps = { token: string; title: string; version: DrawingVersionRef; current?: boolean }
 
@@ -50,7 +51,7 @@ function DrawingUpdate({ token, update, plans, main, onUpdated }: UpdateProps & 
         compactName
         second={!main}
         hint="手機裡存的舊圖請不要再照著做。按下後設計師會知道你看過這一版。"
-        onConfirm={(name) => api.confirmDrawingView(token, { name, documentId: update.documentId })}
+        onConfirm={(name) => shareApi.confirmDrawingView(token, { name, documentId: update.documentId })}
         onUpdated={onUpdated}
       />
     </section>

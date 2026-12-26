@@ -1,7 +1,7 @@
-import { request } from './client.ts'
-import { expenseInput, punchItemInput, todoInput } from './inputs.ts'
-import { photoDimensionsInput, photoItemShotInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput } from './pageInputs.ts'
+import { todoInput } from './inputs.ts'
+import { photoDimensionsInput, photoItemShotInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput, punchItemInput, expenseInput } from './pageInputs.ts'
 import type { ExpensePayee, QuickRecord, QuickRecordInput } from './types.ts'
+import { request } from './request.ts'
 
 export const quickApi = {
   record: (caseId: number, { key, siteLog, expense, todo, punchItem, spotPhoto, punchRoom, punchRecheck, photoDimensions, photoItem }: QuickRecordInput) =>

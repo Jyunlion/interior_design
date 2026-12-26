@@ -1,7 +1,6 @@
 import type { SearchAnswer } from '../api/types.ts'
 import { caseHistoryPath } from './caseHistoryPath.ts'
 import { caseLookbackPath, lookbackName } from './caseLookbackPath.ts'
-import { progressMessage } from './clientMessages.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { quotePath } from './quoteLinks.ts'
@@ -9,6 +8,7 @@ import { quoteStatusLabels } from './search.ts'
 import { messageWithLink, shareUrl } from './share.ts'
 import { spacePath } from './spacePaths.ts'
 import { missingText, settledText, thingCount, viewSpace } from './spaceSheet.ts'
+import { progressMessage } from './progressStage.ts'
 
 export type AnswerView = { key: string; to: string; title: string; client: string; ended: string; lines: string[]; crew?: { name: string; phone: string; visitId: number }; progress?: { url: string; message: string } }
 

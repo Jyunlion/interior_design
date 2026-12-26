@@ -14,12 +14,12 @@ import { type MeetingFill, type MeetingOutcome, meetingOutcome, noChoices, picke
 import { todayInTaipei } from '../lib/format.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
-import { needsPath } from '../lib/needs.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useFirstMeeting } from '../lib/useFirstMeeting.ts'
 import StylePhotosPage from './StylePhotosPage.tsx'
 import '../styles/first-meeting.css'
 import '../styles/meeting-agenda.css'
+import { needsPath } from '../lib/casePlaces.ts'
 
 const nothingToFill: FirstMeetingFields = { budget: 0, areaPing: 0, startOn: '', finishOn: '' }
 

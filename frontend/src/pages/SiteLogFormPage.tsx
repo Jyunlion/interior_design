@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { quickApi } from '../api/quick.ts'
 import type { CrewAssignment, PhotoCaptions, SiteLogInput, StopReason } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -23,7 +22,7 @@ import { joinsLog, logOfDay, photoOnlySummary, writtenCaptions } from '../lib/qu
 import { mayWorkLater } from '../lib/quickSend.ts'
 import { randomKey } from '../lib/randomKey.ts'
 import { laborReportsOn } from '../lib/stopDays.ts'
-import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, crewsOnDay, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
+import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
 import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { readVisitLog } from '../lib/siteVisit.ts'
 import { offReason } from '../lib/workCalendar.ts'
@@ -31,6 +30,10 @@ import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { allOf, useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import LookupNote from '../components/LookupNote.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { siteLogsApi } from '../api/siteLogs.ts'
+import { errorMessage } from '../api/request.ts'
+import { crewsOnDay } from '../lib/crewsOnDay.ts'
 
 const missingDay = '請選日期'
 const missingReason = '請選停工原因'
@@ -60,11 +63,11 @@ function SiteLogFormPage() {
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const [uploaderRound, setUploaderRound] = useState(0)
-  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId))
-  const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
-  const progressLink = useLoaded(`progress-link:${caseId}`, async () => (await api.listCaseAppointments(caseId)).progressToken)
-  const written = useLoaded(keepsLocalDraft ? `site-logs:${caseId}` : null, () => api.listSiteLogs(caseId))
-  const concealedShots = useLoaded(`concealed-photos:${caseId}`, () => api.concealedPhotos(caseId))
+  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId))
+  const caseInfo = useLoaded(`case:${caseId}`, () => casePageApi.getCase(caseId))
+  const progressLink = useLoaded(`progress-link:${caseId}`, async () => (await casePageApi.listCaseAppointments(caseId)).progressToken)
+  const written = useLoaded(keepsLocalDraft ? `site-logs:${caseId}` : null, () => casePageApi.listSiteLogs(caseId))
+  const concealedShots = useLoaded(`concealed-photos:${caseId}`, () => casePageApi.concealedPhotos(caseId))
   const schedule = scheduleInfo.value ?? []
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -77,7 +80,7 @@ function SiteLogFormPage() {
     if (logId === null) {
       return
     }
-    api
+    casePageApi
       .listSiteLogs(caseId)
       .then((logs) => {
         const log = logs.find((candidate) => candidate.id === logId)
@@ -155,10 +158,10 @@ function SiteLogFormPage() {
 
   async function saveLog(input: SiteLogInput): Promise<number> {
     if (logId !== null) {
-      return (await api.updateSiteLog(logId, input)).id
+      return (await siteLogsApi.updateSiteLog(logId, input)).id
     }
     if (draft) {
-      return (await api.saveDigestAsSiteLog(draft.digestId, input)).id
+      return (await siteLogsApi.saveDigestAsSiteLog(draft.digestId, input)).id
     }
     const record = await quickApi.record(caseId, { key: recordKey, siteLog: input, expense: null, todo: null, punchItem: null })
     if (record.changed) {
@@ -246,7 +249,7 @@ function SiteLogFormPage() {
     }
     setBusy(true)
     try {
-      await api.deleteSiteLog(logId)
+      await siteLogsApi.deleteSiteLog(logId)
       leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setError(errorMessage(failure))

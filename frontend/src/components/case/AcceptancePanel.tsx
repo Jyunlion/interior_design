@@ -1,11 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { acceptanceApi } from '../../api/acceptance.ts'
-import { api, errorMessage } from '../../api/client.ts'
 import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
 import type { AcceptanceLink, WorkLeft } from '../../api/types.ts'
 import { workLeftLines, workLeftTitle } from '../../lib/acceptance.ts'
-import { acceptanceMessage, type MessageCase, unfinishedAcceptanceMessage } from '../../lib/clientMessages.ts'
+import { acceptanceMessage, unfinishedAcceptanceMessage } from '../../lib/clientMessages.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
@@ -15,6 +14,9 @@ import ShareActions from '../ShareActions.tsx'
 import CalledOffVisits from './CalledOffVisits.tsx'
 import LeftoverPicker from './LeftoverPicker.tsx'
 import '../../styles/acceptance.css'
+import { casesApi } from '../../api/cases.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { MessageCase } from '../../lib/myWords.ts'
 
 type Props = {
   of: MessageCase & { id: number }
@@ -84,7 +86,7 @@ function WorkLeftNotice({ caseId, link, workLeft, onLink, onProgressOnly, onClos
   const declareDone = () =>
     void run(async () => {
       try {
-        await api.setConstructionFinished(caseId, true)
+        await casesApi.setConstructionFinished(caseId, true)
         onLink(await acceptanceApi.link(caseId))
       } catch (failure) {
         setError(errorMessage(failure))

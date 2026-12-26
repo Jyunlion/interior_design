@@ -1,11 +1,12 @@
 import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure } from '../api/types.ts'
-import { crewIssuesAnchor } from './crewIssues.ts'
-import { gapsText, itemSizesPath } from './itemSizes.ts'
-import { photoCount, type QuickDraft } from './quickDrafts.ts'
+import { gapsText } from './itemSizes.ts'
+import type { QuickDraft } from './quickDrafts.ts'
+import { photoCount } from './quickDrafts.ts'
 import { spotIdOf } from './photoSpots.ts'
-import { formatDay, schedulePath } from './schedule.ts'
 import { todoKey, type Ticks } from './siteVisitTicks.ts'
 import { daysBetween, dueLabel } from './todos.ts'
+import { formatDay } from './dateText.ts'
+import { schedulePath, itemSizesPath, crewIssuesAnchor } from './casePlaces.ts'
 import { standardsPerTrade, whatToCheck, whatWasSeen } from './visitStandards.ts'
 
 export type ShotOf = { itemId: number; trade?: string }

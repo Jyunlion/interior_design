@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewWorkPhoto } from '../../api/types.ts'
 import { useBackLayer } from '../../lib/backLayer.ts'
 import { pastDay } from '../../lib/crews.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import PhotoViewer from '../present/PhotoViewer.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 function CrewPhotos({ photos, today }: { photos: CrewWorkPhoto[]; today: string }) {
   const viewing = useBackLayer()

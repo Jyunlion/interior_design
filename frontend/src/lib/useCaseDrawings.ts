@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import { pinsFinished } from '../api/plans.ts'
 import type { CaseCrewAssignment, CaseDocument, CaseDrawingViews, DrawingReview } from '../api/types.ts'
 import { groupDocuments, type DocumentGroup } from './documents.ts'
 import { useFreshLoad } from './useFreshLoad.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 export type CaseDrawings = {
   documents: CaseDocument[]
@@ -25,17 +26,17 @@ export function useCaseDrawings(caseId: number): CaseDrawings {
   const showFailure = (failure: unknown) => setError(errorMessage(failure))
   const { load: loadDocuments } = useFreshLoad(
     caseId,
-    () => api.listDocuments(caseId),
+    () => casePageApi.listDocuments(caseId),
     (result) => {
       setDocuments(result)
       setError('')
     },
     showFailure,
   )
-  const { load: loadCrewViews } = useFreshLoad(caseId, () => api.listDrawingViews(caseId), (result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }), showFailure)
+  const { load: loadCrewViews } = useFreshLoad(caseId, () => casePageApi.listDrawingViews(caseId), (result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }), showFailure)
   const { load: loadCrews } = useFreshLoad(
     caseId,
-    () => pinsFinished().then(() => api.listCaseSchedule(caseId)),
+    () => pinsFinished().then(() => casePageApi.listCaseSchedule(caseId)),
     setCrews,
     () => setCrews([]),
   )
@@ -62,7 +63,7 @@ export function useDrawingReviews(caseId: number): { reviews: DrawingReview[] | 
 
   useEffect(() => {
     let active = true
-    api
+    casePageApi
       .listDrawingReviews(caseId)
       .then((result) => active && setReviews(result.enabled ? result.reviews : null))
       .catch((failure) => active && setError(errorMessage(failure)))

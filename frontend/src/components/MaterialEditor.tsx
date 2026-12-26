@@ -1,5 +1,4 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { materialPhotoUrl, materialsApi } from '../api/materials.ts'
 import type { Material } from '../api/types.ts'
 import ActionBar from './ActionBar.tsx'
@@ -18,6 +17,7 @@ import { commonUnits } from '../lib/units.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import '../styles/materials.css'
+import { errorMessage } from '../api/request.ts'
 
 const materialUnits = commonUnits.filter((unit) => unit !== '式' && unit !== '處')
 

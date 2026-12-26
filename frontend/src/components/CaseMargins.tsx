@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { CaseMargin } from '../api/types.ts'
-import { caseMarginPath, marginRow } from '../lib/expenses.ts'
+import { marginRow } from '../lib/expenses.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import Money from './Money.tsx'
 import MoreRows from './MoreRows.tsx'
+import { caseMarginPath } from '../lib/casePlaces.ts'
 
 const marginsShown = 5
 const marginsAnchor = 'margins'

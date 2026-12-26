@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { Measurement } from '../api/types.ts'
 import { halfWidth } from '../lib/format.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import ErrorText from './ErrorText.tsx'
+import { errorMessage } from '../api/request.ts'
 
 function CaseAreaAsk({ spaces, onSave }: { spaces: Measurement[]; onSave: (areaPing: number) => Promise<void> }) {
   const [typed, setTyped] = useState(() => (spaces.length > 0 ? formatTenths(totalPingTenths(spaces)) : ''))

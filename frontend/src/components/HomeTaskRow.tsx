@@ -4,10 +4,10 @@ import type { Case } from '../api/types.ts'
 import { meetsSoon } from '../lib/agendaPath.ts'
 import { totalTitle, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
 import { snoozeOptions, type SnoozeOption } from '../lib/taskSnooze.ts'
-import type { TaskGroup } from '../lib/todayTasks.ts'
 import { longWaitDays, waitedText } from '../lib/waitingSince.ts'
 import AgendaLink from './AgendaLink.tsx'
 import CaseRemindButton from './CaseRemindButton.tsx'
+import type { TaskGroup } from '../lib/taskOrder.ts'
 
 const remindable: readonly TaskGroup[] = ['remind', 'drawings', 'clientLate']
 

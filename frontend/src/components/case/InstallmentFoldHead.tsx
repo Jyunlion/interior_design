@@ -1,8 +1,10 @@
 import type { PaymentMilestone } from '../../api/types.ts'
 import { formatNearDate, unbrokenMoney } from '../../lib/format.ts'
 import { lateDaysOf } from '../../lib/paymentStory.ts'
-import { deadlineLabel, installmentLabel, paymentBalanceText, paymentShortfall } from '../../lib/payments.ts'
+import { deadlineLabel, paymentBalanceText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
+import { installmentLabel } from '../../lib/installments.ts'
+import { paymentShortfall } from '../../lib/paymentText.ts'
 
 type Props = { milestone: PaymentMilestone; open: boolean; due: boolean; today: string; note: string; missingInvoice: boolean; onToggle: () => void }
 

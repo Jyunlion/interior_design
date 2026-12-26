@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, leadApi, request } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { crewWeekApi } from '../api/crewWeek.ts'
 import type { BorrowedDue, Case, Lead, TaskSnooze } from '../api/types.ts'
 import { comingMonday, needsSending, weekPlanTime } from './crewWeek.ts'
@@ -7,6 +7,7 @@ import { todayInTaipei } from './format.ts'
 import { homeTasks, keepItems, type HomeItem, type HomeSources, type HomeTask } from './homeTasks.ts'
 import { staleLeads } from './leads.ts'
 import { itemTarget, splitSnoozed, type SnoozedEntry, type SnoozeTarget } from './taskSnooze.ts'
+import { request } from '../api/request.ts'
 
 export type HomeTaskList = {
   visible: HomeTask[]
@@ -42,8 +43,8 @@ export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
     void listed(api.listDuePayables()).then((payables) => keep({ payables }))
     void listed(api.listStopNotices()).then((notices) => keep({ notices }))
     void listed(api.listOpenOverpayments().then((open) => open?.items ?? [])).then((overpayments) => keep({ overpayments }))
-    leadApi
-      .board()
+    api
+      .leadBoard()
       .then((board) => {
         const open = board.leads ?? []
         setLeads(open)

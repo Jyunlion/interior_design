@@ -1,4 +1,3 @@
-import { lightsApi } from '../api/client.ts'
 import type { CatalogItem, LightInput } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
@@ -6,6 +5,7 @@ import { formatQuantity } from './format.ts'
 import { isRequestedLight, isStripKind, isStripLight } from './lights.ts'
 import type { ListCount, ListedForQuote, QuoteChange, QuoteList } from './listQuote.ts'
 import { sameTrade } from './tradeKey.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 const lightTrade = '燈具'
 const wiringTrade = '水電'
@@ -108,5 +108,5 @@ export const lightQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, before, now }) => `${kind} ${quoted(kind, before)}改成 ${quoted(kind, now)}`,
-  load: async (caseId) => lightsForQuote((await lightsApi.list(caseId)).lights),
+  load: async (caseId) => lightsForQuote((await casePageApi.listLights(caseId)).lights),
 }

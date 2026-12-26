@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { intake: ClientIntake; onSaved: () => void; onCancel: () => void }
 

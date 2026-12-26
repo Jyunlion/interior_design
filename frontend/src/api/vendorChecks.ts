@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { vendorCheckInput, vendorCheckPayInput } from './pageInputs.ts'
 import type { VendorCheckInput, VendorCheckPayInput, VendorMonth, VendorStatement } from './types.ts'
+import { request } from './request.ts'
 
 export const vendorChecksApi = {
   month: (month: string) => request<VendorMonth>('GET', `/vendor-checks?month=${month}`),

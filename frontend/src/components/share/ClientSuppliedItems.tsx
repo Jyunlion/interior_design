@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ClientItemStatus, ShareClientItem } from '../../api/types.ts'
-import { clientItemAnchor, clientItemsAnchor, clientItemStatusLabels, quantityText } from '../../lib/clientItems.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { clientItemAnchor, clientItemStatusLabels } from '../../lib/clientItems.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { clientItemsAnchor } from '../../lib/casePlaces.ts'
+import { quantityText } from '../../lib/format.ts'
 
 type Props = UpdateProps & { items: ShareClientItem[]; accepted?: boolean }
 
@@ -24,7 +27,7 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
   async function mark(status: ClientItemStatus) {
     setBusy(true)
     try {
-      onUpdated(await api.markClientItem(token, item.id, status))
+      onUpdated(await shareApi.markClientItem(token, item.id, status))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
