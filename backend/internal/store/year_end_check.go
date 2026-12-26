@@ -88,6 +88,14 @@ type YearEndRefund struct {
 	Amount     int64         `json:"amount"`
 }
 
+type YearEndLaborReceipt struct {
+	ReceiptID int64  `json:"receiptId"`
+	Payee     string `json:"payee"`
+	PaidOn    string `json:"paidOn"`
+	Count     int    `json:"count"`
+	Amount    int64  `json:"amount"`
+}
+
 type YearEndCheck struct {
 	Year                 string                       `json:"year"`
 	From                 string                       `json:"from"`
@@ -103,6 +111,9 @@ type YearEndCheck struct {
 	Periods              []YearEndPeriod              `json:"periods"`
 	OpenOverpayments     YearEndList[OpenOverpayment] `json:"openOverpayments"`
 	Refunds              YearEndList[YearEndRefund]   `json:"refunds"`
+
+	LaborReceiptsMade     int                              `json:"laborReceiptsMade"`
+	UnsignedLaborReceipts YearEndList[YearEndLaborReceipt] `json:"unsignedLaborReceipts"`
 }
 
 type yearEndExpenseRow struct {
@@ -111,6 +122,7 @@ type yearEndExpenseRow struct {
 	invoiceNo string
 	advance   bool
 	hasPhoto  bool
+	receipt   LaborReceiptMark
 }
 
 func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, error) {
@@ -137,6 +149,8 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		Periods:              yearEndPeriods(start, now),
 		OpenOverpayments:     newYearEndList[OpenOverpayment](),
 		Refunds:              newYearEndList[YearEndRefund](),
+
+		UnsignedLaborReceipts: newYearEndList[YearEndLaborReceipt](),
 	}
 	var studio Studio
 	var crews map[string]*payeeCrew
@@ -159,6 +173,7 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 	}
 	check.IssuesInvoices, check.HasTaxID = studio.IssuesInvoices, studio.TaxID != ""
 	check.addExpenses(expenses, crews, start, end)
+	check.addLaborReceipts(expenses, crews)
 	check.addReceivables(receivables, end)
 	check.addRefunds(refunds, open)
 	for i := range check.Periods {
@@ -237,14 +252,14 @@ func (s *Store) yearEndExpenses(ctx context.Context, start, end time.Time) ([]ye
 	expenses := []yearEndExpenseRow{}
 	err := eachRow(ctx, s.db, "year end expenses",
 		`SELECT e.id, c.id, c.name, e.spent_on, e.payee, e.trade, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END, e.invoice_no, e.reimbursable,
-		   EXISTS (SELECT 1 FROM photos p WHERE p.expense_id = e.id)
+		   EXISTS (SELECT 1 FROM photos p WHERE p.expense_id = e.id), `+laborReceiptColumns("e.id")+`
 		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE (e.spent_on >= ? AND e.spent_on < ?) OR (e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?)
 		 ORDER BY e.spent_on, e.id`, []any{from, to, from, to},
 		func(row rowScanner) error {
 			var e yearEndExpenseRow
 			if err := row.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.SpentOn, &e.Payee, &e.Trade, &e.Amount,
-				&e.paidOn, &e.invoiceNo, &e.advance, &e.hasPhoto); err != nil {
+				&e.paidOn, &e.invoiceNo, &e.advance, &e.hasPhoto, &e.receipt.ID, &e.receipt.Returned); err != nil {
 				return err
 			}
 			e.invoiceNo = strings.TrimSpace(e.invoiceNo)
@@ -299,6 +314,34 @@ func (c *YearEndCheck) addExpenses(expenses []yearEndExpenseRow, crews map[strin
 	for _, name := range order {
 		if !invoicedPayees[name] {
 			c.UnlistedPayees.add(*payees[name], payees[name].Paid)
+		}
+	}
+}
+
+func (c *YearEndCheck) addLaborReceipts(expenses []yearEndExpenseRow, crews map[string]*payeeCrew) {
+	made := map[int64]*YearEndLaborReceipt{}
+	order := []yearEndExpenseRow{}
+	for _, e := range expenses {
+		if e.receipt.ID == 0 || e.paidOn < c.From || e.paidOn > c.To {
+			continue
+		}
+		receipt, known := made[e.receipt.ID]
+		if !known {
+			receipt = &YearEndLaborReceipt{ReceiptID: e.receipt.ID, Payee: e.Payee, PaidOn: e.paidOn}
+			if crew, listed := crews[e.Payee]; listed {
+				receipt.Payee = crew.name
+			}
+			made[e.receipt.ID] = receipt
+			order = append(order, e)
+		}
+		receipt.Count++
+		receipt.Amount += e.Amount
+	}
+	c.LaborReceiptsMade = len(made)
+	sort.SliceStable(order, func(i, j int) bool { return order[i].paidOn < order[j].paidOn })
+	for _, first := range order {
+		if receipt := made[first.receipt.ID]; !first.receipt.Returned {
+			c.UnsignedLaborReceipts.add(*receipt, receipt.Amount)
 		}
 	}
 }

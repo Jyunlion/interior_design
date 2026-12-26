@@ -60,7 +60,7 @@ function CrewMoney({ detail }: { detail: CrewContactDetail }) {
         )}
         {recentPaid.length > 0 && (
           <CrewFold label="最近付款" title="最近付款" status="可傳付款通知">
-            <RecentPayouts paid={recentPaid} showPayee={false} />
+            <RecentPayouts paid={recentPaid} from={`/crews/${contact.id}`} showPayee={false} />
           </CrewFold>
         )}
       </div>

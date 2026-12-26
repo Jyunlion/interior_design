@@ -1,0 +1,325 @@
+.labor-options__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.labor-options__title > .money {
+  font-size: 1.375rem;
+}
+
+.labor-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.labor-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.labor-choice > input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.labor-choice > span:not(.money) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labor-choice .muted {
+  font-size: 0.875rem;
+}
+
+.labor-choice:has(> input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.labor-net {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.labor-net .money {
+  font-size: 1.125rem;
+}
+
+.labor-net > .button {
+  flex: none;
+}
+
+.labor-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 4px solid var(--tape);
+}
+
+.labor-status[data-returned] {
+  border-left-color: var(--ok);
+}
+
+.labor-status p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.labor-status__who {
+  font-size: 1.125rem;
+}
+
+.labor-status__who > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labor-status__now {
+  min-height: 44px;
+}
+
+.labor-status[data-returned] .labor-status__now {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.labor-more {
+  display: flex;
+  gap: 8px;
+  margin-left: -12px;
+}
+
+.labor-sheet {
+  --fit: 1;
+
+  font-size: calc(12pt * var(--fit));
+}
+
+.labor-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8mm;
+  padding-bottom: 4mm;
+  border-bottom: 0.8mm solid #000;
+}
+
+.labor-head > h2 {
+  font-size: calc(26pt * var(--fit));
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.15;
+}
+
+.labor-head > p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 5mm;
+  font-variant-numeric: tabular-nums;
+}
+
+.labor-payer {
+  display: flex;
+  gap: 8mm;
+  padding-block: 5mm;
+}
+
+.labor-sheet h3 {
+  flex: none;
+  width: 24mm;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.labor-payer > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labor-payer strong {
+  font-size: 1.2em;
+}
+
+.labor-lines,
+.labor-sums {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.labor-sheet table :is(th, td) {
+  padding: calc(2mm * var(--fit)) 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.labor-sheet table :is(th, td):last-child {
+  width: 46mm;
+  padding-left: 6mm;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.labor-lines thead th {
+  border-bottom: 0.35mm solid #000;
+  font-size: 0.85em;
+}
+
+.labor-lines tbody tr {
+  border-bottom: 0.15mm solid #777;
+  break-inside: avoid;
+}
+
+.labor-sums {
+  margin-top: 1mm;
+  break-inside: avoid;
+}
+
+.labor-sums small {
+  display: block;
+  font-size: 0.85em;
+}
+
+.labor-sums tr:first-child td {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.labor-sheet .labor-sums__net > :is(th, td) {
+  border-block: 0.6mm solid #000;
+  font-size: 1.25em;
+  font-weight: 800;
+}
+
+.labor-blank {
+  display: inline-block;
+  width: 36mm;
+  height: 1.2em;
+  border-bottom: 0.25mm solid #000;
+  vertical-align: baseline;
+}
+
+.labor-blank--long {
+  width: 80mm;
+}
+
+.labor-sums__net .labor-blank {
+  border-bottom-color: transparent;
+}
+
+.labor-payee {
+  display: flex;
+  align-items: baseline;
+  gap: 8mm;
+  margin-top: 9mm;
+  break-inside: avoid;
+}
+
+.labor-payee > dl {
+  flex: 1;
+  min-width: 0;
+}
+
+.labor-payee dl > div {
+  display: flex;
+  align-items: flex-end;
+  gap: 5mm;
+  min-height: calc(12mm * var(--fit));
+}
+
+.labor-payee dl > div:first-child {
+  align-items: baseline;
+  min-height: 0;
+  padding-bottom: 1.5mm;
+}
+
+.labor-payee dt {
+  flex: none;
+  width: 5.5em;
+  white-space: nowrap;
+}
+
+.labor-payee dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labor-payee dd > strong {
+  font-size: 1.2em;
+}
+
+.labor-payee .labor-line {
+  flex: 1;
+  align-self: stretch;
+  border-bottom: 0.25mm solid #000;
+}
+
+.labor-id {
+  display: flex;
+}
+
+.labor-id > span {
+  width: 8.5mm;
+  height: calc(9.5mm * var(--fit));
+  border: 0.25mm solid #000;
+}
+
+.labor-id > span + span {
+  border-left: 0;
+}
+
+.labor-sign {
+  margin-top: 9mm;
+  break-inside: avoid;
+}
+
+.labor-sign > div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  margin-top: 2mm;
+  border: 0.35mm solid #000;
+}
+
+.labor-sign > div > span {
+  min-height: calc(24mm * var(--fit));
+  padding: 2mm 3mm;
+  white-space: nowrap;
+}
+
+.labor-sign > div > span + span {
+  display: flex;
+  align-items: flex-end;
+  border-left: 0.35mm solid #000;
+}
+
+.labor-foot {
+  margin-top: auto;
+  padding-top: 5mm;
+  font-size: 0.75em;
+}

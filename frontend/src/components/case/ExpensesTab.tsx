@@ -1,8 +1,8 @@
 import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { Link, useLocation } from 'react-router'
-import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
+import { Link, useLocation, useNavigate } from 'react-router'
+import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, LaborReceiptMark, TradeProfit } from '../../api/types.ts'
 import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
@@ -27,6 +27,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import SavedLine from '../SavedLine.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -254,7 +255,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           expenses={expenses}
           isSaved={(id) => savedRow.textOf(id) !== ''}
           renderRow={(expense) => (
-            <ExpenseRow key={expense.id} anchor={savedRow.anchorOf(expense.id)} savedText={savedRow.textOf(expense.id)} caseId={caseData.id} expense={expense} payees={payeeChoices} run={run} onPay={(paidOn) => pay(expense, paidOn)} onView={viewing.open} />
+            <ExpenseRow key={expense.id} anchor={savedRow.anchorOf(expense.id)} savedText={savedRow.textOf(expense.id)} caseId={caseData.id} withLaborReceipt={!caseData.sample} expense={expense} payees={payeeChoices} run={run} onPay={(paidOn) => pay(expense, paidOn)} onView={viewing.open} />
           )}
         />
       )}
@@ -637,17 +638,20 @@ function receiptName({ payee }: Expense, index: number): string {
   return `${payee} 收據 ${index + 1}`
 }
 
-type RowProps = { caseId: number; expense: Expense; payees: PayeeChoices; run: Run; anchor: string; savedText: string; onPay: (paidOn: string) => Promise<boolean>; onView: (photoId: number) => void }
+type RowProps = { caseId: number; withLaborReceipt: boolean; expense: Expense; payees: PayeeChoices; run: Run; anchor: string; savedText: string; onPay: (paidOn: string) => Promise<boolean>; onView: (photoId: number) => void }
 
-function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, onView }: RowProps) {
+function ExpenseRow({ caseId, withLaborReceipt, expense, payees, run, anchor, savedText, onPay, onView }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [paidOn, setPaidOn] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
+  const navigate = useNavigate()
+  const receiptMark = withLaborReceipt ? expense.laborReceipt : undefined
+  const openReceipt = ({ id }: LaborReceiptMark) => navigate(id ? laborReceiptPath(id) : newLaborReceiptPath(expense.id), { state: { from: `/cases/${caseId}?tab=expenses` } })
   const subject = `${expense.payee} ${formatMoney(expense.amount)}`
   const { menu, confirm } = useRowMenu({
     subject,
     bare: true,
-    actions: [...(expense.paid ? [] : [{ label: '選付款日', onSelect: () => setPaidOn(todayInTaipei()) }]), { label: '編輯', onSelect: () => setEditing(true) }],
+    actions: [...(expense.paid ? [] : [{ label: '選付款日', onSelect: () => setPaidOn(todayInTaipei()) }]), ...(receiptMark ? [{ label: receiptMark.id ? '看勞務報酬單' : '開勞務報酬單', onSelect: () => void openReceipt(receiptMark) }] : []), { label: '編輯', onSelect: () => setEditing(true) }],
     remove:
       expense.advanceId === null
         ? {
@@ -700,6 +704,7 @@ function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, on
             {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatNearDate(expense.paidOn)} 付款`}
             {!expense.paid && expense.expectedPayOn && `，預計 ${formatNearDate(expense.expectedPayOn)} 付款`}
             {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
+            {receiptMark?.id ? (receiptMark.returned ? '，勞報單已簽回' : '，勞報單還沒簽回') : ''}
           </span>
           {expense.reimbursable && <span className="muted">{expense.advanceId !== null ? '代墊・已請款' : '代墊・未請款'}</span>}
         </span>

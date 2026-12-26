@@ -32,6 +32,8 @@ type Expense struct {
 	ExpenseInput
 	AdvanceID *int64    `json:"advanceId"`
 	CreatedAt time.Time `json:"createdAt"`
+
+	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 }
 
 func (input ExpenseInput) normalized() (ExpenseInput, error) {
@@ -99,19 +101,21 @@ func nullableDate(value string) any {
 	return value
 }
 
-const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, COALESCE(paid_on, ''), created_at, reimbursable, advance_milestone_id, COALESCE(expected_pay_on, ''), invoice_no`
+var expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, COALESCE(paid_on, ''), created_at, reimbursable, advance_milestone_id, COALESCE(expected_pay_on, ''), invoice_no, ` + laborReceiptColumns("case_expenses.id")
 
 func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	var expense Expense
 	var createdAt string
 	var paid int
 	var advanceID sql.NullInt64
+	var receipt LaborReceiptMark
 	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &paid, &expense.PaidOn, &createdAt,
-		&expense.Reimbursable, &advanceID, &expense.ExpectedPayOn, &expense.InvoiceNo)
+		&expense.Reimbursable, &advanceID, &expense.ExpectedPayOn, &expense.InvoiceNo, &receipt.ID, &receipt.Returned)
 	if err != nil {
 		return Expense{}, err
 	}
 	expense.Paid = paid == 1
+	expense.LaborReceipt = receipt.of(expense.Payee, expense.InvoiceNo, expense.Paid)
 	if advanceID.Valid {
 		expense.AdvanceID = &advanceID.Int64
 	}
@@ -282,6 +286,9 @@ func (s *Store) DeleteExpense(ctx context.Context, id int64) error {
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM case_expenses WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete expense: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, dropEmptyLaborReceipts); err != nil {
+			return fmt.Errorf("drop empty labor receipts: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
