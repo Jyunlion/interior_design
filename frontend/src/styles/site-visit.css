@@ -96,6 +96,34 @@
   border-top: 1px solid var(--rule);
 }
 
+.visit-offer {
+  padding-bottom: 12px;
+}
+
+.visit-offer > p {
+  margin: 2px 12px 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.visit-offer > .button {
+  width: calc(100% - 24px);
+  min-height: 48px;
+  margin: 0 12px;
+}
+
+.visit-section__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-top: 1px solid var(--rule);
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .visit-line__tick,
 .visit-line__proof {
   display: flex;

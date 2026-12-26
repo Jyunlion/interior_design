@@ -14,7 +14,7 @@ import VisitGroupList from '../components/siteVisit/VisitGroupList.tsx'
 import { keepRecord } from '../lib/keptRecord.ts'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 import { formatDay } from '../lib/schedule.ts'
-import { type ConcealedDraft, foldedOpen, openLines, stillUncovered, visitGroups, visitLog } from '../lib/siteVisit.ts'
+import { type ConcealedDraft, foldedOpen, openLines, type ShotOf, stillUncovered, visitGroups, visitLog } from '../lib/siteVisit.ts'
 import type { Ticks } from '../lib/siteVisitTicks.ts'
 import { useSiteVisit } from '../lib/useSiteVisit.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
@@ -39,10 +39,10 @@ function VisitList({ caseId, visit, ticks, onTick }: Props) {
   const folded = foldedOpen(groups)
   const uncovered = stillUncovered(sources)
 
-  async function takePhoto(itemId: number, name: string, photo: File) {
+  async function takePhoto(shot: ShotOf, name: string, photo: File) {
     setError('')
     try {
-      const record = await keepRecord('concealed', of, { itemId, name, photoIds: [] } satisfies ConcealedDraft, [await shrinkPhoto(photo)])
+      const record = await keepRecord('concealed', of, { ...shot, name, photoIds: [] } satisfies ConcealedDraft, [await shrinkPhoto(photo)])
       await record.finish()
     } catch (failure) {
       setError(`${name}的照片沒有存到：${errorMessage(failure)}`)
@@ -72,9 +72,14 @@ function VisitList({ caseId, visit, ticks, onTick }: Props) {
       <ErrorText message={error} reveal />
       {groups.length === 0 && <p className="empty">今天這裡沒有要看的。排好工班、拍照清單或待辦，就會自動列在這裡。</p>}
       {groups.map((group) => (
-        <VisitGroupList key={group.kind} group={group} onlyOpen={onlyOpen} onTick={onTick} onPhoto={(itemId, name, photo) => void takePhoto(itemId, name, photo)} />
+        <VisitGroupList key={group.kind} group={group} onlyOpen={onlyOpen} onTick={onTick} onPhoto={(shot, name, photo) => void takePhoto(shot, name, photo)} />
       ))}
       <AddOwnLine of={of} today={visit.day} />
+      {visit.spots.length === 0 && visit.crews.length > 0 && (
+        <Link className="visit-walk" to={`/cases/${caseId}/spots/new`}>
+          選一個角度每次都拍，完工就有前後對照 ›
+        </Link>
+      )}
       <Link className="visit-walk" to={`/cases/${caseId}/walk`}>
         看到新的缺失，走一圈邊拍邊記 ›
       </Link>

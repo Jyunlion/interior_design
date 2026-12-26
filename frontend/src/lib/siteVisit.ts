@@ -1,19 +1,22 @@
 import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure } from '../api/types.ts'
 import { crewIssuesAnchor } from './crewIssues.ts'
 import { gapsText, itemSizesPath } from './itemSizes.ts'
-import type { QuickDraft } from './quickDrafts.ts'
+import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import { spotIdOf } from './photoSpots.ts'
 import { formatDay, schedulePath } from './schedule.ts'
 import { todoKey, type Ticks } from './siteVisitTicks.ts'
 import { daysBetween, dueLabel } from './todos.ts'
+import { standardsPerTrade, whatToCheck, whatWasSeen } from './visitStandards.ts'
 
-export type ConcealedDraft = { itemId: number; name: string; photoIds: number[] }
+export type ShotOf = { itemId: number; trade?: string }
 
-export type LineAction = { kind: 'photo'; itemId: number } | { kind: 'link'; to: string; label: string }
+export type ConcealedDraft = ShotOf & { name: string; photoIds: number[] }
+
+export type LineAction = ({ kind: 'photo' } & ShotOf) | { kind: 'link'; to: string; label: string }
 
 export type VisitLine = { key: string; title: string; detail?: string; byHand: boolean; done: boolean; action?: LineAction }
 
-export type VisitSection = { key: string; head?: string; urgent: boolean; lines: VisitLine[]; atFirst: number }
+export type VisitSection = { key: string; head?: string; urgent: boolean; lines: VisitLine[]; atFirst: number; offer?: { key: string; names: string[] }; more?: { to: string; label: string } }
 
 export type VisitGroupKind = 'shoot' | 'look' | 'ask' | 'measure' | 'do'
 
@@ -57,7 +60,14 @@ function coverText(trade: string, coveredBy: SiteVisit['photos'][number]['covere
 
 const itemIdOf = ({ value }: QuickDraft) => (typeof value?.itemId === 'number' ? value.itemId : 0)
 
-function shootGroup({ caseId, visit, drafts }: Sources): VisitGroup {
+function spotText({ lastTakenOn, newTrade }: SiteVisit['spots'][number], today: string): string {
+  if (lastTakenOn === '') {
+    return '還沒拍過'
+  }
+  return `上次拍 ${formatDay(lastTakenOn)}，${newTrade ? `之後${newTrade}進場` : `已經 ${daysBetween(lastTakenOn, today)} 天`}`
+}
+
+function shootGroup({ caseId, visit, ticks, drafts }: Sources): VisitGroup {
   const sending = new Set(drafts.filter(({ kind }) => kind === 'concealed').map(itemIdOf))
   const covered = visit.photos.map(({ assignmentId, trade, coveredBy, items }): VisitSection & { coveredOn: string } => {
     const urgent = coveredBy !== null && daysBetween(visit.day, coveredBy.entersOn) <= coveredWithinDays
@@ -77,29 +87,51 @@ function shootGroup({ caseId, visit, drafts }: Sources): VisitGroup {
       })),
     }
   })
-  const shot = new Set(drafts.filter(({ kind, day }) => kind === 'spot' && day === visit.day).map(spotIdOf))
-  const isShot = (spot: SiteVisit['spots'][number]) => spot.lastTakenOn === visit.day || shot.has(spot.id)
-  const left = visit.spots.filter((spot) => !isShot(spot))
-  const wanted = left.some(({ due }) => due)
-  const spots: VisitSection = {
-    key: 'spots',
+  const ideas = (visit.photoIdeas ?? []).map(({ trade, chosen, items }): VisitSection => {
+    const key = `ideas:${trade}`
+    const sentLater = new Set(drafts.filter(({ kind, day, value }) => kind === 'concealed' && day === visit.day && value?.trade === trade).map(({ value }) => value?.name))
+    if (!chosen && !ticks[key] && sentLater.size === 0) {
+      return { key, head: `${trade}可以拍`, urgent: false, atFirst: allLines, lines: [], offer: { key, names: items.map(({ name }) => name) } }
+    }
+    return {
+      key,
+      head: trade,
+      urgent: false,
+      atFirst: linesAtFirst,
+      lines: items.map(({ name, takenToday }) => ({
+        key: `${key}:${name}`,
+        title: name,
+        detail: takenToday ? '拍好了' : sentLater.has(name) ? '拍好了，連上網路就存' : undefined,
+        byHand: false,
+        done: takenToday === true || sentLater.has(name),
+        action: { kind: 'photo', itemId: 0, trade },
+      })),
+    }
+  })
+  const logged = visit.progress?.takenToday === true || drafts.some((draft) => draft.kind === 'log' && draft.day === visit.day && photoCount(draft) > 0)
+  const progress: VisitSection = {
+    key: 'progress',
     urgent: false,
     atFirst: allLines,
-    lines:
-      wanted || left.length < visit.spots.length
-        ? [
-            {
-              key: 'spots',
-              title: '同角度照片',
-              detail: namesText((wanted ? left : visit.spots.filter(isShot)).map(({ name }) => name)),
-              byHand: false,
-              done: !wanted,
-              action: { kind: 'link', to: `/cases/${caseId}/spots/${wanted ? 'shoot' : ''}`, label: wanted ? '拍' : '看' },
-            },
-          ]
-        : [],
+    lines: visit.progress
+      ? [{ key: 'progress', title: '今天的進度', detail: `${visit.progress.trades.join('、')}，存進日誌`, byHand: false, done: logged, action: { kind: 'link', to: `/cases/${caseId}/site-logs/new`, label: logged ? '再拍' : '拍' } }]
+      : [],
   }
-  return { kind: 'shoot', sections: [...covered.sort((a, b) => a.coveredOn.localeCompare(b.coveredOn)), spots] }
+  const shot = new Set(drafts.filter(({ kind, day }) => kind === 'spot' && day === visit.day).map(spotIdOf))
+  const isShot = (spot: SiteVisit['spots'][number]) => spot.lastTakenOn === visit.day || shot.has(spot.id)
+  const due = visit.spots.filter((spot) => spot.due && !isShot(spot))
+  const spots: VisitSection = {
+    key: 'spots',
+    head: '同一個角度再拍一張',
+    urgent: false,
+    atFirst: linesAtFirst,
+    lines: [
+      ...due.map((spot): VisitLine => ({ key: `spot:${spot.id}`, title: spot.name, detail: spotText(spot, visit.day), byHand: false, done: false, action: { kind: 'link', to: `/cases/${caseId}/spots/${spot.id}/shoot`, label: '拍' } })),
+      ...visit.spots.filter(isShot).map(({ id, name }): VisitLine => ({ key: `spot:${id}`, title: name, detail: '拍好了', byHand: false, done: true, action: { kind: 'link', to: `/cases/${caseId}/spots/${id}`, label: '看' } })),
+    ],
+    more: due.length > 1 ? { to: `/cases/${caseId}/spots/shoot`, label: '一個接一個拍' } : undefined,
+  }
+  return { kind: 'shoot', sections: [...covered.sort((a, b) => a.coveredOn.localeCompare(b.coveredOn)), ...ideas, progress, spots] }
 }
 
 const crewName = ({ trade, crewName: name }: Pick<SiteVisitCrew, 'trade' | 'crewName'>) => [trade, name].filter(Boolean).join(' ')
@@ -110,20 +142,24 @@ function lookGroup({ caseId, visit, ticks, drafts }: Sources): VisitGroup {
   const onSite = visit.crews
     .filter(({ entersOn }) => entersOn <= visit.day)
     .map((crew): VisitSection => {
-      const fresh = crew.standards.map((standard, index) => ({ standard, index })).filter(({ standard }) => !listed.has(`${crew.trade}|${standard}`))
+      const fresh = crew.standards
+        .map((standard, index) => ({ standard: whatToCheck(standard), index }))
+        .filter(({ standard }) => standard !== '' && !listed.has(`${crew.trade}|${standard}`))
+        .slice(0, standardsPerTrade)
       fresh.forEach(({ standard }) => listed.add(`${crew.trade}|${standard}`))
       const lines = fresh.map(({ standard, index }) => tick(`look:${crew.id}:${index}`, { title: standard }))
       return { key: `crew:${crew.id}`, head: crewName(crew), urgent: false, atFirst: linesAtFirst, lines: lines.length > 0 ? lines : [tick(`look:${crew.id}`, { title: '照圖做了嗎，做到哪了' })] }
     })
   const coming = visit.crews
     .filter(({ entersOn }) => entersOn > visit.day)
-    .map((crew) =>
-      tick(`coming:${crew.id}`, {
+    .map((crew) => {
+      const checks = crew.standards.map(whatToCheck).filter(Boolean)
+      return tick(`coming:${crew.id}`, {
         title: `${crew.trade}${dayWord(crew.entersOn, visit.day)}進場，場地好了嗎`,
-        detail: crew.standards.length > 0 ? `先看：${crew.standards.slice(0, 2).join('、')}` : undefined,
+        detail: checks.length > 0 ? `先看：${checks.slice(0, 2).join('、')}` : undefined,
         action: { kind: 'link', to: schedulePath(caseId, crew.id), label: '還缺什麼' },
-      }),
-    )
+      })
+    })
   const answered = new Set(drafts.filter(({ kind }) => kind === 'recheck').map(itemIdOf))
   const defects = visit.defects.filter(({ id }) => !answered.has(id))
   const recheck: VisitLine[] =
@@ -197,7 +233,7 @@ function doGroup({ visit, ticks, drafts }: Sources): VisitGroup {
 
 export function visitGroups(sources: Sources): VisitGroup[] {
   const mine = { ...sources, drafts: sources.drafts.filter(({ caseId }) => caseId === sources.caseId) }
-  const groups = [shootGroup(mine), lookGroup(mine), askGroup(mine), measureGroup(mine), doGroup(mine)].map((group) => ({ ...group, sections: group.sections.filter(({ lines }) => lines.length > 0) }))
+  const groups = [shootGroup(mine), lookGroup(mine), askGroup(mine), measureGroup(mine), doGroup(mine)].map((group) => ({ ...group, sections: group.sections.filter(({ lines, offer }) => lines.length > 0 || offer) }))
   const isUrgent = ({ sections }: VisitGroup) => sections.some(({ urgent }) => urgent)
   const pick = (order: VisitGroupKind[], urgent: boolean) => order.flatMap((kind) => groups.filter((group) => group.kind === kind && group.sections.length > 0 && isUrgent(group) === urgent))
   return [...pick(urgentFirst, true), ...pick(inOrder, false)]
@@ -233,14 +269,24 @@ export function visitLog(sources: Sources): SiteVisitLog {
   const doneIn = (wanted: VisitGroupKind) => groups.filter(({ kind }) => kind === wanted).flatMap(({ sections }) => sections.map((section) => ({ ...section, lines: section.lines.filter(({ done }) => done) }))).filter(({ lines }) => lines.length > 0)
   const { visit } = sources
   const looked = doneIn('look').flatMap(({ key, lines }) => {
-    const crews = visit.crews.filter(({ id }) => key === `crew:${id}` || lines.some((line) => line.key === `coming:${id}`))
-    return key === 'coming' ? [`看過${crews.map(({ trade }) => trade).join('、')}進場前的場地`] : [`看過${crews[0]?.trade ?? ''}${lines[0].key === `look:${crews[0]?.id}` ? '的進度' : `：${lines.map(({ title }) => title).join('、')}`}`]
+    if (key === 'coming') {
+      return [`看了${visit.crews.filter(({ id }) => lines.some((line) => line.key === `coming:${id}`)).map(({ trade }) => trade).join('、')}進場前的場地`]
+    }
+    const crew = visit.crews.find(({ id }) => key === `crew:${id}`)
+    const seen = lines.filter((line) => line.key !== `look:${crew?.id}`).flatMap(({ title }) => whatWasSeen(title) || [])
+    return [`看了${crew?.trade ?? ''}${seen.length > 0 ? `：${seen.join('、')}` : '的進度'}`]
   })
-  const shot = doneIn('shoot').map(({ key, lines }) => {
-    const trade = visit.photos.find(({ assignmentId }) => key === `photos:${assignmentId}`)?.trade
-    return trade ? `拍了${trade}封起來前的照片：${lines.map(({ title }) => title).join('、')}` : '拍了同角度照片'
+  const shot = doneIn('shoot').flatMap(({ key, lines }) => {
+    const names = lines.map(({ title }) => title).join('、')
+    const concealed = visit.photos.find(({ assignmentId }) => key === `photos:${assignmentId}`)
+    const idea = visit.photoIdeas?.find(({ trade }) => key === `ideas:${trade}`)
+    if (key === 'progress') {
+      return []
+    }
+    return concealed ? [`拍了${concealed.trade}封起來前的照片：${names}`] : idea ? [`拍了${idea.trade}的照片：${names}`] : [`從同一個角度拍了${names}`]
   })
-  return { lines: [...new Set([...looked, ...shot])], leftOut: doneIn('ask').length + doneIn('do').length > 0 }
+  const said = [...new Set([...looked, ...shot])]
+  return { lines: said.map((line, index) => `${index === 0 ? '今天到工地' : '也'}${line}。`), leftOut: doneIn('ask').length + doneIn('do').length > 0 }
 }
 
 export function readVisitLog(state: unknown): SiteVisitLog | null {

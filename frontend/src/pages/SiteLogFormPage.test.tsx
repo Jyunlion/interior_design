@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { todayInTaipei } from '../lib/format.ts'
 import { listQuickDrafts } from '../lib/quickDrafts.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { stubLocks } from '../test/locks.ts'
@@ -92,6 +93,16 @@ describe('SiteLogFormPage new log draft', () => {
     page.unmount()
     renderNewPage()
     expect(await screen.findByDisplayValue('看過水電：水平一致')).toBeInTheDocument()
+  })
+
+  it('到場清單拍的照片按一下就帶進當天的日誌', async () => {
+    const shot = { source: 'crew', id: 3, trade: '拆除', crewName: '', name: '拆完現況', takenOn: todayInTaipei(), photoIds: [31, 32] }
+    const others = [{ ...shot, id: 4, takenOn: '2026-01-01' }, { ...shot, id: 5, crewName: '阿力' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/concealed-photos') ? [shot, ...others] : []))))
+    renderNewPage()
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 帶入到場拍的 2 張照片' }))
+    expect(screen.queryByRole('button', { name: /帶入到場拍的/ })).toBeNull()
+    await waitFor(() => expect(JSON.stringify({ ...localStorage })).toContain('31,32'))
   })
 
   it('restores unsaved text after leaving the page and clears it once saved', async () => {
