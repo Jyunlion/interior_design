@@ -366,3 +366,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [find-stand-in-crew](2026-12-25-find-stand-in-crew.md) | 師傅不能來時問同工種誰可以，選定後逐位通知 | #627 |
 | [cash-flow-what-if](2026-12-25-cash-flow-what-if.md) | 現金流試算晚收、先付或多一筆，不改紀錄 | #625 |
 | [home-summary-query](2026-12-25-home-summary-query.md) | 首頁案件摘要少讀七成資料 | #629 |
+| [case-history](2026-12-26-case-history.md) | 確認紀錄：哪天誰確認了什麼，可搜尋、分類、列印 | #630 |
+| [lighting-schedule](2026-12-26-lighting-schedule.md) | 燈具表：估亮度、和開關插座表對帳、業主確認、數量帶進報價 | #631 |
+| [pay-crews-in-one-go](2026-12-26-pay-crews-in-one-go.md) | 一頁選好這次要付的師傅，逐位轉帳記帳再通知 | #632 |
+| [site-wall-sheet](2026-12-26-site-wall-sheet.md) | 貼在工地牆上的 A4 施工單，掃 QR code 看最新日期 | #634 |
+| [upgrade-rehearsal](2026-12-26-upgrade-rehearsal.md) | 上線前自動演練升級與退回 | #635 |

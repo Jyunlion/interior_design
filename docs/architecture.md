@@ -76,7 +76,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 資料模型
 
-124 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
+133 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
 
 - **報價與金流**：
   - `quotes`（版本；`exclusions` 是不含清單（JSON 字串陣列），和條款一樣隨版本鎖定；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期與請款時機，`installment_changes` 存簽名或被取代當下和上一版的分期差異，之後不重算）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
@@ -89,7 +89,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **設計階段**：
   - 需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，三張清單都有，改過再傳時已讀歸零）。
   - 業主請設計師修改記在 `client_list_asks`（三張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
-  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體表）。
+  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體表與燈具表）。
   - 面材表 `case_surfaces`（只存哪一面連到哪一項選材、自己寫的材料、損耗與分出來的塊；面積、狀態讀取時由丈量與選材算，不存）。
   - `design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）。
   - `construction_contracts`（工程合約書，每版一列；`content` 是可編輯的 JSON，`facts` 是傳送時的快照，`signable_from` 是審閱期後可以簽的日期）。鎖版本、收回、停用與提醒和委託單共用 `store/versioned_documents.go`。
@@ -112,6 +112,9 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
 - **還沒到場的料**：`GET /api/site-materials` 彙整跨案沒選、沒下訂、沒到與師傅要的料；`material_orders.asked_on` 只在 `asked_expected_on` 等於目前到貨日時有效。
 - **找替手**：分享類型 `crew_ask`（`target_id` 是 `crew_visit_asks.id`）只含工種、日期與行政區；`crew_stand_ins` 存換人前的快照供復原。
+- **工地施工單**：分享類型 `site_wall`（`target_id` 是案件 id）唯讀，只含日期、施工時間、施工要求與確認過的尺寸；驗收或封存後只剩完工訊息。哪些字能上牆由 `domain/wall_privacy.go` 判斷。
+- **確認紀錄**：`store/case_history*.go` 由既有表整理，沒有事件表。新增業主可確認的單據時要一起加進去；私下內容只放 `crewName`、`privateNote`，列印不讀。
+- **一次付師傅款**：`crew_payouts`、`crew_payout_expenses` 記這次的名單與進度（一筆支出只在一份），寫入先鎖名單再鎖支出；`crew_bank_accounts` 的帳號只由師傅詳情與 `/api/payouts` 回傳，不進分享連結、通訊錄清單與案件匯出，整份備份有。
 - **家人意見**：`family_opinions` 一列一個意見（選材或提案），和決定共用同一把鎖；分享內容的 `family[]` 只在選材與設計提案連結，只含還沒決定的。
 - **照片尺寸線**：`photo_dimensions` 存比例座標，寫入走快速新增的 `photoDimensions`，逐條合併。
 - **驗收後的業主待辦**：新增業主待辦種類時，決定要不要列入 `askedAfterAcceptance`（`share_todos.go`）；沒列入的驗收後改列在案件頁 `neverConfirmed`。
@@ -139,7 +142,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 連線與延遲：正式站到 Neon 每次查詢約多 10 ms 來回，查詢次數比單句快慢更要緊。連線池 10 條（閒置也保留 10 條，避免每次重連）；同一請求裡互不相依的讀取用 `Store.concurrently` 一起跑，全站搜尋（`concurrentlyUpTo`）與 `httpapi` 組公開連結頁、業主待辦的讀取（`Store.Together`＋`share_reads.go`，最長的一串排最前面）一次最多 5 個步驟，不占滿連線池，在 `ReadSnapshot` 交易內自動改成逐一執行；案件分頁列表用 `listOfCase`，列表的附屬讀取用 `togetherUnlessBesideOthers`（已和別的讀取並排時逐一讀，才不會相乘）；`httpapi` 要補的摘要欄位用 `CaseEnricher` 跟 store 的摘要同一波跑，不要等列表回來再查。並行的步驟只能寫各自的欄位，不要整個複製共用的結構（`for _, c := range cases` 也算複製，`-race` 會抓到）。查詢與來回次數上限寫在 `home_round_trips_test.go`、`money_round_trips_test.go`（另限制每頁同時最多 8 句）、`case_summary_test.go`、`share_round_trips_test.go`、`share_payments_query_count_test.go`；加摘要欄位超標時先併進現有查詢或同一波。
 - JIT：`schema.sql` 把資料庫預設 `jit` 關掉；案件摘要約 130 案就超過 JIT 門檻，編譯一次要 100 ms 以上，用不到。
 - 同一請求重複讀同一案件：唯讀路徑用 `store.WithLoadedCase`（案件）與 `store.WithCaseReads`（分享代碼、照片擁有者、報價／變更單項目各查一次，可並行使用）；寫入路徑不要設定。公開連結的 `LinkFingerprint` 一定先讀完再讀內容，不能一起跑：先讀內容的話，中途改過的內容會被當成業主看過。
-- Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時比對指紋，版本不同才套用，而且只執行會改變東西的語句、一次鎖一張表（[schema-start-locks](plans/2026-12-24-schema-start-locks.md)）；`ALTER TABLE` 一句只做一件事，新的 Go 補資料要加進 `dataFillStatements`，`DROP TABLE IF EXISTS crew_outlet_views` 不能刪（退版時靠它清掉指紋）；測試要模擬舊資料庫時在 SQL 前加 `storetest.StartOfOlderServer`；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。
+- Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時比對指紋，版本不同才套用，而且只執行會改變東西的語句、一次鎖一張表（[schema-start-locks](plans/2026-12-24-schema-start-locks.md)）；`ALTER TABLE` 一句只做一件事，新的 Go 補資料要加進 `dataFillStatements`，`DROP TABLE IF EXISTS crew_outlet_views` 不能刪（退版時靠它清掉指紋）；測試要模擬舊資料庫時在 SQL 前加 `storetest.StartOfOlderServer`；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。上線前由 `cmd/rehearse` 演練升級與退回（[upgrade-rehearsal](plans/2026-12-26-upgrade-rehearsal.md)）。
 - 新資料表自動納入備份（`backup_tables.go` 只列不備份的表：登入、自動備份紀錄）；要在還原測試補種子資料。
 
 ## API 規範
