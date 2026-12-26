@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -13,6 +14,7 @@ type PastQuoteItem struct {
 	domain.LineItem
 	OldUnitPrice int64 `json:"oldUnitPrice,omitempty"`
 	OneSpace     bool  `json:"oneSpace,omitempty"`
+	FromChange   bool  `json:"fromChange,omitempty"`
 }
 
 type PastQuote struct {
@@ -48,14 +50,20 @@ func (s *Store) PastQuote(ctx context.Context, forCaseID int64, source QuoteCopy
 	if err != nil {
 		return PastQuote{}, err
 	}
-	past.Items = reusableItems(scope.items, prices, past.QuotedAt)
+	past.Items = reusableItems(scope, prices, past.QuotedAt)
 	return past, nil
 }
 
-func reusableItems(items []domain.LineItem, prices map[catalogKey]catalogPrice, quotedAt time.Time) []PastQuoteItem {
+func (scope finalScope) addedByChange(item domain.LineItem) bool {
+	return scope.quoted != nil && !slices.ContainsFunc(scope.quoted, func(quoted domain.LineItem) bool {
+		return quoted.Trade == item.Trade && quoted.Name == item.Name && quoted.Unit == item.Unit
+	})
+}
+
+func reusableItems(scope finalScope, prices map[catalogKey]catalogPrice, quotedAt time.Time) []PastQuoteItem {
 	reusable := []PastQuoteItem{}
 	positions := map[PastQuoteItem]int{}
-	for _, item := range items {
+	for _, item := range scope.items {
 		if item.QuantityMilli <= 0 {
 			continue
 		}
@@ -72,7 +80,7 @@ func reusableItems(items []domain.LineItem, prices map[catalogKey]catalogPrice, 
 		oneSpace, quantity := item.Space != "", item.QuantityMilli
 		item = item.WithoutListSource()
 		item.Note, item.Space, item.SelectionID, item.QuantityMilli = "", "", 0, 0
-		same := PastQuoteItem{LineItem: item, OldUnitPrice: oldPrice}
+		same := PastQuoteItem{LineItem: item, OldUnitPrice: oldPrice, FromChange: scope.addedByChange(item)}
 		if at, seen := positions[same]; seen {
 			reusable[at].QuantityMilli += quantity
 			reusable[at].OneSpace = false

@@ -7,11 +7,12 @@ import MoneyReading from './MoneyReading.tsx'
 type Props = {
   value: PriceForm
   taxRate: number
+  signed: boolean
   field: ReturnType<typeof useFieldError<'amount'>>
   onChange: (value: PriceForm) => void
 }
 
-function SelectionPriceField({ value, taxRate, field, onChange }: Props) {
+function SelectionPriceField({ value, taxRate, signed, field, onChange }: Props) {
   const labelId = useId()
 
   function change(next: PriceForm) {
@@ -48,7 +49,7 @@ function SelectionPriceField({ value, taxRate, field, onChange }: Props) {
           />
           <ErrorText message={field.message('amount')} id={field.errorId('amount')} />
           <MoneyReading text={value.amount} explained={field.message('amount') !== ''} />
-          <p className="hint">填這一項的總差額{untaxedNote(taxRate)}。業主簽了變更單才算數。</p>
+          <p className="hint">填這一項的總差額{untaxedNote(taxRate)}。業主簽了{signed ? '變更單' : '報價'}才算數。</p>
         </>
       )}
     </div>

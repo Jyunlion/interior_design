@@ -76,3 +76,10 @@
   align-self: flex-start;
   margin-left: -8px;
 }
+
+.to-quote__changes .to-quote__over {
+  padding-top: 0;
+  border-bottom: 0;
+  color: #8a5a00;
+  font-weight: 700;
+}

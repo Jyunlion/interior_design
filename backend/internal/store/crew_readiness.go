@@ -64,6 +64,8 @@ type ReadinessGap struct {
 	Count  int  `json:"count,omitempty"`
 
 	Reason string `json:"reason,omitempty"`
+
+	BeforeSigning bool `json:"beforeSigning,omitempty"`
 }
 
 type CrewReadiness struct {

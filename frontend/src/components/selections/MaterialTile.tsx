@@ -1,6 +1,6 @@
 import { Link, type Path } from 'react-router'
 import { photoUrl, thumbUrl } from '../../api/client.ts'
-import { isOpenPlace, photographable, placeStateText, specsText, type MaterialPlace } from '../../lib/materialWall.ts'
+import { decidedPrice, isOpenPlace, photographable, placeStateText, specsText, type MaterialPlace } from '../../lib/materialWall.ts'
 import { optionLetter } from '../../lib/selections.ts'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
 
@@ -40,6 +40,7 @@ function Swatches({ place }: { place: MaterialPlace }) {
 function MaterialTile({ place, to, linkState, replace, opened, withSpace, saved, onOpen, onPhotoAdded }: Props) {
   const { id, location, item } = place
   const open = isOpenPlace(place)
+  const price = decidedPrice(place)
   const bare = photographable(place)
   const pictured = place.current.some(({ photoIds }) => photoIds.length > 0)
   return (
@@ -52,6 +53,7 @@ function MaterialTile({ place, to, linkState, replace, opened, withSpace, saved,
         </span>
         <span className="material-tile__spec">{specsText(place)}</span>
         {!pictured && place.current.length > 1 && <span className="material-tile__count">{place.current.length} 選 1</span>}
+        {price && <span className={price.open ? 'material-tile__price material-tile__price--open' : 'material-tile__price'}>{price.text}</span>}
         {!saved && <span className="material-tile__state">{placeStateText(place)}</span>}
       </Link>
       {saved && (

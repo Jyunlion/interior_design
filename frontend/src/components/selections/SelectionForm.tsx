@@ -25,6 +25,7 @@ export type TradeNeeds = { scheduled: string[]; suggest: Suggest; tradeNeeds: Ne
 type Props = TradeNeeds & {
   caseId: number
   taxRate: number
+  signed: boolean
   openItems?: (location: string) => string[]
   initial?: SelectionInput
   swap?: { original: Selection } & SwapQuantity
@@ -35,7 +36,7 @@ type Props = TradeNeeds & {
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptySelection, swap, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
+function SelectionForm({ caseId, taxRate, signed, openItems = () => [], initial = emptySelection, swap, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
@@ -167,9 +168,9 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyS
           <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
         </label>
         {swap ? (
-          <SwapPriceField value={price} taxRate={taxRate} field={priceField} onChange={setPrice} />
+          <SwapPriceField value={price} taxRate={taxRate} signed={signed} field={priceField} onChange={setPrice} />
         ) : (
-          <SelectionPriceField value={price} taxRate={taxRate} field={priceField} onChange={(next) => setPrice((current) => ({ ...current, ...next }))} />
+          <SelectionPriceField value={price} taxRate={taxRate} signed={signed} field={priceField} onChange={(next) => setPrice((current) => ({ ...current, ...next }))} />
         )}
         {!swap?.original.trade && (
           <SelectionTradeField

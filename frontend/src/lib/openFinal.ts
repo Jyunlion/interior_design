@@ -127,7 +127,7 @@ function designerNote(gap: ReadinessGap, todo: CaseClientTodo | undefined, block
     case 'selection_options':
       return '業主都不喜歡，要補新選項'
     case 'selection_price':
-      return '有價差，還沒做成變更單'
+      return gap.beforeSigning ? '有價差，還沒放進報價' : '有價差，還沒做成變更單'
     case 'sizes':
       return '家電家具尺寸・業主還沒填'
     case 'sizes_changed':

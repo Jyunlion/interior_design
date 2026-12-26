@@ -11,11 +11,12 @@ type Field = 'amount' | 'quantity' | 'unit'
 type Props = {
   value: SwapPriceForm
   taxRate: number
+  signed: boolean
   field: ReturnType<typeof useFieldError<Field>>
   onChange: (value: SwapPriceForm) => void
 }
 
-function SwapPriceField({ value, taxRate, field, onChange }: Props) {
+function SwapPriceField({ value, taxRate, signed, field, onChange }: Props) {
   const labelId = useId()
   const extra = value.choice === 'extra'
   const verb = extra ? '加' : '減'
@@ -64,7 +65,7 @@ function SwapPriceField({ value, taxRate, field, onChange }: Props) {
                 {untaxedNote(taxRate)}。
               </strong>
             )}
-            業主簽了變更單才算數。
+            業主簽了{signed ? '變更單' : '報價'}才算數。
           </p>
         </>
       )}

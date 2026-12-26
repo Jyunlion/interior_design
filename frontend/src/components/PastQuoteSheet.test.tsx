@@ -9,14 +9,14 @@ const closest = { ...source, quoteId: 5, caseName: '板橋王宅', areaPing: 34,
 const line = (trade: string, name: string, unit = '坪') => ({ trade, name, unit, quantityMilli: 10000, unitPrice: 2000, brandModel: '', note: '' })
 const past = { areaPing: 28, quotedAt: '2026-11-02T02:00:00Z', items: [{ ...line('拆除', '拆地磚'), oldUnitPrice: 1800 }, line('木作', '天花板'), line('木作', '衣櫃', '組')] }
 
-function serve(sources: unknown[]) {
+function serve(sources: unknown[], opened: unknown = past) {
   const asked: string[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
       asked.push(url)
-      const body = url.endsWith('/quote-sources') ? sources : url.includes('/quote-sources/') ? past : []
+      const body = url.endsWith('/quote-sources') ? sources : url.includes('/quote-sources/') ? opened : []
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -114,6 +114,20 @@ describe('starting an empty quote', () => {
     fireEvent.click(screen.getByRole('button', { name: '原始報價' }))
     await screen.findByRole('button', { name: '整份帶入 3 項' })
     expect(asked.at(-1)).toMatch(/\/quote-sources\/3$/)
+  })
+
+  it('says which items came from change orders and leaves them out with one tap', async () => {
+    serve([{ ...source, approvedChangeOrders: 1 }], { ...past, items: [...past.items, { ...line('木作', '追加玄關櫃', '座'), fromChange: true }] })
+    render(<Harness initial={[]} start />)
+    fireEvent.click(await screen.findByRole('button', { name: /永和陳宅/ }))
+    const sheet = within(await screen.findByRole('dialog', { name: '從過去的案件加入' }))
+    expect(await sheet.findByText('其中 1 項是變更單加的，名稱可能寫著「追加」。')).toBeInTheDocument()
+    expect(sheet.getByRole('checkbox', { name: /追加玄關櫃.*變更單加的/s })).toBeChecked()
+    expect(sheet.getByRole('button', { name: '整份帶入 4 項' })).toBeEnabled()
+    fireEvent.click(sheet.getByRole('button', { name: '不帶這 1 項' }))
+    expect(sheet.getByRole('button', { name: '加入 3 項' })).toBeEnabled()
+    fireEvent.click(sheet.getByRole('button', { name: '帶入這 1 項' }))
+    expect(sheet.getByRole('button', { name: '整份帶入 4 項' })).toBeEnabled()
   })
 
   it('makes a blank item only when asked to', async () => {

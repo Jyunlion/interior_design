@@ -24,6 +24,8 @@ type Props = {
   reminders: SelectionReminder[]
   run: Run
   unsignedQuote: boolean
+  signed: boolean
+  opened: boolean
   onAddOption: (selection: Selection) => void
   onOpen: (selection: Selection) => void
   onSetTrade: (missing: MissingTrade) => void
@@ -42,7 +44,7 @@ function Head({ children, action }: { children: ReactNode; action?: ReactNode })
   )
 }
 
-function ReminderRow({ reminder, caseData, selections, run, unsignedQuote, onAddOption, onOpen, onSetTrade, onOrder, onAsk, onReminded, onJump }: Omit<Props, 'reminders'> & { reminder: SelectionReminder }) {
+function ReminderRow({ reminder, caseData, selections, run, unsignedQuote, signed, onAddOption, onOpen, onSetTrade, onOrder, onAsk, onReminded, onJump }: Omit<Props, 'reminders' | 'opened'> & { reminder: SelectionReminder }) {
   const today = todayInTaipei()
   const title = <strong>{reminderText(reminder)}</strong>
   const button = (label: string, onClick: () => void, name?: string) => (
@@ -128,7 +130,7 @@ function ReminderRow({ reminder, caseData, selections, run, unsignedQuote, onAdd
     case 'redo':
       return <SelectionsToRedo selections={selections} onAddOption={onAddOption} />
     case 'price':
-      return <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={caseData.summary?.taxRate ?? 0} unsignedQuote={unsignedQuote} onOpen={onOpen} run={run} />
+      return <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={caseData.summary?.taxRate ?? 0} unsignedQuote={unsignedQuote} signed={signed} onOpen={onOpen} run={run} />
     case 'trade':
       return (
         <>
@@ -155,8 +157,8 @@ function ReminderRow({ reminder, caseData, selections, run, unsignedQuote, onAdd
   }
 }
 
-function SelectionReminders({ reminders, ...shared }: Props) {
-  const [open, setOpen] = useState(false)
+function SelectionReminders({ reminders, opened, ...shared }: Props) {
+  const [open, setOpen] = useState(opened)
   if (reminders.length === 0) {
     return null
   }

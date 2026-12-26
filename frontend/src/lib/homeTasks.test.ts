@@ -56,7 +56,7 @@ const oneCase: Expected[] = [
   ['drawingUpdates', 'prepare', '施工內容改了，師傅還沒看過 1 組', lin({ unseenCrewChanges: [{ assignmentId: 3, trade: '木作', startsOn: '2026-12-26', sections: ['standards'] }] as unknown as CaseSummary['unseenCrewChanges'] })],
   ['selectionsToOrder', 'prepare', '選材該下訂：地磚', lin({ selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: '2027-01-08', orderBy: '2026-12-25' }] })],
   ['selectionsToRedo', 'now', '業主都不喜歡，要補新選項 1 項', lin({ selectionsToRedo: 1 })],
-  ['selectionsToPrice', 'send', '業主選的有價差，還沒開變更單 1 項', lin({ selectionsToPrice: 1 })],
+  ['selectionsToPrice', 'send', '業主選的比報價貴，還沒放進報價 1 項', lin({ selectionsToPrice: 1, selectionPrices: [{ id: 9, owed: 18000 }] })],
   ['changeDrafts', 'send', '變更單草稿還沒傳給業主 1 張', lin({ changeDrafts: [5] })],
   ['changeTotal', 'send', '追加減已超過原報價 20%', lin({ changeOrderWarning: true })],
   ['quoteCredit', 'send', '設計費折抵變了，報價要更新才能簽 1 份', lin({ outdatedCreditQuotes: [6], clientTodos: 1 })],

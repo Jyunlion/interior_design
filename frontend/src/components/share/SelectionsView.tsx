@@ -195,14 +195,14 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
   )
 }
 
-function PriceTotal({ picks, taxRate, swapping }: { picks: Priced[]; taxRate: number; swapping: boolean }) {
+function PriceTotal({ picks, taxRate, swapping, signed }: { picks: Priced[]; taxRate: number; swapping: boolean; signed: boolean }) {
   const unstated = picks.filter((pick) => !hasPrice(pick)).length
   const anyStated = unstated < picks.length
   return (
     <div className="notice selection-total" role="status">
       {anyStated && <p className="selection-price">{pickedTotalText(picks.filter(hasPrice), taxRate, swapping)}</p>}
       {anyStated && unstated > 0 && <p>另外 {unstated} 項設計師還沒寫價差，沒算在內。</p>}
-      <p>現在只是確認款式，不會直接多收錢。有加減金額的，會寫進報價或變更單，等您簽名才算數。</p>
+      <p>現在只是確認款式，不會直接多收錢。有加減金額的，會寫進報價{signed && '或變更單'}，等您簽名才算數。</p>
     </div>
   )
 }
@@ -321,7 +321,7 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
   )
 }
 
-function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; family?: FamilyOpinion[] }) {
+function SelectionsView({ token, selections, taxRate = 0, signed = false, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; signed?: boolean; family?: FamilyOpinion[] }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
   const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
@@ -450,9 +450,9 @@ function SelectionsView({ token, selections, taxRate = 0, family: shared, onUpda
           ))}
         </ul>
       )}
-      {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} swapping={swapping} />}
+      {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} swapping={swapping} signed={signed} />}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
-        <p className="notice">有加減金額的項目，以您簽過名的報價或變更單為準。</p>
+        <p className="notice">有加減金額的項目，以您簽過名的報價{signed && '或變更單'}為準。</p>
       )}
       {items.length > 0 && leftForLater.length > 0 && (
         <p className="notice">

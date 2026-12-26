@@ -2263,3 +2263,4 @@ ALTER TABLE crew_date_sends ADD COLUMN IF NOT EXISTS by_phone BOOLEAN;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS covers_days BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS crew_assignments_covers ON crew_assignments (continues_visit_id) WHERE covers_days;
 ALTER TABLE crew_visit_asks ADD COLUMN IF NOT EXISTS some_days BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS client_limit BIGINT NOT NULL DEFAULT 0;

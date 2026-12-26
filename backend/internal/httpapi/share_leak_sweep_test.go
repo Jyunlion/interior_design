@@ -86,6 +86,7 @@ const (
 	canaryOtherInvoice  leakCanary = "other case invoice buyer"
 	canaryCrewBInsure   leakCanary = "crew B insurance note"
 	canaryCaseBudget    leakCanary = "case client budget"
+	canaryClientLimit   leakCanary = "most the client said they can pay"
 	canaryOtherNotice   leakCanary = "other case stop notice"
 	canaryCrewCHandoff  leakCanary = "crew C handoff note"
 	canaryOtherHandoff  leakCanary = "other case handoff note"
@@ -331,6 +332,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
 			canaryCrewBInsure:  "CREWBINSURECANARY",
 			canaryCaseBudget:   "2468013",
+			canaryClientLimit:  "2357911",
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
@@ -374,6 +376,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"budget": json.Number(value(canaryCaseBudget)),
 	}, http.StatusCreated, &c)
 	caseID := c.ID
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/client-limit", caseID), map[string]any{"limit": json.Number(value(canaryClientLimit))}, http.StatusOK, nil)
 	tc.postpone(caseID, "try", laterLine("later", "木作", value(canaryLaterItem), 0, 271828))
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/client-cover", caseID), store.ClientCoverInput{Title: value(canaryClientTitle), Words: value(canaryClientWords)}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", caseID), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerCompany, BuyerName: value(canaryInvoiceBuyer), TaxID: "22099131"}, http.StatusOK, nil)

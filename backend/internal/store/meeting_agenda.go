@@ -478,7 +478,7 @@ func (thing openThing) agendaLine() AgendaLine {
 	case FinalDrawings:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), "圖面 "+gap.Names[0], gap.Sent
 	case FinalSelections:
-		line.Key, line.Title = line.Key+agendaKeySeparator+gap.Names[0], gap.Names[0]
+		line.Key, line.Title, line.ID = line.Key+agendaKeySeparator+gap.Names[0], gap.Names[0], 0
 		if gap.Kind == GapSelectionPrice {
 			line.Key, line.Title = string(GapSelectionPrice)+agendaKeySeparator+gap.Names[0], gap.Names[0]+"的價差"
 		}

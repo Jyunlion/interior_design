@@ -13,7 +13,8 @@ export function openedFromAgenda(params: URLSearchParams): boolean {
 }
 
 export function viaAgendaPath(path: string): string {
-  return `${path}${path.includes('?') ? '&' : '?'}${viaAgenda}`
+  const [address, anchor] = path.split('#')
+  return `${address}${address.includes('?') ? '&' : '?'}${viaAgenda}${anchor ? `#${anchor}` : ''}`
 }
 
 export function keepAgenda(path: string, params: URLSearchParams): string {

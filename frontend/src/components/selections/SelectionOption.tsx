@@ -16,6 +16,7 @@ import { useOptionMenu } from './useOptionMenu.tsx'
 
 export type OptionActions = TradeNeeds & {
   taxRate: number
+  signed: boolean
   run: Run
   onSaved: (id: number, text: string) => void
   onChoose: (selection: Selection, chosen: boolean) => void
@@ -54,7 +55,7 @@ function Photo({ selection, title, onView, onAdded }: { selection: Selection; ti
   )
 }
 
-function SelectionOption({ selection, label, compared, family, saved, below, swap, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
+function SelectionOption({ selection, label, compared, family, saved, below, swap, taxRate, signed, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
   const [editing, setEditing] = useState(false)
   const { id, status, spec, note } = selection
   const draft = status === 'draft'
@@ -74,6 +75,7 @@ function SelectionOption({ selection, label, compared, family, saved, below, swa
         <SelectionForm
           caseId={selection.caseId}
           taxRate={taxRate}
+          signed={signed}
           initial={selection}
           swap={swap}
           submitLabel="儲存"

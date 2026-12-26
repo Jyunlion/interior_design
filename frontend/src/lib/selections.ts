@@ -102,15 +102,15 @@ function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boo
   return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
 }
 
-export function openPriceNote(selection: Selection): string {
+export function openPriceNote(selection: Selection, signed: boolean): string {
   const { priceSettled, changeOrderId, changeOrderNumber, changeOrderStatus } = selection
   if (changeOrderId) {
     return changeOrderStatus === 'approved' ? '' : changeOrderOutcome({ changeOrderNumber: changeOrderNumber ?? 0, changeOrderStatus: changeOrderStatus ?? '' })
   }
   if (priceSettled) {
-    return '價差不另開變更單'
+    return signed ? '價差不另開變更單' : '價差不算進報價'
   }
-  return priceOwed(selection) ? '價差還沒開變更單' : ''
+  return priceOwed(selection) ? (signed ? '價差還沒開變更單' : '價差還沒放進報價') : ''
 }
 
 export type PlaceStage = 'choosing' | 'changing' | 'redo' | 'decided' | 'passed'

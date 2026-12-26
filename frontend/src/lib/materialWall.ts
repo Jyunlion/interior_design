@@ -1,6 +1,7 @@
 import type { MaterialOrder, Selection } from '../api/types.ts'
+import { formatAmount } from './format.ts'
 import { materialOrderArrived } from './materialOrders.ts'
-import { currentOptions, placeKey, selectionTitle, type PlaceStage } from './selections.ts'
+import { currentOptions, placeKey, priceOwed, selectionTitle, type PlaceStage } from './selections.ts'
 
 export type PlaceState = PlaceStage | 'ordered' | 'arrived'
 
@@ -128,4 +129,10 @@ export function rememberGrouping(by: WallGrouping): void {
   } catch {
     return
   }
+}
+
+export function decidedPrice({ current: [first] }: Pick<MaterialPlace, 'current'>): { text: string; open: boolean } | null {
+  const owed = first.changeOrderId || first.priceSettled ? 0 : priceOwed(first)
+  const amount = owed || (first.priceDelta ?? 0)
+  return first.status === 'confirmed' && amount !== 0 ? { text: `${amount > 0 ? '+' : '−'}${formatAmount(Math.abs(amount))}`, open: owed !== 0 } : null
 }

@@ -8,6 +8,7 @@ import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 vi.mock('../../lib/caseRooms.ts', () => ({ useCaseRooms: () => ({ rooms: ['主臥', '主浴'], ready: true }) }))
 
 const caseData = { id: 7, name: '陳宅' } as Case
+const signedCase = { ...caseData, summary: { confirmedQuoteTotal: 900_000 } } as Case
 
 const confirmed: Selection = {
   id: 1,
@@ -563,7 +564,7 @@ describe('SelectionsTab', () => {
     const onChanged = vi.fn()
     render(
       <MemoryRouter>
-        <SelectionsTab caseData={caseData} onChanged={onChanged} />
+        <SelectionsTab caseData={signedCase} onChanged={onChanged} />
       </MemoryRouter>,
     )
     await openReminders()
@@ -578,6 +579,40 @@ describe('SelectionsTab', () => {
       ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: true }],
       ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: false }],
     ])
+  })
+
+  it('talks about the quote, never a change order, until the quote is signed', async () => {
+    const tile = { ...confirmed, priceDelta: 18_000 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [tile, { ...tile, id: 2, item: '地磚', priceDelta: -3000 }] : []))))
+    const quoting = { ...caseData, unsignedQuote: { id: 4, version: 1, status: 'draft', total: 900_000 }, summary: { confirmedQuoteTotal: 0 } } as Case
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections#selection-prices']}>
+        <SelectionsTab caseData={quoting} />
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '選材價差' })
+    expect(within(card).getByRole('button', { name: '放進報價：主臥・牆面漆' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /牆面漆/ })).toHaveTextContent('+18,000')
+    expect(screen.getByRole('link', { name: /地磚/ })).toHaveTextContent('−3,000')
+    expect(document.body).not.toHaveTextContent('變更單')
+    fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '加價' }))
+    expect(screen.getByText(/業主簽了報價才算數/)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('變更單')
+  })
+
+  it('says a placed difference goes over what the client can pay, with a way to go on trimming', async () => {
+    const placed = { ...confirmed, priceDelta: 18_000, priceSettled: true, quoted: { quoteId: 4, version: 2, delta: 18_000, line: '地磚' } }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [placed] : []))))
+    const quoting = { ...caseData, clientLimit: 950_000, unsignedQuote: { id: 4, version: 2, status: 'draft', total: 968_900 } } as Case
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections#selection-1']}>
+        <SelectionsTab caseData={quoting} />
+      </MemoryRouter>,
+    )
+    const pane = await showing('主臥・牆面漆')
+    expect(within(pane).getAllByText('比業主說的上限多 NT$ 18,900')).toHaveLength(1)
+    expect(within(pane).getByRole('link', { name: '接著調' })).toHaveAttribute('href', '/quotes/4/trial?case=7')
   })
 
   it('turns every unbilled difference into one draft with one tap', async () => {
@@ -597,7 +632,7 @@ describe('SelectionsTab', () => {
     render(
       <MemoryRouter>
         <Routes>
-          <Route path="/" element={<SelectionsTab caseData={caseData} />} />
+          <Route path="/" element={<SelectionsTab caseData={signedCase} />} />
           <Route path="/change-orders/:id" element={<p>變更單草稿頁</p>} />
         </Routes>
       </MemoryRouter>,

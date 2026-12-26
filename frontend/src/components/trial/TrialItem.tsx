@@ -33,8 +33,9 @@ function detailOf({ item, result }: TrialLine): string {
   return [space?.trim(), `${quantity.trim() || '未填數量'} ${unit} × ${price === null ? '未填單價' : unbrokenMoney(price)}`, brandModel.trim()].filter(Boolean).join('・')
 }
 
-function savedText(amount: number): string {
-  return amount < 0 ? `+${formatAmount(-amount)}` : formatAmount(-amount)
+function savedText(amount: number, taxRate: number): string {
+  const saved = withTax(amount, taxRate)
+  return `${taxRate > 0 ? '含稅 ' : ''}${saved < 0 ? '+' : ''}${formatAmount(-saved)}`
 }
 
 function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props) {
@@ -43,9 +44,9 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
   const name = item.name.trim() || '未命名項目'
   const state = stateOf(line)
   const gone = edit?.how === 'drop' || edit?.how === 'later'
-  const whole = savedText(withTax(before, taxRate))
+  const whole = savedText(before, taxRate)
   const change = edit?.how === 'change' ? edit : null
-  const saved = withTax(before - after, taxRate)
+  const saved = savedText(before - after, taxRate)
   const margin = lineMargin(item)
   const moved = marginChange(line)
   const price = parseMoney(item.unitPrice) ?? 0
@@ -65,7 +66,7 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
         {state && (
           <span className="trial-item__state">
             {state}
-            {before !== after && ` ${savedText(saved)}`}
+            {before !== after && `・${saved}`}
           </span>
         )}
       </button>
@@ -79,7 +80,7 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
               之後再做<span>{whole}</span>
             </button>
             <button type="button" className="trial-choice" aria-pressed={change !== null} onClick={() => onEdit(change ? null : changeOf(item), false)}>
-              改便宜<span>{change && before !== after ? savedText(saved) : '數量或單價'}</span>
+              改便宜<span>{change && before !== after ? saved : '數量或單價'}</span>
             </button>
           </div>
           {change && (

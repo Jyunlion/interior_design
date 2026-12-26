@@ -349,22 +349,26 @@ func unparkChangeOrder(tx *Tx, id int64, now string) {
 		id, CrewIssueHandled, now, CrewIssueOpen)
 }
 
-func (s *Store) ChangeOrderTaxRate(ctx context.Context, caseID int64) (int, error) {
-	return changeOrderTaxRate(ctx, s.db, caseID)
+func (s *Store) QuoteTaxRate(ctx context.Context, caseID int64) (taxRate int, signed bool, err error) {
+	return quoteTaxRate(ctx, s.db, caseID)
 }
 
 func changeOrderTaxRate(ctx context.Context, q scopeQueryer, caseID int64) (int, error) {
-	var taxRate int
-	err := q.QueryRowContext(ctx,
-		`SELECT tax_rate FROM quotes WHERE case_id = ? ORDER BY status = ? DESC, version DESC LIMIT 1`,
-		caseID, QuoteConfirmed).Scan(&taxRate)
+	taxRate, _, err := quoteTaxRate(ctx, q, caseID)
+	return taxRate, err
+}
+
+func quoteTaxRate(ctx context.Context, q scopeQueryer, caseID int64) (taxRate int, signed bool, err error) {
+	err = q.QueryRowContext(ctx,
+		`SELECT tax_rate, status = ? FROM quotes WHERE case_id = ? ORDER BY status = ? DESC, version DESC LIMIT 1`,
+		QuoteConfirmed, caseID, QuoteConfirmed).Scan(&taxRate, &signed)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+		return 0, false, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("load change order tax rate: %w", err)
+		return 0, false, fmt.Errorf("load quote tax rate: %w", err)
 	}
-	return taxRate, nil
+	return taxRate, signed, nil
 }
 
 func applyChangeOrderAmounts(ctx context.Context, tx *Tx, caseID, id int64, items []domain.LineItem) error {

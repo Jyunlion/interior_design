@@ -55,7 +55,7 @@ function TrialTrade({ section: { section, lines, before, after, cut }, open, ope
           <div className="trial-cut" role="group" aria-label={`${section}整個降價`}>
             <span className="trial-cut__label">
               整個{section}降價
-              {cut > 0 && <span className="muted"> {formatAmount(-withTax(saved, taxRate))}</span>}
+              {cut > 0 && <span className="muted"> {taxRate > 0 && '含稅 '}{formatAmount(-withTax(saved, taxRate))}</span>}
             </span>
             <span className="trial-cut__choices">
               {usualCuts.map((percent) => (

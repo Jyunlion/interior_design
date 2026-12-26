@@ -165,3 +165,8 @@ func (s Selection) describes(line domain.LineItem) bool {
 	return samePlace && line.Unit != "" && line.Unit != "式" && domain.SameTrade(line.Trade, s.Trade) &&
 		(strings.Contains(name, item) || strings.Contains(item, name))
 }
+
+type SelectionToPrice struct {
+	ID   int64 `json:"id"`
+	Owed int64 `json:"owed"`
+}

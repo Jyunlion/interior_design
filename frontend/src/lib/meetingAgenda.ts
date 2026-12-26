@@ -4,7 +4,7 @@ import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
 import { listPath } from './clientList.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
 import { isAvoided } from './needs.ts'
-import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
+import { finalKindNames, gapScreen, neededText, recordScreen } from './finalDesign.ts'
 import { formatDay } from './schedule.ts'
 
 export const agendaTitleLimit = 200
@@ -130,7 +130,7 @@ function gapStatus(gap: ReadinessGap): string {
     case 'selection_options':
       return '業主都不喜歡，要看新選項'
     case 'selection_price':
-      return '價差還沒做成變更單'
+      return gap.beforeSigning ? '價差還沒放進報價' : '價差還沒做成變更單'
     case 'sizes':
       return '業主還沒填'
     case 'proposal':
@@ -231,7 +231,7 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     }
     default: {
       const kind: FinalKind = line.kind
-      return { to: viaAgendaPath(recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')), label: `去${finalKindNames[kind]}` }
+      return { to: viaAgendaPath(line.gap?.kind === 'selection_price' ? gapScreen(caseId, line.gap, 'selections') : recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')), label: `去${finalKindNames[kind]}` }
     }
   }
 }

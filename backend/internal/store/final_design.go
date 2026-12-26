@@ -203,7 +203,7 @@ func (found finalSources) byFirstCrew(things []openThing) []OpenFinalItem {
 	for _, thing := range things {
 		item := OpenFinalItem{ReadinessGap: thing.gap, Crew: found.firstCrew(thing)}
 		if i := slices.IndexFunc(open, item.joins); i >= 0 {
-			open[i].Names = append(open[i].Names, item.Names...)
+			open[i].ID, open[i].Names = 0, append(open[i].Names, item.Names...)
 			continue
 		}
 		open = append(open, item)
@@ -228,7 +228,7 @@ func (item OpenFinalItem) neededOn() string {
 }
 
 func (item OpenFinalItem) joins(other OpenFinalItem) bool {
-	return item.ID == 0 && item.Kind == other.Kind && item.Crew == other.Crew && len(item.Names) > 0
+	return (item.ID == 0 || item.Kind == GapSelectionPrice) && item.Kind == other.Kind && item.Crew == other.Crew && len(item.Names) > 0
 }
 
 func (found finalSources) openThings() []openThing {
@@ -341,6 +341,7 @@ func (found finalSources) openSelections() []openThing {
 	open := []openThing{}
 	places := selectionProgressByPlace(found.selections)
 	listed := map[selectionPlace]bool{}
+	signed := found.ConfirmedQuote()
 	for _, selection := range found.selections {
 		place := selection.place()
 		progress := places[place]
@@ -353,7 +354,7 @@ func (found finalSources) openSelections() []openThing {
 		case progress.needsNewOptions() && selection.Status == SelectionRejected:
 			gap.Kind = GapSelectionOptions
 		case !progress.undecided() && progress.confirmed.ID == selection.ID && selection.ChangeOrderID == nil && selection.priceOwed() != 0 && selection.priceUnsigned():
-			gap.Kind = GapSelectionPrice
+			gap.Kind, gap.ID, gap.BeforeSigning = GapSelectionPrice, selection.ID, !signed
 		default:
 			continue
 		}

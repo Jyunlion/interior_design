@@ -53,6 +53,8 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
   const byKey = new Map(lines.map((line) => [line.old.key, line]))
   const shown = lines.map(({ old, item }) => (reverted.includes(old.key) ? old : item))
   const added = shown.filter(({ key }) => picked.includes(key))
+  const changeKeys = lines.filter(({ fromChange }) => fromChange).map(({ old }) => old.key)
+  const changesPicked = changeKeys.some((key) => picked.includes(key))
   const note = past ? areaNote(past.areaPing, areaPing) : ''
 
   useEffect(() => {
@@ -123,9 +125,10 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
     )
   }
 
-  function priceNote(item: DraftItem): string {
-    const old = byKey.get(item.key)?.oldUnitPrice ?? 0
-    return old > 0 ? `單價 ${formatMoney(old)} → ${formatMoney(Number(item.unitPrice))}（項目庫較新）` : ''
+  function lineNote(item: DraftItem): string {
+    const line = byKey.get(item.key)
+    const old = line?.oldUnitPrice ?? 0
+    return [line?.fromChange ? '變更單加的' : '', old > 0 ? `單價 ${formatMoney(old)} → ${formatMoney(Number(item.unitPrice))}（項目庫較新）` : ''].filter(Boolean).join('・')
   }
 
   return (
@@ -176,9 +179,17 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
               {areaPing === 0 && past.areaPing > 0 && onAreaPing && <CaseAreaAsk spaces={spaces} onSave={onAreaPing} />}
               <p>{pastSummary(lines, reverted)}。</p>
               <p className="muted">{formatNearDate(past.quotedAt)} 的報價。備註、空間和業主挑的款式不會帶過來。</p>
+              {changeKeys.length > 0 && (
+                <p className="past-summary__changes">
+                  <span>其中 {changeKeys.length} 項是變更單加的，名稱可能寫著「追加」。</span>
+                  <button type="button" className="button button--secondary button--small" onClick={() => toggle(changeKeys, !changesPicked)}>
+                    {changesPicked ? '不帶' : '帶入'}這 {changeKeys.length} 項
+                  </button>
+                </p>
+              )}
             </div>
             {groupItems(shown).map((group) => (
-              <PickLines key={group.section} title={group.section} lines={group.items} items={items} picked={picked} onToggle={toggle} note={priceNote} below={conversion} />
+              <PickLines key={group.section} title={group.section} lines={group.items} items={items} picked={picked} onToggle={toggle} note={lineNote} below={conversion} />
             ))}
             <div className="measured-sheet__footer">
               <button type="button" className="button button--primary button--block" disabled={added.length === 0} onClick={add}>

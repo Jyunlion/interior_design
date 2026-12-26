@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import { saveClientLimit } from '../api/clientLimit.ts'
 import type { Case, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -18,6 +19,7 @@ import { keepAgenda } from '../lib/agendaPath.ts'
 import { applyQuoteTrial, trialBase, trialContent } from '../lib/applyQuoteTrial.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { inWanText } from '../lib/budgetTape.ts'
+import { trialTarget } from '../lib/clientLimit.ts'
 import { quotePath } from '../lib/quoteLinks.ts'
 import { discountToFit, newTrial, trialTouched, tryQuote, withCut, withEdit, type QuoteTrial, type TrialEdit } from '../lib/quoteTrial.ts'
 import { loadLocalTrial, saveLocalTrial } from '../lib/quoteTrialDraft.ts'
@@ -71,7 +73,12 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
   const [params] = useSearchParams()
   const wide = useWideScreen()
   const [base] = useState(() => trialBase(quote, trialContent(quote)))
-  const [trial, setTrial] = useState(() => loadLocalTrial(quote.id) ?? newTrial(caseData.budget ?? 0))
+  const [trial, setTrial] = useState(() => {
+    const kept = loadLocalTrial(quote.id)
+    return kept ? { ...kept, target: trialTarget(caseData, kept.target) } : newTrial(trialTarget(caseData))
+  })
+  const [budget, setBudget] = useState(caseData.budget ?? 0)
+  const [notice, setNotice] = useState('')
   const [cleared, setCleared] = useState<QuoteTrial | null>(null)
   const [round, setRound] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -107,9 +114,27 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
 
   function change(next: QuoteTrial) {
     setTrial(next)
+    setNotice('')
     setCleared(null)
     setError('')
     saveLocalTrial(quote.id, next)
+  }
+
+  async function keepLimit(limit: number, asBudget: boolean) {
+    try {
+      await saveClientLimit(quote.caseId, { limit, asBudget })
+      if (asBudget) {
+        setBudget(limit)
+        setNotice(`案件的業主預算已改成 ${inWanText(limit)} 萬`)
+      }
+    } catch (failure) {
+      setError(`「最多 ${inWanText(limit)} 萬」還沒存進案件：${errorMessage(failure)}`)
+    }
+  }
+
+  function aimAt(target: number) {
+    change({ ...trial, target })
+    void keepLimit(target, false)
   }
 
   function edit(key: string, next: TrialEdit | null, done: boolean) {
@@ -161,12 +186,13 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
             bare
             actions={[
               { label: showMargin ? '收起毛利' : '看毛利（只給你看）', onSelect: () => setShowMargin(!showMargin) },
+              ...(trial.target > 0 && trial.target !== budget ? [{ label: `業主預算也改成 ${targetText}`, onSelect: () => void keepLimit(trial.target, true) }] : []),
               { label: '全部回到原本', disabled: !touched, onSelect: clear },
             ]}
           />
         }
       />
-      <TrialCard target={trial.target} original={before.total} now={after.total} taxed={taxed} note={note} onTarget={(target) => change({ ...trial, target })} />
+      <TrialCard target={trial.target} original={before.total} now={after.total} taxed={taxed} note={note} onTarget={aimAt} />
       {cleared && (
         <div className="notice notice--action" role="status">
           <span>已全部回到原本</span>
@@ -175,10 +201,15 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
           </button>
         </div>
       )}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {result.gone > 0 && <p className="notice">報價改過了，上次試的有 {result.gone} 項已經不在報價裡。</p>}
       <div className="quote-trial__body">
         <div ref={list} className="quote-trial__list">
-          <p className="hint">點一項調整，金額大的在前</p>
+          <p className="hint">點一項調整，金額大的在前{taxed && '。項目是未稅價'}</p>
           {sections.map((section) => (
             <TrialTrade
               key={`${section.section}:${round}`}
@@ -200,6 +231,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
             original={base.discount}
             fit={over ? discountToFit(result, trial.target, base.taxRate) : null}
             targetText={targetText}
+            taxed={taxed}
             onChange={(discount) => change({ ...trial, discount })}
           />
           {touched && <TrialSummary result={result} taxed={taxed} />}

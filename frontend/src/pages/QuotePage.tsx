@@ -84,6 +84,7 @@ import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint, quotePath } from '../lib/quoteLinks.ts'
 import { quoteTrialPath } from '../lib/quoteTrialPath.ts'
 import { quoteGapText } from '../lib/moneyLineState.ts'
+import { overLimitText, overLimitUnlessBudget } from '../lib/clientLimit.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
@@ -631,6 +632,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const handling = checkThenSend.waiting || studioGate.checking || needsGate.checking || unitGuard.checking || sending.busy
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
+  const over = overLimitUnlessBudget(caseData, amounts.total)
   const comparison = comparedNow()
   const conflicts = exclusionPrompt ? exclusionConflicts(exclusions, drafts) : []
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
@@ -690,6 +692,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             )}
             <WaitingQuestions count={waitingQuestions} />
           </NoticeStack>
+          {quote.status === 'sent' && over > 0 && <p className="text-warning">{overLimitText(over)}</p>}
           {quote.status === 'sent' && (
             <div className="button-row button-row--split">
               {!quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
@@ -908,6 +911,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             <QuoteBarStatus
               wrong={wrongCells(drafts)}
               missing={missingItems}
+              overLimit={overLimitText(over)}
+              onTrim={() => void navigate(trialPath())}
               notice={notice}
               save={{ state: saveState, dirty, stashedAt }}
               onJump={(cells) => editor.current?.revealCells(cells)}

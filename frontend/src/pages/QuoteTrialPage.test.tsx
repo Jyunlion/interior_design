@@ -13,7 +13,7 @@ const quote = {
 
 type Call = { method: string; path: string; body: Record<string, unknown> }
 
-function serve({ status = 'sent', budget = 250_000, updateFails = false } = {}): Call[] {
+function serve({ status = 'sent', budget = 250_000, clientLimit = 0, updateFails = false } = {}): Call[] {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
@@ -24,7 +24,7 @@ function serve({ status = 'sent', budget = 250_000, updateFails = false } = {}):
         calls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : {} })
       }
       const failed = updateFails && method === 'PUT'
-      const body = failed ? { error: 'invalid', message: '伺服器忙線中' } : path.startsWith('/cases/') ? (path.endsWith('/later-items') ? { items: [], earlier: [] } : { id: 7, name: '陳宅', clientName: '陳小姐', budget }) : path.endsWith('/next-version') ? { ...quote, id: 5, version: 2, status: 'draft' } : { ...quote, status }
+      const body = failed ? { error: 'invalid', message: '伺服器忙線中' } : path.startsWith('/cases/') ? (path.endsWith('/later-items') ? { items: [], earlier: [] } : { id: 7, name: '陳宅', clientName: '陳小姐', budget, clientLimit }) : path.endsWith('/next-version') ? { ...quote, id: 5, version: 2, status: 'draft' } : { ...quote, status }
       return Promise.resolve(new Response(JSON.stringify(body), { status: failed ? 500 : 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -115,7 +115,7 @@ describe('QuoteTrialPage', () => {
   })
 
   it('asks for the total first when the case has no budget', async () => {
-    serve({ budget: 0 })
+    const calls = serve({ budget: 0 })
     show()
     const box = await screen.findByLabelText(/業主說最多多少/)
     fireEvent.click(screen.getByRole('button', { name: '開始試算' }))
@@ -123,6 +123,26 @@ describe('QuoteTrialPage', () => {
     fireEvent.change(box, { target: { value: '30' } })
     fireEvent.click(screen.getByRole('button', { name: '開始試算' }))
     expect(gap()).toHaveTextContent('超出 NT$ 15,000')
+    await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: '/cases/7/client-limit', body: { limit: 300_000, asBudget: false } }]))
+  })
+
+  it('starts from the limit the client said, and moves the budget only when asked', async () => {
+    const calls = serve({ clientLimit: 300_000 })
+    show()
+    await waitFor(() => expect(gap()).toHaveTextContent('超出 NT$ 15,000'))
+    fireEvent.click(screen.getByRole('button', { name: '試算的其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '業主預算也改成 30 萬' }))
+    expect(await screen.findByText('案件的業主預算已改成 30 萬')).toBeInTheDocument()
+    expect(calls).toEqual([{ method: 'PUT', path: '/cases/7/client-limit', body: { limit: 300_000, asBudget: true } }])
+  })
+
+  it('names which amounts include tax where they meet', async () => {
+    serve()
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /^主臥衣櫃/ }))
+    expect(screen.getByRole('button', { name: /^拿掉/ })).toHaveTextContent('含稅 −105,000')
+    expect(screen.getByText(/項目是未稅價/)).toBeInTheDocument()
   })
 
   it('cuts one trade by a percentage and can undo everything', async () => {

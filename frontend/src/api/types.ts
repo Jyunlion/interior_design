@@ -156,6 +156,7 @@ export type CaseSummary = {
   crewResultsToTell?: number[]
   selectionsToRedo?: number
   selectionsToPrice?: number
+  selectionPrices?: { id: number; owed: number }[]
   selectionsToOrder?: DueSelectionOrder[]
   selectionDecisions?: OpenDecision[]
   unsentShares?: number
@@ -196,6 +197,7 @@ export type ReadinessGap = {
   asked?: boolean
   count?: number
   reason?: string
+  beforeSigning?: boolean
 }
 
 export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'cabinets' | 'sizes'
@@ -297,7 +299,8 @@ export type Case = CaseInput & {
   invoiceInfo?: InvoiceInfo | null
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
-  unsignedQuote?: { id: number; version: number; status: 'draft' | 'sent' }
+  unsignedQuote?: { id: number; version: number; status: 'draft' | 'sent'; total?: number }
+  clientLimit?: number
   designStage?: DesignStage | null
   neverConfirmed?: CaseClientTodo[]
   coverPhotoId?: number
@@ -1072,6 +1075,7 @@ export type ShareView = {
   }
   selections?: Selection[]
   selectionTaxRate?: number
+  quoteSigned?: boolean
   family?: FamilyOpinion[]
   document?: CaseDocument
   meeting?: MeetingNote
@@ -1380,7 +1384,7 @@ export type QuoteSource = {
   rank: number
 }
 
-export type PastQuoteItem = LineItem & { oldUnitPrice?: number; oneSpace?: boolean }
+export type PastQuoteItem = LineItem & { oldUnitPrice?: number; oneSpace?: boolean; fromChange?: boolean }
 
 export type PastQuote = {
   areaPing: number
@@ -5320,3 +5324,5 @@ export type PhoneAgreementPlace = { visitId: number; contactId: number }
 export type PhoneAgreementDraft = PhoneAgreementPlace & { crewName: string; visits: PhoneAgreementVisit[] }
 export type PhoneAgreementInput = PhoneAgreementPlace & { kind: PhoneAgreementKind; text: string }
 export type PhoneConfirmationInput = { confirmed: boolean }
+
+export type ClientLimitInput = { limit: number; asBudget: boolean }

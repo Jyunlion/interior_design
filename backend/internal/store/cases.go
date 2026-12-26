@@ -160,6 +160,7 @@ type CaseSummary struct {
 
 	SelectionsToOrder  []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
 	SelectionDecisions []OpenDecision      `json:"selectionDecisions,omitempty"`
+	SelectionPrices    []SelectionToPrice  `json:"selectionPrices,omitempty"`
 
 	DesignStepsDue []DueDesignStep `json:"designStepsDue,omitempty"`
 

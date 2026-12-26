@@ -14,6 +14,7 @@ import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
 import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
+import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { spaceBackPath } from '../../lib/spacePaths.ts'
@@ -147,6 +148,8 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
   const taxRate = caseData.summary?.taxRate ?? 0
   const { unsignedQuote } = caseData
+  const signed = quoteSigned(caseData.summary)
+  const atPrices = hash === `#${selectionPricesAnchor}`
   const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
   const nextStep = selectionNextStep(reminders, orders, today)
   const main = linkToken || ordering ? null : nextStep
@@ -255,6 +258,9 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
           <ErrorText message={paneOpen ? '' : error} reveal />
           {phase === 'ready' && (
             <SelectionReminders
+              key={atPrices ? selectionPricesAnchor : 'all'}
+              opened={atPrices}
+              signed={signed}
               caseData={caseData}
               selections={selections}
               reminders={reminders}
@@ -331,6 +337,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               crewSupplied={(toOrder?.crewSupplied ?? []).map(({ selectionId }) => selectionId)}
               saved={saved}
               taxRate={taxRate}
+              signed={signed}
               scheduled={scheduled}
               suggest={suggest}
               tradeNeeds={tradeNeeds}
@@ -351,6 +358,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               caseId={caseId}
               initial={{ ...emptySelection, location: adding }}
               taxRate={taxRate}
+              signed={signed}
               openItems={(location) => openItemsAt(selections, location)}
               submitLabel="加入選材"
               setsDeadline
