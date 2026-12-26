@@ -29,7 +29,7 @@ function ItemActionsMenu({ label, actions, text, bare = false, id, tabStop = tru
 
   useLayoutEffect(() => {
     if (open && triggerRef.current && menuRef.current) {
-      setBelow(triggerRef.current.getBoundingClientRect().top - menuRef.current.offsetHeight < spaceForHeader)
+      setBelow(triggerRef.current.getBoundingClientRect().top - menuRef.current.offsetHeight < spaceForHeader + (document.querySelector('.task-round')?.clientHeight ?? 0))
     }
   }, [open])
 

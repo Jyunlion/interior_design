@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../api/types.ts'
+import { endRound, useTaskRound } from '../lib/taskRound.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import TodayTasks from './TodayTasks.tsx'
 import { heldServer } from '../test/heldServer.ts'
@@ -281,5 +282,26 @@ describe('TodayTasks groups', () => {
     renderTasks([inCase(1, '林宅', {})], ['備份資料'], <p>下載備份</p>)
     expect(await screen.findByText('下載備份')).toBeVisible()
     expect(screen.queryByRole('heading', { name: '今天要做的事' })).toBeNull()
+  })
+
+  it('starts a round from the opened task, but not when it opens in another tab', async () => {
+    stubApi([])
+    const opened = vi.fn()
+    function Watching() {
+      opened(useTaskRound()?.openedKey)
+      return null
+    }
+    render(
+      <MemoryRouter>
+        <Watching />
+        <Home cases={[billingCase('陳宅')]} />
+      </MemoryRouter>,
+    )
+    const task = await screen.findByRole('link', { name: /^可以請款/ })
+    fireEvent.click(task, { ctrlKey: true })
+    expect(opened).not.toHaveBeenCalledWith('billing-1')
+    fireEvent.click(task)
+    expect(opened).toHaveBeenLastCalledWith('billing-1')
+    act(endRound)
   })
 })

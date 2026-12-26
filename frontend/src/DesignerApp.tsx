@@ -4,6 +4,7 @@ import RequireLogin from './components/RequireLogin.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { QuickCaptureSheet } from './components/quick/lazySheet.ts'
+import { RoundBar } from './components/round/lazyBar.ts'
 import { lazyPage } from './lib/lazyPage.ts'
 import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
 import { oneAtATime } from './lib/pageWork.ts'
@@ -79,7 +80,7 @@ const SiteMaterialsPage = lazyPage(() => import('./pages/SiteMaterialsPage.tsx')
 const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewWeekPage, HalfYearPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, CabinetsPage, SurfacesPage, SpacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, SiteVisitPage, ShowroomPage]
 
 function preloadDesignerPages() {
-  void oneAtATime([CaseDetailPage, CaseListPage, QuickCaptureSheet, ...lazyCaseTabs, ...designerPages].map((page) => page.preload))
+  void oneAtATime([CaseDetailPage, CaseListPage, RoundBar, QuickCaptureSheet, ...lazyCaseTabs, ...designerPages].map((page) => page.preload))
   void setUpOffline()
 }
 

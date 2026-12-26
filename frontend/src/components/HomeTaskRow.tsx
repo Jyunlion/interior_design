@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../api/types.ts'
 import { meetsSoon } from '../lib/agendaPath.ts'
@@ -16,12 +16,17 @@ export type RowActions = {
   today: string
   onSnooze: (home: HomeTask, items: HomeItem[], until: string) => void
   onReminded: (caseId: number) => void
+  onOpen: (item: HomeItem) => void
 }
 
-function ItemLink({ item, title, detail, oldest, alone }: { item: Pick<HomeItem, 'to' | 'count' | 'waitingDays'>; title: string; detail: string; oldest: boolean; alone: boolean }) {
+function opensHere({ metaKey, ctrlKey, shiftKey }: MouseEvent): boolean {
+  return !metaKey && !ctrlKey && !shiftKey
+}
+
+function ItemLink({ item, title, detail, oldest, alone, onOpen }: { item: HomeItem; title: string; detail: string; oldest: boolean; alone: boolean } & Pick<RowActions, 'onOpen'>) {
   const waited = waitedText(item.waitingDays, oldest || item.count > 1)
   return (
-    <Link className="group__link" to={item.to}>
+    <Link className="group__link" to={item.to} onClick={(event) => opensHere(event) && onOpen(item)}>
       <span className="group__main">
         <span className="group__title">{title}</span>
         {(waited || detail) && (
@@ -61,7 +66,7 @@ function SnoozeOptions({ scope, subject, options, onSnooze }: OptionsProps) {
   )
 }
 
-function ItemRow({ home, item, first, total, opened, others, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean; total?: string; opened?: boolean; others?: ReactNode } & RowActions) {
+function ItemRow({ home, item, first, total, opened, others, cases, today, onSnooze, onReminded, onOpen }: { home: HomeTask; item: HomeItem; first: boolean; total?: string; opened?: boolean; others?: ReactNode } & RowActions) {
   const [snoozing, setSnoozing] = useState(false)
   const { task, group, unit, items } = home
   const options = snoozeOptions(task, today)
@@ -72,7 +77,7 @@ function ItemRow({ home, item, first, total, opened, others, cases, today, onSno
 
   return (
     <>
-      <ItemLink item={total ? { ...item, waitingDays: longestWait } : item} title={total ?? item.title} detail={total ? `先看${caseName}` : item.detail} oldest={several} alone={!several} />
+      <ItemLink item={total ? { ...item, waitingDays: longestWait } : item} title={total ?? item.title} detail={total ? `先看${caseName}` : item.detail} oldest={several} alone={!several} onOpen={onOpen} />
       {others}
       {options.length > 0 && (
         <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={snoozing ? '取消' : `稍後再提醒：${subject}`} onClick={() => setSnoozing(!snoozing)}>
