@@ -97,8 +97,14 @@ describe('currentOptions', () => {
     expect(shape([selection(1, '客廳', '窗簾', 'declined')])).toEqual(['passed', [1]])
   })
 
+  it('points at the quote until it is signed', () => {
+    const note = (patch: Partial<Selection>) => openPriceNote({ ...confirmed(1, '地板'), priceDelta: 9000, ...patch }, false)
+    expect(note({})).toBe('價差還沒放進報價')
+    expect(note({ priceSettled: true })).toBe('價差不算進報價')
+  })
+
   it('says what is still open about the price', () => {
-    const note = (patch: Partial<Selection>) => openPriceNote({ ...confirmed(1, '地板'), priceDelta: 9000, ...patch })
+    const note = (patch: Partial<Selection>) => openPriceNote({ ...confirmed(1, '地板'), priceDelta: 9000, ...patch }, true)
     expect(note({})).toBe('價差還沒開變更單')
     expect(note({ priceDelta: null })).toBe('')
     expect(note({ priceSettled: true })).toBe('價差不另開變更單')

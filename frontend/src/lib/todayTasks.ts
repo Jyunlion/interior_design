@@ -33,6 +33,7 @@ import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath }
 import { dueDecisionText } from './selectionDecisions.ts'
 import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './selectionOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
+import { selectionPricesLabel, selectionPricesPath } from './selectionPrices.ts'
 import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
@@ -282,7 +283,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewDatesUntold: (c) => schedulePath(c.id, untoldDates(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
-  selectionsToPrice: (c) => `/cases/${c.id}?tab=selections`,
+  selectionsToPrice: selectionPricesPath,
   changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
   quoteCredit: (c) => (c.summary.outdatedCreditQuotes?.length === 1 ? quotePath(c.summary.outdatedCreditQuotes[0], c.id) : `/cases/${c.id}?tab=quotes`),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
@@ -380,7 +381,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewDatesUntold: '改了日期，還沒告訴師傅',
   unsentShares: '連結或修改還沒傳給業主',
   selectionsToRedo: '業主都不喜歡，要補新選項',
-  selectionsToPrice: '業主選的有價差，還沒開變更單',
+  selectionsToPrice: '業主選的有價差，還沒處理',
   changeDrafts: '變更單草稿還沒傳給業主',
   quoteCredit: '設計費折抵變了，報價要更新才能簽',
   delayRisk: '可能延誤',
@@ -531,6 +532,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.materialOrdersOverdue, '材料逾期未到', '項'],
         [summary.materialOrdersLate, '材料到貨晚於進場', '項'],
       ])
+    case 'selectionsToPrice':
+      return `${selectionPricesLabel([summary])} ${focusCounts.selectionsToPrice(summary)} ${focusUnits.selectionsToPrice}`
     case 'unsentShares':
       return unsentTitle(unsentInSummaries([summary]))
     case 'weeklyReport':
@@ -729,7 +732,8 @@ export function todayTasks(
   for (const key of countedTasks) {
     const counted = countsBy(cases, focusCounts[key])
     if (counted.length > 0) {
-      tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${focusUnits[key]}`))
+      const label = key === 'selectionsToPrice' ? selectionPricesLabel(counted.map(({ c }) => c.summary)) : focusLabels[key]
+      tasks.push(caseTask(key, counted, `${label} ${total(counted)} ${focusUnits[key]}`))
     }
   }
   const unsent = countsBy(cases, focusCounts.unsentShares)

@@ -633,3 +633,14 @@
     scroll-padding-inline: 16px;
   }
 }
+
+.material-tile__price {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-tile__price--open {
+  color: var(--ink);
+  font-weight: 700;
+}

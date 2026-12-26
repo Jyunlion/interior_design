@@ -57,3 +57,15 @@
 .past-area .input {
   width: 5.5rem;
 }
+
+.past-summary > .past-summary__changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.past-summary__changes > .button {
+  min-height: 44px;
+}

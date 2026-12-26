@@ -415,13 +415,13 @@ describe('todayTasks crew site issues', () => {
 
 describe('todayTasks unfinished next steps', () => {
   it('keeps one row per kind and links one case straight to the document', () => {
-    const summary = { crewChangeDrafts: [21], crewResultsToTell: [22], changeDrafts: [23], selectionsToRedo: 2, selectionsToPrice: 1, unsentShares: 3 }
+    const summary = { crewChangeDrafts: [21], crewResultsToTell: [22], changeDrafts: [23], selectionsToRedo: 2, selectionsToPrice: 1, confirmedQuoteTotal: 500000, unsentShares: 3 }
     expect(todayTasks([makeCase(7, '林宅', summary)], [], '2026-12-19')).toEqual([
       { key: 'crewChangeDrafts', label: '草稿還沒傳給業主，師傅停工中 1 張', detail: '林宅', to: '/change-orders/21' },
       { key: 'crewResults', label: '業主已回覆，還沒告訴師傅 1 件', detail: '林宅', to: '/change-orders/22' },
       { key: 'unsentShares', label: '連結做好了，還沒傳給業主 3 份', detail: '林宅', to: '/cases/7#waiting-client' },
       { key: 'selectionsToRedo', label: '業主都不喜歡，要補新選項 2 項', detail: '林宅', to: '/cases/7?tab=selections' },
-      { key: 'selectionsToPrice', label: '業主選的有價差，還沒開變更單 1 項', detail: '林宅', to: '/cases/7?tab=selections' },
+      { key: 'selectionsToPrice', label: '業主選的有價差，還沒開變更單 1 項', detail: '林宅', to: '/cases/7?tab=selections#selection-prices' },
       { key: 'changeDrafts', label: '變更單草稿還沒傳給業主 1 張', detail: '林宅', to: '/change-orders/23' },
     ])
   })

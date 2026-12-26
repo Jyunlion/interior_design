@@ -163,6 +163,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   crewDatesUntold: homeSamples.crewDatesUntold,
   selectionsToRedo: homeSamples.selectionsToRedo,
   selectionsToPrice: homeSamples.selectionsToPrice,
+  selectionPrices: notAReminder,
   selectionsToOrder: homeSamples.selectionsToOrder,
   unsentShares: homeSamples.unsentShares,
   payablesDue: homeSamples.payables,

@@ -211,6 +211,6 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'sizes_changed':
       return `業主改了已用在圖上的尺寸：${nameList(names)}`
     case 'selection_price':
-      return `${names.length} 項選材有價差，還沒做成變更單：${nameList(names)}`
+      return `${names.length} 項選材有價差，還沒${gap.beforeSigning ? '放進報價' : '做成變更單'}：${nameList(names)}`
   }
 }

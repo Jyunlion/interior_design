@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Quote } from '../../api/types.ts'
 import { rewriteQuote, trialBase, trialContent } from '../../lib/applyQuoteTrial.ts'
+import { overLimit, overLimitText } from '../../lib/clientLimit.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { draftAmount, type DraftItem } from '../../lib/items.ts'
 import { loadLocalQuote, quoteBasis } from '../../lib/localDrafts.ts'
@@ -19,7 +20,7 @@ import '../../styles/selection-quote.css'
 
 type Offered = Extract<InQuote, { pick: QuotePick }>
 
-type Props = { quoteId: number; inQuote: Offered; run: Run; onPlaced: () => void }
+type Props = { quoteId: number; limit?: number; inQuote: Offered; run: Run; onPlaced: () => void }
 
 function heading({ state, pick }: Offered): string {
   if (state === 'left') {
@@ -47,7 +48,8 @@ function Amounts({ before, after }: { before: number | null; after: number | nul
   )
 }
 
-function Preview({ quote, changes, before, after }: { quote: Quote; changes: QuoteChange[]; before: number; after: number }) {
+function Preview({ quote, limit, changes, before, after }: { quote: Quote; limit?: number; changes: QuoteChange[]; before: number; after: number }) {
+  const over = overLimit(limit, after)
   return (
     <dl className="to-quote__changes" aria-label="報價會這樣改">
       {changes.map(({ key, name, before: old, after: next, details }) => (
@@ -71,11 +73,16 @@ function Preview({ quote, changes, before, after }: { quote: Quote; changes: Quo
           <Amounts before={before} after={after} />
         </dd>
       </div>
+      {over > 0 && (
+        <div className="to-quote__over">
+          <dt>{overLimitText(over)}</dt>
+        </div>
+      )}
     </dl>
   )
 }
 
-function Offer({ quote, inQuote, run, onPlaced, onOutdated }: Omit<Props, 'quoteId'> & { quote: Quote; onOutdated: () => void }) {
+function Offer({ quote, limit, inQuote, run, onPlaced, onOutdated }: Omit<Props, 'quoteId'> & { quote: Quote; onOutdated: () => void }) {
   const navigate = useNavigate()
   const { pick } = inQuote
   const [content] = useState(() => trialContent(quote))
@@ -143,7 +150,7 @@ function Offer({ quote, inQuote, run, onPlaced, onOutdated }: Omit<Props, 'quote
         )
       )}
       {deducting && spots.length === 0 && <p>報價裡沒有夠扣的項目，請到報價填優惠折讓，再按「不用算進報價」。</p>}
-      {ready && <Preview quote={quote} changes={quoteChanges(drafts, next)} before={totalOf(quote, drafts)} after={totalOf(quote, next)} />}
+      {ready && <Preview quote={quote} limit={limit} changes={quoteChanges(drafts, next)} before={totalOf(quote, drafts)} after={totalOf(quote, next)} />}
       {picked && picked.amount !== pick.target && <p className="hint">單價只能是整數，這樣改是{signedMoney(picked.amount)}，和業主看到的{signedMoney(pick.target)}差一點。</p>}
       {unsaved && <p className="hint">這份報價還有沒儲存的修改，會一起存進去。</p>}
       {quote.status === 'sent' && <p className="hint">第 {quote.version} 版已經傳給業主，會先做成第 {quote.version + 1} 版草稿，你看過再傳。</p>}
@@ -157,7 +164,7 @@ function Offer({ quote, inQuote, run, onPlaced, onOutdated }: Omit<Props, 'quote
   )
 }
 
-function SelectionToQuote({ quoteId, inQuote, run, onPlaced }: Props) {
+function SelectionToQuote({ quoteId, limit, inQuote, run, onPlaced }: Props) {
   const [outdated, setOutdated] = useState(false)
   const loaded = useLoaded(`to-quote:${quoteId}`, () => api.getQuote(quoteId))
   const { selection } = inQuote.pick
@@ -181,7 +188,7 @@ function SelectionToQuote({ quoteId, inQuote, run, onPlaced }: Props) {
       )}
       {loaded.phase === 'failed' && <LoadRetryNotice text={loaded.error} onRetry={loaded.reload} />}
       {loaded.phase === 'loading' && <p className="muted">載入報價中…</p>}
-      {quote && <Offer key={`${quote.status}:${quoteBasis(quote)}`} quote={quote} inQuote={inQuote} run={run} onPlaced={onPlaced} onOutdated={reload} />}
+      {quote && <Offer key={`${quote.status}:${quoteBasis(quote)}`} quote={quote} limit={limit} inQuote={inQuote} run={run} onPlaced={onPlaced} onOutdated={reload} />}
       {inQuote.pick.replaced.length === 0 && (
         <button type="button" className="button button--quiet button--small to-quote__skip" onClick={() => void run(() => api.settleSelectionPrices(selection.caseId, [selection.id], true))}>
           不用算進報價

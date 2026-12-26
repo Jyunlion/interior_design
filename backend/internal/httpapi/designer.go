@@ -144,6 +144,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
 		"GET /api/quotes/{id}/usual-items":                 a.quoteUsualItems,
 		"POST /api/quotes/{id}/unneeded-items":             a.markQuoteItemsUnneeded,
+		"PUT /api/cases/{id}/client-limit":                 a.setClientLimit,
 		"GET /api/cases/{id}/later-items":                  a.laterItems,
 		"POST /api/cases/{id}/later-items":                 a.postponeItems,
 		"DELETE /api/cases/{id}/later-items/{key}":         a.dropLaterItem,

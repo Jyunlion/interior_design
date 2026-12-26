@@ -4,6 +4,7 @@ import { formatShortDate } from './format.ts'
 import { itemSizesPath } from './itemSizes.ts'
 import { type ListEntry, listFromFinal } from './listEntry.ts'
 import { formatDay } from './schedule.ts'
+import { selectionPath } from './selections.ts'
 
 export const finalKindNames: Record<FinalKind, string> = {
   quote: '報價單',
@@ -78,6 +79,9 @@ export function gapKind({ kind }: Pick<ReadinessGap, 'kind'>): FinalKind {
 }
 
 export function gapScreen(caseId: number, gap: ReadinessGap, from: ListEntry): string {
+  if (gap.kind === 'selection_price' && gap.beforeSigning && gap.id) {
+    return selectionPath(caseId, gap.id)
+  }
   return recordScreen(caseId, gapKind(gap), { id: gap.id ?? 0 }, from)
 }
 

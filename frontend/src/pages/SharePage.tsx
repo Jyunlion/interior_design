@@ -389,7 +389,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}
           {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
-          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} family={view.family} onUpdated={setView} />}
+          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} signed={view.quoteSigned} family={view.family} onUpdated={setView} />}
           {view.kind === 'settlement' && view.settlement && (
             <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
           )}

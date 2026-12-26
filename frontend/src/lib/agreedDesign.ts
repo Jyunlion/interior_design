@@ -66,11 +66,11 @@ function placeNames<T>(lines: Placed<T>[], name: (line: T) => string): string {
   return lines.map(({ space, line }) => `${space} ${name(line)}`).join('、')
 }
 
-function pricePart(waiting: Placed<AgreedSelection>[], sent: boolean): OpenPart[] {
+function pricePart(waiting: Placed<AgreedSelection>[], sent: boolean, signed: boolean): OpenPart[] {
   if (waiting.length === 0) {
     return []
   }
-  const note = sent ? '樣式選好了，價差寫在變更單裡，您簽了才算定案。' : '樣式選好了，價差還沒談定。設計師會傳變更單給您簽，現在不用做什麼。'
+  const note = sent ? '樣式選好了，價差寫在變更單裡，您簽了才算定案。' : `樣式選好了，價差還沒談定。設計師會${signed ? '傳變更單' : '寫進報價'}給您簽，現在不用做什麼。`
   return [{ key: `price-${sent}`, title: `選材的價差 ${waiting.length} 件`, names: placeNames(waiting, ({ item, spec }) => `${item}（${spec}）`), note }]
 }
 
@@ -123,6 +123,7 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
   const todos = progress.todos.filter(({ kind }) => undecidedKinds.has(kind))
   const selections = todos.find(({ kind }) => kind === 'selections')
   const revisions = revisedDocuments.map((document) => ({ document, todo: todoOf(document, todos) }))
+  const signed = found.documents.some(({ kind }) => kind === 'quote')
   const listed = new Set([selections, ...revisions.map(({ todo }) => todo)])
   const priced = placed(found.spaces, (space) => space.selections.filter(({ priceOpen, reopened }) => priceOpen && !reopened))
   const outlets = revised.has('outlets') ? [] : placed(found.spaces, (space) => space.outlets.filter(outletUnfinished))
@@ -137,9 +138,9 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
     open: [
       ...selectionsPart(placed(found.spaces, (space) => space.selections.filter(({ reopened }) => reopened)), selections),
       ...revisions.map(({ document, todo }) => revisedPart(document, todo)),
-      ...pricePart(priced.filter(({ line }) => line.priceSent), true),
+      ...pricePart(priced.filter(({ line }) => line.priceSent), true, signed),
       ...todos.filter((todo) => !listed.has(todo)).map(todoPart),
-      ...pricePart(priced.filter(({ line }) => !line.priceSent), false),
+      ...pricePart(priced.filter(({ line }) => !line.priceSent), false, signed),
       ...unfinishedPart('outlets', `開關插座 ${outlets.length} 項`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
       ...unfinishedPart('lights', `燈具 ${lights.length} 項`, placeNames(lights, (line) => (isRequestedLight(line) ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（長度還沒定）`)), lights.length, progress),
       ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => `${line.name}（${isRequested(line) ? '設計師整理中' : '尺寸還沒定'}）`), cabinets.length, progress),

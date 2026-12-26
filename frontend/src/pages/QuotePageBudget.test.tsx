@@ -27,11 +27,11 @@ const draft: Quote = {
   expired: false,
 }
 
-function renderQuote(budget: number) {
+function renderQuote(budget: number, clientLimit = 0) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
-      const body = String(input).includes('/quotes/') ? draft : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget }
+      const body = String(input).includes('/quotes/') ? draft : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget, clientLimit }
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -66,6 +66,13 @@ describe('QuotePage budget gap', () => {
     const taxed = screen.getByRole('region', { name: /業主預算比較/ })
     expect(taxed).toHaveTextContent('目前報價（含稅） NT$ 40,950')
     expect(taxed).toHaveTextContent('超出 NT$ 950（2.4%）')
+  })
+
+  it('says once how far it is over what the client said, unless that is the budget itself', async () => {
+    renderQuote(50000, 40000)
+    expect(await screen.findByRole('button', { name: /^比業主說的上限多 NT\$\s1,000/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '2000' } })
+    expect(screen.queryByText(/比業主說的上限多/)).toBeNull()
   })
 
   it('stays hidden when the case has no budget', async () => {

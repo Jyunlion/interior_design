@@ -10,14 +10,14 @@ import (
 )
 
 type pendingFollowUps struct {
-	CrewDrafts    []int64 `json:"crewDrafts"`
-	OtherDrafts   []int64 `json:"otherDrafts"`
-	CrewResults   []int64 `json:"crewResults"`
-	ToRedo        int     `json:"toRedo"`
-	ToPrice       int     `json:"toPrice"`
-	NeedsReview   int     `json:"needsReview"`
-	OutletsReview int     `json:"outletsReview"`
-	SizesReview   int     `json:"sizesReview"`
+	CrewDrafts    []int64            `json:"crewDrafts"`
+	OtherDrafts   []int64            `json:"otherDrafts"`
+	CrewResults   []int64            `json:"crewResults"`
+	ToRedo        int                `json:"toRedo"`
+	ToPrice       []SelectionToPrice `json:"toPrice"`
+	NeedsReview   int                `json:"needsReview"`
+	OutletsReview int                `json:"outletsReview"`
+	SizesReview   int                `json:"sizesReview"`
 
 	CabinetsReview int `json:"cabinetsReview"`
 	LightsReview   int `json:"lightsReview"`
@@ -68,7 +68,7 @@ var pendingFollowUpsColumn = `
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
 		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
 		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
-		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
+		'toPrice', (SELECT json_agg(json_build_object('id', s.id, 'owed', s.price_delta - ` + coveredPriceOf("s") + `) ORDER BY s.id) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
 		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
@@ -117,7 +117,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.StandInAnswers = standInAnswersOf(pending.StandInAnswers, today)
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
-	summary.SelectionsToPrice = pending.ToPrice
+	summary.SelectionsToPrice, summary.SelectionPrices = len(pending.ToPrice), pending.ToPrice
 	summary.ListsAsked = pending.ListsAsked
 	summary.ProposalsAsked = pending.ProposalsAsked
 	summary.NeedsToReview = pending.unlessAsked(ShareNeeds, pending.NeedsReview)

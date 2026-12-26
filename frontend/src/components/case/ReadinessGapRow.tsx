@@ -136,7 +136,7 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'sizes_changed':
       return { label: '看尺寸', to: screen }
     case 'selection_price':
-      return { label: '做變更單', to: screen }
+      return { label: gap.beforeSigning ? '看這一項' : '做變更單', to: screen }
     case 'crew':
       return null
   }

@@ -6,7 +6,9 @@ import { familyComments } from '../../lib/family.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { isOpenPlace, placeStateText, type MaterialPlace } from '../../lib/materialWall.ts'
 import { materialOrderDatesLine, materialOrdersAnchor } from '../../lib/materialOrders.ts'
+import { overLimit } from '../../lib/clientLimit.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
+import { quoteTrialPath } from '../../lib/quoteTrialPath.ts'
 import { placeInQuote } from '../../lib/selectionQuote.ts'
 import { signedMoney } from '../../lib/selectionPrice.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
@@ -27,6 +29,7 @@ import PhotoViewer from '../present/PhotoViewer.tsx'
 import EarlierOption from './EarlierOption.tsx'
 import SelectionForm from './SelectionForm.tsx'
 import SelectionOption, { type OptionActions } from './SelectionOption.tsx'
+import OverLimitNote from '../OverLimitNote.tsx'
 import SendSelection from './SendSelection.tsx'
 import SwapWarnings from './SwapWarnings.tsx'
 import SelectionTradeEditor from './SelectionTradeEditor.tsx'
@@ -80,7 +83,7 @@ async function loadSwap(original: Selection) {
 const unknownQuantity = { quantityMilli: 0, unit: '' }
 
 function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, takeBacks, family, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
-  const { run, scheduled, suggest, tradeNeeds, taxRate, onChoose, onDeleted } = actions
+  const { run, scheduled, suggest, tradeNeeds, taxRate, signed, onChoose, onDeleted } = actions
   const { current, changes, earlier, title, state, orders } = place
   const [adding, setAdding] = useAdding(addAsked)
   const [editingTrade, setEditingTrade] = useState(false)
@@ -116,7 +119,8 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
   const { unsignedQuote } = caseData
   const inQuote = placeInQuote(place)
   const pick = unsignedQuote && 'pick' in inQuote ? inQuote : undefined
-  const priceNote = confirmed && !first.changeOrderId && !first.quoted && !pick ? openPriceNote(first) : ''
+  const over = inQuote.state === 'placed' && !inQuote.quoted.signed ? overLimit(caseData.clientLimit, unsignedQuote?.total ?? 0) : 0
+  const priceNote = confirmed && !first.changeOrderId && !first.quoted && !pick ? openPriceNote(first, signed) : ''
 
   useEffect(() => {
     document.getElementById(selectionAnchor(linkedId))?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
@@ -154,7 +158,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
         {(choosing || changing) && <SendSelection key={waiting.id} caseData={caseData} title={title} options={offered} run={run} />}
         {pick && unsignedQuote && (
           <Suspense fallback={<p className="muted">載入中…</p>}>
-            <SelectionToQuote key={`${pick.pick.selection.id}:${pick.state}`} quoteId={unsignedQuote.id} inQuote={pick} run={run} onPlaced={() => actions.onSaved(id, pick.pick.target === 0 ? '報價已更新' : '已進報價')} />
+            <SelectionToQuote key={`${pick.pick.selection.id}:${pick.state}`} quoteId={unsignedQuote.id} limit={caseData.clientLimit} inQuote={pick} run={run} onPlaced={() => actions.onSaved(id, pick.pick.target === 0 ? '報價已更新' : '已進報價')} />
           </Suspense>
         )}
         {(open || confirmed) && !adding && (
@@ -171,6 +175,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
               initial={{ ...emptySelection, location, item, trade }}
               swap={swap}
               taxRate={taxRate}
+              signed={signed}
               submitLabel="加入選項"
               setsDeadline
               scheduled={scheduled}
@@ -202,12 +207,17 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
               <Link className="button button--quiet button--small" to={quotePath(inQuote.quoted.quoteId, caseId)}>看第 {inQuote.quoted.version} 版報價</Link>
             </Fact>
           )}
+          {over > 0 && unsignedQuote && (
+            <Fact label="上限">
+              <OverLimitNote over={over} to={quoteTrialPath(unsignedQuote.id, caseId)} />
+            </Fact>
+          )}
           {priceNote && (
             <Fact label="價差">
               {priceNote}
               {first.priceSettled && (
-                <button type="button" className="button button--quiet button--small" aria-label={`改成要開變更單：${title}`} onClick={() => void run(() => api.settleSelectionPrices(caseId, [id], false))}>
-                  改成要開
+                <button type="button" className="button button--quiet button--small" aria-label={`${signed ? '改成要開變更單' : '改成要算進報價'}：${title}`} onClick={() => void run(() => api.settleSelectionPrices(caseId, [id], false))}>
+                  {signed ? '改成要開' : '改成要算'}
                 </button>
               )}
             </Fact>

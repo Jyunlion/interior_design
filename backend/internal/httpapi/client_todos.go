@@ -203,6 +203,11 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 	return total, overdue
 }
 
+type unsignedQuote struct {
+	store.QuoteVersion
+	Total int64 `json:"total"`
+}
+
 type caseDetail struct {
 	store.CaseWithSummary
 	store.ConstructionScope
@@ -210,7 +215,8 @@ type caseDetail struct {
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 	DesignStage *designStage       `json:"designStage,omitempty"`
 
-	UnsignedQuote *store.QuoteVersion `json:"unsignedQuote,omitempty"`
+	UnsignedQuote *unsignedQuote `json:"unsignedQuote,omitempty"`
+	ClientLimit   int64          `json:"clientLimit,omitempty"`
 
 	NeverConfirmed []designerClientTodo `json:"neverConfirmed,omitempty"`
 }
@@ -251,12 +257,12 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		return caseDetail{}, err
 	}
 	today := a.store.Now().In(taipei)
-	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
+	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote, ClientLimit: facts.ClientLimit}
 	for _, todo := range neverConfirmedTodos(today.Format(time.DateOnly), *sources) {
 		detail.NeverConfirmed = append(detail.NeverConfirmed, designerTodo(todo, dateOnlyIn(today)))
 	}
-	if !sources.ConfirmedQuote() {
-		detail.UnsignedQuote = latestQuote.Unsigned()
+	if version := latestQuote.Unsigned(); version != nil && !sources.ConfirmedQuote() {
+		detail.UnsignedQuote = &unsignedQuote{QuoteVersion: *version, Total: latestQuote.Total}
 	}
 	detail.Stage = progressStage(c.Case, assignments, scope, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
 	facts.Building = constructionBegan(detail.Stage)

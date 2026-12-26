@@ -131,7 +131,8 @@ type shareView struct {
 	ProgressToken string                  `json:"progressToken,omitempty"`
 	Selections    []store.Selection       `json:"selections,omitempty"`
 
-	SelectionTaxRate int `json:"selectionTaxRate,omitempty"`
+	SelectionTaxRate int  `json:"selectionTaxRate,omitempty"`
+	QuoteSigned      bool `json:"quoteSigned,omitempty"`
 
 	Family []store.FamilyOpinion `json:"family,omitempty"`
 
@@ -515,7 +516,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		if view.Family, err = a.linkOpinions(ctx, link); err != nil {
 			return shareView{}, err
 		}
-		view.SelectionTaxRate, err = a.store.ChangeOrderTaxRate(ctx, link.CaseID)
+		view.SelectionTaxRate, view.QuoteSigned, err = a.store.QuoteTaxRate(ctx, link.CaseID)
 		return view, err
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
@@ -838,6 +839,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewResultsToTell = nil
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
+	summary.SelectionPrices = nil
 	summary.SelectionsToOrder = nil
 	summary.SelectionDecisions = nil
 	summary.UnsentShares = 0

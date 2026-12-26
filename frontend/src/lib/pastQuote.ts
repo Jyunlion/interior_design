@@ -10,9 +10,10 @@ export type PastLine = {
   item: DraftItem
   convertedBy: ConvertedBy | null
   oldUnitPrice: number
+  fromChange: boolean
 }
 
-export type LoadedPast = { areaPing: number; quotedAt: string; rows: { old: DraftItem; oldUnitPrice: number; oneSpace: boolean }[] }
+export type LoadedPast = { areaPing: number; quotedAt: string; rows: { old: DraftItem; oldUnitPrice: number; oneSpace: boolean; fromChange: boolean }[] }
 
 const unitsThatGrowWithArea = new Set(['坪', 'm²', 'm2', '㎡', '平方公尺', '平方米', '才', '才數', '尺', '台尺', '呎', '公尺', '米', 'm'])
 
@@ -24,7 +25,7 @@ export function growsWithArea(unit: string): boolean {
 
 export function loadedPast({ areaPing, quotedAt, items }: PastQuote): LoadedPast {
   const drafts = toDraftItems(items)
-  return { areaPing, quotedAt, rows: items.map((item, index) => ({ old: drafts[index], oldUnitPrice: item.oldUnitPrice ?? 0, oneSpace: item.oneSpace ?? false })) }
+  return { areaPing, quotedAt, rows: items.map((item, index) => ({ old: drafts[index], oldUnitPrice: item.oldUnitPrice ?? 0, oneSpace: item.oneSpace ?? false, fromChange: item.fromChange ?? false })) }
 }
 
 function toTenths(milli: number): number {
@@ -37,9 +38,9 @@ function isPlausible(measured: number, expected: number): boolean {
 
 export function convertPast({ areaPing: oldPing, rows }: LoadedPast, newPing: number, spaces: Measurement[]): PastLine[] {
   const ratio = oldPing > 0 && newPing > 0 ? newPing / oldPing : 1
-  return rows.map(({ old, oldUnitPrice, oneSpace }) => {
+  return rows.map(({ old, oldUnitPrice, oneSpace, fromChange }) => {
     const milli = parseQuantity(old.quantity) ?? 0
-    const kept: PastLine = { old, item: old, convertedBy: null, oldUnitPrice }
+    const kept: PastLine = { old, item: old, convertedBy: null, oldUnitPrice, fromChange }
     if (!growsWithArea(old.unit)) {
       return kept
     }
