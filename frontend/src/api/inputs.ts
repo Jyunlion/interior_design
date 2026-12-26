@@ -439,3 +439,10 @@ export const learnCostsInput = only<LearnCostsInput>({ trade: true, items: true 
 export const unlearnCostsInput = only<UnlearnCostsInput>({ trade: true })
 import type { PhotoItemShotInput } from './types.ts'
 export const photoItemShotInput = only<PhotoItemShotInput>({ itemId: true, photoId: true })
+import type { BorrowedExtendInput, BorrowedPieceInput, BorrowedReturnInput, BorrowedSampleInput, BorrowedSamplesInput } from './types.ts'
+export const borrowedPieceInput = only<BorrowedPieceInput>({ name: true, photoId: true })
+const borrowedSamplesFields = only<BorrowedSamplesInput>({ vendor: true, returnOn: true, caseId: true, selectionId: true, materialId: true, samples: true })
+export const borrowedSamplesInput = (input: BorrowedSamplesInput) => borrowedSamplesFields({ ...input, samples: input.samples.map(borrowedPieceInput) })
+export const borrowedSampleInput = only<BorrowedSampleInput>({ vendor: true, returnOn: true, caseId: true, selectionId: true, materialId: true, name: true, photoId: true })
+export const borrowedReturnInput = only<BorrowedReturnInput>({ ids: true, returned: true })
+export const borrowedExtendInput = only<BorrowedExtendInput>({ ids: true, returnOn: true })

@@ -24,6 +24,8 @@ const unkeptIntakePhoto = `NOT kept AND created_at < ?`
 
 const unsavedMaterialPhoto = `material_id IS NULL AND created_at < ?`
 
+const unsavedBorrowedPhoto = `sample_id IS NULL AND created_at < ?`
+
 const unsavedInspiration = `saved_at IS NULL AND created_at < ?`
 
 const unsavedPortfolioPhoto = `work_id IS NULL AND created_at < ?`
@@ -36,6 +38,7 @@ type ShareUploadCleanup struct {
 	MaterialPhotos  int `json:"materialPhotos"`
 	Inspirations    int `json:"inspirations"`
 	PortfolioPhotos int `json:"portfolioPhotos"`
+	BorrowedPhotos  int `json:"borrowedPhotos"`
 	FailedFiles     int `json:"failedFiles"`
 }
 
@@ -72,6 +75,12 @@ func (s *Store) PruneStaleShareUploads(ctx context.Context) (ShareUploadCleanup,
 	}
 	portfolioPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "portfolio_photos", where: unsavedPortfolioPhoto}, cutoff)
 	cleanup.PortfolioPhotos = portfolioPhotos
+	cleanup.FailedFiles += failed
+	if err != nil {
+		return cleanup, err
+	}
+	borrowedPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "borrowed_sample_photos", where: unsavedBorrowedPhoto}, cutoff)
+	cleanup.BorrowedPhotos = borrowedPhotos
 	cleanup.FailedFiles += failed
 	return cleanup, err
 }

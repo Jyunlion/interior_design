@@ -113,6 +113,8 @@ type MeetingAgenda struct {
 
 	FirstMeeting bool `json:"firstMeeting,omitempty"`
 
+	Samples []BorrowedSample `json:"samples,omitempty"`
+
 	clientName string
 	edits      []AgendaEdit
 }
@@ -125,6 +127,7 @@ type agendaSources struct {
 	edits    []AgendaEdit
 	next     *AgendaAppointment
 	intake   *ClientIntakeAnswers
+	samples  []BorrowedSample
 	asked    bool
 	today    string
 }
@@ -134,11 +137,17 @@ func (edit AgendaEdit) ownWords() bool {
 }
 
 func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAgenda, error) {
-	c, err := s.GetCase(ctx, caseID)
+	sources := agendaSources{today: s.today()}
+	var c Case
+	err := s.TogetherWithMain(ctx,
+		func(ctx context.Context) (err error) {
+			c, err = s.GetCase(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) error { return s.readBorrowedForCase(ctx, caseID, &sources.samples) })
 	if err != nil {
 		return MeetingAgenda{}, err
 	}
-	sources := agendaSources{today: s.today()}
 	final, err := s.readFinalSources(ctx, c,
 		func(ctx context.Context) error { return s.readOpenMusts(ctx, caseID, &sources.needs) },
 		func(ctx context.Context) error { return s.readOpenRequests(ctx, caseID, &sources.requests) },
@@ -166,6 +175,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 	}
 	agenda := sources.agenda()
 	agenda.clientName = c.ClientName
+	agenda.Samples = sources.samples
 	return agenda, nil
 }
 

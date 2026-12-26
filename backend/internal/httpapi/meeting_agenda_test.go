@@ -309,7 +309,7 @@ func TestAgendaQueryCountDoesNotGrow(t *testing.T) {
 	first := ran()
 	grow(2)
 	grow(3)
-	if second := ran(); second != first || first > 17 {
+	if second := ran(); second != first || first > 18 {
 		t.Fatalf("queries = %d, then %d", first, second)
 	}
 }

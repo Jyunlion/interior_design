@@ -5,6 +5,7 @@ const appFeatures: AppFeature[] = [
   { name: '靈感圖庫', to: '/catalog/inspiration', words: '靈感 參考圖 風格 照片' },
   { name: '材料庫', to: '/catalog/materials', words: '材料 建材 樣板 色卡 廠商' },
   { name: '材料庫的材質板', to: '/catalog/materials/board', words: '材質板 樣品 色票 拼貼 圖片' },
+  { name: '借來的樣品', to: '/catalog/materials/samples', words: '樣品 磁磚板 木皮 布樣 色卡 借 還 廠商 歸還' },
   { name: '報價項目庫', to: '/catalog', words: '項目庫 單價 套組 素材庫 工程項目' },
   { name: '工班行程', to: '/schedule', words: '行程 排程 看板 行事曆 進場 工期' },
   { name: '傳下週行程', to: '/schedule/week', words: '週行程 通知師傅 LINE 進場 確認' },

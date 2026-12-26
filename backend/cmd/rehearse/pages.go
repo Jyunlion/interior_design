@@ -27,6 +27,7 @@ var (
 )
 
 var tablesByResource = map[string]string{
+	"borrowed-sample-photos": "borrowed_sample_photos",
 	"change-orders":          "change_orders",
 	"client-intake-photos":   "client_intake_photos",
 	"client-intakes":         "client_intakes",
