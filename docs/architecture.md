@@ -111,7 +111,11 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。改丈量、面材、插座或報價內容時 `TestQuotedQuantitiesMatchTheDesign` 會比對數量；改平面圖要同步 `content.go` 的圖釘座標。
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
 - **還沒到場的料**：`GET /api/site-materials` 彙整跨案沒選、沒下訂、沒到與師傅要的料；`material_orders.asked_on` 只在 `asked_expected_on` 等於目前到貨日時有效。
-- **找替手**：分享類型 `crew_ask`（`target_id` 是 `crew_visit_asks.id`）只含工種、日期與行政區；`crew_stand_ins` 存換人前的快照供復原。
+- **找替手**：分享類型 `crew_ask`（`target_id` 是 `crew_visit_asks.id`）只含工種、日期與行政區；`crew_stand_ins` 存換人前的快照供復原。師傅回報過的進場不改名字，換人時另開一筆，`crew_assignments.continues_visit_id` 記接續哪一筆，交接前快照在 `crew_stand_ins.handed_before`；`by_phone` 是設計師記的電話回覆，不列首頁與動態。
+- **丈量的門窗**：`case_measurements.openings` 的寬或高為 0 是還沒量，計算一律不扣（`lib/measurements.ts` 的 `openingGaps`）。
+- **之後再做**：`cases.later_items`（JSON 欄位）存報價延後的項目，放進哪張報價或變更單由 `domain/later_items.go` 讀取時推算，不存；分享連結不帶。試算本身只存在手機（`quoteTrial:<報價 id>`）。
+- **接案試算**：`GET /api/workload`（`store/workload.go`、`domain/case_habits.go`）用做完的案子推算分期、成本與付款時間；`/api/cash-flow` 的 `days` 為 14～183。
+- **下一份報價的條款**：`GET /api/studio/next-quote` 與開新報價共用 `newCaseTerms`，取最近一份有條款的報價（不含範例案件），沒有就用內建預設。
 - **工地施工單**：分享類型 `site_wall`（`target_id` 是案件 id）唯讀，只含日期、施工時間、施工要求與確認過的尺寸；驗收或封存後只剩完工訊息。哪些字能上牆由 `domain/wall_privacy.go` 判斷。
 - **確認紀錄**：`store/case_history*.go` 由既有表整理，沒有事件表。新增業主可確認的單據時要一起加進去；私下內容只放 `crewName`、`privateNote`，列印不讀。
 - **一次付師傅款**：`crew_payouts`、`crew_payout_expenses` 記這次的名單與進度（一筆支出只在一份），寫入先鎖名單再鎖支出；`crew_bank_accounts` 的帳號只由師傅詳情與 `/api/payouts` 回傳，不進分享連結、通訊錄清單與案件匯出，整份備份有。
