@@ -3,9 +3,10 @@ import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/type
 import { telHref } from '../../lib/contactLinks.ts'
 import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
-import { canExtend, canMove, type Clash, clashSites, daysText } from '../../lib/scheduleBoard.ts'
+import { canExtend, canMove, type Clash } from '../../lib/scheduleBoard.ts'
 import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { rangeOffDaysText, crewCalendar, workingDaysHint } from '../../lib/workCalendar.ts'
+import ClashLines from './ClashLines.tsx'
 import MoveVisit, { type DeskChange } from './MoveVisit.tsx'
 
 type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
@@ -30,11 +31,7 @@ function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onShift, de
           師傅要求改期到 {formatDayRange(crew.reschedule.startsOn, crew.reschedule.endsOn)}：{crew.reschedule.reason}
         </p>
       )}
-      {clashes.map((clash) => (
-        <p key={clash.days[0]} className="notice notice--danger">
-          撞期：{daysText(clash.days)}也排在{clashSites(clash, crew.caseId)}
-        </p>
-      ))}
+      <ClashLines clashes={clashes} caseId={crew.caseId} />
       {insurance?.level === 'danger' && <p className="text-danger">{insurance.text}</p>}
       {crew.note && <p className="pre-wrap">{crew.note}</p>}
       {(canMove(crew, today) || canExtend(crew, today)) && <MoveVisit crew={crew} calendar={calendar} today={today} onMoved={onMoved} onShift={onShift} desk={desk} />}

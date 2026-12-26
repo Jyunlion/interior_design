@@ -17,19 +17,23 @@ function candidate(contactId: number, name: string, fields: Partial<StandInCandi
 const visit = { id: 9, caseId: 3, caseName: '王宅', caseAddress: '台北市信義區松仁路 100 號', trade: '水電', crewName: '阿德', crewPhone: '', ...dates, doneAt: null, agreedPay: 5000, note: '' } as unknown as StandIn['visit']
 
 let standIn: StandIn
+let nearby: unknown[]
 let calls: { method: string; path: string; body: unknown }[]
 
 function answer(method: string, path: string): Response {
   if (path.endsWith('/link')) {
     return Response.json({ token: 'entry', work: { hasConfirmedQuote: false, items: [] } })
   }
+  if (path.startsWith('/api/schedule?')) {
+    return Response.json(nearby)
+  }
   if (path.startsWith('/api/share-links/')) {
     return new Response(null, { status: 204 })
   }
-  if (path.endsWith('/asks')) {
+  if (path.includes('/asks')) {
     standIn = { ...standIn, candidates: standIn.candidates.map((each) => ({ ...each, ask: each.ask ?? ask(each.contactId, each.name) })) }
   }
-  if (path.endsWith('/choose')) {
+  if (path.includes('/choose')) {
     standIn = { ...standIn, visit: { ...standIn.visit, crewName: '阿明' }, candidates: [], found: { ask: ask(1, '阿明'), before: { ...dates, name: '阿德', told: true, toldAt: null }, others: [ask(2, '阿土', { sentAt: '2026-12-25T01:00:00Z' })], notified: false, canUndo: true } }
   }
   if (path.endsWith('/undo')) {
@@ -39,7 +43,7 @@ function answer(method: string, path: string): Response {
 }
 
 function show() {
-  render(
+  return render(
     <MemoryRouter initialEntries={['/schedule/9/stand-in']}>
       <Routes>
         <Route path="/schedule/:visitId/stand-in" element={<StandInPage />} />
@@ -56,6 +60,8 @@ describe('StandInPage', () => {
     vi.setSystemTime(new Date('2026-12-25T02:00:00Z'))
     vi.stubGlobal('scrollTo', vi.fn())
     calls = []
+    nearby = []
+    sessionStorage.clear()
     standIn = { visit, district: '台北市信義區', blocked: false, candidates: [candidate(1, '阿明'), candidate(2, '阿土'), candidate(3, '阿木', { sameTrade: false, trades: ['木作'] })] }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const [method, path] = [init?.method ?? 'GET', String(input)]
@@ -104,10 +110,75 @@ describe('StandInPage', () => {
     expect(await screen.findByRole('link', { name: '傳 LINE 問阿明' })).toBeInTheDocument()
   })
 
-  it('explains what to do when the crew already reported work', async () => {
-    standIn.blocked = true
+  it('takes whoever agreed by phone without a LINE question, and keeps the place after the call', async () => {
+    const { unmount } = show()
+    fireEvent.click(await screen.findByRole('link', { name: '打電話給阿土' }))
+    const said = await screen.findByRole('group', { name: '阿土電話裡怎麼說' })
+    expect(screen.getByRole('button', { name: '就請阿土' })).toHaveClass('button--primary')
+    expect(screen.queryByRole('group', { name: '阿明電話裡怎麼說' })).toBeNull()
+    fireEvent.click(within(said).getByRole('button', { name: '不行' }))
+    await waitFor(() => expect(calls.find(({ path }) => path.endsWith('/phone'))?.body).toEqual({ contactId: 2, answer: 'no' }))
+    unmount()
+
+    const scrolled = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrolled
     show()
-    expect(await screen.findByText(/不能直接換人/)).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: '阿土電話裡怎麼說' })).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '就請阿明' }))
+    await waitFor(() => expect(calls.find(({ path }) => path.endsWith('/choose'))?.body).toEqual({ askId: 0, contactId: 1 }))
+  })
+
+  it('takes back what was written down after a call', async () => {
+    standIn.candidates = [candidate(1, '阿明', { ask: ask(1, '阿明', { answer: 'yes', byPhone: true, answeredAt: '2026-12-25T01:30:00Z' }) })]
+    show()
+    expect(await screen.findByText(/電話說的/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '✓ 可以', pressed: true }))
+    await waitFor(() => expect(calls.find(({ path }) => path.endsWith('/phone'))?.body).toEqual({ contactId: 1, answer: '' }))
+  })
+
+  it('warns before taking a crew who works elsewhere on those days, and keeps showing the clash', async () => {
+    standIn.candidates = [candidate(1, '阿明', { busy: [{ id: 5, caseId: 8, caseName: '林宅', trade: '水電', startsOn: '2026-12-29', endsOn: '2026-12-30', confirmed: false }] })]
+    nearby = [{ ...visit, crewName: '阿明' }, { ...visit, id: 5, caseId: 8, caseName: '林宅', crewName: '阿明', startsOn: '2026-12-29', endsOn: '2026-12-30' }]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '就請阿明' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('撞期：阿明 12/29（二）～12/30（三）也排在林宅。還是要請他嗎？')
+    expect(calls.some(({ path }) => path.endsWith('/choose'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '先不要' }))
+    fireEvent.click(screen.getByRole('button', { name: '就請阿明' }))
+    fireEvent.click(screen.getByRole('button', { name: '照樣請阿明' }))
+    expect(await screen.findByText('把進場通知傳給阿明')).toBeInTheDocument()
+    expect(await screen.findByText('撞期：12/29（二）也排在林宅')).toBeInTheDocument()
+  })
+
+  it('shows who said yes after somebody was chosen, with thanks or a switch', async () => {
+    const late = ask(7, '阿土', { contactId: 2, answer: 'yes', sentAt: '2026-12-25T01:00:00Z', answeredAt: '2026-12-25T01:40:00Z' })
+    standIn = { ...standIn, visit: { ...visit, crewName: '阿明' }, candidates: [candidate(2, '阿土', { ask: late })], found: { ask: ask(1, '阿明'), before: { ...dates, name: '阿德', told: false, toldAt: null }, others: [late], notified: true, canUndo: false } }
+    show()
+    const others = await screen.findByRole('region', { name: '阿土也說可以' })
+    expect(lineText(within(others).getByRole('link', { name: '傳 LINE 謝謝阿土' }))).toContain('這次已經找到人了，謝謝您')
+    fireEvent.click(within(others).getByRole('button', { name: '改請阿土' }))
+    await waitFor(() => expect(calls.find(({ path }) => path.endsWith('/choose'))?.body).toEqual({ askId: 7, contactId: 0 }))
+  })
+
+  it('hands the remaining days to somebody else when the crew already reported work', async () => {
+    standIn = { ...standIn, visit: { ...visit, startsOn: '2026-12-23' }, blocked: true, reported: ['labor', 'claim'], rest: { startsOn: '2026-12-26', endsOn: '2026-12-29', keeps: { startsOn: '2026-12-23', endsOn: '2026-12-25' } } }
+    show()
+    const rest = await screen.findByRole('region', { name: '交給別人的日子' })
+    expect(rest).toHaveTextContent('阿德已經回報過出工、請款，都留在他那筆。他做到 12/25（五），後面交給別人。')
+    expect(lineText(await screen.findByRole('link', { name: '傳 LINE 問阿明' }))).toContain('日期：12/26（六）～12/29（二）')
+    fireEvent.change(within(rest).getByRole('combobox'), { target: { value: '2026-12-28' } })
+    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in?from=2026-12-28')).toBe(true))
+    await waitFor(() => expect(screen.getByRole('button', { name: '就請阿明' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: '就請阿明' }))
+    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in/choose?from=2026-12-28')).toBe(true))
+  })
+
+  it('says where the remaining days went once they were handed over', async () => {
+    standIn = { ...standIn, blocked: true, reported: ['claim'], handedTo: { visitId: 12, crewName: '阿明' } }
+    show()
+    expect(await screen.findByText('剩下的日子已經交給阿明了。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去排程' })).toHaveAttribute('href', '/cases/3?tab=schedule#schedule-12')
     expect(screen.queryByRole('link', { name: '傳 LINE 問阿明' })).toBeNull()
     expect(calls.some(({ path }) => path.endsWith('/asks'))).toBe(false)
   })

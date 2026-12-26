@@ -41,7 +41,7 @@ describe('SchedulePage', () => {
     expect(await screen.findByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
     expect(screen.getByText('業主到場：選材')).toBeInTheDocument()
     expect(screen.getByText('陳宅・12/12（六） 10:00・建材行')).toBeInTheDocument()
-    expect(urls.find((url) => url.includes('/schedule?'))).toContain('from=2026-12-10&to=2026-12-23')
+    expect(urls.find((url) => url.includes('/schedule?'))).toContain('from=2026-12-10&to=2027-01-06')
     fireEvent.click(screen.getByRole('button', { name: '後兩週 ›' }))
     await vi.waitFor(() => expect(urls.at(-1)).toContain('from=2026-12-24&to=2027-01-06'))
   })
@@ -81,6 +81,32 @@ describe('SchedulePage', () => {
     expect(sunday).not.toHaveTextContent('木作')
     expect(sunday).not.toHaveTextContent('組')
     expect(screen.getByRole('region', { name: '12/28（一）' })).not.toHaveTextContent('水電')
+  })
+
+  it('warns on a phone about a clash after the two shown weeks, like the desktop board does', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
+    localStorage.setItem('scheduleView', JSON.stringify({ view: 'board' }))
+    const crews = [
+      { ...assignment(1, '泥作', '2027-01-04', '2027-01-08'), crewName: '阿土' },
+      { ...assignment(2, '泥作', '2027-01-07', '2027-01-12', '林宅'), crewName: '阿土' },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => jsonResponse(String(input).includes('/material-orders') ? { orders: [] } : /shift-notices$|appointments\?|sites\?/.test(String(input)) ? [] : crews)),
+    )
+    render(
+      <MemoryRouter>
+        <SchedulePage />
+      </MemoryRouter>,
+    )
+    const clash = await screen.findByRole('region', { name: '撞期' })
+    expect(clash).toHaveTextContent('撞期：阿土 1/7～1/8')
+    expect(screen.getByText('12/21（一）～1/3（日）')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /泥作/ })).not.toBeInTheDocument()
+    fireEvent.click(within(clash).getByRole('button'))
+    expect(await screen.findByText('1/4（一）～1/17（日）')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /泥作，阿土，王宅.*撞期，也排在林宅/ })).toBeInTheDocument()
   })
 
   it('starts at today even when no crew comes today', async () => {

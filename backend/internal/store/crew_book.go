@@ -20,6 +20,8 @@ type CrewBookVisit struct {
 	StartsOn  string `json:"startsOn"`
 	EndsOn    string `json:"endsOn"`
 	Confirmed bool   `json:"confirmed"`
+
+	calendar *domain.WorkCalendar
 }
 
 type CrewBookEntry struct {
@@ -85,9 +87,17 @@ func (s *Store) crewBookVisits(ctx context.Context) (map[int64][]CrewBookVisit, 
 		func(row rowScanner) error {
 			var contactID int64
 			var visit CrewBookVisit
-			if err := row.Scan(&contactID, &visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn, &visit.Confirmed); err != nil {
+			var entry string
+			if err := row.Scan(&contactID, &visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, &entry, &visit.EndsOn, &visit.Confirmed); err != nil {
 				return err
 			}
+			scan, err := decodeCrewEntry([]byte(entry))
+			if err != nil {
+				return err
+			}
+			calendar := scan.calendar().ForCrew(scan.SundayWork)
+			visit.calendar = &calendar
+			visit.StartsOn = visit.calendar.CrewEntersOn(scan.StartsOn, scan.EndsOn, false)
 			visits[contactID] = append(visits[contactID], visit)
 			return nil
 		})

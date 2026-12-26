@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSummary, StandInCandidate, VisitAsk } from '../api/types.ts'
-import { alreadyFoundMessage, askStatus, busyText, newestAnswer, notThisTimeMessage, replyText, standInGroups, stillNeeded, toAskFirst, visitQuestion } from './standIn.ts'
+import { alreadyFoundMessage, askStatus, busyText, newestAnswer, notThisTimeMessage, takenOverMessage, replyText, standInGroups, stillNeeded, toAskFirst, visitQuestion } from './standIn.ts'
 import { standInAnswersText, standInAnswersFirst } from './standInAnswers.ts'
 
 const visit = { trade: '水電', caseName: '王宅', startsOn: '2026-12-28', endsOn: '2026-12-30' }
@@ -75,5 +75,15 @@ describe('stand-in answers on the home page', () => {
     const answer = { assignmentId: 9, trade: '水電', startsOn: '2026-12-28', endsOn: '2026-12-30' }
     const summary = { standInAnswers: [{ ...answer, crewName: '阿明', answer: 'no' }, { ...answer, crewName: '阿土', answer: 'yes' }] } as CaseSummary
     expect(standInAnswersText(standInAnswersFirst(summary))).toBe('水電 12/28（一）：阿土可以來（共 2 位回覆）')
+  })
+})
+
+describe('telling the crew who hands over', () => {
+  const before = { name: '阿德', startsOn: visit.startsOn, endsOn: visit.endsOn, told: true, toldAt: null }
+
+  it('says until when they work, or that their claims still count', () => {
+    expect(takenOverMessage('阿德', visit, { ...before, keeps: { startsOn: '2026-12-28', endsOn: '2026-12-29' } })).toBe('阿德師傅您好，「王宅」水電工程您做到 12/29（二），後面的我另外安排別人接。已經做的照算，謝謝您！')
+    expect(takenOverMessage('阿德', visit, { ...before, claimedPay: 8000 })).toBe(`${notThisTimeMessage('阿德', visit, before)}之前的請款照常處理。`)
+    expect(takenOverMessage('阿德', visit, before)).toBe(notThisTimeMessage('阿德', visit, before))
   })
 })

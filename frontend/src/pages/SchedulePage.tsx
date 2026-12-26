@@ -58,6 +58,7 @@ function SchedulePage() {
   const onDesk = useWideScreen() && onBoard
   const spanDays = onDesk ? deskDays : pageDays
   const to = addDays(from, spanDays - 1)
+  const clashesTo = addDays(from, deskDays - 1)
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual'
@@ -70,7 +71,7 @@ function SchedulePage() {
   useEffect(() => {
     let current = true
     api
-      .listSchedule(from, to)
+      .listSchedule(from, clashesTo)
       .then((result) => {
         if (current) {
           setAssignments(result)
@@ -85,7 +86,7 @@ function SchedulePage() {
     return () => {
       current = false
     }
-  }, [from, to, reads])
+  }, [from, to, clashesTo, reads])
 
   useEffect(() => {
     let current = true
@@ -129,16 +130,24 @@ function SchedulePage() {
   }, [])
   const calendarOf = (caseId: number) => sites?.find((site) => site.caseId === caseId)?.workCalendar
   const dates = useMemo(() => boardDates(from, spanDays), [from, spanDays])
-  const clashes = useMemo(() => crewClashes(assignments ?? [], dates, today), [assignments, dates, today])
+  const clashes = useMemo(() => crewClashes(assignments ?? [], boardDates(from, deskDays), today), [assignments, from, today])
+  const shownCrews = useMemo(() => assignments?.filter((crew) => crew.startsOn <= to) ?? null, [assignments, to])
   const rows = useMemo(
-    () => (onBoard && assignments ? boardRows({ from, today, days: spanDays, sites: sites ?? [], crews: assignments, appointments, deliveries, clashes }) : []),
-    [onBoard, assignments, from, today, spanDays, sites, appointments, deliveries, clashes],
+    () => (onBoard && shownCrews ? boardRows({ from, today, days: spanDays, sites: sites ?? [], crews: shownCrews, appointments, deliveries, clashes }) : []),
+    [onBoard, shownCrews, from, today, spanDays, sites, appointments, deliveries, clashes],
   )
 
   function show(next: ScheduleView) {
     close()
     setView(next)
     rememberScheduleView(next)
+  }
+
+  function showDay(day: string) {
+    if (day > to) {
+      setFrom(addDays(from, pageDays))
+    }
+    setShownDay({ day })
   }
 
   function open(next: BoardChoice, from: HTMLElement) {
@@ -226,10 +235,10 @@ function SchedulePage() {
         }}
       />
       {untold.phase === 'failed' && <LoadRetryNotice text={shiftNoticesFailed} onRetry={untold.reload} />}
-      <ClashNotice clashes={clashes} onShow={onBoard ? (day) => setShownDay({ day }) : undefined} />
+      <ClashNotice clashes={clashes} onShow={onBoard ? showDay : undefined} />
       {onBoard && sitesFailed && <LoadRetryNotice text="工地沒載入完，還沒排人的工地和不能施工的日子可能沒列出來。" onRetry={reload} />}
       {deliveriesFailed && <LoadRetryNotice text="材料到貨沒載入完，到貨的日子可能沒列出來。" onRetry={reload} />}
-      {assignments && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={assignments} appointments={appointments} deliveries={deliveries} clashes={clashes} />}
+      {shownCrews && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={shownCrews} appointments={appointments} deliveries={deliveries} clashes={clashes} />}
       {assignments && onBoard && (sites || sitesFailed) && (rows.length > 0 ? (
         onDesk ? (
           <Suspense fallback={<ScheduleBoard {...board} />}>

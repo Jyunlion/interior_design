@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import { standInApi } from '../api/standIn.ts'
-import type { StandIn, StandInCandidate } from '../api/types.ts'
+import { type StandInPlace, standInApi } from '../api/standIn.ts'
+import type { StandIn, StandInCandidate, StandInChoiceInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
@@ -10,30 +10,35 @@ import NewCrewContact from '../components/NewCrewContact.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CandidateRow from '../components/standIn/CandidateRow.tsx'
 import FoundPanel from '../components/standIn/FoundPanel.tsx'
+import RestPanel from '../components/standIn/RestPanel.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDayRange, schedulePath } from '../lib/schedule.ts'
-import { newestAnswer, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
+import { canCome, candidateAnchor, daysLeft, newestAnswer, notNeededText, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
+import { calledCrews, rememberCall } from '../lib/standInCalls.ts'
+import { standInPath } from '../lib/standInPath.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import '../styles/stand-in.css'
 
-async function withQuestions(visitId: number, standIn: StandIn): Promise<StandIn> {
+async function withQuestions(place: StandInPlace, standIn: StandIn): Promise<StandIn> {
   const unasked = stillNeeded(standIn, todayInTaipei()) ? toAskFirst(standIn.candidates) : []
-  return unasked.length > 0 ? standInApi.ask(visitId, unasked) : standIn
+  return unasked.length > 0 ? standInApi.ask(place, unasked).catch(() => standIn) : standIn
 }
 
-async function openStandIn(visitId: number): Promise<StandIn> {
-  const standIn = await standInApi.open(visitId)
+async function openStandIn(place: StandInPlace): Promise<StandIn> {
+  const standIn = await standInApi.open(place)
   const until = newestAnswer(standIn.candidates)
   if (until) {
-    standInApi.seen(visitId, until).catch(() => undefined)
+    standInApi.seen(place, until).catch(() => undefined)
   }
-  return standIn.found && !standIn.visit.reschedule ? standIn : withQuestions(visitId, standIn)
+  return standIn.found && !standIn.visit.reschedule ? standIn : withQuestions(place, standIn)
 }
 
 function StandInPage() {
   const visitId = Number(useParams().visitId)
-  const loaded = useLoaded(`stand-in:${visitId}`, () => openStandIn(visitId))
+  const [chosenDay, setChosenDay] = useState({ visitId, from: '' })
+  const place = chosenDay.visitId === visitId ? chosenDay : { visitId, from: '' }
+  const loaded = useLoaded(`stand-in:${visitId}`, () => openStandIn(place))
   const { value, reload } = loaded
   const visit = value?.visit
   const who = visit?.crewName ? '找別人來做' : '找師傅來做'
@@ -47,30 +52,46 @@ function StandInPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title={value ? who : '找別人來做'} backTo={visit ? schedulePath(visit.caseId, visit.id) : '/schedule'} />
-      {value && <StandInBody standIn={value} onLoaded={loaded.set} onReload={reload} />}
+      {value && <StandInBody key={visitId} standIn={value} place={place} onPlace={setChosenDay} onLoaded={loaded.set} onReload={reload} />}
       {!value && (loaded.phase === 'failed' ? <LoadRetryNotice text={`可以找的師傅沒載入。${loaded.error}`} onRetry={reload} /> : <p className="muted">載入中…</p>)}
       <AppNav />
     </main>
   )
 }
 
-type BodyProps = { standIn: StandIn; onLoaded: (standIn: StandIn) => void; onReload: () => void }
+type BodyProps = { standIn: StandIn; place: StandInPlace; onPlace: (place: StandInPlace) => void; onLoaded: (standIn: StandIn) => void; onReload: () => void }
 
-function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
-  const { visit, found, candidates, blocked, district } = standIn
+function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps) {
+  const { visit, found, candidates, district, rest } = standIn
+  const navigate = useNavigate()
   const [searchingAgain, setSearchingAgain] = useState(false)
   const [error, setError] = useState('')
   const { busy, run } = useSingleRun()
   const showsFound = found && !searchingAgain && !visit.reschedule
   const needed = stillNeeded(standIn, todayInTaipei())
   const groups = standInGroups(candidates)
-  const next = groups.can[0] ?? groups.waiting.find(({ ask }) => ask && !ask.sentAt)
+  const next = groups.can[0] ?? groups.waiting.find(({ ask }) => ask?.shareToken && !ask.sentAt)
+  const [calls, setCalls] = useState(() => calledCrews(visit.id))
+  const [calledBefore] = useState(() => calls.at(-1))
+  const [firstLeft] = useState(rest?.startsOn ?? '')
+  const inCall = (listed: StandInCandidate[]) => listed.some(({ contactId }) => contactId === calledBefore)
+
+  useEffect(() => {
+    if (calledBefore !== undefined) {
+      document.getElementById(candidateAnchor(calledBefore))?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [calledBefore])
 
   const act = (action: () => Promise<StandIn>) =>
     run(async () => {
       setError('')
       try {
-        onLoaded(await action())
+        const latest = await action()
+        if (latest.visit.id === visit.id) {
+          onLoaded(latest)
+        } else {
+          void navigate(standInPath(latest.visit.id), { replace: true })
+        }
       } catch (failure) {
         setError(errorMessage(failure))
       }
@@ -83,9 +104,9 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
     }
   }
 
-  const choose = ({ ask }: StandInCandidate) =>
+  const choose = (choice: StandInChoiceInput) =>
     void act(async () => {
-      const chosen = await standInApi.choose(visit.id, ask?.id ?? 0)
+      const chosen = await standInApi.choose(place, choice)
       setSearchingAgain(false)
       window.scrollTo({ top: 0 })
       return chosen
@@ -97,12 +118,15 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
         <CandidateRow
           key={candidate.contactId}
           candidate={candidate}
-          standIn={{ visit, district }}
+          standIn={{ visit: { ...visit, startsOn: rest?.startsOn ?? visit.startsOn }, district }}
           next={candidate === next}
           busy={busy}
+          called={calls.includes(candidate.contactId)}
+          onCalled={({ contactId }) => setCalls(rememberCall(visit.id, contactId))}
+          onPhoneAnswer={({ contactId }, answer) => void act(() => standInApi.phone(place, { contactId, answer }))}
           onAsked={(chosen) => void asked(chosen)}
-          onPrepare={({ contactId }) => void act(() => standInApi.ask(visit.id, [contactId]))}
-          onChoose={choose}
+          onPrepare={({ contactId }) => void act(() => standInApi.ask(place, [contactId]))}
+          onChoose={({ contactId, ask }) => choose(ask && canCome(ask) ? { askId: ask.id, contactId: 0 } : { askId: 0, contactId })}
         />
       ))}
     </ul>
@@ -112,7 +136,7 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
     <>
       <p className="stand-in-visit">
         <strong>
-          {visit.trade} {formatDayRange(visit.startsOn, visit.endsOn)}
+          {visit.trade} {formatDayRange(rest?.startsOn ?? visit.startsOn, visit.endsOn)}
         </strong>
         <span className="muted">
           {visit.caseName}
@@ -122,7 +146,13 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
       <ErrorText message={error} reveal />
       {showsFound && (
         <>
-          <FoundPanel standIn={standIn} found={found} busy={busy} onTold={(input) => void act(() => standInApi.told(visit.id, input))} onUndo={() => void act(async () => withQuestions(visit.id, await standInApi.undo(visit.id)))} onChanged={onReload} />
+          <FoundPanel standIn={standIn} found={found} busy={busy} onTold={(input) => void act(() => standInApi.told(place, input))} onSwitch={(ask) => choose({ askId: ask.id, contactId: 0 })}
+            onUndo={() =>
+              void act(async () => {
+                const undone = await standInApi.undo(place)
+                return undone.visit.id === visit.id ? withQuestions(place, undone) : undone
+              })
+            } onChanged={onReload} />
           {needed && (
             <button
               type="button"
@@ -130,7 +160,7 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  const again = await withQuestions(visit.id, standIn)
+                  const again = await withQuestions(place, standIn)
                   setSearchingAgain(true)
                   return again
                 })
@@ -143,14 +173,27 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
       )}
       {!showsFound && !needed && (
         <p className="notice notice--warning notice--action">
-          <span>{blocked ? `${visit.crewName}已經回報過施工，不能直接換人。請到排程按「不用再進場」，再排一筆新的。` : '這次進場已經結束，不用再找人。'}</span>
-          <Link className="button button--secondary button--small" to={schedulePath(visit.caseId, visit.id)}>
+          <span>{notNeededText(standIn, todayInTaipei())}</span>
+          <Link className="button button--secondary button--small" to={schedulePath(visit.caseId, standIn.handedTo?.visitId ?? visit.id)}>
             去排程
           </Link>
         </p>
       )}
       {!showsFound && needed && (
         <>
+          <RestPanel
+            standIn={standIn}
+            days={daysLeft(standIn, firstLeft)}
+            busy={busy}
+            onFrom={(from) =>
+              void act(async () => {
+                const moved = { visitId: visit.id, from }
+                const standInFrom = await withQuestions(moved, await standInApi.open(moved))
+                onPlace(moved)
+                return standInFrom
+              })
+            }
+          />
           {groups.can.length > 0 && (
             <section className="stack" aria-label="可以來">
               <h2 className="section-title">可以來</h2>
@@ -167,13 +210,13 @@ function StandInBody({ standIn, onLoaded, onReload }: BodyProps) {
           )}
           {groups.can.length + groups.waiting.length + groups.cannot.length === 0 && <p className="empty">通訊錄裡沒有其他會做{visit.trade}的師傅。</p>}
           {groups.cannot.length > 0 && (
-            <details className="stand-in-more">
+            <details className="stand-in-more" open={inCall(groups.cannot) || undefined}>
               <summary>不能來 {groups.cannot.length} 位</summary>
               {rows(groups.cannot)}
             </details>
           )}
           {groups.otherTrades.length > 0 && (
-            <details className="stand-in-more">
+            <details className="stand-in-more" open={inCall(groups.otherTrades) || undefined}>
               <summary>其他工種 {groups.otherTrades.length} 位</summary>
               {rows(groups.otherTrades)}
             </details>

@@ -298,7 +298,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          CASE q.answer WHEN ? THEN ' 可以' WHEN ? THEN ' 不行' ELSE ' 可以，但要改到 ' || to_char(CAST(q.answer_starts_on AS DATE), 'FMMM/FMDD') END,
 		          q.crew_name, q.answered_at, q.answer_note, a.id
 		   FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id JOIN cases c ON c.id = q.case_id
-		   WHERE q.answered_at > ? AND c.archived_at IS NULL
+		   WHERE q.answered_at > ? AND NOT q.by_phone AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CASE WHEN f.proposal_id IS NULL THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
 		          CASE WHEN f.proposal_id IS NULL THEN '選材' ELSE '設計提案' END || '的意見', string_agg(DISTINCT f.member, '、'), MAX(f.created_at), '', COALESCE(f.proposal_id, 0)

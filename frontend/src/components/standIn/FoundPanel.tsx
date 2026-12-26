@@ -1,16 +1,19 @@
 import { Link } from 'react-router'
 import { api } from '../../api/client.ts'
 import { crewWeekApi } from '../../api/crewWeek.ts'
-import type { StandIn, StandInFound, StandInToldInput } from '../../api/types.ts'
-import { formatNearDateTime } from '../../lib/format.ts'
-import { crewMessage, formatDayRange, schedulePath } from '../../lib/schedule.ts'
+import type { StandIn, StandInBefore, StandInFound, StandInToldInput, VisitAsk } from '../../api/types.ts'
+import { formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
+import { crewMessage, formatDay, formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { alreadyFoundMessage, notThisTimeMessage } from '../../lib/standIn.ts'
+import { alreadyFoundMessage, canCome, takenOverMessage } from '../../lib/standIn.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
+import { useVisitClashes } from '../../lib/useVisitClashes.ts'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import ShareActions from '../ShareActions.tsx'
+import ClashLines from '../schedule/ClashLines.tsx'
+import OtherAnswers from './OtherAnswers.tsx'
 
 type Props = {
   standIn: StandIn
@@ -18,6 +21,7 @@ type Props = {
   busy: boolean
   onTold: (input: StandInToldInput) => void
   onUndo: () => void
+  onSwitch: (ask: VisitAsk) => void
   onChanged: () => void
 }
 
@@ -37,11 +41,21 @@ function TellRow({ name, toldAt, note, message, onShared }: TellRowProps) {
   )
 }
 
-function FoundPanel({ standIn, found, busy, onTold, onUndo, onChanged }: Props) {
+function keptText({ name, keeps }: StandInBefore): string {
+  return keeps ? `${name}做到 ${formatDay(keeps.endsOn)}，他的出工和請款都留著。` : `${name}改成不用再進場，他回報過的都留著。`
+}
+
+function FoundPanel({ standIn, found, busy, onTold, onUndo, onSwitch, onChanged }: Props) {
   const { visit } = standIn
-  const { before, others } = found
+  const { before } = found
+  const alsoCan = found.others.filter((ask) => canCome(ask) && !ask.toldAt)
+  const others = found.others.filter((ask) => !alsoCan.includes(ask))
+  const clashes = useVisitClashes([visit], todayInTaipei())
+  const busyOf = (ask: VisitAsk) => standIn.candidates.find(({ contactId }) => contactId === ask.contactId)?.busy ?? []
   const link = useLoaded(`stand-in-link:${visit.id}:${found.ask.id}`, () => api.crewAssignmentLink(visit.id))
   const payMissing = visit.agreedPay === null && !visit.dayRate
+
+  const otherAnswers = alsoCan.length > 0 && <OtherAnswers visit={visit} answers={alsoCan} busyOf={busyOf} busy={busy} onSwitch={onSwitch} onThanked={(ask) => onTold({ askIds: [ask.id], before: false })} />
 
   return (
     <>
@@ -59,6 +73,14 @@ function FoundPanel({ standIn, found, busy, onTold, onUndo, onChanged }: Props) 
           </Link>
         )}
       </section>
+      <ClashLines clashes={clashes} caseId={visit.caseId} />
+      {before.visitId && (
+        <p className="muted stand-in-kept">
+          {keptText(before)}
+          <Link to={schedulePath(visit.caseId, before.visitId)}>看{before.name}那筆 ›</Link>
+        </p>
+      )}
+      {found.notified && otherAnswers}
       {link.phase === 'failed' && <LoadRetryNotice text={`${visit.crewName}的進場連結沒載入。`} onRetry={link.reload} />}
       {link.value && (
         <ShareActions
@@ -71,6 +93,7 @@ function FoundPanel({ standIn, found, busy, onTold, onUndo, onChanged }: Props) 
           onShared={() => void crewWeekApi.told([visit]).then(onChanged, onChanged)}
         />
       )}
+      {!found.notified && otherAnswers}
       {payMissing && (
         <div className="stand-in-pay">
           <CrewPayQuickEdit crew={visit} who={visit.crewName} sendsElsewhere onSaved={onChanged} />
@@ -80,7 +103,7 @@ function FoundPanel({ standIn, found, busy, onTold, onUndo, onChanged }: Props) 
         <section className="stack" aria-label="也要說一聲">
           <h2 className="section-title">也要說一聲</h2>
           <ul className="group">
-            {before.told && <TellRow name={before.name} toldAt={before.toldAt} note="這次不用過來" message={notThisTimeMessage(before.name, visit, before)} onShared={() => onTold({ askIds: [], before: true })} />}
+            {before.told && <TellRow name={before.name} toldAt={before.toldAt} note={before.keeps ? `做到 ${formatDay(before.keeps.endsOn)}，後面換人` : '這次不用過來'} message={takenOverMessage(before.name, visit, before)} onShared={() => onTold({ askIds: [], before: true })} />}
             {others.map((ask) => (
               <TellRow key={ask.id} name={ask.crewName} toldAt={ask.toldAt} note="問過，已經找到人了" message={alreadyFoundMessage(ask.crewName, visit, ask)} onShared={() => onTold({ askIds: [ask.id], before: false })} />
             ))}
