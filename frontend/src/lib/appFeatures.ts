@@ -1,3 +1,5 @@
+import { wrapUpPath } from './wrapUpPath.ts'
+
 export type AppFeature = { name: string; to: string; words: string }
 
 const appFeatures: AppFeature[] = [
@@ -11,6 +13,7 @@ const appFeatures: AppFeature[] = [
   { name: '傳下週行程', to: '/schedule/week', words: '週行程 通知師傅 LINE 進場 確認' },
   { name: '接下來半年', to: '/schedule/half-year', words: '半年 接案 開工 檔期 同時幾案 太滿 空檔' },
   { name: '到場清單', to: '/site-visit', words: '今天去工地要看什麼 工地 到場 巡場 檢查 要拍 要問 清單' },
+  { name: '今天收尾', to: wrapUpPath, words: '收工 收尾 下班 日誌 沒寫 明天 確認 今天還沒' },
   { name: '師傅通訊錄', to: '/crews', words: '工班 師傅 電話 廠商 聯絡 電話講好 記下講好的 電話確認' },
   { name: '停工公告', to: '/studio/stop-notices', words: '停工 放假 過年 春節 公告' },
   { name: '洽談中的客人', to: '/intakes', words: '新客 需求調查 問卷 見面' },

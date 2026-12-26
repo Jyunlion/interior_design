@@ -83,7 +83,7 @@ export function formatDateTime(iso: string | null): string {
   return `${formatDate(iso)} ${timeInTaipei(iso)}`
 }
 
-function timeInTaipei(iso: string): string {
+export function timeInTaipei(iso: string): string {
   return formatShortDateTime(iso).split(' ')[1]
 }
 

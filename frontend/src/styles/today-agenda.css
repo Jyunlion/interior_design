@@ -53,3 +53,20 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+.today-agenda__wrap-up {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.today-agenda__wrap-up strong {
+  margin-right: 8px;
+  color: var(--primary);
+  font-size: 1rem;
+}

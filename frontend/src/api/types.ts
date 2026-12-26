@@ -5242,6 +5242,7 @@ export type SiteVisitTodo = { id: number; title: string; dueOn: string; done: bo
 export type SiteVisit = {
   caseName: string
   archived?: boolean
+  sample?: boolean
   day: string
   crews: SiteVisitCrew[]
   photos: SiteVisitPhotos[]
@@ -5391,3 +5392,7 @@ export type DrawingSetSheet = {
 export type DrawingSet = { sheets: DrawingSetSheet[]; hasTrades: boolean }
 export type DrawingSheetInput = { kind: DrawingSheetKind; skipped: boolean }
 export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: boolean }
+export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null; photoIds: number[] }
+export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
+export type WrapUpDelivery = MaterialOrder & { caseName: string }
+export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[] }

@@ -57,6 +57,17 @@ describe('TodayAgenda', () => {
     vi.useRealTimers()
   })
 
+  it('下午四點後多一行今天收尾，之前沒有', async () => {
+    stubToday({}, '2026-12-23T07:00:00Z')
+    const early = renderAgenda()
+    expect(await screen.findByText('今天沒有排行程')).toBeVisible()
+    expect(screen.queryByRole('link', { name: /今天收尾/ })).toBeNull()
+    early.unmount()
+    stubToday({}, '2026-12-23T08:30:00Z')
+    renderAgenda()
+    expect(await screen.findByRole('link', { name: /今天收尾/ })).toHaveAttribute('href', '/wrap-up')
+  })
+
   it.each([
     ['一個工地直接開那案', [crew(5, '木作', '2026-12-20', '2026-12-28')], [], '/cases/1/site-visit'],
     ['兩個工地先選', [crew(5, '木作', '2026-12-20', '2026-12-28')], [visit(1, '15:00', '討論')], '/site-visit'],

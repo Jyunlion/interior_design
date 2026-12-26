@@ -5,7 +5,9 @@ export type Ticks = Record<string, boolean>
 
 type Kept = { day: string; ticks: Ticks }
 
-const keyOf = (caseId: number) => `siteVisitTicks:${caseId}`
+const keyPrefix = 'siteVisitTicks:'
+
+const keyOf = (caseId: number) => keyPrefix + caseId
 
 export const todoKey = (todoId: number) => `todo:${todoId}`
 
@@ -29,4 +31,19 @@ export function saveTicks(caseId: number, day: string, ticks: Ticks): void {
 
 export function withoutTick(ticks: Ticks, key: string): Ticks {
   return Object.fromEntries(Object.entries(ticks).filter(([other]) => other !== key))
+}
+
+export function casesTickedOn(day: string): number[] {
+  const caseIds: number[] = []
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index)
+      if (key?.startsWith(keyPrefix)) {
+        caseIds.push(Number(key.slice(keyPrefix.length)))
+      }
+    }
+  } catch {
+    return []
+  }
+  return caseIds.filter((caseId) => Object.values(loadTicks(caseId, day)).some(Boolean)).sort((a, b) => a - b)
 }

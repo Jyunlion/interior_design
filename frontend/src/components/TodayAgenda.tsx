@@ -11,6 +11,7 @@ import MoreRows from './MoreRows.tsx'
 import '../styles/today-agenda.css'
 import { formatDay } from '../lib/dateText.ts'
 import { offCasesOnDay } from '../lib/crewsOnDay.ts'
+import { wrapUpPath, wrapUpTime } from '../lib/wrapUpPath.ts'
 
 const rowsShown = 4
 
@@ -93,6 +94,14 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
           <span className="muted">{free ? '今天沒有排行程' : '今天沒有約人'}</span>
           {next && <Link to={visitPath(next)}>下一個約 {nextVisitText(next, today)} ›</Link>}
         </p>
+      )}
+      {wrapUpTime() && (
+        <Link className="today-agenda__wrap-up" to={wrapUpPath}>
+          <span>
+            <strong>今天收尾</strong> 沒寫的、明天沒確認的
+          </span>
+          <span aria-hidden="true">›</span>
+        </Link>
       )}
     </section>
   )
