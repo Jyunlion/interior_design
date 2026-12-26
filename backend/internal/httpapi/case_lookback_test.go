@@ -152,7 +152,10 @@ func TestSampleCaseTeachesTheLibraryNothing(t *testing.T) {
 	if lessons := env.usualItems(env.draftQuoteVersion(env.newCase("新的案子")).ID).Lessons; len(lessons) != 0 {
 		t.Errorf("the sample case counts as a past case: %+v", lessons)
 	}
-	if _, err := env.db.Exec(`UPDATE cases SET is_sample = id = $1`, sample); err != nil {
+	if _, err := env.db.Exec(`UPDATE cases SET is_sample = FALSE`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.db.Exec(`UPDATE cases SET is_sample = TRUE WHERE id = $1`, sample); err != nil {
 		t.Fatal(err)
 	}
 	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/lookback/learn", sample), store.LearnCostsInput{Trade: "泥作", Items: []store.LearnCostItem{{ID: 1, From: 1, To: 2}}}, http.StatusConflict, nil)
