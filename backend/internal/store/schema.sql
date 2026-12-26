@@ -2307,3 +2307,5 @@ CREATE TABLE IF NOT EXISTS case_key_moves (
 CREATE INDEX IF NOT EXISTS case_key_moves_key ON case_key_moves (key_id, id);
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS move_in_plan TEXT NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS drawing_set TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_price_quotes ADD COLUMN IF NOT EXISTS source_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_price_quotes ADD COLUMN IF NOT EXISTS pasted_revision INTEGER NOT NULL DEFAULT 0;

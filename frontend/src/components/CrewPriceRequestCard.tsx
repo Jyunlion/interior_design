@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CaseCrewPrices, CrewContact, CrewPriceMaterial, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
 import { changedMaterials, updatedLines } from '../lib/crewPriceMaterials.ts'
-import { appliedText, applyCrewPrice, changedQuantities, changedWords, draftsOfLines, pricedOldContent, rankQuotes } from '../lib/crewPrices.ts'
+import { changedQuantities, changedWords, costFromCrew, draftsOfLines, pricedOldContent, rankQuotes, type CostFromCrew } from '../lib/crewPrices.ts'
 import { formatShortDate, todayInTaipei } from '../lib/format.ts'
 import type { DraftItem } from '../lib/items.ts'
 import CrewChoices from './CrewChoices.tsx'
@@ -24,14 +24,13 @@ type Props = {
   onLoaded: (prices: CaseCrewPrices) => void
   onReload: () => void
   onChange: (drafts: DraftItem[]) => void
+  used: CostFromCrew | null
+  onUsed: (used: CostFromCrew | null) => void
 }
 
-type Used = { before: DraftItem[]; after: DraftItem[]; quote: CrewPriceQuote; replaced?: CrewPriceQuote; text: string }
-
-function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onContactAdded, onLoaded, onReload, onChange }: Props) {
+function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onContactAdded, onLoaded, onReload, onChange, used, onUsed }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [used, setUsed] = useState<Used | null>(null)
   const [more, setMore] = useState<number[] | null>(null)
   const [deleting, setDeleting] = useState(false)
   const { quotes, mixedMaterials } = rankQuotes(request.quotes, todayInTaipei())
@@ -40,7 +39,7 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
   const updates = updatedLines(request, changed, reselected)
   const matched = editable ? draftsOfLines(request, drafts) : null
   const gone = matched ? request.lines.filter((line) => !matched.has(line.id)) : []
-  const told = request.quotes.map((quote) => ({ quote, changed: pricedOldContent(request, quote) })).filter((entry) => changedWords(entry.changed) !== '')
+  const told = request.quotes.filter((quote) => !quote.pasted).map((quote) => ({ quote, changed: pricedOldContent(request, quote) })).filter((entry) => changedWords(entry.changed) !== '')
   const toldWords = changedWords({ quantity: told.some((entry) => entry.changed.quantity), material: told.some((entry) => entry.changed.material) })
 
   async function run(action: () => Promise<CaseCrewPrices | void>): Promise<boolean> {
@@ -64,14 +63,14 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
   }
 
   async function use(quote: CrewPriceQuote) {
-    const applied = applyCrewPrice(drafts, request, quote)
-    if (applied.count === 0) {
+    const applied = costFromCrew(drafts, request, quote)
+    if (!applied) {
       setError('這些項目在報價裡都找不到對應的，沒有帶入。')
       return
     }
     if (await run(() => crewPricesApi.use(quote.id, quote.revision, true))) {
-      setUsed({ before: drafts, after: applied.drafts, quote, replaced: request.quotes.find((other) => other.used && other.id !== quote.id && !other.changedAfterUse), text: appliedText(quote.crewName, quote, applied) })
-      onChange(applied.drafts)
+      onUsed(applied)
+      onChange(applied.after)
     }
   }
 
@@ -79,7 +78,7 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
     const { quote, replaced } = used ?? {}
     if (used && quote && (await run(() => (replaced ? crewPricesApi.use(replaced.id, replaced.revision, true) : crewPricesApi.use(quote.id, quote.revision, false))))) {
       onChange(used.before)
-      setUsed(null)
+      onUsed(null)
     }
   }
 
@@ -167,7 +166,7 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
         </div>
       )}
       {deleting && (
-        <DeleteConfirm label={`這次${request.trade}詢價`} consequence="師傅的連結會失效，報過的價錢也會刪掉；已經帶入報價的成本不變。" onDelete={() => crewPricesApi.remove(request.id).then(onLoaded)} onCancel={() => setDeleting(false)} />
+        <DeleteConfirm label={`這次${request.trade}詢價`} consequence="師傅的連結會失效，報過的價錢和貼上的原文也會刪掉；已經帶入報價的成本不變。" onDelete={() => crewPricesApi.remove(request.id).then(onLoaded)} onCancel={() => setDeleting(false)} />
       )}
       {!more && !deleting && (
         <div className="crew-price-quote__actions">

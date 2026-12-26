@@ -12,6 +12,7 @@ func (a *api) registerCrewPrices(mux *http.ServeMux) {
 		"GET /api/cases/{id}/crew-prices":              a.listCrewPrices,
 		"POST /api/cases/{id}/crew-prices":             crewPriceCaseAction(a, a.store.AskCrewPrices),
 		"POST /api/cases/{id}/crew-prices/seen":        crewPriceCaseAction(a, a.store.MarkCrewPricesSeen),
+		"POST /api/cases/{id}/crew-prices/paste":       crewPriceCaseAction(a, a.store.PasteCrewPrice),
 		"POST /api/crew-price-requests/{id}/crews":     crewPriceAction(a, a.store.AskMoreCrews),
 		"PUT /api/crew-price-requests/{id}/quantities": crewPriceAction(a, a.store.UpdatePriceQuantities),
 		"DELETE /api/crew-price-requests/{id}":         a.crewPriceCommand(a.store.DeletePriceRequest),

@@ -1,31 +1,22 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useId, useRef, useState, type FormEvent } from 'react'
 import type { CrewWorkOrderInput, WorkOrderPayment } from '../../api/types.ts'
 import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, percentTotal, type StagePercents, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
+import { lazyExtra } from '../../lib/lazyExtra.ts'
 import { payMoments } from '../../lib/payStages.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useUndoableRemoval, type UndoableRemoval } from '../../lib/useUndoableRemoval.ts'
+import PasteNotLoaded from '../crewPaste/PasteNotLoaded.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
+import Segmented, { type Choice } from '../Segmented.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/work-order.css'
 import { lineTitle, workOrderTitle } from '../../lib/workOrderText.ts'
 
-type Choice<T> = { value: T; label: string }
-
-function Segmented<T extends string | boolean>({ label, choices, value, onChoose }: { label: string; choices: Choice<T>[]; value: T | null; onChoose: (value: T) => void }) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {choices.map((choice) => (
-        <button key={String(choice.value)} type="button" className={`segmented__option${choice.value === value ? ' segmented__option--active' : ''}`} aria-pressed={choice.value === value} onClick={() => onChoose(choice.value)}>
-          {choice.label}
-        </button>
-      ))}
-    </div>
-  )
-}
+const PasteIntoOrder = lazyExtra(() => import('../crewPaste/PasteIntoOrder.tsx'), PasteNotLoaded)
 
 const modes: Choice<Form['mode']>[] = [
   { value: 'unit', label: '每項單價' },
@@ -134,16 +125,19 @@ type Props = {
   source?: string
   sourceRemark?: string
   confirmed: boolean
+  pasteFor?: { caseId: number; trade: string; crewName: string }
   onSave: (input: CrewWorkOrderInput) => Promise<string>
   onCancel: () => void
 }
 
-function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed, onSave, onCancel }: Props) {
+function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed, pasteFor, onSave, onCancel }: Props) {
   const heading = useId()
   const list = useRef<HTMLUListElement>(null)
   const [form, setForm] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pasting, setPasting] = useState(false)
+  const [pasted, setPasted] = useState<{ remark: string } | null>(null)
   const element = useRef<HTMLFormElement>(null)
   const change = (fields: Partial<Form>) => {
     setForm((current) => ({ ...current, ...fields }))
@@ -177,6 +171,29 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
     void store()
   }
 
+  if (pasting && pasteFor) {
+    return (
+      <section className="stack work-order-form" aria-label="貼上師傅傳的報價">
+        <h3>貼上{who}傳的報價</h3>
+        <Suspense fallback={<p className="hint">載入中…</p>}>
+          <PasteIntoOrder
+            {...pasteFor}
+            lines={form.lines}
+            onClose={() => setPasting(false)}
+            onSaved={(fields, remark) => {
+              change(fields)
+              setPasted({ remark })
+              setPasting(false)
+            }}
+          />
+        </Suspense>
+      </section>
+    )
+  }
+
+  const shownSource = pasted ? `已帶入剛貼上的報價，可以改。原文留在報價頁的「師傅報價」。` : source
+  const shownRemark = pasted ? pasted.remark : sourceRemark
+
   return (
     <form ref={element} className="stack work-order-form" onSubmit={save} aria-labelledby={heading} noValidate>
       <h3 id={heading}>
@@ -184,8 +201,13 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
         {title}
       </h3>
       <p className="hint">{confirmed ? `${who}確認過的內容會留著，改完要請他再確認一次。` : `${who}會在原本的連結看到並確認，業主看不到。`}</p>
-      {source && <p className="notice">{source}</p>}
-      {sourceRemark && <p className="notice pre-wrap">師傅報價時寫：「{sourceRemark}」</p>}
+      {shownSource && <p className="notice">{shownSource}</p>}
+      {shownRemark && <p className="notice pre-wrap">師傅報價時寫：「{shownRemark}」</p>}
+      {pasteFor && (
+        <button type="button" className="button button--secondary button--small" onClick={() => setPasting(true)}>
+          貼上師傅傳的報價
+        </button>
+      )}
       {!form.extra && <Segmented label="怎麼算錢" choices={modes} value={form.mode} onChoose={(mode) => change({ mode })} />}
       <ul ref={list} className="work-order-lines">
         {form.lines.map((line) => (

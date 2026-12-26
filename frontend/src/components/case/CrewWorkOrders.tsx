@@ -181,7 +181,7 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, asking, onS
   if (editing) {
     return (
       <section ref={box} className="work-orders">
-        <WorkOrderForm initial={editing.form} who={who} source={editing.source} sourceRemark={editing.remark} confirmed={editing.confirmed} onSave={save} onCancel={() => setEditing(null)} />
+        <WorkOrderForm initial={editing.form} who={who} source={editing.source} sourceRemark={editing.remark} confirmed={editing.confirmed} pasteFor={editing.form.extra || editing.confirmed ? undefined : { caseId: assignment.caseId, trade: assignment.trade, crewName: assignment.crewName }} onSave={save} onCancel={() => setEditing(null)} />
       </section>
     )
   }

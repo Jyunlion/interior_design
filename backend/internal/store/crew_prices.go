@@ -107,6 +107,8 @@ type CrewPriceQuote struct {
 	UsedTotal        int64                   `json:"usedTotal"`
 	Answer           *domain.CrewPriceAnswer `json:"answer"`
 	Result           *domain.CrewPriceResult `json:"result"`
+	Pasted           bool                    `json:"pasted,omitempty"`
+	SourceText       string                  `json:"sourceText,omitempty"`
 	answer           string
 	requestID        int64
 	seenRev, usedRev int
@@ -234,20 +236,28 @@ func (s *Store) AskCrewPrices(ctx context.Context, caseID int64, input CrewPrice
 		if err := lockCase(ctx, tx, caseID); err != nil {
 			return err
 		}
-		var count int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM crew_price_requests WHERE case_id = ?`, caseID).Scan(&count); err != nil {
-			return fmt.Errorf("count price requests: %w", err)
-		}
-		if count >= maxCrewPriceRequests {
-			return fmt.Errorf("%w: too many price requests", ErrInvalid)
-		}
-		var requestID int64
-		if err := tx.QueryRowContext(ctx, `INSERT INTO crew_price_requests (case_id, trade, location, note, lines, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Trade, input.Location, input.Note, encoded, s.timestamp()).Scan(&requestID); err != nil {
-			return fmt.Errorf("insert price request: %w", err)
+		requestID, err := s.insertPriceRequest(ctx, tx, caseID, input, encoded)
+		if err != nil {
+			return err
 		}
 		return s.addPriceCrews(ctx, tx, caseID, requestID, input.CrewContactIDs)
 	})
+}
+
+func (s *Store) insertPriceRequest(ctx context.Context, tx *Tx, caseID int64, input CrewPriceAskInput, lines string) (int64, error) {
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM crew_price_requests WHERE case_id = ?`, caseID).Scan(&count); err != nil {
+		return 0, fmt.Errorf("count price requests: %w", err)
+	}
+	if count >= maxCrewPriceRequests {
+		return 0, fmt.Errorf("%w: too many price requests", ErrInvalid)
+	}
+	var requestID int64
+	if err := tx.QueryRowContext(ctx, `INSERT INTO crew_price_requests (case_id, trade, location, note, lines, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Trade, input.Location, input.Note, lines, s.timestamp()).Scan(&requestID); err != nil {
+		return 0, fmt.Errorf("insert price request: %w", err)
+	}
+	return requestID, nil
 }
 
 func (s *Store) addPriceCrews(ctx context.Context, tx *Tx, caseID, requestID int64, contactIDs []int64) error {
@@ -601,19 +611,21 @@ func (s *Store) listCrewPrices(ctx context.Context, scope caseScope) (byCase[Cre
 	where, args := scope.filter("q.case_id")
 	quotes := map[int64][]CrewPriceQuote{}
 	err := eachRow(ctx, s.db, "crew price quotes",
-		`SELECT q.id, q.request_id, COALESCE(q.crew_contact_id, 0), q.crew_name, q.answer, q.submitted_at, q.revision, q.seen_revision, q.used_revision, q.used_total,
+		`SELECT q.id, q.request_id, COALESCE(q.crew_contact_id, 0), q.crew_name, q.answer, q.submitted_at, q.revision, q.seen_revision, q.used_revision, q.used_total, q.source_text, q.pasted_revision,
 			COALESCE(l.token, ''), l.sent_at, l.last_opened_at
 		 FROM crew_price_quotes q LEFT JOIN share_links l ON l.kind = '`+string(ShareCrewPrice)+`' AND l.target_id = q.id AND l.case_id = q.case_id AND l.revoked_at IS NULL
 		 WHERE `+where+` ORDER BY q.id`, args,
 		func(row rowScanner) error {
 			var quote CrewPriceQuote
 			var submittedAt, sentAt, openedAt sql.NullString
-			if err := row.Scan(&quote.ID, &quote.requestID, &quote.CrewContactID, &quote.CrewName, &quote.answer, &submittedAt, &quote.Revision, &quote.seenRev, &quote.usedRev, &quote.UsedTotal,
+			var pastedRevision int
+			if err := row.Scan(&quote.ID, &quote.requestID, &quote.CrewContactID, &quote.CrewName, &quote.answer, &submittedAt, &quote.Revision, &quote.seenRev, &quote.usedRev, &quote.UsedTotal, &quote.SourceText, &pastedRevision,
 				&quote.ShareToken, &sentAt, &openedAt); err != nil {
 				return err
 			}
 			quote.SubmittedAt, quote.SentAt, quote.OpenedAt = parseTime(submittedAt), parseTime(sentAt), parseTime(openedAt)
 			quote.Unseen = quote.Revision > quote.seenRev
+			quote.Pasted = pastedRevision > 0 && pastedRevision == quote.Revision
 			quote.Used = quote.usedRev > 0
 			quote.ChangedAfterUse = quote.Used && quote.Revision > quote.usedRev
 			quotes[quote.requestID] = append(quotes[quote.requestID], quote)

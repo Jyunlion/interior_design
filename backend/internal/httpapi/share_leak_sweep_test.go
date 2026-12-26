@@ -216,7 +216,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewAsk:         {shownKeys: []string{"crewAsk", "location"}, deniedKeys: []string{"candidates", "busy", "replaces", "address", "caseName", "agreedPay"}},
 	store.ShareSiteWall:        {visible: []leakCanary{canaryStandardA, canaryStandardB}, shownKeys: []string{"siteWall", "trades", "standards"}, deniedKeys: []string{"agreedPay", "claims", "pay", "siteRules", "address", "clientName", "crewName", "confirmedBy", "plans", "notes", "taxId", "issues", "requests", "statementLink"}},
-	store.ShareCrewPrice:       {visible: []leakCanary{canaryPriceNote, canaryCrewAQuoted, canarySelection}, shownKeys: []string{"crewPrice", "material"}, deniedKeys: []string{"quotes", "result", "crewContactId", "materials", "selectionId", "replacedIds", "priceDelta", "clientComment", "confirmedBy"}},
+	store.ShareCrewPrice:       {visible: []leakCanary{canaryPriceNote, canaryCrewAQuoted, canarySelection}, shownKeys: []string{"crewPrice", "material"}, deniedKeys: []string{"quotes", "result", "crewContactId", "materials", "sourceText", "pasted", "selectionId", "replacedIds", "priceDelta", "clientComment", "confirmedBy"}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.ShareClientIntake:    {allowedKeys: []string{"budget", "budgetText"}},
 	store.SharePortfolio:       {allowedKeys: []string{"styles"}, tokenKinds: []store.ShareKind{store.ShareClientIntake}, shownKeys: []string{"works", "items", "intakeToken", "district"}, deniedKeys: []string{"caseId", "caseName", "consent", "casePhotoId", "inspirationId"}},
