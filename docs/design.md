@@ -229,13 +229,19 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本沒填完一律寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)）。
 - 師傅請款核對（`ClaimPay`、`ClaimAmountChoice`，[crew-agreed-pay](plans/2026-12-15-crew-agreed-pay.md)）：議定、已付、還剩三個數字放在按鈕上方，發包單有分期 % 時下面寫這筆是哪一期。超過議定時金額先留空，兩個選項一樣重，由設計師選要記多少，不預選也不擋。
 - 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
+- 一位一位處理的流程（[pay-crews-in-one-go](plans/2026-12-26-pay-crews-in-one-go.md)）：目前這位放一張大卡，底部「先跳過」加主按鈕（小字寫對象與金額），換人後 0.7 秒內主按鈕按不到，進度存伺服器。要貼到別的 App 的值用 `CopyRows`：整列可點，顯示分段、複製純數字。
 
-**給業主確認的清單**（需求清單、開關插座表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
+**給業主確認的清單**（需求清單、開關插座表、燈具表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
 - 業主端一間一段（`ClientListRooms`，[shorter-client-checklists](plans/2026-12-25-shorter-client-checklists.md)）：第一版一間一間看，改版只開有改的；整列可點寫備註，不放每列按鈕；沒打開過的房間在確認鈕上方列名，不擋確認；列印時全部印出。
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
 - 要業主確認的內容都要有不同意的出口：清單是「這份還要改，請設計師修改」，設計提案是「都不要，想再調整」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
 - 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列；[開會前準備單](plans/2026-12-23-meeting-agenda.md)會自動帶到，只要在 `agendaLine` 給它一個業主看得懂的名稱；屬於新的一類時，在 `agendaGroupLabels` 加一組。
 - 從長清單挑幾件（`AgendaPicker`，[meeting-topic-picks](plans/2026-12-23-meeting-topic-picks.md)）：整列可點，右側寫「＋ 加入／✓ 要談」，不用意思不清的勾選框；同類放一組可整組加入，超過 5 件先收合並寫出已挑的；位置不因點選而移動。
+- 估算類的判斷（燈具表的亮度，[lighting-schedule](plans/2026-12-26-lighting-schedule.md)）：用「大概夠亮／可能偏暗」這種字，數字取整並寫「約」，算法收在「怎麼算的」，缺資料時說要補什麼；只給設計師看。
+
+**給人看的紙**
+- 貼牆的紙（`components/wall/`，[site-wall-sheet](plans/2026-12-26-site-wall-sheet.md)）：只用黑白、警示帶、大標題與粗框；字級由 `FittedSheet` 取能放進一張 A4 的最大一級，放不下才分頁。單一頁面的 `@page` 用 `usePrintPage` 套用，不寫在共用 CSS（具名 `@page` 會多印空白頁）。
+- 確認紀錄的列印版不印師傅姓名與設計師私下的字；畫面上有簽名的列用綠邊加簽名縮圖。
 
 **輸入元件**
 - 公分尺寸一律走 `useCmFields`＋`SizeQuestions`（判斷在 `lib/sizeCheck.ts`）：超出常見範圍先問「是不是 180 公分？」，一鍵改正，也能按「沒錯」保留；只有存不進去的值才擋。不要悄悄截成上限。
