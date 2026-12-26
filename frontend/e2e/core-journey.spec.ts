@@ -35,6 +35,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   const quoteLink = await test.step('build and send a two-item quote', async () => {
     await page.getByRole('button', { name: '建立報價' }).click()
     await expect(page.getByRole('heading', { name: '第 1 版報價' })).toBeVisible()
+    await page.getByRole('button', { name: '從空白開始' }).click()
     await page.getByLabel('項目名稱').fill('客廳造型天花板')
     await page.getByLabel('數量').fill('3')
     await page.getByRole('textbox', { name: '單位', exact: true }).fill('坪')

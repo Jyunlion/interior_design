@@ -2,9 +2,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -172,25 +170,20 @@ func (s *Store) QuoteBundleItemsWithCatalogPrices(ctx context.Context, id int64)
 	if err != nil {
 		return QuoteBundleItems{}, err
 	}
+	prices, err := catalogPricesOf(ctx, s.db, bundle.Items)
+	if err != nil {
+		return QuoteBundleItems{}, err
+	}
 	result := QuoteBundleItems{Items: bundle.Items}
 	for i, item := range result.Items {
-		var price, cost int64
-		err := s.db.QueryRowContext(ctx,
-			`SELECT unit_price, unit_cost FROM catalog_items WHERE trade = ? AND name = ? AND unit = ? AND brand_model = ?`,
-			item.Trade, item.Name, item.Unit, item.BrandModel).Scan(&price, &cost)
-		if errors.Is(err, sql.ErrNoRows) {
+		known, found := prices[catalogKeyOf(item)]
+		if !found {
 			continue
 		}
-		if err != nil {
-			return QuoteBundleItems{}, fmt.Errorf("catalog price: %w", err)
-		}
-		if price != item.UnitPrice {
+		if known.price != item.UnitPrice {
 			result.Refreshed++
 		}
-		result.Items[i].UnitPrice = price
-		if cost > 0 {
-			result.Items[i].UnitCost = cost
-		}
+		result.Items[i] = known.applyTo(item)
 	}
 	return result, nil
 }

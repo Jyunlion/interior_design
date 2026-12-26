@@ -649,6 +649,9 @@ type QuoteSource struct {
 	ApprovedChangeOrders int   `json:"approvedChangeOrders"`
 	FinalTotal           int64 `json:"finalTotal"`
 	FinalItemCount       int   `json:"finalItemCount"`
+
+	HouseType IntakeHouseType `json:"houseType"`
+	Rank      int             `json:"rank"`
 }
 
 const maxQuoteSources = 30
@@ -681,6 +684,9 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate quote sources: %w", err)
+	}
+	if err := s.rankQuoteSources(ctx, excludeCaseID, sources); err != nil {
+		return nil, err
 	}
 	return sources, s.addFinalScopes(ctx, sources)
 }

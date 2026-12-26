@@ -6,7 +6,6 @@ import type { MilestoneTriggerInput } from './types.ts'
 import type { CareGuideInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { TransferReportInput } from './types.ts'
-import type { CreateQuoteInput } from './types.ts'
 import type { PaymentInput } from './types.ts'
 import type { PaymentDueInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
@@ -45,7 +44,6 @@ export const careGuideInput = only<CareGuideInput>({ trade: true, tips: true })
 export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: true, photoIds: true, itemKeys: true })
 export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ itemKeys: true })
 export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true, bills: true })
-export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, includeApprovedChanges: true })
 export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })
 export const paymentDueInput = only<PaymentDueInput>({ dueOn: true })
 export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true, invoiceNotNeeded: true })

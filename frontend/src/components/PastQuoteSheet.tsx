@@ -1,32 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Quote, QuoteSource } from '../api/types.ts'
-import { formatNearDate } from '../lib/format.ts'
+import type { Measurement, QuoteSource } from '../api/types.ts'
+import { formatMoney, formatNearDate } from '../lib/format.ts'
 import { groupItems } from '../lib/itemGroups.ts'
-import { duplicateItem, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { isUntouchedBlank, type DraftItem } from '../lib/items.ts'
+import { areaNote, convertedCount, convertPast, loadedPast, mostSimilarFirst, pastSummary, type LoadedPast, type PastLine } from '../lib/pastQuote.ts'
 import { useDialogKeys } from '../lib/useDialogKeys.ts'
+import CaseAreaAsk from './CaseAreaAsk.tsx'
 import ErrorText from './ErrorText.tsx'
-import Money from './Money.tsx'
+import PastQuoteRow from './PastQuoteRow.tsx'
 import PickLines from './PickLines.tsx'
 import '../styles/add-items.css'
+import '../styles/past-quote.css'
 
 type Props = {
   caseId: number
   known: QuoteSource[] | null
+  startWith: QuoteSource | null
   items: DraftItem[]
-  onAdd: (items: DraftItem[], caseName: string) => void
+  areaPing: number | null
+  spaces: Measurement[]
+  onAreaPing?: (areaPing: number) => Promise<void>
+  onAdd: (items: DraftItem[], caseName: string, converted: number) => void
   onClose: () => void
 }
 
-type Opened = { source: QuoteSource; quote: Quote; lines: DraftItem[] }
+type Opened = { source: QuoteSource; withChanges: boolean }
 
-function PastQuoteSheet({ caseId, known, items, onAdd, onClose }: Props) {
+const scopes = [
+  { withChanges: true, label: '含變更單' },
+  { withChanges: false, label: '原始報價' },
+]
+
+function opening(source: QuoteSource): Opened {
+  return { source, withChanges: source.approvedChangeOrders > 0 }
+}
+
+function convertedText({ old, item, convertedBy }: PastLine): string {
+  return `${convertedBy === 'measured' ? '照丈量' : '照坪數換算'} ${old.quantity} → ${item.quantity} ${item.unit}`
+}
+
+function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onAreaPing, onAdd, onClose }: Props) {
   const [sources, setSources] = useState<QuoteSource[] | null>(known)
-  const [opened, setOpened] = useState<Opened | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState<Opened | null>(startWith && opening(startWith))
+  const [past, setPast] = useState<LoadedPast | null>(null)
   const [picked, setPicked] = useState<string[]>([])
+  const [reverted, setReverted] = useState<string[]>([])
   const [error, setError] = useState('')
   const sheet = useDialogKeys<HTMLDivElement>({ Escape: onClose })
+  const [startsWhole] = useState(() => items.every(isUntouchedBlank))
+  const lines = useMemo(() => (past ? convertPast(past, areaPing ?? 0, spaces) : []), [past, areaPing, spaces])
+  const byKey = new Map(lines.map((line) => [line.old.key, line]))
+  const shown = lines.map(({ old, item }) => (reverted.includes(old.key) ? old : item))
+  const added = shown.filter(({ key }) => picked.includes(key))
+  const note = past ? areaNote(past.areaPing, areaPing) : ''
 
   useEffect(() => {
     if (known) {
@@ -38,28 +65,67 @@ function PastQuoteSheet({ caseId, known, items, onAdd, onClose }: Props) {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId, known])
 
-  async function open(source: QuoteSource) {
-    setBusy(true)
-    try {
-      const quote = await api.getQuote(source.quoteId)
-      setOpened({ source, quote, lines: toDraftItems(quote.items) })
-      setPicked([])
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(false)
+  useEffect(() => {
+    if (!opened) {
+      return
     }
+    let active = true
+    api
+      .getPastQuote(caseId, opened.source.quoteId, opened.withChanges)
+      .then((loaded) => {
+        if (active) {
+          const next = loadedPast(loaded)
+          setPast(next)
+          setPicked(startsWhole ? next.rows.map(({ old }) => old.key) : [])
+          setReverted([])
+          setError('')
+        }
+      })
+      .catch((failure) => active && setError(errorMessage(failure)))
+    return () => {
+      active = false
+    }
+  }, [caseId, opened, startsWhole])
+
+  function show(next: Opened | null) {
+    setOpened(next)
+    setPast(null)
+    setError('')
   }
 
   function toggle(keys: string[], on: boolean) {
     setPicked((current) => (on ? [...new Set([...current, ...keys])] : current.filter((key) => !keys.includes(key))))
   }
 
+  function revert(key: string, back: boolean) {
+    setReverted((current) => (back ? [...current, key] : current.filter((other) => other !== key)))
+  }
+
   function add() {
     if (opened) {
-      onAdd(opened.lines.filter(({ key }) => picked.includes(key)).map(duplicateItem), opened.source.caseName)
+      onAdd(added, opened.source.caseName, convertedCount(lines.filter(({ old }) => picked.includes(old.key)), reverted))
     }
+  }
+
+  function conversion(item: DraftItem) {
+    const line = byKey.get(item.key)
+    if (!line?.convertedBy) {
+      return null
+    }
+    const back = reverted.includes(item.key)
+    return (
+      <div className={back ? 'past-line' : 'past-line past-line--converted'}>
+        <span>{back ? `照舊案的 ${line.old.quantity} ${line.old.unit}` : convertedText(line)}</span>
+        <button type="button" className="button button--quiet button--small" aria-label={`${item.name}${back ? `換算成 ${line.item.quantity}` : `改回 ${line.old.quantity}`} ${item.unit}`} onClick={() => revert(item.key, !back)}>
+          {back ? `換算成 ${line.item.quantity}` : `改回 ${line.old.quantity}`}
+        </button>
+      </div>
+    )
+  }
+
+  function priceNote(item: DraftItem): string {
+    const old = byKey.get(item.key)?.oldUnitPrice ?? 0
+    return old > 0 ? `單價 ${formatMoney(old)} → ${formatMoney(Number(item.unitPrice))}（項目庫較新）` : ''
   }
 
   return (
@@ -68,38 +134,55 @@ function PastQuoteSheet({ caseId, known, items, onAdd, onClose }: Props) {
       <div ref={sheet} className="sheet measured-sheet" role="dialog" aria-modal="true" aria-label="從過去的案件加入" tabIndex={-1}>
         <div className="sheet__header sheet__header--title">
           <h2 className="sheet__title">{opened ? opened.source.caseName : '從過去的案件加入'}</h2>
-          <button type="button" className="button button--secondary" onClick={opened ? () => setOpened(null) : onClose}>
+          <button type="button" className="button button--secondary" onClick={opened ? () => show(null) : onClose}>
             {opened ? '換一個案件' : '關閉'}
           </button>
         </div>
         <ErrorText message={error} />
-        {!opened && !sources && !error && <p className="muted">載入中…</p>}
+        {(opened ? !past : !sources) && !error && <p className="muted">載入中…</p>}
         {!opened && sources && (
           <ul className="group">
-            {sources.map((source) => (
+            {mostSimilarFirst(sources).map((source) => (
               <li key={source.quoteId}>
-                <button type="button" className="list__button" disabled={busy} onClick={() => void open(source)}>
-                  <span className="group__main">
-                    <span className="group__title">{source.caseName}</span>
-                    <span className="muted">
-                      {formatNearDate(source.createdAt)}・{source.itemCount} 項{source.areaPing > 0 ? `・${source.areaPing} 坪` : ''}
-                    </span>
-                  </span>
-                  <Money amount={source.total} />
-                </button>
+                <PastQuoteRow source={source} onOpen={() => show(opening(source))} />
               </li>
             ))}
           </ul>
         )}
-        {opened && (
+        {opened && opened.source.approvedChangeOrders > 0 && (
+          <div className="segmented measured-sheet__mode" role="group" aria-label="帶哪一份">
+            {scopes.map(({ withChanges, label }) => (
+              <button
+                key={label}
+                type="button"
+                className={`segmented__option${opened.withChanges === withChanges ? ' segmented__option--active' : ''}`}
+                aria-pressed={opened.withChanges === withChanges}
+                onClick={() => show({ ...opened, withChanges })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {opened && past && (
           <>
-            <p className="hint">數量和單價是 {formatNearDate(opened.quote.createdAt)} 那份報價的，加入後記得改。</p>
-            {groupItems(opened.lines).map((group) => (
-              <PickLines key={group.section} title={group.section} lines={group.items} items={items} picked={picked} onToggle={toggle} />
+            <div className="past-summary">
+              {past.areaPing > 0 && areaPing !== null && areaPing > 0 && (
+                <p className="past-summary__area">
+                  舊案 {past.areaPing} 坪 → 這次 <strong>{areaPing} 坪</strong>
+                </p>
+              )}
+              {note && <p>{note}</p>}
+              {areaPing === 0 && past.areaPing > 0 && onAreaPing && <CaseAreaAsk spaces={spaces} onSave={onAreaPing} />}
+              <p>{pastSummary(lines, reverted)}。</p>
+              <p className="muted">{formatNearDate(past.quotedAt)} 的報價。備註、空間和業主挑的款式不會帶過來。</p>
+            </div>
+            {groupItems(shown).map((group) => (
+              <PickLines key={group.section} title={group.section} lines={group.items} items={items} picked={picked} onToggle={toggle} note={priceNote} below={conversion} />
             ))}
             <div className="measured-sheet__footer">
-              <button type="button" className="button button--primary button--block" disabled={picked.length === 0} onClick={add}>
-                {picked.length > 0 ? `加入 ${picked.length} 項` : '先勾選要加入的項目'}
+              <button type="button" className="button button--primary button--block" disabled={added.length === 0} onClick={add}>
+                {added.length === 0 ? '先勾選要加入的項目' : startsWhole && added.length === lines.length ? `整份帶入 ${added.length} 項` : `加入 ${added.length} 項`}
               </button>
             </div>
           </>

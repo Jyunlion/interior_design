@@ -1,14 +1,15 @@
+import type { ReactNode } from 'react'
 import { normalizedName } from '../lib/catalogSuggestions.ts'
 import { draftAmount, type DraftItem } from '../lib/items.ts'
 import Money from './Money.tsx'
 
-type Props = { title: string; lines: DraftItem[]; items: DraftItem[]; picked: string[]; onToggle: (keys: string[], on: boolean) => void }
+type Props = { title: string; lines: DraftItem[]; items: DraftItem[]; picked: string[]; onToggle: (keys: string[], on: boolean) => void; note?: (line: DraftItem) => string; below?: (line: DraftItem) => ReactNode }
 
 function sameItem(a: DraftItem, b: DraftItem): boolean {
   return a.trade.trim() === b.trade.trim() && normalizedName(a.name) === normalizedName(b.name)
 }
 
-function PickLines({ title, lines, items, picked, onToggle }: Props) {
+function PickLines({ title, lines, items, picked, onToggle, note, below }: Props) {
   const keys = lines.map(({ key }) => key)
   const all = keys.every((key) => picked.includes(key))
   return (
@@ -32,9 +33,11 @@ function PickLines({ title, lines, items, picked, onToggle }: Props) {
                 <span className="muted">
                   {line.quantity} {line.unit}
                 </span>
+                {note?.(line) && <span className="muted">{note(line)}</span>}
               </span>
               <Money amount={draftAmount(line)} />
             </label>
+            {below?.(line)}
           </li>
         ))}
       </ul>
