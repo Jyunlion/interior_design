@@ -87,6 +87,7 @@ import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
+import SiteKeys from '../keys/SiteKeys.tsx'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
@@ -447,6 +448,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {leftovers.phase === 'failed' && <LoadRetryNotice text="不用再進場的師傅沒載入。" onRetry={leftovers.reload} />}
       <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
+      {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
       {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}

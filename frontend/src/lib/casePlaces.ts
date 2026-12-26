@@ -7,6 +7,7 @@ export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`
 }
 
+export const siteKeysAnchor = 'site-keys'
 export const crewPricesAnchor = 'crew-prices'
 export const caseProfitAnchor = 'profit'
 

@@ -70,6 +70,7 @@ const oneCase: Expected[] = [
   ['punch', 'other', '驗收缺失 3 項', lin({ openPunchItems: 3 })],
   ['warrantyCheckin', 'other', '保固 10 天後到期：林宅', lin({ warrantyCheckinDue: 1 }, { warranty: { startsOn: '2026-01-01', endsOn: '2027-01-01', daysLeft: 10, status: 'expiring' } })],
   ['crewInsurance', 'other', '師傅意外險快到期 1 位', lin({ crewInsuranceDue: 1 })],
+  ['keysToCollect', 'other', '該收回的鑰匙：王師傅的大門鑰匙', lin({ keysToCollect: [{ holder: { kind: 'crew', name: '王師傅' }, names: ['大門鑰匙'], quantity: 1 }] })],
   ['weeklyReport', 'send', '本週進度還沒傳 1 案', lin({ weeklyReport: { due: true } })],
   ['feedback', 'other', '驗收滿 7 天還沒留回饋 1 案', lin({ feedbackDue: 1 })],
   ['invoiceReady', 'other', '可以開發票了：1 筆收款已有業主發票資訊', lin({ invoiceReady: 1 })],

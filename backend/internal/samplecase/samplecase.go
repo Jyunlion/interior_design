@@ -91,7 +91,7 @@ func (s *story) tell(ctx context.Context) error {
 		{"outlets", s.listOutlets}, {"cabinets", s.listCabinets}, {"lights", s.listLights}, {"materials", s.chooseMaterials}, {"surfaces", s.finishSurfaces}, {"design steps", s.planDesign}, {"crews", s.schedule},
 		{"billing", s.billByProgress}, {"meeting", s.meet}, {"change order", s.changeOrder}, {"new layout", s.redrawLayout}, {"second installment", s.requestSecondInstallment},
 		{"site logs", s.logSite}, {"defect", s.findDefect}, {"weekly report", s.reportWeek},
-		{"counters", s.offerCounters}, {"plan marks", s.markPlans}, {"handover", s.promiseHandover},
+		{"counters", s.offerCounters}, {"plan marks", s.markPlans}, {"handover", s.promiseHandover}, {"keys", s.handOutKeys},
 	}
 	for _, chapter := range chapters {
 		if err := chapter.tell(ctx); err != nil {

@@ -19,6 +19,9 @@ import {
 } from '../../lib/handover.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { siteKeysAnchor } from '../../lib/casePlaces.ts'
+import { keyTotals, notYetBack } from '../../lib/siteKeys.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
@@ -192,6 +195,7 @@ function CaseHandover({ caseData }: Props) {
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
   const loaded = data !== null
+  const keys = useLoaded(`keys:${caseData.id}`, () => casePageApi.listCaseKeys(caseData.id))
 
   const { load, changed } = useFreshLoad(
     caseData.id,
@@ -221,9 +225,9 @@ function CaseHandover({ caseData }: Props) {
     }
   }
 
-  async function quickAdd(name: string) {
+  async function quickAdd(name: string, quantity = 1) {
     setAdding(name)
-    await run(() => punchApi.createHandoverItem(caseData.id, { ...emptyHandoverItem, name }))
+    await run(() => punchApi.createHandoverItem(caseData.id, { ...emptyHandoverItem, name, quantity }))
     setAdding('')
   }
 
@@ -257,7 +261,11 @@ function CaseHandover({ caseData }: Props) {
   const received = receivedCount(data.items)
   const pending = data.items.length - received
   const waitingDays = data.sharedAt ? daysWaitingSince(data.sharedAt, todayInTaipei()) : 0
-  const choices = quickAddChoices(data.items)
+  const registered = keyTotals(keys.value ?? [])
+  const listedNames = data.items.map(({ name }) => name.trim())
+  const keysToAdd = locked ? [] : registered.filter(({ name }) => !listedNames.includes(name))
+  const choices = quickAddChoices(data.items).filter((name) => !keysToAdd.some((key) => key.name === name))
+  const keysOut = locked ? '' : notYetBack(keys.value ?? [])
 
   return (
     <section ref={section} id={handoverAnchor} className="card stack" aria-labelledby="case-handover-title">
@@ -301,6 +309,23 @@ function CaseHandover({ caseData }: Props) {
       )}
       {!locked && (
         <>
+          {keysOut && (
+            <p className="notice notice--warning">
+              {keysOut}。<Link to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>去收回</Link>
+            </p>
+          )}
+          {keysToAdd.length > 0 && (
+            <div className="stack">
+              <p className="hint">工地鑰匙（照登記的數量帶入）</p>
+              <div className="chip-row">
+                {keysToAdd.map(({ name, quantity }) => (
+                  <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name, quantity)}>
+                    ＋ {handoverItemLabel({ name, quantity })}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {choices.length > 0 && (
             <div className="stack">
               <p className="hint">常用品項</p>

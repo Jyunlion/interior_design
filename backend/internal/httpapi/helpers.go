@@ -749,6 +749,16 @@ var messages = map[string]string{
 	"material photo is missing":                                   "找不到這張照片，請移除後重新上傳",
 	"material already exists":                                     "材料庫已經有同廠商、同型號的這項材料",
 
+	"unknown kind of key":                         "請選是哪一種鑰匙",
+	"key quantity must be 1 to 99":                "數量請填 1 到 99",
+	"key note is too long":                        "備註最多 40 字",
+	"a door code does not belong in the key note": "密碼不要寫在這裡，請寫在案件資料的工地須知",
+	"choose who has the key":                      "請選交給誰",
+	"too many keys in this case":                  "一個案件最多記 30 種鑰匙",
+	"the key is no longer with this holder":       "鑰匙已經不在這個人手上，請重新整理",
+	"only the latest key move can be undone":      "後面又交接過了，只能復原最後一次",
+	"take the keys back before counting fewer":    "鑰匙分在好幾個人手上，請先收回來再減少數量",
+
 	"handover item name is required":          "請填寫要交給業主的品項",
 	"handover item name is too long":          "品項名稱最多 50 字",
 	"handover item note is too long":          "備註最多 200 字",

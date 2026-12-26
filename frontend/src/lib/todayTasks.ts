@@ -346,6 +346,10 @@ export function todayTasks(
     const crewCount = new Set(insurance.flatMap((entry) => entry.c.summary.crewInsuranceContactIds ?? [])).size
     tasks.push(caseTask('crewInsurance', insurance, `${focusLabels.crewInsurance} ${crewCount || total(insurance)} 位`))
   }
+  const keysOut = countsBy(cases, focusCounts.keysToCollect)
+  if (keysOut.length > 0) {
+    tasks.push(caseTask('keysToCollect', keysOut, keysOut.length === 1 ? focusReason(keysOut[0].c, 'keysToCollect') : `${focusLabels.keysToCollect} ${total(keysOut)} 位`))
+  }
   const labor = countsBy(cases, unpaidLaborCount)
   if (labor.length > 0) {
     const amount = labor.reduce((sum, entry) => sum + (entry.c.summary.unpaidLaborAmount ?? 0), 0)

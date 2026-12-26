@@ -105,6 +105,8 @@ var tableLabels = map[string]string{
 	"photo_dimensions":           "照片上的尺寸",
 	"client_feedback":            "業主回饋",
 	"handover_items":             "交屋點交",
+	"case_keys":                  "工地鑰匙",
+	"case_key_moves":             "工地鑰匙交接紀錄",
 	"materials":                  "材料庫",
 	"material_photos":            "材料庫照片紀錄",
 	"inspirations":               "靈感圖庫",

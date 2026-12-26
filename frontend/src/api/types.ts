@@ -143,6 +143,7 @@ export type CaseSummary = {
   warrantyCheckinDue?: number
   crewDoneToConfirm?: number
   crewInsuranceContactIds?: number[]
+  keysToCollect?: KeysToCollect[]
   delayRisks?: DelayRisk[]
   crewReadiness?: CrewReadiness[]
   unseenDrawings?: UnseenDrawing[]
@@ -186,7 +187,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
+  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew' | 'keys'
     | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review' | 'lights_review'
   id?: number
   trade?: string
@@ -198,6 +199,7 @@ export type ReadinessGap = {
   count?: number
   reason?: string
   beforeSigning?: boolean
+  holder?: KeyHolder
 }
 
 export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'cabinets' | 'sizes'
@@ -5347,3 +5349,12 @@ export type LaborReceiptInput = { name: string; lines: LaborReceiptLine[]; withh
 export type LaborReceipt = LaborReceiptInput & { id: number; paidOn: string; total: number; returnedAt: string | null; changed: boolean }
 export type LaborReceiptDesk = { studio: Studio; name: string; paidOn: string; choices: LaborReceiptChoice[]; receipt: LaborReceipt | null }
 export type YearEndLaborReceipt = { receiptId: number; payee: string; paidOn: string; count: number; amount: number }
+export type KeyKind = 'door' | 'mailbox' | 'fob' | 'card' | 'remote' | 'other'
+export type KeyHolder = { kind: 'me' | 'crew' | 'office' | 'lockbox' | 'client'; name: string }
+export type KeyHolding = { holder: KeyHolder; quantity: number; since: string; collect: boolean }
+export type KeyMove = { id: number; quantity: number; from: KeyHolder | { kind: ''; name: '' }; to: KeyHolder | { kind: ''; name: '' }; movedAt: string }
+export type CaseKeyDetails = { kind: KeyKind; quantity: number; note: string }
+export type CaseKey = CaseKeyDetails & { id: number; holdings: KeyHolding[]; moves: KeyMove[] }
+export type CaseKeyInput = CaseKeyDetails & { holder: KeyHolder }
+export type KeyMoveInput = { quantity: number; from: KeyHolder; to: KeyHolder }
+export type KeysToCollect = { holder: KeyHolder; names: string[]; quantity: number }

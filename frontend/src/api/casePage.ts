@@ -1,4 +1,4 @@
-import type { FinishChange, Case, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkOpen, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList } from './types.ts'
+import type { FinishChange, Case, CaseKey, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkOpen, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList } from './types.ts'
 import { request } from './request.ts'
 import { todoBulkInput, crewRequestHandleInput, todoAckInput, todoInput } from './inputs.ts'
 
@@ -58,6 +58,7 @@ export const casePageApi = {
   caseFeedback: (caseId: number) => request<CaseFeedback>('GET', `/cases/${caseId}/feedback`),
   warrantyCheckin: (caseId: number) => request<WarrantyCheckin>('GET', `/cases/${caseId}/warranty-checkin`),
   recordWarrantyCheckin: (caseId: number) => request<WarrantyCheckin>('POST', `/cases/${caseId}/warranty-checkin-sent`),
+  listCaseKeys: (caseId: number) => request<CaseKey[]>('GET', `/cases/${caseId}/keys`),
   caseHandover: (caseId: number) => request<CaseHandover>('GET', `/cases/${caseId}/handover`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getSettlement: (caseId: number) => request<SettlementOverview>('GET', `/cases/${caseId}/settlement`),

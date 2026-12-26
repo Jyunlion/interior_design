@@ -210,6 +210,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewPrices(mux)
 	a.registerCrewStandIns(mux)
 	a.registerPhoneAgreements(mux)
+	a.registerCaseKeys(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
 	a.registerShareCalendar(mux)
