@@ -20,10 +20,13 @@ export async function openHome(page: Page): Promise<Locator> {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   const today = page.getByRole('region', { name: '今天要做的事' })
-  const closed = today.locator('button[aria-expanded="false"]').filter({ hasNotText: '已延後' })
-  while ((await closed.count()) > 0) {
-    await closed.first().click()
-  }
+  await today.evaluateAll(async (regions) => {
+    const closed = () => regions.flatMap((region) => [...region.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]')]).find((button) => !button.textContent.includes('已延後'))
+    for (let button = closed(); button; button = closed()) {
+      button.click()
+      await new Promise((done) => setTimeout(done))
+    }
+  })
   return today
 }
 

@@ -165,7 +165,7 @@ test('designer moves a visit on the two-week board and the crew sees the new dat
   await expect(clientPage.getByText(`日期改了：原本 ${monthDay(starts)}，改成 ${monthDay(moved)}，請重新確認`)).toBeVisible()
   await client.close()
 
-  await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}`, exact: false }).click()
+  await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}（` }).click()
   await expect(page.getByRole('group', { name: '排工班' }).getByLabel('進場日')).toHaveValue(moved)
 })
 
@@ -332,7 +332,7 @@ test('designer drags a crew to other dates on the four-week board at the desk', 
   })
 
   await test.step('dragging over empty days fills in both dates', async () => {
-    const empty = (count: number) => page.getByRole('link', { name: `桌面乙${suffix} ${monthDay(day(count))}`, exact: false })
+    const empty = (count: number) => page.getByRole('link', { name: `桌面乙${suffix} ${monthDay(day(count))}（` })
     await empty(2).hover()
     await page.mouse.down()
     await empty(5).hover()

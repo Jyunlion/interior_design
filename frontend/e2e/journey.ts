@@ -4,8 +4,12 @@ export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
+function askedByHome(page: Page, response: Response): boolean {
+  return new URL(response.request().headers().referer ?? page.url()).pathname === '/'
+}
+
 function isCoverDeletedByAnotherSpec(page: Page, response: Response): boolean {
-  return response.status() === 404 && /\/api\/photos\/\d+\?size=thumb$/.test(response.url()) && new URL(page.url()).pathname === '/'
+  return response.status() === 404 && /\/api\/photos\/\d+\?size=thumb$/.test(response.url()) && askedByHome(page, response)
 }
 
 export function failedApiCalls(page: Page): string[] {
