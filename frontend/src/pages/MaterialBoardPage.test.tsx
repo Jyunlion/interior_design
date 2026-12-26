@@ -18,6 +18,8 @@ const spaces: CaseSpaces = { caseName: '大安路 陳宅', clientName: '陳小�
 
 const drawn: string[] = []
 let failing = new Set<string>()
+let asked: string[] = []
+let slow: (() => void)[] | null = null
 
 class FakePicture {
   onload: () => void = () => {}
@@ -32,7 +34,13 @@ class FakePicture {
 
   set src(address: string) {
     this.address = address
-    queueMicrotask(() => (failing.has(address) ? this.onerror() : this.onload()))
+    asked.push(address)
+    const settle = () => (failing.has(address) ? this.onerror() : this.onload())
+    if (slow && !address.endsWith('size=thumb')) {
+      slow.push(settle)
+    } else {
+      queueMicrotask(settle)
+    }
   }
 }
 
@@ -53,6 +61,8 @@ beforeEach(() => {
   localStorage.clear()
   drawn.length = 0
   failing = new Set()
+  asked = []
+  slow = null
   vi.stubGlobal('Image', FakePicture)
   const pen = { canvas: { width: 0, height: 0 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), drawImage: (picture: FakePicture) => drawn.push(picture.src), fillText: (text: string) => drawn.push(text), measureText: (text: string) => ({ width: text.length * 20 }) }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as RenderingContext)
@@ -126,6 +136,20 @@ describe('MaterialBoardPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
     await waitFor(() => expect(screen.getByRole('button', { name: '下載圖片' })).toBeEnabled())
     expect(screen.queryByText('1 張照片沒讀到')).not.toBeInTheDocument()
+  })
+
+  it('shows the small photos first, and gives out the picture only with the sharp ones', async () => {
+    slow = []
+    failing.add('/api/photos/3?size=thumb')
+    open('/cases/7/board?space=主臥')
+    await waitFor(() => expect(drawn).toEqual(expect.arrayContaining(['/api/photos/1?size=thumb', '/api/photos/2?size=thumb'])))
+    await waitFor(() => expect(slow).toHaveLength(4))
+    expect(asked).toEqual(['/api/photos/1?size=thumb', '/api/photos/2?size=thumb', '/api/photos/3?size=thumb', '/api/photos/1?size=screen', '/api/photos/2?size=screen', '/api/photos/3?size=screen', '/api/photos/1'])
+    expect(screen.getByRole('button', { name: '下載圖片' })).toBeDisabled()
+    drawn.length = 0
+    act(() => slow?.forEach((settle) => settle()))
+    await waitFor(() => expect(screen.getByRole('button', { name: '下載圖片' })).toBeEnabled())
+    expect(drawn.filter((mark) => mark.startsWith('/api/')).slice(-3).sort()).toEqual(['/api/photos/1', '/api/photos/2?size=screen', '/api/photos/3?size=screen'])
   })
 
   it('switches between the schemes of a proposal', async () => {

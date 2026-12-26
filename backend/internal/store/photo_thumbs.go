@@ -3,6 +3,8 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -40,6 +42,11 @@ var thumbnailing sync.Mutex
 
 func (size PhotoSize) nameOf(fileName string) string {
 	return fileName + size.suffix
+}
+
+func (photo Photo) Version(size PhotoSize) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s|%d|%d", size.nameOf(photo.fileName), size.maxEdge, size.quality))
+	return hex.EncodeToString(sum[:12])
 }
 
 func withThumbs(fileNames []string) []string {

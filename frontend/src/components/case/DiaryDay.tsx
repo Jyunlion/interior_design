@@ -7,11 +7,12 @@ import { formatDay } from '../../lib/schedule.ts'
 import { diaryText } from '../../lib/siteDiary.ts'
 import { siteLogAnchor } from '../../lib/siteLogs.ts'
 import { stopReasonLabel } from '../../lib/stopDays.ts'
+import { useCameIntoView } from '../../lib/useCameIntoView.ts'
 import type { KeptPhotos } from '../../lib/useKeptPhotos.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
 
-type Props = { log: SiteLog; crews: string[]; kept: KeptPhotos; seenByClient: string; onOpen: (photoId: number) => void }
+type Props = { log: SiteLog; crews: string[]; kept: KeptPhotos; seenByClient: string; first?: boolean; onOpen: (photoId: number) => void }
 
 const shownAtFirst = 4
 
@@ -21,20 +22,30 @@ function showSmaller(image: HTMLImageElement, small: string) {
   }
 }
 
-function DiaryPhotos({ log, kept, onOpen }: Pick<Props, 'log' | 'kept' | 'onOpen'>) {
+function DiaryPhotos({ log, kept, first, onOpen }: Pick<Props, 'log' | 'kept' | 'first' | 'onOpen'>) {
   const [whole, setWhole] = useState(false)
+  const [photos, inView] = useCameIntoView<HTMLDivElement>(Boolean(first))
   const count = log.photoIds.length
   const shown = whole ? log.photoIds : log.photoIds.slice(0, shownAtFirst)
   const hidden = count - shown.length
   return (
-    <div className={`diary-photos diary-photos--${Math.min(shown.length, shownAtFirst + 1)}`}>
+    <div ref={photos} className={`diary-photos diary-photos--${Math.min(shown.length, shownAtFirst + 1)}`}>
       {shown.map((id, index) => {
         const caption = log.captions?.[id]
         const url = photoUrl(id)
+        const large = inView && (index === 0 || count === 2)
         return (
           <span key={id} className="keep-photo-spot">
             <button type="button" className="diary-photos__open" onClick={() => onOpen(id)}>
-              <DimensionedImage photoId={id} src={index === 0 || count === 2 ? screenUrl(url) : thumbUrl(url)} alt={`${log.logDate} 施工照片`} loading="lazy" onError={(event) => showSmaller(event.currentTarget, thumbUrl(url))} />
+              <DimensionedImage
+                photoId={id}
+                src={large ? screenUrl(url) : thumbUrl(url)}
+                alt={`${log.logDate} 施工照片`}
+                loading={first ? 'eager' : 'lazy'}
+                fetchPriority={first ? 'high' : undefined}
+                style={large ? { backgroundImage: `url("${thumbUrl(url)}")` } : undefined}
+                onError={(event) => showSmaller(event.currentTarget, thumbUrl(url))}
+              />
               {caption && <span className="diary-photos__caption">{caption}</span>}
             </button>
             {hidden === 0 || index < shown.length - 1 ? (
@@ -51,7 +62,7 @@ function DiaryPhotos({ log, kept, onOpen }: Pick<Props, 'log' | 'kept' | 'onOpen
   )
 }
 
-function DiaryDay({ log, crews, kept, seenByClient, onOpen }: Props) {
+function DiaryDay({ log, crews, kept, seenByClient, first, onOpen }: Props) {
   const text = diaryText(log)
   return (
     <li id={siteLogAnchor(log.id)} className={`diary-day${log.concealedWork ? ' diary-day--concealed' : ''}`}>
@@ -63,7 +74,7 @@ function DiaryDay({ log, crews, kept, seenByClient, onOpen }: Props) {
           編輯
         </Link>
       </div>
-      {log.photoIds.length > 0 && <DiaryPhotos log={log} kept={kept} onOpen={onOpen} />}
+      {log.photoIds.length > 0 && <DiaryPhotos log={log} kept={kept} first={first} onOpen={onOpen} />}
       <div className="diary-day__words">
         <KeepPhotoNotice kept={kept} photoIds={log.photoIds} />
         {text && <p className="pre-wrap">{text}</p>}

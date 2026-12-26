@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
@@ -149,6 +149,40 @@ describe('SiteLogsTab', () => {
     expect(screen.getAllByRole('img', { name: '2026-12-21 施工照片' })).toHaveLength(4)
     fireEvent.click(screen.getByRole('button', { name: '＋2，看 2026-12-21 全部 6 張' }))
     expect(screen.getAllByRole('img', { name: '2026-12-21 施工照片' })).toHaveLength(6)
+  })
+
+  it('hurries the first day and takes the large photo of a later day only once it is on screen', async () => {
+    const watched = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private readonly tell: (entries: { isIntersecting: boolean }[]) => void
+        constructor(tell: (entries: { isIntersecting: boolean }[]) => void) {
+          this.tell = tell
+        }
+        observe(element: Element) {
+          watched.set(element, () => this.tell([{ isIntersecting: true }]))
+        }
+        disconnect() {}
+      },
+    )
+    openDiary([
+      { ...sample, id: 3, logDate: '2026-12-22', summary: '放樣' },
+      { ...sample, id: 2, logDate: '2026-12-21', summary: '泥作打底', photoIds: [1, 2, 3] },
+      { ...sample, id: 1, logDate: '2026-12-20', summary: '拆除', photoIds: [4, 5] },
+    ])
+    const first = await screen.findAllByRole('img', { name: '2026-12-21 施工照片' })
+    const later = screen.getAllByRole('img', { name: '2026-12-20 施工照片' })
+    const sources = (images: HTMLElement[]) => images.map((image) => image.getAttribute('src'))
+    expect(sources(first)).toEqual(['/api/photos/1?size=screen', '/api/photos/2?size=thumb', '/api/photos/3?size=thumb'])
+    expect(first.map((image) => [image.getAttribute('loading'), image.getAttribute('fetchpriority')])).toEqual(first.map(() => ['eager', 'high']))
+    expect(first.map((image) => image.style.backgroundImage)).toEqual(['url("/api/photos/1?size=thumb")', '', ''])
+    expect(sources(later)).toEqual(['/api/photos/4?size=thumb', '/api/photos/5?size=thumb'])
+    expect(later.map((image) => [image.getAttribute('loading'), image.getAttribute('fetchpriority'), image.style.backgroundImage])).toEqual(later.map(() => ['lazy', null, '']))
+    expect(watched.size).toBe(1)
+    act(() => watched.forEach((arrive) => arrive()))
+    expect(sources(later)).toEqual(['/api/photos/4?size=screen', '/api/photos/5?size=screen'])
+    expect(later[0].style.backgroundImage).toBe('url("/api/photos/4?size=thumb")')
   })
 
   it('keeps earlier months folded, and search, a date or a link opens the right one', async () => {
