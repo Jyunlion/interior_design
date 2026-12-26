@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { backToSelections, homeTask, logIn, openHome, openSelection } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 function dayText(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -15,7 +15,7 @@ test('the client is told when to decide each selection, sees the day move with t
   const failures = failedApiCalls(page)
   const { check } = accessibilityChecker(page)
   await logIn(page)
-  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐' })
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐' })
   const casePath = `/cases/${caseId}`
   const add = (location: string, item: string, spec: string, trade: string) =>
     apiCall<{ id: number }>(page, 'POST', `${casePath}/selections`, { location, item, spec, note: '', trade, photoIds: [], priceDelta: null })
