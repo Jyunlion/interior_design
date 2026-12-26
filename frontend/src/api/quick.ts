@@ -1,5 +1,6 @@
 import { request } from './client.ts'
-import { expenseInput, photoDimensionsInput, photoItemShotInput, punchItemInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput, todoInput } from './inputs.ts'
+import { expenseInput, punchItemInput, todoInput } from './inputs.ts'
+import { photoDimensionsInput, photoItemShotInput, punchRecheckInput, punchRoomInput, quickRecordInput, siteLogInput, spotPhotoInput } from './pageInputs.ts'
 import type { ExpensePayee, QuickRecord, QuickRecordInput } from './types.ts'
 
 export const quickApi = {

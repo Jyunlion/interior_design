@@ -327,7 +327,7 @@ func jsonFieldNames(value any) []string {
 func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 	t.Parallel()
 	matches := [][]string{}
-	for _, file := range []string{"inputs.ts", "portfolioInputs.ts"} {
+	for _, file := range []string{"inputs.ts", "pageInputs.ts", "portfolioInputs.ts"} {
 		source, err := fs.ReadFile(os.DirFS("../../../frontend/src/api"), file)
 		if errors.Is(err, fs.ErrNotExist) {
 			t.Skip("frontend sources are not checked out")

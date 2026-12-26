@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { crewBankAccount, payoutPaidInput, payoutsFinishInput, payoutsInput } from './inputs.ts'
+import { crewBankAccount, payoutPaidInput, payoutsFinishInput, payoutsInput } from './pageInputs.ts'
 import type { CrewBankAccount, PayoutBoard, PayoutExpense, PayoutPaidInput } from './types.ts'
 
 export const payoutsApi = {

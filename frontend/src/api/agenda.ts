@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { agendaLineInput, agendaMinutesInput, agendaOwnLineInput, agendaPick, agendaPicksInput, selectionInPersonInput } from './inputs.ts'
+import { agendaLineInput, agendaMinutesInput, agendaOwnLineInput, agendaPick, agendaPicksInput, selectionInPersonInput } from './pageInputs.ts'
 import type { AgendaLineInput, AgendaPick, MeetingAgenda, MeetingChanges, MeetingNote, Selection } from './types.ts'
 
 export const agendaApi = {

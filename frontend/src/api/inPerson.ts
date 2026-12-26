@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { proposalInPersonChoiceInput, proposalInPersonMarkInput } from './inputs.ts'
+import { proposalInPersonChoiceInput, proposalInPersonMarkInput } from './pageInputs.ts'
 import type { Proposal, ProposalInPersonChoiceInput, ProposalInPersonMarkInput } from './types.ts'
 
 export const inPersonApi = {

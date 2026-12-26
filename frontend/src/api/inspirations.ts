@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { inspirationBatchInput, inspirationInput, inspirationPicksInput, inspirationTagsInput } from './inputs.ts'
+import { inspirationBatchInput, inspirationInput, inspirationPicksInput, inspirationTagsInput } from './pageInputs.ts'
 import type {
   Inspiration,
   InspirationBatchInput,

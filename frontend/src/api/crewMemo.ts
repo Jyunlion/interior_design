@@ -1,4 +1,4 @@
-import { crewMemoInput } from './inputs.ts'
+import { crewMemoInput } from './pageInputs.ts'
 import { request } from './request.ts'
 import type { CrewMemo } from './types.ts'
 

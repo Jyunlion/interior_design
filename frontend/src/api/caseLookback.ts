@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { learnCostItem, learnCostsInput, unlearnCostsInput } from './inputs.ts'
+import { learnCostItem, learnCostsInput, unlearnCostsInput } from './pageInputs.ts'
 import type { CaseProfit } from './types.ts'
 
 export type LookbackState = 'over' | 'unquoted' | 'untraded' | 'even' | 'under' | 'incomplete' | 'unrecorded' | 'uncosted'

@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { photoDimensionsCopyInput } from './inputs.ts'
+import { photoDimensionsCopyInput } from './pageInputs.ts'
 import type { CasePhotoDimensions, PhotoDimensions } from './types.ts'
 
 export const photoDimensionsApi = {
