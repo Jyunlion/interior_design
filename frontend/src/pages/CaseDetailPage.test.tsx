@@ -563,6 +563,8 @@ describe('CaseDetailPage', () => {
             ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
             : url.endsWith('/appointments')
               ? { appointments: [], progressToken: '' }
+              : url.endsWith('/move-in')
+                ? { shown: false, items: [], progressToken: '' }
               : url.endsWith('/client-items')
                 ? { items: [], progressToken: '', trades: [] }
                 : url.endsWith('/material-orders')

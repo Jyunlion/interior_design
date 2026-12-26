@@ -84,6 +84,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     crewShiftApi.notices(caseId)
     leftoverVisitsApi.list(caseId)
     casePageApi.listCaseKeys(caseId)
+    casePageApi.moveIn(caseId)
   } else if (tab === 'site') {
     casePageApi.listSiteLogs(caseId)
     casePageApi.listCaseSchedule(caseId)

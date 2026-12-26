@@ -18,6 +18,8 @@ type ConstructionScope struct {
 	AddedAfterDone    []domain.TradeToSchedule `json:"-"`
 	FinishedAt        *time.Time               `json:"constructionFinishedAt,omitempty"`
 
+	Signed bool `json:"-"`
+
 	facts      domain.ConstructionFacts
 	lastDoneAt *time.Time
 }
@@ -131,7 +133,8 @@ func decodeConstructionScope(raw string) (ConstructionScope, error) {
 func (work constructionWork) scope() ConstructionScope {
 	trades := work.toSchedule()
 	finishedAt := timeOf(work.FinishedAt)
-	scope := ConstructionScope{FinishedAt: finishedAt, AddedAfterDone: domain.AddedAfterDone(trades), lastDoneAt: finishedAt}
+	scope := ConstructionScope{FinishedAt: finishedAt, AddedAfterDone: domain.AddedAfterDone(trades), lastDoneAt: finishedAt,
+		Signed: slices.ContainsFunc(work.Agreed, func(line agreedTradeScan) bool { return line.Number == 0 })}
 	for _, trade := range trades {
 		scope.UnscheduledTrades = append(scope.UnscheduledTrades, trade.Trade)
 	}

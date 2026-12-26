@@ -2305,3 +2305,4 @@ CREATE TABLE IF NOT EXISTS case_key_moves (
     moved_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS case_key_moves_key ON case_key_moves (key_id, id);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS move_in_plan TEXT NOT NULL DEFAULT '';

@@ -21,6 +21,7 @@ type ClientCover struct {
 	Photo     *ClientPhoto
 	ShiftedOn string
 	Weekly    []WeeklyReport
+	MoveIn    MoveInPlan
 }
 
 type ClientCoverInput struct {
@@ -34,16 +35,19 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	var cover ClientCover
 	var photoID sql.NullInt64
 	var source, label, caption, shiftedAt sql.NullString
-	var weekly string
+	var weekly, moveIn string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT cover.client_title, cover.client_words, photo.id, photo.source, photo.label, photo.caption, (SELECT created_at FROM crew_shifts WHERE case_id = cover.id),
-		        `+sentWeeklyReportsJSON+`cover.id)
+		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan
 		 FROM cases cover LEFT JOIN LATERAL (`+shownClientPhoto+`) photo ON TRUE WHERE cover.id = ?`, caseID, caseID).
-		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &weekly)
+		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &weekly, &moveIn)
 	if err != nil {
 		return ClientCover{}, notFoundIfNoRows(err)
 	}
 	if cover.Weekly, err = weeklyReportsForClient(weekly); err != nil {
+		return ClientCover{}, err
+	}
+	if cover.MoveIn, err = parseMoveInPlan(moveIn); err != nil {
 		return ClientCover{}, err
 	}
 	if photoID.Valid {

@@ -88,6 +88,7 @@ import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
+import { MoveInCard } from './lazyMoveIn.ts'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
@@ -451,6 +452,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
+      {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
+        <Suspense fallback={null}>
+          <MoveInCard caseData={caseData} assignments={assignments} />
+        </Suspense>
+      )}
       {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
       {!showsForm && (
         <ActionBar>

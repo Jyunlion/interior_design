@@ -79,8 +79,9 @@ type shareProgress struct {
 	ShiftedOn string             `json:"shiftedOn,omitempty"`
 
 	Weekly []store.WeeklyReport `json:"weekly,omitempty"`
+	MoveIn []moveInItem         `json:"moveIn,omitempty"`
 
-	unseenDecideDays []store.ShownDecideDay
+	unseen unseenDays
 }
 
 type shareWarranty struct {
@@ -180,7 +181,7 @@ type shareView struct {
 	SeparateDesignFee *shareSeparateDesignFee `json:"separateDesignFee,omitempty"`
 	Questions         *shareQuestions         `json:"questions,omitempty"`
 
-	unseenDecideDays []store.ShownDecideDay
+	unseen unseenDays
 }
 
 type shareCrew struct {
@@ -357,7 +358,7 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	if hit, ok := a.shareCache.lookup(token); ok {
 		if hit.recordOpen && !a.authenticated(r) {
-			a.recordDecideDaysSeen(r.Context(), hit.unseenDecideDays)
+			a.recordDaysSeen(r.Context(), hit.unseen)
 			if a.recordShareOpen(r.Context(), token) {
 				a.shareCache.openRecorded(token, a.store.Now())
 			}
@@ -391,10 +392,10 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	}
 	body = append(body, '\n')
 	if !designer {
-		a.recordDecideDaysSeen(r.Context(), view.unseenDecideDays)
+		a.recordDaysSeen(r.Context(), view.unseen)
 	}
 	if !view.hasUnsentList() {
-		a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
+		a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseen)
 	}
 	writeShareBody(w, body)
 }
@@ -414,9 +415,12 @@ func (a *api) recordShareOpen(ctx context.Context, token string) bool {
 	return recorded
 }
 
-func (a *api) recordDecideDaysSeen(ctx context.Context, shown []store.ShownDecideDay) {
-	if err := a.store.RecordDecideDaysSeen(ctx, shown); err != nil {
+func (a *api) recordDaysSeen(ctx context.Context, shown unseenDays) {
+	if err := a.store.RecordDecideDaysSeen(ctx, shown.decide); err != nil {
 		slog.Error("record decide days seen", "error", err)
+	}
+	if err := a.store.RecordMoveInSeen(ctx, shown.moveIn); err != nil {
+		slog.Error("record move-in days seen", "error", err)
 	}
 }
 
@@ -487,7 +491,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		err = a.store.Together(ctx,
 			readInto(view.Progress, func(ctx context.Context) (shareProgress, error) { return a.buildProgress(ctx, c) }),
 			readByID(&view.StopNotices, c.ID, a.store.ShareStopNotices))
-		view.unseenDecideDays = view.Progress.unseenDecideDays
+		view.unseen = view.Progress.unseen
 		return view, err
 	case store.ShareAcceptance:
 		view.Acceptance, err = a.shareAcceptanceView(ctx, c)
@@ -512,7 +516,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			return shareView{}, err
 		}
 		view.Selections = store.SelectionsForClient(selections)
-		view.unseenDecideDays = store.UnseenDecideDays(selections)
+		view.unseen.decide = store.UnseenDecideDays(selections)
 		if view.Family, err = a.linkOpinions(ctx, link); err != nil {
 			return shareView{}, err
 		}
@@ -796,16 +800,17 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.AcceptedAt != nil {
 		sharedItems = withoutOpenQuestions(sharedItems)
 	}
-	var unseenDecideDays []store.ShownDecideDay
+	moveIn := moveInItems(moveInSources{Case: c, Schedule: plan.assignments, Scope: scope, ClientItems: clientItems, Plan: cover.MoveIn, Today: a.todayInTaipei()})
+	unseen := unseenDays{moveIn: untoldMoveIn(c, cover.MoveIn, moveIn)}
 	if sources.SelectionsShare.Token != "" {
-		unseenDecideDays = store.UnseenFirstDecideDay(selections)
+		unseen.decide = store.UnseenFirstDecideDay(selections)
 	}
 	designDateChanges := shareDesignDateChanges(design.Steps)
 	if c.AcceptedAt != nil {
 		cover.ShiftedOn = ""
 		designSteps, openDesignSteps, designDateChanges = nil, nil, nil
 	}
-	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
+	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), Lights: confirmedList("燈具表", sources.LightsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: designDateChanges, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn, Weekly: cover.Weekly}, nil
 }

@@ -9,6 +9,7 @@ import { findRowMenu, openRowMenu } from '../../test/rowMenu.ts'
 import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 
 const caseData = { id: 7, name: '陳宅', summary: {} } as Case
 const crews: Crew[] = [{ name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' }]
