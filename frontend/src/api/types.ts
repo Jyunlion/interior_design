@@ -5241,3 +5241,63 @@ export type BorrowedExtendInput = { ids: number[]; returnOn: string }
 export type BorrowedSample = BorrowedSampleInput & { id: number; borrowedOn: string; caseName: string; selectionName: string; materialName: string; returnedAt: string | null }
 export type BorrowedSamples = { samples: BorrowedSample[]; vendors: string[] }
 export type BorrowedDue = { vendor: string; count: number; returnOn: string }
+export type VendorSummary = {
+  name: string
+  names: string[]
+  supplier: boolean
+  unpaid: number
+  owed: number
+  cases: number
+  orders: number
+  ticked: number
+  started: boolean
+  paidSum: number
+}
+export type VendorMonth = { today: string; month: string; vendors: VendorSummary[] }
+export type VendorAsk = { what: string; amount: number; on: string }
+export type VendorLine = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  site: string
+  payee: string
+  trade: string
+  item: string
+  amount: number
+  spentOn: string
+  paidOn: string
+  expectedPayOn: string
+  fromOrder: boolean
+  ticked: boolean
+  vendorAmount: number | null
+}
+export type VendorOrder = {
+  id: number
+  caseId: number
+  caseName: string
+  site: string
+  vendor: string
+  trade: string
+  item: string
+  note: string
+  orderedOn: string
+  expectedOn: string
+  arrivedOn: string
+}
+export type VendorPayMethod = 'transfer' | 'cash' | 'cheque'
+export type PaidVendorCheck = { id: number; total: number; count: number; method: VendorPayMethod; paidOn: string }
+export type VendorStatement = {
+  today: string
+  month: string
+  vendor: string
+  names: string[]
+  bankAccount: CrewBankAccount | null
+  total: number | null
+  asks: VendorAsk[]
+  lines: VendorLine[]
+  orders: VendorOrder[]
+  paid: PaidVendorCheck[]
+}
+export type VendorCheckLineInput = { expenseId: number; ticked: boolean; vendorAmount: number | null }
+export type VendorCheckInput = { vendor: string; month: string; total: number | null; lines: VendorCheckLineInput[]; asks: VendorAsk[] }
+export type VendorCheckPayInput = { vendor: string; month: string; total: number; paidOn: string; method: VendorPayMethod; expenses: PayoutExpense[] }

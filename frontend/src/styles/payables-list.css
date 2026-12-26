@@ -44,3 +44,28 @@
 .payables {
   scroll-margin-top: calc(var(--header-height) + 12px);
 }
+
+.payables__vendors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.payables__vendors > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.payables__vendors strong {
+  font-size: 1rem;
+}

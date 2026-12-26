@@ -213,12 +213,7 @@ func (s *Store) countPayoutsLeft(ctx context.Context) (int, error) {
 }
 
 func (s *Store) changePayouts(ctx context.Context, change func(tx *Tx) error) error {
-	return s.inTx(ctx, func(tx *Tx) error {
-		if _, err := tx.ExecContext(ctx, `LOCK TABLE crew_payouts IN SHARE ROW EXCLUSIVE MODE`); err != nil {
-			return fmt.Errorf("lock crew payouts: %w", err)
-		}
-		return change(tx)
-	})
+	return s.changeAlone(ctx, "crew_payouts", change)
 }
 
 type payoutGroup struct {
@@ -452,15 +447,12 @@ func (s *Store) PayPayout(ctx context.Context, id int64, input PayoutPaidInput) 
 			return err
 		}
 		now := s.timestamp()
+		if err := payTogether(ctx, tx, payout.lines, paidOn, now); err != nil {
+			return err
+		}
 		for _, line := range payout.lines {
-			if _, _, err := markExpensePaid(ctx, tx, line.expenseID, paidOn); err != nil {
-				return err
-			}
 			if _, err := tx.ExecContext(ctx, `UPDATE crew_payout_expenses SET expected_pay_on = ? WHERE expense_id = ?`, line.expectedPayOn, line.expenseID); err != nil {
 				return fmt.Errorf("keep expected pay date: %w", err)
-			}
-			if err := touchCase(ctx, tx, line.caseID, now); err != nil {
-				return err
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE crew_payouts SET paid_on = ?, paid_at = ?, by_cash = ? WHERE id = ?`, paidOn, now, input.ByCash, id); err != nil {
@@ -476,18 +468,8 @@ func (s *Store) UndoPayout(ctx context.Context, id int64) error {
 		if err != nil || !payout.paid {
 			return err
 		}
-		stillPaid := payout.isWhole() && !slices.ContainsFunc(payout.lines, func(line payoutLine) bool { return !line.paid || line.paidOn != payout.paidOn })
-		if !stillPaid {
-			return fmt.Errorf("%w: this payout was changed after it was recorded", ErrWrongState)
-		}
-		now := s.timestamp()
-		for _, line := range payout.lines {
-			if _, err := tx.ExecContext(ctx, `UPDATE case_expenses SET paid = 0, paid_on = NULL, expected_pay_on = ? WHERE id = ?`, nullableDate(line.keptPayOn), line.expenseID); err != nil {
-				return fmt.Errorf("undo expense payment: %w", err)
-			}
-			if err := touchCase(ctx, tx, line.caseID, now); err != nil {
-				return err
-			}
+		if err := payout.unpay(ctx, tx, s.timestamp()); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE crew_payouts SET paid_on = NULL, paid_at = NULL, told_at = NULL, by_cash = FALSE WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("undo crew payout: %w", err)
