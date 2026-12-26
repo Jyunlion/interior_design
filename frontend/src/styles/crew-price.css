@@ -203,6 +203,23 @@
   flex: none;
 }
 
+.crew-prices-ask__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.crew-prices__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.crew-prices__more > .button {
+  flex: 1 1 140px;
+}
+
 .crew-price-choices__material {
   width: 100%;
   margin: 0 0 8px;

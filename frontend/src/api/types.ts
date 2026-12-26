@@ -4125,6 +4125,8 @@ export type CrewPriceQuote = {
   usedTotal: number
   answer: CrewPriceAnswer | null
   result: CrewPriceResult | null
+  pasted?: boolean
+  sourceText?: string
 }
 
 export type CrewPriceRequest = {
@@ -5396,3 +5398,18 @@ export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null
 export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
 export type WrapUpDelivery = MaterialOrder & { caseName: string }
 export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[] }
+export type CrewPricePastedLine = { lineId: number; name: string; spec: string; space: string; unit: string; quantityMilli: number; pricedQuantityMilli: number; unitPrice: number; declined: boolean }
+
+export type CrewPricePasteInput = {
+  requestId: number
+  trade: string
+  location: string
+  crewContactId: number
+  crewName: string
+  mode: CrewPriceMode
+  lumpSum: number
+  withMaterials: boolean | null
+  remark: string
+  sourceText: string
+  lines: CrewPricePastedLine[]
+}

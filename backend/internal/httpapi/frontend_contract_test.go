@@ -56,6 +56,8 @@ var frontendInputTypes = map[string]any{
 	"VisitAnswerInput":            store.VisitAnswerInput{},
 	"CrewPriceAskInput":           store.CrewPriceAskInput{},
 	"CrewPriceLineInput":          store.CrewPriceLineInput{},
+	"CrewPricePasteInput":         store.CrewPricePasteInput{},
+	"CrewPricePastedLine":         store.CrewPricePastedLine{},
 	"CrewPriceCrewsInput":         store.CrewPriceCrewsInput{},
 	"CrewPriceQuantitiesInput":    store.CrewPriceQuantitiesInput{},
 	"CrewPriceSeen":               store.CrewPriceSeen{},
