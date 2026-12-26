@@ -5136,3 +5136,37 @@ export type SiteWallDesk = SiteWallHours & {
   drawings: { id: number; title: string; version: number }[]
   link: SiteWallLink
 }
+
+export type HabitInstallment = { name: string; sharePermille: number; atPermille: number | null; retentionMonths: number }
+
+export type CaseHabits = {
+  costPercent: number
+  costCases: number
+  weeks: number
+  weekCases: number
+  installments: HabitInstallment[]
+  installmentCases: number
+  materialPermille: number
+  crewPaid: number[]
+  materialPaid: number[]
+  paidCases: number
+}
+
+export type WorkloadStage = 'lead' | 'design' | 'build' | 'finished'
+
+export type WorkloadOffer = { basis: 'quote' | 'estimate' | 'budget'; total: number; cost?: number; installments: { name: string; amount: number; retentionMonths: number }[] }
+
+export type WorkloadRow = {
+  kind: LeadKind
+  id: number
+  name: string
+  stage: WorkloadStage
+  designFrom?: string
+  designTo?: string
+  buildFrom?: string
+  buildTo?: string
+  finishMonth?: string
+  offer?: WorkloadOffer
+}
+
+export type Workload = { today: string; rows: WorkloadRow[]; habits: CaseHabits }

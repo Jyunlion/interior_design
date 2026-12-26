@@ -1,4 +1,4 @@
-import type { CashFlow, CashFlowItem, CashFlowKind, CashFlowTotals, NotIncludedAmount, UndatedOutgoing } from '../api/types.ts'
+import type { CashFlow, CashFlowItem, CashFlowKind, NotIncludedAmount, UndatedOutgoing } from '../api/types.ts'
 import { bareAmount } from './cashBalance.ts'
 import { itemLink, itemTitle, type CashFlowMode } from './cashFlow.ts'
 import type { CashOutlook, DayBalance } from './cashPicture.ts'
@@ -6,13 +6,14 @@ import { tradeName } from './caseProfit.ts'
 import { monthDay } from './dateText.ts'
 import { formatNearDate } from './format.ts'
 import { materialOrdersAnchor } from './materialOrders.ts'
+import { nextCaseItems, totalsOf, type NextCase } from './nextCase.ts'
 import { addDays } from './schedule.ts'
 
 export type TrialAdded = { direction: 'in' | 'out'; label: string }
 
-export type TrialChange = { key: string; on?: string | null; amount?: number; added?: TrialAdded }
+export type TrialChange = { key: string; on?: string | null; amount?: number; added?: TrialAdded; nextCase?: NextCase }
 
-export type TrialSource = 'scheduled' | 'left_out' | 'added'
+export type TrialSource = 'scheduled' | 'left_out' | 'added' | 'next_case'
 
 export type TrialEntry = {
   key: string
@@ -30,7 +31,11 @@ export type TrialEntry = {
 
 export type TrialRecord = CashFlowItem | NotIncludedAmount | UndatedOutgoing
 
-export type TrialResult = { flow: CashFlow; entries: Map<TrialRecord, TrialEntry>; changed: TrialEntry[] }
+export type TriedCase = { change: TrialChange; plan: NextCase; items: CashFlowItem[] }
+
+export type TrialResult = { flow: CashFlow; entries: Map<TrialRecord, TrialEntry>; changed: TrialEntry[]; nextCase: TriedCase | null }
+
+export const nextCaseKey = 'next-case'
 
 const leadLabels: Record<CashFlowKind, string> = {
   receivable: '提醒業主或改期限',
@@ -86,6 +91,15 @@ function addedEntry(change: TrialChange, { direction, label }: TrialAdded): Tria
   return { key, source: 'added', item, title: label, baseOn: null, baseAmount: 0, on, amount, changed: true, change, lead: null }
 }
 
+function triedCase(changes: TrialChange[], today: string): TriedCase | null {
+  const change = changes.find(({ nextCase }) => nextCase)
+  return change?.nextCase ? { change, plan: change.nextCase, items: nextCaseItems(change.nextCase, today) } : null
+}
+
+function nextCaseEntry(item: CashFlowItem, index: number, { change }: TriedCase): TrialEntry {
+  return { key: `${nextCaseKey}/${index}`, source: 'next_case', item, title: itemTitle(item), baseOn: null, baseAmount: 0, on: item.on, amount: item.amount, changed: true, change, lead: null }
+}
+
 function entriesOf(flow: CashFlow, changes: TrialChange[]): Map<TrialRecord, TrialEntry> {
   const changeOf = new Map(changes.map((change) => [change.key, change]))
   const seen = new Map<string, number>()
@@ -102,11 +116,6 @@ function entriesOf(flow: CashFlow, changes: TrialChange[]): Map<TrialRecord, Tri
   return entries
 }
 
-function totalsOf(items: CashFlowItem[]): CashFlowTotals {
-  const total = (direction: 'in' | 'out', estimated: boolean) => items.filter((item) => item.direction === direction && item.estimated === estimated).reduce((sum, { amount }) => sum + amount, 0)
-  return { confirmedIn: total('in', false), estimatedIn: total('in', true), confirmedOut: total('out', false), estimatedOut: total('out', true) }
-}
-
 export function inWindow({ on }: Pick<TrialEntry, 'on'>, { today, until }: Pick<CashFlow, 'today' | 'until'>): boolean {
   return on !== null && on >= today && on <= until
 }
@@ -114,9 +123,11 @@ export function inWindow({ on }: Pick<TrialEntry, 'on'>, { today, until }: Pick<
 export function applyTrial(flow: CashFlow, changes: TrialChange[]): TrialResult {
   const base = entriesOf(flow, changes)
   const added = changes.flatMap((change) => (change.added ? [addedEntry(change, change.added)] : []))
+  const nextCase = triedCase(changes, flow.today)
+  const taken = nextCase?.plan.on ? nextCase.items.map((item, index) => nextCaseEntry(item, index, nextCase)) : []
   const entries = new Map(base)
   const placed: CashFlowItem[] = []
-  for (const entry of [...base.values(), ...added]) {
+  for (const entry of [...base.values(), ...added, ...taken]) {
     if (!inWindow(entry, flow)) {
       continue
     }
@@ -137,6 +148,7 @@ export function applyTrial(flow: CashFlow, changes: TrialChange[]): TrialResult 
     flow: { ...flow, ...totalsOf(placed), weeks, notIncluded: flow.notIncluded.filter(stillOut), undatedOut: flow.undatedOut.filter(stillOut) },
     entries,
     changed: [...base.values(), ...added].filter(({ changed }) => changed),
+    nextCase,
   }
 }
 
@@ -172,7 +184,7 @@ export function quickMoves({ source, baseOn, item }: Pick<TrialEntry, 'source' |
   return [...(baseOn > today ? [earlier] : []), { label: '晚一週', on: addDays(baseOn, 7) }, { label: '晚兩週', on: addDays(baseOn, 14) }, { label: `不${verb}了`, on: null }]
 }
 
-export function changeText({ source, baseOn, baseAmount, on, amount, item, ...entry }: TrialEntry, flow: Pick<CashFlow, 'today' | 'until'>, mode: CashFlowMode): string {
+export function changeText({ source, baseOn, baseAmount, on, amount, item, ...entry }: TrialEntry, flow: Pick<CashFlow, 'today' | 'until' | 'days'>, mode: CashFlowMode): string {
   const verb = item.direction === 'in' ? '收' : '付'
   if (on === null) {
     return baseOn === null ? '還沒排日期' : `不${verb}了，原本 ${trialDay(baseOn, flow.until)}`
@@ -182,7 +194,7 @@ export function changeText({ source, baseOn, baseAmount, on, amount, item, ...en
   return [
     source === 'added' ? `加的，${when}` : when,
     source !== 'added' && amount !== baseAmount && `原本 ${bareAmount(baseAmount)}`,
-    !inWindow({ ...entry, on }, flow) && '超出 60 天，圖上沒有',
+    !inWindow({ ...entry, on }, flow) && `超出 ${flow.days} 天，圖上沒有`,
     item.estimated && mode === 'confirmed' && '是估計的，「只看確定」不算',
   ]
     .filter(Boolean)

@@ -16,6 +16,7 @@ const offersUndoElsewhere: readonly string[] = [
   './PhotoUploader.tsx: () => removePending(item)',
   './ProposalEditor.tsx: () => removeOption(option)',
   './case/DesignStepForm.tsx: onDelete',
+  './cash/NextCaseCard.tsx: () => onRemove(change, plan.name)',
   "./desk/GridRow.tsx: () => onAct('remove', key)",
   './dimensions/DimensionEditor.tsx: () => removeLine(line.id)',
   './proposal/PhotoSheet.tsx: onRemove',

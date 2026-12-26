@@ -13,6 +13,9 @@ function triedNote({ source, baseOn, baseAmount, on, amount }: TrialEntry): stri
   if (source === 'added') {
     return ''
   }
+  if (source === 'next_case') {
+    return '再接的案子'
+  }
   const was = [baseOn === null ? '沒有日期' : baseOn !== on && (source === 'scheduled' ? monthDay(baseOn) : formatNearDate(baseOn)), amount !== baseAmount && bareAmount(baseAmount)].filter(Boolean)
   return `原本 ${was.join('、')}`
 }

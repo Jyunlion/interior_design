@@ -20,6 +20,7 @@ import type { ShiftStart } from '../components/schedule/ShiftSheet.tsx'
 import VisitSheet from '../components/schedule/VisitSheet.tsx'
 import { crewWeekPath } from '../lib/crewWeek.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { halfYearPath } from '../lib/halfYear.ts'
 import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
 import { addDays, formatDay } from '../lib/schedule.ts'
 import { rememberScheduleView, rememberedScheduleView, type ScheduleView } from '../lib/scheduleView.ts'
@@ -191,9 +192,14 @@ function SchedulePage() {
         title="工班行程"
         backTo="/"
         actions={
-          <Link className="button button--quiet button--small" to="/crews">
-            師傅通訊錄
-          </Link>
+          <>
+            <Link className="button button--quiet button--small" to={halfYearPath()}>
+              接下來半年
+            </Link>
+            <Link className="button button--quiet button--small" to="/crews">
+              師傅通訊錄
+            </Link>
+          </>
         }
       />
       <ErrorText message={error} />

@@ -1,0 +1,252 @@
+.half-year__story {
+  margin: 4px 0 16px;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.half-year__story > p {
+  margin: 0;
+}
+
+.half-year__story > .muted {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+.half-year {
+  --half-year-who: 0px;
+
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.half-year__head {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.half-year__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.half-year__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.half-year__key::before {
+  content: "";
+  width: 18px;
+  height: 10px;
+  border: 1.5px solid var(--primary);
+  border-radius: 3px;
+}
+
+.half-year__key--design::before,
+.half-year__bar--design {
+  background: var(--primary-soft);
+}
+
+.half-year__key--build::before,
+.half-year__bar--build {
+  background: var(--primary);
+}
+
+.half-year__key--guess::before,
+.half-year__bar.half-year__bar--guess {
+  border-style: dashed;
+  background: var(--surface);
+}
+
+.half-year__bar--design.half-year__bar--guess {
+  background: var(--primary-soft);
+}
+
+.half-year__months {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.half-year__months > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  border-left: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.half-year__months > li:first-child {
+  border-left: 0;
+}
+
+.half-year__months strong {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.half-year__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.half-year__row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.half-year__row + .half-year__row {
+  border-top: 1px solid var(--rule);
+}
+
+.half-year__row--asked {
+  background: var(--tape-soft);
+}
+
+.half-year__row:last-child {
+  border-radius: 0 0 var(--radius-group) var(--radius-group);
+}
+
+.half-year__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.half-year__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 0;
+  line-height: 1.4;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.half-year__ask {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.half-year__ask > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.half-year__ask .input {
+  width: auto;
+}
+
+.half-year__fill,
+.half-year__ask > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.half-year__track {
+  position: relative;
+  display: block;
+  height: 20px;
+  background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / 7));
+}
+
+.half-year__bar {
+  position: absolute;
+  top: 3px;
+  height: 14px;
+  min-width: 4px;
+  border: 1.5px solid var(--primary);
+  border-radius: 4px;
+}
+
+.half-year__bar--from-before {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.half-year__bar--goes-on {
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.half-year__today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--ink);
+}
+
+@media screen and (min-width: 1024px) {
+  .half-year__head,
+  .half-year__row {
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 24px;
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .half-year__row {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .half-year__track {
+    height: 32px;
+  }
+
+  .half-year__bar {
+    top: 7px;
+    height: 18px;
+  }
+
+  .half-year__who > .muted {
+    flex-basis: 100%;
+    margin-top: -8px;
+    padding-bottom: 6px;
+  }
+
+  .half-year__name:has(~ .half-year__fill) {
+    flex-basis: 100%;
+  }
+
+  .half-year__who > .muted:has(+ .half-year__fill) {
+    flex-basis: auto;
+  }
+
+  .half-year__fill {
+    margin-top: -14px;
+  }
+}

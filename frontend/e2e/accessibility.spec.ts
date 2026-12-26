@@ -220,6 +220,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('工班行程四週看板與旁邊的面板')
     await page.setViewportSize(phone)
     await designer.open('傳下週行程', '/schedule/week')
+    await designer.open('接下來半年', '/schedule/half-year')
     await designer.open('還沒排的工班', `/cases/${await seedConfirmedQuote(page, `E2E 初稿 ${suffix}`, quoteItems)}?tab=schedule`)
     await page.getByRole('button', { name: '依報價排初稿' }).click()
     await page.getByRole('list', { name: '工種和日期' }).getByRole('button', { expanded: false }).first().click()

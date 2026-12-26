@@ -607,7 +607,7 @@ var messages = map[string]string{
 
 	"search query is too long": "搜尋文字請在 100 字以內",
 
-	"cash flow days must be between 14 and 120": "預估天數請填 14 到 120 天",
+	"cash flow days must be between 14 and 183": "預估天數請填 14 到 183 天",
 
 	"care guide trade is required":                     "保養須知請填工種",
 	"care guide trade must be at most 20 characters":   "保養須知的工種請在 20 字以內",

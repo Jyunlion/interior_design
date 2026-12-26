@@ -92,7 +92,7 @@ describe('cash flow trial', () => {
     const later = move('林宅・第 2 期', '2027-01-20')
     const { flow: tried, changed } = applyTrial(flow, [later])
     expect(tried.confirmedIn).toBe(flow.confirmedIn - 400)
-    expect(changeText(changed[0], flow, 'all')).toMatch(/12\/12 → (2027\/)?1\/20 收；超出 60 天，圖上沒有/)
+    expect(changeText(changed[0], flow, 'all')).toMatch(/12\/12 → (2027\/)?1\/20 收；超出 19 天，圖上沒有/)
     const rescheduled = { ...flow, weeks: [{ ...weeks[0], items: weeks[0].items.map((i) => (i.milestoneId === 8 ? { ...i, on: '2026-12-13', originalOn: '2026-12-13' } : i)) }] }
     expect(applyTrial(rescheduled, [move('林宅・第 2 期', '2026-12-13')]).changed).toEqual([])
     expect(applyTrial({ ...flow, weeks: [] }, [later]).changed).toEqual([])

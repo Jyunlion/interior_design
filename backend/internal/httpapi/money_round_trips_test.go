@@ -12,6 +12,7 @@ const maxQueriesAtOncePerPage = 8
 var designerPageRoundTripBudgets = map[string]int{
 	"/api/receivables":                            5,
 	"/api/cash-flow?days=60":                      4,
+	"/api/workload":                               2,
 	"/api/reports/monthly?month=2026-12":          3,
 	"/api/reports/tax-period?period=2026-11":      2,
 	"/api/reports/annual?year=2026":               4,
