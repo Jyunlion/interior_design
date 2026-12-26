@@ -1,6 +1,5 @@
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Studio, StudioLogo } from '../../api/types.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { quoteValidDays as defaultQuoteValidDays } from '../../lib/quoteValidity.ts'
@@ -13,6 +12,8 @@ import ErrorText from '../ErrorText.tsx'
 import StudioColorField from '../StudioColorField.tsx'
 import StudioLogoField from '../StudioLogoField.tsx'
 import NextQuoteWording from './NextQuoteWording.tsx'
+import { studioApi } from '../../api/studio.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const savedNotes: Record<StudioFormPart, string> = {
   brand: '已儲存，業主打開的連結與列印的單據會顯示這些資料。',
@@ -82,7 +83,7 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
     setBusy(true)
     setNotice('')
     try {
-      const stored = await api.updateStudio(fieldsOf(draft, part))
+      const stored = await studioApi.updateStudio(fieldsOf(draft, part))
       setDraft(stored)
       onSaved(stored)
       setError('')

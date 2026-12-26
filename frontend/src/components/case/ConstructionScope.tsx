@@ -1,7 +1,7 @@
 import type { AddedWork, Case } from '../../api/types.ts'
-import { api } from '../../api/client.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { unscheduledLine } from '../../lib/progressStage.ts'
+import { casesApi } from '../../api/cases.ts'
 
 type Props = { caseData: Pick<Case, 'id' | 'stage' | 'unscheduledTrades' | 'constructionFinishedAt'>; added?: AddedWork[]; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
@@ -16,7 +16,7 @@ export function AddedAfterDone({ caseId, added, run }: { caseId: number; added: 
           <span>
             {trade}（變更單 #{changeOrders.join('、#')}）
           </span>
-          <button type="button" className="button button--secondary button--small" aria-label={`${trade}不用再排`} onClick={() => void run(() => api.setNoVisitNeeded(caseId, trade))}>
+          <button type="button" className="button button--secondary button--small" aria-label={`${trade}不用再排`} onClick={() => void run(() => casesApi.setNoVisitNeeded(caseId, trade))}>
             不用再排
           </button>
         </div>
@@ -47,7 +47,7 @@ export function NeverScheduled({ caseData, added = [], run }: Props) {
         </p>
         <p className="hint">這些是業主確認過的報價單和變更單裡的工種。不用工班的話，按下面的按鈕，業主會看到「已完工，等待驗收」。</p>
         <div className="button-row">
-          <button type="button" className="button button--secondary button--small" onClick={() => void run(() => api.setConstructionFinished(id, true))}>
+          <button type="button" className="button button--secondary button--small" onClick={() => void run(() => casesApi.setConstructionFinished(id, true))}>
             不用再排，工程都做完了
           </button>
         </div>
@@ -58,7 +58,7 @@ export function NeverScheduled({ caseData, added = [], run }: Props) {
     return (
       <div className="row">
         <p className="muted">你在 {formatShortDateTime(constructionFinishedAt)} 說工程都做完了</p>
-        <button type="button" className="button button--quiet button--small" onClick={() => void run(() => api.setConstructionFinished(id, false))}>
+        <button type="button" className="button button--quiet button--small" onClick={() => void run(() => casesApi.setConstructionFinished(id, false))}>
           取消
         </button>
       </div>

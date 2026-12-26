@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewCaseRecord, CrewJobRecord, CrewRecord } from '../../api/types.ts'
 import { caseLine, jobLine, recordLines } from '../../lib/crewRecord.ts'
-import { schedulePath } from '../../lib/schedule.ts'
 import MoreRows from '../MoreRows.tsx'
 import CrewMemoForm from './CrewMemoForm.tsx'
 import '../../styles/crew-record.css'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { name: string; record: CrewRecord; today: string; onChanged: () => void }
 

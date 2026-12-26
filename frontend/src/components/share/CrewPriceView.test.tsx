@@ -1,14 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { crewPricesApi } from '../../api/client.ts'
 import type { CrewPriceSheet, ShareView } from '../../api/types.ts'
 import CrewPriceView from './CrewPriceView.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
 
 const line = (id: number, name: string) => ({ id, name, spec: '', space: '', unit: '個', quantityMilli: 12_000, askedUnit: '個', askedQuantityMilli: 12_000 })
 
 const sheet: CrewPriceSheet = { trade: '水電', crewName: '阿明', location: '台北市信義區・5樓', note: '', lines: [line(1, '插座'), line(2, '燈具出線')], answer: null, unsent: false, submittedAt: null, used: false }
 
-const reply = vi.spyOn(crewPricesApi, 'reply')
+const reply = vi.spyOn(crewShareApi, 'replyCrewPrice')
 
 function show(fields: Partial<CrewPriceSheet> = {}) {
   render(<CrewPriceView token="t" sheet={{ ...sheet, ...fields }} onUpdated={vi.fn()} />)

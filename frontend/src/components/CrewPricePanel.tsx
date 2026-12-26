@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { api, crewPricesApi, errorMessage } from '../api/client.ts'
 import type { CaseCrewPrices, CrewContact } from '../api/types.ts'
-import { askableTrades, crewPricesAnchor, uncostedItems } from '../lib/crewPrices.ts'
+import { askableTrades, uncostedItems } from '../lib/crewPrices.ts'
 import type { DraftItem } from '../lib/items.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -11,6 +10,10 @@ import CrewPriceAsk from './CrewPriceAsk.tsx'
 import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
 import ErrorText from './ErrorText.tsx'
 import '../styles/crew-price.css'
+import { casePageApi } from '../api/casePage.ts'
+import { crewPricesApi } from '../api/crewPrices.ts'
+import { errorMessage } from '../api/request.ts'
+import { crewPricesAnchor } from '../lib/casePlaces.ts'
 
 type Props = {
   caseId: number
@@ -69,7 +72,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
 
   useEffect(() => {
     if (asking || open) {
-      api
+      casePageApi
         .listCrewContacts()
         .then((listed) => setContacts(Array.isArray(listed) ? listed : []))
         .catch((failure) => setError(errorMessage(failure)))

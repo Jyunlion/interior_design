@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import { inspirationPhotoUrl, inspirationsApi } from '../../api/inspirations.ts'
 import { keptPhotosApi } from '../../api/keptPhotos.ts'
 import type { Inspiration } from '../../api/types.ts'
@@ -10,6 +9,8 @@ import { bySpace, type SpacePhotos, spacesText } from '../../lib/proposalLayout.
 import { maxProposalPhotos } from '../../lib/proposals.ts'
 import type { Loaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   caseId: number

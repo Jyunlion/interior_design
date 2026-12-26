@@ -1,15 +1,15 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import type { PayoutBoard, PayoutExpense, PayoutPayee, PendingCrewClaim } from '../../api/types.ts'
-import { crewClaimsAnchor } from '../../lib/crewClaims.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { chosenOf, dueInTime, firstChoice, payeesWhen, sumOfItems } from '../../lib/payouts.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import ActionBar from '../ActionBar.tsx'
 import Money from '../Money.tsx'
 import MoneyFold from '../MoneyFold.tsx'
 import PayeePick from './PayeePick.tsx'
 import PayoutTape from './PayoutTape.tsx'
+import { formatDay } from '../../lib/dateText.ts'
+import { crewClaimsAnchor } from '../../lib/casePlaces.ts'
 
 function Balance({ now, total }: { now: number; total: number }) {
   const left = now - total

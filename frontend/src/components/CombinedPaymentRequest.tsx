@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentMessage, combinedPaymentTotal, combinedRequestLabel, installmentLabel } from '../lib/payments.ts'
+import { combinedPaymentMessage, combinedRequestLabel } from '../lib/payments.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import { defaultPaymentDue, maxPaymentDueDaysAway } from '../lib/paymentDue.ts'
-import { addDays } from '../lib/schedule.ts'
 import type { SendTone } from '../lib/activeSend.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
+import { addDays } from '../lib/dateText.ts'
+import { combinedPaymentTotal, installmentLabel } from '../lib/installments.ts'
 
 export type CombinedPaymentItem = { milestoneId: number; name: string; amount: number }
 
@@ -40,7 +42,7 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
     let failure = ''
     for (const item of items) {
       try {
-        done.push(await api.requestPayment(item.milestoneId, dueOn))
+        done.push(await paymentsApi.requestPayment(item.milestoneId, dueOn))
       } catch (caught) {
         failure = `「${item.name}」沒有請款成功：${errorMessage(caught)}`
         break

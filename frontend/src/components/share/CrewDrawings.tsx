@@ -1,4 +1,3 @@
-import { shareProgressDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument, SharedPlan, ShareCrew, ShareDrawingView } from '../../api/types.ts'
 import { drawingsForCrew } from '../../lib/crewDrawings.ts'
 import { formatDate, formatShortDateTime } from '../../lib/format.ts'
@@ -7,6 +6,7 @@ import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
+import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 
 type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'plans' | 'trade' | 'doneAt' | 'drawingUpdates' | 'drawingViews'> }
 

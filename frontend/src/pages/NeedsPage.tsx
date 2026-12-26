@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { needsApi } from '../api/client.ts'
 import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
@@ -15,9 +14,11 @@ import { firstMeetingPath, stylePhotosPath } from '../lib/agendaPath.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
-import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
+import { needChanges, needLineOf, needsMessage, needsProgressText, needTitle } from '../lib/needs.ts'
 import { needGaps, needsCount } from '../lib/sheetSummaries.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
+import { needsApi } from '../api/clientLists.ts'
+import { needsReminderMessage } from '../lib/clientReminders.ts'
 
 function NeedsPage() {
   const caseId = Number(useParams().caseId)

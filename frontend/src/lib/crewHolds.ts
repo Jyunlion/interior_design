@@ -8,8 +8,8 @@ import { crewReviewState } from './crewDoneReview.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
 import { lightPending, lightTitle } from './lights.ts'
 import { outletPending } from './outlets.ts'
-import { addDays } from './schedule.ts'
-import { selectionTitle } from './selections.ts'
+import { addDays } from './dateText.ts'
+import { selectionTitle } from './selectionDecisions.ts'
 
 export const crewHoldsTitle = '先不要做'
 

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../../api/client.ts'
 import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
 import { intakeMessage, intakeStatus } from '../../lib/clientIntakes.ts'
@@ -10,7 +9,6 @@ import { halfYearPath } from '../../lib/halfYear.ts'
 import type { LeadActionView } from '../../lib/leadActions.ts'
 import { rowKey, tryNextCasePath } from '../../lib/nextCase.ts'
 import { profileGroups, type Prospect, type ProspectEvent, prospectDetails, prospectHistory, prospectStage, prospectSteps, stepsDone } from '../../lib/prospects.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { copyText, shareUrl } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -21,6 +19,8 @@ import MeetingAnswers from './MeetingAnswers.tsx'
 import ProspectFacts from './ProspectFacts.tsx'
 import ProspectPhotos from './ProspectPhotos.tsx'
 import { useProspectActions } from './useProspectActions.tsx'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 function StepTape({ lead }: { lead: Lead }) {
   const done = stepsDone(lead)

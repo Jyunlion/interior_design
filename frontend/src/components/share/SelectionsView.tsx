@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { FamilyOpinion, Selection, ShareView } from '../../api/types.ts'
 import { selectionDifferences, selectionOpinion, toggledOpinion, withComment } from '../../lib/family.ts'
-import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
+import { formatDateTime, formatShortDateTime, optionLetter } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
-import { firstToDecide } from '../../lib/selectionDecisions.ts'
+import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
+import { firstToDecide, selectionTitle } from '../../lib/selectionDecisions.ts'
 import { revealHeading, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
 import '../../styles/selections.css'
@@ -22,6 +21,10 @@ import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
+import { ApiError } from '../../api/request.ts'
 
 const maxComment = 500
 const shownConfirmed = 3
@@ -355,7 +358,7 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
     if (!(failure instanceof ApiError) || failure.code !== 'content_changed') {
       return false
     }
-    const view = (await api.getShare(token)) as ShareView
+    const view = (await shareApi.getShare(token)) as ShareView
     const latest = view.selections ?? []
     const seen = new Set(draftGroups(latest).map(({ options }) => options[0].fingerprint))
     const stale = groups.filter(({ options }) => !seen.has(options[0].fingerprint))
@@ -369,7 +372,7 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
   }
 
   function sayOpinion(group: SelectionGroup, opinions: FamilyOpinion[]): Promise<boolean> {
-    return family.say(opinions, group.key, group.key, () => api.saveSelectionOpinion(token, selectionOpinion(opinions, family.member, group)))
+    return family.say(opinions, group.key, group.key, () => shareApi.saveSelectionOpinion(token, selectionOpinion(opinions, family.member, group)))
   }
 
   function handleSent(view: ShareView) {
@@ -392,10 +395,10 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
 
   async function sendAnswers(name: string): Promise<ShareView> {
     try {
-      return await api.answerSelections(token, name, selectionAnswers(items))
+      return await shareApi.answerSelections(token, name, selectionAnswers(items))
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
-        return (await api.getShare(token)) as ShareView
+        return (await shareApi.getShare(token)) as ShareView
       }
       throw failure
     }

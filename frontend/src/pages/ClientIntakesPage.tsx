@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { errorMessage, leadApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { intakeApi } from '../api/intakes.ts'
 import type { ClientIntake, LeadBoard } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -14,6 +14,7 @@ import { findProspect, prospectGroups } from '../lib/prospects.ts'
 import { useListPlace } from '../lib/useListPlace.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/leads.css'
+import { errorMessage } from '../api/request.ts'
 
 function ClientIntakesPage() {
   const [board, setBoard] = useState<LeadBoard | null>(null)
@@ -26,7 +27,7 @@ function ClientIntakesPage() {
 
   useEffect(() => {
     let current = true
-    Promise.all([leadApi.board(), intakeApi.list()])
+    Promise.all([api.leadBoard(), intakeApi.list()])
       .then(([loadedBoard, loadedIntakes]) => {
         if (current) {
           setBoard(loadedBoard)

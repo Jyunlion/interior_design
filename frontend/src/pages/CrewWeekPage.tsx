@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { crewWeekApi } from '../api/crewWeek.ts'
 import type { CrewWeek, CrewWeekPerson } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -14,9 +13,10 @@ import { shortRange } from '../lib/crewDateChange.ts'
 import { afterSending } from '../lib/crewWeekSend.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealPanel } from '../lib/reveal.ts'
-import { addDays } from '../lib/schedule.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/crew-week.css'
+import { errorMessage } from '../api/request.ts'
+import { addDays } from '../lib/dateText.ts'
 
 async function weekWithLinks(from: string): Promise<CrewWeek> {
   const week = await crewWeekApi.week(from)

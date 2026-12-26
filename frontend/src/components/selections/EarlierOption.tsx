@@ -1,14 +1,15 @@
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { FamilyOpinion, Selection } from '../../api/types.ts'
 import { familyComments, likedBy, whoSaid } from '../../lib/family.ts'
 import { priceDeltaText } from '../../lib/selectionPrice.ts'
-import { selectionAnchor, selectionTitle } from '../../lib/selections.ts'
+import { selectionAnchor } from '../../lib/selections.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
 import FamilyNames from '../FamilyNames.tsx'
 import FamilyWords from '../FamilyWords.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
 import { useOptionMenu } from './useOptionMenu.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 const outcomes: Record<Selection['status'], string> = { draft: '', confirmed: '之前選定', declined: '業主沒選', rejected: '業主都不喜歡' }
 

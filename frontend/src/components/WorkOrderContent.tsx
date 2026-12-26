@@ -1,10 +1,9 @@
 import type { WorkOrderLine, WorkOrderPayment, WorkOrderStage } from '../api/types.ts'
-import { lineTitle, quantityText } from '../lib/crewPrices.ts'
 import { lineAmount, unbrokenMoney } from '../lib/format.ts'
-import { materialsText, orderDatesText, paymentText } from '../lib/workOrders.ts'
 import { stagePaymentText } from '../lib/stagePayments.ts'
 import Money from './Money.tsx'
 import '../styles/work-order.css'
+import { lineTitle, quantityText, materialsText, orderDatesText, paymentText } from '../lib/workOrderText.ts'
 
 type Content = {
   total: number

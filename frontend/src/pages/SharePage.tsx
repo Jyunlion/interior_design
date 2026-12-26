@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { api, ApiError, errorMessage, isRetryableError } from '../api/client.ts'
 import type { ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
@@ -60,6 +59,8 @@ import { usePrintFooter } from '../lib/usePrintFooter.ts'
 import '../styles/next-step.css'
 import '../styles/print-document.css'
 import '../styles/sample-page.css'
+import { shareApi } from '../api/share.ts'
+import { ApiError, errorMessage, isRetryableError } from '../api/request.ts'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -137,7 +138,7 @@ function SharedDocument({ token }: { token: string }) {
 
   useEffect(() => {
     const isLatest = startRequest()
-    api
+    shareApi
       .getShare(token)
       .then(withViewLoaded)
       .then((found) => isLatest() && setView(found))
@@ -171,7 +172,7 @@ function SharedDocument({ token }: { token: string }) {
       changed,
       reload: async () => {
         const isLatest = startRequest()
-        const found = await api.getShare(token)
+        const found = await shareApi.getShare(token)
         if (isLatest()) {
           setView(found)
           setChanged((times) => times + 1)

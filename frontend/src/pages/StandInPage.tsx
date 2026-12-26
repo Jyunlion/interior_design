@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { type StandInPlace, standInApi } from '../api/standIn.ts'
 import type { StandIn, StandInCandidate, StandInChoiceInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -12,13 +11,16 @@ import CandidateRow from '../components/standIn/CandidateRow.tsx'
 import FoundPanel from '../components/standIn/FoundPanel.tsx'
 import RestPanel from '../components/standIn/RestPanel.tsx'
 import { todayInTaipei } from '../lib/format.ts'
-import { formatDayRange, schedulePath } from '../lib/schedule.ts'
-import { canCome, candidateAnchor, newestAnswer, notNeededText, pickedDates, standInGroups, stillNeeded, toAskFirst } from '../lib/standIn.ts'
+import { canCome, candidateAnchor, newestAnswer, notNeededText, standInGroups, stillNeeded, toAskFirst, pickedDates } from '../lib/standIn.ts'
 import { calledCrews, rememberCall } from '../lib/standInCalls.ts'
 import { standInPath } from '../lib/standInPath.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import '../styles/stand-in.css'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDayRange } from '../lib/dateText.ts'
+import { schedulePath } from '../lib/casePlaces.ts'
 
 async function withQuestions(place: StandInPlace, standIn: StandIn): Promise<StandIn> {
   const unasked = stillNeeded(standIn, todayInTaipei()) ? toAskFirst(standIn.candidates) : []
@@ -106,7 +108,7 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
 
   async function asked({ ask }: StandInCandidate) {
     if (ask) {
-      await api.recordShareLinkSent(ask.shareToken).catch(() => undefined)
+      await casesApi.recordShareLinkSent(ask.shareToken).catch(() => undefined)
       onReload()
     }
   }

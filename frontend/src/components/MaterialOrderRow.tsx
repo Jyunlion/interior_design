@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import FirstMark from './FirstMark.tsx'
 import '../styles/material-order-row.css'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 type Props = {
   title: string

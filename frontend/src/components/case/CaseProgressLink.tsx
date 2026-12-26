@@ -2,11 +2,11 @@ import { Suspense, useState } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../../api/types.ts'
 import { beforeSigning } from '../../lib/attention.ts'
-import { progressMessage } from '../../lib/clientMessages.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { CoverSheet } from './lazyTabs.ts'
+import { progressMessage } from '../../lib/progressStage.ts'
 
 type Props = { caseData: Case; progressLink: ProgressLink; onChanged: (caseData: Case) => void }
 

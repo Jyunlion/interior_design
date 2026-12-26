@@ -1,5 +1,4 @@
 import type { ChangeEvent } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { PhotoDimensions } from '../../api/types.ts'
 import type { WaitingPhoto } from '../../lib/photoDimensions.ts'
 import { isHandheld } from '../../lib/useCamera.ts'
@@ -7,6 +6,7 @@ import type { MeasurePhotos } from '../../lib/useMeasurePhotos.ts'
 import { usePendingPhoto } from '../../lib/usePendingPhoto.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
 import '../../styles/dimension-editor.css'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { space: string; photos: PhotoDimensions[]; waiting: WaitingPhoto[]; measure: MeasurePhotos }
 

@@ -1,10 +1,11 @@
 import type { CaseClientTodo, MeetingNote } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { meetingTodoMeeting, meetingWaitingDays } from './clientReminders.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
 import { canRemindTodo, remindedRecently } from './clientTodoReminders.ts'
-import { formatDay } from './schedule.ts'
 import { firstDecideDay } from './selectionDecisions.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export function reminderList(waiting: CaseClientTodo[], today: string): CaseClientTodo[] {
   const named = waiting.filter((todo) => (todo.signFrom ?? '') <= today && !remindedRecently(todo, today))

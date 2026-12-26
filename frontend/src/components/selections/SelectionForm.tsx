@@ -4,7 +4,7 @@ import type { NewSelectionInput, Selection, SelectionDeadline, SelectionInput } 
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
 import { readSwapPrice, toSwapPriceForm, type SwapPriceForm, type SwapQuantity } from '../../lib/selectionSwap.ts'
-import { emptySelection, selectionTitle } from '../../lib/selections.ts'
+import { emptySelection } from '../../lib/selections.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import type { Needed } from '../../lib/useLoaded.ts'
@@ -17,6 +17,7 @@ import SwapPriceField from '../SwapPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import CaseRoomPicks from '../case/CaseRoomPicks.tsx'
 import NewSelectionDeadline from '../case/NewSelectionDeadline.tsx'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 export type Suggest = (place: Pick<SelectionInput, 'location' | 'item'>) => string
 

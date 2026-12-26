@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewIssue } from '../api/types.ts'
-import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesMeta, otherOpenCrewIssues } from './crewIssues.ts'
+import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesMeta } from './crewIssues.ts'
+import { otherOpenCrewIssues } from './summaryCounts.ts'
 
 const issue: CrewIssue = {
   id: 4,

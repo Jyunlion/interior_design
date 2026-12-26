@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api } from '../../api/client.ts'
 import type { PhotoCaptions } from '../../api/types.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { joinsLog, logOfDay, photoOnlySummary, type QuickNote, writtenCaptions } from '../../lib/quickLog.ts'
-import { crewPrefillLines, crewsAlreadyThere, crewsOnDay, formatDay } from '../../lib/schedule.ts'
+import { crewPrefillLines, crewsAlreadyThere } from '../../lib/schedule.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import ConcealedFold from '../sitelog/ConcealedFold.tsx'
 import LogCrews from '../sitelog/LogCrews.tsx'
 import LogPhotos from '../sitelog/LogPhotos.tsx'
 import LogWords from '../sitelog/LogWords.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { crewsOnDay } from '../../lib/crewsOnDay.ts'
 
 type Props = {
   target: { id: number; name: string }
@@ -29,9 +31,9 @@ function QuickLogForm({ target, day, today, kept, submitLabel, onSubmit }: Props
   const [photosPending, setPhotosPending] = useState(kept.waiting)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const logs = useLoaded(`site-logs:${target.id}`, () => api.listSiteLogs(target.id))
-  const schedule = useLoaded(`schedule:${target.id}`, () => api.listCaseSchedule(target.id))
-  const progressLink = useLoaded(`progress-link:${target.id}`, async () => (await api.listCaseAppointments(target.id)).progressToken)
+  const logs = useLoaded(`site-logs:${target.id}`, () => casePageApi.listSiteLogs(target.id))
+  const schedule = useLoaded(`schedule:${target.id}`, () => casePageApi.listCaseSchedule(target.id))
+  const progressLink = useLoaded(`progress-link:${target.id}`, async () => (await casePageApi.listCaseAppointments(target.id)).progressToken)
   const sameDayLog = logOfDay(logs.value ?? [], day)
   const crews = crewsOnDay(schedule.value ?? [], day)
   const onSite = crewPrefillLines(schedule.value ?? [], day)

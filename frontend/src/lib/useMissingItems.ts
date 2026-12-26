@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { QuoteUsualItems } from '../api/types.ts'
 import type { DraftItem } from './items.ts'
 import { missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded, type MissingItem, type QuotedWork } from './missingItems.ts'
 import { revealHeading } from './reveal.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { errorMessage } from '../api/request.ts'
 
 export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
   const [usual, setUsual] = useState<QuoteUsualItems | null>(null)
@@ -16,7 +17,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
       return
     }
     let active = true
-    api
+    quotesApi
       .quoteUsualItems(quoteId)
       .then((loaded) => active && Array.isArray(loaded.trades) && setUsual(loaded))
       .catch(() => undefined)
@@ -51,7 +52,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     apply(keys)
     setError('')
     try {
-      await api.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
+      await quotesApi.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
     } catch (failure) {
       undo(keys)
       setError(errorMessage(failure))

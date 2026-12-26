@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { Measurement, QuoteSource } from '../api/types.ts'
 import { formatMoney, formatNearDate } from '../lib/format.ts'
 import { groupItems } from '../lib/itemGroups.ts'
@@ -12,6 +11,8 @@ import PastQuoteRow from './PastQuoteRow.tsx'
 import PickLines from './PickLines.tsx'
 import '../styles/add-items.css'
 import '../styles/past-quote.css'
+import { quotesApi } from '../api/quotes.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   caseId: number
@@ -61,7 +62,7 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
     if (known) {
       return
     }
-    api
+    quotesApi
       .listQuoteSources(caseId)
       .then(setSources)
       .catch((failure) => setError(errorMessage(failure)))
@@ -72,7 +73,7 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
       return
     }
     let active = true
-    api
+    quotesApi
       .getPastQuote(caseId, opened.source.quoteId, opened.withChanges)
       .then((loaded) => {
         if (active) {

@@ -1,15 +1,16 @@
-import { api } from '../api/client.ts'
 import type { PhotoListTemplate } from '../api/types.ts'
 import TradeTemplates from '../components/templates/TradeTemplates.tsx'
 import { photoListRules } from '../lib/photoLists.ts'
 import type { TemplateSource } from '../lib/useTradeTemplates.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { listTemplatesApi } from '../api/listTemplates.ts'
 
 const asTemplates = (lists: PhotoListTemplate[]) => lists.map(({ trade, names, example }) => ({ trade, lines: names, example }))
 
 const source: TemplateSource = {
-  load: () => api.listPhotoLists().then(asTemplates),
-  replace: (lists) => api.replacePhotoLists(lists.map(({ trade, lines }) => ({ trade, names: lines }))).then(asTemplates),
-  reset: () => api.resetPhotoLists().then(asTemplates),
+  load: () => casePageApi.listPhotoLists().then(asTemplates),
+  replace: (lists) => listTemplatesApi.replacePhotoLists(lists.map(({ trade, lines }) => ({ trade, names: lines }))).then(asTemplates),
+  reset: () => listTemplatesApi.resetPhotoLists().then(asTemplates),
 }
 
 function PhotoListsPage() {

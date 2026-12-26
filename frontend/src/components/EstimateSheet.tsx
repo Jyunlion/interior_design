@@ -1,8 +1,9 @@
 import type { ClientEstimate, EstimateRange } from '../api/types.ts'
 import { houseTypeLabel } from '../lib/clientIntakes.ts'
-import { levelLabel, rangeText } from '../lib/estimates.ts'
+import { levelLabel } from '../lib/estimates.ts'
 import { formatQuantity } from '../lib/format.ts'
 import '../styles/estimate.css'
+import { rangeText } from '../lib/estimateStatus.ts'
 
 function Range({ range }: { range: EstimateRange }) {
   return <span className="money estimate-range">{rangeText(range)}</span>

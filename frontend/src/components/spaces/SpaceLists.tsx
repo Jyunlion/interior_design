@@ -1,11 +1,9 @@
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CaseSpaces, PhotoSpot } from '../../api/types.ts'
 import { isRequested, makingText, sizeText } from '../../lib/cabinets.ts'
-import { clientItemsAnchor, clientItemStatusLabels } from '../../lib/clientItems.ts'
-import { listPath } from '../../lib/clientList.ts'
+import { clientItemStatusLabels } from '../../lib/clientItems.ts'
 import { formatMoney, formatQuantity, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
-import { gapsText, itemSizesPath, specText } from '../../lib/itemSizes.ts'
+import { gapsText, specText } from '../../lib/itemSizes.ts'
 import { isAvoided, needBadge, needStatusLabel } from '../../lib/needs.ts'
 import { heightText, heightUndecided, outletCount, requestedKind } from '../../lib/outlets.ts'
 import { photoDay } from '../../lib/photoSpots.ts'
@@ -21,6 +19,8 @@ import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
 import SpaceRow from './SpaceRow.tsx'
 import SpaceSection from './SpaceSection.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { listPath, itemSizesPath, clientItemsAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseId: number; view: SpaceView }
 

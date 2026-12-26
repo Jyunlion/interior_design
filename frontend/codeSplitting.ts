@@ -2,12 +2,15 @@ import { resolve } from 'node:path'
 
 type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
-type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case', Set<string>>
+type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner', Set<string>>
 
-const chunkNames = ['core', 'routes', 'shared', 'designer', 'home', 'case'] as const
+const chunkNames = ['core', 'routes', 'shared', 'designer', 'home', 'case', 'share', 'anywhere'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
+
+const sharePage = 'pages/SharePage.tsx'
+const sharePageOwn = [sharePage, 'components/share/shareViews.ts']
 
 function sourceId(path: string): string {
   return resolve(import.meta.dirname, 'src', path).replaceAll('\\', '/')
@@ -31,6 +34,13 @@ function reachableFrom(graph: ModuleGraph, source: string, followLazyImports = f
   return reached
 }
 
+function laterChunkOf(id: string, reach: Reach): ChunkName | null {
+  if (!reach.sharePage.has(id) || sharePageOwn.some((path) => sourceId(path) === id)) {
+    return null
+  }
+  return reach.laterDesigner.has(id) ? 'anywhere' : 'share'
+}
+
 function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (reach.entry.has(id)) {
     return 'core'
@@ -41,7 +51,7 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   const onHome = reach.home.has(id)
   const onCase = reach.case.has(id)
   if (!onHome && !onCase) {
-    return null
+    return laterChunkOf(id, reach)
   }
   if (reach.share.has(id)) {
     return 'shared'
@@ -62,6 +72,8 @@ export function firstLoadGroups() {
         share: reachableFrom(graph, 'sharePage.ts', true),
         home: reachableFrom(graph, 'pages/CaseListPage.tsx'),
         case: reachableFrom(graph, 'pages/CaseDetailPage.tsx'),
+        sharePage: reachableFrom(graph, sharePage),
+        laterDesigner: reachableFrom(graph, 'DesignerApp.tsx', true),
       }
       return chunkOf(id, reach) === name ? name : null
     },

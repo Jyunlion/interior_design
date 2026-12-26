@@ -1,10 +1,9 @@
 import type { CaseHabits, CashFlow, CashFlowItem, HabitInstallment, WorkloadOffer, WorkloadRow } from '../api/types.ts'
 import { bareAmount } from './cashBalance.ts'
 import type { CashOutlook, DayBalance } from './cashPicture.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, addDays } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
 import { splitPresets } from './milestoneSplit.ts'
-import { addDays } from './schedule.ts'
 
 export const usualTrialDays = 60
 export const nextCaseDays = 182

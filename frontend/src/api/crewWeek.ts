@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { crewDatesToldInput, crewDatesUntoldInput, crewWeekLinksInput } from './inputs.ts'
 import type { CrewDatesTold, CrewDatesUntoldInput, CrewWeek } from './types.ts'
+import { request } from './request.ts'
 
 export const crewWeekApi = {
   week: (from: string) => request<CrewWeek>('GET', `/crew-week?from=${from}`),

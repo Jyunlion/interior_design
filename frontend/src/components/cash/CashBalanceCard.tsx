@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CashBalance } from '../../api/types.ts'
 import { balanceStory, checkQuestion, includedCosts, moveLink } from '../../lib/cashBalance.ts'
 import { itemTitle } from '../../lib/cashFlow.ts'
@@ -13,6 +12,8 @@ import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import MoreRows from '../MoreRows.tsx'
 import StudioCostMove from './StudioCostMove.tsx'
+import { reportsApi } from '../../api/reports.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const shownMoves = 8
 
@@ -116,7 +117,7 @@ function CashBalanceCard({ balance, today, onSaved, onCostSaved }: Props) {
   const [problem, setProblem] = useState('')
 
   async function save(amount: number) {
-    onSaved(await api.saveCashBalance({ amount, fromPhone: false }))
+    onSaved(await reportsApi.saveCashBalance({ amount, fromPhone: false }))
     setEditing(false)
   }
 

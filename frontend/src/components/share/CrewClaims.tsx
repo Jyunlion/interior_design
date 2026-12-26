@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, nothingLeftToClaim, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, nothingLeftToClaim, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, todayInTaipei, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
@@ -22,6 +21,10 @@ import PendingClaimActions from './PendingClaimActions.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { claimStatusBadge, claimStatusLabel } from '../../lib/crewClaimStatus.ts'
 
 const claimsTitleId = 'crew-claims-title'
 
@@ -115,7 +118,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
     }
     setBusy(true)
     try {
-      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }))
+      onUpdated(await crewShareApi.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }))
       signer.remember(name)
       onClose()
     } catch (failure) {
@@ -158,7 +161,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       {keptOldPhoto && <p className="notice notice--warning">金額改了的話，記得換成新的單據照片</p>}
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadCrewClaimPhoto(token, file)}
+        upload={(file) => crewShareApi.uploadCrewClaimPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(-maxClaimPhotos))}

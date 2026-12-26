@@ -1,5 +1,5 @@
-import { load, store } from './localDrafts.ts'
 import type { TradeGroup } from './punch.ts'
+import { load, store } from './deviceStore.ts'
 
 type Sent = Record<string, { ids: number[]; at: string }>
 

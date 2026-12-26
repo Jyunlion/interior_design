@@ -1,4 +1,3 @@
-import { api } from '../api/client.ts'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { Quote } from '../api/types.ts'
 import { agreedDesignCredit } from './designCredit.ts'
@@ -9,6 +8,7 @@ import { toDraftItems, toLineItems, type DraftItem } from './items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from './localDrafts.ts'
 import { postponedItems, triedDrafts, tryQuote, type QuoteTrial, type TrialBase, type TrialResult } from './quoteTrial.ts'
 import { clearLocalTrial } from './quoteTrialDraft.ts'
+import { quotesApi } from '../api/quotes.ts'
 
 export type TrialContent = { drafts: DraftItem[]; terms: string; exclusions: string[]; discount: string; taxRate: number; designCreditApplied: boolean }
 
@@ -42,7 +42,7 @@ function appliedNotice({ before, after, steps }: TrialResult): string {
 }
 
 export async function rewriteQuote(quote: Quote, rewrite: (target: Quote, content: TrialContent) => TrialContent): Promise<{ quote: Quote; saved: boolean }> {
-  const target = quote.status === 'sent' ? await api.reviseQuote(quote.id) : quote
+  const target = quote.status === 'sent' ? await quotesApi.reviseQuote(quote.id) : quote
   const content = trialContent(target)
   const next = rewrite(target, content)
   saveLocalQuote(target, next)
@@ -50,7 +50,7 @@ export async function rewriteQuote(quote: Quote, rewrite: (target: Quote, conten
     return { quote: target, saved: false }
   }
   try {
-    await api.updateQuote(target.id, toLineItems(next.drafts).items, next.terms, parseMoney(next.discount) ?? 0, next.taxRate, next.designCreditApplied, filledExclusions(next.exclusions))
+    await quotesApi.updateQuote(target.id, toLineItems(next.drafts).items, next.terms, parseMoney(next.discount) ?? 0, next.taxRate, next.designCreditApplied, filledExclusions(next.exclusions))
     clearLocalQuote(target.id)
     return { quote: target, saved: true }
   } catch (failure) {

@@ -1,9 +1,10 @@
 import type { CabinetAdditionInput, CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import { sameTrade } from './tradeKey.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const maxCabinetName = 30
 export const maxCabinetText = 60

@@ -1,4 +1,3 @@
-import { photoUrl } from '../../api/client.ts'
 import type { PunchItem } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { markOn, originalPhotoOf } from '../../lib/photoMark.ts'
@@ -8,6 +7,7 @@ import { useWideScreen } from '../../lib/useWideScreen.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import MarkedPhoto from '../MarkedPhoto.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Side = { label: string; photoId?: number; missing: string }
 

@@ -1,6 +1,6 @@
 import type { CaseSummary, CrewAssignment, DelayRisk } from '../api/types.ts'
 import { toCrew } from './myWords.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export const delayRiskAnchor = 'delay-risk'
 

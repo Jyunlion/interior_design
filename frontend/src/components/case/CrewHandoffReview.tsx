@@ -1,6 +1,7 @@
-import { api, photoUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { assignment: CrewAssignment; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
@@ -21,7 +22,7 @@ function CrewHandoffReview({ assignment, run }: Props) {
       <button
         type="button"
         className="button button--quiet button--small"
-        onClick={() => run(() => api.setCrewHandoffHidden(assignment.id, { hidden: !hidden }))}
+        onClick={() => run(() => visitsApi.setCrewHandoffHidden(assignment.id, { hidden: !hidden }))}
       >
         {hidden ? '重新給下一個工種看' : '隱藏（資訊有誤）'}
       </button>

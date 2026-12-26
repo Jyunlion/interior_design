@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { heldServer } from '../../test/heldServer.ts'
 import { findRowMenu, openRowMenu } from '../../test/rowMenu.ts'
+import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 

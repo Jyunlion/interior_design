@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
-import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
+import { appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
@@ -16,6 +14,11 @@ import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { errorMessage } from '../../api/request.ts'
+import { addDays } from '../../lib/dateText.ts'
+import { appointmentDayLabel, upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 function emptyInput(today: string, title: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
@@ -42,7 +45,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
 
   const { load, changed } = useFreshLoad(
     caseData.id,
-    () => api.listCaseAppointments(caseData.id),
+    () => casePageApi.listCaseAppointments(caseData.id),
     (result) => {
       setAppointments(result.appointments)
       setProgressToken(result.progressToken)
@@ -72,7 +75,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
 
   async function ensureProgressLink() {
     try {
-      setProgressToken((await api.progressLink(caseData.id)).token)
+      setProgressToken((await casePageApi.progressLink(caseData.id)).token)
       changed()
       setError('')
     } catch (failure) {
@@ -120,7 +123,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
         </p>
       )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
       {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">見面、丈量、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
@@ -134,7 +137,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
                     initial={toInput(appointment)}
                     submitLabel="儲存"
                     replyNotice={appointment.reply !== null}
-                    onSubmit={(input) => save(appointment.id, '已儲存', () => api.updateAppointment(appointment.id, input))}
+                    onSubmit={(input) => save(appointment.id, '已儲存', () => visitsApi.updateAppointment(appointment.id, input))}
                     onCancel={() => rows.close(appointment.id)}
                   />
                 </RowEditor>
@@ -178,7 +181,7 @@ function removalOf(appointment: Appointment, run: Run) {
   return {
     label: `行程「${appointment.title}」`,
     consequence: '業主的進度連結也不會再列出。',
-    onDelete: deleteThenReload(run, () => api.deleteAppointment(appointment.id)),
+    onDelete: deleteThenReload(run, () => visitsApi.deleteAppointment(appointment.id)),
   }
 }
 

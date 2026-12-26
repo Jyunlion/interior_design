@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { photoUrl } from '../../api/client.ts'
 import { type DraftOption, previewOptions, proposalOptionAnchor, shownOptionName } from '../../lib/proposals.ts'
 import { coverPhoto } from '../../lib/proposalSpread.ts'
 import { bringIntoView, scrollBehavior } from '../../lib/reveal.ts'
 import ProposalBoard from '../ProposalBoard.tsx'
 import ProposalHero from '../ProposalHero.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { title: string; options: DraftOption[]; follow?: number }
 

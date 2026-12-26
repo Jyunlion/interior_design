@@ -1,5 +1,5 @@
 import type { OffDay, WorkCalendar } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const weekdayLabels = ['日', '一', '二', '三', '四', '五', '六']
 

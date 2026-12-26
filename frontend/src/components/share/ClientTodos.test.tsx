@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientTodo, ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { SharedSignerFieldContext, useClientSignerFieldState } from '../../lib/signerName.ts'
 import { renderInRouter as render } from '../../test/router.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 function Signed({ children }: { children: ReactNode }) {
   return <SharedSignerFieldContext.Provider value={useClientSignerFieldState('', '王先生')}>{children}</SharedSignerFieldContext.Provider>

@@ -1,15 +1,18 @@
 import { useEffect, useId, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { SelectionOrders, SelectionToOrder } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { defaultChoice, groupByVendor, maxLeadDays, orderDay, parseLeadDays, selectionOrdersAnchor, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
-import { selectionTitle } from '../../lib/selections.ts'
+import { defaultChoice, groupByVendor, maxLeadDays, orderDay, parseLeadDays, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import '../../styles/selection-orders.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { selectionOrdersAnchor } from '../../lib/casePlaces.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Edit = { choice?: OrderChoice; vendor?: string; note?: string }
 
@@ -27,7 +30,7 @@ function LeadDaysForm({ selection, vendor, onSaved }: { selection: SelectionToOr
     }
     setBusy(true)
     try {
-      await api.setSelectionLeadDays(selection.selectionId, { leadDays, vendor })
+      await selectionsApi.setSelectionLeadDays(selection.selectionId, { leadDays, vendor })
       onSaved()
       return true
     } catch (failure) {
@@ -164,7 +167,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
 
   const { load } = useFreshLoad(
     `${caseId}:${refresh}`,
-    () => api.listSelectionOrders(caseId),
+    () => casePageApi.listSelectionOrders(caseId),
     (next) => {
       const listed = Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }
       setData(listed)
@@ -207,7 +210,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
 
   function create() {
     const orders = picked.map((selection) => ({ selectionId: selection.selectionId, vendor: vendorOf(selection), note: noteOf(selection) }))
-    void run(() => api.createSelectionOrders(caseId, { orders, crewSupplied: crew.map((selection) => selection.selectionId) }), orders.length > 0)
+    void run(() => selectionsApi.createSelectionOrders(caseId, { orders, crewSupplied: crew.map((selection) => selection.selectionId) }), orders.length > 0)
   }
 
   return (
@@ -249,7 +252,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
           </button>
         </>
       )}
-      {crewSupplied.length > 0 && <CrewSupplied selections={crewSupplied} busy={busy} onUndo={(id) => void run(() => api.setSelectionsCrewSupplied(caseId, [id], false), false)} />}
+      {crewSupplied.length > 0 && <CrewSupplied selections={crewSupplied} busy={busy} onUndo={(id) => void run(() => selectionsApi.setSelectionsCrewSupplied(caseId, [id], false), false)} />}
       <ErrorText message={error} />
     </section>
   )

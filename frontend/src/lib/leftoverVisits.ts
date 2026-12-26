@@ -1,10 +1,10 @@
 import type { LeftoverVisit } from '../api/types.ts'
 import { sameDates, shortRange } from './crewDateChange.ts'
 import { formatShortDateTime, unbrokenMoney } from './format.ts'
-import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
-import { formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
+import { formatDayRange } from './dateText.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 export function visitName({ trade, crewName }: Pick<LeftoverVisit, 'trade' | 'crewName'>): string {
   return [trade, crewName].filter(Boolean).join('・')

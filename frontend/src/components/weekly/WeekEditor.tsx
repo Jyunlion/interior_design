@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { errorMessage, photoUrl } from '../../api/client.ts'
 import type { WeeklyPhotoChoice, WeeklyReport, WeeklyReportPhoto } from '../../api/types.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { weekHeading } from '../../lib/weekStory.ts'
@@ -14,6 +13,8 @@ import WeekPhotos from '../share/WeekPhotos.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import WeekField from './WeekField.tsx'
 import WeekPhotoSheet from './WeekPhotoSheet.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { desk: WeekDesk; onOpen: (photoId: number) => void; onSend: (report: WeeklyReport) => Promise<void> }
 

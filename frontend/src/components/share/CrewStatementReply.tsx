@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CrewStatementReplyStatus, CrewStatementShare } from '../../api/types.ts'
 import { replyTotals } from '../../lib/crewStatementReply.ts'
 import { unbrokenMoney, formatShortDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength } from '../../lib/signerName.ts'
 import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxNoteLength = 300
 
@@ -38,7 +39,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      onUpdated(await api.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim(), seen: seenContent(view.statement.fingerprint) }))
+      onUpdated(await crewShareApi.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim(), seen: seenContent(view.statement.fingerprint) }))
       setStatus(null)
       setNote('')
       setError('')

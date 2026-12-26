@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { createAutosaver } from './autosave.ts'
 import type { SaveState } from './saveStatus.ts'
+import { errorMessage } from '../api/request.ts'
 
 export function useAutosave<T>(save: (value: T) => Promise<unknown>, value: T, edits: number) {
   const [saveState, setSaveState] = useState<SaveState>({ phase: 'idle' })

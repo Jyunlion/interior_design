@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, checkBankText, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, unpaidRequested, dismissedReportBrief, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, readPayment, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, checkBankText, combinedPaymentMessage, combinedReminderMessage, unpaidRequested, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentMessage, paymentMethodLabel, readPayment, receiptMessage, transferBatches, transferReportSummary } from './payments.ts'
+import { combinedPaymentTotal, installmentLabel } from './installments.ts'
+import { paymentShortfall, paymentDueText, dismissedReportNotice, dismissedReportBrief, transferPendingText, suggestedTransferAmount, paymentMethodText } from './paymentText.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,

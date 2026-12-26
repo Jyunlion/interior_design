@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, StopNotice, StopNoticeBilling, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -9,21 +9,14 @@ import ResumeChecklist from '../components/ResumeChecklist.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { listRealCases } from '../lib/realCases.ts'
-import { formatDayRange } from '../lib/schedule.ts'
-import {
-  activeNoticeCases,
-  clientStopNoticeMessage,
-  crewStopNoticeMessage,
-  newStopNoticeDraft,
-  noticeStatus,
-  parseStopNotice,
-  stopNoticeDraft,
-  unsentCases,
-  type StopNoticeDraft,
-  type StopNoticeField,
-} from '../lib/stopNotices.ts'
+import { activeNoticeCases, clientStopNoticeMessage, crewStopNoticeMessage, newStopNoticeDraft, parseStopNotice, stopNoticeDraft, type StopNoticeDraft, type StopNoticeField } from '../lib/stopNotices.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDayRange } from '../lib/dateText.ts'
+import { noticeStatus, unsentCases } from '../lib/stopNoticeStatus.ts'
 
 type Editing = { id: number | null; draft: StopNoticeDraft }
 
@@ -75,7 +68,7 @@ function NoticeCaseRow({
 
   async function handleShared(shared: MessageTarget) {
     try {
-      onRecorded(await api.recordStopNoticeSent(notice.id, { caseId: linked.caseId, assignmentId: shared.assignmentId }))
+      onRecorded(await visitsApi.recordStopNoticeSent(notice.id, { caseId: linked.caseId, assignmentId: shared.assignmentId }))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -83,12 +76,12 @@ function NoticeCaseRow({
   }
 
   async function clientTarget(): Promise<MessageTarget> {
-    const { token } = await api.progressLink(linked.caseId)
+    const { token } = await casePageApi.progressLink(linked.caseId)
     return { key: 'client', token, message: clientStopNoticeMessage(notice, linked, billing), title: `傳給${linked.clientName.trim() || '業主'}`, assignmentId: 0 }
   }
 
   async function crewTarget(crew: StopNoticeCrew): Promise<MessageTarget> {
-    const { token } = await api.crewAssignmentLink(crew.assignmentId)
+    const { token } = await casePageApi.crewAssignmentLink(crew.assignmentId)
     return { key: `crew-${crew.assignmentId}`, token, message: crewStopNoticeMessage(notice, linked.name, crew), title: `傳給${crew.crewName || crew.trade}`, assignmentId: crew.assignmentId }
   }
 
@@ -131,7 +124,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: 
 
   async function handleDelete() {
     try {
-      await api.deleteStopNotice(notice.id)
+      await visitsApi.deleteStopNotice(notice.id)
       onDeleted()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -216,7 +209,7 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
     }
     setBusy(true)
     try {
-      onSaved(editing.id === null ? await api.createStopNotice(parsed.input) : await api.updateStopNotice(editing.id, parsed.input))
+      onSaved(editing.id === null ? await visitsApi.createStopNotice(parsed.input) : await visitsApi.updateStopNotice(editing.id, parsed.input))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

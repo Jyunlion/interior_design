@@ -1,7 +1,6 @@
 import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee } from '../api/types.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, formatDay } from './dateText.ts'
 import { paymentNotice } from './expenses.ts'
-import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export type PayoutStep = 'choose' | 'transfer' | 'tell'

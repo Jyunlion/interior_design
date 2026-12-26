@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces } from '../api/types.ts'
 import BoardLink from '../components/board/BoardLink.tsx'
@@ -15,6 +14,7 @@ import { spacesPath } from '../lib/spacePaths.ts'
 import { spacesAround, viewSpace } from '../lib/spaceSheet.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/spaces.css'
+import { errorMessage } from '../api/request.ts'
 
 function SpacesPage() {
   const { caseId: id, space } = useParams()

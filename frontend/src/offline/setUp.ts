@@ -1,14 +1,14 @@
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import type { Appointment, Case, CrewAssignment, SiteLog } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { load, store } from '../lib/localDrafts.ts'
 import { isOnline } from '../lib/network.ts'
 import { quickCases } from '../lib/quickCases.ts'
 import { onShown, shownQuickPageCase } from '../lib/quickPageCase.ts'
-import { addDays } from '../lib/schedule.ts'
 import { currentLogin } from '../lib/sessionHint.ts'
 import { keptAnswers } from './names.ts'
 import { caseOf, caseParts } from './rules.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
+import { addDays } from '../lib/dateText.ts'
+import { load, store } from '../lib/deviceStore.ts'
 
 const filledKey = 'offlineFilled'
 const refillAfterMs = 30 * 60_000

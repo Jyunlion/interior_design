@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { addBlankItem, homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'

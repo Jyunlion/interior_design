@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import type { CrewScheduleLabor as Labor } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
 import LaborStepper from './LaborStepper.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { labor: Labor; crewName: string; onReport: (workers: number) => Promise<void> }
 

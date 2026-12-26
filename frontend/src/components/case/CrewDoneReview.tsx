@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, photoUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
 import {
   crewDoneConfirmedMessage,
@@ -27,6 +26,9 @@ import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -50,7 +52,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
       return
     }
     setBusy(true)
-    const ok = await run(() => api.requestCrewRework(assignment.id, { note: trimmed, photoIds }))
+    const ok = await run(() => visitsApi.requestCrewRework(assignment.id, { note: trimmed, photoIds }))
     setBusy(false)
     if (ok) {
       onSent(trimmed)
@@ -138,7 +140,7 @@ function CrewDoneReview({ assignment, run }: Props) {
 
   async function showReply(title: string, message: (link: string) => string) {
     setUnprepared(null)
-    const link = await api.crewAssignmentLink(assignment.id).catch(() => null)
+    const link = await casePageApi.crewAssignmentLink(assignment.id).catch(() => null)
     if (link) {
       setReply({ title, message, token: link.token })
     } else {
@@ -185,7 +187,7 @@ function CrewDoneReview({ assignment, run }: Props) {
     setAsking(null)
     let written = ''
     const store = async () => {
-      written = (await api.setCrewDoneConfirmed(assignment.id, { confirmed: true })).crewMemo ?? ''
+      written = (await visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: true })).crewMemo ?? ''
     }
     if (await run(store)) {
       setReworking(false)
@@ -196,19 +198,19 @@ function CrewDoneReview({ assignment, run }: Props) {
 
   async function undo() {
     clearReply()
-    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
+    await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
   }
 
   async function reopenForRework() {
     clearReply()
-    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
+    if (await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
       setReworking(true)
     }
   }
 
   async function acceptChange() {
     clearReply()
-    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
+    await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
   }
 
   const change = assignment.doneChange

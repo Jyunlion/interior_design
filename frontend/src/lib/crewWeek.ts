@@ -1,5 +1,5 @@
 import type { CrewWeekPerson, CrewWeekState } from '../api/types.ts'
-import { addDays } from './schedule.ts'
+import { addDays } from './dateText.ts'
 
 export const crewWeekPath = '/schedule/week'
 

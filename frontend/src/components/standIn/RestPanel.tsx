@@ -1,6 +1,6 @@
-import type { CrewDates, StandIn } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
-import { daysToGive, pickedDates, reportedText, whoWorksText } from '../../lib/standIn.ts'
+import type { StandIn, CrewDates } from '../../api/types.ts'
+import { reportedText, daysToGive, pickedDates, whoWorksText } from '../../lib/standIn.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { standIn: StandIn; busy: boolean; onPick: (dates: CrewDates) => void }
 

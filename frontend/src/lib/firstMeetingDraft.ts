@@ -1,5 +1,6 @@
 import type { FirstMeetingAnswer } from '../api/types.ts'
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type UnsavedMeetingAnswers = Record<string, { basis: string; answer: FirstMeetingAnswer }>
 

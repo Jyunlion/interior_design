@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, totalTitle, urgentTasks, type HomePlace } from './homeTasks.ts'
-import { addDays } from './schedule.ts'
-import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
+import { addDays } from './dateText.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { todayTaskOrder } from './taskOrder.ts'
 
 const today = '2026-12-22'
 

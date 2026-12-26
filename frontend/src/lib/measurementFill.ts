@@ -1,13 +1,14 @@
-import { api } from '../api/client.ts'
 import type { Measurement } from '../api/types.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements } from './localDrafts.ts'
 import { matchesSaved, measurementDrafts, type MeasurementDraft, measurementsBasis, parseMeasurements } from './measurements.ts'
 import { isOnline } from './network.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
 
 export type RoomsNow = { saved: Measurement[]; drafts: MeasurementDraft[]; typed: boolean }
 
 export async function readRooms(caseId: number): Promise<RoomsNow | null> {
-  const saved = await api.listMeasurements(caseId)
+  const saved = await casePageApi.listMeasurements(caseId)
   const local = loadLocalMeasurements(caseId)
   if (!local || matchesSaved(local.drafts, saved)) {
     return { saved, drafts: measurementDrafts(saved), typed: false }
@@ -19,7 +20,7 @@ export async function writeRooms(caseId: number, { saved, typed }: RoomsNow, dra
   const parsed = parseMeasurements(drafts)
   if (!typed && isOnline() && 'items' in parsed) {
     try {
-      const stored = await api.replaceMeasurements(caseId, parsed.items)
+      const stored = await casesApi.replaceMeasurements(caseId, parsed.items)
       clearLocalMeasurements(caseId)
       return { saved: stored, drafts: measurementDrafts(stored), typed: false }
     } catch {

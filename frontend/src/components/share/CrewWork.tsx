@@ -1,8 +1,8 @@
 import type { CrewWork as CrewWorkData, CrewWorkItem } from '../../api/types.ts'
 import { formatQuantity } from '../../lib/format.ts'
 import { cancelledQuoteItems, crewToDo, crewWorkProgress, type CrewWorkProgress, extraPayText } from '../../lib/crewWork.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type ChangeOrderGroup = { number: number; title: string; reason: string; approvedOn: string; items: CrewWorkItem[] }
 

@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { MaterialOrder } from '../api/types.ts'
 import { materialOrderAlert, materialOrderHoldsUpCrew, materialOrderToInput } from '../lib/materialOrders.ts'
-import { formatDay, schedulePath } from '../lib/schedule.ts'
 import ErrorText from './ErrorText.tsx'
+import { selectionsApi } from '../api/selections.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDay } from '../lib/dateText.ts'
+import { schedulePath } from '../lib/casePlaces.ts'
 
 type Props = { order: MaterialOrder; today: string; onSaved: (order: MaterialOrder) => void }
 
@@ -39,7 +41,7 @@ export function useArrivalDay({ order, today, onSaved }: Props): ArrivalDay {
         return
       }
       try {
-        const saved = await api.updateMaterialOrder(order.id, { ...materialOrderToInput(order), expectedOn })
+        const saved = await selectionsApi.updateMaterialOrder(order.id, { ...materialOrderToInput(order), expectedOn })
         onSaved(saved)
         setSays(done)
       } catch (failure) {

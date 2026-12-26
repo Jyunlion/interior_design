@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewContact } from '../api/types.ts'
 import { contactForPayee } from '../lib/crews.ts'
 import ErrorText from './ErrorText.tsx'
+import { crewsApi } from '../api/crews.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   payee: string
@@ -20,7 +21,7 @@ function PayeeContactLink({ payee, trades, contacts }: Props) {
   async function addToDirectory() {
     setBusy(true)
     try {
-      const created = await api.createCrewContact({ name: payee.trim(), trades, phone: '', lineId: '', note: '', aliases: [] })
+      const created = await crewsApi.createCrewContact({ name: payee.trim(), trades, phone: '', lineId: '', note: '', aliases: [] })
       navigate(`/crews/${created.id}`)
     } catch (failure) {
       setError(errorMessage(failure))

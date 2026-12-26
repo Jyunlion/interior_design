@@ -1,6 +1,7 @@
 import type { DefectReportInput, ShareDefectReport } from '../api/types.ts'
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
 import { randomKey } from './randomKey.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type DefectDraft = Omit<DefectReportInput, 'name'>
 

@@ -1,10 +1,10 @@
 import type { CrewAssignment, CrewAssignmentInput, DraftTrade, PhotoList, UsualCrew, WorkCalendar, WorkStandardList } from '../api/types.ts'
 import { suggestedPhotoNames } from './photoLists.ts'
-import { addDays, formatDay } from './schedule.ts'
 import type { VisitDates } from './scheduleBoard.ts'
 import { linesForTrade } from './tradeLists.ts'
 import { addWorkingDays, nextWorkingDay, workingDaysBetween } from './workCalendar.ts'
 import { maxStandards } from './workStandards.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const maxDraftDays = 60
 

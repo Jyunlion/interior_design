@@ -1,5 +1,4 @@
 import { Fragment, type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from 'react'
-import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
@@ -49,6 +48,7 @@ import ShareFold from './ShareFold.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/crew-link.css'
+import { crewVisitCalendarUrl } from '../../api/shareUrls.ts'
 
 type CrewStage = 'pending' | 'confirmed' | 'done'
 

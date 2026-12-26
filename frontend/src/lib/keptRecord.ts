@@ -1,4 +1,3 @@
-import { api } from '../api/client.ts'
 import { quickApi } from '../api/quick.ts'
 import { todayInTaipei } from './format.ts'
 import { savePendingPhoto } from './pendingPhotos.ts'
@@ -7,6 +6,7 @@ import { dropQuickDraft, loadQuickDraft, newQuickDraft, photoIdsOf, photoScopeOf
 import { canSendLater, holdDraft } from './quickSend.ts'
 import { announceRecorded } from './recorded.ts'
 import { currentLogin } from './sessionHint.ts'
+import { photosApi } from '../api/photos.ts'
 
 type Value = Record<string, unknown>
 
@@ -80,7 +80,7 @@ function sendOnFinish(draft: QuickDraft, files: File[]): KeptRecord {
         return
       }
       while (photoIds.length < files.length) {
-        photoIds.push((await api.uploadPhoto(draft.caseId, files[photoIds.length])).id)
+        photoIds.push((await photosApi.uploadPhoto(draft.caseId, files[photoIds.length])).id)
       }
       const content = contentToSend({ ...draft, value: files.length > 0 ? withPhotoIds(value, photoIds) : value })
       if (content) {

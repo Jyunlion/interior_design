@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../api/client.ts'
 import type { CrewLastPay } from '../api/types.ts'
 import { useAgreedPay } from './useAgreedPay.ts'
+import { crewsApi } from '../api/crews.ts'
 
 const last = (amount: number, perDay = false) => ({ amount, perDay, trade: '水電', caseName: '林宅', startsOn: '2026-11-01' }) as CrewLastPay
 const pays: Record<string, CrewLastPay> = { 阿明: last(65000), 阿國: last(52000), 小陳: last(2800, true) }
@@ -13,7 +13,7 @@ function field(crewName: string, more = {}) {
 
 describe('useAgreedPay', () => {
   beforeEach(() => {
-    vi.spyOn(api, 'crewLastPay').mockImplementation(async (_, name) => ({ last: pays[name] ?? null }))
+    vi.spyOn(crewsApi, 'crewLastPay').mockImplementation(async (_, name) => ({ last: pays[name] ?? null }))
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -49,7 +49,7 @@ describe('useAgreedPay', () => {
   })
 
   it('says that the last pay did not load, and looks again when asked', async () => {
-    vi.mocked(api.crewLastPay).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(crewsApi.crewLastPay).mockRejectedValueOnce(new Error('offline'))
     const { result } = field('阿明')
     await waitFor(() => expect(result.current.lookup.phase).toBe('failed'))
     act(() => result.current.lookup.reload())

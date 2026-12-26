@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { saveClientLimit } from '../api/clientLimit.ts'
 import type { Case, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -29,6 +28,9 @@ import { useSingleRun } from '../lib/useSingleRun.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/items-editor.css'
 import '../styles/quote-trial.css'
+import { casePageApi } from '../api/casePage.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { errorMessage } from '../api/request.ts'
 
 const openAllUpTo = 12
 
@@ -36,8 +38,8 @@ function QuoteTrialPage() {
   const quoteId = Number(useParams().quoteId)
   const [params] = useSearchParams()
   const loaded = useLoaded(`trial:${quoteId}`, async () => {
-    const quote = await api.getQuote(quoteId)
-    return { quote, caseData: await api.getCase(quote.caseId) }
+    const quote = await quotesApi.getQuote(quoteId)
+    return { quote, caseData: await casePageApi.getCase(quote.caseId) }
   })
   const back = keepAgenda(quotePath(quoteId, loaded.value?.quote.caseId ?? Number(params.get('case'))), params)
 

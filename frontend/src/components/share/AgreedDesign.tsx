@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { shareProgressDocumentUrl, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace } from '../../api/types.ts'
 import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -13,6 +12,8 @@ import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/final-design.css'
+import { shareProgressDocumentUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 function Lines<T>({ title, lines, children }: { title?: string; lines: T[]; children: (line: T) => ReactNode }) {
   if (lines.length === 0) {

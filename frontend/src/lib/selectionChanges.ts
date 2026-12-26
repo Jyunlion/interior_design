@@ -1,7 +1,8 @@
 import type { Selection } from '../api/types.ts'
 import type { AnsweredItem } from './selectionAnswers.ts'
 import { priceDeltaText } from './selectionPrice.ts'
-import { draftGroups, optionLetter, type SelectionGroup } from './selections.ts'
+import { draftGroups, type SelectionGroup } from './selections.ts'
+import { optionLetter } from './format.ts'
 
 export type ItemChange = { key: string; title: string; lines: string[]; answered?: { choice: string; comment: string } }
 

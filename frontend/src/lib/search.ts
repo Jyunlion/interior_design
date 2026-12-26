@@ -1,15 +1,14 @@
 import type { PhoneAgreementKind, SearchGroup, SearchHit, SearchKind } from '../api/types.ts'
 import { agendaPath, meetingAnchor } from './agendaPath.ts'
-import { listPath } from './clientList.ts'
-import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
+import { crewIssueStatusLabels } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { isNeedStatus, needStatusLabel } from './needs.ts'
 import { phoneAgreementLabels } from './phoneAgreements.ts'
 import { quotePath } from './quoteLinks.ts'
-import { schedulePath } from './schedule.ts'
 import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
+import { listPath, schedulePath, crewIssuesPath } from './casePlaces.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',

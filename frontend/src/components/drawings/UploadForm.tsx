@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CaseDocument, DocumentCategory } from '../../api/types.ts'
 import { documentCategories, type DocumentGroup } from '../../lib/documents.ts'
 import { guessDrawingTrades, revisionTradesOf, tagsFrom, type TradeTags, tradesOf } from '../../lib/drawingTrades.ts'
@@ -12,6 +11,8 @@ import ErrorText from '../ErrorText.tsx'
 import FileButton from '../FileButton.tsx'
 import PickedFileRow from './PickedFileRow.tsx'
 import VersionOrNew from './VersionOrNew.tsx'
+import { designApi } from '../../api/design.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
@@ -80,13 +81,13 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
 
   function send({ file, title, category, known: before, revises, note: ownNote, tags: fileTags }: PickedFile): Promise<CaseDocument> {
     if (!revises || !before) {
-      return api.uploadDocument(caseId, file, { title: title.trim(), category, note: only ? note.trim() : '', clientVisible, ...(category === 'drawing' && { trades: tradesOf(fileTags) }) })
+      return designApi.uploadDocument(caseId, file, { title: title.trim(), category, note: only ? note.trim() : '', clientVisible, ...(category === 'drawing' && { trades: tradesOf(fileTags) }) })
     }
     const base = { title: before.title, category: before.category, groupId: before.groupId }
     if (before.category !== 'drawing') {
-      return api.uploadDocument(caseId, file, { ...base, note: (only ? note : ownNote).trim(), clientVisible: only ? clientVisible : before.clientVisible })
+      return designApi.uploadDocument(caseId, file, { ...base, note: (only ? note : ownNote).trim(), clientVisible: only ? clientVisible : before.clientVisible })
     }
-    return api.uploadDocument(caseId, file, {
+    return designApi.uploadDocument(caseId, file, {
       ...base,
       ...(only
         ? { note: revisionNote(kinds, note), clientVisible, affectsCrews, revisionTrades: affectsCrews ? tradesOf(tags) : [] }

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { annualSummaryExportUrl, api, errorMessage } from '../api/client.ts'
 import type { AnnualSummary } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -14,6 +13,9 @@ import { monthName } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { annualSummaryExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function NetCell({ value }: { value: number }) {
   return (
@@ -282,7 +284,7 @@ function AnnualSummaryPage() {
 
   useMoneyLoad(
     year,
-    () => api.annualSummary(year),
+    () => reportsApi.annualSummary(year),
     (loaded) => {
       setSummary(loaded)
       setError('')

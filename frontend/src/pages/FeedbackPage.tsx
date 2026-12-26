@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { StudioFeedback } from '../api/types.ts'
 import { ConsentBadges } from '../components/case/CaseFeedback.tsx'
 import AppNav from '../components/AppNav.tsx'
@@ -8,13 +7,15 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { averageRating, stars } from '../lib/clientFeedback.ts'
 import { formatDate } from '../lib/format.ts'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
 
 function FeedbackPage() {
   const [list, setList] = useState<StudioFeedback[] | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    casesApi
       .listFeedback()
       .then(setList)
       .catch((failure) => setError(errorMessage(failure)))

@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { cabinetsApi, errorMessage, lightsApi, needsApi, outletsApi } from '../../api/client.ts'
 import type { SpaceSheet } from '../../api/types.ts'
 import { measuredArea } from '../../lib/brightness.ts'
 import { addPath } from '../../lib/spacePaths.ts'
@@ -13,6 +12,8 @@ import LightComposer from '../LightComposer.tsx'
 import NeedComposer from '../NeedComposer.tsx'
 import OutletComposer from '../OutletComposer.tsx'
 import { partLabels } from './partLabels.ts'
+import { needsApi, outletsApi, cabinetsApi, lightsApi } from '../../api/clientLists.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; sheet: SpaceSheet; start: SpacePart | null; onAdded: () => void; onClose: () => void }
 

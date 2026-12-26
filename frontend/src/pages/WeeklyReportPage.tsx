@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { WeeklyReport, WeeklyReports } from '../api/types.ts'
 import { weeklyReportsApi } from '../api/weeklyReports.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -25,6 +24,9 @@ import { openedText, storyPhotoLabel, weekName } from '../lib/weekStory.ts'
 import '../styles/proposal-layout.css'
 import '../styles/week-story.css'
 import '../styles/week-edit.css'
+import { casePageApi } from '../api/casePage.ts'
+import { photoUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 type ViewProps = { desk: WeekDesk; onChange: (desk: WeekDesk) => void }
 
@@ -94,7 +96,7 @@ function WeekView({ desk, onChange }: ViewProps) {
               }
             />
           ) : (
-            <button type="button" className="button button--primary button--block" disabled={busy} onClick={() => void attempt(async () => set(weekly, (await api.progressLink(caseData.id)).token))}>
+            <button type="button" className="button button--primary button--block" disabled={busy} onClick={() => void attempt(async () => set(weekly, (await casePageApi.progressLink(caseData.id)).token))}>
               準備進度連結
             </button>
           )}

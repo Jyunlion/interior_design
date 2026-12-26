@@ -1,5 +1,5 @@
-import { request } from './client.ts'
 import type { SiteVisit } from './types.ts'
+import { request } from './request.ts'
 
 const lastSeen = new Map<number, SiteVisit>()
 

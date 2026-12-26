@@ -1,5 +1,4 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
-import { studioLogoUrl, thumbUrl } from '../api/client.ts'
 import { portfolioApi, portfolioPhotoUrl } from '../api/portfolio.ts'
 import type { StudioLogo } from '../api/types.ts'
 import { lookVars } from '../lib/studioLook.ts'
@@ -9,6 +8,7 @@ import '../styles/proposal-hero.css'
 import '../styles/portfolio-share.css'
 import '../styles/quote-book.css'
 import '../styles/studio-look.css'
+import { thumbUrl, studioLogoUrl } from '../api/fileUrls.ts'
 
 const caseName = '大安區 林宅'
 

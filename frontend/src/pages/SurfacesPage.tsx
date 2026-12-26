@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, surfacesApi } from '../api/client.ts'
 import type { Case, SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
@@ -22,6 +21,9 @@ import { isWideScreen, useWideScreen } from '../lib/useWideScreen.ts'
 import { choiceSpec, choiceTitle, firstUnchosen, scheduleRooms, scheduleSummary, sharedSurfaceSpecs, surfaceKeys, surfaceLabels, surfaceRowKey, type SurfaceView } from '../lib/surfaces.ts'
 import '../styles/needs.css'
 import '../styles/surfaces.css'
+import { casePageApi } from '../api/casePage.ts'
+import { surfacesApi } from '../api/clientLists.ts'
+import { errorMessage } from '../api/request.ts'
 
 function linkedSurface(params: URLSearchParams): string | undefined {
   const surface = surfaceKeys.find((key) => key === params.get('surface'))
@@ -39,7 +41,7 @@ function SurfacesPage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([surfacesApi.get(caseId), api.getCase(caseId)])
+    Promise.all([casePageApi.getSurfaces(caseId), casePageApi.getCase(caseId)])
       .then(([foundSchedule, foundCase]) => {
         if (active) {
           setSchedule(foundSchedule)

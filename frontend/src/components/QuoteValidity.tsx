@@ -1,10 +1,10 @@
 import { api } from '../api/client.ts'
 import type { Quote } from '../api/types.ts'
-import type { MessageCase } from '../lib/clientMessages.ts'
 import { quoteReminderMessage } from '../lib/clientReminders.ts'
 import { shareUrl } from '../lib/share.ts'
 import type { Needed } from '../lib/useLoaded.ts'
 import DocumentValidity from './DocumentValidity.tsx'
+import type { MessageCase } from '../lib/myWords.ts'
 
 type Props = {
   quote: Quote

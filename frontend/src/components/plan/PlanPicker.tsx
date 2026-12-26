@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { DrawingPlan, PlanItem, PlanPinKind, PunchItemInput } from '../../api/types.ts'
 import { planKinds } from '../../lib/planKinds.ts'
 import { type Choice, choicesOf, itemName } from '../../lib/planPins.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import PunchForm from '../case/PunchForm.tsx'
 import PlanMark from './PlanMark.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   caseId: number

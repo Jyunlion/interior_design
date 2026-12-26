@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { workOrdersApi } from '../../api/client.ts'
 import type { CrewAssignment, CrewWorkOrder, WorkOrderLine } from '../../api/types.ts'
 import CrewWorkOrders from './CrewWorkOrders.tsx'
+import { workOrdersApi } from '../../api/workOrders.ts'
 
 const save = vi.spyOn(workOrdersApi, 'save')
 const skip = vi.spyOn(workOrdersApi, 'skip')

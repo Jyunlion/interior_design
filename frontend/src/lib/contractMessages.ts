@@ -1,7 +1,8 @@
 import type { ConstructionContract } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 type SentContract = Pick<ConstructionContract, 'version' | 'signableFrom'> & { facts: Pick<ConstructionContract['facts'], 'total' | 'taxRate'> }
 

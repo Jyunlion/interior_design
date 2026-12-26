@@ -1,12 +1,12 @@
 import { useSyncExternalStore, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
-import { formatDay } from '../../lib/schedule.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import { draftText, dropQuickDraft, opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { canSendLater, onQuickSend, sendAgain, sendingDraft } from '../../lib/quickSend.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import SpotReminder from '../spots/SpotReminder.tsx'
 import QuickIcon, { type QuickShape } from './QuickIcon.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = {
   chosen: { id: number; name: string } | undefined

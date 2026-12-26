@@ -1,4 +1,3 @@
-import { needsApi } from '../../api/client.ts'
 import type { ClientNeeds, NeedAdditionInput, NeedLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { alreadyListed, needChanges, needTitle, skippedLabel } from '../../lib/needs.ts'
@@ -7,6 +6,7 @@ import NeedPriorityBadge from '../NeedPriorityBadge.tsx'
 import NeedVersion from '../NeedVersion.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   storage: 'need',
@@ -43,8 +43,8 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
     </p>
   ),
   fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" priorityFollowsText onChange={onChange} />,
-  confirm: needsApi.confirm,
-  askChange: needsApi.askChange,
+  confirm: shareApi.confirmNeeds,
+  askChange: shareApi.askNeedsChange,
   read: (view) => view.needs,
 }
 

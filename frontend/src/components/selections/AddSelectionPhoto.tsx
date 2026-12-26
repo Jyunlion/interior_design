@@ -1,8 +1,10 @@
 import { useId, useState, type ChangeEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
 import { shrinkPhoto } from '../../lib/photoResize.ts'
-import { selectionTitle } from '../../lib/selections.ts'
+import { photosApi } from '../../api/photos.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { selection: Selection; onAdded: () => void; className?: string }
 
@@ -18,9 +20,9 @@ function AddSelectionPhoto({ selection, onAdded, className = '' }: Props) {
     try {
       const added: number[] = []
       for (const file of chosen) {
-        added.push((await api.uploadPhoto(selection.caseId, await shrinkPhoto(file))).id)
+        added.push((await photosApi.uploadPhoto(selection.caseId, await shrinkPhoto(file))).id)
       }
-      await api.updateSelection(selection.id, { ...selection, photoIds: [...selection.photoIds, ...added] })
+      await selectionsApi.updateSelection(selection.id, { ...selection, photoIds: [...selection.photoIds, ...added] })
       setPhase('ready')
       onAdded()
     } catch (failure) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { FamilyOpinion } from '../api/types.ts'
 import { loadFamilyMember, saveFamilyMember } from './family.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Save = () => Promise<{ family: FamilyOpinion[] }>
 type Queued = { save: Save; place: string; over: object }

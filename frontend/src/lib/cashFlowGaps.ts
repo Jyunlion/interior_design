@@ -2,7 +2,7 @@ import type { CashFlow, MissingCost, NotIncludedAmount, NotIncludedReason, Undat
 import { itemLink, itemTitle } from './cashFlow.ts'
 import { tradeName } from './caseProfit.ts'
 import { formatNearDate, unbrokenMoney } from './format.ts'
-import { materialOrdersAnchor } from './materialOrders.ts'
+import { materialOrdersAnchor } from './casePlaces.ts'
 
 export type CaseGap = { caseId: number; caseName: string; lines: string[]; amount: number; to: string }
 

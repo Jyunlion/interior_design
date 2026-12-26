@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { StudioCost, StudioCosts } from '../api/types.ts'
 import { costIntervals, parseCostDraft, type StudioCostDraft, type StudioCostField } from '../lib/studioCosts.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -8,6 +7,8 @@ import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
 import MoneyField from './MoneyField.tsx'
 import MoneyReading from './MoneyReading.tsx'
+import { reportsApi } from '../api/reports.ts'
+import { errorMessage } from '../api/request.ts'
 
 const days = Array.from({ length: 31 }, (_, index) => index + 1)
 
@@ -40,7 +41,7 @@ function StudioCostForm({ edited, today, onSaved, onCancel }: Props) {
     }
     setBusy(true)
     try {
-      onSaved(cost ? await api.updateStudioCost(cost.id, parsed.input) : await api.createStudioCost(parsed.input))
+      onSaved(cost ? await reportsApi.updateStudioCost(cost.id, parsed.input) : await reportsApi.createStudioCost(parsed.input))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

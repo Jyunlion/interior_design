@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import { agendaApi } from '../../api/agenda.ts'
 import type { Case, CaseClientTodo, FamilyOpinion, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
 import { agendaRecordPath, openedFromAgenda } from '../../lib/agendaPath.ts'
@@ -43,6 +43,10 @@ import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
 import '../../styles/material-wall.css'
 import '../../styles/selection-swap.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   caseData: Case
@@ -70,7 +74,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const [family, setFamily] = useState<FamilyOpinion[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null | undefined>(undefined)
   const [saved, setSaved] = useState<{ id: number; text: string } | null>(null)
-  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId).then(openTrades))
+  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId).then(openTrades))
   const scheduled = scheduleInfo.value ?? noTrades
   const [params] = useSearchParams()
   const { pathname, hash, state } = useLocation()
@@ -81,7 +85,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
 
   const { load: loadSelections } = useFreshLoad(
     caseId,
-    () => api.listSelections(caseId),
+    () => casePageApi.listSelections(caseId),
     (result) => {
       setSelections(result)
       setPhase('ready')
@@ -91,8 +95,8 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
       setError(errorMessage(failure))
     },
   )
-  const { load: loadTakeBacks } = useFreshLoad(caseId, () => api.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
-  const { load: loadFamily } = useFreshLoad(caseId, () => api.listFamilyOpinions(caseId), (opinions) => setFamily(opinions.filter(({ selectionId }) => selectionId)), () => setFamily([]))
+  const { load: loadTakeBacks } = useFreshLoad(caseId, () => casePageApi.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadFamily } = useFreshLoad(caseId, () => casePageApi.listFamilyOpinions(caseId), (opinions) => setFamily(opinions.filter(({ selectionId }) => selectionId)), () => setFamily([]))
   const { load: loadWaiting, changed: waitingChanged } = useFreshLoad(
     caseId,
     () => api.clientTodos(caseId),
@@ -242,7 +246,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
 
   const askClient = useGuardedSend(async () => {
     try {
-      setLinkToken((await api.selectionsLink(caseId)).token)
+      setLinkToken((await selectionsApi.selectionsLink(caseId)).token)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -268,7 +272,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               unsignedQuote={unsignedQuote !== undefined}
               onAddOption={addOptionTo}
               onOpen={({ id }) => show({ open: String(id) })}
-              onSetTrade={({ selection, trade }) => void run(() => api.setSelectionTrade(selection.id, { trade }))}
+              onSetTrade={({ selection, trade }) => void run(() => selectionsApi.setSelectionTrade(selection.id, { trade }))}
               onOrder={onOrder}
               onAsk={() => askClient()}
               onReminded={() => void recordReminder()}
@@ -281,9 +285,9 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               token={linkToken}
               title="選材確認連結"
               message={selectionsMessage(caseData)}
-              onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+              onShared={() => void run(() => casesApi.recordShareLinkSent(linkToken))}
               onClose={() => setLinkToken('')}
-              extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
+              extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => selectionsApi.setSelectionDecideBy(group.options[0].id, day))))} />}
             />
           )}
           {orderPanel}
@@ -368,7 +372,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               onCancel={close}
               onSubmit={(filled) =>
                 run(async () => {
-                  addedId.current = (await api.createSelection(caseId, filled)).id
+                  addedId.current = (await selectionsApi.createSelection(caseId, filled)).id
                 })
               }
               onDone={() => {

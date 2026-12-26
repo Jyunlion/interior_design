@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { caseLookbackApi, type CaseLookback, type CostChange, type LookbackTrade } from '../../api/caseLookback.ts'
-import { errorMessage } from '../../api/client.ts'
 import { gapPercent, refusalText } from '../../lib/caseLookback.ts'
 import { tradeName } from '../../lib/caseProfit.ts'
 import { formatNearDate, unbrokenMoney } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; trade: LookbackTrade; sample: boolean; onChanged: (lookback: CaseLookback) => void }
 

@@ -1,4 +1,3 @@
-import { lightsApi } from '../../api/client.ts'
 import type { ClientLights, LightAdditionInput, LightLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { blankLightRequest, lightChanges, lightRequestListed, lightRequestTitle, lightsTotalText, lightTitle, maxLightPurpose } from '../../lib/lights.ts'
@@ -7,6 +6,7 @@ import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import LightLineText from './LightLineText.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 const desk: ClientListDesk<LightLine, LightAdditionInput> = {
   storage: 'light',
@@ -45,8 +45,8 @@ const desk: ClientListDesk<LightLine, LightAdditionInput> = {
       </label>
     </>
   ),
-  confirm: lightsApi.confirm,
-  askChange: lightsApi.askChange,
+  confirm: shareApi.confirmLights,
+  askChange: shareApi.askLightsChange,
   read: (view) => view.lights,
 }
 

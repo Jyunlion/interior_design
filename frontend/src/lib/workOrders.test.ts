@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { CrewWorkOrder, ShareWorkOrderTerms, WorkOrderLine } from '../api/types.ts'
 import { crewPayAckPending, payMessageLine, payUnconfirmed } from './crewPay.ts'
 import { stagePaymentText } from './stagePayments.ts'
-import { blankLine, currentWorkOrders, draftForm, editForm, extraForm, extrasHint, formProblem, formTotal, newWorkOrderPath, orderInput, orderStatus, paymentText, pendingWorkOrders, workOrderChanges, workOrderMessage } from './workOrders.ts'
+import { blankLine, currentWorkOrders, draftForm, editForm, extraForm, extrasHint, formProblem, formTotal, newWorkOrderPath, orderInput, orderStatus, pendingWorkOrders, workOrderMessage } from './workOrders.ts'
+import { paymentText, workOrderChanges } from './workOrderText.ts'
 
 const socket: WorkOrderLine = { name: '雙插座', space: '客廳', unit: '個', quantityMilli: 12_000, unitPrice: 450, sourceKey: 'item:1', changeOrderNumber: 0 }
 const removed: WorkOrderLine = { name: '燈具出線', space: '', unit: '個', quantityMilli: -2000, unitPrice: 0, sourceKey: 'change_order:3:0', changeOrderNumber: 1 }

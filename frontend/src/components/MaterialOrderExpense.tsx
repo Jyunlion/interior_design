@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { MaterialOrder } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
 import { materialOrderExpenseDraft } from '../lib/materialOrders.ts'
 import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
 import ErrorText from './ErrorText.tsx'
+import { selectionsApi } from '../api/selections.ts'
+import { errorMessage } from '../api/request.ts'
 
 const vendorPayeeChoices: PayeeChoices = { options: [], tradeOf: () => undefined, contacts: [], onAliasAdded: () => {} }
 
@@ -29,7 +30,7 @@ export function MaterialOrderExpenseForm({ order, onRecorded, onCancel }: FormPr
         onCancel={onCancel}
         onSubmit={async (input) => {
           try {
-            onRecorded(await api.createMaterialOrderExpense(order.id, input))
+            onRecorded(await selectionsApi.createMaterialOrderExpense(order.id, input))
             return true
           } catch (failure) {
             setError(errorMessage(failure))

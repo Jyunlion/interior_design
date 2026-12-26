@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { Handover, HandoverItem } from '../../api/types.ts'
 import { warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -12,6 +11,9 @@ import { useReloadWhenChanged, useSeenContent, useShareConfirm } from '../../lib
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { shareSignatureUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps & { handover: Handover; progressToken?: string }) {
   const confirm = useShareConfirm(token)
@@ -42,7 +44,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
     setTicks((current) => ({ ...current, [id]: value }))
     queue.current = queue.current.then(async () => {
       try {
-        onUpdated(await api.markHandoverReceived(token, id, value, seen))
+        onUpdated(await shareApi.markHandoverReceived(token, id, value, seen))
         setError('')
       } catch (failure) {
         setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))

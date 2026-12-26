@@ -1,6 +1,8 @@
-import { documentFileUrl, request, shareProgressDocumentUrl, thumbUrl } from './client.ts'
 import { planPinChangeInput, planPinInput } from './inputs.ts'
 import type { DrawingPlan, EarlierPins, PlanPinChangeInput, PlanPinInput, PlanSpots } from './types.ts'
+import { shareProgressDocumentUrl } from './shareUrls.ts'
+import { documentFileUrl, thumbUrl } from './fileUrls.ts'
+import { request } from './request.ts'
 
 const imageQuery = (image: string) => `?size=plan&v=${encodeURIComponent(image)}`
 

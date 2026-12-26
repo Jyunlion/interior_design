@@ -1,25 +1,12 @@
 import type { AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
-import { toCaseClient } from './clientMessages.ts'
-import { toClient } from './myWords.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { toClient, toCaseClient } from './myWords.ts'
+import { formatDay, addDays } from './dateText.ts'
+import type { When } from './appointmentDays.ts'
 
 export const appointmentTitles = ['見面', '丈量', '選材', '水電確認', '木作確認', '驗收', '點交', '家電進場']
 
-type When = Pick<AppointmentInput, 'startsOn' | 'startsAt'>
-
 export function appointmentWhen(appointment: When): string {
   return appointment.startsAt ? `${formatDay(appointment.startsOn)} ${appointment.startsAt}` : formatDay(appointment.startsOn)
-}
-
-export function appointmentDayLabel(startsOn: string, today: string): string {
-  if (startsOn === today) {
-    return '今天'
-  }
-  return startsOn === addDays(today, 1) ? '明天' : ''
-}
-
-export function upcomingAppointments<T extends When>(appointments: T[], today: string): T[] {
-  return appointments.filter((appointment) => appointment.startsOn >= today)
 }
 
 export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' }

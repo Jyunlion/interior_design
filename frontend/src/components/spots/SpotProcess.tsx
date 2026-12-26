@@ -1,10 +1,10 @@
 import type { SpotPhoto } from '../../api/types.ts'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import { nearestPlace, photoDay } from '../../lib/photoSpots.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { usePreloadedPhotos } from '../../lib/usePreloadedPhotos.ts'
 import { useSwipe } from '../../lib/useSwipe.ts'
 import TimeTape from './TimeTape.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { name: string; photos: SpotPhoto[]; at: number; today: string; onMove: (at: number) => void; onOpen: (photoId: number) => void }
 

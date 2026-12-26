@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder } from '../../api/types.ts'
 import { signedAmount } from '../../lib/budgetGap.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { order: ChangeOrder; turn?: 'yours' | 'client'; facts?: ReactNode; children?: ReactNode }
 

@@ -1,4 +1,5 @@
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export function closingPackUrl(origin: string, token: string): string {
   return `${origin}/s/${token}/closing`

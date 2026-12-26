@@ -1,5 +1,5 @@
-import { thumbUrl } from '../../api/client.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { photoId?: number; url: string; src?: string; label: string; onRatio?: (ratio: number) => void }
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
-import { selectionTitle } from '../../lib/selections.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import type { TradeNeeds } from './SelectionForm.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 export type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -16,7 +16,7 @@ function SelectionTradeEditor({ selection, scheduled, suggest, run, onClose }: P
 
   async function store(): Promise<boolean> {
     setBusy(true)
-    const saved = await run(() => api.setSelectionTrade(selection.id, { trade }))
+    const saved = await run(() => selectionsApi.setSelectionTrade(selection.id, { trade }))
     setBusy(false)
     if (saved) {
       onClose()

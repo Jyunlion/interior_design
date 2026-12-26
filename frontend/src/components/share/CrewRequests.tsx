@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewRequest } from '../../api/types.ts'
 import { composeItem, crewRequestPicks, neededChoices, neededLabel, openCount, requestSummary, type CrewRequestPick } from '../../lib/crewRequests.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -11,6 +10,9 @@ import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const statusLabels = { open: '等設計師處理', handled: '設計師已處理' }
 
@@ -57,7 +59,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
     }
     setBusy(true)
     try {
-      onUpdated(await api.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
+      onUpdated(await crewShareApi.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
       signer.remember(name)
       onClose()
     } catch (failure) {
@@ -111,7 +113,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
       </fieldset>
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadCrewRequestPhoto(token, file)}
+        upload={(file) => crewShareApi.uploadCrewRequestPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(-1))}

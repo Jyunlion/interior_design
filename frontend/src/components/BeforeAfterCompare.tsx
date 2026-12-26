@@ -1,7 +1,7 @@
 import { type CSSProperties, useState } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import '../styles/before-after-compare.css'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 type Props = { before: string; after: string; space: string; tags?: [string, string] }
 

@@ -1,7 +1,6 @@
 import type { WorkloadRow } from '../api/types.ts'
-import { monthDay, monthName } from './dateText.ts'
+import { monthDay, monthName, addDays } from './dateText.ts'
 import { addMonths, finishDay, rowKey, type NextCase } from './nextCase.ts'
-import { addDays } from './schedule.ts'
 
 export const shownMonths = 7
 

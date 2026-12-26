@@ -1,7 +1,7 @@
 import { useContext } from 'react'
-import { thumbUrl } from '../api/client.ts'
 import { DimensionsContext } from '../lib/dimensionContext.ts'
 import MeasuredPhotoLink from './MeasuredPhotoLink.tsx'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 type Props = { ids: number[]; srcFor: (id: number) => string; alt: string | ((index: number) => string); className?: string }
 

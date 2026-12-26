@@ -1,6 +1,5 @@
 import '../../styles/chip-strip.css'
 import { useState } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ProposalItemInput } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { canMoveToOption, coverPlace, neighbour, photoDropped, photoMoved, type PhotoPlace, photoToNewSpace, photoToOption, samePlace, withCover, withSection } from '../../lib/proposalLayout.ts'
@@ -10,6 +9,7 @@ import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import type { KeptPhotos } from '../../lib/useKeptPhotos.ts'
 import ErrorText from '../ErrorText.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 const maxTitle = 60
 const maxSpec = 200

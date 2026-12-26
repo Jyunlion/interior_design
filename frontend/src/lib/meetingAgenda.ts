@@ -1,11 +1,12 @@
 import type { AgendaLine, AgendaLineInput, AgendaOption, AgendaOutcome, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
 import { agendaRecordPath, viaAgendaPath } from './agendaPath.ts'
-import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
-import { listPath } from './clientList.ts'
-import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
+import { appointmentWhen } from './appointments.ts'
 import { isAvoided } from './needs.ts'
-import { finalKindNames, gapScreen, neededText, recordScreen } from './finalDesign.ts'
-import { formatDay } from './schedule.ts'
+import { finalKindNames, neededText, recordScreen, gapScreen } from './finalDesign.ts'
+import { formatDay } from './dateText.ts'
+import { listPath } from './casePlaces.ts'
+import { appointmentDayLabel } from './appointmentDays.ts'
+import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
 
 export const agendaTitleLimit = 200
 export const agendaDecisionLimit = 300

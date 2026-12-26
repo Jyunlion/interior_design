@@ -1,6 +1,7 @@
 import type { Proposal, ProposalColor, ProposalInput, ProposalItemInput, ProposalOption, ProposalReaction, ProposalRevision, ProposalSection } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
-import { optionLetter } from './selections.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { optionLetter } from './format.ts'
 
 export const maxProposalOptions = 5
 export const maxProposalSections = 12

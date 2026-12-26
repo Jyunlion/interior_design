@@ -1,7 +1,7 @@
 import type { BorrowedSample } from '../api/types.ts'
 import { toVendor } from './myWords.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const maxBorrowedAtOnce = 20
 

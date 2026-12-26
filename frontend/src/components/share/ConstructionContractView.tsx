@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareConstructionContract, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { revealMessage } from '../../lib/reveal.ts'
-import { addDays, formatDay } from '../../lib/schedule.ts'
 import ContractSheet from '../ContractSheet.tsx'
 import ContractSignatures from '../ContractSignatures.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -12,6 +10,9 @@ import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { shareSignatureUrl } from '../../api/shareUrls.ts'
+import { formatDay, addDays } from '../../lib/dateText.ts'
 
 type Props = UpdateProps & { contract: ShareConstructionContract; questions?: ShareQuestions }
 
@@ -52,7 +53,7 @@ function ConstructionContractView({ token, contract, questions, onUpdated }: Pro
   }, [submitted])
 
   async function sign(name: string, signature: string) {
-    const view = await api.confirmShare(token, name, { signature })
+    const view = await shareApi.confirmShare(token, name, { signature })
     setSubmitted(true)
     return view
   }

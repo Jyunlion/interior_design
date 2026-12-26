@@ -1,5 +1,4 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseClientTodo } from '../api/types.ts'
 import { recordTodoReminder, todoReminderMessage } from '../lib/clientTodoReminders.ts'
 import { combinedReminderMessage } from '../lib/combinedReminder.ts'
@@ -8,6 +7,8 @@ import { shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 import LineShareLink from './LineShareLink.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Options = { caseData: Case; list: CaseClientTodo[]; unit: string; label?: string; onReminded: () => void; className?: string }
 
@@ -37,7 +38,7 @@ export function useCombinedReminder({ caseData, list, unit, label = `LINE 一次
 
   async function prepare() {
     setBusy(true)
-    await attempt(async () => setPrepared({ token: (await api.progressLink(caseData.id)).token, todos: list }))
+    await attempt(async () => setPrepared({ token: (await casePageApi.progressLink(caseData.id)).token, todos: list }))
     setBusy(false)
   }
 

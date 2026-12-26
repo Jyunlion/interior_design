@@ -3,7 +3,7 @@ import { daysWaitingSince, portfolioReminder } from './clientReminders.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
 import { toClient } from './myWords.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export const houseTypes: { key: Exclude<IntakeHouseType, ''>; label: string }[] = [
   { key: 'new', label: '新成屋' },

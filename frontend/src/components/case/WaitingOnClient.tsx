@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { upcomingAppointments } from '../../lib/appointments.ts'
 import { expiryLabel, sentTodos, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
@@ -14,7 +13,6 @@ import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clie
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { foldRows } from '../../lib/foldRows.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -23,6 +21,10 @@ import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoreRows from '../MoreRows.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 
@@ -154,7 +156,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
     if (!open || !hasTodos) {
       return
     }
-    api
+    casePageApi
       .listCaseAppointments(caseData.id)
       .then(({ appointments }) => setVisits(upcomingAppointments(appointments ?? [], todayInTaipei()).filter(awaitsReply).length))
       .catch(() => setVisits(0))

@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../../api/client.ts'
 import { phoneAgreementsApi } from '../../api/phoneAgreements.ts'
 import type { PhoneAgreementDraft, PhoneAgreementKind, PhoneAgreementPlace, PlacedPhoneAgreement } from '../../api/types.ts'
-import { announceAgreement, announceVisit, guessedKind, maxPhoneAgreement, phoneAgreementKinds, phoneAgreementLabels, phoneAgreementMessage, visitChoiceText } from '../../lib/phoneAgreements.ts'
-import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
+import { announceAgreement, guessedKind, maxPhoneAgreement, phoneAgreementKinds, phoneAgreementLabels, phoneAgreementMessage, visitChoiceText, announceVisit } from '../../lib/phoneAgreements.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -12,6 +11,8 @@ import LineShareLink from '../LineShareLink.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import PhoneConfirm from './PhoneConfirm.tsx'
 import '../../styles/phone-agreements.css'
+import { errorMessage } from '../../api/request.ts'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { place: PhoneAgreementPlace; onSaved?: (agreement: PlacedPhoneAgreement) => void; onClose: () => void }
 

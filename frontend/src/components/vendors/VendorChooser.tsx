@@ -1,21 +1,23 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { VendorSummary } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { monthTitle, pairKey, sameVendor, vendorPagePath } from '../../lib/vendorCheck.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { crewsApi } from '../../api/crews.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { month: string; latest: string; vendors: VendorSummary[] | null; onMonth: (by: number) => void; onMerged: () => void; children?: ReactNode }
 
 async function rememberAsOne(one: VendorSummary, other: VendorSummary) {
-  const contacts = await api.listCrewContacts()
+  const contacts = await casePageApi.listCrewContacts()
   const known = contacts.find(({ name }) => name === one.name || name === other.name)
   if (known) {
-    await api.addCrewAlias(known.id, known.name === one.name ? other.name : one.name)
+    await crewsApi.addCrewAlias(known.id, known.name === one.name ? other.name : one.name)
   } else {
-    await api.createCrewContact({ name: one.name, trades: [], phone: '', lineId: '', note: '', aliases: [other.name] })
+    await crewsApi.createCrewContact({ name: one.name, trades: [], phone: '', lineId: '', note: '', aliases: [other.name] })
   }
 }
 

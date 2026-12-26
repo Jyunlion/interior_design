@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api, photoUrl, thumbUrl } from '../api/client.ts'
 import type { FamilyOpinion, Proposal } from '../api/types.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { chosenText, decidedInPerson, hasInPersonNotes, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
 import '../styles/proposal-previous-reply.css'
 import ErrorText from './ErrorText.tsx'
 import ProposalFamily from './ProposalFamily.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 function ReplyPhotos({ label, photos }: { label: string; photos: RepliedPhoto[] }) {
   if (photos.length === 0) {
@@ -55,7 +56,7 @@ function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
   const { caseId, groupId, version } = proposal
 
   useEffect(() => {
-    Promise.all([api.listProposals(caseId), api.listFamilyOpinions(caseId)])
+    Promise.all([casePageApi.listProposals(caseId), casePageApi.listFamilyOpinions(caseId)])
       .then(([proposals, opinions]) => {
         const found = previousReply(proposals, { groupId, version }, new Set(opinions.flatMap(({ proposalId }) => proposalId ?? [])))
         setReply(found)

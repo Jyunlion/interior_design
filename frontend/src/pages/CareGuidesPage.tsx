@@ -1,15 +1,15 @@
-import { api } from '../api/client.ts'
 import type { CareGuideTemplate } from '../api/types.ts'
 import TradeTemplates from '../components/templates/TradeTemplates.tsx'
 import { careGuideRules } from '../lib/careGuides.ts'
 import type { TemplateSource } from '../lib/useTradeTemplates.ts'
+import { listTemplatesApi } from '../api/listTemplates.ts'
 
 const asTemplates = (guides: CareGuideTemplate[]) => guides.map(({ trade, tips, example }) => ({ trade, lines: tips, example }))
 
 const source: TemplateSource = {
-  load: () => api.listCareGuides().then(asTemplates),
-  replace: (lists) => api.replaceCareGuides(lists.map(({ trade, lines }) => ({ trade, tips: lines }))).then(asTemplates),
-  reset: () => api.resetCareGuides().then(asTemplates),
+  load: () => listTemplatesApi.listCareGuides().then(asTemplates),
+  replace: (lists) => listTemplatesApi.replaceCareGuides(lists.map(({ trade, lines }) => ({ trade, tips: lines }))).then(asTemplates),
+  reset: () => listTemplatesApi.resetCareGuides().then(asTemplates),
 }
 
 function CareGuidesPage() {

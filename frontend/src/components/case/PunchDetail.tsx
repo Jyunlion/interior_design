@@ -1,7 +1,6 @@
 import { type KeyboardEvent, useContext, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { api, photoUrl } from '../../api/client.ts'
 import type { PunchItem } from '../../api/types.ts'
 import { CaseDimensionsContext, drawPath, mayDraw } from '../../lib/caseDimensions.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
@@ -19,6 +18,8 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import PunchForm from './PunchForm.tsx'
+import { punchApi } from '../../api/punch.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { caseId: number; item: PunchItem; run: (action: () => Promise<unknown>) => Promise<boolean>; error: string; onEdit: () => void; onClose: () => void }
 
@@ -49,11 +50,11 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
     remove: {
       label: `缺失「${item.description}」`,
       consequence: `${item.fromClient ? '這是業主圈的，會回到「業主圈的」等你回覆' : '業主的驗收連結也不會再列出'}${report ? '，師傅回報的改善紀錄會一起刪除' : ''}。`,
-      onDelete: () => deleteThenReload(run, () => api.deletePunchItem(item.id))().then(onClose),
+      onDelete: () => deleteThenReload(run, () => punchApi.deletePunchItem(item.id))().then(onClose),
     },
   })
 
-  const mark = (done: boolean) => void single.run(() => run(() => api.setPunchItemFixed(item.id, done)))
+  const mark = (done: boolean) => void single.run(() => run(() => punchApi.setPunchItemFixed(item.id, done)))
 
   function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape' && event.currentTarget.contains(event.target as Node) && !event.nativeEvent.isComposing && !editing) {
@@ -81,7 +82,7 @@ function PunchDetail({ caseId, item, run, error, onEdit, onClose }: Props) {
             submitLabel="儲存"
             onCancel={() => setEditing(false)}
             onSubmit={async (input) => {
-              const saved = await run(() => api.updatePunchItem(item.id, input))
+              const saved = await run(() => punchApi.updatePunchItem(item.id, input))
               if (saved) {
                 setEditing(false)
               }

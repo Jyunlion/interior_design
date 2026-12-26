@@ -1,8 +1,10 @@
 import type { ClientEstimate, Estimate, EstimateInput, EstimateLevel, EstimateLineBasis, EstimateLineInput, EstimateRange, EstimateSource, EstimateSuggestion, IntakeHouseType } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatQuantity, moneyExample, parseMoney, parseQuantity, unbrokenMoney } from './format.ts'
 import { businessTax } from './tax.ts'
 import { tradeKey } from './tradeKey.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { rangeText } from './estimateStatus.ts'
 
 export const estimateLevels: { key: EstimateLevel; label: string }[] = [
   { key: 'basic', label: '基本' },
@@ -18,10 +20,6 @@ const maxAreaMilli = 10_000_000
 const maxAmount = 1_000_000_000
 
 const excludedPresets = ['冷氣', '家電', '活動家具', '窗簾', '設計費']
-
-export function estimatePath(caseId: number): string {
-  return `/cases/${caseId}/estimate`
-}
 
 export function levelLabel(level: EstimateLevel): string {
   return estimateLevels.find((option) => option.key === level)?.label ?? ''
@@ -256,17 +254,6 @@ export function sourceText(source: EstimateSource, houseType: string): string {
   const period = from === to ? from : `${from} 到 ${to}`
   const pool = source.sameHouseType || !houseType ? `${source.cases} 個${houseType}舊案` : `全部 ${source.cases} 個舊案（同屋況的不到 ${source.needed} 個）`
   return `建議金額來自你簽過的報價：${pool}，簽約時間 ${period}。${missing}`
-}
-
-export function estimateStatus({ status, givenAt }: Pick<Estimate, 'status' | 'givenAt'>): { status: string; label?: string } {
-  if (status === 'draft') {
-    return { status }
-  }
-  return givenAt ? { status: 'sent', label: '已傳給業主' } : { status: 'draft', label: '還沒傳給業主' }
-}
-
-export function rangeText({ low, high }: EstimateRange): string {
-  return low === high ? unbrokenMoney(low) : `${unbrokenMoney(low)}～${high.toLocaleString('en-US')}`
 }
 
 export function budgetText(budget: number, total: EstimateRange): { text: string; over: boolean } | null {

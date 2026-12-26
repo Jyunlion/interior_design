@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DimensionLine } from '../api/types.ts'
-import { photoUrl } from '../api/client.ts'
 import { type KeptRecord, keepRecord, resumeRecord } from './keptRecord.ts'
 import { keepMeasurePhoto, rememberMeasureSpace, type TakenPhoto } from './measureHandoff.ts'
 import { loadPendingPhotos } from './pendingPhotos.ts'
 import { changesFrom, type Drawing, type MeasureDraft, type WaitingPhoto } from './photoDimensions.ts'
 import { screenUrl } from './photoSizes.ts'
 import { photoScopeOf } from './quickDrafts.ts'
+import { photoUrl } from '../api/fileUrls.ts'
 
 type Held = { url: string; photoId?: number; before: DimensionLine[]; opened: Drawing; measurePhoto: boolean; record: Promise<KeptRecord> | null }
 

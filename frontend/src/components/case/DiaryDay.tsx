@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { SiteLog } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { diaryText } from '../../lib/siteDiary.ts'
 import { siteLogAnchor } from '../../lib/siteLogs.ts'
 import { stopReasonLabel } from '../../lib/stopDays.ts'
@@ -11,6 +9,8 @@ import { useCameIntoView } from '../../lib/useCameIntoView.ts'
 import type { KeptPhotos } from '../../lib/useKeptPhotos.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { log: SiteLog; crews: string[]; kept: KeptPhotos; seenByClient: string; first?: boolean; onOpen: (photoId: number) => void }
 

@@ -1,14 +1,12 @@
-import { signatureUrl } from '../api/client.ts'
 import type { CaseEvent, CaseEventKind } from '../api/caseHistory.ts'
 import { meetingAnchor } from './agendaPath.ts'
-import { installmentPath } from './billingTrigger.ts'
-import { clientItemsAnchor } from './clientItems.ts'
 import { fullDate, taipeiDay } from './dateText.ts'
 import { formatDateTime, formatMoney } from './format.ts'
 import { handoverAnchor } from './handover.ts'
 import { quotePath } from './quoteLinks.ts'
-import { scheduleAnchor } from './schedule.ts'
 import { selectionPath } from './selections.ts'
+import { signatureUrl } from '../api/fileUrls.ts'
+import { scheduleAnchor, installmentPath, clientItemsAnchor } from './casePlaces.ts'
 
 export type HistoryFilter = 'confirm' | 'all' | 'client' | 'sent' | 'money' | 'dates' | 'phone'
 

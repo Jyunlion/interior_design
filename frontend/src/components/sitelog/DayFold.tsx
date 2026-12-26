@@ -1,7 +1,7 @@
 import type { StopReason } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { type LaborReport, laborReportsText, stopReasonChoices, stopReasonLabel } from '../../lib/stopDays.ts'
 import LogFold from './LogFold.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = {
   day: string

@@ -136,3 +136,18 @@ export function tapeRatio(value: number, total: number): number {
   }
   return Math.min(Math.max(value / total, 0), 1)
 }
+
+export function changeAmountText(total: number): string {
+  if (total === 0) {
+    return '金額不變'
+  }
+  return total > 0 ? `追加 ${formatMoney(total)}` : `減少 ${formatMoney(-total)}`
+}
+
+export function quantityText(quantity: number): string {
+  return quantity > 1 ? ` ×${quantity}` : ''
+}
+
+export function optionLetter(index: number): string {
+  return String.fromCharCode(65 + index)
+}

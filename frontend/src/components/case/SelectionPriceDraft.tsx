@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
 import { signedMoney, untaxedNote } from '../../lib/selectionPrice.ts'
-import { earlierChangeOrder, priceOwed, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
+import { earlierChangeOrder, priceOwed, unbilledDifferences } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { caseId: number; selections: Selection[]; taxRate: number; unsignedQuote: boolean; signed: boolean; onOpen: (selection: Selection) => void; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
@@ -22,7 +24,7 @@ function PriceDraft({ caseId, selections, taxRate, unsignedQuote, signed, onOpen
   async function createDraft() {
     setBusy(true)
     try {
-      const order = await api.selectionChangeOrder(
+      const order = await selectionsApi.selectionChangeOrder(
         caseId,
         priced.map((selection) => selection.id),
       )
@@ -36,7 +38,7 @@ function PriceDraft({ caseId, selections, taxRate, unsignedQuote, signed, onOpen
   async function settle() {
     setBusy(true)
     await run(() =>
-      api.settleSelectionPrices(
+      selectionsApi.settleSelectionPrices(
         caseId,
         priced.map((selection) => selection.id),
         true,

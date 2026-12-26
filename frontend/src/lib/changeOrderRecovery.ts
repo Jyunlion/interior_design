@@ -1,6 +1,6 @@
 import type { LineItem, Selection } from '../api/types.ts'
 import { blankItem, toDraftItems, type DraftItem } from './items.ts'
-import { selectionTitle } from './selections.ts'
+import { selectionTitle } from './selectionDecisions.ts'
 
 export type ChangeOrderRecovery = {
   drafts: DraftItem[]

@@ -4,13 +4,13 @@ import type { ShareSiteWall, SiteWallTrade } from '../../api/types.ts'
 import { groupBySpace } from '../../lib/clientList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lightPending } from '../../lib/lights.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { closedDays, comingVisits, offDaysAhead, openDays, openLists } from '../../lib/siteWall.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import '../../styles/needs.css'
 import '../../styles/site-wall-share.css'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 function Spaces<T extends { id: number; space: string }>({ title, lines, show }: { title: string; lines: T[]; show: (line: T) => ReactNode }) {
   return (

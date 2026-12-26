@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { firstMeetingAnswerInput, firstMeetingApplyInput, firstMeetingPhotosInput, firstMeetingQuestionInput, firstMeetingRetireInput } from './pageInputs.ts'
 import type { FirstMeeting, FirstMeetingAnswer, FirstMeetingApplyInput, FirstMeetingPhotosInput, FirstMeetingQuestion } from './types.ts'
+import { request } from './request.ts'
 
 export const firstMeetingApi = {
   get: (caseId: number) => request<FirstMeeting>('GET', `/cases/${caseId}/first-meeting`),

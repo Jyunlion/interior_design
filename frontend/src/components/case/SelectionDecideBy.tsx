@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import type { SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { missesOnlyLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import LeadTimePicks from './LeadTimePicks.tsx'
 import '../../styles/selection-decisions.css'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { title: string; decision: SelectionDecision; onSave: (day: string | null, leadDays?: number) => Promise<boolean> }
 

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { documentFileUrl } from '../../api/client.ts'
 import { thumbOf } from '../../api/plans.ts'
 import { drawingAnchor, drawingPath } from '../../lib/drawingUpdates.ts'
 import type { DocumentGroup } from '../../lib/documents.ts'
 import { fillPicture } from '../../lib/drawingPicture.ts'
 import type { SheetStatus } from '../../lib/drawingStatus.ts'
 import { formatNearDate } from '../../lib/format.ts'
+import { documentFileUrl } from '../../api/fileUrls.ts'
 
 type Props = { sheet: DocumentGroup; status: SheetStatus | null }
 

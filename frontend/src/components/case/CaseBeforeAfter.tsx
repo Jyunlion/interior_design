@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, Case, CaseBeforeAfter as CaseBeforeAfterData, PairablePhoto } from '../../api/types.ts'
 import { groupPairablePhotos, maxBeforeAfterPairs, maxSpaceLength, movedIds } from '../../lib/beforeAfter.ts'
 import { useCaseRooms } from '../../lib/caseRooms.ts'
 import { ownRoomsFirst } from '../../lib/roomOffers.ts'
 import { roomOfSpace } from '../../lib/roomOfSpace.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -13,6 +11,11 @@ import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
 import { type KeptPhotos, useKeptPhotos } from '../../lib/useKeptPhotos.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { punchApi } from '../../api/punch.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Side = 'before' | 'after'
 type Draft = {
@@ -251,7 +254,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    casePageApi
       .listBeforeAfter(caseData.id)
       .then((loaded) => {
         if (isLatest()) {
@@ -303,7 +306,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
       )}
       {full && <p className="hint">最多 {maxBeforeAfterPairs} 組，要再加請先刪掉一組。</p>}
       <RowEditor rows={rows} row="new">
-        <PairForm initial={emptyDraft} isNew caseId={caseData.id} photos={data.photos} onSave={(input) => run(() => api.createBeforeAfter(caseData.id, input), 'new')} onCancel={() => rows.close('new')} />
+        <PairForm initial={emptyDraft} isNew caseId={caseData.id} photos={data.photos} onSave={(input) => run(() => punchApi.createBeforeAfter(caseData.id, input), 'new')} onCancel={() => rows.close('new')} />
       </RowEditor>
       {data.pairs.length > 0 && (
         <ul className="group">
@@ -315,7 +318,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
                     initial={{ space: pair.space, beforePhotoId: pair.beforePhotoId, afterPhotoId: pair.afterPhotoId }}
                     caseId={caseData.id}
                     photos={data.photos}
-                    onSave={(input) => run(() => api.updateBeforeAfter(pair.id, input), pair.id)}
+                    onSave={(input) => run(() => punchApi.updateBeforeAfter(pair.id, input), pair.id)}
                     onCancel={() => rows.close(pair.id)}
                   />
                 </RowEditor>
@@ -328,9 +331,9 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
                 readOnly={Boolean(caseData.archivedAt)}
                 first={index === 0}
                 last={index === data.pairs.length - 1}
-                onMove={(delta) => void run(() => api.reorderBeforeAfter(caseData.id, movedIds(ids, pair.id, delta)))}
+                onMove={(delta) => void run(() => punchApi.reorderBeforeAfter(caseData.id, movedIds(ids, pair.id, delta)))}
                 onEdit={() => rows.open(pair.id)}
-                onDelete={() => void run(() => api.deleteBeforeAfter(pair.id))}
+                onDelete={() => void run(() => punchApi.deleteBeforeAfter(pair.id))}
               />
             ),
           )}

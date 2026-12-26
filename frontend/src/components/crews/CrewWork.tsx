@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewContactAssignment } from '../../api/types.ts'
-import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import MoreRows from '../MoreRows.tsx'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = { visits: CrewContactAssignment[]; today: string }
 

@@ -1,4 +1,3 @@
-import { cabinetsApi } from '../../api/client.ts'
 import type { CabinetAdditionInput, CabinetLine, ClientCabinets } from '../../api/types.ts'
 import { blankCabinetRequest, cabinetChanges, cabinetListed, cabinetTitle, maxCabinetName } from '../../lib/cabinets.ts'
 import { wholeHome } from '../../lib/clientList.ts'
@@ -9,6 +8,7 @@ import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   storage: 'cabinet',
@@ -52,8 +52,8 @@ const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
       </label>
     </>
   ),
-  confirm: cabinetsApi.confirm,
-  askChange: cabinetsApi.askChange,
+  confirm: shareApi.confirmCabinets,
+  askChange: shareApi.askCabinetsChange,
   read: (view) => view.cabinets,
 }
 

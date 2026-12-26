@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { SettlementTransfer as Transfer, ShareView } from '../../api/types.ts'
 import { unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
-import { dismissedReportNotice, transferReportedLabel } from '../../lib/payments.ts'
 import { TransferForm } from './TransferReport.tsx'
+import { transferReportedLabel, dismissedReportNotice } from '../../lib/paymentText.ts'
 
 type Props = { token: string; transfer: Transfer; onUpdated: (view: ShareView) => void }
 

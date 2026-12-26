@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
-import { api } from '../../api/client.ts'
 import type { CrewAssignment, CrewLaborDay } from '../../api/types.ts'
 import { designerLaborLine, maxLaborNote, maxLaborWorkers, parseWorkers } from '../../lib/crewLabor.ts'
 import { monthDay } from '../../lib/dateText.ts'
@@ -10,6 +9,7 @@ import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import { visitsApi } from '../../api/visits.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -96,7 +96,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
   }
   const days = assignment.laborDays ?? []
   const line = designerLaborLine(assignment.dayRate, days, assignment.chargedPay ?? assignment.claimedPay, assignment.directPay)
-  const save = (workOn: string, workers: number, note: string) => run(() => api.setCrewLaborDay(assignment.id, workOn, { workers, note }))
+  const save = (workOn: string, workers: number, note: string) => run(() => visitsApi.setCrewLaborDay(assignment.id, workOn, { workers, note }))
 
   return (
     <div className="crew-row__pay-line">
@@ -128,7 +128,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
                       action="刪除"
                       actionLabel={`刪除 ${monthDay(day.workOn)} 出工`}
                       consequence={`${day.reportedBy ? `這是${day.reportedBy}回報的，` : ''}工錢會少算這一天。`}
-                      onDelete={deleteThenReload(run, () => api.deleteCrewLaborDay(assignment.id, day.workOn))}
+                      onDelete={deleteThenReload(run, () => visitsApi.deleteCrewLaborDay(assignment.id, day.workOn))}
                     />
                   </div>
                 </>

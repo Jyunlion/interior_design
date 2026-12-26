@@ -1,10 +1,8 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
-import { installmentPath } from './billingTrigger.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
 import { monthDay } from './dateText.ts'
 import { formatNearDate, unbrokenMoney } from './format.ts'
-import { materialOrdersAnchor } from './materialOrders.ts'
 import { studioCostPath } from './studioCosts.ts'
+import { materialOrdersAnchor, crewClaimsAnchor, installmentPath } from './casePlaces.ts'
 
 export type CashFlowMode = 'all' | 'confirmed'
 

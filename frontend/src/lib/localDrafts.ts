@@ -2,37 +2,11 @@ import type { MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; crews?: string[]; captions?: PhotoCaptions; savedAt: string }
 
 export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; exclusions?: string[]; savedAt: string }
-
-type Fields = Record<string, unknown>
-
-export function isFields(value: unknown): value is Fields {
-  return typeof value === 'object' && value !== null
-}
-
-export function load<T>(key: string, valid: (value: Fields) => boolean): T | null {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) {
-      return null
-    }
-    const parsed: unknown = JSON.parse(raw)
-    return isFields(parsed) && valid(parsed) ? (parsed as T) : null
-  } catch {
-    return null
-  }
-}
-
-export function store(key: string, value: object): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    return
-  }
-}
 
 export function clear(key: string): void {
   try {

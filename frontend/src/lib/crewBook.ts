@@ -1,8 +1,8 @@
 import type { CrewBookEntry, CrewBookVisit, CrewContact, CrewContactAssignment } from '../api/types.ts'
 import { matchesContact, noTradeLabel } from './crews.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 import { tradeKey } from './tradeKey.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const bookDays = 14
 const recentDays = 90

@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type CaseLookback, caseLookbackApi } from '../api/caseLookback.ts'
-import { ApiError } from '../api/client.ts'
 import { makeLookback, makeLookbackTrade } from '../test/caseLookback.ts'
 import CaseLookbackPage from './CaseLookbackPage.tsx'
+import { ApiError } from '../api/request.ts'
 
 const tiles = { id: 5, name: '浴室貼磚', unit: '坪', brandModel: '', caseCost: 3000, from: 3000, to: 3360 }
 const patch = { id: 6, name: '牆面修補', unit: '處', brandModel: '', caseCost: 800, from: 750, to: 896 }

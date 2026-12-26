@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone, StopNotice, StopNoticeBilling } from '../api/types.ts'
 import { requestLineLabel } from '../lib/activeSend.ts'
 import { billingByCase, paymentMessage } from '../lib/payments.ts'
@@ -12,6 +11,8 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
 import StudioGateNotice from './StudioGateNotice.tsx'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = { notice: Pick<StopNotice, 'cases' | 'billing'> }
 
@@ -29,7 +30,7 @@ function PreBreakBilling({ notice }: Props) {
   async function request(item: StopNoticeBilling) {
     setBusyId(item.milestoneId)
     try {
-      const milestone = await api.requestPayment(item.milestoneId)
+      const milestone = await paymentsApi.requestPayment(item.milestoneId)
       setRequested((current) => ({ ...current, [item.milestoneId]: milestone }))
       setLatestId(item.milestoneId)
       setError('')

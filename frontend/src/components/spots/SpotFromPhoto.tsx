@@ -1,6 +1,5 @@
 import { type CSSProperties, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import { type CaseSpots, photoSpotsApi } from '../../api/photoSpots.ts'
 import type { PhotoSpot } from '../../api/types.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
@@ -11,6 +10,8 @@ import { useSingleRun } from '../../lib/useSingleRun.ts'
 import { useGoBack } from '../../lib/useSpotCase.ts'
 import CameraBar from './CameraBar.tsx'
 import SpotNameField from './SpotNameField.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = CaseSpots & { photoId: number; backTo: string }
 

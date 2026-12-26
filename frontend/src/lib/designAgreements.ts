@@ -1,11 +1,12 @@
 import type { DesignAgreement, DesignAgreementInput, DesignCreditMode, DesignFeeMode, DesignInstallment } from '../api/types.ts'
 import { designCreditOf } from './designCredit.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatMoney, formatQuantity, lineAmount, moneyExample, parseMoney, parseQuantity, parseWholeNumber } from './format.ts'
 import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
 import { maxQuoteValidDaysAway } from './quoteValidity.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { quoteAmounts } from './tax.ts'
+import { formatDay, addDays } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const maxDeliverables = 15
 export const maxInstallments = 8

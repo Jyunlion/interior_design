@@ -1,5 +1,5 @@
-import { thumbUrl } from '../../api/client.ts'
 import { borrowedPhotoUrl } from '../../api/borrowed.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 function SamplePhoto({ photoId, title }: { photoId: number; title: string }) {
   return photoId ? (

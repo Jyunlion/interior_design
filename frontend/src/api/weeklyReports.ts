@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { weeklyReportInput, weeklyReportReminderInput } from './pageInputs.ts'
 import type { WeeklyReportInput, WeeklyReportReminderInput, WeeklyReports } from './types.ts'
+import { request } from './request.ts'
 
 export const weeklyReportsApi = {
   ofCase: (caseId: number) => request<WeeklyReports>('GET', `/cases/${caseId}/weekly-reports`),

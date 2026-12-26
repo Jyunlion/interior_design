@@ -1,7 +1,6 @@
 import type { TaskSnooze, TaskSnoozeClearInput } from '../api/types.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, addDays } from './dateText.ts'
 import type { HomeItem, HomeTask } from './homeTasks.ts'
-import { addDays } from './schedule.ts'
 import type { TodayTask } from './todayTasks.ts'
 
 export type SnoozeOption = { label: string; until: string; date: string }

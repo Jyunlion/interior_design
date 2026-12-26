@@ -1,10 +1,9 @@
 import type { CrewContact, CrewPriceLine, CrewPriceLineInput, CrewPriceQuantity, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { formatMoney, formatQuantity, lineAmount, parseQuantity } from './format.ts'
+import { formatMoney, lineAmount, parseQuantity } from './format.ts'
 import { draftAmount, type DraftItem } from './items.ts'
 import { toCrew } from './myWords.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
-
-export const crewPricesAnchor = 'crew-prices'
+import { lineTitle } from './workOrderText.ts'
 
 export const maxAskedLines = 60
 
@@ -108,14 +107,6 @@ export function pricedOldContent(request: Pick<CrewPriceRequest, 'lines'>, quote
 
 export function changedWords({ quantity, material }: PricedOld): string {
   return [quantity && '數量', material && '材料'].filter(Boolean).join('和')
-}
-
-export function quantityText(quantityMilli: number, unit: string): string {
-  return `${formatQuantity(quantityMilli)} ${unit}`
-}
-
-export function lineTitle(line: Pick<CrewPriceLine, 'name' | 'space'>): string {
-  return line.space ? `${line.space}・${line.name}` : line.name
 }
 
 export type RankedQuote = { quote: CrewPriceQuote; expired: boolean; complete: boolean; lowest: boolean }

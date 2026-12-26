@@ -1,12 +1,12 @@
-import { api } from '../../api/client.ts'
 import { quickApi } from '../../api/quick.ts'
 import { payeeOptions, payeeTrade } from '../../lib/crews.ts'
 import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { quickPayees } from '../../lib/quickPayees.ts'
-import { crewsOnDay } from '../../lib/schedule.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { ExpenseForm } from '../case/ExpensesTab.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { crewsOnDay } from '../../lib/crewsOnDay.ts'
 
 type Props = {
   target: { id: number; name: string }
@@ -17,10 +17,10 @@ type Props = {
 }
 
 function QuickExpense({ target, day, kept, submitLabel, onSubmit }: Props) {
-  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contactsInfo = useLoaded('crew-contacts', casePageApi.listCrewContacts)
   const usualInfo = useLoaded('expense-payees', quickApi.listPayees)
-  const expenses = useLoaded(`expenses:${target.id}`, () => api.listExpenses(target.id))
-  const schedule = useLoaded(`schedule:${target.id}`, () => api.listCaseSchedule(target.id))
+  const expenses = useLoaded(`expenses:${target.id}`, () => casePageApi.listExpenses(target.id))
+  const schedule = useLoaded(`schedule:${target.id}`, () => casePageApi.listCaseSchedule(target.id))
   const contacts = contactsInfo.value ?? []
   const usual = usualInfo.value ?? []
   const inCase = (expenses.value ?? []).map((expense) => expense.payee)

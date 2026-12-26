@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { firstMeetingApi } from '../../api/firstMeeting.ts'
 import { inspirationPhotoUrl } from '../../api/inspirations.ts'
 import type { FirstMeeting, Inspiration, ProposalReaction } from '../../api/types.ts'
@@ -16,6 +15,7 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import InspirationBoard from '../InspirationBoard.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 const surveyStyleNeeds = ['intake:stylesLiked', 'intake:stylesDisliked']
 const opinionWords: Record<ProposalReaction, string> = { like: '喜歡', dislike: '不喜歡' }

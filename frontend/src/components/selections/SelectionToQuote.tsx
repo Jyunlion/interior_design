@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Quote } from '../../api/types.ts'
 import { rewriteQuote, trialBase, trialContent } from '../../lib/applyQuoteTrial.ts'
 import { overLimit, overLimitText } from '../../lib/clientLimit.ts'
@@ -17,6 +16,9 @@ import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
 import '../../styles/selection-quote.css'
+import { quotesApi } from '../../api/quotes.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Offered = Extract<InQuote, { pick: QuotePick }>
 
@@ -102,7 +104,7 @@ function Offer({ quote, limit, inQuote, run, onPlaced, onOutdated }: Omit<Props,
   async function place() {
     setError('')
     try {
-      const latest = await api.getQuote(quote.id)
+      const latest = await quotesApi.getQuote(quote.id)
       if (latest.status !== quote.status || quoteBasis(latest) !== quoteBasis(quote)) {
         onOutdated()
         return
@@ -166,7 +168,7 @@ function Offer({ quote, limit, inQuote, run, onPlaced, onOutdated }: Omit<Props,
 
 function SelectionToQuote({ quoteId, limit, inQuote, run, onPlaced }: Props) {
   const [outdated, setOutdated] = useState(false)
-  const loaded = useLoaded(`to-quote:${quoteId}`, () => api.getQuote(quoteId))
+  const loaded = useLoaded(`to-quote:${quoteId}`, () => quotesApi.getQuote(quoteId))
   const { selection } = inQuote.pick
   const quote = loaded.value
 
@@ -190,7 +192,7 @@ function SelectionToQuote({ quoteId, limit, inQuote, run, onPlaced }: Props) {
       {loaded.phase === 'loading' && <p className="muted">載入報價中…</p>}
       {quote && <Offer key={`${quote.status}:${quoteBasis(quote)}`} quote={quote} limit={limit} inQuote={inQuote} run={run} onPlaced={onPlaced} onOutdated={reload} />}
       {inQuote.pick.replaced.length === 0 && (
-        <button type="button" className="button button--quiet button--small to-quote__skip" onClick={() => void run(() => api.settleSelectionPrices(selection.caseId, [selection.id], true))}>
+        <button type="button" className="button button--quiet button--small to-quote__skip" onClick={() => void run(() => selectionsApi.settleSelectionPrices(selection.caseId, [selection.id], true))}>
           不用算進報價
         </button>
       )}

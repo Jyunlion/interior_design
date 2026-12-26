@@ -1,5 +1,4 @@
 import { Suspense, useContext, useEffect, useRef, useState } from 'react'
-import { api, photoUrl } from '../../api/client.ts'
 import type { DimensionLine, PhotoCaptions } from '../../api/types.ts'
 import { CaseDimensionsContext, mayDraw } from '../../lib/caseDimensions.ts'
 import { DimensionsContext } from '../../lib/dimensionContext.ts'
@@ -12,6 +11,8 @@ import PhotoMarkup from '../PhotoMarkup.tsx'
 import PhotoUploader, { type PhotoIdsChange } from '../PhotoUploader.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/site-log.css'
+import { photosApi } from '../../api/photos.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   caseId?: number
@@ -28,7 +29,7 @@ type Props = {
 }
 
 function LogPhotos({ caseId, caseName = '', upload, photoIds, onChange, captions = {}, onCaptions, ...uploading }: Props) {
-  const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
+  const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
   const [marking, setMarking] = useState<number | null>(null)
   const { carry, linesOf } = useContext(DimensionsContext)
   const dimensions = useContext(CaseDimensionsContext)

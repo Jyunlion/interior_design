@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { api, ApiError, designStepsApi, errorMessage } from '../../api/client.ts'
 import type { DesignDateChange } from '../../api/types.ts'
 import { designDateChangeText } from '../../lib/designSchedule.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { ApiError, errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = UpdateProps & { changes: DesignDateChange[]; onSent: (text: string) => void }
 
@@ -17,14 +18,14 @@ function DesignDateChanges({ token, changes, onUpdated, onSent }: Props) {
   async function acknowledge() {
     setBusy(true)
     try {
-      const view = await designStepsApi.acknowledgeDates(token, changes.map(({ stepId, dueOn }) => ({ stepId, dueOn })))
+      const view = await shareApi.acknowledgeDesignDates(token, changes.map(({ stepId, dueOn }) => ({ stepId, dueOn })))
       setError('')
       onSent('已告訴設計師您知道了，謝謝。')
       onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
       if (failure instanceof ApiError && failure.status === 409) {
-        const latest = await api.getShare(token).catch(() => null)
+        const latest = await shareApi.getShare(token).catch(() => null)
         if (latest?.kind === 'progress') {
           onUpdated(latest)
         }

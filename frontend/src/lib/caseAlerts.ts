@@ -1,12 +1,11 @@
 import { waitingClientAnchor } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
-import { formatDay } from './schedule.ts'
 import { compareRank, urgencyOf, type Ranked } from './taskRank.ts'
-import type { TaskGroup } from './todayTasks.ts'
 import { caseTodosAnchor, dueLabel, dueState } from './todos.ts'
-import { warrantyCheckinAnchor } from './warranty.ts'
+import { formatDay } from './dateText.ts'
+import { crewClaimsAnchor, warrantyCheckinAnchor } from './casePlaces.ts'
+import type { TaskGroup } from './taskOrder.ts'
 
 export const caseSections = [waitingClientAnchor, caseTodosAnchor, crewRequestsAnchor, crewClaimsAnchor, warrantyCheckinAnchor] as const
 

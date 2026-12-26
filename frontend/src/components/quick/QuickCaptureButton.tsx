@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { store } from '../../lib/localDrafts.ts'
 import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
 import { showQuickPageCase, type QuickPageCase } from '../../lib/quickPageCase.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
 import QuickButton from './QuickButton.tsx'
+import { store } from '../../lib/deviceStore.ts'
 
 type Props = { pageCase?: QuickPageCase }
 

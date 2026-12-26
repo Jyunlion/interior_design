@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../../api/client.ts'
 import type { CrewAssignment, StopDays, WorkCalendar } from '../../api/types.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { laborReportsOn, laborReportsText, stopAdjustment, stopReasonLabel, stopSplitText, stopSummary, type StopFacts } from '../../lib/stopDays.ts'
+import { casePageApi } from '../../api/casePage.ts'
 
 const noStops: StopDays = { days: [], lastChangeOn: '' }
 
@@ -14,11 +14,11 @@ function CaseStopDays({ caseId, finishOn, calendar, onFacts }: Props) {
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
 
   useEffect(() => {
-    api
+    casePageApi
       .listStopDays(caseId)
       .then((loaded) => setStops({ days: loaded.days ?? [], lastChangeOn: loaded.lastChangeOn }))
       .catch(() => setStops(noStops))
-    api
+    casePageApi
       .listCaseSchedule(caseId)
       .then(setSchedule)
       .catch(() => setSchedule([]))

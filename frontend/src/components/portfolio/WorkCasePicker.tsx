@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
-import { api, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
 import { newWorkOfCasePath, newWorkPath } from '../../lib/portfolioPlaces.ts'
 import { listRealCases } from '../../lib/realCases.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 async function everyCase(): Promise<Case[]> {
   const [open, archived] = await Promise.all([listRealCases(), api.listCases(true)])

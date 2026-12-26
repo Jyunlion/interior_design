@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import { agreedPayMessage, payTermsOf, payTermsText, type SavedAgreedPay } from '../lib/crewPay.ts'
 import { lineShareUrl, shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   saved: SavedAgreedPay
@@ -20,7 +21,7 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
   async function attachLink() {
     setBusy(true)
     try {
-      setToken((await api.crewAssignmentLink(saved.id)).token)
+      setToken((await casePageApi.crewAssignmentLink(saved.id)).token)
       setSent(false)
       setError('')
     } catch (failure) {

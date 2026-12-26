@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSummary, CrewReadiness, ReadinessGap } from '../api/types.ts'
-import { homeReadiness, nothingMissingText, readinessCaseList, readinessDetail, readinessGapText, readinessPath } from './crewReadiness.ts'
+import { homeReadiness, readinessCaseList, readinessDetail, readinessPath } from './crewReadiness.ts'
+import { nothingMissingText, readinessGapText } from './readinessGaps.ts'
 
 const today = '2026-12-21'
 

@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import { ChangeOrdersTab, DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab } from '../components/case/lazyTabs.ts'
@@ -23,14 +22,12 @@ import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
-import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { urgentAlerts, type CaseSection } from '../lib/caseAlerts.ts'
 import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
 import { sectionInHash, useCaseSection } from '../lib/useCaseSection.ts'
 import { caseHistoryPath } from '../lib/caseHistoryPath.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
-import { warrantyCheckinAnchor } from '../lib/warranty.ts'
 import { caseTabParam, caseTabs, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { caseDots } from '../lib/caseTabDots.ts'
 import { visibleDesignStage } from '../lib/designStage.ts'
@@ -48,6 +45,9 @@ import { useWhenRecorded } from '../lib/recorded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/case-tabs.css'
 import '../styles/case-desk.css'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
+import { crewClaimsAnchor, warrantyCheckinAnchor } from '../lib/casePlaces.ts'
 
 const tabLoading = <p className="muted">載入中…</p>
 
@@ -154,7 +154,7 @@ function CaseDetailPage() {
     void navigate(-1)
   }
 
-  const { load: reload } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
+  const { load: reload } = useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
 
   useWhenRecorded(caseId, reload)
 

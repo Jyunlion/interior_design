@@ -1,7 +1,7 @@
 import type { SpaceSheet } from '../api/types.ts'
 import { isGenericTitle } from './proposalCaptions.ts'
 import type { SpreadPhoto } from './proposalSpread.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 function asPhoto(photoId: number, label: string, place: string, { title = '', spec = '' } = {}): SpreadPhoto {
   return { item: { id: photoId, photoId, title, spec, reaction: '' }, label, title, spec, place }

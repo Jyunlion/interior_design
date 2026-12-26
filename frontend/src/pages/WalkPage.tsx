@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import type { PunchItemInput } from '../api/types.ts'
 import CameraView from '../components/spots/CameraView.tsx'
 import DefectDetails from '../components/walk/DefectDetails.tsx'
@@ -14,6 +13,7 @@ import { useHeldShot } from '../lib/useHeldShot.ts'
 import { type OpenWalk, punchTabPath, usePunchWalk } from '../lib/usePunchWalk.ts'
 import { useGoBack } from '../lib/useSpotCase.ts'
 import { useSwipe } from '../lib/useSwipe.ts'
+import { errorMessage } from '../api/request.ts'
 
 function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
   const camera = useCamera()

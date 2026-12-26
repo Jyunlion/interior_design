@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, CaseClientTodo } from '../api/types.ts'
 import { waitingClientAnchor } from '../lib/attention.ts'
 import { recordTodoReminder, remindersDue, todoReminderMessage } from '../lib/clientTodoReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = { caseData: Case; onReminded: (caseId: number) => void }
 

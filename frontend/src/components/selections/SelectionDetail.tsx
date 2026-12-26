@@ -1,18 +1,17 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, photoUrl, surfacesApi } from '../../api/client.ts'
 import type { Case, FamilyOpinion, Selection, SelectionTakeBack } from '../../api/types.ts'
 import { familyComments } from '../../lib/family.ts'
-import { todayInTaipei } from '../../lib/format.ts'
+import { todayInTaipei, optionLetter } from '../../lib/format.ts'
 import { isOpenPlace, placeStateText, type MaterialPlace } from '../../lib/materialWall.ts'
-import { materialOrderDatesLine, materialOrdersAnchor } from '../../lib/materialOrders.ts'
+import { materialOrderDatesLine } from '../../lib/materialOrders.ts'
 import { overLimit } from '../../lib/clientLimit.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { quoteTrialPath } from '../../lib/quoteTrialPath.ts'
 import { placeInQuote } from '../../lib/selectionQuote.ts'
 import { signedMoney } from '../../lib/selectionPrice.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
-import { emptySelection, openPriceNote, optionLetter, selectionAnchor } from '../../lib/selections.ts'
+import { emptySelection, openPriceNote, selectionAnchor } from '../../lib/selections.ts'
 import { measuredQuantity } from '../../lib/selectionSwap.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
@@ -33,6 +32,10 @@ import OverLimitNote from '../OverLimitNote.tsx'
 import SendSelection from './SendSelection.tsx'
 import SwapWarnings from './SwapWarnings.tsx'
 import SelectionTradeEditor from './SelectionTradeEditor.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
 
 const SelectionToQuote = lazy(() => import('./SelectionToQuote.tsx'))
 
@@ -71,8 +74,8 @@ function useAdding(asked: number) {
 
 async function loadSwap(original: Selection) {
   const [swap, measured] = await Promise.all([
-    api.selectionSwap(original.id),
-    original.quantityMilli ? undefined : surfacesApi.get(original.caseId).then(
+    selectionsApi.selectionSwap(original.id),
+    original.quantityMilli ? undefined : casePageApi.getSurfaces(original.caseId).then(
       (schedule) => measuredQuantity(schedule, original.id),
       () => undefined,
     ),
@@ -154,7 +157,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
             業主說：{comment}
           </p>
         ))}
-        {(choosing || changing) && waiting.decision && <SelectionDecideBy title={title} decision={waiting.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(waiting.id, day, leadDays))} />}
+        {(choosing || changing) && waiting.decision && <SelectionDecideBy title={title} decision={waiting.decision} onSave={(day, leadDays) => run(() => selectionsApi.setSelectionDecideBy(waiting.id, day, leadDays))} />}
         {(choosing || changing) && <SendSelection key={waiting.id} caseData={caseData} title={title} options={offered} run={run} />}
         {pick && unsignedQuote && (
           <Suspense fallback={<p className="muted">載入中…</p>}>
@@ -182,7 +185,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
               suggest={suggest}
               tradeNeeds={tradeNeeds}
               onCancel={() => setAdding(false)}
-              onSubmit={(filled) => run(async () => onAdded((await api.createSelection(caseId, filled)).id))}
+              onSubmit={(filled) => run(async () => onAdded((await selectionsApi.createSelection(caseId, filled)).id))}
               onDone={() => setAdding(false)}
             />
           </OpenedForm>
@@ -216,7 +219,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
             <Fact label="價差">
               {priceNote}
               {first.priceSettled && (
-                <button type="button" className="button button--quiet button--small" aria-label={`${signed ? '改成要開變更單' : '改成要算進報價'}：${title}`} onClick={() => void run(() => api.settleSelectionPrices(caseId, [id], false))}>
+                <button type="button" className="button button--quiet button--small" aria-label={`${signed ? '改成要開變更單' : '改成要算進報價'}：${title}`} onClick={() => void run(() => selectionsApi.settleSelectionPrices(caseId, [id], false))}>
                   {signed ? '改成要開' : '改成要算'}
                 </button>
               )}
@@ -231,7 +234,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
             <Fact label="工種">
               {place.trade || <span className="muted">沒設</span>}
               {untraded && (
-                <button type="button" className="button button--secondary button--small" onClick={() => void run(() => api.setSelectionTrade(untraded.id, { trade: suggested ?? '' }))}>
+                <button type="button" className="button button--secondary button--small" onClick={() => void run(() => selectionsApi.setSelectionTrade(untraded.id, { trade: suggested ?? '' }))}>
                   設為{suggested}
                 </button>
               )}
@@ -245,7 +248,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
           {suppliedId !== undefined && (
             <Fact label="叫料">
               師傅自備
-              <button type="button" className="button button--quiet button--small" aria-label={`改成要訂：${title}`} onClick={() => void run(() => api.setSelectionsCrewSupplied(caseId, [suppliedId], false))}>
+              <button type="button" className="button button--quiet button--small" aria-label={`改成要訂：${title}`} onClick={() => void run(() => selectionsApi.setSelectionsCrewSupplied(caseId, [suppliedId], false))}>
                 改成要訂
               </button>
             </Fact>

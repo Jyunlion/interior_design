@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import type { FamilyOpinion, Proposal, ProposalOption } from '../api/types.ts'
 import { likedBy, photoOpinion, whoSaid } from '../lib/family.ts'
 import { reactionSummary } from '../lib/proposals.ts'
@@ -10,6 +9,7 @@ import '../styles/proposal-overview.css'
 import FamilyNames from './FamilyNames.tsx'
 import KeepPhoto, { KeepPhotoNotice } from './KeepPhoto.tsx'
 import ProposalBoard from './ProposalBoard.tsx'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 const shownPhotos = 4
 

@@ -1,7 +1,6 @@
 import { type ReactNode, Suspense, useState } from 'react'
 import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import { repairSectionId, warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
@@ -46,6 +45,7 @@ import WarrantyCard from './WarrantyCard.tsx'
 import WeekAhead from './WeekAhead.tsx'
 import WeeklyStories from './WeeklyStories.tsx'
 import '../../styles/finished-home.css'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 

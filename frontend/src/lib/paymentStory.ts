@@ -1,6 +1,6 @@
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentShortfall } from './payments.ts'
 import { daysBetween } from './todos.ts'
+import { paymentShortfall } from './paymentText.ts'
 
 export type TapeStage = { id: number; number: number; from: number; width: number; paid: number; state: 'billed' | 'ready' | 'later' }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { photoUrl } from '../../api/client.ts'
 import type { DefectAcceptInput, DefectReport } from '../../api/types.ts'
 import type { DefectEdit } from '../../lib/defectAnswers.ts'
 import type { DefectChoices } from '../../lib/defectChoices.ts'
@@ -12,6 +11,7 @@ import ChipField from '../ChipField.tsx'
 import MarkedPhoto from '../MarkedPhoto.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import DeclineDefectForm from './DeclineDefectForm.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   report: DefectReport

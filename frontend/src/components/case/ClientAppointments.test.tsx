@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment, Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays, formatDay } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
 import ClientAppointments from './ClientAppointments.tsx'
 import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
+import { formatDay, addDays } from '../../lib/dateText.ts'
 
 const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
 

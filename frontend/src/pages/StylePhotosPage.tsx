@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { firstMeetingApi } from '../api/firstMeeting.ts'
 import { inspirationsApi } from '../api/inspirations.ts'
 import type { FirstMeeting } from '../api/types.ts'
@@ -15,12 +14,15 @@ import StyleResult from '../components/stylePhotos/StyleResult.tsx'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
 import { clientStyles, clientStylesText, reactionCountText } from '../lib/inspirationPicks.ts'
 import { inspirationsPath, newInspirationsPath } from '../lib/inspirationPlaces.ts'
-import { needsPath } from '../lib/needs.ts'
 import { newestVersions, type ProposalLocation, starterProposal } from '../lib/proposals.ts'
 import { fewestStylePhotos, type StyleReaction } from '../lib/stylePhotos.ts'
 import { loadStylePhotosDraft, saveStylePhotosDraft, type StylePhotosDraft } from '../lib/stylePhotosDraft.ts'
 import { allOf, useLoaded } from '../lib/useLoaded.ts'
 import '../styles/style-photos.css'
+import { casePageApi } from '../api/casePage.ts'
+import { designApi } from '../api/design.ts'
+import { errorMessage } from '../api/request.ts'
+import { needsPath } from '../lib/casePlaces.ts'
 
 function backPlace(from: string | null, caseId: number): { path: string; label: string } {
   switch (from) {
@@ -44,8 +46,8 @@ function StartProposal({ caseId, liked }: { caseId: number; liked: number }) {
     setBusy(true)
     setError('')
     try {
-      const drafts = newestVersions(await api.listProposals(caseId)).filter(({ latest }) => latest.status === 'draft')
-      const draft = drafts.map(({ latest }) => latest).toSorted((a, b) => b.id - a.id)[0] ?? (await api.createProposal(caseId, starterProposal()))
+      const drafts = newestVersions(await casePageApi.listProposals(caseId)).filter(({ latest }) => latest.status === 'draft')
+      const draft = drafts.map(({ latest }) => latest).toSorted((a, b) => b.id - a.id)[0] ?? (await designApi.createProposal(caseId, starterProposal()))
       void navigate(`/proposals/${draft.id}`, { state: proposalLocation })
     } catch (failure) {
       setError(errorMessage(failure))

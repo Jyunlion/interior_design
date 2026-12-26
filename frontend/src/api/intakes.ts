@@ -1,6 +1,7 @@
-import { request } from './client.ts'
-import { caseInput, clientIntakeCreateInput, clientIntakeInput, intakeMeetingInput } from './inputs.ts'
+import { caseInput } from './inputs.ts'
 import type { Case, CaseInput, ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare, IntakeMeetingInput } from './types.ts'
+import { request } from './request.ts'
+import { clientIntakeCreateInput, clientIntakeInput, intakeMeetingInput } from './shareInputs.ts'
 
 export const intakeApi = {
   list: () => request<ClientIntake[]>('GET', '/client-intakes'),

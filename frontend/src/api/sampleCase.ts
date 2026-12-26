@@ -1,4 +1,4 @@
-import { request } from './client.ts'
+import { request } from './request.ts'
 
 export type SampleLinks = { client: string; crew: string }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, signatureUrl } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
 import { daysWaitingSince, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -29,6 +29,11 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { punchApi } from '../../api/punch.ts'
+import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case }
 
@@ -141,7 +146,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
     subject: label,
     bare: true,
     actions: [{ label: '編輯', onSelect: () => setEditing(true) }],
-    remove: { label, consequence: '業主的點交清單也不會再列出。', onDelete: deleteThenReload(run, () => api.deleteHandoverItem(item.id)) },
+    remove: { label, consequence: '業主的點交清單也不會再列出。', onDelete: deleteThenReload(run, () => punchApi.deleteHandoverItem(item.id)) },
   })
 
   if (editing) {
@@ -153,7 +158,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateHandoverItem(item.id, input))
+            const saved = await run(() => punchApi.updateHandoverItem(item.id, input))
             if (saved) {
               setEditing(false)
             }
@@ -190,7 +195,7 @@ function CaseHandover({ caseData }: Props) {
 
   const { load, changed } = useFreshLoad(
     caseData.id,
-    () => api.caseHandover(caseData.id),
+    () => casePageApi.caseHandover(caseData.id),
     (result) => {
       setData(result)
       setError('')
@@ -218,13 +223,13 @@ function CaseHandover({ caseData }: Props) {
 
   async function quickAdd(name: string) {
     setAdding(name)
-    await run(() => api.createHandoverItem(caseData.id, { ...emptyHandoverItem, name }))
+    await run(() => punchApi.createHandoverItem(caseData.id, { ...emptyHandoverItem, name }))
     setAdding('')
   }
 
   const createLink = useGuardedSend(async () => {
     try {
-      const { token } = await api.handoverLink(caseData.id)
+      const { token } = await punchApi.handoverLink(caseData.id)
       setData((current) => current && { ...current, token })
       changed()
       setLinkCreated(true)
@@ -310,7 +315,7 @@ function CaseHandover({ caseData }: Props) {
           )}
           {writing ? (
             <OpenedForm label="自己填品項">
-              <HandoverForm keepsOpen caseId={caseData.id} submitLabel="加入點交清單" onCancel={() => setWriting(false)} onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
+              <HandoverForm keepsOpen caseId={caseData.id} submitLabel="加入點交清單" onCancel={() => setWriting(false)} onSubmit={(input) => run(() => punchApi.createHandoverItem(caseData.id, input))} />
             </OpenedForm>
           ) : (
             <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
@@ -324,7 +329,7 @@ function CaseHandover({ caseData }: Props) {
                 token={data.token}
                 title="點交連結"
                 message={handoverMessage(caseData, data.items)}
-                onShared={() => void run(() => api.recordShareLinkSent(data.token))}
+                onShared={() => void run(() => casesApi.recordShareLinkSent(data.token))}
               />
             ) : (
               <button type="button" className="button button--secondary" onClick={() => createLink()}>

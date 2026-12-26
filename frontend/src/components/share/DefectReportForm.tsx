@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { shareDefectsApi } from '../../api/shareDefects.ts'
 import type { ShareView } from '../../api/types.ts'
 import { blankDefect, defectPhotosKey, defectToSend, forgetDefectDraft, keepDefectDraft, loadDefectDraft, markToSend, maxDefectPhotos, maxDefectRoom, maxDefectText, type DefectDraft } from '../../lib/clientDefects.ts'
@@ -15,6 +14,10 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import MarkablePhoto from './MarkablePhoto.tsx'
 import SignerNameField from './SignerNameField.tsx'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; rooms: string[]; onUpdated: (view: ShareView) => void; onClose: () => void }
 
@@ -90,7 +93,7 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
       <PhotoUploader
         key={sent}
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadSharePhoto(token, file)}
+        upload={(file) => shareApi.uploadSharePhoto(token, file)}
         photoIds={photoIds}
         onChange={(change) => setDraft((current) => ({ ...current, photoIds: change(current.photoIds).slice(0, maxDefectPhotos) }))}
         full={photoIds.length >= maxDefectPhotos}

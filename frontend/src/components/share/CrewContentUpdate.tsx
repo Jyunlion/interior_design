@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { SharedPlan, ShareCrew, ShareCrewContentUpdate } from '../../api/types.ts'
 import { type ChangeSection, changeSections, changesSeenLabel } from '../../lib/crewChanges.ts'
 import { changedPlans } from '../../lib/pinChanges.ts'
@@ -8,6 +7,8 @@ import ErrorText from '../ErrorText.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/crew-changes.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const refreshed = '設計師剛剛又改了，已更新成最新的，請再看一次'
 
@@ -34,7 +35,7 @@ function CrewContentUpdate({ token, update, plans, drawings = [], onUpdated }: P
   async function markSeen() {
     setBusy(true)
     try {
-      const view = await api.confirmCrewChanges(token, update.seen)
+      const view = await crewShareApi.confirmCrewChanges(token, update.seen)
       setError('')
       onUpdated(view)
     } catch (failure) {

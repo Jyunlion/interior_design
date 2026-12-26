@@ -1,8 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewIssue } from '../../api/types.ts'
-import { answerOrder, changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, draftUnsent, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
+import { answerOrder, changeOrderOutcome, crewIssueBadge, crewIssueMessage, draftUnsent, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
 import { bringIntoView, revealWhenSettled } from '../../lib/reveal.ts'
@@ -20,6 +19,11 @@ import { screenUrl } from '../../lib/photoSizes.ts'
 import { useRowMenu } from '../useRowMenu.tsx'
 import '../../styles/site-issue.css'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { crewIssuesAnchor } from '../../lib/casePlaces.ts'
 
 type ReplyFormProps = { issue: CrewIssue; busy: boolean; onSubmit: (reply: string) => void; onCancel: () => void }
 
@@ -136,7 +140,7 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
   }
 
   async function share() {
-    setToken((await api.crewAssignmentLink(issue.crewAssignmentId)).token)
+    setToken((await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token)
   }
 
   function handle(action: () => Promise<CrewIssue>) {
@@ -149,7 +153,7 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
 
   function convertToTodo() {
     return handle(async () => {
-      const updated = await api.convertCrewIssueToTodo(issue.id)
+      const updated = await visitsApi.convertCrewIssueToTodo(issue.id)
       onTodosAdded?.()
       return updated
     })
@@ -160,10 +164,10 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
     actions: [
       ...(draft ? [{ label: 'LINE 回覆師傅', disabled: busy, onSelect: () => void run(share) }] : []),
       ...(open ? [] : [{ label: replyLabel, disabled: busy, onSelect: () => setReplying(true) }]),
-      ...(issue.changeOrderId ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void handle(() => api.convertCrewIssueToChangeOrder(issue.id)) }]),
+      ...(issue.changeOrderId ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id)) }]),
       ...(issue.todoId ? [] : [{ label: '轉成待辦', disabled: busy, onSelect: () => void convertToTodo() }]),
-      ...(issue.resultUntold ? [{ label: '不用通知', disabled: busy, onSelect: () => void run(async () => onUpdated(await api.dismissCrewIssueResult(issue.id))) }] : []),
-      ...(open ? [{ label: '不處理', disabled: busy, onSelect: () => void handle(() => api.dismissCrewIssue(issue.id)) }] : []),
+      ...(issue.resultUntold ? [{ label: '不用通知', disabled: busy, onSelect: () => void run(async () => onUpdated(await visitsApi.dismissCrewIssueResult(issue.id))) }] : []),
+      ...(open ? [{ label: '不處理', disabled: busy, onSelect: () => void handle(() => visitsApi.dismissCrewIssue(issue.id)) }] : []),
     ],
   })
 
@@ -216,14 +220,14 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
               message={crewIssueMessage(issue)}
               title="傳 LINE 告訴師傅"
               previewLabel="預覽師傅畫面"
-              onShared={() => run(async () => onUpdated(await api.recordCrewIssueLineSent(issue.id)))}
+              onShared={() => run(async () => onUpdated(await visitsApi.recordCrewIssueLineSent(issue.id)))}
             />
             <button type="button" className={`button button--small ${onNext ? 'button--secondary' : 'button--quiet'}`} onClick={finish}>
               {onNext ? '下一件 ›' : '完成'}
             </button>
           </div>
         )}
-        {replying && <ReplyForm issue={issue} busy={busy} onSubmit={(reply) => handle(() => api.replyCrewIssue(issue.id, reply))} onCancel={() => setReplying(false)} />}
+        {replying && <ReplyForm issue={issue} busy={busy} onSubmit={(reply) => handle(() => visitsApi.replyCrewIssue(issue.id, reply))} onCancel={() => setReplying(false)} />}
         {acting && (
           <div className="card-foot">
             {mainAction()}
@@ -252,7 +256,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
 
   const { changed } = useFreshLoad(
     caseId,
-    () => api.listCrewIssues(caseId),
+    () => casePageApi.listCrewIssues(caseId),
     (listed) => setIssues(Array.isArray(listed) ? listed : []),
     (failure) => setError(errorMessage(failure)),
   )

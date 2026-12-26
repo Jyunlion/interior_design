@@ -1,4 +1,3 @@
-import { surfacesApi } from '../api/client.ts'
 import type { CatalogItem, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
@@ -9,6 +8,7 @@ import { unitKind } from './measurements.ts'
 import { guessTrade } from './selectionTrades.ts'
 import { type FinishView, quoteTenths, quoteText, quoteUnit, scheduleRooms, surfaceKeys, surfaceLabels, type SurfaceView, undeductedText } from './surfaces.ts'
 import { sameTrade } from './tradeKey.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 const maxTitle = 100
 const maxNamed = 6
@@ -118,5 +118,5 @@ export const surfaceQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, quoted, unit, next }) => `${kind} ${quoted} ${unit}改成 ${next} ${unit}`,
-  load: async (caseId) => surfacesForQuote(await surfacesApi.get(caseId)),
+  load: async (caseId) => surfacesForQuote(await casePageApi.getSurfaces(caseId)),
 }

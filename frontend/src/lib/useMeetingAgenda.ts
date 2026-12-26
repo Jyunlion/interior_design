@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import { agendaApi } from '../api/agenda.ts'
 import type { AgendaLine, AgendaLineInput, Case, MeetingAgenda, MeetingNote } from '../api/types.ts'
 import { type Autosaver, createAutosaver } from './autosave.ts'
 import { agendaEdit, isWritten } from './meetingAgenda.ts'
 import { meetingChanges } from './meetingChanges.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 const ownKinds: AgendaLine['kind'][] = ['own', 'promise']
 
@@ -20,7 +21,7 @@ export function useMeetingAgenda(caseId: number) {
 
   useEffect(() => {
     let active = true
-    Promise.all([api.getCase(caseId), agendaApi.get(caseId)])
+    Promise.all([casePageApi.getCase(caseId), agendaApi.get(caseId)])
       .then(([foundCase, foundAgenda]) => {
         if (active) {
           setCaseData(foundCase)

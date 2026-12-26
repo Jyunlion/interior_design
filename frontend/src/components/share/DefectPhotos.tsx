@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { SharePunchItem } from '../../api/types.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { mainPhotoOf, markOn } from '../../lib/photoMark.ts'
@@ -8,6 +7,7 @@ import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
 import MarkedPhoto from '../MarkedPhoto.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 

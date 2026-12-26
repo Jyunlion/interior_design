@@ -1,6 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { BankMatchCandidate, BankMatchLine, BankStatementMatch } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import ExpenseReconcile from '../components/ExpenseReconcile.tsx'
@@ -9,17 +8,20 @@ import PageHeader from '../components/PageHeader.tsx'
 import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositBatch, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { reportsApi } from '../api/reports.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
 
 async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
   switch (candidate.kind) {
     case 'milestone':
-      await api.markPaid(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.markPaid(candidate.id, depositPayment(line, candidate))
       return
     case 'report':
-      await api.recordTransferReport(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.recordTransferReport(candidate.id, depositPayment(line, candidate))
       return
     case 'batch':
-      await api.recordTransferBatch(candidate.id, depositBatch(line, candidate))
+      await paymentsApi.recordTransferBatch(candidate.id, depositBatch(line, candidate))
   }
 }
 
@@ -201,7 +203,7 @@ function DepositReconcile() {
     setMatching(true)
     setError('')
     try {
-      setMatch(await api.matchBankStatement(source))
+      setMatch(await reportsApi.matchBankStatement(source))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -225,7 +227,7 @@ function DepositReconcile() {
     await recordDeposit(line, candidate)
     setConfirmed((current) => ({ ...current, [line.line]: candidateTitle(candidate) }))
     try {
-      setMatch(await api.matchBankStatement(text))
+      setMatch(await reportsApi.matchBankStatement(text))
     } catch {
       return
     }

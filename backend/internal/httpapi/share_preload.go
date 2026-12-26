@@ -32,8 +32,10 @@ const (
 var casePagePath = regexp.MustCompile(`^/cases/\d+/?$`)
 
 var caseTabSources = map[string]string{
-	"design":   "src/components/case/DesignOverview.tsx",
-	"payments": "src/components/case/PaymentsTab.tsx",
+	"design":     "src/components/case/DesignOverview.tsx",
+	"payments":   "src/components/case/PaymentsTab.tsx",
+	"schedule":   "src/components/case/ScheduleTab.tsx",
+	"selections": "src/components/case/SelectionsPanel.tsx",
 }
 
 var shareViewNames = map[store.ShareKind]string{

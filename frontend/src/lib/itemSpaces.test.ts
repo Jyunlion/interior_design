@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lineAmount } from './format.ts'
 import { groupItemsBySpace, itemSpaceChoices, measuredSpace, placedName, unassignedSpace, usesSpaces } from './itemSpaces.ts'
-import { groupByTrade } from './items.ts'
+import { groupByTrade } from './tradeGroups.ts'
 
 const line = (trade: string, name: string, space: string | undefined, quantityMilli: number, unitPrice: number) => ({ trade, name, space, amount: lineAmount(quantityMilli, unitPrice) })
 

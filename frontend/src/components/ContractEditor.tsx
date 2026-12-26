@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
 import { contractsApi } from '../api/contracts.ts'
-import { errorMessage } from '../api/client.ts'
 import type { ConstructionContract } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import {
@@ -28,6 +27,7 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import UndoNotice from './UndoNotice.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   contract: ConstructionContract

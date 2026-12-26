@@ -1,8 +1,8 @@
-import { fullExportUrl, latestAutoBackupUrl } from '../../api/client.ts'
 import type { BackupStatus } from '../../api/types.ts'
 import { autoBackupWarningText } from '../../lib/backup.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import HelpFold from '../HelpFold.tsx'
+import { fullExportUrl, latestAutoBackupUrl } from '../../api/exportUrls.ts'
 
 type Props = { status: BackupStatus | null; onDownload: () => void }
 

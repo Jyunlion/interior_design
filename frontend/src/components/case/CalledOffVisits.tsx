@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
 import type { LeftoverVisit, LeftoverVisits } from '../../api/types.ts'
 import { calledOffMessage, calledOffStatus, keptRecordsText, needsNotice, visitName } from '../../lib/leftoverVisits.ts'
-import { formatDayRange, scheduleAnchor } from '../../lib/schedule.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import '../../styles/leftover-visits.css'
+import { errorMessage } from '../../api/request.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { scheduleAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseId: number; visits: LeftoverVisit[]; onChanged: (visits: LeftoverVisits) => void; onBroughtBack: () => void }
 

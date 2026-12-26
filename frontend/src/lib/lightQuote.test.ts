@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogItem, LightInput } from '../api/types.ts'
-import { duplicateItem, listDetailText, toDraftItems, toLineItems } from './items.ts'
+import { duplicateItem, toDraftItems, toLineItems } from './items.ts'
 import { lightCatalogOptions, lightQuote, lightsForQuote } from './lightQuote.ts'
 import { blankLight } from './lights.ts'
 import { applyChanges, applyPlans, changesSince, planFor } from './listQuote.ts'
+import { listDetailText } from './tradeGroups.ts'
 
 const light = (space: string, change: Partial<LightInput> = {}): LightInput => ({ ...blankLight(space), ...change })
 const lights = [

@@ -1,7 +1,7 @@
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
 import ShareFold from './ShareFold.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 function ConfirmedSelections({ token, selections }: { token: string; selections: Selection[] }) {
   if (selections.length === 0) {

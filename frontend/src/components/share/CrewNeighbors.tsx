@@ -3,8 +3,8 @@ import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import { unfinishedPrevious } from '../../lib/crewHolds.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
 

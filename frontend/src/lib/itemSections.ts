@@ -1,6 +1,6 @@
 import type { LineItemView } from '../api/types.ts'
-import { groupByTrade, tradeHeading } from './items.ts'
 import { groupItemsBySpace, usesSpaces } from './itemSpaces.ts'
+import { groupByTrade, tradeHeading } from './tradeGroups.ts'
 
 export type ItemsView = 'trade' | 'space'
 

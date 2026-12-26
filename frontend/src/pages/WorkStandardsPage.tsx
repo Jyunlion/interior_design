@@ -1,9 +1,10 @@
-import { api } from '../api/client.ts'
 import TradeTemplates from '../components/templates/TradeTemplates.tsx'
 import type { TemplateSource } from '../lib/useTradeTemplates.ts'
 import { workStandardRules } from '../lib/workStandards.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { listTemplatesApi } from '../api/listTemplates.ts'
 
-const source: TemplateSource = { load: api.listWorkStandards, replace: api.replaceWorkStandards, reset: api.resetWorkStandards }
+const source: TemplateSource = { load: casePageApi.listWorkStandards, replace: listTemplatesApi.replaceWorkStandards, reset: listTemplatesApi.resetWorkStandards }
 
 function WorkStandardsPage() {
   return (

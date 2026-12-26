@@ -1,7 +1,6 @@
 import { type FocusEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -45,6 +44,9 @@ import { spaceBackPath } from '../lib/spacePaths.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Fill = { text: string; space: string; before: MeasurementDraft[]; stored: boolean }
 
@@ -112,7 +114,7 @@ function MeasurementsPage() {
   }
 
   useEffect(() => {
-    Promise.all([api.getCase(caseId), api.listMeasurements(caseId)])
+    Promise.all([casePageApi.getCase(caseId), casePageApi.listMeasurements(caseId)])
       .then(([loadedCase, items]) => {
         setCaseData(loadedCase)
         setSavedSpaces(items)
@@ -256,7 +258,7 @@ function MeasurementsPage() {
     setBusy(true)
     setError('')
     try {
-      const saved = await api.replaceMeasurements(caseId, parsed.items)
+      const saved = await casesApi.replaceMeasurements(caseId, parsed.items)
       setSavedSpaces(saved)
       if (latest.current === drafts) {
         clearLocalMeasurements(caseId)

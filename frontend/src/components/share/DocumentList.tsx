@@ -1,10 +1,10 @@
-import { shareProgressDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument, SharedPlan } from '../../api/types.ts'
 import { categoryLabel } from '../../lib/documents.ts'
 import { previousApprovalText } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
 import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
+import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 
 type Props = { token: string; documents: CaseDocument[]; heading?: string; showTrades?: boolean; thumbs?: boolean; revisions?: 'none' | 'note' | 'approval'; plans?: SharedPlan[] }
 

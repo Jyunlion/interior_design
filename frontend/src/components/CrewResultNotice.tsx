@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewIssue } from '../api/types.ts'
 import { crewIssueMessage } from '../lib/crewIssues.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = { caseId: number; orderId: number; onSettled: () => void }
 
@@ -14,7 +16,7 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    casePageApi
       .listCrewIssues(caseId)
       .then((listed) => setIssue(listed.find((candidate) => candidate.changeOrderId === orderId && candidate.resultUntold) ?? null))
       .catch((failure) => setError(errorMessage(failure)))
@@ -53,14 +55,14 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
           message={crewIssueMessage(issue)}
           title="傳 LINE 告訴師傅"
           previewLabel="預覽師傅畫面"
-          onShared={() => void settle(() => api.recordCrewIssueLineSent(issue.id))}
+          onShared={() => void settle(() => visitsApi.recordCrewIssueLineSent(issue.id))}
         />
       ) : (
         <div className="button-row">
-          <button type="button" className="button button--line button--small" disabled={busy} onClick={() => void run(async () => setToken((await api.crewAssignmentLink(issue.crewAssignmentId)).token))}>
+          <button type="button" className="button button--line button--small" disabled={busy} onClick={() => void run(async () => setToken((await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token))}>
             LINE 告訴師傅
           </button>
-          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle(() => api.dismissCrewIssueResult(issue.id))}>
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle(() => visitsApi.dismissCrewIssueResult(issue.id))}>
             不用通知
           </button>
         </div>

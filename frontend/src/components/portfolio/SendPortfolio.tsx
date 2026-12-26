@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage, thumbUrl } from '../../api/client.ts'
 import { intakeApi } from '../../api/intakes.ts'
 import { portfolioApi, portfolioPhotoUrl } from '../../api/portfolio.ts'
 import type { ClientIntake, Portfolio, PortfolioLink, PortfolioWork } from '../../api/types.ts'
@@ -13,6 +12,8 @@ import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import '../../styles/portfolio.css'
+import { thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Receiver = 'new' | 'everyone' | number
 

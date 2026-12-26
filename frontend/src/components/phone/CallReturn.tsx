@@ -1,11 +1,11 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ApiError } from '../../api/client.ts'
 import { phoneAgreementsApi } from '../../api/phoneAgreements.ts'
 import type { PhoneAgreementPlace } from '../../api/types.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { type CallAbout, callToAskAbout, type ComingBack, forgetCall, rememberCall } from '../../lib/phoneCalls.ts'
 import '../../styles/phone-agreements.css'
+import { ApiError } from '../../api/request.ts'
 
 const AgreementSheet = lazyPage(() => import('./AgreementSheet.tsx'))
 

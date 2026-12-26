@@ -1,10 +1,9 @@
 import { type RefObject, useRef, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import { scheduleDraftApi } from '../../api/scheduleDraft.ts'
 import type { Case, CrewAssignment, CrewContact, DraftTrade, PhotoList, ScheduleDraftResult, ScheduledCrew, CrewTrack, WorkStandardList } from '../../api/types.ts'
 import { shortRange } from '../../lib/crewDateChange.ts'
 import { bookingConflicts, contactForPayee } from '../../lib/crews.ts'
-import { addDays, formatDay, formatDayRange } from '../../lib/schedule.ts'
 import { type DraftPlan, draftPlan, type DraftRow, draftRows, draftVisits, finishFit, firstDraftDay, maxDraftDays, moveRow, type PlannedRow } from '../../lib/scheduleDraft.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { differs, useGuardedClose, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -17,6 +16,8 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import LookupNote from '../LookupNote.tsx'
 import VisitSheet from './VisitSheet.tsx'
 import '../../styles/schedule-draft.css'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay, addDays, formatDayRange } from '../../lib/dateText.ts'
 
 type Saved = { photoLists: PhotoList[]; workStandards: WorkStandardList[]; listedElsewhere: string[] }
 

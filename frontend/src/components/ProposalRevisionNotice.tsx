@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { ExtraRevision, Proposal } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
 import { revisionCountText } from '../lib/proposals.ts'
 import ErrorText from './ErrorText.tsx'
 import NoticeRow from './sheet/NoticeRow.tsx'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = { proposal: Proposal; open?: boolean; onBilled: () => Promise<void> }
 
@@ -26,7 +27,7 @@ function ProposalRevisionNotice({ proposal, open, onBilled }: Props) {
   async function bill(extra: ExtraRevision) {
     setBusy(true)
     try {
-      await api.addExtraRevision(caseId, extra.number)
+      await paymentsApi.addExtraRevision(caseId, extra.number)
       setAdded(extra.name)
       setError('')
     } catch (failure) {

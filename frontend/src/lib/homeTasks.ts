@@ -8,7 +8,9 @@ import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
 import { alwaysFirst, compareRank, pressingDay, urgencyOf } from './taskRank.ts'
 import { waitedDays } from './waitingSince.ts'
-import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, samplesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
+import { dueTodosTask, overpaymentsTask, payablesTask, samplesTask, taskGroup, todayTasks, type TodayTask } from './todayTasks.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { focusCounts, focusReason } from './caseFocus.ts'
 
 export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
 

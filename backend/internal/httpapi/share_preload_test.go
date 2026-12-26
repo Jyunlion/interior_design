@@ -186,7 +186,7 @@ func TestDesignerChunkNamesMatchTheBuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("chunk names moved, update routesChunk, homeChunk, caseChunk and designerChunk: %v", err)
 	}
-	if want := "const chunkNames = ['core', '" + routesChunk + "', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "']"; !strings.Contains(string(source), want) {
+	if want := "const chunkNames = ['core', '" + routesChunk + "', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "', '"; !strings.Contains(string(source), want) {
 		t.Errorf("codeSplitting.ts has no %q", want)
 	}
 }

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { shareDefectsApi } from '../../api/shareDefects.ts'
 import type { ShareDefectReport, ShareView } from '../../api/types.ts'
 import { waitsForAnswer } from '../../lib/clientDefects.ts'
 import ErrorText from '../ErrorText.tsx'
 import DefectPhotos from './DefectPhotos.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; reports: ShareDefectReport[]; onUpdated: (view: ShareView) => void }
 

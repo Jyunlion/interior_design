@@ -2,15 +2,13 @@ import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
 import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, grossMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
-import { netReceived } from '../../lib/settlement.ts'
 import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
 import CaseProfit from '../CaseProfit.tsx'
@@ -45,6 +43,12 @@ import '../../styles/case-money.css'
 import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { expensesApi } from '../../api/expenses.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { grossMargin } from '../../lib/profitDrop.ts'
+import { netReceived } from '../../lib/refundText.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
@@ -55,7 +59,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(Boolean(prefill))
   const [profit, setProfit] = useState<Profit | null>(null)
-  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contactsInfo = useLoaded('crew-contacts', casePageApi.listCrewContacts)
   const contacts = contactsInfo.value ?? []
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<{ expense: Expense; paidOn: string } | null>(null)
@@ -69,14 +73,14 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const showFailure = (failure: unknown) => setError(errorMessage(failure))
   const { load: loadExpenses } = useFreshLoad(
     caseData.id,
-    () => api.listExpenses(caseData.id),
+    () => casePageApi.listExpenses(caseData.id),
     (result) => {
       setExpenses(result)
       setLoaded(true)
     },
     showFailure,
   )
-  const { load: loadProfit, changed: profitChanged } = useFreshLoad(caseData.id, () => api.getCaseProfit(caseData.id), (loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null), showFailure)
+  const { load: loadProfit, changed: profitChanged } = useFreshLoad(caseData.id, () => casePageApi.getCaseProfit(caseData.id), (loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null), showFailure)
 
   function load() {
     void loadExpenses()
@@ -107,7 +111,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   }
 
   async function pay(expense: Expense, paidOn: string): Promise<boolean> {
-    const paid = await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn }))
+    const paid = await run(() => expensesApi.updateExpense(expense.id, { ...expense, paid: true, paidOn }))
     if (paid) {
       setNotice(null)
       setJustPaid({ expense, paidOn })
@@ -116,7 +120,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   }
 
   async function undoPay(expense: Expense): Promise<boolean> {
-    const undone = await run(() => api.updateExpense(expense.id, expense))
+    const undone = await run(() => expensesApi.updateExpense(expense.id, expense))
     if (undone) {
       setJustPaid(null)
     }
@@ -233,7 +237,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             submitLabel="記下支出"
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await api.createExpense(caseData.id, input)).id, '已記下'))
+              const saved = await run(async () => savedRow.mark((await expensesApi.createExpense(caseData.id, input)).id, '已記下'))
               if (saved) {
                 setAdding(false)
               }
@@ -649,7 +653,7 @@ function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, on
         ? {
             label: subject,
             consequence: '如果是從師傅請款記進來的，那筆請款會變回待處理。',
-            onDelete: deleteThenReload(run, () => api.deleteExpense(expense.id)),
+            onDelete: deleteThenReload(run, () => expensesApi.deleteExpense(expense.id)),
           }
         : undefined,
   })
@@ -672,7 +676,7 @@ function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, on
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateExpense(expense.id, input))
+            const saved = await run(() => expensesApi.updateExpense(expense.id, input))
             if (saved) {
               setEditing(false)
             }

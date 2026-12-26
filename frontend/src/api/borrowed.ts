@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { borrowedExtendInput, borrowedReturnInput, borrowedSampleInput, borrowedSamplesInput } from './pageInputs.ts'
 import type { BorrowedSample, BorrowedSampleInput, BorrowedSamples, BorrowedSamplesInput } from './types.ts'
+import { request } from './request.ts'
 
 export const borrowedApi = {
   list: () => request<BorrowedSamples>('GET', '/borrowed-samples'),

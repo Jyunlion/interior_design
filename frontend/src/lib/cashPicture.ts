@@ -1,8 +1,7 @@
 import type { CashFlow, CashFlowItem, CashFlowWeek } from '../api/types.ts'
 import type { CashFlowMode } from './cashFlow.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, addDays } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
-import { addDays } from './schedule.ts'
 
 export type DayBalance = { on: string; moneyIn: number; moneyOut: number; balance: number; receives: 'confirmed' | 'estimated' | null; studioCosts: string[] }
 

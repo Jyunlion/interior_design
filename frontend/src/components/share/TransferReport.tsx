@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { PaymentMilestone, ShareOtherDue, ShareView } from '../../api/types.ts'
 import { unbrokenMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
-import { paymentShortfall, reportedTransferTotal, suggestedTransferAmount } from '../../lib/payments.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { openTransferBills, sharedTransferText, splitTransfer, totalDue, type TransferBill } from '../../lib/transferBills.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { TransferChoice, TransferSplit } from './TransferBills.tsx'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { reportedTransferTotal, paymentShortfall, suggestedTransferAmount } from '../../lib/paymentText.ts'
 
 const maxPendingReports = 3
 const maxNote = 200
@@ -43,7 +45,7 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], o
     setBusy(true)
     const parts = splitTransfer(bills, value).filter((part) => part.amount > 0)
     try {
-      onUpdated(await api.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds, bills: parts.length > 1 ? parts.map(({ id, amount: share }) => ({ milestoneId: id, amount: share })) : [] }))
+      onUpdated(await shareApi.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds, bills: parts.length > 1 ? parts.map(({ id, amount: share }) => ({ milestoneId: id, amount: share })) : [] }))
     } catch (failure) {
       await reloadWhenChanged(failure)
       setError(errorMessage(failure))
@@ -88,7 +90,7 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], o
         <span>轉帳截圖（選填）</span>
         <PhotoUploader
           onPendingChange={setPhotosPending}
-          upload={(file) => api.uploadTransferPhoto(token, file)}
+          upload={(file) => shareApi.uploadTransferPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}

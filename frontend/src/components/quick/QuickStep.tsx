@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { PunchItemInput } from '../../api/types.ts'
 import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { store } from '../../lib/localDrafts.ts'
 import { describeDraft } from '../../lib/quickContent.ts'
 import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
 import type { QuickDraft } from '../../lib/quickDrafts.ts'
@@ -14,6 +13,7 @@ import PunchForm from '../case/PunchForm.tsx'
 import ErrorText from '../ErrorText.tsx'
 import QuickExpense from './QuickExpense.tsx'
 import QuickLogForm from './QuickLogForm.tsx'
+import { store } from '../../lib/deviceStore.ts'
 
 export type QuickRecord = { caseName: string; detail: string; to: string | null }
 

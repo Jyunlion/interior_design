@@ -1,6 +1,6 @@
-import { request } from './client.ts'
-import { clientCoverInput, clientPhotoInput } from './inputs.ts'
 import type { ClientCoverInput, ClientPhotoChoices, ClientPhotoInput } from './types.ts'
+import { request } from './request.ts'
+import { clientPhotoInput, clientCoverInput } from './pageInputs.ts'
 
 export const clientPhotoApi = {
   choices: (caseId: number) => request<ClientPhotoChoices>('GET', `/cases/${caseId}/client-photo`),

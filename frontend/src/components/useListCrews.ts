@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CaseCrewAssignment } from '../api/types.ts'
 import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import type { CrewNews } from '../lib/crewChanges.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 export type ListCrews = {
   crews: CaseCrewAssignment[]
@@ -24,7 +25,7 @@ export function useListCrews(caseId: number, section: 'outlets' | 'lights' | 'ca
       return
     }
     let active = true
-    api
+    casePageApi
       .listCaseSchedule(caseId)
       .then((found) => active && setSchedule(found))
       .catch(() => active && setSchedule([]))
@@ -36,7 +37,7 @@ export function useListCrews(caseId: number, section: 'outlets' | 'lights' | 'ca
   const tell = useGuardedSend(async (crew: CaseCrewAssignment) => {
     setBusy(true)
     try {
-      setTold({ crew, token: (await api.crewAssignmentLink(crew.id)).token })
+      setTold({ crew, token: (await casePageApi.crewAssignmentLink(crew.id)).token })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

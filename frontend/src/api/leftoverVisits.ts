@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { visitsCalledOffInput } from './inputs.ts'
 import type { LeftoverVisits } from './types.ts'
+import { request } from './request.ts'
 
 const change = (action: 'call-off' | 'undo' | 'told') => (caseId: number, visitIds: number[]) =>
   request<LeftoverVisits>('POST', `/cases/${caseId}/leftover-visits/${action}`, visitsCalledOffInput({ visitIds }))

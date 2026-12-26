@@ -1,4 +1,3 @@
-import { outletsApi } from '../../api/client.ts'
 import type { ClientOutlets, OutletAdditionInput, OutletLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { blankOutletRequest, maxOutletPurpose, outletChanges, outletsTotalText, outletTitle, requestListed, requestTitle } from '../../lib/outlets.ts'
@@ -7,6 +6,7 @@ import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
   storage: 'outlet',
@@ -45,8 +45,8 @@ const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
       </label>
     </>
   ),
-  confirm: outletsApi.confirm,
-  askChange: outletsApi.askChange,
+  confirm: shareApi.confirmOutlets,
+  askChange: shareApi.askOutletsChange,
   read: (view) => view.outlets,
 }
 

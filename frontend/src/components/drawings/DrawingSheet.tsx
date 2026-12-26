@@ -1,13 +1,11 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, documentFileUrl, errorMessage } from '../../api/client.ts'
 import { thumbOf } from '../../api/plans.ts'
 import type { Case, CaseDocument, PlanPin, PlanPinKind } from '../../api/types.ts'
 import { crewsOnSheet } from '../../lib/crewDrawingNews.ts'
 import { documentLabel, documentMessage, formatFileSize, type DocumentGroup } from '../../lib/documents.ts'
 import { useSheetPicture } from '../../lib/drawingPicture.ts'
 import { formatNearDate, todayInTaipei } from '../../lib/format.ts'
-import type { FindOpen } from '../../lib/linkOpens.ts'
 import { changeVerbs } from '../../lib/pinChanges.ts'
 import { itemDetail, pinsPath, planEntries } from '../../lib/planPins.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
@@ -45,6 +43,10 @@ import '../../styles/drawing-cabinet.css'
 import '../../styles/drawing-sheet.css'
 import '../../styles/plan.css'
 import '../../styles/sheet-pins.css'
+import { designApi } from '../../api/design.ts'
+import { documentFileUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
 
 type Panel = '' | 'link' | 'trades' | 'delete' | 'upload' | 'resend'
 
@@ -100,14 +102,14 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
 
   async function openLink() {
     try {
-      change({ linkToken: (await api.documentLink(latest.id)).token, panel: 'link', error: '' })
+      change({ linkToken: (await designApi.documentLink(latest.id)).token, panel: 'link', error: '' })
     } catch (failure) {
       change({ error: errorMessage(failure) })
     }
   }
 
   async function remove(version: CaseDocument) {
-    await api.deleteDocument(version.id)
+    await designApi.deleteDocument(version.id)
     if (versions.length === 1) {
       void navigate(`/cases/${caseData.id}?tab=documents`, { replace: true })
       return

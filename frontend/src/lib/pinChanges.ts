@@ -1,6 +1,6 @@
 import type { CaseCrewAssignment, CrewPinChange } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
 import { kindLabel } from './planKinds.ts'
+import { formatDay } from './dateText.ts'
 
 const listedPins = 3
 const longestName = 18

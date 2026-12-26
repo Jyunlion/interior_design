@@ -1,10 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
-import { errorMessage } from '../../api/client.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { newPhotoPath } from '../../lib/caseDimensions.ts'
-import { store } from '../../lib/localDrafts.ts'
 import { handOverPhoto } from '../../lib/measureHandoff.ts'
 import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
 import { newQuickDraft, quickKinds, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
@@ -17,6 +15,8 @@ import QuickCaseBar from './QuickCaseBar.tsx'
 import QuickMenu from './QuickMenu.tsx'
 import QuickStep, { type QuickRecord } from './QuickStep.tsx'
 import '../../styles/quick-capture.css'
+import { errorMessage } from '../../api/request.ts'
+import { store } from '../../lib/deviceStore.ts'
 
 export type QuickCaptureSheetProps = {
   opener: RefObject<HTMLElement | null>

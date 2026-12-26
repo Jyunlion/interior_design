@@ -1,7 +1,7 @@
-import { documentFileUrl } from '../../api/client.ts'
 import type { CaseDocument } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
+import { documentFileUrl } from '../../api/fileUrls.ts'
 
 type Props = { versions: CaseDocument[]; onDelete: (document: CaseDocument) => Promise<void>; onClose: () => void }
 

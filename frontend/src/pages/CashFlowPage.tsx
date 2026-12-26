@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { CashBalance, CashFlow } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CashBalanceCard from '../components/cash/CashBalanceCard.tsx'
@@ -33,6 +32,8 @@ import { useCashTrial } from '../lib/useCashTrial.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import '../styles/cash-flow.css'
 import '../styles/cash-trial.css'
+import { reportsApi } from '../api/reports.ts'
+import { errorMessage } from '../api/request.ts'
 
 const modes: { key: CashFlowMode; label: string }[] = [
   { key: 'all', label: '含估計' },
@@ -113,7 +114,7 @@ async function withPhoneBalance(loading: Promise<CashFlow>): Promise<CashFlow> {
   if (amount === null) {
     return flow
   }
-  const balance = flow.balance ?? (await api.saveCashBalance({ amount, fromPhone: true }).catch(() => null))
+  const balance = flow.balance ?? (await reportsApi.saveCashBalance({ amount, fromPhone: true }).catch(() => null))
   if (balance) {
     forgetPhoneBalance()
   }
@@ -130,7 +131,7 @@ function CashFlowPage() {
   const trial = useCashTrial(flow)
   const { load, changed } = useMoneyLoad(
     `cash-flow/${trial.days}`,
-    () => withPhoneBalance(api.cashFlow(trial.days)),
+    () => withPhoneBalance(reportsApi.cashFlow(trial.days)),
     (loaded) => {
       setFlow(loaded)
       setError('')

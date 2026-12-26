@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { CrewBankAccount } from '../api/types.ts'
 import { accountDigits, bankText, readAccount, readBank, spacedAccount, suggestedBanks } from '../lib/banks.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/bank-account-form.css'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   name: string

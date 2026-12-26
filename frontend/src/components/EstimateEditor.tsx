@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage, estimatesApi } from '../api/client.ts'
 import type { Estimate, EstimateSuggestion } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import { houseTypeLabel, houseTypes } from '../lib/clientIntakes.ts'
@@ -37,6 +36,8 @@ import HelpFold from './HelpFold.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import StudioGateNotice from './StudioGateNotice.tsx'
 import '../styles/estimate.css'
+import { estimatesApi } from '../api/estimates.ts'
+import { errorMessage } from '../api/request.ts'
 
 const suggestDelay = 400
 

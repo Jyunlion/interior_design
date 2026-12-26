@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
 import type { FamilyOpinion, Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -23,13 +22,17 @@ import { schemeBoardPath } from '../lib/boardPaths.ts'
 import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { loadClientTaste } from '../lib/clientTaste.ts'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { chosenText, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { designApi } from '../api/design.ts'
+import { errorMessage } from '../api/request.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: (proposal: Proposal) => void }) {
   const [busy, setBusy] = useState(false)
@@ -72,15 +75,15 @@ function ProposalPage() {
   const proposal = loaded?.id === proposalId ? loaded : null
   const findOpen = useLinkOpens(proposal?.caseId ?? 0)
   const ownerId = proposal?.caseId ?? 0
-  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
+  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => casePageApi.getCase(ownerId))
   const caseData = caseInfo.value
   const taste = useLoaded(proposal?.status === 'draft' ? `client-taste:${ownerId}` : null, () => loadClientTaste(ownerId))
 
-  const family = useLoaded(ownerId ? `family:${proposalId}` : null, () => api.listFamilyOpinions(ownerId).then((opinions) => opinions.filter((opinion) => opinion.proposalId === proposalId)))
+  const family = useLoaded(ownerId ? `family:${proposalId}` : null, () => casePageApi.listFamilyOpinions(ownerId).then((opinions) => opinions.filter((opinion) => opinion.proposalId === proposalId)))
 
   useEffect(() => {
     let active = true
-    api
+    designApi
       .getProposal(proposalId)
       .then((found) => {
         if (!active) {
@@ -113,7 +116,7 @@ function ProposalPage() {
   const title = `設計提案（第 ${proposal.version} 版）`
 
   async function reloadRevision() {
-    const { revision } = await api.getProposal(proposalId).catch(() => ({ revision: proposal?.revision }))
+    const { revision } = await designApi.getProposal(proposalId).catch(() => ({ revision: proposal?.revision }))
     setLoaded((current) => current && { ...current, revision })
   }
 
@@ -143,7 +146,7 @@ function ProposalPage() {
   async function revise() {
     setBusy(true)
     try {
-      const draft = await api.reviseProposal(proposalId)
+      const draft = await designApi.reviseProposal(proposalId)
       navigate(keepAgenda(`/proposals/${draft.id}`, params))
     } catch (failure) {
       setError(errorMessage(failure))
@@ -153,7 +156,7 @@ function ProposalPage() {
   }
 
   async function remove() {
-    await api.deleteProposal(proposalId)
+    await designApi.deleteProposal(proposalId)
     backToList()
   }
 

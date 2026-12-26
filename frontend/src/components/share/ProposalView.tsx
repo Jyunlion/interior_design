@@ -1,5 +1,4 @@
 import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react'
-import { api, ApiError, sharePhotoUrl } from '../../api/client.ts'
 import type { FamilyOpinion, ProposalOption, ProposalReaction, ShareProposal, ShareView, StudioLogo } from '../../api/types.ts'
 import { familyComments, likedBy, photoMarksOf, photoOpinion, proposalDifferences, proposalOpinion, toggledOpinion, whoSaid, withComment, withPhotoMarks } from '../../lib/family.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -25,6 +24,9 @@ import ProposalChoice, { type ProposalAnswer, type ProposalField } from './Propo
 import ShareTopBar from './ShareTopBar.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/selections.css'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { ApiError } from '../../api/request.ts'
 
 export type Masthead = { caseName: string; address: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
 
@@ -65,14 +67,14 @@ function ProposalView({ token, proposal, family: shared, masthead, children, onU
     if (!(failure instanceof ApiError) || failure.status !== 409) {
       return false
     }
-    const view = (await api.getShare(token)) as ShareView
+    const view = (await shareApi.getShare(token)) as ShareView
     setSubmitted(true)
     onUpdated(view)
     return true
   }
 
   function say(next: FamilyOpinion[], place: string, delayMs = 0, as = member): Promise<boolean> {
-    return family.say(next, 'proposal', place, () => api.saveProposalOpinion(token, proposalOpinion(next, as)), delayMs)
+    return family.say(next, 'proposal', place, () => shareApi.saveProposalOpinion(token, proposalOpinion(next, as)), delayMs)
   }
 
   function become(name: string) {
@@ -107,7 +109,7 @@ function ProposalView({ token, proposal, family: shared, masthead, children, onU
 
   async function reply(name: string) {
     await family.settle()
-    const view = await api.replyProposal(token, {
+    const view = await shareApi.replyProposal(token, {
       name,
       optionId: asking ? 0 : optionId,
       asksChange: asking,

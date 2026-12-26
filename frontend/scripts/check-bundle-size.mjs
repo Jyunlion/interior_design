@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const budgetsKB = { js: 92, css: 20 }
-const firstLoadBudgetsKB = { home: 207, case: 225 }
+const firstLoadBudgetsKB = { home: 164, case: 176 }
 const distDir = process.argv[2] ?? 'dist'
 
 function entryAssets(html) {

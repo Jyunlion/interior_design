@@ -1,5 +1,6 @@
-import { request, type SignatureKind } from './client.ts'
 import type { Studio } from './types.ts'
+import type { SignatureKind } from './fileUrls.ts'
+import { request } from './request.ts'
 
 export type CaseEventKind =
   | 'confirmed'

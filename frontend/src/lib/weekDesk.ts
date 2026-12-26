@@ -3,7 +3,8 @@ import type { Appointment, Case, ClientTodo, CrewAssignment, SiteLog, WeeklyRepo
 import { weeklyReportsApi } from '../api/weeklyReports.ts'
 import { withoutPassedDays } from './passedDays.ts'
 import { draftPhotosOf, weeklyDraft, type WeekFacts } from './weeklyDraft.ts'
-import { addDays } from './schedule.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { addDays } from './dateText.ts'
 
 export type WeekDesk = { caseData: Case; logs: SiteLog[]; assignments: CrewAssignment[]; todos: ClientTodo[]; appointments: Appointment[]; progressToken: string; weekly: WeeklyReports }
 
@@ -11,11 +12,11 @@ const justSentDays = 3
 
 export async function openWeekDesk(caseId: number): Promise<WeekDesk> {
   const [caseData, logs, assignments, todos, { appointments, progressToken }, weekly] = await Promise.all([
-    api.getCase(caseId),
-    api.listSiteLogs(caseId),
-    api.listCaseSchedule(caseId),
+    casePageApi.getCase(caseId),
+    casePageApi.listSiteLogs(caseId),
+    casePageApi.listCaseSchedule(caseId),
     api.clientTodos(caseId),
-    api.listCaseAppointments(caseId),
+    casePageApi.listCaseAppointments(caseId),
     weeklyReportsApi.ofCase(caseId),
   ])
   return { caseData, logs, assignments, todos, appointments, progressToken, weekly }

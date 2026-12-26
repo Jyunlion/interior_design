@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { acceptanceApi } from '../../api/acceptance.ts'
-import { errorMessage, signatureUrl } from '../../api/client.ts'
 import type { AcceptanceHold, AcceptanceRecord, CancelledAcceptance, Case } from '../../api/types.ts'
 import { holdLine } from '../../lib/acceptance.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
@@ -15,6 +14,8 @@ import ErrorText from '../ErrorText.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import '../../styles/acceptance.css'
 import '../../styles/list-cards.css'
+import { signatureUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const reasons = ['還沒做完就簽了', '不是業主本人簽的']
 const sameReason = (choice: string, reason: string) => choice === reason.trim()

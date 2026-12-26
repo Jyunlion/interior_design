@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { PlanItem, PlanPin } from '../../api/types.ts'
 import { kindLabel } from '../../lib/planKinds.ts'
 import { itemName, itemPath, type PlanEntry } from '../../lib/planPins.ts'
@@ -8,6 +7,7 @@ import DeleteConfirm from '../DeleteConfirm.tsx'
 import PlanFacts from './PlanFacts.tsx'
 import { NoteForm } from './PlanPicker.tsx'
 import PlanSheet from './PlanSheet.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   caseId: number

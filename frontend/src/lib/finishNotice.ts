@@ -1,8 +1,8 @@
 import type { Case, CrewAssignment, FinishChange } from '../api/types.ts'
-import { toCaseClient } from './clientMessages.ts'
 import { formatPlanDay } from './plannedDates.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { workingDaysBetween } from './workCalendar.ts'
+import { formatDay, addDays } from './dateText.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const upcomingTradeLimit = 3
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, ReadinessGap, StopNotice } from '../api/types.ts'
-import { focusLabels, focusPath, focusReason, todayTaskOrder, todayTasks, type TodayFocus } from './todayTasks.ts'
+import { todayTasks } from './todayTasks.ts'
+import { todayTaskOrder } from './taskOrder.ts'
+import type { TodayFocus } from './caseFocus.ts'
+import { focusPath, focusLabels, focusReason } from './caseFocus.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
   return {

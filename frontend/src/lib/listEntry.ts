@@ -1,7 +1,8 @@
 import { designViews, siteViews, type DesignView, type SiteView } from './caseTabs.ts'
 import { agendaRecordPath, openedFromAgenda } from './agendaPath.ts'
-import { type ListKind, listPath } from './clientList.ts'
 import { spaceBackPath } from './spacePaths.ts'
+import type { ListKind } from './casePlaces.ts'
+import { listPath } from './casePlaces.ts'
 
 export type ListEntry = DesignView | SiteView
 

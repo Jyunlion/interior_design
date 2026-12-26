@@ -3,11 +3,11 @@ import { appointmentWhen } from './appointments.ts'
 import { awaitsReply, clientTodoEntries, isOptional, stepFor } from './clientTodoList.ts'
 import { finishCountdown } from './homeProgress.ts'
 import { designStageLabels, inDesign, plannedStart, stageDates } from './progressStage.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { plainSiteText, tradeWork } from './siteTerms.ts'
 import { stopDaysFromLogs } from './stopDays.ts'
 import { datesBetween, isWeekdayReason, offDaysBetween } from './workCalendar.ts'
 import { isMoneyTodo, moreAsksLine } from './weeklyReport.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const maxReportPhotos = 6
 export const maxCaptionLength = 30

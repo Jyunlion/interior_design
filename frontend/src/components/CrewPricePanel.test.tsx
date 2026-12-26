@@ -2,10 +2,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, crewPricesApi } from '../api/client.ts'
 import type { CaseCrewPrices, CrewContact, CrewPriceQuote } from '../api/types.ts'
 import type { DraftItem } from '../lib/items.ts'
 import CrewPricePanel from './CrewPricePanel.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { crewsApi } from '../api/crews.ts'
+import { crewPricesApi } from '../api/crewPrices.ts'
+import { ApiError } from '../api/request.ts'
 
 const draft: DraftItem = { key: 'a', trade: '水電', name: '插座', unit: '個', quantity: '12', unitPrice: '', brandModel: '國際牌', note: '自己看的備註', deduction: false, unitCost: '999' }
 
@@ -29,7 +32,7 @@ const ask = vi.spyOn(crewPricesApi, 'ask')
 const use = vi.spyOn(crewPricesApi, 'use')
 const markSeen = vi.spyOn(crewPricesApi, 'markSeen')
 const updateQuantities = vi.spyOn(crewPricesApi, 'updateQuantities')
-const contacts = vi.spyOn(api, 'listCrewContacts')
+const contacts = vi.spyOn(casePageApi, 'listCrewContacts')
 
 const onChange = vi.fn()
 
@@ -77,7 +80,7 @@ describe('CrewPricePanel', () => {
 
   it('adds a crew to the contacts without leaving the request and picks them', async () => {
     list.mockResolvedValue(prices())
-    const create = vi.spyOn(api, 'createCrewContact').mockRejectedValueOnce(new ApiError(409, 'conflict', '通訊錄已經有阿土')).mockResolvedValueOnce({ id: 9, name: '阿土師', trades: ['水電'], phone: '' } as unknown as CrewContact)
+    const create = vi.spyOn(crewsApi, 'createCrewContact').mockRejectedValueOnce(new ApiError(409, 'conflict', '通訊錄已經有阿土')).mockResolvedValueOnce({ id: 9, name: '阿土師', trades: ['水電'], phone: '' } as unknown as CrewContact)
     show()
     fireEvent.click(await screen.findByRole('button', { name: '向師傅詢價' }))
     fireEvent.change(screen.getByLabelText('工地位置'), { target: { value: '信義區' } })

@@ -1,7 +1,6 @@
 import type { ScheduledCrew, WorkCalendar } from '../api/types.ts'
 import { bookingConflicts } from './crews.ts'
-import { monthName } from './dateText.ts'
-import { addDays, formatDayRange } from './schedule.ts'
+import { monthName, addDays, formatDayRange } from './dateText.ts'
 import { type BoardDay, type BoardVisit, bookCrewPath, canExtend, canMove, extendedDates, movedDates, type VisitDates } from './scheduleBoard.ts'
 import { crewCalendar, offReason, workingDaysBetween } from './workCalendar.ts'
 

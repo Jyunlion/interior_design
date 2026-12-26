@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { errorMessage, thumbUrl } from '../api/client.ts'
 import { portfolioApi, portfolioPhotoUrl } from '../api/portfolio.ts'
 import type { Portfolio, PortfolioWork } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -14,6 +13,8 @@ import { newWorkPath, workPath } from '../lib/portfolioPlaces.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/inspirations.css'
 import '../styles/portfolio.css'
+import { thumbUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function WorkCard({ work }: { work: PortfolioWork }) {
   const status = workStatus(work)

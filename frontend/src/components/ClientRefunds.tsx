@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import ShareActions from './ShareActions.tsx'
 import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
-import { clientRefundsAnchor, refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
+import { refundMessage } from '../lib/settlement.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
+import { clientRefundsAnchor } from '../lib/casePlaces.ts'
+import { refundMethods, refundMethodLabel, refundHowText } from '../lib/refundText.ts'
 
 type Props = {
   caseData: Pick<Case, 'id' | 'name' | 'clientName'>
@@ -46,7 +49,7 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
     }
     setSaving(true)
     try {
-      const refund = await api.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account })
+      const refund = await paymentsApi.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account })
       setError('')
       onRecorded(refund)
       return true
@@ -130,7 +133,7 @@ function RefundDeleteConfirm({ refund, onDeleted, onCancel }: { refund: ClientRe
     event.preventDefault()
     setDeleting(true)
     try {
-      await api.deleteClientRefund(refund.id, reason.trim())
+      await paymentsApi.deleteClientRefund(refund.id, reason.trim())
       onDeleted()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -176,7 +179,7 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
   async function store(input: typeof opened): Promise<boolean> {
     setSaving(true)
     try {
-      await api.updateClientRefundInvoice(refund.id, input)
+      await paymentsApi.updateClientRefundInvoice(refund.id, input)
       onSaved()
       return true
     } catch (failure) {

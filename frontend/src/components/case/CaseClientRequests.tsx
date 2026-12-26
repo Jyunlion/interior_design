@@ -1,9 +1,10 @@
 import { type ReactNode, Suspense, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { RequestItem } from './lazyTabs.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; clientName?: string; orders?: ChangeOrder[]; onChanged?: () => void; children?: ReactNode }
 
@@ -18,7 +19,7 @@ function CaseClientRequests({ caseId, clientName = '', orders = [], onChanged, c
     setShownIds((shown) => [...new Set([...shown, ...waiting])])
   }
 
-  const { load } = useFreshLoad(caseId, () => api.listClientRequests(caseId), show, (failure) => setError(errorMessage(failure)))
+  const { load } = useFreshLoad(caseId, () => casePageApi.listClientRequests(caseId), show, (failure) => setError(errorMessage(failure)))
 
   const refresh = () => {
     void load()

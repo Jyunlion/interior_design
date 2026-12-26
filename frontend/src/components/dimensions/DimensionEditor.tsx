@@ -1,6 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { errorMessage } from '../../api/client.ts'
 import type { DimensionLine } from '../../api/types.ts'
 import { lineText } from '../../lib/dimensionText.ts'
 import { keepKeyboard } from '../../lib/focus.ts'
@@ -17,6 +16,7 @@ import SizeQuestions from '../SizeQuestions.tsx'
 import { useCmFields } from '../useCmFields.ts'
 import DimensionStage from './DimensionStage.tsx'
 import '../../styles/dimension-editor.css'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   session: DimensionSession

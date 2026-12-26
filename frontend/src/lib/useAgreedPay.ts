@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { api } from '../api/client.ts'
 import { lastPayHint, lastPayPerDay } from './crewPay.ts'
 import type { Needed } from './useLoaded.ts'
 import { useSettledLoad } from './useSettledLoad.ts'
+import { crewsApi } from '../api/crews.ts'
 
 type Source = {
   caseId: number | undefined
@@ -29,7 +29,7 @@ export function useAgreedPay({ caseId, crewName, trade, saved, followsLastTerms 
   const [chosenByDay, setChosenByDay] = useState(saved ? saved.byDay : null)
   const name = crewName.trim()
   const source = caseId === undefined || !name ? null : `last-pay:${caseId}:${name}:${trade.trim()}`
-  const lookup = useSettledLoad(source, () => api.crewLastPay(caseId ?? 0, name, trade.trim()).then((response) => response.last ?? null))
+  const lookup = useSettledLoad(source, () => crewsApi.crewLastPay(caseId ?? 0, name, trade.trim()).then((response) => response.last ?? null))
   const last = lookup.value
   const byDay = chosenByDay ?? (followsLastTerms && lastPayPerDay(last, trade))
   const key = `${source}:${byDay}`

@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import { fittingScale } from '../../lib/roomOutline.ts'
 import { pingAndHeight } from '../../lib/spaceFacts.ts'
 import { spacePath } from '../../lib/spacePaths.ts'
 import { decidedFirst, missingInShort, onlyNamed, settledText, thingCount, type SpaceView } from '../../lib/spaceSheet.ts'
 import RoomOutline from './RoomOutline.tsx'
 import SpaceTape from './SpaceTape.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 const outlineBox = { width: 160, height: 120 }
 const outlineMargin = 14

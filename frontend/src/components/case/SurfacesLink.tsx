@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { surfacesApi } from '../../api/client.ts'
 import { scheduleSummary, surfacesPath } from '../../lib/surfaces.ts'
+import { casePageApi } from '../../api/casePage.ts'
 
 const about = '每個空間的地板、牆面、天花、踢腳用什麼、多少面積'
 
@@ -10,8 +10,8 @@ function SurfacesLink({ caseId }: { caseId: number }) {
 
   useEffect(() => {
     let active = true
-    surfacesApi
-      .get(caseId)
+    casePageApi
+      .getSurfaces(caseId)
       .then((schedule) => active && setDetail(schedule.finishes.length > 0 ? scheduleSummary(schedule) : about))
       .catch(() => active && setDetail(about))
     return () => {

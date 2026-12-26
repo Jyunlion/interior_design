@@ -1,5 +1,5 @@
 import type { CaseSummary } from '../../api/types.ts'
-import { refundedNote } from '../../lib/settlement.ts'
+import { refundedNote } from '../../lib/refundText.ts'
 
 function CaseRefundLine({ summary }: { summary: Pick<CaseSummary, 'refundedTotal'> }) {
   const refunded = summary.refundedTotal ?? 0

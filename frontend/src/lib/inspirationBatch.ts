@@ -1,5 +1,6 @@
 import type { InspirationBatchInput, InspirationBatchResult } from '../api/types.ts'
-import { clear, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
+import { load, store } from './deviceStore.ts'
 
 export const maxInspirationBatch = 60
 

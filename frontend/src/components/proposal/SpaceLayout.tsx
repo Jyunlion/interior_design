@@ -1,5 +1,4 @@
 import { type DragEvent, useRef, useState } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import { materialsApi } from '../../api/materials.ts'
 import type { ProposalItemInput } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
@@ -16,6 +15,7 @@ import ProposalColors from '../ProposalColors.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import GrowingText from './GrowingText.tsx'
 import { tileId } from './tileId.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   caseId: number

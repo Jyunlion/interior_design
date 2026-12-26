@@ -1,6 +1,5 @@
 import { useRef, useState, type TouchEvent } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { inspirationPhotoUrl, inspirationsApi } from '../api/inspirations.ts'
 import type { Inspiration, InspirationInput } from '../api/types.ts'
 import { styleLabels, roomLabel, usageText } from '../lib/inspirations.ts'
@@ -11,6 +10,7 @@ import DeleteConfirm from './DeleteConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
 import InspirationNoteFields from './InspirationNoteFields.tsx'
 import InspirationTagFields from './InspirationTagFields.tsx'
+import { errorMessage } from '../api/request.ts'
 
 const swipeDistance = 48
 

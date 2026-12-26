@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { mustsText, needsPath, needTitle, plannedLabel } from '../lib/needs.ts'
+import { mustsText, needTitle, plannedLabel } from '../lib/needs.ts'
 import { revealMessage } from '../lib/reveal.ts'
 import type { NeedsGate } from '../lib/useNeedsGate.ts'
 import ErrorText from './ErrorText.tsx'
 import LoadRetryNotice from './LoadRetryNotice.tsx'
 import '../styles/needs.css'
+import { needsPath } from '../lib/casePlaces.ts'
 
 type Props = { gate: NeedsGate; caseId: number; document: string; from: 'proposals' | 'quotes'; onSend: () => void }
 

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, errorMessage, isRetryableError, prefetch } from './client.ts'
+import { api } from './client.ts'
 import { probablySignedIn, rememberSignedIn } from '../lib/sessionHint.ts'
+import { casePageApi } from './casePage.ts'
+import { photosApi } from './photos.ts'
+import { ApiError, errorMessage, isRetryableError, prefetch } from './request.ts'
 
 describe('api request errors', () => {
   afterEach(() => {
@@ -25,7 +28,7 @@ describe('api request errors', () => {
   it('keeps the server message for client errors and does not retry them', async () => {
     const body = JSON.stringify({ error: 'invalid', message: '照片格式不支援' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 400, headers: { 'Content-Type': 'application/json' } })))
-    const failure = await api.uploadPhoto(1, new File(['x'], 'a.jpg', { type: 'image/jpeg' })).catch((error: unknown) => error)
+    const failure = await photosApi.uploadPhoto(1, new File(['x'], 'a.jpg', { type: 'image/jpeg' })).catch((error: unknown) => error)
     expect(errorMessage(failure)).toBe('照片格式不支援')
     expect(isRetryableError(failure)).toBe(false)
   })
@@ -61,17 +64,17 @@ describe('shared GET requests', () => {
   it('asks again once the earlier answer is back, so a reload sees fresh data', async () => {
     const fetchMock = jsonFetch()
     vi.stubGlobal('fetch', fetchMock)
-    await api.listTodos(1)
-    await api.listTodos(1)
+    await casePageApi.listTodos(1)
+    await casePageApi.listTodos(1)
     expect(getCalls(fetchMock)).toHaveLength(2)
   })
 
   it('does not reuse a read that started before a change was saved', async () => {
     const fetchMock = jsonFetch()
     vi.stubGlobal('fetch', fetchMock)
-    const before = api.listTodos(1)
-    await api.setTodoDone(5, true)
-    const after = api.listTodos(1)
+    const before = casePageApi.listTodos(1)
+    await casePageApi.setTodoDone(5, true)
+    const after = casePageApi.listTodos(1)
     expect(await after).not.toEqual(await before)
     expect(getCalls(fetchMock)).toHaveLength(2)
   })
@@ -79,10 +82,10 @@ describe('shared GET requests', () => {
   it('does not reuse a read that started while a change was being saved', async () => {
     const fetchMock = jsonFetch()
     vi.stubGlobal('fetch', fetchMock)
-    const saving = api.setTodoDone(5, true)
-    const during = api.listTodos(1)
+    const saving = casePageApi.setTodoDone(5, true)
+    const during = casePageApi.listTodos(1)
     await saving
-    const after = api.listTodos(1)
+    const after = casePageApi.listTodos(1)
     await Promise.all([during, after])
     expect(getCalls(fetchMock)).toHaveLength(2)
   })
@@ -111,7 +114,7 @@ describe('shared GET requests', () => {
       api.listQuotes(1)
     })
     await api.listQuotes(1)
-    await api.createTodo(1, { title: '量窗', dueOn: '', forClient: false })
+    await casePageApi.createTodo(1, { title: '量窗', dueOn: '', forClient: false })
     await api.listQuotes(1)
     expect(getCalls(fetchMock)).toHaveLength(2)
   })

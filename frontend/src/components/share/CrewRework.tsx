@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { changesBeyondNote } from '../../lib/crewChanges.ts'
 import { crewReviewState, pastReworkRequest } from '../../lib/crewDoneReview.ts'
@@ -12,6 +11,9 @@ import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import { ChangeList } from './CrewContentUpdate.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import '../../styles/crew-changes.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 10
 
@@ -34,7 +36,7 @@ function ReworkDoneForm({ token, crew, onUpdated, onCancel }: Props & { onCancel
     }
     setBusy(true)
     try {
-      const view = await api.reportCrewReworkDone(token, { name: signer.name.trim(), note: note.trim(), photoIds })
+      const view = await crewShareApi.reportCrewReworkDone(token, { name: signer.name.trim(), note: note.trim(), photoIds })
       signer.remember(signer.name)
       onUpdated(view)
     } catch (failure) {
@@ -49,7 +51,7 @@ function ReworkDoneForm({ token, crew, onUpdated, onCancel }: Props & { onCancel
       {photoRoom > 0 && (
         <PhotoUploader
           onPendingChange={setPending}
-          upload={(file) => api.uploadCrewPhoto(token, file)}
+          upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}

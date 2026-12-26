@@ -1,4 +1,4 @@
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const defaultPaymentDueDays = 7
 export const maxPaymentDueDaysAway = 365

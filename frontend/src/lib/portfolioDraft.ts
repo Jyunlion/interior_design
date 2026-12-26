@@ -1,8 +1,8 @@
-import { photoUrl } from '../api/client.ts'
 import { inspirationPhotoUrl } from '../api/inspirations.ts'
 import { portfolioPhotoUrl } from '../api/portfolio.ts'
 import type { PortfolioAgreementInput, PortfolioPhotoRef, PortfolioSource, PortfolioWork, PortfolioWorkInput, SharedPortfolioWork } from '../api/types.ts'
 import { parseAreaPing } from './clientIntakes.ts'
+import { photoUrl } from '../api/fileUrls.ts'
 
 export const maxWorkPhotos = 30
 export const maxWorkStyles = 3

@@ -1,7 +1,6 @@
-import type { OpenDecision, SelectionDecision } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
-import { soonDays } from './selectionOrders.ts'
-import { selectionTitle, type SelectionGroup } from './selections.ts'
+import type { OpenDecision, SelectionDecision, Selection, DueSelectionOrder } from '../api/types.ts'
+import type { SelectionGroup } from './selections.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export function datedDecisions(decisions: OpenDecision[] = []): OpenDecision[] {
   return decisions.filter((decision) => decision.by)
@@ -82,4 +81,21 @@ export function groupsWithoutDay(groups: SelectionGroup[]): SelectionGroup[] {
 
 export function sharedDecideDay(groups: SelectionGroup[], today: string): string {
   return groups.map((group) => suggestedDecideDay(group.options[0].decision, today)).sort()[0] ?? today
+}
+
+export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>): string {
+  return [selection.location, selection.item].filter(Boolean).join('・')
+}
+
+export const soonDays = 3
+
+export function dueSelectionTiming([first]: DueSelectionOrder[], today: string): string {
+  if (!first.orderBy) {
+    return `${first.trade} ${formatDay(first.crewStartsOn)}進場，還沒填交期`
+  }
+  return first.orderBy < today ? `${formatDay(first.orderBy)}就該訂了` : `最晚 ${formatDay(first.orderBy)}訂`
+}
+
+export function dueSelectionTitle(due: DueSelectionOrder[]): string {
+  return due.length === 1 ? `選材該下訂：${due[0].name}` : `選材該下訂 ${due.length} 項`
 }

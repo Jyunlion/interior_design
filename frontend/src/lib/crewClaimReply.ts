@@ -1,7 +1,7 @@
 import type { CrewClaim } from '../api/types.ts'
-import { shortfallReason } from './crewClaims.ts'
 import { formatMoney } from './format.ts'
 import { toCrew } from './myWords.ts'
+import { shortfallReason } from './crewClaimStatus.ts'
 
 export const shortfallReasons = ['這期先付一部分', '有項目還沒做完', '材料費另外算', '超過議定的工錢']
 

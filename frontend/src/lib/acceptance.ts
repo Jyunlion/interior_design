@@ -1,6 +1,6 @@
 import type { AcceptanceHold, VisitLeft, WorkLeft } from '../api/types.ts'
-import { installmentPath } from './billingTrigger.ts'
 import { formatNearDate } from './format.ts'
+import { installmentPath } from './casePlaces.ts'
 
 export type LeftLine = { what: string; state: string }
 

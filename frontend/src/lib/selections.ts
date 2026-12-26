@@ -1,13 +1,11 @@
 import type { Selection, SelectionInput } from '../api/types.ts'
 import { changeOrderOutcome } from './crewIssues.ts'
+import { selectionTitle } from './selectionDecisions.ts'
+import { optionLetter } from './format.ts'
 
 export const emptySelection: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
 
 export type SelectionGroup = { key: string; title: string; options: Selection[]; original?: Selection }
-
-export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>): string {
-  return [selection.location, selection.item].filter(Boolean).join('・')
-}
 
 export function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
   return `${selection.location}\u0000${selection.item}`
@@ -26,10 +24,6 @@ export function draftGroups(selections: Selection[]): SelectionGroup[] {
     groups.set(key, group)
   }
   return [...groups.values()]
-}
-
-export function optionLetter(index: number): string {
-  return String.fromCharCode(65 + index)
 }
 
 export function optionLabels(selections: Selection[]): Map<number, string> {

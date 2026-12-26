@@ -1,10 +1,7 @@
 import type { CaseClientTodo } from '../api/types.ts'
-import { listPath } from './clientList.ts'
-import { clientItemsAnchor } from './clientItems.ts'
 import { handoverAnchor } from './handover.ts'
-import { itemSizesPath } from './itemSizes.ts'
-import { needsPath } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
+import { listPath, itemSizesPath, needsPath, clientItemsAnchor } from './casePlaces.ts'
 
 export function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   switch (todo.kind) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, studioLogoApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { BackupStatus, Studio, StudioLogo } from '../api/types.ts'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -18,6 +18,8 @@ import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import NotFoundPage from './NotFoundPage.tsx'
 import '../styles/studio-parts.css'
+import { studioLogoApi } from '../api/studioLogo.ts'
+import { errorMessage } from '../api/request.ts'
 
 const fillOrder: StudioFormPart[] = ['brand', 'contact', 'bank']
 

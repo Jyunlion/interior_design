@@ -1,4 +1,4 @@
-import type { MessageStyle } from '../api/types.ts'
+import type { MessageStyle, Case } from '../api/types.ts'
 import { titledCrew } from './greeting.ts'
 import { styleNow } from './keptStyle.ts'
 
@@ -51,4 +51,11 @@ export function linkBeforeClosing(message: string, link: string): string {
   const closings = style ? [style.client, style.crew, ...Object.values(style.kinds)].map(({ closing }) => closing) : []
   const [closing] = closings.filter((text) => text && message.endsWith(`\n${text}`)).sort((a, b) => b.length - a.length)
   return closing ? `${message.slice(0, -closing.length)}${link}\n${closing}` : `${message}\n${link}`
+}
+
+export type MessageCase = Pick<Case, 'name' | 'clientName'>
+
+export function toCaseClient(caseData: MessageCase, body: string, kind?: MessageKind): string {
+  const clientName = caseData.clientName.trim()
+  return toClient(caseData.name.includes(clientName) ? '' : clientName, body, kind)
 }

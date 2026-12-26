@@ -1,7 +1,7 @@
 import type { SelectionTakeBack } from '../../api/types.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
 import { priceDeltaText } from '../../lib/selectionPrice.ts'
-import { selectionTitle } from '../../lib/selections.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { takeBacks: SelectionTakeBack[]; titled?: boolean }
 

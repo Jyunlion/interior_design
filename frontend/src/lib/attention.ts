@@ -1,6 +1,6 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
 import type { CaseTabTarget, LandingTab } from './caseTabs.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export const followUpDays = 3
 

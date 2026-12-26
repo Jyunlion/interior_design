@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, fullExportUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { autoBackupWarningText, backupReminderText, latestBackupAt } from '../lib/backup.ts'
+import { fullExportUrl } from '../api/exportUrls.ts'
 
 type Props = { onShown?: (shown: boolean) => void }
 

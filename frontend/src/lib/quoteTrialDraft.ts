@@ -1,5 +1,6 @@
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
 import { maxTradeCut, type QuoteTrial, type TrialEdit } from './quoteTrial.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 const trialKey = (quoteId: number) => `quoteTrial:${quoteId}`
 

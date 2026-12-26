@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, studioLogoApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, SpaceSheet } from '../api/types.ts'
 import MaterialBoardPage from './MaterialBoardPage.tsx'
+import { designApi } from '../api/design.ts'
+import { studioLogoApi } from '../api/studioLogo.ts'
 
 const photo = (photoId: number, title = '', spec = '') => ({ id: photoId, photoId, title, spec, reaction: '' as const })
 
@@ -154,7 +156,7 @@ describe('MaterialBoardPage', () => {
 
   it('switches between the schemes of a proposal', async () => {
     const option = (id: number, name: string, photoId: number) => ({ id, name, description: '', chosen: false, sections: [{ id, name: '客廳', description: '', colors: [], items: [photo(photoId)] }] })
-    vi.spyOn(api, 'getProposal').mockResolvedValue({ id: 5, caseId: 7, groupId: 5, options: [option(1, '木質', 11), option(2, '石材', 12)] } as unknown as Proposal)
+    vi.spyOn(designApi, 'getProposal').mockResolvedValue({ id: 5, caseId: 7, groupId: 5, options: [option(1, '木質', 11), option(2, '石材', 12)] } as unknown as Proposal)
     open('/cases/7/board?proposal=5')
     expect(await screen.findByLabelText('標題')).toHaveValue('木質')
     fireEvent.click(within(screen.getByRole('group', { name: '哪個方案' })).getByRole('button', { name: '石材' }))

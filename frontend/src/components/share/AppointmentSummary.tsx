@@ -1,5 +1,6 @@
 import type { ShareAppointment } from '../../api/types.ts'
-import { appointmentDayLabel, appointmentWhen } from '../../lib/appointments.ts'
+import { appointmentWhen } from '../../lib/appointments.ts'
+import { appointmentDayLabel } from '../../lib/appointmentDays.ts'
 
 function AppointmentSummary({ appointment, today }: { appointment: ShareAppointment; today: string }) {
   const dayLabel = appointmentDayLabel(appointment.startsOn, today)

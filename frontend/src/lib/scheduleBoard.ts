@@ -1,7 +1,8 @@
 import type { Appointment, OpenMaterialOrder, ScheduledCrew, ScheduleSite, WorkCalendar } from '../api/types.ts'
 import { proposedEnd } from './crewReschedule.ts'
-import { addDays, doneOnDay, formatDayRange, offDayOf, scheduledCrewsOnDay } from './schedule.ts'
 import { addWorkingDays, crewCalendar, datesBetween, offReason } from './workCalendar.ts'
+import { addDays, formatDayRange } from './dateText.ts'
+import { offDayOf, doneOnDay, scheduledCrewsOnDay } from './crewsOnDay.ts'
 
 export type BoardDay = { date: string; off: string; free: boolean }
 

@@ -2,10 +2,10 @@ import { act, render, screen } from '@testing-library/react'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../api/client.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { probablySignedIn, rememberSignedIn } from '../lib/sessionHint.ts'
 import RequireLogin from './RequireLogin.tsx'
+import { casePageApi } from '../api/casePage.ts'
 
 function authAnswer(authenticated: boolean) {
   let answer: (response: Response) => void = () => undefined
@@ -130,7 +130,7 @@ describe('RequireLogin', () => {
     )
     function CasePage() {
       const [name, setName] = useState('')
-      useEffect(() => void api.getCase(1).then((found) => setName(found.name)), [])
+      useEffect(() => void casePageApi.getCase(1).then((found) => setName(found.name)), [])
       return <p>{name}</p>
     }
     const SlowPage = lazyPage(

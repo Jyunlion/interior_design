@@ -1,9 +1,8 @@
 import type { ClientItem, ClientItemSizeGap, ClientItemSpec, ClientItemPlan, ClientItemVoltage, ShareClientItem } from '../api/types.ts'
-import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { type Range, readSize, type SizeReading } from './sizeCheck.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
-export const itemSizesAnchor = 'item-sizes'
-export const itemSizesPath = (caseId: number) => `/cases/${caseId}?tab=selections#${itemSizesAnchor}`
 export const maxBrandModel = 60
 export const widestCm = 500
 const mmPerCm = 10
@@ -129,8 +128,4 @@ export function sizesAskMessage(caseData: MessageCase, items: SizedItem[], link:
     '請點連結，在「家電家具尺寸」一項一項填，不確定的可以先空著，之後再補，謝謝！',
     link,
   ].join('\n'))
-}
-
-export function sizesReminderMessage(caseData: MessageCase, count: number, link: string): string {
-  return toCaseClient(caseData, `「${caseData.name}」還有 ${count} 項家電家具的尺寸等您填，櫃子和插座要照尺寸做，填好才能定下來。不確定的可以先空著，或拍標籤給我看，謝謝！\n${link}`, 'waiting')
 }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { api, ApiError } from '../../api/client.ts'
 import { stepsLeft, type NextStep as Step } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { putOff, putOffIn, useProgressVisit } from '../../lib/progressVisit.ts'
 import BackToProgress from './BackToProgress.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import '../../styles/next-step.css'
+import { shareApi } from '../../api/share.ts'
+import { ApiError } from '../../api/request.ts'
 
 type Left = { state: 'loading' | 'unknown' | 'closed' } | { state: 'known'; steps: Step[] }
 
@@ -40,7 +41,7 @@ function NextStepCard({ progress }: { progress: string }) {
   useEffect(() => {
     let shown = true
     const show = (next: Left) => shown && setLeft(next)
-    api
+    shareApi
       .getShareTodosLeft(progress)
       .then((todos) => show({ state: 'known', steps: stepsLeft(todos, current, todayInTaipei()) }))
       .catch((failure) => show({ state: failure instanceof ApiError && (failure.status === 404 || failure.status === 410) ? 'closed' : 'unknown' }))

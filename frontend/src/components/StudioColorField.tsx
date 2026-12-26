@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { studioLogoUrl } from '../api/client.ts'
 import type { ProposalColor, StudioLogo } from '../api/types.ts'
 import { oklchOf } from '../lib/colorMath.ts'
 import { colorsOfPhotos } from '../lib/photoColors.ts'
@@ -7,6 +6,7 @@ import { studioHex, studioLook } from '../lib/studioLook.ts'
 import { defaultStudioColor, studioPalettes } from '../lib/studioPalettes.ts'
 import StudioLookPreview from './StudioLookPreview.tsx'
 import '../styles/studio-color.css'
+import { studioLogoUrl } from '../api/fileUrls.ts'
 
 type Props = { color: string; studioName: string; logo: StudioLogo | null; onChange: (color: string) => void }
 

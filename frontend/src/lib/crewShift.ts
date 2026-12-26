@@ -1,6 +1,6 @@
 import type { CaseCrewAssignment, CrewAssignment, CrewAssignmentInput, CrewDates, ShiftedAppointment, ShiftedCrewVisit, ShiftedDelivery, ShiftedTrade, WorkCalendar } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
 import { workingDaysBetween } from './workCalendar.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export type ShiftTarget = {
   visit: Pick<CrewAssignment, 'id' | 'caseId' | 'caseName'>

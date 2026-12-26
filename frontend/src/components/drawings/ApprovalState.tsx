@@ -1,13 +1,14 @@
-import { signatureUrl } from '../../api/client.ts'
 import type { CaseDocument } from '../../api/types.ts'
 import { confirmedLabel, lastConfirmed } from '../../lib/documents.ts'
-import { type FindOpen, openedLabel } from '../../lib/linkOpens.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import type { DrawingApprovalFlow } from '../../lib/useDrawingApproval.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import { signatureUrl } from '../../api/fileUrls.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
 
 type Props = {
   latest: CaseDocument

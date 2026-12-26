@@ -1,8 +1,8 @@
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
-import { addDays } from './schedule.ts'
 import { boardDates, type Clash, crewClashes } from './scheduleBoard.ts'
 import { useLoaded } from './useLoaded.ts'
+import { addDays } from './dateText.ts'
 
 const longestRange = 62
 const noClashes: Clash[] = []

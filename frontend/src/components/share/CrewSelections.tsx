@@ -1,9 +1,9 @@
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrewSelection } from '../../api/types.ts'
 import { crewSelectionsMeta, crewSwapHold, onHold } from '../../lib/crewSelections.ts'
-import { selectionTitle } from '../../lib/selections.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
 import ShareFold from './ShareFold.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 function selectionBadge(selection: ShareCrewSelection): string {
   if (selection.waiting) {

@@ -1,11 +1,9 @@
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
-import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListKind, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
+import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { SheetGap } from '../lib/sheetSummaries.ts'
-import type { MessageCase } from '../lib/clientMessages.ts'
-import { useLinkOpens } from '../lib/linkOpens.ts'
 import { crewNewsMessage, crewNewsTitle } from '../lib/crewChanges.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
@@ -30,6 +28,12 @@ import SheetNotices from './sheet/SheetNotices.tsx'
 import SpaceSection from './sheet/SpaceSection.tsx'
 import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
+import type { MessageCase } from '../lib/myWords.ts'
+import type { ListKind } from '../lib/casePlaces.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 const drawnKinds: Partial<Record<ListKind, 'outlet' | 'cabinet'>> = { outlets: 'outlet', cabinets: 'cabinet' }
 
@@ -111,7 +115,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         }
       })
       .catch(fail)
-    api
+    casePageApi
       .getCase(caseId)
       .then((found) => active && setCaseData(found))
       .catch(fail)
@@ -161,7 +165,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
-    await api.recordShareLinkSent(token)
+    await casesApi.recordShareLinkSent(token)
     return calls.list(caseId)
   }
 

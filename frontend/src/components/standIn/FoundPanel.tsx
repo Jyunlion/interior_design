@@ -1,9 +1,8 @@
 import { Link } from 'react-router'
-import { api } from '../../api/client.ts'
 import { crewWeekApi } from '../../api/crewWeek.ts'
 import type { StandIn, StandInBefore, StandInFound, StandInToldInput, VisitAsk } from '../../api/types.ts'
 import { formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
-import { crewMessage, formatDay, formatDayRange, schedulePath } from '../../lib/schedule.ts'
+import { crewMessage } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { alreadyFoundMessage, canCome, takenOverMessage } from '../../lib/standIn.ts'
 import { waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
@@ -16,6 +15,9 @@ import ShareActions from '../ShareActions.tsx'
 import PhoneConfirm from '../phone/PhoneConfirm.tsx'
 import ClashLines from '../schedule/ClashLines.tsx'
 import OtherAnswers from './OtherAnswers.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
+import { schedulePath } from '../../lib/casePlaces.ts'
 
 type Props = {
   standIn: StandIn
@@ -58,7 +60,7 @@ function FoundPanel({ standIn, found, busy, onTold, onUndo, onSwitch, onChanged 
   const others = found.others.filter((ask) => !alsoCan.includes(ask))
   const clashes = useVisitClashes([visit], today)
   const busyOf = (ask: VisitAsk) => standIn.candidates.find(({ contactId }) => contactId === ask.contactId)?.busy ?? []
-  const link = useLoaded(`stand-in-link:${visit.id}:${found.ask.id}`, () => api.crewAssignmentLink(visit.id))
+  const link = useLoaded(`stand-in-link:${visit.id}:${found.ask.id}`, () => casePageApi.crewAssignmentLink(visit.id))
   const byPhone = visit.confirmedByPhone === true
   const settled = found.notified || byPhone
   const payMissing = visit.agreedPay === null && !visit.dayRate

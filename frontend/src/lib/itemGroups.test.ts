@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canMove, groupItems, matchesSearch, moveInSection, moveSection, settleHeld } from './itemGroups.ts'
-import { blankItem, groupByTrade, sectionOf, toLineItems, type DraftItem } from './items.ts'
+import { blankItem, sectionOf, toLineItems, type DraftItem } from './items.ts'
+import { groupByTrade } from './tradeGroups.ts'
 
 const named = (trade: string, name: string, patch: Partial<DraftItem> = {}): DraftItem => ({ ...blankItem(trade), name, unitPrice: '1000', ...patch })
 const names = (items: DraftItem[]) => items.map(({ name }) => name)

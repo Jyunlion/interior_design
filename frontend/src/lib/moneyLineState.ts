@@ -1,7 +1,8 @@
 import type { InstallmentReconciliation, ShareInstallments, ShareMoney, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
-import { remainingAfterReports, transferPendingText, transferReportedLabel } from './payments.ts'
+import { remainingAfterReports } from './installments.ts'
+import { transferReportedLabel, transferPendingText } from './paymentText.ts'
 
 function monthPart(day: number): string {
   if (day <= 10) {

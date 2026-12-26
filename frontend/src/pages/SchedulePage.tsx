@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { crewShiftApi } from '../api/crewShift.ts'
 import type { Appointment, CrewAssignment, OpenMaterialOrder, ScheduledCrew, ScheduleSite } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -22,13 +22,16 @@ import { crewWeekPath } from '../lib/crewWeek.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { halfYearPath } from '../lib/halfYear.ts'
 import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
-import { addDays, formatDay } from '../lib/schedule.ts'
 import { rememberScheduleView, rememberedScheduleView, type ScheduleView } from '../lib/scheduleView.ts'
 import { changedDates, type ProposedVisit } from '../lib/scheduleDrag.ts'
 import { shiftNoticesFailed, unfinishedNotices } from '../lib/shiftNotices.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/schedule-desk.css'
+import { selectionsApi } from '../api/selections.ts'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
+import { formatDay, addDays } from '../lib/dateText.ts'
 
 const pageDays = 14
 const deskDays = 28
@@ -91,7 +94,7 @@ function SchedulePage() {
 
   useEffect(() => {
     let current = true
-    api
+    selectionsApi
       .listOpenMaterialOrders()
       .then((result) => {
         if (current) {
@@ -110,7 +113,7 @@ function SchedulePage() {
       return undefined
     }
     let current = true
-    api
+    visitsApi
       .listScheduleSites(from, to)
       .then((result) => {
         if (current) {

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import { peerShareMessage } from '../../lib/peer.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { casesApi } from '../../api/cases.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string }) {
   const [token, setToken] = useState<string | null>(null)
@@ -12,7 +13,7 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    casesApi
       .getPeerLink(caseId)
       .then((link) => setToken(link.token))
       .catch((failure) => {
@@ -48,15 +49,15 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
             message={peerShareMessage(caseName, shareUrl(token))}
             title="唯讀連結已產生，傳給同業"
             previewLabel="預覽同業畫面"
-            onRevoke={busy ? undefined : () => run(() => api.revokePeerLink(caseId))}
+            onRevoke={busy ? undefined : () => run(() => casesApi.revokePeerLink(caseId))}
           />
-          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => run(() => api.renewPeerLink(caseId))}>
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => run(() => casesApi.renewPeerLink(caseId))}>
             重新產生連結（舊連結立即失效）
           </button>
         </>
       )}
       {token === '' && (
-        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => run(() => api.createPeerLink(caseId))}>
+        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => run(() => casesApi.createPeerLink(caseId))}>
           產生同業唯讀連結
         </button>
       )}

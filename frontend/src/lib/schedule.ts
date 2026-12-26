@@ -1,45 +1,17 @@
-import type { CoverHold, CrewAssignment, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, NextTradeNotice, OffDay } from '../api/types.ts'
+import type { CoverHold, CrewAssignment, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, NextTradeNotice } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { crewDrawingLine, mentionsDrawings } from './crewDrawings.ts'
 import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
 import { payMessageLine } from './crewPay.ts'
-import { monthDay, taipeiDay } from './dateText.ts'
+import { monthDay, formatDayRange } from './dateText.ts'
 import { todayInTaipei } from './format.ts'
-import { tradeHeading } from './items.ts'
 import { toCrew } from './myWords.ts'
 import { owedPhotoItems } from './photoLists.ts'
 import { crewStandardsLine } from './workStandards.ts'
 import { offDaysText } from './workCalendar.ts'
-
-const weekdays = ['日', '一', '二', '三', '四', '五', '六']
-
-export function formatDay(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const weekday = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]
-  return `${month}/${day}（${weekday}）`
-}
-
-export function formatDayRange(startsOn: string, endsOn: string): string {
-  return startsOn === endsOn ? formatDay(startsOn) : `${formatDay(startsOn)}～${formatDay(endsOn)}`
-}
-
-export function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
-}
-
-export function namedDay(isoDate: string, today: string): string {
-  if (isoDate === today) {
-    return `今天 ${formatDay(isoDate)}`
-  }
-  return isoDate === addDays(today, 1) ? `明天 ${formatDay(isoDate)}` : formatDay(isoDate)
-}
-
-export function compareDue(a: string, b: string, today: string): number {
-  const place = (day: string) => (day === today ? '' : day || '9999-12-31')
-  return place(a).localeCompare(place(b))
-}
+import { crewsOnDay, doneOnDay, finishedBefore, listedOnDay } from './crewsOnDay.ts'
+import { tradeHeading } from './tradeGroups.ts'
 
 export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount, drawings: CrewDrawingNames = {}): string {
   const lines = [
@@ -100,44 +72,6 @@ export function workCalendarLines(assignment: Pick<CrewAssignment, 'workHours' |
     lines.push(`這段期間不能施工：${offDaysText(upcoming)}`)
   }
   return lines
-}
-
-export function crewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
-  return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
-}
-
-export function doneOnDay(assignment: CrewAssignment, isoDate: string): boolean {
-  return assignment.doneAt !== null && taipeiDay(assignment.doneAt) === isoDate
-}
-
-export function offDayOf(assignment: Pick<CrewAssignment, 'offDays'>, isoDate: string): OffDay | undefined {
-  return assignment.offDays?.find((day) => day.date === isoDate)
-}
-
-function finishedBefore(assignment: CrewAssignment, isoDate: string): boolean {
-  return assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)
-}
-
-function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
-  if (finishedBefore(assignment, isoDate)) {
-    return false
-  }
-  return doneOnDay(assignment, isoDate) || !offDayOf(assignment, isoDate)
-}
-
-export function scheduledCrewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
-  return crewsOnDay(assignments, isoDate).filter((a) => listedOnDay(a, isoDate))
-}
-
-export function offCasesOnDay(assignments: CrewAssignment[], isoDate: string): string {
-  const cases = new Map<number, string>()
-  for (const assignment of crewsOnDay(assignments, isoDate)) {
-    const off = offDayOf(assignment, isoDate)
-    if (off && !finishedBefore(assignment, isoDate) && !doneOnDay(assignment, isoDate) && !cases.has(assignment.caseId)) {
-      cases.set(assignment.caseId, `${assignment.caseName}（${off.reason}）`)
-    }
-  }
-  return [...cases.values()].join('、')
 }
 
 function laborWorkersOn(assignment: CrewAssignment, isoDate: string): number {
@@ -221,12 +155,4 @@ export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link
     return toCrew(notice.crewName, `${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}排在 ${monthDay(notice.startsOn)} 進場。\n${holdLine}\n${seeLink}`, 'visit')
   }
   return toCrew(notice.crewName, `${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}可以照 ${monthDay(notice.startsOn)} 進場，${seeLink}`, 'visit')
-}
-
-export function scheduleAnchor(scheduleId: number): string {
-  return `schedule-${scheduleId}`
-}
-
-export function schedulePath(caseId: number, scheduleId: number): string {
-  return `/cases/${caseId}?tab=schedule#${scheduleAnchor(scheduleId)}`
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import FileButton from '../components/FileButton.tsx'
@@ -9,6 +8,9 @@ import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { siteLogsApi } from '../api/siteLogs.ts'
+import { errorMessage } from '../api/request.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -67,7 +69,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     setBusy(true)
     setError('')
     try {
-      const result = await api.importLine(caseId, chatName.trim(), text)
+      const result = await siteLogsApi.importLine(caseId, chatName.trim(), text)
       setNotice(importSummary(result))
       setText('')
       setFileName('')
@@ -120,7 +122,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
     setBusy(true)
     setError('')
     try {
-      await api.generateDigest(caseId, day.date)
+      await siteLogsApi.generateDigest(caseId, day.date)
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -135,7 +137,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
       return
     }
     try {
-      setMessages(await api.listLineMessages(caseId, day.date))
+      setMessages(await siteLogsApi.listLineMessages(caseId, day.date))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -151,7 +153,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
 
   async function addTodo(line: string) {
     try {
-      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
+      await casePageApi.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
       setAddedTodos((current) => [...current, line])
       setError('')
     } catch (failure) {
@@ -261,7 +263,7 @@ function LineChatPage() {
 
   const { load: reload } = useFreshLoad(
     caseId,
-    () => api.listLineDays(caseId),
+    () => casePageApi.listLineDays(caseId),
     (result) => {
       setDays(result)
       if (result.length === 0) {
