@@ -18,6 +18,7 @@ const (
 	sameBasisMoney = "現金流與請款預估改用排程日期（docs/plans/2026-12-25-cash-flow-same-basis.md）"
 	knownRooms     = "空間選項改成同一個來源（docs/plans/2026-12-25-arrival-day-and-round-33.md）"
 	lightsAdded    = "新增燈具表（docs/plans/2026-12-26-lighting-schedule.md）"
+	drawingGaps    = "進場前檢查多了還沒有圖（docs/plans/2026-12-26-drawing-set-check.md）"
 )
 
 var expectedChanges = []allowedChange{
@@ -34,6 +35,10 @@ var expectedChanges = []allowedChange{
 	{production: beforeRound11, route: "/api/cases/{id}/outlets", field: "rooms[]", kind: rowAdded, reason: knownRooms},
 	{production: beforeRound11, route: "/api/cases/{id}/design-overview", field: "final.absent[]", kind: rowAdded, reason: lightsAdded},
 	{production: beforeRound11, route: "/api/cases/{id}/final-design", field: "absent[]", kind: rowAdded, reason: lightsAdded},
+	{production: beforeRound11, route: "/api/cases", field: "*crewReadiness[]*", reason: drawingGaps},
+	{production: beforeRound11, route: "/api/cases/{id}", field: "*crewReadiness[]*", reason: drawingGaps},
+	{production: beforeRound11, route: "/api/cases/{id}/export", field: "case.summary.crewReadiness[]*", reason: drawingGaps},
+	{production: beforeRound11, route: "/api/export", field: "cases[].case.summary.crewReadiness[]*", reason: drawingGaps},
 }
 
 func allowedFor(production string) []allowedChange {
