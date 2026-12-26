@@ -10,7 +10,7 @@ import { quotePath } from './quoteLinks.ts'
 import { scheduleAnchor } from './schedule.ts'
 import { selectionPath } from './selections.ts'
 
-export type HistoryFilter = 'confirm' | 'all' | 'client' | 'sent' | 'money' | 'dates'
+export type HistoryFilter = 'confirm' | 'all' | 'client' | 'sent' | 'money' | 'dates' | 'phone'
 
 export const historyFilters: { key: HistoryFilter; label: string }[] = [
   { key: 'confirm', label: '業主確認' },
@@ -19,6 +19,7 @@ export const historyFilters: { key: HistoryFilter; label: string }[] = [
   { key: 'sent', label: '傳出與打開' },
   { key: 'money', label: '錢' },
   { key: 'dates', label: '日期' },
+  { key: 'phone', label: '電話講好' },
 ]
 
 const filterOf: Record<CaseEventKind, HistoryFilter> = {
@@ -43,6 +44,7 @@ const filterOf: Record<CaseEventKind, HistoryFilter> = {
   date_asked: 'dates',
   date_told: 'dates',
   crew_done: 'dates',
+  phone_agreed: 'phone',
 }
 
 export const historyLimits = [

@@ -95,6 +95,7 @@ var tableLabels = map[string]string{
 	"crew_requests":              "師傅叫料與準備事項",
 	"crew_issues":                "師傅回報現場問題",
 	"crew_claims":                "師傅請款",
+	"crew_phone_agreements":      "和師傅電話講好的",
 	"client_supplied_items":      "業主自備品",
 	"material_orders":            "材料下訂",
 	"before_after_pairs":         "完工前後對照",

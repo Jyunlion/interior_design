@@ -20,6 +20,8 @@ type CrewClaimPay struct {
 	Elsewhere  int64  `json:"elsewhere"`
 
 	Stages []domain.CrewPayStage `json:"stages,omitempty"`
+
+	PhoneAgreements []PhoneAgreement `json:"phoneAgreements,omitempty"`
 }
 
 const crewChargedPayOf = `(SELECT COALESCE(SUM(COALESCE(charged.amount, asked.amount)), 0) FROM crew_claims asked LEFT JOIN case_expenses charged ON charged.id = asked.expense_id
@@ -91,7 +93,7 @@ func crewClaimPayColumns(claimID string) string {
 		WHERE e.case_id = a.case_id AND NOT e.reimbursable AND a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_claims linked WHERE linked.expense_id = e.id)
 			AND (btrim(e.payee) = a.crew_name OR e.payee = ANY(ARRAY(` + crewContactNames + crewContactMatch + `)))), ''), ` + crewDirectExpenses + `,
 	COALESCE((SELECT CAST(json_agg(json_build_object('series', w.series, 'total', w.total, 'terms', w.terms) ORDER BY w.series, w.version) AS TEXT)
-		FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND w.confirmed_at IS NOT NULL), '[]')`
+		FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND w.confirmed_at IS NOT NULL), '[]'), ` + visitPhoneAgreements
 }
 
 type confirmedWorkOrder struct {
@@ -121,10 +123,11 @@ type crewClaimPayScan struct {
 	workerDays, charged, recorded, paid int64
 	unlinked, direct                    string
 	workOrders                          string
+	phoneAgreements                     string
 }
 
 func (scan *crewClaimPayScan) targets() []any {
-	return []any{&scan.agreed, &scan.dayRate, &scan.workerDays, &scan.charged, &scan.recorded, &scan.paid, &scan.unlinked, &scan.direct, &scan.workOrders}
+	return []any{&scan.agreed, &scan.dayRate, &scan.workerDays, &scan.charged, &scan.recorded, &scan.paid, &scan.unlinked, &scan.direct, &scan.workOrders, &scan.phoneAgreements}
 }
 
 func (scan crewClaimPayScan) of(visit tradedVisit) (CrewClaimPay, error) {
@@ -144,7 +147,10 @@ func (scan crewClaimPayScan) of(visit tradedVisit) (CrewClaimPay, error) {
 	pay.Direct, pay.Elsewhere = direct, unlinked-direct
 	pay.Recorded += direct
 	pay.Paid += directPaid
-	pay.Stages, err = confirmedPayStages(scan.workOrders)
+	if pay.Stages, err = confirmedPayStages(scan.workOrders); err != nil {
+		return pay, err
+	}
+	pay.PhoneAgreements, err = decodePhoneAgreements(scan.phoneAgreements)
 	return pay, err
 }
 

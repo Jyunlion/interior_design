@@ -8,6 +8,7 @@ import { claimPayTable } from '../lib/payTable.ts'
 import { scheduleAnchor } from '../lib/schedule.ts'
 import '../styles/claim-pay.css'
 import PayTable from './PayTable.tsx'
+import SaidOnThePhone from './phone/SaidOnThePhone.tsx'
 
 export type CheckedClaim = Pick<CrewClaim, 'caseId' | 'crewAssignmentId' | 'amount' | 'trade' | 'crewName' | 'claimant' | 'pay'>
 
@@ -52,6 +53,7 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
           支出裡另外記過{spentOn} {unbrokenMoney(pay.elsewhere)}，沒算在上面，請一起核對。
         </p>
       )}
+      {pay.phoneAgreements && <SaidOnThePhone agreements={pay.phoneAgreements} crewName={claim.crewName} />}
     </div>
   )
 }

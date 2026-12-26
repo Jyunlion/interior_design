@@ -453,3 +453,5 @@ const vendorCheckFields = only<VendorCheckInput>({ vendor: true, month: true, to
 export const vendorCheckInput = (input: VendorCheckInput) => vendorCheckFields({ ...input, lines: input.lines.map(vendorCheckLineInput), asks: input.asks.map(vendorAsk) })
 const vendorCheckPayFields = only<VendorCheckPayInput>({ vendor: true, month: true, total: true, paidOn: true, method: true, expenses: true })
 export const vendorCheckPayInput = (input: VendorCheckPayInput) => vendorCheckPayFields({ ...input, expenses: input.expenses.map(payoutExpense) })
+import type { PhoneAgreementInput } from './types.ts'
+export const phoneAgreementInput = only<PhoneAgreementInput>({ visitId: true, contactId: true, kind: true, text: true })

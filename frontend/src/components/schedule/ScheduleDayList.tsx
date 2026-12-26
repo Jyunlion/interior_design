@@ -62,6 +62,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
                       <a
                         className="button button--secondary button--small"
                         href={telHref(crew.crewPhone)}
+                        data-call={`visit:${crew.id}`}
                         aria-label={`撥打給${crew.crewName || crew.trade}`}
                       >
                         撥打

@@ -6,6 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { useCrewLink } from '../../lib/useCrewLink.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import CrewContactForm from '../CrewContactForm.tsx'
 import CrewInsuranceCard from '../CrewInsuranceCard.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -100,10 +101,12 @@ function CrewProfile({ id, onChanged, onDeleted }: Props) {
             schedule.create()
           }}
           onEdit={() => setEditing(true)}
+          deleteWarning={detail.phoneAgreements?.some(({ caseId }) => caseId === 0) ? '過去的排程和支出不受影響，只記在這位師傅的電話紀錄會一起刪掉。' : '過去的排程和支出不受影響。'}
           onDelete={remove}
         />
       )}
       <WorkAhead visits={ahead} today={today} />
+      <PhoneAgreements place={{ visitId: 0, contactId: id }} crewName={contact.name} agreements={detail.phoneAgreements ?? []} onChanged={load} />
       <CrewRecordPanel name={contact.name} record={detail.record} today={today} onChanged={reload} />
       <CrewAliasSuggestions contactId={id} name={contact.name} suggestions={detail.payeeSuggestions} onChanged={reload} />
       <CrewMoney detail={detail} />

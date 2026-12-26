@@ -1,10 +1,12 @@
-import type { SearchGroup, SearchHit, SearchKind } from '../api/types.ts'
+import type { PhoneAgreementKind, SearchGroup, SearchHit, SearchKind } from '../api/types.ts'
 import { agendaPath, meetingAnchor } from './agendaPath.ts'
 import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { isNeedStatus, needStatusLabel } from './needs.ts'
+import { phoneAgreementLabels } from './phoneAgreements.ts'
 import { quotePath } from './quoteLinks.ts'
+import { schedulePath } from './schedule.ts'
 import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
@@ -37,6 +39,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   cabinet: '櫃體表',
   light: '燈具表',
   surface: '面材表',
+  phone_agreement: '電話講好的',
 }
 
 export const quoteStatusLabels: Record<string, string> = {
@@ -97,6 +100,9 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   }
   if (kind === 'appointment') {
     return appointmentReplyLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'phone_agreement') {
+    return phoneAgreementLabels[hit.status as PhoneAgreementKind] ?? hit.status
   }
   if (kind === 'deposit') {
     return depositStatusLabels[hit.status] ?? hit.status
@@ -159,6 +165,11 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `${surfacesPath(hit.caseId)}?item=${hit.id}`
     case 'material':
       return materialPath(hit.id)
+    case 'phone_agreement':
+      if (hit.caseId === 0) {
+        return `/crews/${hit.parentId}`
+      }
+      return hit.parentId ? schedulePath(hit.caseId, hit.parentId) : `/cases/${hit.caseId}/history?kind=phone`
   }
 }
 

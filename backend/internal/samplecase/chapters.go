@@ -526,7 +526,13 @@ func (s *story) schedule(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return s.callCarpenter(ctx)
+}
+
+func (s *story) callCarpenter(ctx context.Context) error {
+	s.on(-3, 12, 40)
+	_, err := s.RecordPhoneAgreement(ctx, store.PhoneAgreementInput{PhoneAgreementPlace: store.PhoneAgreementPlace{VisitID: s.crews["木作"]}, Kind: store.AgreedMethod, Text: "臥榻上掀板改用緩衝鉸鏈，工錢不變"})
+	return err
 }
 
 func (s *story) startVisit(ctx context.Context, id int64, visit crewVisit) error {

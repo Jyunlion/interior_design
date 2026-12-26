@@ -100,6 +100,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.VisitAsks = []store.CaseVisitAsk{}
 	for i := range records.Schedule {
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
+		records.Schedule[i].PhoneAgreements = nil
 	}
 	records.PhotoSpots = []store.PhotoSpot{}
 	records.PhotoDimensions = []store.PhotoDimensions{}
@@ -110,6 +111,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.WeeklyReports = []store.WeeklyReport{}
 	for i := range records.CrewClaims {
 		records.CrewClaims[i].AdjustReason = ""
+		records.CrewClaims[i].Pay.PhoneAgreements = nil
 	}
 	for i := range records.DesignFees {
 		records.DesignFees[i].AgreementID = 0

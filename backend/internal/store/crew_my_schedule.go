@@ -190,15 +190,6 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	return visits, nil
 }
 
-func (s *Store) CrewScheduleLastOpened(ctx context.Context, contactID int64) (*time.Time, error) {
-	var last sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT schedule_last_opened_at FROM crew_contacts WHERE id = ?`, contactID).Scan(&last)
-	if err != nil {
-		return nil, notFoundIfNoRows(err)
-	}
-	return parseTime(last), nil
-}
-
 func (s *Store) recordCrewScheduleOpen(ctx context.Context, token string) (bool, error) {
 	now := s.Now()
 	stamp, today := formatTime(now), s.taipeiToday()

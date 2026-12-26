@@ -31,7 +31,7 @@ function SentPerson({ person, week, today, busy, onSent, onTakeBack }: Props) {
               再傳 LINE
             </LineShareLink>
             {person.phone && (
-              <a className="button button--secondary button--small" href={telHref(person.phone)} aria-label={`撥打給${person.name}`}>
+              <a className="button button--secondary button--small" href={telHref(person.phone)} data-call={person.contactId ? `contact:${person.contactId}` : person.visits.length > 0 ? `visit:${person.visits[0].id}` : undefined} aria-label={`撥打給${person.name}`}>
                 撥打
               </a>
             )}

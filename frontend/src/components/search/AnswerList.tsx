@@ -33,7 +33,7 @@ function AnswerRow({ answer }: { answer: SearchAnswer }) {
       </Link>
       {crew && (
         <span className="crew-row__actions">
-          <a className="button button--secondary button--small" href={telHref(crew.phone)} aria-label={`撥打給${crew.name || title}`}>
+          <a className="button button--secondary button--small" href={telHref(crew.phone)} data-call={`visit:${crew.visitId}`} aria-label={`撥打給${crew.name || title}`}>
             撥打
           </a>
         </span>

@@ -10,7 +10,7 @@ import { messageWithLink, shareUrl } from './share.ts'
 import { spacePath } from './spacePaths.ts'
 import { missingText, settledText, thingCount, viewSpace } from './spaceSheet.ts'
 
-export type AnswerView = { key: string; to: string; title: string; client: string; ended: string; lines: string[]; crew?: { name: string; phone: string }; progress?: { url: string; message: string } }
+export type AnswerView = { key: string; to: string; title: string; client: string; ended: string; lines: string[]; crew?: { name: string; phone: string; visitId: number }; progress?: { url: string; message: string } }
 
 type Told = Pick<AnswerView, 'to' | 'lines'> & Partial<AnswerView> & { what: string }
 
@@ -33,7 +33,7 @@ function tradeTold({ caseId, trade = '', visits = [] }: SearchAnswer): Told {
     what: trade,
     to: `/cases/${caseId}?tab=schedule`,
     lines: visits.length === 0 ? ['還沒排進場'] : visits.map((visit) => [daysText(visit.startsOn, visit.endsOn), visit.crewName || '還沒找師傅', visit.done ? '做完了' : visit.confirmed ? '師傅已確認' : ''].filter(Boolean).join('・')),
-    crew: reachable && { name: reachable.crewName, phone: reachable.phone },
+    crew: reachable && { name: reachable.crewName, phone: reachable.phone, visitId: reachable.id },
   }
 }
 

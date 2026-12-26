@@ -13,7 +13,7 @@ export type AgendaRow = {
   visit?: boolean
   done?: boolean
   warning?: string
-  phone?: { number: string; who: string }
+  phone?: { number: string; who: string; visitId: number }
   prepare?: { caseId: number; name: string }
 }
 
@@ -48,7 +48,7 @@ function crewRow(crew: CrewAssignment, today: string): AgendaRow {
     to: schedulePath(crew.caseId, crew.id),
     done: doneOnDay(crew, today),
     warning: crew.reschedule ? '師傅要求改期，請到排程處理' : undefined,
-    phone: crew.crewPhone ? { number: crew.crewPhone.replace(/[^\d+]/g, ''), who: crew.crewName || crew.trade } : undefined,
+    phone: crew.crewPhone ? { number: crew.crewPhone.replace(/[^\d+]/g, ''), who: crew.crewName || crew.trade, visitId: crew.id } : undefined,
   }
 }
 

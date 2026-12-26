@@ -6,12 +6,13 @@ import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { canExtend, canMove, type Clash } from '../../lib/scheduleBoard.ts'
 import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { rangeOffDaysText, crewCalendar, workingDaysHint } from '../../lib/workCalendar.ts'
+import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import ClashLines from './ClashLines.tsx'
 import MoveVisit, { type DeskChange } from './MoveVisit.tsx'
 
-type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
+type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void; onAgreed: () => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
 
-function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onShift, desk }: Props) {
+function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onAgreed, onShift, desk }: Props) {
   const crewDays = crewCalendar(calendar, crew.sundayWork)
   const insurance = assignmentInsuranceWarning(crew, today)
   return (
@@ -37,7 +38,7 @@ function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onShift, de
       {(canMove(crew, today) || canExtend(crew, today)) && <MoveVisit crew={crew} calendar={calendar} today={today} onMoved={onMoved} onShift={onShift} desk={desk} />}
       <div className="button-row button-row--split">
         {crew.crewPhone && (
-          <a className="button button--secondary" href={telHref(crew.crewPhone)} aria-label={`撥打給${crew.crewName || crew.trade}`}>
+          <a className="button button--secondary" href={telHref(crew.crewPhone)} data-call={`visit:${crew.id}`} aria-label={`撥打給${crew.crewName || crew.trade}`}>
             撥打
           </a>
         )}
@@ -45,6 +46,7 @@ function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onShift, de
           {crew.reschedule ? '回覆改期 ›' : '看這筆排程 ›'}
         </Link>
       </div>
+      <PhoneAgreements place={{ visitId: crew.id, contactId: 0 }} crewName={crew.crewName} visit={crew} agreements={crew.phoneAgreements ?? []} onChanged={onAgreed} />
     </>
   )
 }
