@@ -12,6 +12,10 @@ export function mayDraw({ phase, sentByOthers }: CaseDimensions, photoId: number
   return phase === 'ready' && !sentByOthers.includes(photoId)
 }
 
+export function newPhotoPath(caseId: number): string {
+  return `/cases/${caseId}/measurements?photo=new`
+}
+
 export function drawPath(caseId: number, photoId: number, space = ''): string {
   return `/cases/${caseId}/measurements?${new URLSearchParams({ photo: String(photoId), ...(space.trim() && { space: space.trim() }) })}`
 }

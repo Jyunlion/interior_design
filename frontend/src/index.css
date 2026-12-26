@@ -1608,12 +1608,14 @@ details > summary {
 }
 
 .markup__tools {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
 .markup__tools .segmented {
+  white-space: nowrap;
   flex: 1;
   margin-top: 0;
 }

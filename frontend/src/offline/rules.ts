@@ -30,6 +30,7 @@ export const caseParts = [
   'surfaces',
   'measurements',
   'photo-dimensions',
+  'rooms',
   'client-items',
 ]
 

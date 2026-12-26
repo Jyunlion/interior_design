@@ -1,6 +1,6 @@
 import type { Measurement } from '../api/types.ts'
 import { basisChoices, basisLabels, defaultSetting, type ConflictChoice, type LineMode, type MeasuredWork, type WorkPlan, type WorkSetting } from '../lib/measuredLines.ts'
-import { formatTenths, sumFormula, withoutHeightText, type MeasuredSum } from '../lib/measurements.ts'
+import { formatTenths, leftOutText, sumFormula, type MeasuredSum } from '../lib/measurements.ts'
 import SpaceChips from './SpaceChips.tsx'
 
 type Props = {
@@ -30,7 +30,7 @@ function choiceLabel(choice: ConflictChoice, plan: WorkPlan, mode: LineMode): st
 function MeasuredWorkRow({ work, spaces, price, mode, setting, plan, onChange }: Props) {
   const bases = basisChoices(work)
   const formula = plan?.sum ? formulaFor(plan.sum, work.unit, mode) : ''
-  const missing = plan?.sum ? withoutHeightText(plan.sum) : ''
+  const missing = plan?.sum ? leftOutText(plan.sum) : ''
   return (
     <li className="measured-work">
       <label className="checkbox measured-work__pick">

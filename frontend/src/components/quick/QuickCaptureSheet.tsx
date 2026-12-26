@@ -1,11 +1,17 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { errorMessage } from '../../api/client.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { newPhotoPath } from '../../lib/caseDimensions.ts'
+import { store } from '../../lib/localDrafts.ts'
+import { handOverPhoto } from '../../lib/measureHandoff.ts'
+import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
 import { newQuickDraft, quickKinds, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
 import { useQuickCases } from '../../lib/useQuickCases.ts'
+import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import QuickCaseBar from './QuickCaseBar.tsx'
 import QuickMenu from './QuickMenu.tsx'
@@ -29,6 +35,8 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
   const [step, setStep] = useState<Step | null>(null)
   const [record, setRecord] = useState<QuickRecord | null>(null)
   const [picking, setPicking] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
   const sheet = useRef<HTMLDivElement>(null)
   const target = chosen ?? (step && { id: step.draft.caseId, name: step.draft.caseName, today: '' }) ?? undefined
   useKeyboardInset(sheet)
@@ -45,6 +53,22 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
     if (chosen) {
       show({ draft: newQuickDraft(kind, chosen, today), files })
     }
+  }
+
+  async function measure(photo: File) {
+    if (!chosen) {
+      return
+    }
+    setError('')
+    try {
+      await handOverPhoto(chosen, photo)
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return
+    }
+    store(lastCaseKey, { id: chosen.id })
+    onLeave()
+    void navigate(newPhotoPath(chosen.id), { replace: true })
   }
 
   function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
@@ -117,12 +141,14 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
                   chosen={chosen}
                   today={today}
                   onStart={start}
+                  onMeasure={(photo) => void measure(photo)}
                   onContinue={(draft) => {
                     choose(draft.caseId)
                     show({ draft, files: [] })
                   }}
                 />
               )}
+              <ErrorText message={error} reveal />
             </div>
           </>
         )}

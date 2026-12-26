@@ -1,7 +1,7 @@
 import UndoNotice from './UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import type { FocusEventHandler, KeyboardEventHandler, Ref } from 'react'
-import { maxOpenings, openingLabels, type MeasurementField, type OpeningDraft, type OpeningKind } from '../lib/measurements.ts'
+import { draftOpeningGap, maxOpenings, openingLabels, type MeasurementField, type OpeningDraft, type OpeningKind } from '../lib/measurements.ts'
 
 export type InputBinding = { ref: Ref<HTMLInputElement>; enterKeyHint: 'next'; onFocus: FocusEventHandler<HTMLInputElement>; onKeyDown: KeyboardEventHandler<HTMLInputElement>; 'aria-invalid': boolean | undefined }
 
@@ -22,6 +22,7 @@ function MeasurementOpenings({ spaceName, openings, bind, onAdd, onChange, onRep
     <div className="measure-openings">
       {openings.map((opening) => {
         const label = openingLabels[opening.kind]
+        const gap = draftOpeningGap(opening)
         return (
           <div key={opening.key} className="measure-opening" role="group" aria-label={`${spaceName}的${label}`}>
             <label className="field">
@@ -39,6 +40,7 @@ function MeasurementOpenings({ spaceName, openings, bind, onAdd, onChange, onRep
             <button type="button" className="button button--danger-text button--small" aria-label={`刪除${spaceName}的${label}`} onClick={() => removal.remove(opening, opening.width || opening.height ? `${label} ${opening.width}×${opening.height}` : '')}>
               刪除
             </button>
+            {gap && <p className="measure-opening__gap text-warning">{gap}，先不扣牆面，也可以先儲存</p>}
           </div>
         )
       })}

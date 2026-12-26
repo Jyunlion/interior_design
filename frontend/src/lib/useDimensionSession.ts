@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DimensionLine } from '../api/types.ts'
 import { photoUrl } from '../api/client.ts'
 import { type KeptRecord, keepRecord, resumeRecord } from './keptRecord.ts'
+import { keepMeasurePhoto, rememberMeasureSpace, type TakenPhoto } from './measureHandoff.ts'
 import { loadPendingPhotos } from './pendingPhotos.ts'
 import { changesFrom, type Drawing, type MeasureDraft, type WaitingPhoto } from './photoDimensions.ts'
-import { shrinkPhoto } from './photoResize.ts'
 import { screenUrl } from './photoSizes.ts'
 import { photoScopeOf } from './quickDrafts.ts'
 
@@ -61,11 +61,15 @@ export function useDimensionSession(target: { id: number; name: string }) {
     })
   }
 
-  async function openFile(file: File, space: string) {
-    const photo = await shrinkPhoto(file)
+  function openTaken({ photo, space, record }: TakenPhoto) {
     const next: Held = { url: URL.createObjectURL(photo), before: [], opened: { space, lines: [] }, measurePhoto: true, record: null }
     show(next)
-    keep(next, keepRecord('measure', target, valueOf(next, next.opened), [photo]))
+    keep(next, record)
+  }
+
+  async function openFile(file: File, space: string) {
+    rememberMeasureSpace(target.id, space)
+    openTaken(await keepMeasurePhoto(target, file, space))
   }
 
   function openPhoto(photoId: number, opened: Drawing, measurePhoto: boolean) {
@@ -87,6 +91,7 @@ export function useDimensionSession(target: { id: number; name: string }) {
     if (!now) {
       return
     }
+    rememberMeasureSpace(target.id, drawing.space)
     const value = valueOf(now, drawing)
     if (now.record) {
       void now.record.then((record) => record.change(value))
@@ -107,6 +112,8 @@ export function useDimensionSession(target: { id: number; name: string }) {
 
   return {
     session,
+    holding: () => latest.current !== null,
+    openTaken,
     openFile,
     openPhoto,
     openWaiting,

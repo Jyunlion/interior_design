@@ -1,6 +1,6 @@
 import type { Measurement, SurfaceChoice, SurfaceFinish, SurfaceFinishInput, SurfaceInput, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
 import { type SharedSpecs, sharedSpecs } from './sharedSpecs.ts'
-import { cm2PerPing, cmPerChi, doorWidthsCm, floorCm2, formatTenths, openingsCm2, perimeterCm, skirtingCm, tenths, wallCm2 } from './measurements.ts'
+import { cm2PerPing, cmPerChi, doorWidthsCm, floorCm2, formatTenths, openingGaps, openingsCm2, perimeterCm, skirtingCm, tenths, wallCm2 } from './measurements.ts'
 
 export const surfaceKeys: SurfaceKey[] = ['floor', 'wall', 'ceiling', 'skirting']
 
@@ -74,6 +74,14 @@ export function sizeText(raw: number, surface: SurfaceKey): string {
 function openingsText(rooms: Measurement[]): string {
   const cm2 = rooms.reduce((sum, room) => sum + openingsCm2(room), 0)
   return cm2 > 0 ? `，扣門窗 ${squareMetres(cm2)}` : ''
+}
+
+export function undeductedText(rooms: Measurement[], surface: SurfaceKey): string {
+  if (surface !== 'wall' && surface !== 'skirting') {
+    return ''
+  }
+  const gaps = [...new Set(rooms.map((room) => openingGaps(room, surface === 'wall' ? ['door', 'window'] : ['door'])))].filter(Boolean)
+  return gaps.length > 0 ? `${gaps.join('、')}，還沒扣` : ''
 }
 
 export function basisText(rooms: Measurement[], surface: SurfaceKey): string {

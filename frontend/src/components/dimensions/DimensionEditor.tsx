@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { errorMessage } from '../../api/client.ts'
 import type { DimensionLine } from '../../api/types.ts'
@@ -6,7 +6,7 @@ import { lineText } from '../../lib/dimensionText.ts'
 import { keepKeyboard } from '../../lib/focus.ts'
 import type { MeasurementDraft } from '../../lib/measurements.ts'
 import { dimensionLabels, dimensionRule, maxLines, newLine } from '../../lib/photoDimensions.ts'
-import { canTake, isTaken, type Take, takeSize } from '../../lib/takeSize.ts'
+import { canTake, type Filling, type FilledRoom, fillRoom, isTaken } from '../../lib/takeSize.ts'
 import type { DimensionSession } from '../../lib/useDimensionSession.ts'
 import { useDrawing } from '../../lib/useDrawing.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
@@ -22,25 +22,39 @@ type Props = {
   session: DimensionSession
   spaces: string[]
   drafts: MeasurementDraft[] | null
-  onTake: (drafts: MeasurementDraft[], space: string) => void
+  onTake: (drafts: MeasurementDraft[], filled: FilledRoom) => void
   onRemovePhoto: () => Promise<void>
   onClose: () => void
 }
 
-type Notice = { text: string; choices: Extract<Take, { kind: 'ask' }>['choices'] }
+type Notice = { text: string; choices: { label: string; quiet?: boolean; run: () => void }[] }
 
 const presets: readonly string[] = dimensionLabels
+
+function SpaceRow({ spaces, space, onPick, children }: { spaces: string[]; space: string; onPick: (name: string) => void; children?: ReactNode }) {
+  return (
+    <div className="dimension-labels" role="group" aria-label="量的是哪個空間">
+      {spaces.map((name) => (
+        <button key={name} type="button" aria-pressed={space === name} onClick={() => onPick(name)}>
+          {name}
+        </button>
+      ))}
+      {children}
+    </div>
+  )
+}
 
 function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClose }: Props) {
   const { drawing, change, undo } = useDrawing(session.opened, session.change)
   const [selected, setSelected] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [askingSpace, setAskingSpace] = useState(false)
+  const [wanted, setWanted] = useState<string[]>([])
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const sheet = useRef<HTMLDivElement>(null)
   const opener = useRef(document.activeElement as HTMLElement | null)
-  const spaceField = useRef<HTMLSelectElement>(null)
   useModalFocus(sheet, opener, null)
   useVisibleArea(sheet)
 
@@ -67,8 +81,13 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
 
   const save = useUnsavedEdit({ dirty: session.onlyHere && !busy, what: '照片上的尺寸', save: finish, element: sheet, notSent: true })
 
-  function put(patch: Partial<DimensionLine>, id: string, typing = '') {
+  function dismiss() {
     setNotice(null)
+    setAskingSpace(false)
+  }
+
+  function put(patch: Partial<DimensionLine>, id: string, typing = '') {
+    dismiss()
     change({ space, lines: lines.map((each) => (each.id === id ? { ...each, ...patch } : each)) }, typing)
   }
 
@@ -92,7 +111,7 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
 
   function draw(added: DimensionLine) {
     flushSync(() => {
-      setNotice(null)
+      dismiss()
       setSelected(added.id)
       change({ space, lines: [...lines, added] })
     })
@@ -101,38 +120,74 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
 
   function select(id: string) {
     if (answered()) {
-      setNotice(null)
+      dismiss()
       setSelected(id)
     }
   }
 
-  function take(measured: DimensionLine) {
-    if (!drafts || !answered()) {
+  function pickSpace(name: string) {
+    dismiss()
+    change({ space: name, lines })
+  }
+
+  function goesIn(measured: DimensionLine, room: string): boolean {
+    const { opened } = session
+    const asBefore = room === opened.space && opened.lines.some(({ id, label, lengthCm }) => id === measured.id && label === measured.label && lengthCm === measured.lengthCm)
+    return canTake(measured) && (!asBefore || wanted.includes(measured.id))
+  }
+
+  async function leave(filling: Filling | null, room: string) {
+    if (session.onlyHere && !(await save())) {
       return
     }
-    if (!space.trim()) {
-      setNotice({ text: '先選這是哪個空間', choices: [] })
-      spaceField.current?.focus()
+    if (filling && filling.filled.length > 0) {
+      onTake(filling.drafts, { space: room, lines: filling.filled })
+    }
+    onClose()
+  }
+
+  function settle(filling: Filling, room: string) {
+    const { question, filled } = filling
+    if (!question) {
+      dismiss()
+      void leave(filling, room)
       return
     }
-    const taken = takeSize(drafts, space, measured)
-    if (taken.kind === 'taken') {
-      setNotice(null)
-      onTake(taken.drafts, space)
-    } else if (taken.kind !== 'same') {
-      setNotice({ text: taken.text, choices: taken.kind === 'ask' ? taken.choices : [] })
+    setNotice({
+      text: question.text,
+      choices: [
+        ...question.choices.map((choice) => ({ label: choice.label, run: () => settle(fillRoom(choice.drafts, room, question.rest, [...filled, question.line]), room) })),
+        { label: question.keep, quiet: question.choices.length > 1, run: () => settle(fillRoom(filling.drafts, room, question.rest, filled), room) },
+      ],
+    })
+  }
+
+  function complete(room: string) {
+    const measured = lines.filter((each) => goesIn(each, room))
+    if (!drafts || measured.length === 0) {
+      void leave(null, room)
+    } else if (room.trim()) {
+      settle(fillRoom(drafts, room, measured), room)
+    } else {
+      setAskingSpace(true)
     }
   }
 
+  function pickSpaceAndComplete(name: string) {
+    pickSpace(name)
+    complete(name)
+  }
+
   function removeLine(id: string) {
-    setNotice(null)
+    dismiss()
     setSelected('')
     change({ space, lines: lines.filter((each) => each.id !== id) })
   }
 
   function done() {
     if (answered()) {
-      void (session.onlyHere ? save() : Promise.resolve(true)).then((saved) => saved && onClose())
+      dismiss()
+      complete(space)
     }
   }
 
@@ -148,14 +203,10 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
     <div ref={sheet} className="dimension-editor no-print" role="dialog" aria-modal="true" aria-label="在照片上標尺寸" onKeyDown={closeOnEscape}>
       <header className="dimension-editor__bar">
         <select
-          ref={spaceField}
           className="dimension-editor__space"
           aria-label="哪個空間"
           value={space}
-          onChange={(event) => {
-            setNotice(null)
-            change({ space: event.target.value, lines })
-          }}
+          onChange={(event) => pickSpace(event.target.value)}
         >
           <option value="">選空間</option>
           {spaces.map((name) => (
@@ -188,23 +239,26 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
                   <button
                     key={choice.label}
                     type="button"
-                    className="button button--secondary button--small"
-                    onClick={() => {
-                      setNotice(null)
-                      onTake(choice.drafts, space)
-                    }}
+                    className={`button button--small ${choice.quiet ? 'button--quiet' : 'button--secondary'}`}
+                    onClick={choice.run}
                   >
                     {choice.label}
                   </button>
                 ))}
-                <button type="button" className="button button--quiet button--small" onClick={() => setNotice(null)}>
-                  不改
-                </button>
               </div>
             )}
           </div>
         )}
-        {removing ? (
+        {askingSpace ? (
+          <>
+            <p role="alert">量的是哪個空間？選了就帶入丈量</p>
+            <SpaceRow spaces={spaces} space={space} onPick={pickSpaceAndComplete}>
+              <button type="button" onClick={() => void leave(null, space)}>
+                先不帶入
+              </button>
+            </SpaceRow>
+          </>
+        ) : removing ? (
           <DeleteConfirm label="這張照片的尺寸" consequence="照片會從丈量移出，原檔留在案件裡。" onDelete={onRemovePhoto} onCancel={() => setRemoving(false)} />
         ) : line ? (
           <>
@@ -214,11 +268,15 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
                 <input key={line.id} className="input" placeholder="長度" {...sizes.inputProps(line.id)} inputMode="numeric" enterKeyHint="done" />
                 <span aria-hidden="true">公分</span>
               </label>
-              {drafts && canTake(line) && (
-                <button type="button" className="button button--secondary" disabled={taken} onMouseDown={keepKeyboard} onClick={() => take(line)}>
-                  {taken ? '✓ 已帶入' : '帶入丈量'}
-                </button>
-              )}
+              {drafts &&
+                canTake(line) &&
+                (taken || goesIn(line, space) ? (
+                  <span className="dimension-panel__goes">{taken ? '✓ 已帶入' : '完成後帶入'}</span>
+                ) : (
+                  <button type="button" className="button button--secondary" onMouseDown={keepKeyboard} onClick={() => setWanted([...wanted, line.id])}>
+                    帶入丈量
+                  </button>
+                ))}
               <button type="button" className="dimension-panel__remove" aria-label={`刪除尺寸 ${lineText(line)}`} onMouseDown={keepKeyboard} onClick={() => removeLine(line.id)}>
                 刪除
               </button>
@@ -233,25 +291,28 @@ function DimensionEditor({ session, spaces, drafts, onTake, onRemovePhoto, onClo
             </div>
           </>
         ) : (
-          <div className="dimension-panel__row">
-            {lines.length > 0 && (
-              <div className="dimension-labels" role="group" aria-label="標好的尺寸">
-                {lines.map((each) => (
-                  <button key={each.id} type="button" onClick={() => select(each.id)}>
-                    {lineText(each)}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button type="button" className="dimension-panel__add" onClick={() => mayDrawNext() && draw(newLine({ x: 0.25, y: 0.5 }, { x: 0.75, y: 0.5 }))}>
-              ＋ 加一條
-            </button>
-            {session.measurePhoto && (
-              <button type="button" className="dimension-panel__remove" onClick={() => setRemoving(true)}>
-                刪除照片
+          <>
+            {lines.length === 0 && <SpaceRow spaces={spaces} space={space} onPick={pickSpace} />}
+            <div className="dimension-panel__row">
+              {lines.length > 0 && (
+                <div className="dimension-labels" role="group" aria-label="標好的尺寸">
+                  {lines.map((each) => (
+                    <button key={each.id} type="button" onClick={() => select(each.id)}>
+                      {lineText(each)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" className="dimension-panel__add" onClick={() => mayDrawNext() && draw(newLine({ x: 0.25, y: 0.5 }, { x: 0.75, y: 0.5 }))}>
+                ＋ 加一條
               </button>
-            )}
-          </div>
+              {session.measurePhoto && (
+                <button type="button" className="dimension-panel__remove" onClick={() => setRemoving(true)}>
+                  刪除照片
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>,
