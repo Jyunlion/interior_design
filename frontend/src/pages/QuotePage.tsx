@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
@@ -35,6 +35,7 @@ import QuoteSpaceGaps from '../components/QuoteSpaceGaps.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
+import QuoteTrialLink from '../components/QuoteTrialLink.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
 import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
@@ -81,6 +82,7 @@ import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint, quotePath } from '../lib/quoteLinks.ts'
+import { quoteTrialPath } from '../lib/quoteTrialPath.ts'
 import { quoteGapText } from '../lib/moneyLineState.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
@@ -110,6 +112,10 @@ function knownMilestones(payments: Payments | null): Payments['milestones'] | nu
   return payments && Array.isArray(payments.milestones) ? payments.milestones : null
 }
 
+function noticeOnArrival(state: unknown): string {
+  return typeof state === 'object' && state !== null && 'quoteNotice' in state && typeof state.quoteNotice === 'string' ? state.quoteNotice : ''
+}
+
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
   return <QuoteScreen key={quoteId} quoteId={quoteId} />
@@ -117,6 +123,7 @@ function QuotePage() {
 
 function QuoteScreen({ quoteId }: { quoteId: number }) {
   const navigate = useNavigate()
+  const arrivedWith: unknown = useLocation().state
   const [params] = useSearchParams()
   const caseHint = quoteCaseHint(params.get('case'))
   const studioGate = useStudioGate('contact')
@@ -145,7 +152,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [stashedAt, setStashedAt] = useState<Date | null>(null)
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(() => noticeOnArrival(arrivedWith))
   const [areaChange, setAreaChange] = useState<Quote['areaCheck']>(null)
   const areaCheck = useMemo(() => (caseData ? areaCheckFor(areaChange, caseData.areaPing) : null), [areaChange, caseData])
   const [spaces, setSpaces] = useState<Measurement[]>([])
@@ -607,6 +614,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     )
   }
 
+  const trialPath = (trade = '') => keepAgenda(quoteTrialPath(quote.id, quote.caseId, trade), params)
   const backTo = spaceBackPath(params, quote.caseId) ?? caseTabBack(params, quote.caseId, 'quotes')
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote, note.text)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
@@ -675,7 +683,12 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         )}
         <WaitingQuestions count={waitingQuestions} />
       </NoticeStack>
-      {quote.status === 'sent' && !quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+      {quote.status === 'sent' && (
+        <div className="button-row button-row--split">
+          {!quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+          <QuoteTrialLink quoteId={quote.id} to={trialPath()} />
+        </div>
+      )}
       <ErrorText message={error || caseInfo.error} reveal />
       {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
       {areaCheck && areaCheckCount > 0 && (
@@ -732,7 +745,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
             note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
             items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
+            trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
           />
+          {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
           {comparison && (
             <div ref={estimateBox} tabIndex={-1}>
               <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />

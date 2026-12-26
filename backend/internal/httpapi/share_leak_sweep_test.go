@@ -108,6 +108,7 @@ const (
 	canaryOutletNote    leakCanary = "client note on an outlet"
 	canaryCabinet       leakCanary = "cabinet the carpenter builds"
 	canaryCabinetNote   leakCanary = "client note on a cabinet"
+	canaryLaterItem     leakCanary = "item postponed to fit the budget"
 	canaryLight         leakCanary = "light the electrician installs"
 	canaryLightNote     leakCanary = "client note on a light"
 	canarySurface       leakCanary = "surface crew A covers with its selection"
@@ -301,7 +302,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	sigDataURL, _ := signaturePNG(tc.t)
 	seed := &leakSweepSeed{
 		canaries: map[leakCanary]string{
-			canaryUnitCost: "271828", canaryCaseNotes: "CASENOTESCANARY", canaryClientName: "CLIENTNAMECANARY", canaryClientTitle: "CLIENTTITLECANARY", canaryClientWords: "CLIENTWORDSCANARY", canaryWeekly: "WEEKLYCANARY", canaryWeeklyDraft: "WEEKLYDRAFTCANARY", canaryClientPhone: "0987650001",
+			canaryUnitCost: "271828", canaryLaterItem: "LATERITEMCANARY", canaryCaseNotes: "CASENOTESCANARY", canaryClientName: "CLIENTNAMECANARY", canaryClientTitle: "CLIENTTITLECANARY", canaryClientWords: "CLIENTWORDSCANARY", canaryWeekly: "WEEKLYCANARY", canaryWeeklyDraft: "WEEKLYDRAFTCANARY", canaryClientPhone: "0987650001",
 			canaryCrewAPhone: "0911650002", canaryCrewBPhone: "0922650003", canaryCrewANote: "CREWANOTECANARY", canaryCrewBNote: "CREWBNOTECANARY",
 			canaryCrewARequest: "CREWAREQCANARY", canaryCrewBRequest: "CREWBREQCANARY",
 			canaryCrewAIssue: "CREWAISSUECANARY", canaryCrewBIssue: "CREWBISSUECANARY",
@@ -371,6 +372,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"budget": json.Number(value(canaryCaseBudget)),
 	}, http.StatusCreated, &c)
 	caseID := c.ID
+	tc.postpone(caseID, "try", laterLine("later", "木作", value(canaryLaterItem), 0, 271828))
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/client-cover", caseID), store.ClientCoverInput{Title: value(canaryClientTitle), Words: value(canaryClientWords)}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", caseID), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerCompany, BuyerName: value(canaryInvoiceBuyer), TaxID: "22099131"}, http.StatusOK, nil)
 

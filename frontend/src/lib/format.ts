@@ -5,6 +5,10 @@ export function formatMoney(amount: number): string {
   return `${sign}NT$ ${moneyFormat.format(Math.abs(amount))}`
 }
 
+export function formatAmount(amount: number): string {
+  return `${amount < 0 ? '−' : ''}${moneyFormat.format(Math.abs(amount))}`
+}
+
 export function unbrokenMoney(amount: number): string {
   return wholeAmounts(formatMoney(amount))
 }

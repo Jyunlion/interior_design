@@ -1,13 +1,15 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client.ts'
-import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
+import { laterItemsApi } from '../api/laterItems.ts'
+import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
+import { laterGroups } from '../lib/laterItems.ts'
 import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
@@ -20,6 +22,7 @@ import DeskGrid from './DeskGrid.tsx'
 import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
 import ItemForm, { type FieldAlert } from './ItemForm.tsx'
+import LaterItemsSheet from './LaterItemsSheet.tsx'
 import ListItemsSheet from './ListItemsSheet.tsx'
 import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
 import Money from './Money.tsx'
@@ -46,6 +49,7 @@ type Props = {
   spaces?: Measurement[]
   needSpaces?: string[]
   addsFromMeasurements?: boolean
+  startWithLater?: boolean
   lists?: ListSource[]
   menu?: ItemAction[]
   editorRef?: Ref<LineItemsEditorHandle>
@@ -54,7 +58,7 @@ type Props = {
   onDiscount?: () => void
 }
 
-type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'order' | QuoteList
+type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'later' | 'order' | QuoteList
 
 const noSpaces: Measurement[] = []
 const noNames: string[] = []
@@ -96,6 +100,7 @@ function LineItemsEditor({
   spaces = noSpaces,
   needSpaces = noNames,
   addsFromMeasurements = false,
+  startWithLater = false,
   lists = noLists,
   menu = noActions,
   editorRef,
@@ -113,12 +118,13 @@ function LineItemsEditor({
   const [landed, setLanded] = useState<string[]>([])
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
-  const [sheet, setSheet] = useState<Sheet>('none')
+  const [sheet, setSheet] = useState<Sheet>(startWithLater ? 'later' : 'none')
   const [session, setSession] = useState<AddSession>(newSession)
   const [startQuery, setStartQuery] = useState('')
   const [catalog, setCatalog] = useState<CatalogItem[]>([])
   const [bundles, setBundles] = useState<QuoteBundle[] | 'failed' | null>(null)
   const [pastQuotes, setPastQuotes] = useState<QuoteSource[] | 'failed' | null>(null)
+  const [later, setLater] = useState<LaterItems | 'failed' | null>(null)
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const [nameFocus, setNameFocus] = useState<{ key: string; seq: number } | null>(null)
   const [fieldAlert, setFieldAlert] = useState<FieldAlert | null>(null)
@@ -177,6 +183,10 @@ function LineItemsEditor({
         .listQuoteSources(caseId)
         .then((listed) => setPastQuotes(Array.isArray(listed) ? listed : []))
         .catch(() => setPastQuotes('failed'))
+      laterItemsApi
+        .list(caseId)
+        .then(setLater)
+        .catch(() => setLater('failed'))
     }
   }, [sheet, caseId])
 
@@ -413,7 +423,9 @@ function LineItemsEditor({
     const left = hasLinesFrom(list, items) ? missingFrom(list, items, listed.counts).length : 0
     return [{ label: list.name, note: left > 0 ? `${left} 種還沒加` : undefined, onOpen: () => setSheet(list) }]
   })
+  const laterCount = later === 'failed' ? 0 : laterGroups(later).reduce((sum, { items: waiting }) => sum + waiting.length, 0)
   const sources: ItemSource[] = [
+    ...(later === 'failed' || laterCount > 0 ? [{ label: '之後再做的', note: laterCount > 0 ? `${laterCount} 項` : undefined, onOpen: () => setSheet('later' as const) }] : []),
     ...(addsFromMeasurements && spaces.length > 0 ? [{ label: '丈量', onOpen: () => setSheet('measured' as const) }] : []),
     ...listSources,
     ...(bundles && bundles.length > 0 ? [{ label: '套組', onOpen: () => setSheet('bundle' as const) }] : []),
@@ -722,6 +734,15 @@ function LineItemsEditor({
           known={pastQuotes === 'failed' ? null : pastQuotes}
           items={items}
           onAdd={(added, caseName) => addedFrom(insertInSiteOrder(items, added), `已從「${caseName}」加入 ${added.length} 項。`)}
+          onClose={() => setSheet('add')}
+        />
+      )}
+      {sheet === 'later' && (
+        <LaterItemsSheet
+          caseId={caseId}
+          known={later === 'failed' ? null : later}
+          items={items}
+          onAdd={(added) => addedFrom(insertInSiteOrder(items, added), `已從「之後再做」加入 ${added.length} 項。`)}
           onClose={() => setSheet('add')}
         />
       )}

@@ -432,3 +432,6 @@ export const payoutExpense = only<PayoutExpense>({ id: true, amount: true })
 export const payoutsInput = ({ expenses }: PayoutsInput): PayoutsInput => only<PayoutsInput>({ expenses: true })({ expenses: expenses.map(payoutExpense) })
 export const payoutPaidInput = only<PayoutPaidInput>({ paidOn: true, byCash: true })
 export const payoutsFinishInput = only<PayoutsFinishInput>({ ids: true })
+import type { LaterItemInput, LaterItemsInput } from './types.ts'
+export const laterItemInput = only<LaterItemInput>({ key: true, left: true, item: true })
+export const laterItemsInput = only<LaterItemsInput>({ batch: true, taxRate: true, items: true })

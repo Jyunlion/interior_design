@@ -55,7 +55,8 @@ describe('QuotePage budget gap', () => {
     const line = await screen.findByRole('region', { name: /業主預算比較/ })
     expect(line).toHaveAttribute('data-state', 'slightlyOver')
     expect(line).toHaveTextContent('超出 NT$ 1,000（2.5%）')
-    expect(screen.getByText('超出最多的工種')).toBeInTheDocument()
+    expect(screen.getByText('金額最大的 2 個工種')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /試算到預算內/ })).toHaveAttribute('href', expect.stringContaining('/quotes/4/trial'))
 
     fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '2000' } })
     expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveTextContent('目前報價 NT$ 39,000')

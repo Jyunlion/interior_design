@@ -1,0 +1,65 @@
+import { api } from '../api/client.ts'
+import { laterItemsApi } from '../api/laterItems.ts'
+import type { Quote } from '../api/types.ts'
+import { agreedDesignCredit } from './designCredit.ts'
+import { filledExclusions } from './exclusions.ts'
+import { formatMoney, parseMoney } from './format.ts'
+import { wrongCells } from './itemIssues.ts'
+import { toDraftItems, toLineItems, type DraftItem } from './items.ts'
+import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from './localDrafts.ts'
+import { postponedItems, triedDrafts, tryQuote, type QuoteTrial, type TrialBase, type TrialResult } from './quoteTrial.ts'
+import { clearLocalTrial } from './quoteTrialDraft.ts'
+
+export type TrialContent = { drafts: DraftItem[]; terms: string; exclusions: string[]; discount: string; taxRate: number; designCreditApplied: boolean }
+
+const discountText = (amount: number) => (amount > 0 ? String(amount) : '')
+
+export function trialContent(quote: Quote): TrialContent {
+  const local = loadLocalQuote(quote)
+  return {
+    drafts: local?.drafts ?? toDraftItems(quote.items),
+    terms: local?.terms ?? quote.terms,
+    exclusions: local?.exclusions ?? quote.exclusions ?? [],
+    discount: local?.discount ?? discountText(quote.discount),
+    taxRate: local?.taxRate ?? quote.taxRate ?? 0,
+    designCreditApplied: local?.designCreditApplied ?? quote.designCreditApplied ?? false,
+  }
+}
+
+export function trialBase(quote: Quote, content: TrialContent): TrialBase {
+  return {
+    drafts: content.drafts,
+    discount: Math.max(parseMoney(content.discount) ?? 0, 0),
+    taxRate: content.taxRate,
+    designCredit: content.designCreditApplied ? agreedDesignCredit(quote) : 0,
+  }
+}
+
+function appliedNotice({ before, after, steps }: TrialResult): string {
+  const later = steps.find(({ kind }) => kind === 'later')?.count ?? 0
+  const change = before.total - after.total
+  return [`已照試算改好，${change >= 0 ? '少' : '多'} ${formatMoney(Math.abs(change))}`, later > 0 ? `${later} 項留在案件的「之後再做」` : ''].filter(Boolean).join('，')
+}
+
+export async function applyQuoteTrial(quote: Quote, trial: QuoteTrial): Promise<{ quote: Quote; notice: string }> {
+  const tried = tryQuote(trialBase(quote, trialContent(quote)), trial)
+  await laterItemsApi.postpone(quote.caseId, { batch: trial.id, taxRate: quote.taxRate ?? 0, items: postponedItems(tried, trial) })
+  const target = quote.status === 'sent' ? await api.reviseQuote(quote.id) : quote
+  const content = trialContent(target)
+  const base = trialBase(target, content)
+  const next = { ...content, drafts: triedDrafts(base, trial), discount: discountText(tryQuote(base, trial).after.discount) }
+  saveLocalQuote(target, next)
+  if (wrongCells(next.drafts).length === 0) {
+    try {
+      await api.updateQuote(target.id, toLineItems(next.drafts).items, next.terms, parseMoney(next.discount) ?? 0, next.taxRate, next.designCreditApplied, filledExclusions(next.exclusions))
+      clearLocalQuote(target.id)
+    } catch (failure) {
+      if (target === quote) {
+        saveLocalQuote(quote, content)
+        throw failure
+      }
+    }
+  }
+  clearLocalTrial(quote.id)
+  return { quote: target, notice: appliedNotice(tried) }
+}

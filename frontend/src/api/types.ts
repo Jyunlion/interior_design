@@ -5170,3 +5170,8 @@ export type WorkloadRow = {
 }
 
 export type Workload = { today: string; rows: WorkloadRow[]; habits: CaseHabits }
+export type LaterItemUse = { kind: 'quote' | 'change_order'; id: number; number: number; caseId: number; caseName: string }
+export type LaterItem = { key: string; item: LineItem; amount: number; taxRate: number; postponedAt: string; used?: LaterItemUse }
+export type LaterItems = { items: LaterItem[]; earlier: { caseId: number; caseName: string; items: LaterItem[] }[] }
+export type LaterItemInput = { key: string; left: number; item: LineItem }
+export type LaterItemsInput = { batch: string; taxRate: number; items: LaterItemInput[] }

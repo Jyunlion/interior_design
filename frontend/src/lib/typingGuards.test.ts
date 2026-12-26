@@ -22,7 +22,7 @@ const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.t
 const savedAtOnceWithUndo: readonly string[] = ['components/useArrivalDay.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/trial/TrialDiscount.tsx', 'components/trial/TrialItem.tsx', 'components/trial/TrialTrade.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
@@ -30,7 +30,7 @@ const onlySearchesOrChoosesWhatToShow: readonly string[] = [
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/SiteWallPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 
-const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx']
+const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx', 'components/trial/TrialCard.tsx']
 
 describe('typing on a designer page', () => {
   it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {

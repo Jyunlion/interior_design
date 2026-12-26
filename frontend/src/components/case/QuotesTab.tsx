@@ -21,7 +21,7 @@ import ContractNow from './ContractNow.tsx'
 import ContractRow from './ContractRow.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
 import QuoteCard from './QuoteCard.tsx'
-import { QuoteSourcePicker } from './lazyTabs.ts'
+import { LaterItemsCard, QuoteSourcePicker } from './lazyTabs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import '../../styles/list-cards.css'
 
@@ -202,6 +202,11 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
             ))}
           </ul>
         </details>
+      )}
+      {quotes && (
+        <Suspense fallback={null}>
+          <LaterItemsCard caseData={caseData} />
+        </Suspense>
       )}
       {contracts && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="construction_contract" versions={contracts} onChanged={onChanged} />}
       {contracts && (contracts.length > 0 || (missesContract && !offersContract)) && (
