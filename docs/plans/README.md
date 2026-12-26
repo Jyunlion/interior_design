@@ -391,3 +391,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [before-signing-wording](2026-12-26-before-signing-wording.md) | 簽約前選材價差只提報價，記得業主說的上限 | #655 |
 | [clear-money-answers](2026-12-26-clear-money-answers.md) | 再接一案建議開工日，結案檢討的差額看得懂 | #656 |
 | [leaner-home](2026-12-26-leaner-home.md) | 首頁與案件頁只下載第一眼用到的程式 | #657 |
+| [when-can-i-move-in](2026-12-26-when-can-i-move-in.md) | 業主看得到哪天可以搬進來與該先約什麼，設計師看過才顯示 | #633 |
+| [showroom-trip](2026-12-26-showroom-trip.md) | 帶業主逛建材行：拍標籤、記標價、當場選定、候選傳給業主 | #658 |
+| [one-after-another](2026-12-26-one-after-another.md) | 首頁待辦一件接一件處理 | #659 |
+| [labor-receipt](2026-12-26-labor-receipt.md) | 付給沒開發票的師傅一鍵開勞務報酬單，追蹤簽回 | #660 |
+| [who-has-the-keys](2026-12-26-who-has-the-keys.md) | 鑰匙在誰手上：交接與復原、進場前先交接、做完收回、帶入交屋點交 | #661 |
+| [steadier-e2e](2026-12-26-steadier-e2e.md) | 端對端測試不受機器忙碌、日期與別支測試的資料影響 | #662 |
