@@ -1,5 +1,5 @@
 import type { Case, CaseSummary, ClientRefund, ClientRefundMethod, Settlement, SettlementRecord } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 
@@ -27,11 +27,10 @@ export function issueLabel(latest: SettlementRecord | null): string {
 }
 
 export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement): string {
-  const greeting = clientGreeting(caseData)
   const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
-  return `${greeting}，「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`
+  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
 }
 
 export const refundMethods: { value: ClientRefundMethod; label: string }[] = [
@@ -74,7 +73,7 @@ export function refundMessage(
   const how = refund.method === 'other' ? '' : `以${refundMethodLabel(refund.method)}${account}`
   const rest = stillOverpaid > 0 ? `其餘 ${formatMoney(stillOverpaid)} 會再退還給您。` : '多收的款項已全部退還。'
   const link = withLink ? '退款紀錄可在結算單查看：' : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」多收的工程款 ${formatMoney(refund.amount)} 已於 ${monthDay(refund.refundedOn)} ${how}退還給您，麻煩查收。${rest}${link}`
+  return toCaseClient(caseData, `「${caseData.name}」多收的工程款 ${formatMoney(refund.amount)} 已於 ${monthDay(refund.refundedOn)} ${how}退還給您，麻煩查收。${rest}${link}`)
 }
 
 export const clientRefundsAnchor = 'client-refunds'

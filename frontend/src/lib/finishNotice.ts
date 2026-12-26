@@ -1,5 +1,5 @@
 import type { Case, CrewAssignment, FinishChange } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { workingDaysBetween } from './workCalendar.ts'
@@ -35,8 +35,8 @@ export function finishMoveText(caseData: NoticeCase, change: FinishChange): stri
 }
 
 export function finishDelayMessage(caseData: NoticeCase, change: FinishChange, assignments: NoticeTrade[], today: string): string {
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」預計完工${finishMoveText(caseData, change)}，原因：${change.reason.trim()}。`
+  const head = `「${caseData.name}」預計完工${finishMoveText(caseData, change)}，原因：${change.reason.trim()}。`
   const trades = upcomingTrades(assignments, today)
   const next = trades.length > 0 ? `\n接下來：${trades.map((trade) => `${formatDay(trade.startsOn)} ${trade.trade}`).join('、')}。` : ''
-  return `${head}${next}\n進度隨時看：`
+  return toCaseClient(caseData, `${head}${next}\n進度隨時看：`)
 }

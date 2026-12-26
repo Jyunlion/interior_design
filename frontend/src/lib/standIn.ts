@@ -1,7 +1,7 @@
 import type { CrewAssignment, CrewBookVisit, CrewDates, CrewLastPay, CrewReport, StandIn, StandInBefore, StandInCandidate, VisitAsk, VisitReply } from '../api/types.ts'
 import { formatMoney, formatNearDateTime } from './format.ts'
-import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
+import { toCrew } from './myWords.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
@@ -12,29 +12,29 @@ type Visit = Pick<CrewAssignment, 'trade' | 'startsOn' | 'endsOn' | 'caseName'>
 const daysOf = ({ startsOn, endsOn }: CrewDates) => formatDayRange(startsOn, endsOn)
 
 export function visitQuestion(name: string, visit: Visit, district: string, token: string): string {
-  return [
-    `${crewGreeting(name, '師傅您好')}，想請問${tradeHeading(visit.trade)}這次您能不能來？`,
+  return toCrew(name, [
+    `想請問${tradeHeading(visit.trade)}這次您能不能來？`,
     `日期：${daysOf(visit)}`,
     ...(district ? [`地點：${district}`] : []),
     `點連結按一下就能回覆：${shareUrl(token)}`,
     '謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function alreadyFoundMessage(name: string, visit: Pick<Visit, 'trade'>, dates: CrewDates): string {
-  return `${crewGreeting(name, '師傅您好')}，上次問您${tradeHeading(visit.trade)} ${daysOf(dates)}能不能來，這次已經找到人了，謝謝您！`
+  return toCrew(name, `上次問您${tradeHeading(visit.trade)} ${daysOf(dates)}能不能來，這次已經找到人了，謝謝您！`)
 }
 
-export function notThisTimeMessage(name: string, visit: Visit, dates: CrewDates): string {
-  return `${crewGreeting(name, '師傅您好')}，「${visit.caseName}」${tradeHeading(visit.trade)} ${daysOf(dates)}這次不用過來了，我已經另外安排，謝謝您！`
+export function notThisTimeMessage(name: string, visit: Visit, dates: CrewDates, also = ''): string {
+  return toCrew(name, `「${visit.caseName}」${tradeHeading(visit.trade)} ${daysOf(dates)}這次不用過來了，我已經另外安排，謝謝您！${also}`)
 }
 
 export function takenOverMessage(name: string, visit: Visit, before: StandInBefore): string {
   const { keeps, claimedPay = 0 } = before
   if (!keeps) {
-    return `${notThisTimeMessage(name, visit, before)}${claimedPay > 0 ? '之前的請款照常處理。' : ''}`
+    return notThisTimeMessage(name, visit, before, claimedPay > 0 ? '之前的請款照常處理。' : '')
   }
-  return `${crewGreeting(name, '師傅您好')}，「${visit.caseName}」${tradeHeading(visit.trade)}您做到 ${formatDay(keeps.endsOn)}，後面的我另外安排別人接。已經做的照算，謝謝您！`
+  return toCrew(name, `「${visit.caseName}」${tradeHeading(visit.trade)}您做到 ${formatDay(keeps.endsOn)}，後面的我另外安排別人接。已經做的照算，謝謝您！`)
 }
 
 const reportNames: Record<CrewReport, string> = { done: '完工', labor: '出工', claim: '請款', request: '叫料', issue: '現場問題' }

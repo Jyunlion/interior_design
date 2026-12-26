@@ -1,5 +1,5 @@
 import type { AgendaLine, MeetingAgenda } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { clientRequestSourceName } from './clientRequests.ts'
 import { agendaWhen } from './meetingAgenda.ts'
 import { shareUrl } from './share.ts'
@@ -64,9 +64,9 @@ export function agendaAsks(lines: AgendaLine[]): AgendaAsk[] {
 
 export function agendaMessage(caseData: MessageCase, next: MeetingAgenda['next'], asks: AgendaAsk[], today: string): string {
   const when = next ? `${agendaWhen(next, today)} 見面` : '這次見面'
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」${when}想跟您談這幾件事：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」${when}想跟您談這幾件事：`,
     ...asks.flatMap(({ text, link }, index) => [`${index + 1}. ${text}`, ...(link ? [link] : [])]),
     '您有別的想談，直接回我就好。',
-  ].join('\n')
+  ].join('\n'))
 }

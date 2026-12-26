@@ -1206,6 +1206,22 @@ button.chip-link {
   text-wrap: balance;
 }
 
+.share-actions__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share-actions__wording {
+  flex: none;
+  margin: -12px -8px;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
 .share-actions__title {
   margin: 0;
   font-weight: 700;

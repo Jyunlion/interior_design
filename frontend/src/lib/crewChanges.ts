@@ -5,9 +5,9 @@ import { crewDateChangeMessage, sameDates, shortRange } from './crewDateChange.t
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
 import { formatShortDateTime } from './format.ts'
 import { payMessageLine } from './crewPay.ts'
-import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
 import { lightChanges } from './lights.ts'
+import { toCrew } from './myWords.ts'
 import { outletChanges } from './outlets.ts'
 import { pinChangeLines } from './pinChanges.ts'
 
@@ -185,8 +185,8 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
   }
   const lines = [...drawingUpdates.map(drawingLine), ...(contentChange ? contentLines(contentChange) : [])]
   const listed = lines.length > messageLines ? [...lines.slice(0, messageLines), `還有 ${lines.length - messageLines} 項，連結裡都有列`] : lines
-  return [
-    `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}有修改，麻煩看一下：`,
+  return toCrew(assignment.crewName, [
+    `「${assignment.caseName}」${tradeHeading(assignment.trade)}有修改，麻煩看一下：`,
     ...[...listed, ...(payLine ? [payLine] : [])].map((line) => `・${line}`),
     ...(drawingUpdates.length > 0 ? ['手機裡存的舊圖請不要再照著做。'] : []),
     ...(movesOutlets(contentChange) ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
@@ -194,7 +194,7 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
     ...(contentChange?.lights ? ['還沒開孔或裝上的燈，請照新的燈具表做。'] : []),
     `請按連結看最新的內容：${link}`,
     '有問題再跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'), 'visitChange')
 }
 
 function sameContent(a?: CrewContentChange, b?: CrewContentChange): boolean {

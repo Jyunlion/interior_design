@@ -1,7 +1,7 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { countedPay, directText, payBalance } from './payBalance.ts'
 import { tradeKey } from './tradeKey.ts'
 import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
@@ -109,8 +109,8 @@ export type AgreedPayCrew = Pick<CrewAssignment, 'caseName' | 'trade' | 'crewNam
 
 export function agreedPayMessage(crew: AgreedPayCrew, terms: PayTerms, link = ''): string {
   const days = crew.startsOn === crew.endsOn ? monthDay(crew.startsOn) : `${monthDay(crew.startsOn)}–${monthDay(crew.endsOn)}`
-  const text = `${crewGreeting(crew.crewName, '師傅您好')}，${crew.caseName} ${crew.trade.trim()} ${days} 工錢講好 ${payTermsText(terms)}，有問題再跟我說`
-  return link ? `${text}\n${link}` : text
+  const text = `${crew.caseName} ${crew.trade.trim()} ${days} 工錢講好 ${payTermsText(terms)}，有問題再跟我說`
+  return toCrew(crew.crewName, link ? `${text}\n${link}` : text)
 }
 
 export type SavedAgreedPay = CrewAgreedPaySaved

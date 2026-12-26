@@ -1,5 +1,5 @@
 import type { ClientItem, ClientItemStatus } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -72,10 +72,10 @@ export function clientItemLine(item: LineItem, today?: string): string {
 
 export function clientItemsReminder(caseData: MessageCase, items: LineItem[], link: string, today?: string): string {
   const timing = items.some((item) => lineItemOverdue(item, today)) ? '要送到工地了' : '快到送工地的日期了'
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」有 ${items.length} 項您自備的物品${timing}：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」有 ${items.length} 項您自備的物品${timing}：`,
     ...items.map((item) => clientItemLine(item, today)),
     '買好或送到後，可以在這個連結按「我買好了」或「已送到工地」，謝謝！',
     link,
-  ].join('\n')
+  ].join('\n'))
 }

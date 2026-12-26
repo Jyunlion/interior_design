@@ -9,7 +9,9 @@ import StudioBackup from '../components/studio/StudioBackup.tsx'
 import StudioDevices from '../components/studio/StudioDevices.tsx'
 import StudioPartForm, { type AfterSaving } from '../components/studio/StudioPartForm.tsx'
 import StudioPartList from '../components/studio/StudioPartList.tsx'
+import WordingForm from '../components/studio/WordingForm.tsx'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
+import { rememberMessageStyle } from '../lib/keptStyle.ts'
 import { asStudioPart, isFormPart, type StudioPart, studioPartTitles } from '../lib/studioParts.ts'
 import { partsToFill, safeReturnPath, type StudioFormPart, type StudioNeed, studioNeed } from '../lib/studioProfile.ts'
 import { rememberTargetMargin } from '../lib/targetMargin.ts'
@@ -62,6 +64,7 @@ function StudioPage() {
   }
 
   const part = asked
+  const needsStudio = part !== null && (isFormPart(part) || part === 'wording')
   const findingGap = !part && need !== null && !studio && !error
   if (!part && wide && !findingGap) {
     return <Navigate replace to={`/studio/brand${query}`} />
@@ -79,10 +82,11 @@ function StudioPage() {
     setStudio(stored)
     rememberTargetMargin(stored.targetMarginPercent)
     rememberIssuesInvoices(stored.issuesInvoices)
+    rememberMessageStyle(stored.messageStyle)
   }
 
   return (
-    <main className={`page${wide ? ' page--wide desk' : ''}${part && isFormPart(part) ? ' page--with-bar' : ''}`}>
+    <main className={`page${wide ? ' page--wide desk' : ''}${needsStudio ? ' page--with-bar' : ''}`}>
       <PageHeader title={wide || !part ? '工作室資料' : studioPartTitles[part]} backTo={returnTo ?? (part && !wide ? '/studio' : '/')} />
       {findingGap && <p className="muted">載入中…</p>}
       {!findingGap && (wide || !part) && (
@@ -96,8 +100,9 @@ function StudioPage() {
           <div className="studio-part stack">
             {wide && <h2 className="section-title">{studioPartTitles[part]}</h2>}
             {isFormPart(part) && studio && <StudioPartForm key={part} studio={studio} part={part} logo={logo} after={afterSaving()} onLogo={setLogo} onSaved={handleSaved} />}
-            {isFormPart(part) && !studio && !error && <p className="muted">載入中…</p>}
-            {isFormPart(part) && <ErrorText message={error} />}
+            {part === 'wording' && studio && <WordingForm studio={studio} returnTo={returnTo} onSaved={handleSaved} />}
+            {needsStudio && !studio && !error && <p className="muted">載入中…</p>}
+            {needsStudio && <ErrorText message={error} />}
             {part === 'calendar' && <CalendarSubscription />}
             {part === 'backup' && <StudioBackup status={backup} onDownload={() => setBackup((current) => current && { ...current, lastExportAt: new Date().toISOString() })} />}
             {part === 'devices' && <StudioDevices />}

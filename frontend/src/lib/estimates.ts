@@ -1,5 +1,5 @@
 import type { ClientEstimate, Estimate, EstimateInput, EstimateLevel, EstimateLineBasis, EstimateLineInput, EstimateRange, EstimateSource, EstimateSuggestion, IntakeHouseType } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatQuantity, moneyExample, parseMoney, parseQuantity, unbrokenMoney } from './format.ts'
 import { businessTax } from './tax.ts'
 import { tradeKey } from './tradeKey.ts'
@@ -285,7 +285,7 @@ export function budgetText(budget: number, total: EstimateRange): { text: string
 export function estimateMessage(caseData: MessageCase, estimate: Pick<Estimate, 'version' | 'total' | 'taxRate'>): string {
   const ready = estimate.version > 1 ? `裝修概算更新成第 ${estimate.version} 版了` : '裝修概算整理好了'
   const tax = estimate.taxRate > 0 ? '含稅' : '未稅'
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，大概 ${rangeText(estimate.total)}（${tax}）。這是概算，不是報價；點連結看包含哪些、哪些要另外算：`
+  return toCaseClient(caseData, `「${caseData.name}」的${ready}，大概 ${rangeText(estimate.total)}（${tax}）。這是概算，不是報價；點連結看包含哪些、哪些要另外算：`)
 }
 
 export function settleAmount(line: DraftEstimateLine, side: 'low' | 'high'): DraftEstimateLine {

@@ -1,4 +1,5 @@
 import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
+import { toVendor } from './myWords.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -66,17 +67,16 @@ export function materialOrderDatesLine(order: Pick<MaterialOrder, 'orderedOn' | 
 }
 
 export function vendorDeliveryMessage(caseData: Pick<Case, 'name' | 'address'>, order: MaterialOrder): string {
-  const greeting = order.vendor.trim() ? `${order.vendor.trim()}您好` : '您好'
   const note = order.note ? `（${order.note}）` : ''
   const timing = [`${formatDay(order.orderedOn)}下訂`, order.expectedOn && `原本預計 ${formatDay(order.expectedOn)}到`].filter(Boolean).join('，')
   const ask = order.crewStartsOn
     ? `${order.trade}師傅 ${formatDay(order.crewStartsOn)}進場，麻煩幫忙確認能不能在那之前送到，謝謝！`
     : '麻煩回覆可以送到的日期，謝謝！'
-  const lines = [`${greeting}，想確認「${caseData.name}」訂的 ${order.item}${note} 預計到貨日。`, `${timing}。${ask}`]
+  const lines = [`想確認「${caseData.name}」訂的 ${order.item}${note} 預計到貨日。`, `${timing}。${ask}`]
   if (caseData.address.trim()) {
     lines.push(`送貨地點：${caseData.address.trim()}`)
   }
-  return lines.join('\n')
+  return toVendor(order.vendor, lines.join('\n'))
 }
 
 export function selectionOrderItem(selection: Pick<Selection, 'item' | 'spec'>): string {
@@ -103,7 +103,7 @@ function vendorOrderLine(order: VendorOrder, index: number): string {
 }
 
 export function vendorBatchMessage(vendor: string, orders: VendorOrder[]): string {
-  return [`${vendor}您好，想確認下面這幾筆訂貨的到貨日：`, ...orders.map(vendorOrderLine), '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！'].join('\n')
+  return toVendor(vendor, [`想確認下面這幾筆訂貨的到貨日：`, ...orders.map(vendorOrderLine), '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！'].join('\n'))
 }
 
 export function materialOrderCanExpense(order: Pick<MaterialOrder, 'arrivedOn' | 'expenseId'>): boolean {

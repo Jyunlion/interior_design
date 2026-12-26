@@ -1,5 +1,5 @@
 import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, WorkCalendar } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { formatDay, formatDayRange, scheduledCrewsOnDay } from './schedule.ts'
 import { sameTrade } from './tradeKey.ts'
 import { crewCalendar, datesBetween, offReason } from './workCalendar.ts'
@@ -229,19 +229,19 @@ export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade:
 }
 
 export function crewStatementMessage(name: string, link: string): string {
-  return [
-    `${crewGreeting(name, '師傅您好')}，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
+  return toCrew(name, [
+    '這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：',
     link,
     '有對不上的地方再跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function crewScheduleMessage(name: string, link: string): string {
-  return [
-    `${crewGreeting(name, '師傅您好')}，這是您在我這邊所有案子接下來的進場行程（日期、案名、地址），每筆都能點進該案的進場連結確認或回報。也可以在頁面上按「加到手機行事曆」，之後排程有變會自動更新：`,
+  return toCrew(name, [
+    '這是您在我這邊所有案子接下來的進場行程（日期、案名、地址），每筆都能點進該案的進場連結確認或回報。也可以在頁面上按「加到手機行事曆」，之後排程有變會自動更新：',
     link,
     '有排不過來的再跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export type PayeeMatch = { contact: CrewContact; payee: string }

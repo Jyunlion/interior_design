@@ -25,6 +25,8 @@ type Studio struct {
 	QuoteValidDays      int  `json:"quoteValidDays"`
 
 	Color string `json:"color"`
+
+	MessageStyle MessageStyle `json:"messageStyle,omitzero"`
 }
 
 const (
@@ -45,6 +47,7 @@ func (s Studio) ForClients() Studio {
 	s.IssuesInvoices = false
 	s.QuoteValidDays = 0
 	s.Color = ""
+	s.MessageStyle = MessageStyle{}
 	return s
 }
 
@@ -87,7 +90,9 @@ func normalizeStudio(input Studio) (Studio, error) {
 	if input.Color != "" && !studioColorPattern.MatchString(input.Color) {
 		return Studio{}, fmt.Errorf("%w: studio color must be a six digit hex", ErrInvalid)
 	}
-	return input, nil
+	var err error
+	input.MessageStyle, err = normalizeMessageStyle(input.MessageStyle)
+	return input, err
 }
 
 var studioColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
@@ -112,14 +117,14 @@ type studioWrites interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-const selectStudio = `SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color
+const selectStudio = `SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color, message_style
 		 FROM studio_profile WHERE id = 1`
 
 func readStudio(ctx context.Context, rows studioRows, query string) (Studio, error) {
 	var studio Studio
 	err := rows.QueryRowContext(ctx, query).
 		Scan(&studio.Name, &studio.Phone, &studio.LineID, &studio.TaxID, &studio.Address,
-			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices, &studio.QuoteValidDays, &studio.Color)
+			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices, &studio.QuoteValidDays, &studio.Color, &studio.MessageStyle)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Studio{TargetMarginPercent: DefaultTargetMarginPercent, QuoteValidDays: DefaultQuoteValidDays}, nil
 	}
@@ -143,15 +148,15 @@ func (s *Store) writeStudio(ctx context.Context, writes studioWrites, input Stud
 		return Studio{}, err
 	}
 	_, err = writes.ExecContext(ctx,
-		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color, updated_at)
-		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, brand_color, message_style, updated_at)
+		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, line_id = EXCLUDED.line_id,
 		   tax_id = EXCLUDED.tax_id, address = EXCLUDED.address, bank_name = EXCLUDED.bank_name,
 		   bank_account = EXCLUDED.bank_account, account_name = EXCLUDED.account_name,
 		   target_margin_percent = EXCLUDED.target_margin_percent, issues_invoices = EXCLUDED.issues_invoices,
-		   quote_valid_days = EXCLUDED.quote_valid_days, brand_color = EXCLUDED.brand_color, updated_at = EXCLUDED.updated_at`,
+		   quote_valid_days = EXCLUDED.quote_valid_days, brand_color = EXCLUDED.brand_color, message_style = EXCLUDED.message_style, updated_at = EXCLUDED.updated_at`,
 		studio.Name, studio.Phone, studio.LineID, studio.TaxID, studio.Address,
-		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, studio.QuoteValidDays, studio.Color, s.timestamp())
+		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, studio.QuoteValidDays, studio.Color, studio.MessageStyle, s.timestamp())
 	if err != nil {
 		return Studio{}, fmt.Errorf("save studio: %w", err)
 	}
@@ -173,6 +178,8 @@ type StudioPatch struct {
 	QuoteValidDays      *int  `json:"quoteValidDays"`
 
 	Color *string `json:"color"`
+
+	MessageStyle *MessageStyle `json:"messageStyle"`
 }
 
 func replaceIfGiven[T any](field *T, given *T) {
@@ -194,6 +201,7 @@ func (p StudioPatch) applyTo(studio Studio) Studio {
 	replaceIfGiven(&studio.IssuesInvoices, p.IssuesInvoices)
 	replaceIfGiven(&studio.QuoteValidDays, p.QuoteValidDays)
 	replaceIfGiven(&studio.Color, p.Color)
+	replaceIfGiven(&studio.MessageStyle, p.MessageStyle)
 	return studio
 }
 

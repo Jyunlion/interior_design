@@ -1,5 +1,5 @@
 import type { FinalDesign, FinalGroup, FinalKind, FinalRecord, OpenFinalItem, ReadinessGap } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
 import { itemSizesPath } from './itemSizes.ts'
 import { type ListEntry, listFromFinal } from './listEntry.ts'
@@ -157,5 +157,5 @@ export function finalDesignMessage(caseData: MessageCase, design: FinalDesign, l
     .filter(({ kind }) => clientPageKinds.includes(kind))
     .map((group) => (units[group.kind] ? groupTitle(group) : listTitle(group)))
   const later = design.open.length > 0 ? '還沒定的，等您確認後也會出現在同一頁。' : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」目前定案的內容整理好了：${parts.join('、')}。每個空間選了什麼、做多大都在這一頁，可以列印留存。${later}\n${link}`
+  return toCaseClient(caseData, `「${caseData.name}」目前定案的內容整理好了：${parts.join('、')}。每個空間選了什麼、做多大都在這一頁，可以列印留存。${later}\n${link}`)
 }

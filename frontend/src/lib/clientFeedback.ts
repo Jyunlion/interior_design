@@ -1,5 +1,5 @@
 import type { ClientFeedbackInput } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { taipeiDay } from './dateText.ts'
 import { formatDay } from './schedule.ts'
 
@@ -41,7 +41,7 @@ export function editableUntilText(iso: string | null): string {
 }
 
 export function feedbackRequestMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」已經完工驗收，謝謝您這段時間的信任與配合！方便的話想請您花一分鐘在進度連結留下評分和想說的話，好的地方讓我們繼續保持，不足的地方我們也會改進。如果願意讓我把完工照片與前後對照照片（不含地址與姓名）放進作品集，也可以在同一頁勾選，謝謝！\n${link}`
+  return toCaseClient(caseData, `「${caseData.name}」已經完工驗收，謝謝您這段時間的信任與配合！方便的話想請您花一分鐘在進度連結留下評分和想說的話，好的地方讓我們繼續保持，不足的地方我們也會改進。如果願意讓我把完工照片與前後對照照片（不含地址與姓名）放進作品集，也可以在同一頁勾選，謝謝！\n${link}`)
 }
 
 export function consentText(consent: boolean): string {

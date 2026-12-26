@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { revealPanel } from '../lib/reveal.ts'
 import { wholeAmounts } from '../lib/format.ts'
 import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
+import { hasGreeting } from '../lib/myWords.ts'
 import { copyText, lineShareUrl, messageWithLink, shareUrlAt } from '../lib/share.ts'
+import WordingLink from './WordingLink.tsx'
 
 type Props = {
   token?: string
@@ -49,7 +51,10 @@ function ShareActions({ token, place = '', link, message, title = '連結已產�
 
   return (
     <div ref={panel} className={`share-actions${lineTone === 'primary' ? '' : ' share-actions--quiet'}`}>
-      <p className="share-actions__title">{title}</p>
+      <div className="share-actions__head">
+        <p className="share-actions__title">{title}</p>
+        {hasGreeting(message) && <WordingLink crew={previewLabel.includes('師傅') || title.includes('師傅')} />}
+      </div>
       {extra}
       {lineTone !== 'elsewhere' && (
         <a className={`button ${lineTone === 'primary' ? 'button--line' : 'button--secondary'} button--block share-actions__line`} href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={(event) => nothingUnsaved(event) && onShared?.()}>

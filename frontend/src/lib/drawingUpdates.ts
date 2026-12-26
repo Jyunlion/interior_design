@@ -1,8 +1,8 @@
 import type { Case, CaseSummary, CrewDrawingStatus, CrewDrawingView, DrawingChange, UnseenDrawing } from '../api/types.ts'
 import { formatShortDate } from './format.ts'
-import { crewGreeting } from './greeting.ts'
 import { contentSectionNames } from './crewSections.ts'
 import { fullDate, taipeiDay } from './dateText.ts'
+import { toCrew } from './myWords.ts'
 import { formatDay, scheduleAnchor } from './schedule.ts'
 
 export const revisionKinds = ['尺寸', '位置', '材質', '取消']
@@ -103,12 +103,12 @@ export function changeTexts(changes: DrawingChange[]): string[] {
 }
 
 export function drawingUpdateMessage(caseData: Pick<Case, 'name'>, crew: CrewDrawingStatus): string {
-  return [
-    `${crewGreeting(crew.crewName, '師傅您好')}，「${caseData.name}」的圖面更新了：${crew.title} 第 ${crew.version} 版（${formatShortDate(crew.updatedAt)}）`,
+  return toCrew(crew.crewName, [
+    `「${caseData.name}」的圖面更新了：${crew.title} 第 ${crew.version} 版（${formatShortDate(crew.updatedAt)}）`,
     ...changeTexts(crew.changes),
     '之前存在手機裡的舊圖請不要再照著做。',
     crew.state === 'waiting' ? `麻煩打開連結看新圖，看完按「${seenButtonLabel}」：` : '新圖在連結裡：',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function viewRecordText(view: CrewDrawingView): string {

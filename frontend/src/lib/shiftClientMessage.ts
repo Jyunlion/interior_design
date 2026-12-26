@@ -1,5 +1,5 @@
 import type { Case, CaseClientTodo, CrewAssignment, OpenDecision, ShiftNotice } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { finishMoveText } from './finishNotice.ts'
 import { formatDay } from './schedule.ts'
 import { scheduleBeyondFinish } from './scheduleChart.ts'
@@ -43,7 +43,7 @@ function yourPart({ notice: { appointments }, todos, today }: ShiftNews): string
 export function shiftClientMessage(news: ShiftNews): string {
   const { caseData, notice } = news
   const reason = (notice.finishChange?.reason || notice.reason || '').trim()
-  return [`${clientGreeting(caseData)}，「${caseData.name}」的工班日期有調整${reason ? `：${reason}` : ''}。`, finishLine(news), ...yourPart(news), '新的日期都在這裡：'].filter(Boolean).join('\n')
+  return toCaseClient(caseData, [`「${caseData.name}」的工班日期有調整${reason ? `：${reason}` : ''}。`, finishLine(news), ...yourPart(news), '新的日期都在這裡：'].filter(Boolean).join('\n'))
 }
 
 export function clientRowText({ finishChange, late }: Pick<ShiftNotice, 'finishChange' | 'late'>): string {

@@ -4,28 +4,28 @@ import {
   changeAmountText,
   changeOrderMessage,
   changeOrderSummary,
-  clientGreeting,
   progressMessage,
   quoteMessage,
   selectionsMessage,
+  toCaseClient,
 } from './clientMessages.ts'
 
 const wang = { name: '王宅', clientName: '王先生' }
 const lin = { name: '林太太 中和浴室翻新', clientName: '林太太' }
 
-describe('clientGreeting', () => {
+describe('toCaseClient', () => {
   it('greets the client by name', () => {
-    expect(clientGreeting(wang)).toBe('王先生您好')
+    expect(toCaseClient(wang, '看這裡')).toBe('王先生您好，看這裡')
   })
 
   it('drops the name when the case name already carries it', () => {
-    expect(clientGreeting(lin)).toBe('您好')
-    expect(clientGreeting({ name: '中和 林太太浴室', clientName: '林太太' })).toBe('您好')
+    expect(toCaseClient(lin, '看這裡')).toBe('您好，看這裡')
+    expect(toCaseClient({ name: '中和 林太太浴室', clientName: '林太太' }, '看這裡')).toBe('您好，看這裡')
   })
 
   it('falls back to a plain greeting without a client name', () => {
-    expect(clientGreeting({ name: '王宅', clientName: '' })).toBe('您好')
-    expect(clientGreeting({ name: '王宅', clientName: '  ' })).toBe('您好')
+    expect(toCaseClient({ name: '王宅', clientName: '' }, '看這裡')).toBe('您好，看這裡')
+    expect(toCaseClient({ name: '王宅', clientName: '  ' }, '看這裡')).toBe('您好，看這裡')
   })
 })
 

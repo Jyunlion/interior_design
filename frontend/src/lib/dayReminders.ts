@@ -1,5 +1,6 @@
 import type { AppointmentReminder, CrewReminder } from '../api/types.ts'
 import { appointmentMessage, appointmentWhen } from './appointments.ts'
+import { toClient } from './myWords.ts'
 import { crewMessage } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
@@ -51,12 +52,11 @@ export function appointmentReminderMessage(appointment: AppointmentReminder, tok
 }
 
 function newClientMeetingMessage({ clientName, startsOn, startsAt, place }: AppointmentReminder): string {
-  return [
-    `${clientName ? `${clientName}您好` : '您好'}，跟您確認明天的見面：`,
+  const lines = [
+    '跟您確認明天的見面：',
     `時間：${appointmentWhen({ startsOn, startsAt })}`,
     place && `地點：${place}`,
     `時間${place ? '或地點' : ''}需要調整的話，直接回覆我就可以，謝謝！`,
   ]
-    .filter(Boolean)
-    .join('\n')
+  return toClient(clientName ?? '', lines.filter(Boolean).join('\n'))
 }

@@ -2,7 +2,7 @@ import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOv
 import { billingDuePath } from './billingTrigger.ts'
 import { formatMoney, formatNearDate } from './format.ts'
 import { billingByCase, overdueNudgeMessage, paymentMessage, paymentShortfall } from './payments.ts'
-import { shareUrl } from './share.ts'
+import { messageWithLink } from './share.ts'
 import { daysBetween } from './todos.ts'
 
 export type BillableInstallment = Pick<BillingReadyMilestone, 'milestoneId' | 'caseId' | 'caseName' | 'name' | 'amount'> & { clientName: string }
@@ -65,7 +65,7 @@ export function receivableReminder(receivable: Receivable, studio: Studio | null
   }
   const { caseName, clientName = '', name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' } = receivable
   const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt })
-  return `${text}\n${shareUrl(shareToken)}`
+  return messageWithLink(text, shareToken)
 }
 
 export function afterPayment(overview: ReceivablesOverview, paid: Pick<PaymentMilestone, 'id' | 'amount' | 'paidAmount' | 'status'>): ReceivablesOverview {

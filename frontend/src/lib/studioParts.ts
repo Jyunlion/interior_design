@@ -1,16 +1,18 @@
 import type { BackupStatus, Studio, StudioLogo, StudioPatch } from '../api/types.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
+import { noStyle } from './messageStyle.ts'
 import { quoteValidDays as defaultQuoteValidDays } from './quoteValidity.ts'
 import { studioPalettes } from './studioPalettes.ts'
 import { holderMissing, partsToFill, type StudioFormPart } from './studioProfile.ts'
 
-export type StudioPart = StudioFormPart | 'calendar' | 'backup' | 'devices'
+export type StudioPart = StudioFormPart | 'wording' | 'calendar' | 'backup' | 'devices'
 
 export const studioPartTitles: Record<StudioPart, string> = {
   brand: '品牌',
   contact: '聯絡方式',
   bank: '匯款帳號',
   quote: '報價預設',
+  wording: '訊息口氣',
   calendar: '訂閱行事曆',
   backup: '備份',
   devices: '登入的裝置',
@@ -73,6 +75,12 @@ export function studioRowNote(studio: Studio, part: StudioFormPart, logo: Studio
       studio.targetMarginPercent > 0 && `目標毛利 ${studio.targetMarginPercent}%`,
     ]),
   }
+}
+
+export function wordingNote({ messageStyle = noStyle }: Studio): string {
+  const { client, crew, kinds } = messageStyle
+  const written = [client, crew, ...Object.values(kinds)].some(({ opening, closing }) => opening || closing)
+  return joined([client.hello || '您好', crew.title === 'none' ? '師傅只叫名字' : crew.title || '師傅', written && '有自己的開頭或結尾'])
 }
 
 export function backupNote({ lastExportAt, lastAutoBackupAt }: Pick<BackupStatus, 'lastExportAt' | 'lastAutoBackupAt'>): string {

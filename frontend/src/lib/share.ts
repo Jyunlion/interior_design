@@ -1,3 +1,5 @@
+import { linkBeforeClosing } from './myWords.ts'
+
 export function shareUrl(token: string): string {
   return `${window.location.origin}/s/${token}`
 }
@@ -23,7 +25,7 @@ export const defectsPlace = 'defects'
 
 export function messageWithLink(message: string, token: string, place = ''): string {
   const url = token ? shareUrlAt(token, place) : ''
-  return !url || message.includes(url) ? message : `${message}\n${url}`
+  return !url || message.includes(url) ? message : linkBeforeClosing(message, url)
 }
 
 export function agreedDesignPath(token: string): string {

@@ -491,6 +491,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["studio_profile"], "brand_color", "#27415e") {
 		t.Fatalf("seed data must include a studio colour, got %s", tables["studio_profile"])
 	}
+	if wording, err := json.Marshal(seededMessageStyle); err != nil || !anyRowContains(t, tables["studio_profile"], "message_style", string(wording)) {
+		t.Fatal("seed data must include the designer's own message wording")
+	}
 	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "pins": [], "outlets": [], "standards": ["防水做兩底三度"]}`) {
 		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")
 	}
@@ -705,6 +708,8 @@ func TestRestoreRejectsTablesAndColumnsThisVersionDoesNotKnow(t *testing.T) {
 		t.Fatalf("unknown column: %v", err)
 	}
 }
+
+var seededMessageStyle = store.MessageStyle{Crew: store.MessageVoice{Title: "大哥", Closing: "再麻煩了"}}
 
 func anyRowHas(t *testing.T, rows json.RawMessage, column string) bool {
 	t.Helper()

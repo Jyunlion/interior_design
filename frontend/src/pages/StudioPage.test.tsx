@@ -3,6 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GuardedRouter from '../components/GuardedRouter.tsx'
 import UnsavedEdits from '../components/UnsavedEdits.tsx'
+import type { MessageStyle } from '../api/types.ts'
+import { rememberMessageStyle } from '../lib/keptStyle.ts'
+import { toCrew } from '../lib/myWords.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import StudioPage from './StudioPage.tsx'
 
@@ -77,6 +80,45 @@ describe('StudioPage', () => {
 
     fireEvent.change(screen.getByLabelText('工作室名稱'), { target: { value: '木與光設計' } })
     expect(within(bar).getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('previews the designer’s own words while typing, saves them and takes them back in one tap', async () => {
+    const saved: { messageStyle: MessageStyle }[] = []
+    stubApi(saved)
+    openStudio('/studio/wording')
+
+    const preview = await screen.findByRole('figure', { name: '傳出去的樣子' })
+    expect(preview).toHaveTextContent('您好，「信義區王宅」施工進度與付款紀錄都在這裡：')
+    expect(screen.queryByRole('button', { name: '全部回到預設口氣' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '哈囉王小姐' }))
+    fireEvent.change(screen.getByLabelText('結尾或署名（選填）'), { target: { value: '木與光 小林 ' } })
+    expect(preview).toHaveTextContent(/^哈囉王小姐，.*\/s\/example 木與光 小林/)
+
+    fireEvent.click(screen.getByRole('button', { name: '傳報價' }))
+    expect(screen.queryByLabelText('結尾或署名（選填）')).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: /另外寫/ }))
+    expect(screen.getByLabelText('結尾或署名（選填）')).toHaveValue('木與光 小林 ')
+    fireEvent.change(screen.getByLabelText('結尾或署名（選填）'), { target: { value: '訂金 5000 元' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText(/^還有一句要改：不要寫金額/)).toBeInTheDocument()
+    expect(saved).toHaveLength(0)
+    fireEvent.change(screen.getByRole('textbox', { name: /^結尾/ }), { target: { value: '慢慢看' } })
+    expect(preview).toHaveTextContent(/NT\$ 860,000.*慢慢看/)
+
+    fireEvent.click(screen.getByRole('button', { name: '給師傅' }))
+    fireEvent.click(screen.getByRole('button', { name: '阿明大哥' }))
+    expect(preview).toHaveTextContent('阿明大哥您好，')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText(/^已儲存/)
+    expect(saved[0].messageStyle.client).toMatchObject({ hello: '哈囉', closing: '木與光 小林' })
+    expect(saved[0].messageStyle.kinds.quote).toEqual({ own: true, opening: '', closing: '慢慢看' })
+    expect(toCrew('阿德', '麻煩進場')).toBe('阿德大哥您好，麻煩進場')
+
+    fireEvent.click(screen.getByRole('button', { name: '全部回到預設口氣' }))
+    fireEvent.click(await screen.findByRole('button', { name: '復原「我的口氣」' }))
+    await screen.findByText('已復原')
+    expect(saved.map(({ messageStyle }) => messageStyle.crew.title)).toEqual(['大哥', '', '大哥'])
+    rememberMessageStyle(null)
   })
 
   it('saves the invoice toggle, off by default', async () => {

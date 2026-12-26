@@ -1,5 +1,6 @@
 import type { DrawingReviewAudience, DrawingReviewItem } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
+import { toCrew } from './myWords.ts'
 
 export const reviewAudiences: { key: DrawingReviewAudience; label: string }[] = [
   { key: 'client', label: '問業主' },
@@ -20,9 +21,9 @@ function numberedLines(items: Pick<DrawingReviewItem, 'area' | 'title'>[]): stri
 }
 
 export function reviewClientMessage(caseData: MessageCase, items: Pick<DrawingReviewItem, 'area' | 'title'>[]): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」的圖面有幾件事想跟您確認：\n${numberedLines(items)}`
+  return toCaseClient(caseData, `「${caseData.name}」的圖面有幾件事想跟您確認：\n${numberedLines(items)}`)
 }
 
 export function reviewCrewMessage(caseData: Pick<MessageCase, 'name'>, items: Pick<DrawingReviewItem, 'area' | 'title'>[]): string {
-  return `師傅您好，「${caseData.name}」有幾件事想先跟您確認：\n${numberedLines(items)}`
+  return toCrew('', `「${caseData.name}」有幾件事想先跟您確認：\n${numberedLines(items)}`)
 }

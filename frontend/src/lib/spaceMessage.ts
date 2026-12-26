@@ -1,7 +1,7 @@
 import type { CaseSpaces, SurfaceChoice } from '../api/types.ts'
 import { withoutPrices } from './boardText.ts'
 import { isRequested, sizeText } from './cabinets.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { specText } from './itemSizes.ts'
 import { amountText, isRequestedLight } from './lights.ts'
 import { requestedKind } from './outlets.ts'
@@ -63,5 +63,5 @@ export function spaceMessage({ caseName, clientName }: Pick<CaseSpaces, 'caseNam
     const texts = [...new Set(lines.filter((line) => line.part === part && line.text).map(({ text }) => `・${text}`))]
     return texts.length > 0 ? [[titles[part], ...texts].join('\n')] : []
   })
-  return written.length > 0 ? [`${clientGreeting({ name: caseName, clientName })}，「${caseName}」${view.sheet.name}目前的狀況：`, ...written].join('\n\n') : ''
+  return written.length > 0 ? toCaseClient({ name: caseName, clientName }, [`「${caseName}」${view.sheet.name}目前的狀況：`, ...written].join('\n\n')) : ''
 }

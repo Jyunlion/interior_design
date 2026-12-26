@@ -2,7 +2,7 @@ import type { CrewAssignment, CrewPriceMode, CrewWorkOrder, CrewWorkOrderDraft, 
 import { lineTitle, quantityText } from './crewPrices.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney, formatQuantity, formatShortDate, lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { payMoments, stagesText } from './payStages.ts'
 
 type Series = Pick<CrewWorkOrder, 'series'>
@@ -330,7 +330,7 @@ export function workOrderMessageLine(orders: CrewWorkOrder[], linked: boolean): 
 }
 
 export function workOrderMessage(crew: Pick<CrewAssignment, 'caseName' | 'trade' | 'crewName'>, orders: CrewWorkOrder[], link: string): string {
-  return `${crewGreeting(crew.crewName, '師傅您好')}，${crew.caseName} ${crew.trade.trim()}的${workOrderMessageLine(orders, true)}，哪裡不對也可以在連結裡說。\n${link}`
+  return toCrew(crew.crewName, `${crew.caseName} ${crew.trade.trim()}的${workOrderMessageLine(orders, true)}，哪裡不對也可以在連結裡說。\n${link}`)
 }
 
 export function crewOrderWaiting(orders: Pick<ShareWorkOrder, 'confirmedAt' | 'objectedAt'>[]): boolean {

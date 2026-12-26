@@ -1,6 +1,6 @@
 import type { CabinetAdditionInput, CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import { sameTrade } from './tradeKey.ts'
@@ -153,8 +153,8 @@ export function cabinetChanges<L extends CabinetInput & { id: number }>(before: 
 }
 
 export function cabinetsMessage(caseData: MessageCase, again: boolean): string {
-  const greeting = `${clientGreeting(caseData)}，「${caseData.name}」`
-  return again
-    ? `${greeting}的櫃體表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
-    : `${greeting}每個櫃子的尺寸、板材和五金整理好了。麻煩點連結對照要收的東西，想改或想多做一個可以直接寫，沒問題請按確認，師傅會照這張表製作：`
+  const what = again
+    ? '的櫃體表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：'
+    : '每個櫃子的尺寸、板材和五金整理好了。麻煩點連結對照要收的東西，想改或想多做一個可以直接寫，沒問題請按確認，師傅會照這張表製作：'
+  return toCaseClient(caseData, `「${caseData.name}」${what}`)
 }

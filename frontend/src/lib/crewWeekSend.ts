@@ -4,8 +4,8 @@ import { datesMovedText, shortRange } from './crewDateChange.ts'
 import { needsSending } from './crewWeek.ts'
 import { taipeiDay } from './dateText.ts'
 import { formatNearDateTime } from './format.ts'
-import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
+import { toCrew } from './myWords.ts'
 import { addDays, formatDayRange, workCalendarLines } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
@@ -27,11 +27,10 @@ function askingLines({ scheduleToken, visits }: CrewWeekPerson): string[] {
 
 export function crewWeekMessage(person: CrewWeekPerson, week: Pick<CrewWeek, 'from' | 'to'>, today: string): string {
   const { visits } = person
-  const greeting = crewGreeting(person.name, '師傅您好')
   const changed = visits.some(({ state }) => state === 'changed')
   const linkEach = !person.scheduleToken && visits.length > 1
-  return [
-    changed ? `${greeting}，進場日期有改，麻煩再看一次：` : `${greeting}，這是您 ${shortRange({ startsOn: week.from, endsOn: week.to })} 的進場行程：`,
+  const lines = [
+    changed ? '進場日期有改，麻煩再看一次：' : `這是您 ${shortRange({ startsOn: week.from, endsOn: week.to })} 的進場行程：`,
     ...visits.flatMap((visit, index) => [
       `${visits.length > 1 ? `${index + 1}. ` : ''}${visitHeading(visit)}`,
       ...(visit.caseAddress ? [`地址：${visit.caseAddress}`] : []),
@@ -41,7 +40,8 @@ export function crewWeekMessage(person: CrewWeekPerson, week: Pick<CrewWeek, 'fr
     ]),
     ...askingLines(person),
     '有排不過來的再跟我說，謝謝！',
-  ].join('\n')
+  ]
+  return toCrew(person.name, lines.join('\n'), changed ? 'visitChange' : 'visit')
 }
 
 export function visitNote({ state, before }: Pick<CrewWeekVisit, 'state' | 'before'>): string {

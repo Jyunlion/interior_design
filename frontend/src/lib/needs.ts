@@ -1,6 +1,6 @@
 import type { Need, NeedInput, NeedLine, NeedPriority, NeedStatus } from '../api/types.ts'
 import { foldText, listChanges, listPath, wholeHome } from './clientList.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 
 export const maxNeedText = 200
 
@@ -120,12 +120,12 @@ export function needChanges(before: NeedLine[], after: NeedLine[]): string[] {
 }
 
 export function needsMessage(caseData: MessageCase, again: boolean): string {
-  const greeting = `${clientGreeting(caseData)}，「${caseData.name}」`
-  return again
-    ? `${greeting}的需求清單有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
-    : `${greeting}您說過的需求，我依空間整理成一張清單。麻煩點連結看有沒有漏掉或寫錯，可以直接補充，沒問題請按確認：`
+  const what = again
+    ? '的需求清單有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：'
+    : '您說過的需求，我依空間整理成一張清單。麻煩點連結看有沒有漏掉或寫錯，可以直接補充，沒問題請按確認：'
+  return toCaseClient(caseData, `「${caseData.name}」${what}`)
 }
 
 export function needsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的需求清單，不知道您看過了嗎？設計和報價會照這份清單逐項核對，有漏掉的可以直接在連結上補充；沒問題的話麻煩按確認，謝謝！\n${link}`
+  return toCaseClient(caseData, `之前傳給您的需求清單，不知道您看過了嗎？設計和報價會照這份清單逐項核對，有漏掉的可以直接在連結上補充；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }
