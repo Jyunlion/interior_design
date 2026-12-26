@@ -4,6 +4,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
+import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
@@ -320,17 +321,15 @@ function VarianceCells({ row }: { row: CostVarianceRow }) {
   const uncosted = row.estimatedCost === 0 && row.missingCost > 0
   return (
     <>
-      <td className="num">{uncosted ? <span className="muted">沒填成本</span> : <Money amount={row.estimatedCost} />}</td>
-      <td className="num">
-        <Money amount={row.spent} />
-      </td>
+      <td className="num">{uncosted ? <span className="muted">沒填成本</span> : bareAmount(row.estimatedCost)}</td>
+      <td className="num">{bareAmount(row.spent)}</td>
       <td className={`num${row.over ? ' text-danger' : ''}`}>
         {uncosted ? (
           <span className="muted">—</span>
         ) : (
           <>
             {row.difference > 0 ? '超支 ' : row.difference < 0 ? '省 ' : ''}
-            <Money amount={Math.abs(row.difference)} />
+            {bareAmount(Math.abs(row.difference))}
           </>
         )}
       </td>
@@ -352,7 +351,7 @@ function TradeCostVariance({ trades }: { trades: TradeProfit[] }) {
   return (
     <section ref={section} id={costVarianceAnchor} className="stack cost-variance" aria-label="各工種預估成本對照">
       <h2 className="section-title">
-        各工種預估成本對照 <span className="muted">已完工：報價成本對照實際支出</span>
+        各工種預估成本對照 <span className="muted">已完工，單位 NT$</span>
       </h2>
       <table className="report-table">
         <thead>

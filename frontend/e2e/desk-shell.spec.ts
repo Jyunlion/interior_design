@@ -184,7 +184,7 @@ test('on a laptop the designer prices items in a table, moves through photos wit
   await test.step('a whole next case is tried over half a year', async () => {
     await page.getByRole('button', { name: '再接一案看看' }).click()
     const sheet = page.getByRole('dialog', { name: '再接一案' })
-    await sheet.getByLabel('總價（NT$）').fill('120萬')
+    await sheet.getByLabel('總價', { exact: true }).fill('120')
     await accessibility.check('再接一案')
     await sheet.getByRole('button', { name: '看撐不撐得住' }).click()
     await expect(page.getByText(/以後只看大概/)).toBeVisible()

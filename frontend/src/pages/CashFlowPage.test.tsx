@@ -300,19 +300,19 @@ describe('CashFlowPage', () => {
     const sheet = screen.getByRole('dialog', { name: '再接一案' })
     expect(await within(sheet).findByLabelText('做幾週')).toHaveValue('12')
     fireEvent.click(within(sheet).getByRole('button', { name: '看撐不撐得住' }))
-    expect(within(sheet).getByText('請填整數金額，例如 1,200,000 或 120 萬')).toBeInTheDocument()
+    expect(within(sheet).getByText('請填這案的總價，例如 120 或 1,200,000')).toBeInTheDocument()
 
     fireEvent.change(within(sheet).getByLabelText('哪一案'), { target: { value: 'case-5' } })
-    expect(within(sheet).getByLabelText('總價（NT$）')).toHaveValue('1,200,000')
+    expect(within(sheet).getByLabelText('總價')).toHaveValue('120')
     expect(within(sheet).getByLabelText('成本占總價 %')).toHaveValue('75')
-    expect(within(sheet).getByText(/^成本照這份報價填的/)).toBeInTheDocument()
+    expect(within(sheet).getByText('成本、分期：照這份報價填的')).toBeInTheDocument()
     fireEvent.change(within(sheet).getByLabelText('成本占總價 %'), { target: { value: '70' } })
     fireEvent.click(within(sheet).getByRole('button', { name: '看撐不撐得住' }))
 
     const card = screen.getByRole('region', { name: '再接的案子：張宅' })
     expect(card).toHaveTextContent('1,200,000，1/9 開工，做 12 週')
     expect(card).toHaveTextContent('成本占 70%，分 2 期 40/60')
-    expect(card).toHaveTextContent('成本是你填的')
+    expect(card).toHaveTextContent('成本：你填的')
     expect(await within(card).findByText('1,200,000')).toBeInTheDocument()
     expect(answer()).toHaveTextContent('不接的話，12/16 最多差 NT$ 50,000。')
     expect(screen.getByRole('img', { name: /^試算：未來 182 天.*2\/7 以後只看大概.*原本最低/ })).toBeInTheDocument()
@@ -342,11 +342,27 @@ describe('CashFlowPage', () => {
   it('opens the sheet for the client it was asked about', async () => {
     serveFlow(entered(100000))
     renderPage('/money/cash-flow?try=intake-3')
-    expect(await screen.findByLabelText('總價（NT$）')).toHaveValue('1,500,000')
+    expect(await screen.findByLabelText('總價')).toHaveValue('150')
     expect(screen.getByLabelText('開工日')).toHaveValue('2027-02-06')
-    expect(screen.getByText(/舊案還不夠算，成本先用目標毛利 20% 推/)).toBeInTheDocument()
+    expect(screen.getByText(/成本：用目標毛利 20% 推/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '關閉' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('reads a bare 200 as 200 萬 and offers a start day that is as good as not taking the case', async () => {
+    serveFlow(entered(100000))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '再接一案看看' }))
+    fireEvent.change(await screen.findByLabelText('總價'), { target: { value: '200' } })
+    expect(screen.getByText(/＝ NT\$\s2,000,000（200 萬）/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('成本占總價 %'), { target: { value: '150' } })
+    fireEvent.click(screen.getByRole('button', { name: '看撐不撐得住' }))
+    const card = screen.getByRole('region', { name: '再接的案子：新案子' })
+    expect(card).toHaveTextContent('2,000,000，1/9 開工')
+    const suggestion = await screen.findByRole('button', { name: /^改成 .+ 開工看看$/ })
+    const day = suggestion.textContent?.split(' ')[1]
+    fireEvent.click(suggestion)
+    expect(card).toHaveTextContent(`2,000,000，${day} 開工`)
   })
 
   it('says the case is not in the picture while the half year cannot be read', async () => {

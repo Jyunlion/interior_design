@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { CaseHabits, CashFlow, CashFlowItem, WorkloadRow } from '../api/types.ts'
 import { cashOutlook, dayBalances } from './cashPicture.ts'
 import { applyTrial, nextCaseKey } from './cashTrial.ts'
-import { assumptionText, basisText, costOf, finishDay, laterText, nextCaseAnswer, nextCaseItems, planText, receipts, splitChoices, splitText, suggestedStart, weeksOf, withoutPlanOf, type NextCase } from './nextCase.ts'
+import { assumptionText, basisLines, costOf, finishDay, laterText, nextCaseAnswer, nextCaseItems, planText, receipts, splitChoices, splitText, suggestedStart, weeksFrom, weeksOf, withoutPlanOf, type NextCase } from './nextCase.ts'
 import { addDays } from './schedule.ts'
 
 const today = '2026-12-26'
 const steady = [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
 
 const plan: NextCase = {
-  name: '陳宅', row: 'case-5', caseId: 5, total: 1000000, startOn: '2027-01-04', weeks: 10, costPercent: 70, basis: '', on: true,
+  name: '陳宅', row: 'case-5', caseId: 5, total: 1000000, startOn: '2027-01-04', weeks: 10, costPercent: 70, sources: { cost: 'typed', weeks: 'typed', split: 'usual' }, basis: [], notBefore: null, finishMonth: null, on: true,
   installments: [
     { name: '簽約', sharePermille: 300, atPermille: null, retentionMonths: 0 },
     { name: '中期', sharePermille: 600, atPermille: null, retentionMonths: 0 },
@@ -100,8 +100,9 @@ describe('where the assumptions come from', () => {
 
   it('uses the quote first, then the finished cases, then the target margin', () => {
     expect(costOf(habits, row.offer)).toEqual({ percent: 65, from: 'offer' })
-    expect(basisText(habits, costOf(habits).from)).toBe('成本照你做完的 4 案；付款時間照你做完的 3 案。')
-    expect(basisText(none, costOf(none).from)).toBe('舊案還不夠算，成本先用目標毛利 20% 推；工錢和材料先當每兩週付一次。')
+    expect(basisLines(habits, { cost: costOf(habits).from, weeks: weeksFrom(habits), split: 'cases' })).toEqual(['成本：照你做完的 4 案', '週數、付款時間：照你做完的 3 案', '分期：照你做完的 2 案'])
+    expect(basisLines(none, { cost: costOf(none).from, weeks: weeksFrom(none), split: 'usual' })).toEqual(['成本：用目標毛利 20% 推，舊案支出沒記齊', '週數：先抓 12 週，舊案還不夠', '分期：常見的分法', '付款時間：先當每兩週付一次'])
+    expect(basisLines({ ...none, paidCases: 9, weekCases: 9 }, { cost: 'target', weeks: 'cases', split: 'offer' })).toEqual(['成本：用目標毛利 20% 推，舊案支出沒記齊', '週數、付款時間：照你做完的 9 案', '分期：照這份報價填的'])
     expect(splitChoices(habits, row.offer).slice(0, 2).map(({ label }) => label)).toEqual(['照報價 2 期 40/60', '你常用的 1 期 100'])
     expect(splitChoices(none)[0].installments).toHaveLength(4)
   })

@@ -5202,3 +5202,12 @@ html.share-large .items-table tfoot tr {
   color: inherit;
   text-decoration: none;
 }
+
+.cost-variance .report-table {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-variance .report-table :is(th, td):first-child {
+  min-width: 5em;
+}

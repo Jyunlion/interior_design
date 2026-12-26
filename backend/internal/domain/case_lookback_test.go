@@ -119,6 +119,16 @@ func TestLearnedCostsFollowTheRatioOfTheTrade(t *testing.T) {
 	}
 }
 
+func TestLearnedCostMatchesTheShownPercentByHand(t *testing.T) {
+	t.Parallel()
+	trade := LookbackTrade{QuotedCost: 164500, Spent: 195000, Gap: 30500}
+	for cost, want := range map[int64]int64{14700: 17420, 800: 948} {
+		if got := trade.learnedCost(cost); got != want {
+			t.Errorf("learnedCost(%d) = %d, want %d: 18.5%% more", cost, got, want)
+		}
+	}
+}
+
 func finishedWith(quoted, spent int64, learned ...string) FinishedLookback {
 	items := []LineItem{costed("泥作", "貼磚", "坪", 1, quoted*2, quoted)}
 	return FinishedLookback{Lookback: CaseLookbackOf(lookbackInput(items, ProfitExpense{Trade: "泥作", Amount: spent})), LearnedTrades: learned}

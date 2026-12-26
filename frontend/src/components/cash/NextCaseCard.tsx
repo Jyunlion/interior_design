@@ -4,6 +4,7 @@ import type { TrialChange, TrialResult } from '../../lib/cashTrial.ts'
 import { halfYearPath } from '../../lib/halfYear.ts'
 import { assumptionText, laterText, planText, type NextCase } from '../../lib/nextCase.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import PlanBasis from './PlanBasis.tsx'
 
 type Props = {
   change: TrialChange
@@ -31,7 +32,7 @@ function NextCaseCard({ change, plan, result: { flow, nextCase }, waiting, faile
       </label>
       <p>{planText(plan)}</p>
       <p>{assumptionText(plan)}</p>
-      <p className="muted">{plan.basis}</p>
+      <PlanBasis lines={plan.basis} />
       {waiting && !failed && <p role="status">正在讀半年的收付…</p>}
       {waiting && failed && <LoadRetryNotice text="半年的收付沒載入，這一案還沒算進圖裡。" onRetry={onRetry} />}
       {nextCase && plan.on && (

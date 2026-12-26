@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import LearnCosts from '../components/lookback/LearnCosts.tsx'
 import TradeRow from '../components/lookback/TradeRow.tsx'
 import WhoPaid from '../components/lookback/WhoPaid.tsx'
-import { canCompare, lookbackGaps, lookbackStory, teachingTrades, tradeBar } from '../lib/caseLookback.ts'
+import { canCompare, gapParts, gapResult, lookbackGaps, lookbackStory, teachingTrades, tradeBar } from '../lib/caseLookback.ts'
 import { lookbackName } from '../lib/caseLookbackPath.ts'
 import { caseMarginPath } from '../lib/expenses.ts'
 import { unbrokenMoney } from '../lib/format.ts'
@@ -17,6 +17,8 @@ function Trades({ lookback }: { lookback: CaseLookback }) {
   const compared = lookback.trades.filter(canCompare)
   const uncosted = lookback.trades.filter((trade) => !canCompare(trade))
   const { quotedCost, spent, gap, reading } = lookback
+  const comparable = reading === '' && lookback.missingCost === 0
+  const parts = comparable ? gapParts(lookback) : []
   return (
     <>
       {compared.length > 0 && (
@@ -30,16 +32,32 @@ function Trades({ lookback }: { lookback: CaseLookback }) {
               <TradeRow key={trade.trade} trade={trade} bar={tradeBar(trade, compared)} readable={reading === ''} />
             ))}
             <li className="lookback-total">
-              <span>合計</span>
-              <span>
-                報 {unbrokenMoney(quotedCost)}，花 {unbrokenMoney(spent)}
-              </span>
+              <strong>合計</strong>
+              <dl className="lookback-total__parts">
+                <div>
+                  <dt>報的（含變更單）</dt>
+                  <dd>{unbrokenMoney(quotedCost)}</dd>
+                </div>
+                <div>
+                  <dt>花的</dt>
+                  <dd>{unbrokenMoney(spent)}</dd>
+                </div>
+              </dl>
               {uncosted.length > 0 && <span className="muted">花的包含 {unbrokenMoney(uncosted.reduce((sum, trade) => sum + trade.spent, 0))} 是沒填成本的工種</span>}
-              {reading === '' && lookback.missingCost === 0 && gap !== 0 && (
-                <strong>
-                  {gap > 0 ? '多花' : '少花'} {unbrokenMoney(Math.abs(gap))}
-                </strong>
+              {parts.length > 0 && (
+                <dl className="lookback-total__parts">
+                  {parts.map(({ label, amount }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        {amount > 0 ? '＋' : '－'}
+                        {unbrokenMoney(Math.abs(amount))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               )}
+              {comparable && (gap !== 0 || parts.length > 0) && <strong>{gapResult(lookback)}</strong>}
             </li>
           </ul>
         </section>

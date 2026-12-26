@@ -31,19 +31,20 @@ function biggestText(lookback: CaseLookback): string {
   return over ? `差最多的是${tradeName(over.trade)}` : ''
 }
 
-function marginNote({ report, quotedCost, missingCost }: CaseLookback): string {
+function marginNote({ report, quotedCost, missingCost, unrecordedCost }: CaseLookback): string {
   if (!report) {
     return ''
   }
   const actual = grossMargin(report.revenue, report.cost).percent
   const quoted = expectedMargin(report.revenue, quotedCost, missingCost > 0)
   const compared = quoted?.percent != null ? `，${quotedMarginName}${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : ''
-  return actual === null ? '' : `實際毛利 ${actual}%${compared}（未稅${report.designFeeTotal > 0 ? '，設計費另外算' : ''}）`
+  return actual === null ? '' : `實際毛利 ${actual}%${compared}（未稅${report.designFeeTotal > 0 ? '，設計費另外算' : ''}）${unrecordedCost > 0 ? '，支出記齊後會再少' : ''}`
 }
 
 export function lookbackStory(lookback: CaseLookback): Story {
   const profit = lookback.report?.profit ?? 0
-  const result = profit < 0 ? `最後虧 ${unbrokenMoney(-profit)}` : `最後賺 ${unbrokenMoney(profit)}`
+  const so = lookback.unrecordedCost > 0 ? '照目前記的支出，' : '最後'
+  const result = profit < 0 ? `${so}虧 ${unbrokenMoney(-profit)}` : `${so}賺 ${unbrokenMoney(profit)}`
   switch (lookback.reading) {
     case 'nothing':
       return { clauses: ['還沒記支出', '看不出這案賺多少'], note: '把付給師傅和材料行的錢記進來，就知道哪個工種報少了。' }
@@ -80,6 +81,29 @@ export function lookbackGaps(lookback: CaseLookback): string[] {
   ].filter(Boolean)
 }
 
+export type GapPart = { label: string; amount: number }
+
+export function gapParts({ absorbed, saved, unrecordedCost }: Pick<CaseLookback, 'absorbed' | 'saved' | 'unrecordedCost'>): GapPart[] {
+  const parts = [
+    { label: '多花的工種', amount: absorbed },
+    { label: '省下的工種', amount: -saved },
+    { label: '支出還沒記齊的工種', amount: -unrecordedCost },
+  ].filter(({ amount }) => amount !== 0)
+  return parts.length > 1 || unrecordedCost > 0 ? parts : []
+}
+
+export function overQuoteTrades(lookback: CaseLookback): number {
+  return lookback.trades.filter(({ state, recovered }) => recovered > 0 || state === 'over' || state === 'unquoted' || state === 'untraded').length
+}
+
+export function gapResult({ gap, unrecordedCost }: Pick<CaseLookback, 'gap' | 'unrecordedCost'>): string {
+  const amount = unbrokenMoney(Math.abs(gap))
+  if (gap >= 0) {
+    return gap === 0 ? '剛好打平' : `${unrecordedCost > 0 ? '至少' : ''}多花 ${amount}`
+  }
+  return unrecordedCost > 0 ? `帳上少 ${amount}，還不能算省下` : `少花 ${amount}`
+}
+
 export type TradeVerdict = { text: string; tone: 'over' | 'under' | 'plain' | 'unknown' }
 
 export function tradeVerdict({ state, gap, spent, quotedPrice }: LookbackTrade, readable = true): TradeVerdict {
@@ -107,7 +131,7 @@ export function tradeVerdict({ state, gap, spent, quotedPrice }: LookbackTrade, 
 }
 
 export function gapPercent({ gap, quotedCost }: LookbackTrade): number {
-  return quotedCost > 0 ? Math.round((gap / quotedCost) * 100) : 0
+  return quotedCost > 0 ? Math.round((gap * 1000) / quotedCost) / 10 : 0
 }
 
 export function tradeFigures(trade: LookbackTrade): string {

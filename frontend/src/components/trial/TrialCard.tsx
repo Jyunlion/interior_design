@@ -3,6 +3,7 @@ import { inWanText } from '../../lib/budgetTape.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../../lib/intakeBudget.ts'
 import ErrorText from '../ErrorText.tsx'
+import WanInput from '../WanInput.tsx'
 import BudgetTape from './BudgetTape.tsx'
 
 type Props = { target: number; original: number; now: number; taxed: boolean; note: string; onTarget: (target: number) => void }
@@ -36,19 +37,16 @@ function TrialCard({ target, original, now, taxed, note, onTarget }: Props) {
         <label className="field">
           <span>業主說最多多少？{taxed && '（含稅總價）'}</span>
           <span className="trial-card__ask">
-            <input
-              className="input"
-              inputMode="decimal"
+            <WanInput
               placeholder="例：120"
               autoFocus
               value={text}
               aria-invalid={error ? true : undefined}
-              onChange={(event) => {
-                setTyping(event.target.value)
+              onChange={(typed) => {
+                setTyping(typed)
                 setError('')
               }}
             />
-            <span aria-hidden="true">萬</span>
             <button type="submit" className="button button--primary">
               開始試算
             </button>

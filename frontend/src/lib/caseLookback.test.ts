@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeLookback, makeLookbackTrade } from '../test/caseLookback.ts'
-import { lookbackGaps, lookbackStory, quoteLineAt, refusalText, teachingTrades, tradeBar, tradeVerdict } from './caseLookback.ts'
+import { gapParts, gapPercent, gapResult, lookbackGaps, lookbackStory, overQuoteTrades, quoteLineAt, refusalText, teachingTrades, tradeBar, tradeVerdict } from './caseLookback.ts'
 
 const plain = (texts: string[]) => texts.map((text) => text.replaceAll('\u00a0', ' '))
 
@@ -22,6 +22,7 @@ describe('一句話說這案賺多少', () => {
   it('有工種沒記支出時，不把少記的當成多賺', () => {
     const painting = makeLookbackTrade({ trade: '油漆', state: 'unrecorded', quotedCost: 80000, spent: 0, gap: -80000 })
     const lookback = makeLookback({ trades: [tiling, painting], gap: -44000, unrecordedCost: 80000 })
+    expect(plain(lookbackStory(lookback).clauses)[0]).toBe('照目前記的支出，賺 NT$ 174,000')
     expect(plain(lookbackStory(lookback).clauses)[1]).toBe('和報價時預估的比，還看不出來')
     expect(plain(lookbackGaps(lookback))).toEqual(['油漆有報價但沒記支出，補上後賺的會再少。'])
     expect(plain(lookbackStory({ ...lookback, gap: 20000 }).clauses)[1]).toBe('比報價時預估至少少 NT$ 20,000')
@@ -79,4 +80,15 @@ it('只有超支而且看得準時才談下次怎麼報', () => {
   expect(teachingTrades(lookback).map(({ trade }) => trade)).toEqual(['泥作'])
   expect(teachingTrades({ ...lookback, reading: 'few' })).toEqual([])
   expect(refusalText({ ...tiling, refusal: 'no_items' })).toBe('這案的項目都用「式」報，沒有單價可以跟著改。下次整筆多抓 12%。')
+  expect(gapPercent({ ...tiling, quotedCost: 164500, spent: 195000, gap: 30500 })).toBe(18.5)
+})
+
+it('合計把多花、省下和沒記齊的分開，加起來就是整案的差', () => {
+  const lookback = makeLookback({ gap: -997500, absorbed: 59600, recovered: 31500, unrecordedCost: 1057100, trades: [{ ...tiling, recovered: 31500 }, { ...wood, state: 'incomplete' }] })
+  expect(gapParts(lookback)).toEqual([{ label: '多花的工種', amount: 59600 }, { label: '支出還沒記齊的工種', amount: -1057100 }])
+  expect(gapParts(lookback).reduce((sum, { amount }) => sum + amount, 0)).toBe(lookback.gap)
+  expect(plain([gapResult(lookback)])).toEqual(['帳上少 NT$ 997,500，還不能算省下'])
+  expect(overQuoteTrades(lookback)).toBe(1)
+  expect(gapParts(makeLookback({ gap: 36000, absorbed: 36000 }))).toEqual([])
+  expect(plain([gapResult({ gap: -10000, unrecordedCost: 0 }), gapResult({ gap: 500, unrecordedCost: 9 })])).toEqual(['少花 NT$ 10,000', '至少多花 NT$ 500'])
 })

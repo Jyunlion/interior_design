@@ -96,7 +96,7 @@ function Preview({ caseId, trade, onChanged, onClose }: Omit<Props, 'sample'> & 
 
   return (
     <>
-      <p className="hint">分不出是哪一項多花，所以每項都照這案報的成本加 {gapPercent(trade)}%。只改項目庫的成本，售價和報過的報價都不變。</p>
+      <p className="hint">分不出是哪一項多花，所以每項都照這案報的成本加 {gapPercent(trade)}%，滿千元的四捨五入到十元。只改項目庫的成本，售價和報過的報價都不變。</p>
       <ul className="cost-changes">
         {trade.changes.map((change) => (
           <li key={change.id}>
