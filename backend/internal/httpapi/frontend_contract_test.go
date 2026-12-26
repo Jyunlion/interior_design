@@ -27,6 +27,8 @@ var frontendInputTypes = map[string]any{
 	"PayoutsInput":                store.PayoutsInput{},
 	"PayoutPaidInput":             store.PayoutPaidInput{},
 	"PayoutsFinishInput":          store.PayoutsFinishInput{},
+	"LaborReceiptInput":           store.LaborReceiptInput{},
+	"LaborReceiptLine":            store.LaborReceiptLine{},
 	"VendorCheckInput":            store.VendorCheckInput{},
 	"VendorCheckLineInput":        store.VendorCheckLineInput{},
 	"VendorAsk":                   store.VendorAsk{},

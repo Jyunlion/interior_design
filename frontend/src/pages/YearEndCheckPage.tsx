@@ -9,12 +9,13 @@ import { isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { taxPeriodLabel } from '../lib/taxPeriod.ts'
 import { defaultYearEndYear, yearEndVisible } from '../lib/yearEndCheck.ts'
+import { laborReceiptPath } from '../lib/laborReceipts.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
 import { errorMessage } from '../api/request.ts'
 import { refundMethodLabel } from '../lib/refundText.ts'
 
-type Row = { key: string | number; to: string; title: string; sub: string; amount: number }
+type Row = { key: string | number; to: string; state?: object; title: string; sub: string; amount: number }
 
 function SectionTitle({ title, count, amount }: { title: string; count: number; amount?: number }) {
   return (
@@ -42,7 +43,7 @@ function CheckSection({ title, list, rows, hint, action }: { title: string; list
           <ul className="group">
             {shown.map((row) => (
               <li key={row.key}>
-                <Link className="group__link" to={row.to}>
+                <Link className="group__link" to={row.to} state={row.state}>
                   <span className="group__main">
                     <span className="group__title">{row.title}</span>
                     <span className="muted">{row.sub}</span>
@@ -156,6 +157,9 @@ function RefundsThisYear({ list, issuesInvoices }: { list: YearEndList<YearEndRe
 
 function allClear(check: YearEndCheck): boolean {
   const lists: YearEndList<unknown>[] = [check.unpaidRequests, check.missingReceipts, check.unlistedPayees, check.openOverpayments ?? emptyList]
+  if (check.unsignedLaborReceipts) {
+    lists.push(check.unsignedLaborReceipts)
+  }
   if (check.issuesInvoices) {
     lists.push(check.uninvoiced, check.missingInputInvoices)
   }
@@ -250,6 +254,21 @@ function CheckBody({ check }: { check: YearEndCheck }) {
           </Link>
         }
       />
+      {Boolean(check.laborReceiptsMade) && check.unsignedLaborReceipts && (
+        <CheckSection
+          title="勞務報酬單還沒簽回"
+          list={check.unsignedLaborReceipts}
+          rows={check.unsignedLaborReceipts.items.map((receipt) => ({
+            key: receipt.receiptId,
+            to: laborReceiptPath(receipt.receiptId),
+            state: { from: `/money/year-end?year=${check.year}` },
+            title: receipt.payee,
+            sub: `${formatDate(receipt.paidOn)} 付款${receipt.count > 1 ? `・${receipt.count} 筆` : ''}`,
+            amount: receipt.amount,
+          }))}
+          hint="拿到簽好的紙本後，點進去按「簽回了」。"
+        />
+      )}
       {check.issuesInvoices && <PeriodTable check={check} />}
     </article>
   )

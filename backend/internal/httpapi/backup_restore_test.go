@@ -222,6 +222,10 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(electrician)+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: secondPlan.ID}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
+	signedPay := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 21000, Paid: true, PaidOn: "2026-12-01"})
+	nothingHeld := int64(0)
+	receipt := tc.makeLaborReceipt(store.LaborReceiptInput{Name: "陳大明", Lines: []store.LaborReceiptLine{{ExpenseID: signedPay.ID, Amount: 21000, Work: "林宅 水電"}}, Withholding: &nothingHeld})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/labor-receipts/%d/returned", receipt.Receipt.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/crew-contacts/%d/bank-account", contact.ID), store.CrewBankAccount{BankCode: "822", BankName: "中國信託", AccountNo: "123456789012", Holder: "王小明"}, http.StatusOK, nil)
 	tc.startPayouts(tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "這次要付的師傅", Trade: "木作", Amount: 7000}))
 	tiles := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "大同磁磚", Amount: 12000})
@@ -587,6 +591,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["crew_bank_accounts"], "account_no", "123456789012") || !anyRowHas(t, tables["crew_payouts"], "payee") || !anyRowHas(t, tables["crew_payout_expenses"], "payout_id") {
 		t.Fatal("seed data must include a crew bank account and a crew waiting to be paid")
+	}
+	if !anyRowHas(t, tables["labor_receipts"], "returned_at") || !anyRowContains(t, tables["labor_receipt_expenses"], "work", "林宅 水電") {
+		t.Fatal("seed data must include a labor receipt that came back signed")
 	}
 	if !anyRowContains(t, tables["vendor_checks"], "vendor", "大同磁磚") || !anyRowHas(t, tables["vendor_check_lines"], "vendor_amount") {
 		t.Fatal("seed data must include a half-checked vendor statement")

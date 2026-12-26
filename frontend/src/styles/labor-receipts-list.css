@@ -1,0 +1,61 @@
+.payee-annual {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}
+
+.labor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.labor-list h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.labor-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.labor-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 1px solid var(--rule);
+}
+
+.labor-list li > .button {
+  flex: none;
+  min-width: 72px;
+}
+
+.labor-list li > :is(a:not(.button), .labor-list__open) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.labor-list__state {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.labor-list li:not([data-returned]) > a .labor-list__state {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.labor-list li[data-returned] .labor-list__state {
+  color: var(--ok);
+  font-weight: 700;
+}

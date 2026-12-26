@@ -1656,7 +1656,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number }
 
@@ -1851,6 +1851,7 @@ export type Expense = ExpenseInput & {
   caseId: number
   advanceId: number | null
   createdAt: string
+  laborReceipt?: LaborReceiptMark
 }
 
 export type TodoInput = {
@@ -3125,6 +3126,7 @@ export type PayeeAnnualExpense = {
   note: string
   amount: number
   advance: boolean
+  laborReceipt?: LaborReceiptMark
 }
 
 export type PayeeAnnualRow = {
@@ -3228,6 +3230,8 @@ export type YearEndCheck = {
   periods: YearEndPeriod[]
   openOverpayments?: YearEndList<OpenOverpayment>
   refunds?: YearEndList<YearEndRefund>
+  laborReceiptsMade?: number
+  unsignedLaborReceipts?: YearEndList<YearEndLaborReceipt>
 }
 
 export type CatalogPriceAdjustInput = {
@@ -5336,3 +5340,10 @@ export type ShowroomItem = { location: string; item: string; stop: string }
 export type ShowroomTrip = { day: string; stops: string[]; items: ShowroomItem[] }
 export type ShowroomSample = { vendor: string; name: string; returnOn: string }
 export type Showroom = { caseName: string; clientName: string; archived?: boolean; day: string; trip: ShowroomTrip | null; selections: Selection[]; vendors: string[]; samples: ShowroomSample[] }
+export type LaborReceiptMark = { id: number; returned: boolean }
+export type LaborReceiptChoice = { expenseId: number; caseId: number; caseName: string; trade: string; note: string; amount: number; advance: boolean; laborReceipt: LaborReceiptMark | null }
+export type LaborReceiptLine = { expenseId: number; amount: number; work: string }
+export type LaborReceiptInput = { name: string; lines: LaborReceiptLine[]; withholding: number | null; supplement: number | null }
+export type LaborReceipt = LaborReceiptInput & { id: number; paidOn: string; total: number; returnedAt: string | null; changed: boolean }
+export type LaborReceiptDesk = { studio: Studio; name: string; paidOn: string; choices: LaborReceiptChoice[]; receipt: LaborReceipt | null }
+export type YearEndLaborReceipt = { receiptId: number; payee: string; paidOn: string; count: number; amount: number }

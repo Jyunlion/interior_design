@@ -3,10 +3,10 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { openSiteWall } from '../api/siteWall.ts'
 import type { SiteWallDesk } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
-import HelpFold from '../components/HelpFold.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PrintAtStore from '../components/PrintAtStore.tsx'
 import PaperPreview from '../components/wall/PaperPreview.tsx'
 import TradeSheets from '../components/wall/TradeSheets.tsx'
 import WallLinkControl from '../components/wall/WallLinkControl.tsx'
@@ -101,7 +101,7 @@ function SiteWall({ desk, backTo, onChange }: { desk: SiteWallDesk; backTo: stri
           )}
         </section>
         <WallLinkControl caseId={caseData.id} link={link} onChange={(next) => onChange({ ...desk, link: next })} />
-        <HelpFold topic="用手機去超商印">按「列印或存成 PDF」，選「儲存為 PDF」（iPhone 按分享，再選「儲存到檔案」），把檔案上傳到超商的列印 App，選 A4 黑白。</HelpFold>
+        <PrintAtStore />
       </div>
       <div className="desk__main">
         {papers === 0 ? (

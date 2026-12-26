@@ -77,5 +77,22 @@ test('the designer pays a crew for two cases in one transfer, leaves for the ban
     await expect(page.getByRole('region', { name: '該付的錢' }).getByText(ming)).toHaveCount(0)
   })
 
+  await test.step('makes one labor receipt for both cases, prints it and marks it as signed', async () => {
+    await page.evaluate(() => {
+      window.print = () => document.body.setAttribute('data-printed', '')
+    })
+    const recent = page.getByRole('region', { name: '最近已付' })
+    await recent.getByRole('link', { name: `開勞務報酬單：${ming}` }).click()
+    await expect(page.getByRole('article', { name: '勞務報酬單' })).toContainText('新臺幣肆萬貳仟元整')
+    await screenReader.check('開勞務報酬單')
+    await page.getByRole('button', { name: '開單並列印 NT$ 42,000' }).click()
+    await expect(page.locator('body[data-printed]')).toBeVisible()
+    await page.getByRole('button', { name: '簽回了' }).click()
+    await expect(page.getByRole('button', { name: '復原簽回' })).toBeVisible()
+    await screenReader.check('簽回的勞務報酬單')
+    await page.getByRole('link', { name: '返回' }).click()
+    await expect(recent.getByRole('link', { name: `勞務報酬單已簽回：${ming}` })).toBeVisible()
+  })
+
   expect(failures).toEqual([])
 })

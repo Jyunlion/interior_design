@@ -158,7 +158,7 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 	listed := map[int64]int64{}
 	err := eachRow(ctx, s.db, "crew payouts",
 		`SELECT p.id, p.payee, p.total, p.by_cash, COALESCE(p.paid_on, ''), p.paid_at, p.told_at,
-		        x.amount, e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, e.spent_on) ELSE '' END, e.note
+		        x.amount, e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, e.spent_on) ELSE '' END, e.note, e.invoice_no, `+laborReceiptColumns("e.id")+`
 		 FROM crew_payouts p JOIN crew_payout_expenses x ON x.payout_id = p.id JOIN case_expenses e ON e.id = x.expense_id JOIN `+realCases+` c ON c.id = e.case_id
 		 ORDER BY p.id, e.spent_on, e.id`, nil,
 		func(row rowScanner) error {
@@ -166,10 +166,13 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 			var item Payable
 			var paidAt, toldAt sql.NullString
 			var amount int64
+			var invoiceNo string
+			var receipt LaborReceiptMark
 			if err := row.Scan(&payout.ID, &payout.payee, &payout.Total, &payout.ByCash, &payout.PaidOn, &paidAt, &toldAt,
-				&amount, &item.ExpenseID, &item.CaseID, &item.CaseName, &item.Payee, &item.Trade, &item.Amount, &item.SpentOn, &item.PaidOn, &item.Note); err != nil {
+				&amount, &item.ExpenseID, &item.CaseID, &item.CaseName, &item.Payee, &item.Trade, &item.Amount, &item.SpentOn, &item.PaidOn, &item.Note, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
 				return err
 			}
+			item.LaborReceipt = receipt.of(item.Payee, invoiceNo, item.PaidOn != "")
 			if last := len(payouts) - 1; last < 0 || payouts[last].ID != payout.ID {
 				payout.PaidAt, payout.ToldAt = parseTime(paidAt), parseTime(toldAt)
 				payouts = append(payouts, payout)

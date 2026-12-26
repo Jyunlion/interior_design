@@ -4,13 +4,14 @@ import { formatMoney } from '../../lib/format.ts'
 import { paidPayouts, payoutNotice, waitingPayouts } from '../../lib/payouts.ts'
 import { copyText } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
+import LaborReceiptLinks from '../labor/LaborReceiptLinks.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import Money from '../Money.tsx'
 
 type Props = { board: PayoutBoard; busy: boolean; notice?: ReactNode; onTold: (payout: Payout) => void; onUndo: (payout: Payout) => void; onBack: () => void; onFinish: () => void }
 
 function Told({ payout, busy, onUndo }: { payout: Payout; busy: boolean; onUndo: (payout: Payout) => void }) {
-  const { name, total, toldAt, changed } = payout
+  const { name, total, toldAt, changed, items } = payout
   return (
     <li className="payout-row" data-state={toldAt ? 'paid' : 'waiting'}>
       <span className="payout-row__mark" aria-hidden="true">
@@ -26,6 +27,9 @@ function Told({ payout, busy, onUndo }: { payout: Payout; busy: boolean; onUndo:
           復原付款
         </button>
       )}
+      <span className="payout-row__receipt">
+        <LaborReceiptLinks payee={name} paid={items} from="/money/pay" />
+      </span>
     </li>
   )
 }

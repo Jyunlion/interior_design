@@ -98,6 +98,8 @@ type Payable struct {
 
 	ClaimRecordedOn string `json:"claimRecordedOn,omitempty"`
 	DueOn           string `json:"dueOn,omitempty"`
+
+	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 }
 
 const recentPaidDays = 30
@@ -417,7 +419,7 @@ func (s *Store) moneyByMonth(ctx context.Context, first time.Time, count int) ([
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, ''), e.invoice_no, 0, FALSE
 		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 LEFT JOIN crew_claims k ON k.expense_id = e.id
 		 WHERE e.paid = 0
@@ -443,7 +445,7 @@ func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
 func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', ''
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', '', e.invoice_no, `+laborReceiptColumns("e.id")+`
 		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
@@ -458,11 +460,13 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	payables := []Payable{}
 	for rows.Next() {
 		var p Payable
-		var claimRecordedAt string
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt); err != nil {
+		var claimRecordedAt, invoiceNo string
+		var receipt LaborReceiptMark
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
 		p.setDueOn(claimRecordedAt)
+		p.LaborReceipt = receipt.of(p.Payee, invoiceNo, p.PaidOn != "")
 		payables = append(payables, p)
 	}
 	if err := rows.Err(); err != nil {

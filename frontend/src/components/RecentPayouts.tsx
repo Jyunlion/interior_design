@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { paidBatches } from '../lib/expenses.ts'
 import type { Payable } from '../api/types.ts'
 import { formatNearDate } from '../lib/format.ts'
+import LaborReceiptLinks from './labor/LaborReceiptLinks.tsx'
 import Money from './Money.tsx'
 import PaymentNotice from './PaymentNotice.tsx'
 
-type Props = { paid: Payable[]; showPayee?: boolean }
+type Props = { paid: Payable[]; from: string; showPayee?: boolean }
 
-function RecentPayouts({ paid, showPayee = true }: Props) {
+function RecentPayouts({ paid, from, showPayee = true }: Props) {
   const [open, setOpen] = useState('')
   return (
     <ul className="group">
@@ -28,9 +29,12 @@ function RecentPayouts({ paid, showPayee = true }: Props) {
             {open === key ? (
               <PaymentNotice batch={batch} onDone={() => setOpen('')} />
             ) : (
-              <button type="button" className="button button--line button--small" onClick={() => setOpen(key)}>
-                傳付款通知
-              </button>
+              <div className="button-row">
+                <button type="button" className="button button--line button--small" onClick={() => setOpen(key)}>
+                  傳付款通知
+                </button>
+                <LaborReceiptLinks payee={batch.payee} paid={batch.items} from={from} />
+              </div>
             )}
           </li>
         )

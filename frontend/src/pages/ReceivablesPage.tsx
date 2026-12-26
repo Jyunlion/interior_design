@@ -295,7 +295,7 @@ function ReceivablesPage() {
               {overview.recentlyPaid.length > 0 && (
                 <section className="stack" aria-label="最近已付" id="paid">
                   <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={sumOf(overview.recentlyPaid)} hint="30 天內付的，可傳付款通知。">
-                    <RecentPayouts paid={overview.recentlyPaid} />
+                    <RecentPayouts paid={overview.recentlyPaid} from="/money#paid" />
                   </MoneyFold>
                 </section>
               )}

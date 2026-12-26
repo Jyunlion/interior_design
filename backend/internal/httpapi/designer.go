@@ -251,6 +251,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerExpenses(mux)
 	a.registerPayouts(mux)
 	a.registerVendorChecks(mux)
+	a.registerLaborReceipts(mux)
 	a.registerQuickRecords(mux)
 	a.registerDeposits(mux)
 	a.registerSchedule(mux)
