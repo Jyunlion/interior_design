@@ -1305,6 +1305,17 @@ export type Studio = {
   issuesInvoices?: boolean
   quoteValidDays?: number
   color?: string
+  messageStyle?: MessageStyle
+}
+
+export type MessageWords = { own: boolean; opening: string; closing: string }
+
+export type MessageVoice = { hello: string; title: string; you: string; opening: string; closing: string }
+
+export type MessageStyle = {
+  client: MessageVoice
+  crew: MessageVoice
+  kinds: Record<'quote' | 'changeOrder' | 'selection' | 'payment' | 'paymentReminder' | 'waiting' | 'visit' | 'visitChange', MessageWords>
 }
 
 export type StudioLogo = { version: string; width: number; height: number }

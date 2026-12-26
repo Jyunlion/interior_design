@@ -1,5 +1,5 @@
 import type { PunchDispatch, PunchItem, PunchItemInput } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { defectsPlace } from './share.ts'
 import { tradeKey } from './tradeKey.ts'
 
@@ -49,7 +49,7 @@ export function dispatchPlace({ kind }: Pick<PunchDispatch, 'kind'>): string {
   return kind === 'crew' ? defectsPlace : ''
 }
 
-function crewListMessage(opening: string, address: string, group: TradeGroup): string {
+function crewListMessage(crewName: string, opening: string, address: string, group: TradeGroup): string {
   const lines = [opening]
   group.items.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.location ? `${item.location}：` : ''}${item.description}${item.recheck?.note ? `（複驗：${item.recheck.note}）` : ''}`)
@@ -58,15 +58,15 @@ function crewListMessage(opening: string, address: string, group: TradeGroup): s
     lines.push(`地址：${address}`)
   }
   lines.push('照片都在下面的連結裡，改好請在連結上按「改好了，回報」並拍照，謝謝！')
-  return lines.join('\n')
+  return toCrew(crewName, lines.join('\n'))
 }
 
 export function punchMessage(caseName: string, address: string, group: TradeGroup, crewName = ''): string {
-  return crewListMessage(`${crewGreeting(crewName, '師傅您好')}，「${caseName}」驗收有 ${group.items.length} 項${group.tradeKey}要麻煩修改：`, address, group)
+  return crewListMessage(crewName, `「${caseName}」驗收有 ${group.items.length} 項${group.tradeKey}要麻煩修改：`, address, group)
 }
 
 export function recheckMessage(caseName: string, address: string, group: TradeGroup, crewName = ''): string {
-  return crewListMessage(`${crewGreeting(crewName, '師傅您好')}，「${caseName}」複驗後還有 ${group.items.length} 項${group.tradeKey}要再麻煩您：`, address, group)
+  return crewListMessage(crewName, `「${caseName}」複驗後還有 ${group.items.length} 項${group.tradeKey}要再麻煩您：`, address, group)
 }
 
 export function awaitingConfirmation(items: PunchItem[]): PunchItem[] {

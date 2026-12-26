@@ -1,5 +1,5 @@
 import type { CaseSummary, CrewAssignment, DelayRisk } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { formatDay } from './schedule.ts'
 
 export const delayRiskAnchor = 'delay-risk'
@@ -41,8 +41,7 @@ export function delayRiskDay(risks: DelayRisk[]): string | undefined {
 }
 
 export function crewDoneReminder(caseName: string, risk: DelayRisk, link: string): string {
-  const greeting = crewGreeting(risk.crewName ?? '', '師傅您好')
-  return `${greeting}，「${caseName}」${risk.trade}原定 ${formatDay(risk.endsOn ?? '')} 完工，做完了麻煩按連結回報完工；如果還要幾天，也請在連結裡申請改日期，我好跟業主說明：${link}\n謝謝！`
+  return toCrew(risk.crewName ?? '', `「${caseName}」${risk.trade}原定 ${formatDay(risk.endsOn ?? '')} 完工，做完了麻煩按連結回報完工；如果還要幾天，也請在連結裡申請改日期，我好跟業主說明：${link}\n謝謝！`)
 }
 
 export function latestCrewEnd(assignments: Pick<CrewAssignment, 'endsOn' | 'doneAt'>[]): string {

@@ -1,4 +1,5 @@
-import type { Studio } from './types.ts'
+import type { MessageStyle, Studio } from './types.ts'
+import { rememberMessageStyle } from '../lib/keptStyle.ts'
 import { isOnline, isRetryableStatus, needsNetworkMessage, networkErrorMessage } from '../lib/network.ts'
 import { forgetPageWork, pageWork } from '../lib/pageWork.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
@@ -138,14 +139,18 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T
 }
 
-function remembered(auth: { authenticated: boolean }): { authenticated: boolean } {
+type Session = { authenticated: boolean; messageStyle?: MessageStyle }
+
+function remembered(auth: Session): Session {
   rememberSignedIn(auth.authenticated)
+  rememberMessageStyle(auth.messageStyle)
   return auth
 }
 
-function changeSession(path: string, body?: unknown): Promise<{ authenticated: boolean }> {
+function changeSession(path: string, body?: unknown): Promise<Session> {
   rememberSignedIn(false)
-  return request<{ authenticated: boolean }>('POST', path, body)
+  rememberMessageStyle(null)
+  return request<Session>('POST', path, body)
 }
 
 export function errorMessage(error: unknown): string {
@@ -157,7 +162,7 @@ export function errorMessage(error: unknown): string {
 
 export const sessionApi = {
   health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
-  me: () => request<{ authenticated: boolean }>('GET', '/auth/me').then(remembered),
+  me: () => request<Session>('GET', '/auth/me').then(remembered),
   login: (password: string) => changeSession('/auth/login', { password }).then(remembered),
   logout: () => changeSession('/auth/logout'),
   logoutAll: () => changeSession('/auth/logout-all'),

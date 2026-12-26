@@ -2194,3 +2194,5 @@ ALTER TABLE line_items ADD COLUMN IF NOT EXISTS selection_spec_before TEXT NOT N
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS quoted_at TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS asked_at TEXT;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS learned_costs TEXT NOT NULL DEFAULT '[]';
+
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS message_style TEXT NOT NULL DEFAULT '';

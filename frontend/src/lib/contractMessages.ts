@@ -1,5 +1,5 @@
 import type { ConstructionContract } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { formatDay } from './schedule.ts'
 
@@ -9,9 +9,9 @@ export function contractMessage(caseData: MessageCase, { version, signableFrom, 
   const ready = version > 1 ? `工程合約書更新成第 ${version} 版了` : '工程合約書整理好了'
   const total = `合約總價 ${formatMoney(facts.total)}${facts.taxRate > 0 ? '（含稅）' : ''}`
   const ask = signableFrom > today ? `請點連結慢慢看，有問題可以直接在連結上問我；${formatDay(signableFrom)}起可以在同一個連結簽名：` : '請點連結看完，有問題可以直接在連結上問我；沒問題的話請在連結上簽名：'
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，${total}。${ask}`
+  return toCaseClient(caseData, `「${caseData.name}」的${ready}，${total}。${ask}`)
 }
 
 export function contractReminderMessage(caseData: MessageCase, total: number, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的工程合約書（合約總價 ${formatMoney(total)}），不知道您看過了嗎？有問題都可以在連結上問我；沒問題的話麻煩在連結上簽名，謝謝！\n${link}`
+  return toCaseClient(caseData, `之前傳給您的工程合約書（合約總價 ${formatMoney(total)}），不知道您看過了嗎？有問題都可以在連結上問我；沒問題的話麻煩在連結上簽名，謝謝！\n${link}`, 'waiting')
 }

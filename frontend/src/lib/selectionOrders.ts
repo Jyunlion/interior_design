@@ -1,4 +1,5 @@
 import type { DueSelectionOrder, MaterialOrder, SelectionToOrder } from '../api/types.ts'
+import { toVendor } from './myWords.ts'
 import { addDays, formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -82,12 +83,12 @@ export function vendorOrderMessage(vendor: string, orders: VendorOrder[], addres
     const note = order.note.trim() ? `（${order.note.trim()}）` : ''
     return `${index + 1}. ${order.item}${note}${order.crewStartsOn ? `，${formatDay(order.crewStartsOn)}前要到` : ''}`
   })
-  return [
-    `${vendor.trim()}您好，想訂下面的材料：`,
+  return toVendor(vendor, [
+    '想訂下面的材料：',
     ...lines,
     ...(address.trim() ? [`送貨地點：${address.trim()}`] : []),
     '麻煩回覆有沒有貨、哪天可以送到，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function ordersToSend(orders: MaterialOrder[], today: string): VendorGroup<MaterialOrder>[] {

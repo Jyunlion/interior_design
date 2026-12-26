@@ -1,6 +1,6 @@
 import type { LightAdditionInput, LightInput } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 
@@ -202,8 +202,8 @@ export function lightChanges<L extends LightInput & { id: number }>(before: L[],
 }
 
 export function lightsMessage(caseData: MessageCase, again: boolean): string {
-  const greeting = `${clientGreeting(caseData)}，「${caseData.name}」`
-  return again
-    ? `${greeting}的燈具表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
-    : `${greeting}每個空間用哪些燈、幾盞、黃光還是白光都排好了。麻煩點連結看看，想更亮、更柔或多加一盞可以直接寫，沒問題請按確認，師傅會照這張表開孔裝燈：`
+  const what = again
+    ? '的燈具表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：'
+    : '每個空間用哪些燈、幾盞、黃光還是白光都排好了。麻煩點連結看看，想更亮、更柔或多加一盞可以直接寫，沒問題請按確認，師傅會照這張表開孔裝燈：'
+  return toCaseClient(caseData, `「${caseData.name}」${what}`)
 }

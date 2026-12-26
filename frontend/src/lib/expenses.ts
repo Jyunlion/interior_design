@@ -2,7 +2,7 @@ import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } fr
 import { caseLookbackPath } from './caseLookbackPath.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -91,7 +91,7 @@ function payableLabel(item: Payable): string {
 
 export function payableMessage(dues: PayeeDues): string {
   const lines = dues.items.map((item) => `・${payableLabel(item)} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
-  return [`${crewGreeting(dues.payee)}，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
+  return toCrew(dues.payee, ['目前還沒付給您的款項整理如下：', ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n'), undefined, '')
 }
 
 export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[]; byCash?: boolean }
@@ -140,7 +140,7 @@ export function paymentNotice(batch: PaidBatch): string {
     lines.push(`…等 ${batch.items.length} 筆`)
   }
   const [paid, thanks] = batch.byCash ? ['付現金給您', '謝謝！'] : ['匯出', '請查收，謝謝！']
-  return [`${crewGreeting(batch.payee)}，以下款項已於 ${monthDay(batch.paidOn)} ${paid}，共 ${formatMoney(batch.total)}：`, ...lines, thanks].join('\n')
+  return toCrew(batch.payee, [`以下款項已於 ${monthDay(batch.paidOn)} ${paid}，共 ${formatMoney(batch.total)}：`, ...lines, thanks].join('\n'), undefined, '')
 }
 
 export function validPaidOn(value: string, today = todayInTaipei()): boolean {

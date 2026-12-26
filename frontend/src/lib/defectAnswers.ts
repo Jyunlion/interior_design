@@ -1,5 +1,5 @@
 import type { DefectAcceptInput, DefectReport, PunchItem } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { guessDefectTrade } from './defectWords.ts'
 
 export type DefectEdit = Partial<Omit<DefectAcceptInput, 'id'>>
@@ -22,12 +22,12 @@ const placed = ({ location, description }: DefectReport) => [location, descripti
 export function defectAnswersMessage(of: MessageCase, answered: DefectReport[], waiting: number): string {
   const taken = answered.filter(({ status }) => status === 'accepted')
   const declined = answered.filter(({ status }) => status === 'declined')
-  return [
-    `${clientGreeting(of)}，您在「${of.name}」圈的 ${answered.length} 處我看過了。`,
+  return toCaseClient(of, [
+    `您在「${of.name}」圈的 ${answered.length} 處我看過了。`,
     ...(taken.length > 0 ? ['', `會請師傅處理（${taken.length} 處）：`, ...taken.map((report) => `・${placed(report)}`)] : []),
     ...(declined.length > 0 ? ['', `這 ${declined.length} 處先跟您說明：`, ...declined.map((report) => `・${placed(report)}\n　${report.reply}`)] : []),
     ...(waiting > 0 ? ['', `另外 ${waiting} 處看過再回您。`] : []),
     '',
     '處理進度在這裡看，有問題都可以跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }

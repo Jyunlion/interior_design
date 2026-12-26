@@ -1,8 +1,8 @@
 import type { LeftoverVisit } from '../api/types.ts'
 import { sameDates, shortRange } from './crewDateChange.ts'
 import { formatShortDateTime, unbrokenMoney } from './format.ts'
-import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
+import { toCrew } from './myWords.ts'
 import { formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
@@ -39,10 +39,10 @@ export function calledOffStatus(visit: LeftoverVisit): string {
 
 export function calledOffMessage(visit: LeftoverVisit): string {
   const { startsOn, endsOn } = visit.told ?? visit
-  return [
-    `${crewGreeting(visit.crewName, '師傅您好')}，「${visit.caseName}」${tradeHeading(visit.trade)}原本 ${formatDayRange(startsOn, endsOn)}的進場取消，這次不用過來了。`,
+  return toCrew(visit.crewName, [
+    `「${visit.caseName}」${tradeHeading(visit.trade)}原本 ${formatDayRange(startsOn, endsOn)}的進場取消，這次不用過來了。`,
     ...(visit.claimedPay > 0 ? ['之前的請款照常處理。'] : []),
     ...(visit.shareToken ? [`詳情請看連結：${shareUrl(visit.shareToken)}`] : []),
     '不好意思，有問題再跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }

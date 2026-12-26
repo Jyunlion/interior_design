@@ -1,5 +1,5 @@
 import type { ClientItem, ClientItemSizeGap, ClientItemSpec, ClientItemPlan, ClientItemVoltage, ShareClientItem } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { type Range, readSize, type SizeReading } from './sizeCheck.ts'
 
 export const itemSizesAnchor = 'item-sizes'
@@ -123,14 +123,14 @@ export function sharedSizedItems(items: ShareClientItem[]): SharedSizedItem[] {
 }
 
 export function sizesAskMessage(caseData: MessageCase, items: SizedItem[], link: string): string {
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」的櫃子和插座要照家電家具的尺寸做，想請您填這 ${items.length} 項：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」的櫃子和插座要照家電家具的尺寸做，想請您填這 ${items.length} 項：`,
     ...items.map((item) => `・${item.name}：${gapsText(item.size.gaps, item.size)}`),
     '請點連結，在「家電家具尺寸」一項一項填，不確定的可以先空著，之後再補，謝謝！',
     link,
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function sizesReminderMessage(caseData: MessageCase, count: number, link: string): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」還有 ${count} 項家電家具的尺寸等您填，櫃子和插座要照尺寸做，填好才能定下來。不確定的可以先空著，或拍標籤給我看，謝謝！\n${link}`
+  return toCaseClient(caseData, `「${caseData.name}」還有 ${count} 項家電家具的尺寸等您填，櫃子和插座要照尺寸做，填好才能定下來。不確定的可以先空著，或拍標籤給我看，謝謝！\n${link}`, 'waiting')
 }

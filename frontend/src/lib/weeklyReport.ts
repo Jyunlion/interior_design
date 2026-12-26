@@ -1,5 +1,5 @@
 import type { ClientTodo, WeeklyReport } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { inClientOrder } from './clientTodoList.ts'
 import { withoutPassedDays } from './passedDays.ts'
 import { formatMoney } from './format.ts'
@@ -59,8 +59,8 @@ function section(heading: string, lines: string[]): string[] {
 
 export function weeklyMessage(caseData: MessageCase, report: WeeklyReport, todos: ClientTodo[], url: string, today: string): string {
   const { week, days } = weekHeading(report)
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」${week}（${days}）的進度：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」${week}（${days}）的進度：`,
     ...[report.words, report.progress].filter(Boolean),
     ...section('這週：', bulleted(report.done)),
     ...section('接下來：', bulleted(report.coming)),
@@ -69,5 +69,5 @@ export function weeklyMessage(caseData: MessageCase, report: WeeklyReport, todos
     `${report.photos.length > 0 ? '照片和完整進度' : '完整進度'}：${url}`,
     '',
     '有問題隨時跟我說，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }

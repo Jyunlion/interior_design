@@ -3,7 +3,7 @@ import { laborPayDue } from './crewLabor.ts'
 import { crewPayRemaining } from './crewPay.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney, parseMoney } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { countedPay } from './payBalance.ts'
 
 export const crewClaimsAnchor = 'crew-claims'
@@ -77,11 +77,11 @@ export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: {
     (claim) => `・${[claim.caseName, claim.trade.trim(), formatMoney(claim.amount), claim.description].filter(Boolean).join(' ')}`,
   )
   const after = paid ? '對帳單會顯示「已付」' : '付款後對帳單會顯示「已付」'
-  return [
-    `${crewGreeting(name, '師傅您好')}，您請款的 ${claims.length} 筆${done}：`,
+  return toCrew(name, [
+    `您請款的 ${claims.length} 筆${done}：`,
     ...lines,
     `合計 ${formatMoney(crewClaimsTotal(claims))}，${after}。${hasLink ? '對帳單：' : '謝謝！'}`,
-  ].join('\n')
+  ].join('\n'))
 }
 
 export type CrewClaimsSummary = { text: string; returned: number }

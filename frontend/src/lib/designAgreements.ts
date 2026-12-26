@@ -1,6 +1,6 @@
 import type { DesignAgreement, DesignAgreementInput, DesignCreditMode, DesignFeeMode, DesignInstallment } from '../api/types.ts'
 import { designCreditOf } from './designCredit.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatMoney, formatQuantity, lineAmount, moneyExample, parseMoney, parseQuantity, parseWholeNumber } from './format.ts'
 import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
 import { maxQuoteValidDaysAway } from './quoteValidity.ts'
@@ -258,7 +258,7 @@ export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAg
   const tax = agreement.tax > 0 ? `（含 ${agreement.taxRate}% 營業稅 ${formatMoney(agreement.tax)}）` : ''
   const credit = agreement.credit ? `，之後工程也交給我們可折抵 ${formatMoney(agreement.credit)}` : ''
   const validity = agreement.validUntil ? `，有效至 ${formatDay(agreement.validUntil)}` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${credit}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
+  return toCaseClient(caseData, `「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${credit}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`)
 }
 
 export function isOpenAgreement(agreement: Pick<DesignAgreement, 'status' | 'superseded' | 'shareToken'>): boolean {

@@ -1,6 +1,6 @@
 import type { CrewRequest, ShareCrewRequest } from '../api/types.ts'
 import { formatShortDateTime } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { addDays, formatDay } from './schedule.ts'
 
 export const crewRequestsAnchor = 'crew-requests'
@@ -42,13 +42,12 @@ export function openCount(requests: Pick<ShareCrewRequest, 'status'>[]): number 
 }
 
 export function crewRequestReply(request: CrewRequest): string {
-  const greeting = crewGreeting(request.crewName || request.requester, '師傅您好')
   const asked = `您要的「${requestSummary(request)}」`
   if (request.status === 'open') {
-    return `${greeting}，${asked}我收到了，處理好再跟您說。進度可以看連結：`
+    return toCrew(request.crewName || request.requester, `${asked}我收到了，處理好再跟您說。進度可以看連結：`)
   }
   const answer = request.reply ? `：${request.reply}` : '已經處理好了'
-  return `${greeting}，${asked}${answer}。有問題再跟我說，謝謝！連結裡也看得到：`
+  return toCrew(request.crewName || request.requester, `${asked}${answer}。有問題再跟我說，謝謝！連結裡也看得到：`)
 }
 
 export function lineSentLabel(lineSentAt: string | null | undefined): string {

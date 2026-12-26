@@ -1,6 +1,6 @@
 import type { HandoverItem, HandoverItemInput } from '../api/types.ts'
 import { formatDate } from './format.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 
 export const handoverAnchor = 'case-handover'
 export const maxHandoverName = 50
@@ -30,10 +30,10 @@ export function handoverItemLabel(item: Pick<HandoverItem, 'name' | 'quantity'>)
 
 export function handoverMessage(caseData: MessageCase, items: Pick<HandoverItem, 'name' | 'quantity'>[]): string {
   const list = items.map((item) => `・${handoverItemLabel(item)}`).join('\n')
-  return `${clientGreeting(caseData)}，「${caseData.name}」交屋要交給您的東西整理在這裡：\n${list}\n收到後麻煩在連結上逐項勾「已收到」，全部確認後簽名，留個交屋紀錄：`
+  return toCaseClient(caseData, `「${caseData.name}」交屋要交給您的東西整理在這裡：\n${list}\n收到後麻煩在連結上逐項勾「已收到」，全部確認後簽名，留個交屋紀錄：`)
 }
 
 export function handoverReminderMessage(caseData: MessageCase, pending: number, link: string): string {
   const status = pending > 0 ? `還有 ${pending} 項等您確認收到` : '您都確認收到了，只差簽名'
-  return `${clientGreeting(caseData)}，「${caseData.name}」的交屋點交清單${status}，方便時麻煩點連結確認並簽名；如果有東西沒收到或數量不對，也請跟我說，謝謝！\n${link}`
+  return toCaseClient(caseData, `「${caseData.name}」的交屋點交清單${status}，方便時麻煩點連結確認並簽名；如果有東西沒收到或數量不對，也請跟我說，謝謝！\n${link}`, 'waiting')
 }

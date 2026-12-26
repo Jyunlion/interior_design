@@ -1,7 +1,7 @@
 import type { CrewContact, CrewPriceLine, CrewPriceLineInput, CrewPriceQuantity, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
 import { formatMoney, formatQuantity, lineAmount, parseQuantity } from './format.ts'
-import { crewGreeting } from './greeting.ts'
 import { draftAmount, type DraftItem } from './items.ts'
+import { toCrew } from './myWords.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
 
 export const crewPricesAnchor = 'crew-prices'
@@ -191,10 +191,10 @@ export function appliedText(crewName: string, quote: CrewPriceQuote, applied: Ap
 
 export function askMessage(request: Pick<CrewPriceRequest, 'trade' | 'location' | 'lines'>, crewName: string): string {
   const where = request.location ? `（${request.location}）` : ''
-  return `${crewGreeting(crewName)}，想請您報${request.trade}的價${where}，共 ${request.lines.length} 項。點連結填單價，或直接報一個總價就好：`
+  return toCrew(crewName, `想請您報${request.trade}的價${where}，共 ${request.lines.length} 項。點連結填單價，或直接報一個總價就好：`, undefined, '')
 }
 
 export function changeMessage(request: Pick<CrewPriceRequest, 'trade'>, crewName: string, answered: boolean, changed: PricedOld): string {
   const what = changedWords(changed)
-  return `${crewGreeting(crewName)}，${request.trade}詢價的${what}有改，連結裡已經是新的${what}，${answered ? '價錢要改的話再送一次就好' : `麻煩照新的${what}報價`}：`
+  return toCrew(crewName, `${request.trade}詢價的${what}有改，連結裡已經是新的${what}，${answered ? '價錢要改的話再送一次就好' : `麻煩照新的${what}報價`}：`, undefined, '')
 }

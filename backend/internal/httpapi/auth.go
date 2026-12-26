@@ -21,7 +21,8 @@ type loginRequest struct {
 }
 
 type meResponse struct {
-	Authenticated bool `json:"authenticated"`
+	Authenticated bool               `json:"authenticated"`
+	MessageStyle  store.MessageStyle `json:"messageStyle,omitzero"`
 }
 
 func (a *api) registerAuth(mux *http.ServeMux) {
@@ -74,7 +75,7 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Secure:   a.secureCookies,
 		SameSite: http.SameSiteLaxMode,
 	})
-	writeJSON(w, http.StatusOK, meResponse{Authenticated: true})
+	a.writeSignedIn(w, r)
 }
 
 func (a *api) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +98,16 @@ func (a *api) logoutAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) handleMe(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, meResponse{Authenticated: a.authenticated(r)})
+	if !a.authenticated(r) {
+		writeJSON(w, http.StatusOK, meResponse{})
+		return
+	}
+	a.writeSignedIn(w, r)
+}
+
+func (a *api) writeSignedIn(w http.ResponseWriter, r *http.Request) {
+	style, err := a.store.MessageStyle(r.Context())
+	respond(w, http.StatusOK, meResponse{Authenticated: true, MessageStyle: style}, err)
 }
 
 func (a *api) authenticated(r *http.Request) bool {

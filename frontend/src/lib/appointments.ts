@@ -1,5 +1,6 @@
 import type { AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
+import { toClient } from './myWords.ts'
 import { addDays, formatDay } from './schedule.ts'
 
 export const appointmentTitles = ['見面', '丈量', '選材', '水電確認', '木作確認', '驗收', '點交', '家電進場']
@@ -42,7 +43,7 @@ export function appointmentMessage(
   const asksForReply = link !== '' && !appointment.reply && !appointment.agreed
   const landing = asksForReply && appointment.id ? `${link}#client-todo-appointment-${appointment.id}` : link
   const lines = [
-    `${clientGreeting(caseData)}，提醒您「${caseData.name}」有一個需要您親自到場的行程：`,
+    `提醒您「${caseData.name}」有一個需要您親自到場的行程：`,
     `日期：${appointmentWhen(appointment)}`,
     `事項：${appointment.title}`,
     place && `地點：${place}`,
@@ -50,7 +51,7 @@ export function appointmentMessage(
     link && `所有到場行程與施工進度都在這裡：\n${landing}`,
     asksForReply && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
   ]
-  return lines.filter(Boolean).join('\n')
+  return toCaseClient(caseData, lines.filter(Boolean).join('\n'))
 }
 
 type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
@@ -90,9 +91,8 @@ export function appointmentReplyMessage(
   reply: Pick<AppointmentReply, 'by' | 'startsOn' | 'startsAt'>,
   accepted: boolean,
 ): string {
-  const greeting = reply.by.trim() ? `${reply.by.trim()}您好` : '您好'
   if (accepted) {
-    return `${greeting}，「${caseData.name}」的${appointment.title}已改到 ${appointmentWhen(rescheduledTime(appointment, reply))}，到時見！`
+    return toClient(reply.by.trim(), `「${caseData.name}」的${appointment.title}已改到 ${appointmentWhen(rescheduledTime(appointment, reply))}，到時見！`)
   }
-  return `${greeting}，收到您想把「${caseData.name}」的${appointment.title}改到 ${appointmentWhen(reply)}，我確認後再跟您說。`
+  return toClient(reply.by.trim(), `收到您想把「${caseData.name}」的${appointment.title}改到 ${appointmentWhen(reply)}，我確認後再跟您說。`)
 }

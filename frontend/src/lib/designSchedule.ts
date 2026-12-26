@@ -1,5 +1,5 @@
 import type { AgreedDesignEnd, DesignDateChange, DesignSchedule, DesignStep, DesignStepProof, ShareDesignStep, WorkCalendar } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
 import { formatDay } from './schedule.ts'
 import { shareUrlAt } from './share.ts'
@@ -133,11 +133,11 @@ export function designScheduleMessage(caseData: MessageCase, schedule: ClientSch
     const mark = step.done ? '✓ ' : index === current && !openOnly ? '▶ ' : '・'
     return `${mark}${step.name}：${clientStepDate(step, today)}`
   })
-  const greeting = `${clientGreeting(caseData)}，「${caseData.name}」的`
+  const subject = `「${caseData.name}」的`
   const title = openOnly ? '還在進行的設計' : '設計時程'
   const changes = visible.flatMap((step) => (step.unseenChangeFrom ? [`・${designDateChangeText({ name: step.name, from: step.unseenChangeFrom, dueOn: step.dueOn }, today)}`] : []))
   if (changes.length > 0) {
-    return `${greeting}設計日期有調整：\n${changes.join('\n')}\n\n${title}：\n${lines.join('\n')}\n看過後請在這個連結按「知道了」：\n${shareUrlAt(progressToken, 'client-todo-design-dates')}`
+    return toCaseClient(caseData, `${subject}設計日期有調整：\n${changes.join('\n')}\n\n${title}：\n${lines.join('\n')}\n看過後請在這個連結按「知道了」：\n${shareUrlAt(progressToken, 'client-todo-design-dates')}`)
   }
-  return `${greeting}${title}：\n${lines.join('\n')}\n日期有調整會更新在這個連結，隨時可以點開看：\n${shareUrlAt(progressToken, openOnly ? openDesignAnchor : designProgressAnchor)}`
+  return toCaseClient(caseData, `${subject}${title}：\n${lines.join('\n')}\n日期有調整會更新在這個連結，隨時可以點開看：\n${shareUrlAt(progressToken, openOnly ? openDesignAnchor : designProgressAnchor)}`)
 }

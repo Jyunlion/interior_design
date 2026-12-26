@@ -1,7 +1,7 @@
 import type { MaterialOrder, Selection, SelectionInput, SelectionSwap, SurfaceSchedule, SwapCrew } from '../api/types.ts'
 import { formatDay } from './schedule.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { needsAmount, swapDelta, toPriceForm, type PriceForm, type Priced } from './selectionPrice.ts'
 import { selectionTitle } from './selections.ts'
 import { quoteTenths, quoteUnit, scheduleRooms } from './surfaces.ts'
@@ -99,10 +99,10 @@ export function swapCrewLine({ trade, crewName, state }: Pick<SwapCrew, 'trade' 
 }
 
 export function pauseMessage({ crewName }: Pick<SwapCrew, 'crewName'>, caseName: string, original: Pick<Selection, 'location' | 'item' | 'spec'>, link: string): string {
-  return [
-    `${crewGreeting(crewName, '師傅您好')}，「${caseName}」的${selectionTitle(original)}，業主想換款。`,
+  return toCrew(crewName, [
+    `「${caseName}」的${selectionTitle(original)}，業主想換款。`,
     `原本的「${original.spec}」請先暫停，還沒做的先不要做。`,
     '業主決定後我再跟您說，謝謝！',
     ...(link ? [`現在的內容請看連結：${link}`] : []),
-  ].join('\n')
+  ].join('\n'))
 }

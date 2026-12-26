@@ -1,5 +1,5 @@
 import type { CaseSummary, CrewIssue, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 
 export const crewIssuesAnchor = 'crew-issues'
 export const maxCrewIssuePhotos = 5
@@ -120,5 +120,5 @@ function answer(issue: CrewIssue): string {
 }
 
 export function crewIssueMessage(issue: CrewIssue): string {
-  return `${crewGreeting(issue.crewName || issue.reporter, '師傅您好')}，您回報的「${issueLabel(issue.description)}」：${answer(issue)}\n連結裡也看得到：`
+  return toCrew(issue.crewName || issue.reporter, `您回報的「${issueLabel(issue.description)}」：${answer(issue)}\n連結裡也看得到：`)
 }

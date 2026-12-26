@@ -1,13 +1,13 @@
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { toCaseClient, type MessageCase } from './clientMessages.ts'
 
 export function outletsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的開關插座表，不知道您看過了嗎？水電會照這張表配線，封牆後要再加或移位就要敲牆；沒問題的話麻煩按確認，謝謝！\n${link}`
+  return toCaseClient(caseData, `之前傳給您的開關插座表，不知道您看過了嗎？水電會照這張表配線，封牆後要再加或移位就要敲牆；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }
 
 export function cabinetsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的櫃體表，不知道您看過了嗎？櫃子下料後就不能改尺寸；沒問題的話麻煩按確認，謝謝！\n${link}`
+  return toCaseClient(caseData, `之前傳給您的櫃體表，不知道您看過了嗎？櫃子下料後就不能改尺寸；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }
 
 export function lightsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的燈具表，不知道您看過了嗎？天花板封好、開了孔以後，要加燈或換位置就得重做；沒問題的話麻煩按確認，謝謝！\n${link}`
+  return toCaseClient(caseData, `之前傳給您的燈具表，不知道您看過了嗎？天花板封好、開了孔以後，要加燈或換位置就得重做；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }

@@ -2,6 +2,7 @@ import type { PortfolioAgreedHow, PortfolioAgreementInput, PortfolioConsent, Por
 import type { SpreadPhoto } from './proposalSpread.ts'
 import { formatDate, formatShortDate, formatShortDateTime, todayInTaipei } from './format.ts'
 import { styleOptions } from './intakeLifestyle.ts'
+import { toClient } from './myWords.ts'
 
 export const agreedWays: { key: PortfolioAgreedHow; label: string }[] = [
   { key: 'line', label: 'LINE' },
@@ -47,7 +48,7 @@ export function sentText(link: Pick<PortfolioLink, 'openCount' | 'lastOpenedAt' 
 }
 
 export function portfolioMessage(name: string, asksNeeds: boolean, sentBefore = false): string {
-  return [`${name ? `${name}您好` : '您好'}，${sentBefore ? '再傳一次我們的作品集，有空可以看看：' : '這是我們做過的作品，給您參考：'}`, asksNeeds ? '看完有喜歡的感覺，頁面最下面可以直接填您家的需求。' : ''].filter(Boolean).join('\n')
+  return toClient(name, [sentBefore ? '再傳一次我們的作品集，有空可以看看：' : '這是我們做過的作品，給您參考：', asksNeeds ? '看完有喜歡的感覺，頁面最下面可以直接填您家的需求。' : ''].filter(Boolean).join('\n'))
 }
 
 export type ComparedPhoto = { photoId: number; beforePhotoId: number; space: string }

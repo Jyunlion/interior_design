@@ -1,9 +1,9 @@
 import type { Case, CoverHold, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
-import { clientGreeting } from './clientMessages.ts'
+import { toCaseClient } from './clientMessages.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 import { formatDay, formatDayRange, workCalendarLines } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -95,12 +95,12 @@ export function clientStopNoticeMessage(
   billing: Pick<StopNoticeBilling, 'ordinal' | 'amount'>[] = [],
 ): string {
   const billingLine = preBreakBillingLine(billing)
-  const body = withMessage(`${clientGreeting(caseData)}，「${caseData.name}」${noticeLead(notice)}。`, notice.message)
-  return `${billingLine ? `${body}\n${billingLine}` : body}\n施工進度隨時看這裡：`
+  const body = withMessage(`「${caseData.name}」${noticeLead(notice)}。`, notice.message)
+  return toCaseClient(caseData, `${billingLine ? `${body}\n${billingLine}` : body}\n施工進度隨時看這裡：`)
 }
 
 export function crewStopNoticeMessage(notice: Pick<StopNotice, 'title' | 'startsOn' | 'endsOn' | 'message'>, caseName: string, crew: Pick<StopNoticeCrew, 'crewName'>): string {
-  return `${withMessage(`${crewGreeting(crew.crewName)}，「${caseName}」${noticeLead(notice)}，這段期間請不要進場。`, notice.message)}\n進場資訊看這裡：`
+  return toCrew(crew.crewName, `${withMessage(`「${caseName}」${noticeLead(notice)}，這段期間請不要進場。`, notice.message)}\n進場資訊看這裡：`, undefined, '')
 }
 
 export function stopNoticeForwardText(notice: ShareStopNotice, caseName: string): string {
@@ -133,7 +133,7 @@ export function resumeBannerText(notice: Pick<StopNotice, 'title'>, resumesOn: s
 }
 
 export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick<StopNoticeResumeCase, 'name' | 'address' | 'workHours'>, crew: Pick<StopNoticeResumeCrew, 'crewName' | 'entersOn'>, holds: CoverHold[] = []): string {
-  const lines = [`${crewGreeting(crew.crewName, '師傅您好')}，「${entry.name}」${resumeWord(notice)}：${resumeDay(crew.entersOn)}起進場。`]
+  const lines = [`「${entry.name}」${resumeWord(notice)}：${resumeDay(crew.entersOn)}起進場。`]
   if (entry.address) {
     lines.push(`地址：${entry.address}`)
   }
@@ -143,16 +143,16 @@ export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick
     lines.push(holdLine)
   }
   lines.push('請按連結確認進場：')
-  return lines.join('\n')
+  return toCrew(crew.crewName, lines.join('\n'), 'visit')
 }
 
 export function resumeClientMessage(entry: Pick<StopNoticeResumeCase, 'name' | 'clientName' | 'resumesOn' | 'crews'>): string {
-  const head = `${clientGreeting(entry)}，「${entry.name}」${resumeDay(entry.resumesOn)}起復工`
+  const head = `「${entry.name}」${resumeDay(entry.resumesOn)}起復工`
   const plan =
     entry.crews.length === 0
       ? '，第一週還沒安排師傅進場，排好再跟您說。'
       : `，第一週安排：\n${entry.crews.map((crew) => `・${formatDay(crew.entersOn)} ${crew.trade}`).join('\n')}`
-  return `${head}${plan}\n施工進度隨時看這裡：`
+  return toCaseClient(entry, `${head}${plan}\n施工進度隨時看這裡：`)
 }
 
 export function unconfirmedResumeCrews(notice: Pick<StopNotice, 'resume'>): { entry: StopNoticeResumeCase; crew: StopNoticeResumeCrew }[] {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { BackupStatus, Studio, StudioLogo } from '../../api/types.ts'
-import { backupNote, isFormPart, type RowNote, type StudioPart, studioPartTitles, studioRowNote } from '../../lib/studioParts.ts'
+import { backupNote, isFormPart, type RowNote, type StudioPart, studioPartTitles, studioRowNote, wordingNote } from '../../lib/studioParts.ts'
 import { type OverviewRow, useStudioOverview } from '../../lib/useStudioOverview.ts'
 import SampleCaseButton from '../SampleCaseButton.tsx'
 
@@ -8,6 +8,7 @@ type Row = StudioPart | { to: string; title: string; note: OverviewRow }
 
 const groups: { title: string; rows: Row[] }[] = [
   { title: '業主看得到的', rows: ['brand', 'contact', 'bank'] },
+  { title: '傳 LINE 的訊息', rows: ['wording'] },
   { title: '報價與開銷', rows: ['quote', { to: '/money/studio-costs', title: '工作室開銷', note: 'costs' }] },
   {
     title: '範本',
@@ -33,6 +34,9 @@ function StudioPartList({ studio, logo, backup, opened, query }: Props) {
     }
     if (isFormPart(row)) {
       return studio && studioRowNote(studio, row, logo)
+    }
+    if (row === 'wording') {
+      return studio && { text: wordingNote(studio) }
     }
     if (row === 'backup') {
       return backup && { text: backupNote(backup) }
