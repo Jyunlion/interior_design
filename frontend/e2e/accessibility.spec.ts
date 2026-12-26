@@ -225,6 +225,13 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('到場清單', `/cases/${caseId}/site-visit`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
+    const shop = `磁磚行${suffix}`
+    await apiCall(page, 'POST', `/cases/${caseId}/expenses`, { spentOn: taipeiToday(), payee: shop, trade: '泥作', amount: 1200, note: '地磚', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' })
+    await designer.open('材料行月結對帳', `/money/vendors?month=${taipeiToday().slice(0, 7)}`)
+    await page.getByRole('link', { name: new RegExp(shop) }).click()
+    await page.getByLabel('帳單合計').fill('1500')
+    await page.getByRole('button', { name: /不同？地磚/ }).click()
+    await designer.check('材料行對帳單')
     const { savedId: rentId } = await apiCall<{ savedId: number }>(page, 'POST', '/studio-costs', { name: `房租${suffix}`, amount: 1, day: 31, everyMonths: 1, fromMonth: taipeiToday().slice(0, 7), lastMonth: '' })
     await designer.open('工作室開銷', `/money/studio-costs#studio-cost-${rentId}`)
     await page.getByRole('button', { name: `編輯：房租${suffix}` }).click()

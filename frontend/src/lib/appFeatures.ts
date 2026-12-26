@@ -19,6 +19,7 @@ const appFeatures: AppFeature[] = [
   { name: '收支', to: '/money', words: '收款 付款 請款 毛利 未收' },
   { name: '各案毛利與結案檢討', to: '/money#margins', words: '結案檢討 賺多少 毛利 超支 報太少 報少了 回顧 下次報價' },
   { name: '這次要付誰', to: '/money/pay', words: '付師傅 轉帳 匯款 工錢 付款 銀行帳號' },
+  { name: '材料行月結對帳', to: '/money/vendors', words: '月結 對帳單 帳單 廠商 建材行 五金行 材料行 付材料 請款單' },
   { name: '對帳', to: '/money/reconcile', words: '銀行 網銀 匯款 收支' },
   { name: '月報', to: '/money/report', words: '每月 收支 報表' },
   { name: '現金流預估', to: '/money/cash-flow', words: '現金 收支 週轉 試算 再接一案 撐得住' },

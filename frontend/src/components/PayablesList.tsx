@@ -165,6 +165,15 @@ function PayablesList({ payables, payoutsLeft = 0, contacts, today, arrived, onP
       <Link className={`button ${due.length > 0 || payoutsLeft > 0 ? 'button--primary' : 'button--secondary'} payables__pay`} to="/money/pay">
         {payoutsLeft > 0 ? `接著付，還有 ${payoutsLeft} 位沒轉` : '這次要付誰，一次轉完'}
       </Link>
+      <Link className="payables__vendors" to="/money/vendors">
+        <span>
+          <strong>材料行月結對帳</strong>
+          <span className="muted">照帳單一筆一筆勾，對完一次付</span>
+        </span>
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
       {due.length > 0 ? (
         <>
           <h2 className="section-title">

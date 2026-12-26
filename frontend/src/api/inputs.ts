@@ -446,3 +446,10 @@ export const borrowedSamplesInput = (input: BorrowedSamplesInput) => borrowedSam
 export const borrowedSampleInput = only<BorrowedSampleInput>({ vendor: true, returnOn: true, caseId: true, selectionId: true, materialId: true, name: true, photoId: true })
 export const borrowedReturnInput = only<BorrowedReturnInput>({ ids: true, returned: true })
 export const borrowedExtendInput = only<BorrowedExtendInput>({ ids: true, returnOn: true })
+import type { VendorAsk, VendorCheckInput, VendorCheckLineInput, VendorCheckPayInput } from './types.ts'
+export const vendorAsk = only<VendorAsk>({ what: true, amount: true, on: true })
+export const vendorCheckLineInput = only<VendorCheckLineInput>({ expenseId: true, ticked: true, vendorAmount: true })
+const vendorCheckFields = only<VendorCheckInput>({ vendor: true, month: true, total: true, lines: true, asks: true })
+export const vendorCheckInput = (input: VendorCheckInput) => vendorCheckFields({ ...input, lines: input.lines.map(vendorCheckLineInput), asks: input.asks.map(vendorAsk) })
+const vendorCheckPayFields = only<VendorCheckPayInput>({ vendor: true, month: true, total: true, paidOn: true, method: true, expenses: true })
+export const vendorCheckPayInput = (input: VendorCheckPayInput) => vendorCheckPayFields({ ...input, expenses: input.expenses.map(payoutExpense) })
