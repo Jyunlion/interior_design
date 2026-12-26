@@ -181,6 +181,7 @@ test('the two-week schedule always starts at today, from home and on the way bac
     await addCrew(page, caseId, `工種${day}`, '', day, day)
   }
   const today = page.getByRole('region', { name: /^今天 / })
+  const days = page.getByRole('region', { name: /\d+\/\d+（[日一二三四五六]）$/ })
 
   await page.goto('/')
   const link = page.getByRole('link', { name: '看兩週行程 ›' })
@@ -192,7 +193,7 @@ test('the two-week schedule always starts at today, from home and on the way bac
   await expect(today).toBeVisible()
   await atRest(page)
   await expect.poll(() => scrolled(page)).toBe(0)
-  await expect(today).toBeInViewport()
+  await expect(days.first()).toHaveAccessibleName(/^今天 /)
 
   const later = page.getByRole('link').filter({ hasText: caseName }).last()
   await later.scrollIntoViewIfNeeded()
