@@ -376,3 +376,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [measure-from-photo](2026-12-26-measure-from-photo.md) | 從「＋」與日誌標註標尺寸，完成就帶入丈量；門窗缺一邊也能存 | #641 |
 | [trial-whole-case](2026-12-26-trial-whole-case.md) | 現金流試算再接一整案，並看接下來半年同時幾案 | #646、#637 |
 | [round-36-screens](2026-12-26-round-36-screens.md) | 首頁「剛回你的」、還沒到場的料分急迫程度、報價與收支的畫面修正 | #644、#645 |
+| [first-quote-faster](2026-12-26-first-quote-faster.md) | 空報價先選來源，舊案整份帶入並照坪數或丈量換算（取代 #6 的複製入口） | #642 |
+| [selection-price-to-quote](2026-12-26-selection-price-to-quote.md) | 選材價差直接進報價、單獨傳一項、還沒請業主選 | #643 |
+| [case-lookback](2026-12-26-case-lookback.md) | 結案檢討：哪個工種報少了、多花的錢誰付，把實際成本帶進項目庫，下次報價提醒 | #647 |
+| [site-visit-list](2026-12-26-site-visit-list.md) | 到場清單：今天去工地要拍、看、問、量、辦什麼，離線可勾，帶進施工日誌 | #648 |
+| [heavy-cases](2026-12-26-heavy-cases.md) | 開啟頁面後不再卡住，長報價打字更快 | #649 |
