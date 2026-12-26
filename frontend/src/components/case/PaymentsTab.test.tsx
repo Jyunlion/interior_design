@@ -855,7 +855,8 @@ describe('PaymentsTab payment requests', () => {
           <PaymentsTab caseData={caseData} onChanged={() => undefined} />
         </MemoryRouter>,
       )
-      expect((await screen.findByText('調整付款節點')).closest('details')).toHaveAttribute('open')
+      const split = await screen.findByText('調整付款節點')
+      await vi.waitFor(() => expect(split.closest('details')).toHaveAttribute('open'))
       await vi.waitFor(() => expect(seen).toEqual(['milestone-split']))
     } finally {
       Element.prototype.scrollIntoView = original
