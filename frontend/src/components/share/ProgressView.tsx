@@ -65,8 +65,8 @@ function repliedName(progress: Progress): string {
   return (progress.appointments ?? []).find((appointment) => appointment.reply)?.reply?.by ?? ''
 }
 
-function hasAgreedDesign({ outlets, cabinets, selections, documents, proposals = [] }: Progress): boolean {
-  return Boolean(outlets || cabinets) || proposals.length > 0 || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
+function hasAgreedDesign({ outlets, lights, cabinets, selections, documents, proposals = [] }: Progress): boolean {
+  return Boolean(outlets || lights || cabinets) || proposals.length > 0 || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
 }
 
 function warrantyLine({ warranty }: Progress): string {
@@ -174,7 +174,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
         </ShareFold>
       )}
       <ClientDocumentList
-        lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
+        lists={[progress.needs, progress.outlets, progress.lights, progress.cabinets].filter((list) => list !== undefined)}
         designAgreement={progress.designAgreement}
         constructionContract={progress.constructionContract}
         proposals={progress.proposals ?? []}

@@ -2,7 +2,7 @@ import type { Cabinet, CaseSpaces, ClientItem, Measurement, Need, Outlet, SpaceS
 
 export function spaceOf(name: string, change: Partial<SpaceSheet> = {}): SpaceSheet {
   return {
-    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
+    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
   }
 }
 

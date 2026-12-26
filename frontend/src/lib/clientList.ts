@@ -107,9 +107,9 @@ export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusF
   return sentAt ? { status: 'sent', label: '等業主確認' } : { status: 'draft', label: '還沒傳給業主' }
 }
 
-export type ListKind = 'needs' | 'outlets' | 'cabinets'
+export type ListKind = 'needs' | 'outlets' | 'lights' | 'cabinets'
 
-export const listNames: Record<ListKind, string> = { needs: '需求清單', outlets: '開關插座表', cabinets: '櫃體表' }
+export const listNames: Record<ListKind, string> = { needs: '需求清單', outlets: '開關插座表', lights: '燈具表', cabinets: '櫃體表' }
 
 export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`

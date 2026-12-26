@@ -9,7 +9,7 @@ const choice = (id: number, given: Partial<SpaceChoice> = {}): SpaceChoice => ({
 
 function sheet(name: string, items: ProposalItem[], given: Partial<SpaceSheet> = {}): SpaceSheet {
   const board = { proposalId: 1, title: '提案', option: '木質', decided: true, name, description: '', colors: [{ name: '霧灰綠', hex: '#8D9D8F' }], items }
-  return { name, kind: 'room', names: [name], rooms: [], boards: [board], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...given }
+  return { name, kind: 'room', names: [name], rooms: [], boards: [board], needs: [], surfaces: [], choices: [], cabinets: [], lights: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...given }
 }
 
 const found = (spaces: SpaceSheet[], choices: SpaceChoice[] = []): CaseSpaces => ({ caseName: '大安路 陳宅', clientName: '陳小姐', archived: false, quote: null, choices, spaces })

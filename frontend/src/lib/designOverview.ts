@@ -53,7 +53,7 @@ function settledCount({ final }: DesignOverview, kind: FinalKind): number {
   return final.settled.find((group) => group.kind === kind)?.records.length ?? 0
 }
 
-const toReviewIn: Record<ListKind, (summary: CaseSummary) => number | undefined> = { needs: (s) => s.needsToReview, outlets: (s) => s.outletsToReview, cabinets: (s) => s.cabinetsToReview }
+const toReviewIn: Record<ListKind, (summary: CaseSummary) => number | undefined> = { needs: (s) => s.needsToReview, outlets: (s) => s.outletsToReview, cabinets: (s) => s.cabinetsToReview, lights: (s) => s.lightsToReview }
 
 export function listState(overview: DesignOverview, kind: ListKind, summary: CaseSummary): RowState {
   const open = openOf(overview, kind)
@@ -245,6 +245,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
         { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
         list('outlets', '開關插座表'),
+        list('lights', '燈具表'),
         list('cabinets', '櫃體表'),
         { key: 'final', title: '定案總覽', opens: { to: finalPath(id) }, ...read(finalState) },
       ],

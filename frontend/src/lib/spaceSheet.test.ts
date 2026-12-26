@@ -37,7 +37,7 @@ describe('space sheet', () => {
     ])
     expect(settledText(view)).toBe('定了 6／13')
     expect(missingText(view)).toBe('牆面、壁燈、床頭櫃尺寸等 7 項')
-    expect(view.absent).toEqual(['photo'])
+    expect(view.absent).toEqual(['light', 'photo'])
     expect(view.surfaces[0].photo).toBe(91)
   })
 

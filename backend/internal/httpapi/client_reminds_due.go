@@ -27,13 +27,14 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoNeeds:           true,
 	todoOutlets:         true,
 	todoCabinets:        true,
+	todoLights:          true,
 	todoItemSizes:       true,
 }
 
 var expiringKinds = map[clientTodoKind]bool{todoQuote: true, todoDesignAgreement: true}
 
 type remindsDue struct {
-	total, selections, outlets, cabinets, expired int
+	total, selections, outlets, cabinets, lights, expired int
 
 	drawings []int64
 }
@@ -67,6 +68,8 @@ func countRemindsDue(todos []clientTodo, today string) remindsDue {
 			due.outlets++
 		case todoCabinets:
 			due.cabinets++
+		case todoLights:
+			due.lights++
 		}
 	}
 	return due

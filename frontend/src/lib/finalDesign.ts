@@ -13,21 +13,23 @@ export const finalKindNames: Record<FinalKind, string> = {
   drawings: '圖面',
   selections: '選材',
   outlets: '開關插座表',
+  lights: '燈具表',
   cabinets: '櫃體表',
   sizes: '家電家具尺寸',
 }
 
-const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', cabinets: '確認', sizes: '填寫' }
+const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', cabinets: '確認', sizes: '填寫' }
 
 const units: Partial<Record<FinalKind, string>> = { change_orders: '張', drawings: '份', selections: '項', sizes: '項' }
 
-const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'cabinets']
+const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'lights', 'cabinets']
 
 export function kindScreen(caseId: number, kind: FinalKind, from: ListEntry): string {
   switch (kind) {
     case 'needs':
     case 'outlets':
     case 'cabinets':
+    case 'lights':
       return listFromFinal(kind, caseId, from)
     case 'proposal':
       return `/cases/${caseId}?tab=proposals`
@@ -64,6 +66,8 @@ const gapKinds: Partial<Record<ReadinessGap['kind'], FinalKind>> = {
   outlets_review: 'outlets',
   cabinets: 'cabinets',
   cabinets_review: 'cabinets',
+  lights: 'lights',
+  lights_review: 'lights',
   drawing: 'drawings',
   sizes: 'sizes',
   sizes_changed: 'sizes',
@@ -109,7 +113,7 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
   return unsigned.length > 0 ? '請業主確認的都定了' : '都定案了'
 }
 
-export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
+export const startableKinds: FinalKind[] = ['needs', 'outlets', 'lights', 'cabinets', 'sizes']
 
 export type SettledText = { title: string; version: string; note: string; day: string }
 

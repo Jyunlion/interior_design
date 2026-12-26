@@ -238,7 +238,7 @@ func TestSampleCaseLeavesNothingBehind(t *testing.T) {
 }
 
 func TestSampleCaseTakesFewTripsToTheDatabase(t *testing.T) {
-	const mostToCreate, mostToDelete = 310, 6
+	const mostToCreate, mostToDelete = 330, 6
 	s := storetest.Open(t)
 	ctx, statements := store.WithQueryCount(t.Context())
 	if _, err := Create(ctx, s); err != nil {

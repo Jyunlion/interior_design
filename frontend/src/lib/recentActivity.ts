@@ -35,7 +35,7 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['defect_reported'], waiting: (s) => s.openDefectReports },
   { kinds: ['repair_reported'], waiting: (s) => s.openRepairs },
   { kinds: ['selections_rejected'], waiting: (s) => s.selectionsToRedo },
-  { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked'], waiting: (s) => s.listsAsked?.length },
+  { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked', 'lights_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['proposal_change_asked'], waiting: (s) => s.proposalsAsked?.length },
   { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => s.crewResultsToTell?.length },
 ]

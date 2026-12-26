@@ -149,7 +149,7 @@ func studioWidePaths(realCase, newCase, contact int64) []string {
 	for _, day := range []string{"2026-12-01", "2026-12-02", "2026-12-09"} {
 		paths = append(paths, "/api/day-reminders?day="+day)
 	}
-	for _, part := range []string{"/schedule-draft", "/quote-sources", "/outlets/sources", "/cabinets/sources"} {
+	for _, part := range []string{"/schedule-draft", "/quote-sources", "/outlets/sources", "/cabinets/sources", "/lights/sources"} {
 		paths = append(paths, fmt.Sprintf("/api/cases/%d%s", newCase, part))
 	}
 	for _, part := range []string{"", "/payments", "/export"} {

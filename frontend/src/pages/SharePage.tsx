@@ -28,6 +28,7 @@ import {
   HandoverView,
   MeetingView,
   NeedsView,
+  LightsView,
   OutletsView,
   PaymentView,
   PeerView,
@@ -81,6 +82,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   needs: '需求清單',
   outlets: '開關插座表',
   cabinets: '櫃體表',
+  lights: '燈具表',
   crew_price: '請師傅報價',
   crew_ask: '這幾天能不能來',
 }
@@ -363,6 +365,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}
           {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} onUpdated={setView} />}
+          {view.kind === 'lights' && view.lights && <LightsView token={token} lights={view.lights} onUpdated={setView} />}
           {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} onUpdated={setView} />}
           {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} onUpdated={setView} />}
           {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}

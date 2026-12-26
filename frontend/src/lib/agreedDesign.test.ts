@@ -18,7 +18,7 @@ function selection(patch: Partial<AgreedSelection>): AgreedSelection {
 }
 
 function design(patch: Partial<AgreedDesign>, room: Partial<AgreedDesign['spaces'][number]> = {}): AgreedDesign {
-  return { spaces: [{ space: '客廳', selections: [], cabinets: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
+  return { spaces: [{ space: '客廳', selections: [], cabinets: [], lights: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
 }
 
 function todo(patch: Partial<ClientTodo>): ClientTodo {

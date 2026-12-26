@@ -158,7 +158,3 @@ export function cabinetsMessage(caseData: MessageCase, again: boolean): string {
     ? `${greeting}的櫃體表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
     : `${greeting}每個櫃子的尺寸、板材和五金整理好了。麻煩點連結對照要收的東西，想改或想多做一個可以直接寫，沒問題請按確認，師傅會照這張表製作：`
 }
-
-export function cabinetsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的櫃體表，不知道您看過了嗎？櫃子下料後就不能改尺寸；沒問題的話麻煩按確認，謝謝！\n${link}`
-}

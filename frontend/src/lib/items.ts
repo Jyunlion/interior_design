@@ -19,6 +19,7 @@ export type DraftItem = {
   space?: string
   outlet?: ListQuoteSource
   cabinet?: ListQuoteSource
+  light?: ListQuoteSource
   surface?: ListQuoteSource
 }
 
@@ -33,12 +34,12 @@ function listSource({ listDetail }: LineItem, kind: string, count = 0): ListQuot
   return { kind, count, ...(listDetail ? { detail: listDetail } : {}) }
 }
 
-export function listDetailOf({ outlet, cabinet, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'surface'>): string {
-  return outlet?.detail ?? cabinet?.detail ?? surface?.detail ?? ''
+export function listDetailOf({ outlet, cabinet, light, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'light' | 'surface'>): string {
+  return outlet?.detail ?? cabinet?.detail ?? light?.detail ?? surface?.detail ?? ''
 }
 
 export function listDetailText(detail: string): string {
-  return `含：${detail.replace(/ (\d+(?:\.\d+)?) (cm|處|迴|坪|尺)(?=、|（|$)/g, '\u00a0$1\u00a0$2')}`
+  return `含：${detail.replace(/ (\d+(?:\.\d+)?) (cm|處|迴|盞|坪|尺)(?=、|（|$)/g, '\u00a0$1\u00a0$2')}`
 }
 
 export function toDraftItems(items: LineItem[]): DraftItem[] {
@@ -57,6 +58,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
     ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
+    ...(item.lightKind ? { light: listSource(item, item.lightKind, item.lightAmount) } : {}),
     ...(item.surfaceKind ? { surface: listSource(item, item.surfaceKind, item.surfaceAmount) } : {}),
   }))
 }
@@ -150,6 +152,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
+      ...(draft.light ? { lightKind: draft.light.kind, lightAmount: draft.light.count } : {}),
       ...(draft.surface ? { surfaceKind: draft.surface.kind, surfaceAmount: draft.surface.count } : {}),
       ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
     })
@@ -168,7 +171,7 @@ export function isUntouchedBlank(item: DraftItem): boolean {
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, surface: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, light: undefined, surface: undefined }
 }
 
 export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {

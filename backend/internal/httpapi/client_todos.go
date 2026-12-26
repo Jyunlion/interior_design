@@ -43,6 +43,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoNeeds:           store.ShareNeeds,
 	todoOutlets:         store.ShareOutlets,
 	todoCabinets:        store.ShareCabinets,
+	todoLights:          store.ShareLights,
 }
 
 type linkOpenKey struct {
@@ -136,6 +137,7 @@ func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithS
 		cases[i].Summary.SelectionRemindsDue = reminds.selections
 		cases[i].Summary.OutletRemindsDue = reminds.outlets
 		cases[i].Summary.CabinetRemindsDue = reminds.cabinets
+		cases[i].Summary.LightRemindsDue = reminds.lights
 		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 		cases[i].Summary.StillDesigning = stillDesigning(cases[i], *sources[cases[i].ID])
@@ -158,6 +160,7 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.UnsentEdits++
 			summary.OutletsEdited = summary.OutletsEdited || todo.Kind == todoOutlets
 			summary.CabinetsEdited = summary.CabinetsEdited || todo.Kind == todoCabinets
+			summary.LightsEdited = summary.LightsEdited || todo.Kind == todoLights
 		}
 		switch {
 		case !todo.unsent && !todo.edited:
@@ -169,6 +172,8 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.OutletsUnsent = true
 		case todo.Kind == todoCabinets:
 			summary.CabinetsUnsent = true
+		case todo.Kind == todoLights:
+			summary.LightsUnsent = true
 		default:
 			summary.OtherUnsentShares++
 		}

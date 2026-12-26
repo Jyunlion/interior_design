@@ -413,3 +413,15 @@ export const dimensionLine = only<DimensionLine>({ id: true, fromX: true, fromY:
 const photoDimensionsFields = only<PhotoDimensionsInput>({ photoId: true, space: true, lines: true, removed: true, measurePhoto: true })
 export const photoDimensionsInput = (input: PhotoDimensionsInput) => photoDimensionsFields({ ...input, lines: input.lines.map(dimensionLine) })
 export const photoDimensionsCopyInput = only<PhotoDimensionsCopyInput>({ fromPhotoId: true })
+
+import type { AskLightsChangeInput, ConfirmLightsInput, LightAdditionInput, LightInput, LightsInput } from './types.ts'
+export const lightInput = only<LightInput>({ space: true, kind: true, quantity: true, lengthCm: true, watts: true, kelvin: true, purpose: true, model: true, hole: true, note: true })
+const lightsFields = only<LightsInput>({ lights: true })
+export const lightsInput = (input: LightsInput) => lightsFields({ lights: input.lights.map(lightInput) })
+const lightAdditionInput = only<LightAdditionInput>({ space: true, purpose: true })
+const confirmLightsFields = only<ConfirmLightsInput>({ name: true, seen: true, notes: true, added: true })
+export const confirmLightsInput = (input: ConfirmLightsInput) =>
+  confirmLightsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(lightAdditionInput) })
+const askLightsChangeFields = only<AskLightsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+export const askLightsChangeInput = (input: AskLightsChangeInput) =>
+  askLightsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(lightAdditionInput) })

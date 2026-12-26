@@ -13,6 +13,8 @@ export type LineItem = {
   outletCount?: number
   cabinetKind?: string
   cabinetWidthCm?: number
+  lightKind?: string
+  lightAmount?: number
   surfaceKind?: string
   surfaceAmount?: number
   listDetail?: string
@@ -87,9 +89,11 @@ export type CaseSummary = {
   outletsToReview?: number
   outletRemindsDue?: number
   cabinetsToReview?: number
-  listsAsked?: ('needs' | 'outlets' | 'cabinets')[]
+  lightsToReview?: number
+  listsAsked?: ('needs' | 'outlets' | 'cabinets' | 'lights')[]
   proposalsAsked?: number[]
   cabinetRemindsDue?: number
+  lightRemindsDue?: number
   sizesToReview?: number
   crewPricesBack?: number
   crewPricesOpenIn?: number
@@ -178,8 +182,8 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
-    | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review'
+  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
+    | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review' | 'lights_review'
   id?: number
   trade?: string
   names?: string[]
@@ -191,7 +195,7 @@ export type ReadinessGap = {
   reason?: string
 }
 
-export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'cabinets' | 'sizes'
+export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'cabinets' | 'sizes'
 
 export type FinalCrew = { assignmentId: number; trade: string; startsOn: string }
 
@@ -251,7 +255,7 @@ export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
 export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean; changing?: boolean; inPerson?: boolean }
 
-export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
+export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[]; lights: LightLine[] }
 
 export type AgreedDocument = { kind: FinalKind; title: string; detail?: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean }
 
@@ -850,17 +854,17 @@ export type UnseenDrawing = {
   startsOn: string
 }
 
-export type UnseenCrewChange = { assignmentId: number; trade: string; crewName?: string; startsOn: string; sections: ('standards' | 'note' | 'outlets' | 'cabinets' | 'pins')[] }
+export type UnseenCrewChange = { assignmentId: number; trade: string; crewName?: string; startsOn: string; sections: ('standards' | 'note' | 'outlets' | 'lights' | 'cabinets' | 'pins')[] }
 
 export type BeforeAfter<T> = { before: T; after: T }
 
-export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]>; cabinets?: BeforeAfter<CrewCabinetLine[]>; pins?: CrewPinChange[] }
+export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]>; cabinets?: BeforeAfter<CrewCabinetLine[]>; lights?: BeforeAfter<CrewLightLine[]>; pins?: CrewPinChange[] }
 
 export type ShareCrewContentUpdate = CrewContentChange & { seen: string; afterDone?: boolean }
 
 export type ListWaiting = 'send' | 'revise' | 'confirm'
 
-export type CrewDoneChange = CrewContentChange & { outletsWaiting?: ListWaiting; cabinetsWaiting?: ListWaiting }
+export type CrewDoneChange = CrewContentChange & { outletsWaiting?: ListWaiting; cabinetsWaiting?: ListWaiting; lightsWaiting?: ListWaiting }
 
 export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
 
@@ -920,7 +924,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price' | 'crew_ask'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'crew_price' | 'crew_ask'
 
 export type PeerCase = {
   case: Case
@@ -937,7 +941,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'needs' | 'outlets' | 'cabinets' | 'item_sizes'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'item_sizes'
 
 export type ShareTodosLeft = {
   todos: ClientTodo[]
@@ -1033,6 +1037,7 @@ export type ShareView = {
     needs?: ShareConfirmedList
     outlets?: ShareConfirmedList
     cabinets?: ShareConfirmedList
+    lights?: ShareConfirmedList
     designAgreement?: ShareSignedDesignAgreement
     constructionContract?: ShareSignedDesignAgreement
     designSteps?: ShareDesignStep[]
@@ -1070,6 +1075,7 @@ export type ShareView = {
   needs?: ClientNeeds
   outlets?: ClientOutlets
   cabinets?: ClientCabinets
+  lights?: ClientLights
   quoteRevision?: { latestVersion?: number; latestSigned?: boolean; latestToken?: string }
   separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
@@ -1117,6 +1123,7 @@ export type ShareCrew = {
   selections?: ShareCrewSelection[]
   outlets?: ShareCrewOutlets
   cabinets?: ShareCrewCabinets
+  lights?: ShareCrewLights
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
@@ -1548,7 +1555,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered' | 'selection_opinions' | 'proposal_opinions'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'lights_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'lights_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered' | 'selection_opinions' | 'proposal_opinions'
 
 export type Activity = {
   kind: ActivityKind
@@ -2106,7 +2113,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'construction_contract' | 'need' | 'outlet' | 'cabinet' | 'surface'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'construction_contract' | 'need' | 'outlet' | 'cabinet' | 'light' | 'surface'
 
 export type SearchHit = {
   id: number
@@ -3917,6 +3924,63 @@ export type CabinetList = {
 
 export type ClientCabinets = ClientList<CabinetLine>
 
+export type LightInput = {
+  space: string
+  kind: string
+  quantity: number
+  lengthCm: number | null
+  watts: number | null
+  kelvin: number | null
+  purpose: string
+  model: string
+  hole: string
+  note: string
+}
+
+export type LightsInput = { lights: LightInput[] }
+
+export type LightAdditionInput = Pick<LightInput, 'space' | 'purpose'>
+
+export type ConfirmLightsInput = {
+  name: string
+  seen: string
+  notes: ListNoteInput[]
+  added: LightAdditionInput[]
+}
+
+export type AskLightsChangeInput = ConfirmLightsInput & { message: string }
+
+export type LightLine = LightInput & { id: number; clientNote: string; addedByClient: boolean }
+
+export type Light = LightLine & { needsReview: boolean; createdAt: string }
+
+export type LightSpace = { name: string; names: string[]; areaCm2: number; outlets: number; switch: boolean }
+
+export type LightList = {
+  lights: Light[]
+  spaces: LightSpace[]
+  wiringListed: boolean
+  awaiting: boolean
+  unsent?: boolean
+  sentLines?: LightLine[]
+  ask?: ListAsk<LightLine>
+  confirmations: ListConfirmation<LightLine>[]
+  shareToken: string
+  sentAt: string | null
+  rooms: string[]
+}
+
+export type ClientLights = ClientList<LightLine>
+
+export type CrewLightLine = LightInput & { id: number; checking?: boolean }
+
+export type ShareCrewLights = {
+  lines: CrewLightLine[]
+  confirmedAt: string | null
+  version?: number
+  revising?: boolean
+}
+
 export type SurfaceKey = 'floor' | 'wall' | 'ceiling' | 'skirting'
 
 export type SurfaceFinishInput = {
@@ -4579,7 +4643,7 @@ export type AgendaMinutesInput = { changes: string[] }
 
 export type MeetingSize = { id: number; name: string; size: string }
 
-type MeetingLists = { needs: NeedLine[]; outlets: OutletLine[]; cabinets: CabinetLine[]; sizes: MeetingSize[] }
+type MeetingLists = { needs: NeedLine[]; outlets: OutletLine[]; cabinets: CabinetLine[]; lights: LightLine[]; sizes: MeetingSize[] }
 
 export type MeetingChanges = { startedAt: string; before: MeetingLists; after: MeetingLists; proposals: { title: string; option: string }[] }
 
@@ -4613,6 +4677,7 @@ export type SpaceSheet = {
   choices: number[]
   cabinets: Cabinet[]
   outlets: Outlet[]
+  lights: Light[]
   items: ClientItem[]
   quoteLines: SpaceQuoteLine[]
   subtotal: number

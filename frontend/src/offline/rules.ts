@@ -26,6 +26,7 @@ export const caseParts = [
   'defect-reports',
   'outlets',
   'cabinets',
+  'lights',
   'surfaces',
   'measurements',
   'photo-dimensions',

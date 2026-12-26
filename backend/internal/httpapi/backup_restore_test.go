@@ -306,6 +306,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.pin(secondPlan, at(store.PlanCabinet, tc.cabinets(caseID).Cabinets[0].ID), http.StatusCreated)
 	tc.pin(secondPlan, note("這面牆不能打"), http.StatusCreated)
 	tc.savePlanImage(secondPlan.ID, 2, "image/png", planPNG+"2", http.StatusOK)
+	tc.seedConfirmedLights(caseID)
+	tc.addLights(caseID, lightSpec("陽台", "壁燈", 1, 8))
+	tc.editQuote(tc.newQuote(tc.newCase("燈具報價")).ID, 0, map[string]any{"items": []map[string]any{lightItem("嵌燈 9W", 12)}})
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
@@ -619,6 +622,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["case_cabinets"], "added_by_client") || !anyRowIsTrue(t, tables["case_cabinets"], "to_ceiling") || !anyRowHas(t, tables["case_cabinets"], "width_cm") ||
 		!anyRowIsTrue(t, tables["case_cabinet_lists"], "unsent") || !anyRowContains(t, tables["line_items"], "cabinet_kind", "系統櫃 高櫃") {
 		t.Fatal("seed data must include cabinets to the ceiling with a width, one the client asked for, an unsent edit and a quote line measured from the list")
+	}
+	if !anyRowIsTrue(t, tables["case_lights"], "added_by_client") || !anyRowHas(t, tables["case_lights"], "length_cm") || !anyRowHas(t, tables["case_lights"], "watts") ||
+		!anyRowIsTrue(t, tables["case_light_lists"], "unsent") || !anyRowMatches(t, tables["case_light_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "light_kind", "嵌燈 9W") {
+		t.Fatal("seed data must include a light strip with a length, a light the client asked for, an unsent edit and a quote line counted from the list")
 	}
 	if !anyRowHas(t, tables["case_surfaces"], "selection_id") || !anyRowIsTrue(t, tables["case_surfaces"], "skipped") || !anyRowContains(t, tables["case_surfaces"], "part", "衣櫃後面") || !anyRowContains(t, tables["line_items"], "surface_kind", "主臥 牆面漆（牆面）") {
 		t.Fatal("seed data must include a surface with a selection, a part that is not covered and a quote line measured from the surfaces")

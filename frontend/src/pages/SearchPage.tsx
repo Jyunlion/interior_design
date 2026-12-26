@@ -46,7 +46,7 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   if (group.kind === 'crew_request' || group.kind === 'crew_issue' || group.kind === 'appointment') {
     return [hit.caseName, hit.date, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
-  if (group.kind === 'construction_contract' || group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'surface') {
+  if (group.kind === 'construction_contract' || group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'light' || group.kind === 'surface') {
     return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   return [hit.caseName, hit.date].filter(Boolean).join('・')
