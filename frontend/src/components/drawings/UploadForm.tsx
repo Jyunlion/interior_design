@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { CaseDocument, DocumentCategory } from '../../api/types.ts'
 import { documentCategories, type DocumentGroup } from '../../lib/documents.ts'
+import { drawingFileTypes } from '../../lib/drawingFileTypes.ts'
 import { guessDrawingTrades, revisionTradesOf, tagsFrom, type TradeTags, tradesOf } from '../../lib/drawingTrades.ts'
 import { revisionNote } from '../../lib/drawingUpdates.ts'
 import { chosenVersion, nameTaken, type PickedFile, pickedFiles, renamed } from '../../lib/fileMatches.ts'
@@ -13,8 +14,6 @@ import PickedFileRow from './PickedFileRow.tsx'
 import VersionOrNew from './VersionOrNew.tsx'
 import { designApi } from '../../api/design.ts'
 import { errorMessage } from '../../api/request.ts'
-
-const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
 type Props = {
   caseId: number
@@ -143,7 +142,7 @@ function UploadForm({ caseId, groups, revising, scheduled, onCancel, onUploaded,
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
       <h2>{heading}</h2>
-      <FileButton label={files.length > 0 ? '重新選檔案' : '選檔案'} accept={acceptTypes} multiple={!revising} describedBy={limits} onPick={pick} />
+      <FileButton label={files.length > 0 ? '重新選檔案' : '選檔案'} accept={drawingFileTypes} multiple={!revising} describedBy={limits} onPick={pick} />
       <p id={limits} className="hint">
         {revising ? 'PDF 或照片，20 MB 以內' : 'PDF 或照片，20 MB 以內，可一次選多個'}
       </p>

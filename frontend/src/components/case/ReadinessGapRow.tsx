@@ -26,7 +26,7 @@ import { designApi } from '../../api/design.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import { needsApi, outletsApi, cabinetsApi, lightsApi } from '../../api/clientLists.ts'
 import { ApiError, errorMessage } from '../../api/request.ts'
-import { siteKeysAnchor, listPath, scheduleAnchor, crewIssuesAnchor } from '../../lib/casePlaces.ts'
+import { drawingSetPath, siteKeysAnchor, listPath, scheduleAnchor, crewIssuesAnchor } from '../../lib/casePlaces.ts'
 import { addDays, formatDay } from '../../lib/dateText.ts'
 import { keyPerson } from '../../lib/keyPlace.ts'
 import { askClientForKeys, passOnTo } from '../../lib/siteKeys.ts'
@@ -116,6 +116,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, star
       return { label: '補選項', to: `/cases/${caseData.id}?tab=selections` }
     case 'drawing':
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => drawingShare(caseData, gap) }
+    case 'drawing_missing':
+      return { label: '補圖', to: drawingSetPath(caseData.id) }
     case 'needs':
     case 'outlets':
     case 'cabinets':

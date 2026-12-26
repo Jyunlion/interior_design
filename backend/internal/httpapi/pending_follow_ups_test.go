@@ -177,7 +177,7 @@ func TestLinksCountAsSentOnlyWhenSharedOrOpened(t *testing.T) {
 	tc.login()
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
-	plan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	plan := tc.uploadDocument(caseID, map[string]string{"title": "磁磚計畫圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
 	tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "灰", Trade: "泥作"})
 	drawingToken := tc.requestDrawingApproval(plan.ID, http.StatusOK)
 	var selections, acceptance shareLinkResponse

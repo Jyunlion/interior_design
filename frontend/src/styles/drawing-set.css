@@ -1,0 +1,129 @@
+.drawing-set {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawing-set + .cabinet__drawer {
+  margin-top: 12px;
+}
+
+.drawing-set > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.drawing-set__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.drawing-set > .group,
+.drawing-set__rest > .group {
+  overflow: visible;
+}
+
+.drawing-set__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.drawing-set__empty > a {
+  display: inline-block;
+  padding-block: 10px;
+  font-weight: 700;
+}
+
+.set-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 4px 10px 16px;
+}
+
+.set-sheet__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.set-sheet__line > .group__main {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.set-sheet__line > .button {
+  flex: none;
+}
+
+.set-sheet__needed {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-sheet__needed--soon {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.set-sheet__needed--soon::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tape);
+  box-shadow: 0 0 0 1px var(--ink);
+  vertical-align: 1px;
+  content: '';
+}
+
+.set-sheet__busy {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.set-sheet__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 4px 0;
+}
+
+.set-sheet__pick .chip-link {
+  text-align: left;
+}
+
+.set-sheet__tick {
+  margin-right: 6px;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.set-sheet__drawing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.set-sheet__drawing > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.drawing-set__skipped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+}

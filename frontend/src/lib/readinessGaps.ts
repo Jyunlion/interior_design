@@ -82,6 +82,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return materialText(gap, startsOn, today)
     case 'drawing':
       return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
+    case 'drawing_missing':
+      return `還沒有圖：${nameList(names)}`
     case 'outlets':
       return listGapText(listNames.outlets, gap)
     case 'cabinets':

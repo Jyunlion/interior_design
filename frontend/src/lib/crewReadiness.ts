@@ -49,13 +49,14 @@ export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outl
 }
 
 function countOf(gaps: ReadinessGap[], kind: GapKind): number {
-  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' || kind === 'selection_options' ? (gap.names?.length ?? 0) : 1), 0)
+  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' || kind === 'selection_options' || kind === 'drawing_missing' ? (gap.names?.length ?? 0) : 1), 0)
 }
 
 function gapsInShort(gaps: ReadinessGap[]): string {
   const counted: [number, string][] = [
     [countOf(gaps, 'selections') + countOf(gaps, 'selection_options'), '項選材'],
     [countOf(gaps, 'material'), '項材料'],
+    [countOf(gaps, 'drawing_missing'), '張圖'],
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
   return [

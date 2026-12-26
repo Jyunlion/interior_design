@@ -38,6 +38,7 @@ function designRequests(caseId: number, view: DesignView): void {
     casePageApi.listDocuments(caseId)
     casePageApi.listDrawingReviews(caseId)
     casePageApi.listDrawingViews(caseId)
+    casePageApi.drawingSet(caseId)
     plansApi.spots(caseId)
     casePageApi.listLinkOpens(caseId)
   } else {

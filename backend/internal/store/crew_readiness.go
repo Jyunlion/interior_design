@@ -25,19 +25,20 @@ type ReadinessGapKind string
 const (
 	GapSelectionOptions ReadinessGapKind = "selection_options"
 
-	GapSelections    ReadinessGapKind = "selections"
-	GapMaterial      ReadinessGapKind = "material"
-	GapOutlets       ReadinessGapKind = "outlets"
-	GapCabinets      ReadinessGapKind = "cabinets"
-	GapLights        ReadinessGapKind = "lights"
-	GapDrawing       ReadinessGapKind = "drawing"
-	GapDrawingUpdate ReadinessGapKind = "drawing_update"
-	GapRework        ReadinessGapKind = "rework"
-	GapUnreported    ReadinessGapKind = "unreported"
-	GapIssue         ReadinessGapKind = "issue"
-	GapPhotos        ReadinessGapKind = "photos"
-	GapCrew          ReadinessGapKind = "crew"
-	GapKeys          ReadinessGapKind = "keys"
+	GapSelections     ReadinessGapKind = "selections"
+	GapMaterial       ReadinessGapKind = "material"
+	GapOutlets        ReadinessGapKind = "outlets"
+	GapCabinets       ReadinessGapKind = "cabinets"
+	GapLights         ReadinessGapKind = "lights"
+	GapDrawing        ReadinessGapKind = "drawing"
+	GapDrawingUpdate  ReadinessGapKind = "drawing_update"
+	GapDrawingMissing ReadinessGapKind = "drawing_missing"
+	GapRework         ReadinessGapKind = "rework"
+	GapUnreported     ReadinessGapKind = "unreported"
+	GapIssue          ReadinessGapKind = "issue"
+	GapPhotos         ReadinessGapKind = "photos"
+	GapCrew           ReadinessGapKind = "crew"
+	GapKeys           ReadinessGapKind = "keys"
 
 	GapQuote          ReadinessGapKind = "quote"
 	GapChangeOrder    ReadinessGapKind = "change_order"
@@ -89,8 +90,10 @@ type upcomingWork struct {
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
+	DrawingSet     *drawingSetSources  `json:"drawingSet"`
 
-	keys *keyLedger
+	keys          *keyLedger
+	missingSheets map[int64][]string
 }
 
 type upcomingWorkCrew struct {
@@ -168,7 +171,8 @@ var upcomingWorkColumn = `
 		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayIn("cases", "ka") + `, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
 			FROM crew_issues ki JOIN ` + siteVisits + ` ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
-		'photosWaiting',` + photosWaitingOf("cases.id") + `)
+		'photosWaiting',` + photosWaitingOf("cases.id") + `,
+		'drawingSet', ` + drawingSetWhenUsed + `)
 	END`
 
 func upcomingListOf(states string, kind ShareKind) string {
@@ -191,7 +195,7 @@ func upcomingWorkArgs(today, until string) []any {
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
-func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
+func parseUpcomingWork(raw sql.NullString, today string) (*upcomingWork, error) {
 	if !raw.Valid || raw.String == "" {
 		return nil, nil
 	}
@@ -200,7 +204,9 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 		return nil, fmt.Errorf("decode upcoming crew work: %w", err)
 	}
 	slices.SortStableFunc(work.Crews, func(a, b upcomingWorkCrew) int { return cmp.Compare(a.StartsOn, b.StartsOn) })
-	return work, nil
+	missing, err := work.DrawingSet.missingBefore(work.Crews, today)
+	work.missingSheets = missing
+	return work, err
 }
 
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
@@ -242,6 +248,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
+		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)

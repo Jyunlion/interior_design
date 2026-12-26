@@ -187,7 +187,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew' | 'keys'
+  kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'drawing_missing' | 'crew' | 'keys'
     | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review' | 'lights_review'
   id?: number
   trade?: string
@@ -5377,3 +5377,17 @@ export type CaseMoveInItem = MoveInItem & { waiting?: string[]; hidden?: boolean
 export type CaseMoveIn = { shown: boolean; items: CaseMoveInItem[]; progressToken: string }
 export type MoveInShownInput = { shown: boolean }
 export type MoveInItemInput = { name: string; on: string; hidden: boolean }
+
+export type DrawingSheetKind = 'demolition' | 'partition' | 'outlets' | 'aircon' | 'lights' | 'tiles' | 'woodwork' | 'cabinets' | 'kitchen' | 'paint'
+export type DrawingSetSheet = {
+  kind: DrawingSheetKind
+  name: string
+  state: 'missing' | 'ready' | 'listed' | 'skipped'
+  trades: string[]
+  need: { assignmentId: number; trade: string; startsOn: string } | null
+  drawings: { groupId: number; title: string; crew?: 'opened' | 'sent' }[]
+  listed?: number
+}
+export type DrawingSet = { sheets: DrawingSetSheet[]; hasTrades: boolean }
+export type DrawingSheetInput = { kind: DrawingSheetKind; skipped: boolean }
+export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: boolean }

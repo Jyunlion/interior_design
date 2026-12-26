@@ -7,6 +7,8 @@ export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`
 }
 
+export const drawingSetPath = (caseId: number) => `/cases/${caseId}?tab=documents`
+
 export const siteKeysAnchor = 'site-keys'
 export const crewPricesAnchor = 'crew-prices'
 export const caseProfitAnchor = 'profit'
