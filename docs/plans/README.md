@@ -381,3 +381,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [case-lookback](2026-12-26-case-lookback.md) | 結案檢討：哪個工種報少了、多花的錢誰付，把實際成本帶進項目庫，下次報價提醒 | #647 |
 | [site-visit-list](2026-12-26-site-visit-list.md) | 到場清單：今天去工地要拍、看、問、量、辦什麼，離線可勾，帶進施工日誌 | #648 |
 | [heavy-cases](2026-12-26-heavy-cases.md) | 開啟頁面後不再卡住，長報價打字更快 | #649 |
+| [my-own-wording](2026-12-26-my-own-wording.md) | 訊息照設計師的口氣：稱呼、您／你、開頭與結尾設定一次 | #639 |
+| [borrowed-samples](2026-12-26-borrowed-samples.md) | 借來的樣品：拍照記下、快到期提醒、還了可復原、LINE 約還或延期、開會要帶哪些 | #638 |
+| [vendor-monthly-check](2026-12-26-vendor-monthly-check.md) | 材料行月結帳單跨案逐筆勾、差額問廠商、對起來一次付 | #650 |
+| [phone-agreements](2026-12-26-phone-agreements.md) | 電話裡講好的記下來，請款核對時看得到 | #651 |
+| [first-photos](2026-12-26-first-photos.md) | 工地照片與材質板第一次開更快，看過的照片隔天不重傳 | #652 |
