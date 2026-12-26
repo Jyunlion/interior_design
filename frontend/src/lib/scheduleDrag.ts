@@ -68,7 +68,7 @@ export function proposedSpan({ crew, dates }: ProposedVisit, calendar: WorkCalen
   if (days.length === 0) {
     return null
   }
-  const own = crewCalendar(calendar, crew.sundayWork)
+  const own = crewCalendar(calendar, crew.sundayWork, crew.coveredDays)
   return {
     start: board.indexOf(days[0]),
     span: days.length,
@@ -107,7 +107,7 @@ export function datesWithLength({ startsOn, endsOn }: VisitDates, workDays: numb
 }
 
 export function workDaysOf(crew: ScheduledCrew, calendar: WorkCalendar | undefined, { startsOn, endsOn }: VisitDates): number {
-  return workingDaysBetween(crewCalendar(calendar, crew.sundayWork), startsOn, endsOn)
+  return workingDaysBetween(crewCalendar(calendar, crew.sundayWork, crew.coveredDays), startsOn, endsOn)
 }
 
 export type MonthSpan = { label: string; start: number; span: number }

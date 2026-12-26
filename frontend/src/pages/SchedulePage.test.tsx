@@ -244,6 +244,7 @@ describe('SchedulePage board', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
     const sheet = within(screen.getByRole('dialog', { name: '水電・阿明' }))
     expect(sheet.getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(sheet.getByRole('link', { name: '找別人來做' })).toHaveAttribute('href', '/schedule/1/stand-in')
     expect(sheet.getByRole('link', { name: '看這筆排程 ›' })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-1')
     fireEvent.click(sheet.getByRole('button', { name: '延後一天' }))
     expect(sheet.getByText('12/24（四）～12/26（六）')).toBeInTheDocument()

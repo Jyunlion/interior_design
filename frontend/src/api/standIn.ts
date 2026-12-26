@@ -2,9 +2,9 @@ import { request } from './client.ts'
 import { standInChoiceInput, standInPhoneInput, standInToldInput, visitAnswersSeenInput, visitAsksInput } from './pageInputs.ts'
 import type { StandIn, StandInChoiceInput, StandInPhoneInput, StandInToldInput } from './types.ts'
 
-export type StandInPlace = { visitId: number; from: string }
+export type StandInPlace = { visitId: number; from: string; to: string }
 
-const at = ({ visitId, from }: StandInPlace, action = '') => `/schedule/${visitId}/stand-in${action}${from && `?from=${from}`}`
+const at = ({ visitId, from, to }: StandInPlace, action = '') => `/schedule/${visitId}/stand-in${action}${from && `?from=${from}&to=${to}`}`
 
 export const standInApi = {
   open: (place: StandInPlace) => request<StandIn>('GET', at(place)),

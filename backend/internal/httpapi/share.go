@@ -194,6 +194,7 @@ type shareCrew struct {
 	WorkCalendar *domain.WorkCalendar         `json:"workCalendar,omitempty"`
 	ConfirmedAt  *time.Time                   `json:"confirmedAt"`
 	ConfirmedBy  string                       `json:"confirmedBy"`
+	ByPhone      bool                         `json:"confirmedByPhone,omitempty"`
 	CalledOffAt  *time.Time                   `json:"calledOffAt,omitempty"`
 	DoneAt       *time.Time                   `json:"doneAt"`
 	DoneBy       string                       `json:"doneBy"`
@@ -672,13 +673,20 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 	work.Items = assignment.MarkExtraPay(work.Items)
 	shown := shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
-		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
+		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy, ByPhone: assignment.ByPhone,
 		CalledOffAt: assignment.CalledOffAt, DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Lights: lights, Claims: claims, Statement: statement, Pay: crewPay(assignment, c.AcceptedAt != nil), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 		WorkHours: c.WorkHours, WorkCalendar: c.WorkCalendar,
+	}
+	if assignment.ByPhone {
+		shown.ConfirmedAt = nil
+	}
+	if c.WorkCalendar != nil && len(assignment.CoveredDays) > 0 {
+		calendar := assignment.CalendarWith(*c.WorkCalendar)
+		shown.WorkCalendar = &calendar
 	}
 	if assignment.CalledOffAt != nil {
 		shown.Pay = nil

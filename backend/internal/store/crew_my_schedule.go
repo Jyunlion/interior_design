@@ -150,7 +150,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
-		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, CAST(`+coveredDaysOf("a")+` AS TEXT), `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
@@ -170,7 +170,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		if err := rows.Scan(append([]any{&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
 			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CalledOff, &visit.CaseAccepted, &visit.CrewToken,
 			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
-			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint}, dates.targets()...)...); err != nil {
+			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &calendar.covered, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
 		workCalendar := calendar.workCalendar()

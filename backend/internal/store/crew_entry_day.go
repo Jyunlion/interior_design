@@ -11,13 +11,14 @@ import (
 type crewEntryDay string
 
 type crewEntryScan struct {
-	StartsOn       string `json:"startsOn"`
-	EndsOn         string `json:"endsOn"`
-	SundayWork     bool   `json:"sundayWork"`
-	OffWeekdays    string `json:"offWeekdays"`
-	WorkOnHolidays bool   `json:"workOnHolidays"`
-	ExtraOff       string `json:"extraOff"`
-	NoticeOff      string `json:"noticeOff"`
+	StartsOn       string      `json:"startsOn"`
+	EndsOn         string      `json:"endsOn"`
+	SundayWork     bool        `json:"sundayWork"`
+	OffWeekdays    string      `json:"offWeekdays"`
+	WorkOnHolidays bool        `json:"workOnHolidays"`
+	ExtraOff       string      `json:"extraOff"`
+	NoticeOff      string      `json:"noticeOff"`
+	Covered        coveredDays `json:"covered"`
 }
 
 func crewEntryDayOf(assignments string) string {
@@ -26,7 +27,7 @@ func crewEntryDayOf(assignments string) string {
 
 func crewEntryDayBetween(assignments, startsOn, endsOn string) string {
 	return strings.ReplaceAll(`(SELECT json_build_object('startsOn', @.`+startsOn+`, 'endsOn', @.`+endsOn+`, 'sundayWork', @.sunday_work,
-		'offWeekdays', c.off_weekdays, 'workOnHolidays', c.work_on_holidays, 'extraOff', c.extra_off_dates, 'noticeOff', `+crewStopNoticeOffColumn+`)
+		'offWeekdays', c.off_weekdays, 'workOnHolidays', c.work_on_holidays, 'extraOff', c.extra_off_dates, 'noticeOff', `+crewStopNoticeOffColumn+`, 'covered', `+coveredDaysOf("@")+`)
 		FROM cases c WHERE c.id = @.case_id)`, "@", assignments)
 }
 
@@ -36,7 +37,7 @@ func crewEntryDayIn(caseTable, assignments string) string {
 
 func crewEntryDayInBetween(caseTable, assignments, startsOn, endsOn string) string {
 	return strings.NewReplacer("@", assignments, "#", caseTable).Replace(`json_build_object('startsOn', @.` + startsOn + `, 'endsOn', @.` + endsOn + `, 'sundayWork', @.sunday_work,
-		'offWeekdays', #.off_weekdays, 'workOnHolidays', #.work_on_holidays, 'extraOff', #.extra_off_dates, 'noticeOff', ` + stopNoticeOffOf("#.id") + `)`)
+		'offWeekdays', #.off_weekdays, 'workOnHolidays', #.work_on_holidays, 'extraOff', #.extra_off_dates, 'noticeOff', ` + stopNoticeOffOf("#.id") + `, 'covered', ` + coveredDaysOf("@") + `)`)
 }
 
 type crewVisitDays struct {
@@ -45,7 +46,7 @@ type crewVisitDays struct {
 }
 
 func (scan crewEntryScan) calendar() domain.WorkCalendar {
-	return crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff}.workCalendar()
+	return crewCalendarScan{offWeekdays: scan.OffWeekdays, workOnHolidays: scan.WorkOnHolidays, extraOff: scan.ExtraOff, noticeOff: scan.NoticeOff, covered: scan.Covered}.workCalendar()
 }
 
 func decodeCrewEntry(raw []byte) (crewEntryScan, error) {

@@ -2,6 +2,7 @@ import MoneyField from '../MoneyField.tsx'
 import { type CSSProperties, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { telHref } from '../../lib/contactLinks.ts'
 import { rememberCall } from '../../lib/phoneCalls.ts'
+import PhoneConfirm from '../phone/PhoneConfirm.tsx'
 import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -49,8 +50,9 @@ import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts
 import { crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
-import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
+import { crewCalendar, nextWorkingDay, offDaysText, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
 import { standInPath } from '../../lib/standInPath.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
@@ -853,6 +855,9 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   if (past) {
     return '過了預定完工日還沒回報'
   }
+  if (assignment.confirmedAt && assignment.confirmedByPhone) {
+    return `${formatShortDateTime(assignment.confirmedAt)} 電話確認可以進場`
+  }
   if (assignment.confirmedAt) {
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
   }
@@ -915,6 +920,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const missing = unseen ? withoutDrawingUpdates(readiness) : readiness
   const status = crewStatus(assignment, findOpen, past, unseen !== '')
   const changesSeen = changesSeenText(assignment)
+  const waitsForPhone = waitsForPhoneConfirm(assignment, today)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
   const tape = visitTape(assignment, calendar, today)
   const inProgress = group === 'now' || group === 'resting'
@@ -1156,8 +1162,15 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
       {foldRow ?? <div className="row">{heading}</div>}
       {!news && saved}
+      {Boolean(assignment.coveredDays?.length) && <p className="muted">{offDaysText(assignment.coveredDays ?? [])}</p>}
       <ClashLines clashes={clashes} caseId={assignment.caseId} />
-      {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
+      {!askedInReadiness && (waitsForPhone || assignment.confirmedByPhone) && assignment.doneAt === null ? (
+        <PhoneConfirm visitId={assignment.id} who={who} byPhone={assignment.confirmedByPhone === true} onChanged={() => void run(() => Promise.resolve())}>
+          <p className={statusClass(assignment, past)}>{status || '師傅還沒確認進場'}</p>
+        </PhoneConfirm>
+      ) : (
+        status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>
+      )}
       {unseen && <p className="visit__news">{unseen}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} offersShift={offersShift} onShift={(dates, opener) => shiftLater({ dates }, opener)} />}
@@ -1171,7 +1184,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {foot}
       {confirm}
-      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} onChanged={onReminded} />}
+      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />

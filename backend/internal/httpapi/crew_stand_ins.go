@@ -45,7 +45,7 @@ func (a *api) standInCommand(act func(ctx context.Context, place store.StandInPl
 		if !ok {
 			return
 		}
-		place := store.StandInPlace{VisitID: id, From: r.URL.Query().Get("from")}
+		place := store.StandInPlace{VisitID: id, CrewDates: store.CrewDates{StartsOn: r.URL.Query().Get("from"), EndsOn: r.URL.Query().Get("to")}}
 		shown, err := act(r.Context(), place)
 		if err != nil {
 			writeStoreError(w, err)

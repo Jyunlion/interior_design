@@ -50,6 +50,6 @@ export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], 
         readiness && `還缺 ${readiness.gaps.length} 項`,
         unseen && '改過的內容師傅還沒看過',
         assignmentInsuranceWarning(crew, today)?.level === 'danger' && '意外險會過期',
-      ]) || (crew.confirmedAt ? '師傅已確認進場' : ''),
+      ]) || (crew.confirmedAt ? (crew.confirmedByPhone ? '電話確認進場' : '師傅已確認進場') : ''),
   }
 }

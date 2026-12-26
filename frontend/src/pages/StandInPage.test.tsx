@@ -39,6 +39,9 @@ function answer(method: string, path: string): Response {
   if (path.endsWith('/undo')) {
     standIn = { ...standIn, visit, found: undefined, candidates: [candidate(1, '阿明', { ask: ask(1, '阿明') })] }
   }
+  if (path.endsWith('/phone-confirmation')) {
+    return Response.json(standIn.visit)
+  }
   return method === 'GET' || path.includes('/stand-in') ? Response.json(standIn) : new Response(null, { status: 204 })
 }
 
@@ -162,16 +165,43 @@ describe('StandInPage', () => {
   })
 
   it('hands the remaining days to somebody else when the crew already reported work', async () => {
-    standIn = { ...standIn, visit: { ...visit, startsOn: '2026-12-23' }, blocked: true, reported: ['labor', 'claim'], rest: { startsOn: '2026-12-26', endsOn: '2026-12-29', keeps: { startsOn: '2026-12-23', endsOn: '2026-12-25' } } }
+    standIn = { ...standIn, visit: { ...visit, startsOn: '2026-12-23' }, blocked: true, reported: ['labor', 'claim'], rest: { startsOn: '2026-12-26', endsOn: '2026-12-29', keeps: { startsOn: '2026-12-23', endsOn: '2026-12-25' } }, days: ['2026-12-26', '2026-12-28', '2026-12-29'] }
     show()
     const rest = await screen.findByRole('region', { name: '交給別人的日子' })
-    expect(rest).toHaveTextContent('阿德已經回報過出工、請款，都留在他那筆。他做到 12/25（五），後面交給別人。')
+    expect(rest).toHaveTextContent('阿德做到 12/25（五），後面交給別人。阿德回報過的出工、請款都留在他那筆。')
     expect(lineText(await screen.findByRole('link', { name: '傳 LINE 問阿明' }))).toContain('日期：12/26（六）～12/29（二）')
-    fireEvent.change(within(rest).getByRole('combobox'), { target: { value: '2026-12-28' } })
-    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in?from=2026-12-28')).toBe(true))
+    fireEvent.change(within(rest).getByRole('combobox', { name: '從哪天換人' }), { target: { value: '2026-12-28' } })
+    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in?from=2026-12-28&to=2026-12-29')).toBe(true))
     await waitFor(() => expect(screen.getByRole('button', { name: '就請阿明' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: '就請阿明' }))
-    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in/choose?from=2026-12-28')).toBe(true))
+    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in/choose?from=2026-12-28&to=2026-12-29')).toBe(true))
+  })
+
+  it('finds somebody for one sick day and leaves the other days with the first crew', async () => {
+    standIn = { ...standIn, days: ['2026-12-28', '2026-12-29'] }
+    show()
+    const days = await screen.findByRole('region', { name: '交給別人的日子' })
+    expect(days).toHaveTextContent('整段都換人，阿德這次不用來。')
+    standIn = { ...standIn, rest: { startsOn: '2026-12-28', endsOn: '2026-12-28', covers: true } }
+    fireEvent.change(within(days).getByRole('combobox', { name: '到哪天' }), { target: { value: '2026-12-28' } })
+    await waitFor(() => expect(calls.some(({ path }) => path === '/api/schedule/9/stand-in?from=2026-12-28&to=2026-12-28')).toBe(true))
+    expect(await screen.findByText('只換 12/28（一），其他天還是阿德來做。')).toBeInTheDocument()
+    expect(lineText(screen.getByRole('link', { name: '傳 LINE 問阿明' }))).toContain('日期：12/28（一）')
+  })
+
+  it('confirms the chosen crew by phone and takes it back', async () => {
+    const chosen = { ...visit, crewName: '阿明', confirmedAt: null, reschedule: null } as StandIn['visit']
+    standIn = { ...standIn, visit: chosen, found: { ask: ask(1, '阿明'), before: { ...dates, name: '阿德', told: true, toldAt: null, visitId: 8, covers: true }, others: [], notified: false, canUndo: true } }
+    show()
+    expect(await screen.findByText(/其他天還是阿德來做/)).toBeInTheDocument()
+    expect(lineText(screen.getByRole('link', { name: '傳 LINE 告訴阿德' }))).toContain('您那幾天不用來，其他天照常')
+    standIn = { ...standIn, visit: { ...chosen, confirmedAt: '2026-12-25T02:00:00Z', confirmedByPhone: true } }
+    fireEvent.click(screen.getByRole('button', { name: '阿明電話確認了' }))
+    expect(await screen.findByText('✓ 電話確認，阿明會來')).toBeInTheDocument()
+    expect(calls).toContainEqual({ method: 'PUT', path: '/api/schedule/9/phone-confirmation', body: { confirmed: true } })
+    expect(await screen.findByText('需要的話，把地址和做法傳給阿明')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原阿明的電話確認' }))
+    await waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/api/schedule/9/phone-confirmation', body: { confirmed: false } }))
   })
 
   it('says where the remaining days went once they were handed over', async () => {
