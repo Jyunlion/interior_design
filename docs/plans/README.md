@@ -200,7 +200,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [proposal-to-selections](2026-12-22-proposal-to-selections.md) | 設計提案轉成選材、從材料庫加入提案 | #413 |
 | [crew-site-issues](2026-12-22-crew-site-issues.md) | 師傅從進場連結回報現場問題，設計師回覆、轉待辦或轉變更單 | #422、#441 |
 | [public-write-hardening-r9](2026-12-22-public-write-hardening-r9.md) | 第九輪公開端點安全與查詢次數檢查 | #423、#431 |
-| [crew-entry-readiness](2026-12-22-crew-entry-readiness.md) | 進場前檢查：還沒進場的工種還缺什麼，首頁併成一列 | #430、#441 |
+| [crew-entry-readiness](2026-12-22-crew-entry-readiness.md) | 進場前檢查：還沒進場的工種還缺什麼（含圖面，見 #663），首頁併成一列 | #430、#441 |
 | [design-fee-clarity](2026-12-22-design-fee-clarity.md) | 設計費與報價說清楚、簽名前可提問 | #424、#426、#436 |
 | [line-link-preview](2026-12-22-line-link-preview.md) | 貼到 LINE 的連結預覽：文件種類與工作室名稱 | #435 |
 | [drawing-trades](2026-12-22-drawing-trades.md) | 圖面標工種，師傅先看到自己的圖 | #434、#441 |
@@ -397,3 +397,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [labor-receipt](2026-12-26-labor-receipt.md) | 付給沒開發票的師傅一鍵開勞務報酬單，追蹤簽回 | #660 |
 | [who-has-the-keys](2026-12-26-who-has-the-keys.md) | 鑰匙在誰手上：交接與復原、進場前先交接、做完收回、帶入交屋點交 | #661 |
 | [steadier-e2e](2026-12-26-steadier-e2e.md) | 端對端測試不受機器忙碌、日期與別支測試的資料影響 | #662 |
+| [drawing-set-check](2026-12-26-drawing-set-check.md) | 每個工種進場前還缺哪張圖，快進場時提醒 | #663 |
+| [wrap-up-the-day](2026-12-26-wrap-up-the-day.md) | 今天收尾：一天結束把沒收好的事收乾淨，並確認明天的人 | #664 |
+| [paste-crew-quote](2026-12-26-paste-crew-quote.md) | 貼上師傅傳來的報價，拆成項目後比較、帶進成本或發包單 | #666 |
+| [price-rise-check](2026-12-26-price-rise-check.md) | 漲價後找出還是舊價錢的報價，草稿一次更新 | #667 |
+| [faster-first-tabs](2026-12-26-faster-first-tabs.md) | 慢速網路第一次打開報價、排程、選材更快 | #668 |
