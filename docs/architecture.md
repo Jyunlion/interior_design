@@ -49,7 +49,7 @@ backend/
   internal/storetest 測試用資料庫建立
   internal/repocheck Go／golangci-lint 版本一致檢查
 frontend/
-  src/api         API client、型別、送出欄位白名單（inputs.ts；只有延遲載入的頁面會用到的放 pageInputs.ts，作品集在 portfolioInputs.ts，避免首頁變大）；入口元件只匯入 request.ts，不匯入整個 client.ts
+  src/api         API client、型別、送出欄位白名單（見 API 規範）。`client.ts` 只放首頁第一眼與提醒、`casePage.ts` 案件頁第一眼、`share.ts` 與 `crewShare.ts` 分享頁，其他依領域分檔，避免首頁變大；`ApiError`、`prefetch` 從 request.ts 匯入，型別用 `import type`
   src/pages       路由頁面
   src/components  共用元件；case/ 案件頁分頁、share/ 業主與師傅連結頁、quick/ 快速新增、plan/ 圖面標位置、desk/ 只在寬螢幕用 `lib/deskPart.ts` 延遲載入的畫面（下載失敗就用手機版）
   src/lib         純函式（金額、提醒判斷、文字產生等），與測試放一起
@@ -97,6 +97,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日，`client_due_on` 是業主按「知道了」的日期）。
   - `design_proposals`（每版一列，`group_id`＋`version`；業主說都不要是 `status = 'asked'` 與 `asked_*`，`confirmed_at` 保持空白；`in_person_at` 是設計師記的當面選定，`confirmed_*` 只由業主連結寫入）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片；`cover` 是設計師指定的封面，一份最多一張、跟著改版，案件自動封面也優先用它）。
 - **選材與材料**：`material_selections`（一個選項一列。`change_order_id` 指向價差做成的變更單，那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改；`crew_supplied_at`（師傅自備）與 `decide_by_set`（設計師訂的決定期限）記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原）、`selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）、`client_supplied_items`（自備品的到貨與尺寸共用一列：`needs_size` 是請業主填尺寸，長度存公釐整數；`size_used` 是設計師用在圖上的那一份，之後業主又改就記 `size_changed`；`size_revision` 擋下用舊畫面覆蓋。上次問業主的時間在 `cases.sizes_sent_at`）、`material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。`material_selections.in_person_at` 是設計師記的當面選定：狀態是 `confirmed`、`confirmed_by` 留空，不算簽認；`builtOnSelections.holdsInPerson` 決定還能不能改。凡是寫「業主已確認」的地方要先看 `inPersonAt`。 已定的位置＋項目又有 `draft` 就是「業主想換」（`selectionProgress.changing`，不存），確認前原本那筆照舊有效；`declined` 加 `rejected_at` 是業主選擇維持原本的。`price_delta` 一律和報價比，變更單只開減掉 `priceCovered` 的差額；`quantity_milli`、`unit` 不給業主。價差放進未簽報價時記在 `line_items.selection_delta`、`selection_unit_delta`、`selection_spec_before`，跟著報價行到下一版與還原，從別案複製時清掉；`quoted_at` 是放進報價的時間，`asked_at` 是傳給業主的時間，規則在 `store/selection_quotes.go`，這些欄位不出現在業主頁。
+- **業主說的上限**：`cases.client_limit`（含稅，0＝沒說過）只給設計師，分享內容不帶。
 - **借來的樣品**：`borrowed_samples`、`borrowed_sample_photos`（一件最多一張）；案件、選材、材料外鍵為 `ON DELETE SET NULL`，沒存成樣品的照片由每日清理刪除。API 在 `/api/borrowed-samples`。
 - **工地**：`site_logs`（`crews` 是當天來的工種，業主看不到，由 `ListProgressSiteLogs` 清掉）→ `photos`（`log_position`、`log_caption` 是日誌裡的順序與說明）；`crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；存的 `starts_on` 是填寫的日子，顯示與計算一律用 `WorkCalendar.CrewEntersOn` 的第一個可施工日，SQL 直接讀排程時用 `crewEntryDayOf`；`work_standards` 是排程當下的施工要求）→ `crew_content_views`（師傅看過的設計師交代、施工要求、開關插座與確認過的櫃體：`shown` 是進場連結上次顯示的，`known` 是師傅按「知道改了哪裡」或回報完工時的，`done` 是回報完工時看過的。內容只由 `store/crew_content.go` 的一段 SQL 組成，要多追蹤一種內容就加在那裡）、`crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；`missing_answer` 是師傅說明沒拍的原因，`missing_asked_at` 是設計師不同意、請他補拍；刪除排程時有照片的項目留在案件，工種與師傅名另存）、`crew_shifts`（每案只留最近一次「後面的一起順延」改之前的日期，供復原；`notice` 是還沒傳完的通知清單）。順延的預覽與套用是同一個計算：`GET|POST /api/schedule/{id}/shift`，復原是 `POST /api/cases/{id}/shift-undo`；`crew_assignments.designer_memo` 是設計師私下記的一句話，不放進 `CrewAssignment`，因為分享頁也用那個結構；`crew_date_sends` 記每則訊息寫的進場日期，和目前日期比對就知道有沒有改過；新增會把日期傳給師傅的地方要呼叫 `rememberDatesTold`。排程、撞期、提醒的查詢一律讀 `siteVisits`（排除 `called_off_at`，也就是「不用再進場」），錢與紀錄才讀 `crew_assignments`；師傅最後知道的日期只用 `crewLastHeard`。單筆改日期的復原存在 `crew_moves`（每案一筆），不寫進業主看到的「日期有調整」。依報價排初稿是 `GET|POST /api/cases/{id}/schedule-draft`，同一次建立的排程用 `crew_assignments.draft_key` 整份刪除。
 - **圖面**：`case_documents` → `document_approvals`（業主簽名確認某一版）、`crew_drawing_views`（師傅按「我看過新版」的紀錄，工種與師傅名另存，刪除排程後仍留著）、`drawing_reviews` → `drawing_review_items`（AI 檢查，每版只留最近一次）。 `plan_pins` 是圖釘（圖面群組、編號、種類、對應項目、x/y 比例 0–1）；`case_documents.plan_file`／`plan_page` 是 PDF 轉成的圖片，`pins_unchecked` 是換版後還沒核對，`version_pins` 存換版當時的圖釘（空字串代表不知道）。PDF 在設計師的瀏覽器用 `pdfjs-dist` 轉一頁成圖片，其他人只載圖片。 `plan_pin_holds`（每張圖一列）在設計師標圖釘時留住師傅看過的圖釘，標完（`POST /api/documents/{id}/pins-finished`）或 10 分鐘後放開；圖釘異動記在 `crew_content_views` 的 `pins`，沒有這個欄位代表還沒有比對基準。`case_documents.plan_pages` 是 PDF 總頁數；圖櫃的縮圖由設計師的瀏覽器轉，`PUT /api/documents/{id}/plan-image` 帶 `onlyMissing` 時不覆蓋已有的圖。
@@ -115,6 +116,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
 - **還沒到場的料**：`GET /api/site-materials` 彙整跨案沒選、沒下訂、沒到與師傅要的料；`material_orders.asked_on` 只在 `asked_expected_on` 等於目前到貨日時有效。
 - **找替手**：分享類型 `crew_ask`（`target_id` 是 `crew_visit_asks.id`）只含工種、日期與行政區；`crew_stand_ins` 存換人前的快照供復原。師傅回報過的進場不改名字，換人時另開一筆，`crew_assignments.continues_visit_id` 記接續哪一筆，交接前快照在 `crew_stand_ins.handed_before`；`by_phone` 是設計師記的電話回覆，不列首頁與動態。
+- **電話確認與只換幾天**：`crew_assignments.confirmed_at` 有值而 `confirmed_by` 空白就是電話確認，師傅自己確認的路徑一定要填姓名。`covers_days` 的進場只代 `continues_visit_id` 的那幾天，經 `crewEntryDayOf`、`crewCalendarScan` 併進行事曆，查詢時進場別名要帶 `id`。
 - **電話約定**：`crew_phone_agreements`，案件、進場、師傅外鍵都可空，留師傅名字快照；`/api/phone-agreements`。排程與請款資料會帶著它，新的分享內容要記得清掉（`peer_share.go`）。登入後才載入的全域元件放 `components/AfterSignIn.tsx`。
 - **丈量的門窗**：`case_measurements.openings` 的寬或高為 0 是還沒量，計算一律不扣（`lib/measurements.ts` 的 `openingGaps`）。
 - **之後再做**：`cases.later_items`（JSON 欄位）存報價延後的項目，放進哪張報價或變更單由 `domain/later_items.go` 讀取時推算，不存；分享連結不帶。試算本身只存在手機（`quoteTrial:<報價 id>`）。
@@ -140,8 +142,9 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；緊急關閉見 [deploy.md](deploy.md)。
 - **等了幾天**：`summary.waitingSince`（`store/waiting_since.go`）以待辦種類為鍵記最早等待時間，分享連結一律清掉。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
+- **到場清單拍的照片**：`crew_photo_items` 沒有 `crew_assignment_id`、只有 `kept_trade` 而 `kept_crew` 空白，就是設計師自己拍的；內建清單在 `store/site_visit_photos.go`。
 - **分享的圖片**：`/api/share/` 底下的圖片一律用 `writePhoto`／`writeImage` 送出，會先去掉拍攝地點等中繼資料；設計師的原檔不動。新的 GET 分享路由要列進 `photo_metadata_test.go`，漏列測試會失敗；測試上傳要用真的圖片（`photometatest`）。相機只開給設計師頁（`Permissions-Policy: camera=(self)`），分享連結與 API 一律 `camera=()`。照片打包用 `photometa.StripKeepingTime`，只留方向與拍攝時間。
-- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。設計師的頁面與路由加在 `src/DesignerApp.tsx`（`routes` 檔），不加在 `App.tsx`，否則業主與師傅也會下載。 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。登入後的背景工作（預載其他畫面、離線設定、補送「＋」記錄）一律經 `whenPageReady`（`src/lib/pageWork.ts`），等眼前畫面的程式與資料到齊才開始，最多等 10 秒。
+- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。設計師的頁面與路由加在 `src/DesignerApp.tsx`（`routes` 檔），不加在 `App.tsx`，否則業主與師傅也會下載。 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。登入後的背景工作（預載其他畫面、離線設定、補送「＋」記錄）一律經 `whenPageReady`（`src/lib/pageWork.ts`），等眼前畫面的程式與資料到齊才開始，最多等 10 秒。只用到型別的匯入寫 `import type`，不然會把那個檔案一起帶進來。案件頁直接開行程或選材分頁時，伺服器會預載該分頁的檔案。
 - **背景預先載入**：頁面可用後才用 `lib/pageWork.ts` 的 `oneAtATime` 一次載一頁，不要一次全部 `preload()`，否則會卡住畫面。
 - **訊息口氣**：`studio_profile.message_style`（JSON，空字串＝預設）隨 `/api/auth/me` 與登入回應給設計師端，`ForClients` 會清掉；前端存在 `lib/keptStyle.ts`。
 
@@ -161,7 +164,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - 路由：Go 1.22 `ServeMux` 樣式 `"METHOD /api/<資源複數>/{id}/<子資源>"`；設計師 API 在 `/api/...`（cookie 登入），分享連結在 `/api/share/{token}/...`，排程工作在 `/api/jobs/...`（`X-Job-Token`）。
 - 壓縮：`withCompressedAPI` 把 1 KB 以上的 JSON GET 回應用 gzip 送出（Cloud Run 不會代壓）；處理器照常寫 JSON，不要自己壓。
-- JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`、`pageInputs.ts` 或 `portfolioInputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
+- JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`、`pageInputs.ts`（只有延遲載入的頁面用）、`shareInputs.ts`（分享頁）或 `portfolioInputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
 - 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單、合約書、提案與報價的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
 - 分享頁的同意動作：傳出後同一連結的內容還會變的，頁面帶 `fingerprint`，送出時以 `seen` 帶回，不同就回 409 `content_changed`（`store/agreed_content.go`；選材逐項比對，在 `selection_fingerprints.go`）。新的同意按鈕要嘛鎖定內容，要嘛用這套，並加進 `stale_page_confirm_test.go`（發包單用鎖定：每次修改都是新的列，確認時帶那一列的 id）；在頁面上多顯示會變的同意內容時，指紋也要加。
 - 分頁：單一設計師資料量小，列表多數不分頁；大量資料的地方（搜尋、活動）用 `LIMIT`。
