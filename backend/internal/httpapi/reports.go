@@ -25,6 +25,11 @@ func (a *api) cashFlow(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, flow, err)
 }
 
+func (a *api) workload(w http.ResponseWriter, r *http.Request) {
+	load, err := a.store.Workload(r.Context())
+	respond(w, http.StatusOK, load, err)
+}
+
 func (a *api) saveCashBalance(w http.ResponseWriter, r *http.Request) {
 	var input store.CashBalanceInput
 	if !decodeJSON(w, r, &input) {

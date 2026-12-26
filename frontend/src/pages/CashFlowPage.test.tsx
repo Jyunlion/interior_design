@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CashBalance, CashFlow } from '../api/types.ts'
+import type { CashBalance, CashFlow, Workload } from '../api/types.ts'
+import { addDays } from '../lib/schedule.ts'
 import { announceRecorded } from '../lib/recorded.ts'
 import { keepTrial } from '../lib/useCashTrial.ts'
 import CashFlowPage from './CashFlowPage.tsx'
@@ -60,6 +61,12 @@ const flow: CashFlow = {
   ],
 }
 
+const laterWeeks = Array.from({ length: 23 }, (_, index) => ({ start: addDays('2026-12-28', index * 7), end: addDays('2027-01-03', index * 7), confirmedIn: 0, estimatedIn: 0, confirmedOut: 0, estimatedOut: 0, items: [] }))
+
+const longFlow: CashFlow = { ...flow, until: '2027-06-08', days: 182, weeks: [...flow.weeks, ...laterWeeks] }
+
+let longFails = false
+
 const entered = (amount: number, overrides: Partial<CashBalance> = {}): CashBalance => ({ amount, enteredOn: '2026-12-09', moneyIn: 0, moneyOut: 0, now: amount, moves: [], ...overrides })
 
 const followed = entered(200000, {
@@ -73,9 +80,20 @@ const followed = entered(200000, {
   ],
 })
 
-function renderPage() {
+const steady = [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+
+const workload: Workload = {
+  today: '2026-12-09',
+  rows: [
+    { kind: 'case', id: 5, name: '張宅', stage: 'lead', offer: { basis: 'quote', total: 1200000, cost: 900000, installments: [{ name: '簽約', amount: 480000, retentionMonths: 0 }, { name: '完工', amount: 720000, retentionMonths: 0 }] } },
+    { kind: 'intake', id: 3, name: '林小姐', stage: 'lead', finishMonth: '2027-04', offer: { basis: 'budget', total: 1500000, installments: [] } },
+  ],
+  habits: { costPercent: 80, costCases: 0, weeks: 12, weekCases: 0, installments: [], installmentCases: 0, materialPermille: 300, crewPaid: steady, materialPaid: steady, paidCases: 0 },
+}
+
+function renderPage(path = '/money/cash-flow') {
   return render(
-    <MemoryRouter initialEntries={['/money/cash-flow']}>
+    <MemoryRouter initialEntries={[path]}>
       <CashFlowPage />
     </MemoryRouter>,
   )
@@ -86,13 +104,20 @@ describe('CashFlowPage', () => {
     vi.unstubAllGlobals()
     localStorage.clear()
     keepTrial(null)
+    longFails = false
   })
 
   const answer = () => screen.getAllByRole('status')[0]
   const serveFlow = (balance: CashBalance | null = null, saveStatus = 200) => {
     const saved: unknown[] = []
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       const headers = { 'Content-Type': 'application/json' }
+      if (url === '/api/workload') {
+        return Promise.resolve(Response.json(workload))
+      }
+      if (url === '/api/cash-flow?days=182') {
+        return longFails ? Promise.resolve(Response.json({ error: '伺服器忙碌' }, { status: 500 })) : Promise.resolve(Response.json({ ...longFlow, balance }))
+      }
       if (init?.method !== 'PUT') {
         return Promise.resolve(new Response(JSON.stringify({ ...flow, balance }), { headers }))
       }
@@ -266,6 +291,71 @@ describe('CashFlowPage', () => {
     renderPage()
     expect(await screen.findByRole('link', { name: '房租、薪水也算進來' })).toHaveAttribute('href', '/money/studio-costs')
     expect(screen.getByText(/今天要付的房租\s35,000，當作填的時候已經付了/)).toBeInTheDocument()
+  })
+
+  it('takes a whole next case into the half year, turns it off and on, and removes it without saving anything', async () => {
+    const { fetchMock } = serveFlow(entered(100000))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '再接一案看看' }))
+    const sheet = screen.getByRole('dialog', { name: '再接一案' })
+    expect(await within(sheet).findByLabelText('做幾週')).toHaveValue('12')
+    fireEvent.click(within(sheet).getByRole('button', { name: '看撐不撐得住' }))
+    expect(within(sheet).getByText('請填整數金額，例如 1,200,000 或 120 萬')).toBeInTheDocument()
+
+    fireEvent.change(within(sheet).getByLabelText('哪一案'), { target: { value: 'case-5' } })
+    expect(within(sheet).getByLabelText('總價（NT$）')).toHaveValue('1,200,000')
+    expect(within(sheet).getByLabelText('成本占總價 %')).toHaveValue('75')
+    expect(within(sheet).getByText(/^成本照這份報價填的/)).toBeInTheDocument()
+    fireEvent.change(within(sheet).getByLabelText('成本占總價 %'), { target: { value: '70' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: '看撐不撐得住' }))
+
+    const card = screen.getByRole('region', { name: '再接的案子：張宅' })
+    expect(card).toHaveTextContent('1,200,000，1/9 開工，做 12 週')
+    expect(card).toHaveTextContent('成本占 70%，分 2 期 40/60')
+    expect(card).toHaveTextContent('成本是你填的')
+    expect(await within(card).findByText('1,200,000')).toBeInTheDocument()
+    expect(answer()).toHaveTextContent('不接的話，12/16 最多差 NT$ 50,000。')
+    expect(screen.getByRole('img', { name: /^試算：未來 182 天.*2\/7 以後只看大概.*原本最低/ })).toBeInTheDocument()
+    expect(screen.getByText('原本', { selector: '.cash-picture__key--original' })).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('switch', { name: '把「張宅」算進來' }))
+    expect(card).toHaveTextContent('先不算')
+    expect(answer()).not.toHaveTextContent('不接的話')
+    fireEvent.click(within(card).getByRole('switch'))
+    expect(answer()).toHaveTextContent('不接的話')
+
+    fireEvent.click(within(card).getByRole('button', { name: '改「張宅」的試算' }))
+    fireEvent.change(await screen.findByLabelText('做幾週'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: '套用' }))
+    expect(card).toHaveTextContent('做 20 週')
+
+    fireEvent.click(within(card).getByRole('button', { name: '拿掉 張宅' }))
+    expect(screen.queryByRole('region', { name: /^再接的案子/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原「張宅」' }))
+    expect(screen.getByRole('region', { name: '再接的案子：張宅' })).toBeInTheDocument()
+
+    expect(new Set(fetchMock.mock.calls.map(([, init]) => init?.method ?? 'GET'))).toEqual(new Set(['GET']))
+    expect(localStorage).toHaveLength(0)
+    expect(sessionStorage).toHaveLength(0)
+  })
+
+  it('opens the sheet for the client it was asked about', async () => {
+    serveFlow(entered(100000))
+    renderPage('/money/cash-flow?try=intake-3')
+    expect(await screen.findByLabelText('總價（NT$）')).toHaveValue('1,500,000')
+    expect(screen.getByLabelText('開工日')).toHaveValue('2027-02-06')
+    expect(screen.getByText(/舊案還不夠算，成本先用目標毛利 20% 推/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says the case is not in the picture while the half year cannot be read', async () => {
+    longFails = true
+    serveFlow(entered(100000))
+    renderPage('/money/cash-flow?try=case-5')
+    fireEvent.click(await screen.findByRole('button', { name: '看撐不撐得住' }))
+    expect(await screen.findByText(/這一案還沒算進圖裡/)).toBeInTheDocument()
+    expect(answer()).not.toHaveTextContent('不接的話')
   })
 
   it('tries a late payment, an extra cost and a dated leftover without saving anything, then goes back', async () => {

@@ -5,6 +5,8 @@ import { dipWithin, type DayBalance } from '../../lib/cashPicture.ts'
 import type { TrialEntry, TrialRecord } from '../../lib/cashTrial.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { unbrokenMoney } from '../../lib/format.ts'
+import { usualTrialDays } from '../../lib/nextCase.ts'
+import { addDays } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import CashItemRow from './CashItemRow.tsx'
 
@@ -59,6 +61,45 @@ function CashWeeks({ flow, rows, days, mode, known, trial }: Props) {
   const spendingLabel = (item: CashFlowItem) => (trial && trial.entries.get(item)?.source !== 'scheduled' ? '試算排的' : '')
   const moneyIn = rows.reduce((sum, row) => sum + row.moneyIn, 0)
   const moneyOut = rows.reduce((sum, row) => sum + row.moneyOut, 0)
+  const laterFrom = addDays(flow.today, usualTrialDays)
+  const near = rows.filter(({ week }) => week.start < laterFrom)
+  const later = rows.slice(near.length)
+
+  const dipOf = (row: WeekBalance) => (known ? dipWithin(row.week, days, row.balance) : null)
+  const isShort = (row: WeekBalance) => known && (row.balance < 0 || dipOf(row) !== null)
+  const laterShort = later.filter(isShort).length
+
+  function weekRow(row: WeekBalance, index: number) {
+    const dip = dipOf(row)
+    const short = isShort(row)
+    const line = <WeekLine row={row} current={index === 0} dip={dip} known={known} originalBalance={trial?.original[index].balance ?? row.balance} />
+    return (
+      <li key={row.week.start} className={`cash-week${short ? ' cash-week--short' : ''}`} aria-label={`${weekLabel(row.week)} 這週`}>
+        {row.items.length === 0 ? (
+          <div className="cash-week__line">{line}</div>
+        ) : (
+          <details>
+            <summary className="cash-week__line">{line}</summary>
+            <div className="cash-week__body">
+              <p>{partText('收', row.moneyIn, all ? row.week.estimatedIn : 0)}</p>
+              <p>{partText('付', row.moneyOut, all ? row.week.estimatedOut : 0)}</p>
+              {outgoingParts(row.items, spendingLabel).map((part) => (
+                <p key={part} className="hint">
+                  {part}
+                </p>
+              ))}
+            </div>
+            <ul className="cash-week__items">
+              {row.items.map((item, position) => (
+                <CashItemRow key={`${item.kind}-${item.caseId}-${item.label}-${position}`} item={item} entry={trial?.entries.get(item)} onOpen={trial?.onOpen} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </li>
+    )
+  }
+
   return (
     <section className="stack cash-weeks" aria-label="每週收付">
       <h2 className="section-title">
@@ -74,37 +115,20 @@ function CashWeeks({ flow, rows, days, mode, known, trial }: Props) {
           <span className="cash-week__number">週末結餘</span>
         </div>
         <ul>
-          {rows.map((row, index) => {
-            const dip = known ? dipWithin(row.week, days, row.balance) : null
-            const short = known && (row.balance < 0 || dip !== null)
-            const line = <WeekLine row={row} current={index === 0} dip={dip} known={known} originalBalance={trial?.original[index].balance ?? row.balance} />
-            return (
-              <li key={row.week.start} className={`cash-week${short ? ' cash-week--short' : ''}`} aria-label={`${weekLabel(row.week)} 這週`}>
-                {row.items.length === 0 ? (
-                  <div className="cash-week__line">{line}</div>
-                ) : (
-                  <details>
-                    <summary className="cash-week__line">{line}</summary>
-                    <div className="cash-week__body">
-                      <p>{partText('收', row.moneyIn, all ? row.week.estimatedIn : 0)}</p>
-                      <p>{partText('付', row.moneyOut, all ? row.week.estimatedOut : 0)}</p>
-                      {outgoingParts(row.items, spendingLabel).map((part) => (
-                        <p key={part} className="hint">
-                          {part}
-                        </p>
-                      ))}
-                    </div>
-                    <ul className="cash-week__items">
-                      {row.items.map((item, position) => (
-                        <CashItemRow key={`${item.kind}-${item.caseId}-${item.label}-${position}`} item={item} entry={trial?.entries.get(item)} onOpen={trial?.onOpen} />
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </li>
-            )
-          })}
+          {near.map((row, index) => weekRow(row, index))}
         </ul>
+        {later.length > 0 && (
+          <details className="cash-weeks__later">
+            <summary>
+              <span>
+                {monthDay(later[0].week.start)} 以後 {later.length} 週
+              </span>
+              {laterShort > 0 && <span className="text-danger">{laterShort} 週不夠</span>}
+              <span className="muted">只看大概</span>
+            </summary>
+            <ul>{later.map((row, index) => weekRow(row, near.length + index))}</ul>
+          </details>
+        )}
         <div className="cash-week__total" role="group" aria-label={`${flow.days} 天合計`}>
           <strong>{flow.days} 天合計</strong>
           <span>{partText('收', moneyIn, all ? flow.estimatedIn : 0)}</span>

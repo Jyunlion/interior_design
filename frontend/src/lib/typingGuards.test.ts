@@ -26,11 +26,11 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/ExpenseList.tsx', 'components/case/SiteDiary.tsx', 'components/cash/TrialSheet.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'components/standIn/RestPanel.tsx', 'components/walk/RoomTape.tsx', 'pages/CaseHistoryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/ExpenseList.tsx', 'components/case/SiteDiary.tsx', 'components/cash/TrialSheet.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'components/standIn/RestPanel.tsx', 'components/walk/RoomTape.tsx', 'pages/CaseHistoryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx', 'components/cash/NextCaseSheet.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/SiteWallPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 
-const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/LoginPage.tsx']
+const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx']
 
 describe('typing on a designer page', () => {
   it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {

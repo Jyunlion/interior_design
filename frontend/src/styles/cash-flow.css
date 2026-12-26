@@ -281,6 +281,7 @@
 .cash-picture__receives {
   position: absolute;
   top: 0;
+  min-width: 5px;
   height: 14px;
   border: 1px solid var(--ink);
   border-top: 0;

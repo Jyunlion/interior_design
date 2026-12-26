@@ -1,9 +1,10 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import { areaShape, balanceLine, balanceScale, heightOf, type CashOutlook, type DayBalance } from '../../lib/cashPicture.ts'
 import { nearestMoneyDay } from '../../lib/cashTrial.ts'
-import { monthDay } from '../../lib/dateText.ts'
+import { monthDay, monthName } from '../../lib/dateText.ts'
 import { unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { usualTrialDays } from '../../lib/nextCase.ts'
 import { costNames } from '../../lib/studioCosts.ts'
 import Money from '../Money.tsx'
 
@@ -13,6 +14,7 @@ type Props = { days: DayBalance[]; opening: number; known: boolean; outlook: Cas
 
 const mondayGap = 14
 const edgeDays = 4
+const firstMonthLabelAfter = 14
 
 function pinned(index: number, count: number): CSSProperties {
   const across = ((index + 0.5) / count) * 100
@@ -28,6 +30,7 @@ function pictureText(days: DayBalance[], known: boolean, { lowest, firstShort, e
     `最低 ${monthDay(days[lowest].on)} ${unbrokenMoney(days[lowest].balance)}`,
     `${monthDay(last.on)} ${unbrokenMoney(last.balance)}`,
     estimatedFrom === null ? '' : `${monthDay(days[estimatedFrom].on)} 起含估計`,
+    days.length > usualTrialDays ? `${monthDay(days[usualTrialDays].on)} 以後只看大概` : '',
     original ? `原本最低 ${monthDay(original.days[original.outlook.lowest].on)} ${unbrokenMoney(original.days[original.outlook.lowest].balance)}` : '',
   ]
   return parts.filter(Boolean).join('；')
@@ -53,8 +56,10 @@ function DayReadout({ day, index, count, estimated }: { day: DayBalance; index: 
 function Ruler({ days }: { days: DayBalance[] }) {
   const firstMonday = days.findIndex(({ on }, index) => index > edgeDays && new Date(`${on}T00:00:00Z`).getUTCDay() === 1)
   const weekStart = firstMonday % 7
-  const labelled = days.flatMap((_, index) => (index >= firstMonday && (index - firstMonday) % mondayGap === 0 && index < days.length - edgeDays ? [index] : []))
-  const ticks = days.map((_, index) => `M${index} 0V${index % 7 === weekStart ? 100 : 45}`).join('')
+  const byMonth = days.length > usualTrialDays
+  const startsMonth = (index: number) => days[index].on.endsWith('-01')
+  const labelled = days.flatMap((_, index) => ((byMonth ? index > firstMonthLabelAfter && startsMonth(index) : index >= firstMonday && (index - firstMonday) % mondayGap === 0) && index < days.length - edgeDays ? [index] : []))
+  const ticks = days.flatMap((_, index) => (byMonth ? (startsMonth(index) ? [`M${index} 0V100`] : index % 7 === weekStart ? [`M${index} 0V45`] : []) : [`M${index} 0V${index % 7 === weekStart ? 100 : 45}`])).join('')
   return (
     <div className="cash-picture__ruler">
       <svg viewBox={`0 0 ${days.length} 100`} preserveAspectRatio="none">
@@ -64,20 +69,10 @@ function Ruler({ days }: { days: DayBalance[] }) {
       <strong className="cash-picture__today">今天</strong>
       {labelled.map((index) => (
         <span key={index} className="cash-picture__date" style={{ left: `${(index / days.length) * 100}%` }}>
-          {monthDay(days[index].on)}
+          {byMonth ? monthName(days[index].on) : monthDay(days[index].on)}
         </span>
       ))}
     </div>
-  )
-}
-
-function OriginalLine({ original: { days, outlook }, opening, scale }: { original: Original; opening: number; scale: ReturnType<typeof balanceScale> }) {
-  const sureUntil = outlook.estimatedFrom ?? days.length
-  return (
-    <>
-      <path className="cash-picture__original" d={balanceLine(days, opening, scale, 0, sureUntil)} />
-      <path className="cash-picture__original cash-picture__estimated" d={balanceLine(days, opening, scale, sureUntil, days.length)} />
-    </>
   )
 }
 
@@ -88,6 +83,7 @@ function CashPicture({ days, opening, known, outlook, original, onPickDay }: Pro
   const scale = balanceScale(original ? [...days, ...original.days] : days, opening)
   const sureUntil = estimatedFrom ?? count
   const low = days[lowest]
+  const rough = count > usualTrialDays
   const middleOf = (index: number) => `${((index + 0.5) / count) * 100}%`
 
   function dayAt(event: PointerEvent<HTMLDivElement>): number {
@@ -122,12 +118,13 @@ function CashPicture({ days, opening, known, outlook, original, onPickDay }: Pro
         <div className="cash-picture__space">
           <div className="cash-picture__above" style={{ clipPath: areaShape(days, scale, 'above') }} />
           <div className="cash-picture__below" style={{ clipPath: areaShape(days, scale, 'below') }} />
+          {rough && <span className="cash-picture__rough" style={{ left: `${(usualTrialDays / count) * 100}%` }} />}
           <span className="cash-picture__zero" style={{ top: `${heightOf(0, scale)}%` }}>
             {scale.bottom < 0 && <span>0</span>}
           </span>
           {known && firstShort !== null && <span className="cash-picture__short-line" style={{ left: `${(firstShort / count) * 100}%`, height: `${heightOf(0, scale)}%` }} />}
           <svg className="cash-picture__line" viewBox={`0 0 ${count} 100`} preserveAspectRatio="none">
-            {original && <OriginalLine original={original} opening={opening} scale={scale} />}
+            {original && <path className="cash-picture__original" d={balanceLine(original.days, opening, scale, 0, original.days.length)} />}
             <path d={balanceLine(days, opening, scale, 0, sureUntil)} />
             <path className="cash-picture__estimated" d={balanceLine(days, opening, scale, sureUntil, count)} />
           </svg>
@@ -146,6 +143,7 @@ function CashPicture({ days, opening, known, outlook, original, onPickDay }: Pro
       <figcaption className="cash-picture__legend">
         {original && <span className="cash-picture__key cash-picture__key--original">原本</span>}
         {estimatedFrom !== null && <span className="cash-picture__key cash-picture__key--estimated">{estimatedFrom === 0 ? '今天' : `${monthDay(days[estimatedFrom].on)} `}起含估計</span>}
+        {rough && <span className="cash-picture__key cash-picture__key--rough">{monthDay(days[usualTrialDays].on)} 以後只看大概</span>}
         {days.some(({ receives }) => receives === 'confirmed') && <span className="cash-picture__key cash-picture__key--received">收款日</span>}
         {days.some(({ receives }) => receives === 'estimated') && <span className="cash-picture__key cash-picture__key--maybe">估計收款日</span>}
       </figcaption>

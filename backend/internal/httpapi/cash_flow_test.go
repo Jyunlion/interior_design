@@ -161,7 +161,7 @@ func TestCashFlowValidatesDays(t *testing.T) {
 	tc := newTestClient(t)
 	tc.cashFlow("", http.StatusUnauthorized)
 	tc.login()
-	for _, query := range []string{"?days=7", "?days=121", "?days=abc"} {
+	for _, query := range []string{"?days=7", "?days=184", "?days=abc"} {
 		tc.cashFlow(query, http.StatusBadRequest)
 	}
 	flow := tc.cashFlow("?days=14", http.StatusOK)

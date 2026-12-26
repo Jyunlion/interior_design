@@ -135,7 +135,7 @@ func studioWidePaths(realCase, newCase, contact int64) []string {
 		"/api/crew-contacts", "/api/crew-book", "/api/crew-name-dismissals", "/api/stop-notices", "/api/payables/due", "/api/payouts", "/api/overpayments", "/api/material-orders", "/api/site-materials", "/api/materials",
 		"/api/inspirations", "/api/portfolio", "/api/task-snoozes", "/api/shift-notices", "/api/work-standards", "/api/catalog", "/api/expense-payees", "/api/feedback", "/api/holiday-coverage",
 		"/api/photo-lists", "/api/quote-bundles", "/api/site-log-phrases", "/api/todo-templates", "/api/care-guides", "/api/ledger.csv?month=2026-11", "/api/ledger.csv?month=2026-12",
-		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/studio-costs", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
+		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/cash-flow?days=182", "/api/workload", "/api/studio-costs", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
 		"/api/reports/payees.csv?year=2026", "/api/reports/year-end?year=2026", "/api/reports/tax-period?period=2026-11", "/api/reports/tax-period.csv?period=2026-11",
 		"/api/reports/accepted-margins.csv?month=2026-11", "/api/cases?archived=true", "/api/crew-week?from=2026-11-30", "/api/crew-week?from=2026-12-07",
 		"/api/search/answers?q=" + url.QueryEscape("主臥"), "/api/search/answers?q=" + url.QueryEscape("老屋 水電"), "/api/search/answers?q=" + url.QueryEscape("老屋 請款"),

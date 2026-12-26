@@ -13,7 +13,7 @@ import (
 const (
 	DefaultCashFlowDays = 60
 	minCashFlowDays     = 14
-	maxCashFlowDays     = 120
+	maxCashFlowDays     = 183
 )
 
 type CashFlowDirection string
@@ -161,7 +161,7 @@ func (w cashFlowWindow) placeReceipt(due time.Time, item CashFlowItem) CashFlowI
 
 func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	if days < minCashFlowDays || days > maxCashFlowDays {
-		return CashFlow{}, fmt.Errorf("%w: cash flow days must be between 14 and 120", ErrInvalid)
+		return CashFlow{}, fmt.Errorf("%w: cash flow days must be between 14 and 183", ErrInvalid)
 	}
 	now := s.Now()
 	today := calendarDate(now.In(domain.Taipei))
