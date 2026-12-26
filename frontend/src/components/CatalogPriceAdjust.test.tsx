@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CatalogItem, CatalogPriceAdjustInput, CatalogPriceAdjustResult } from '../api/types.ts'
+import type { CatalogItem, CatalogPriceAdjustInput, CatalogPriceAdjustResult, PriceCheckInput } from '../api/types.ts'
 import CatalogPage from '../pages/CatalogPage.tsx'
 
 const items: CatalogItem[] = [
@@ -23,16 +23,24 @@ function json(body: unknown) {
 }
 
 describe('CatalogPriceAdjust', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('previews by trade before applying in one request', async () => {
     const applied: CatalogPriceAdjustInput[] = []
+    const checked: PriceCheckInput[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/catalog/price-adjust/preview')) {
           return json(result(JSON.parse(String(init?.body))))
+        }
+        if (url.endsWith('/catalog/price-check')) {
+          checked.push(JSON.parse(String(init?.body)))
+          return json({ targetPercent: 20, items: [], open: [], signed: [{ caseId: 3, caseName: '林宅', revenue: 100000, profit: 30000, profitAfter: 26000, atMost: false }] })
         }
         if (url.endsWith('/catalog/price-adjust')) {
           const body = JSON.parse(String(init?.body))
@@ -57,8 +65,10 @@ describe('CatalogPriceAdjust', () => {
     expect(applied).toHaveLength(0)
 
     fireEvent.click(within(panel).getByRole('button', { name: '確定調整 1 項' }))
-    await waitFor(() => expect(applied).toEqual([{ trades: ['木作'], mode: 'percent', value: 5, includeCost: true }]))
+    await waitFor(() => expect(applied).toEqual([{ trades: ['木作'], mode: 'percent', value: 5, includeCost: true, keepPrice: false }]))
     expect(await screen.findByText(/已調整 1 項單價/)).toBeTruthy()
     expect(screen.queryByRole('region', { name: '批次調價' })).toBeNull()
+    expect(await screen.findByText('已簽的 1 案會少賺')).toBeTruthy()
+    expect(checked).toEqual([{ items: [{ id: 1, price: 3800, cost: 2500 }] }])
   })
 })

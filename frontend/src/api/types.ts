@@ -3242,6 +3242,7 @@ export type CatalogPriceAdjustInput = {
   mode: 'percent' | 'amount'
   value: number
   includeCost: boolean
+  keepPrice: boolean
 }
 
 export type CatalogPriceChange = {
@@ -5413,3 +5414,9 @@ export type CrewPricePasteInput = {
   sourceText: string
   lines: CrewPricePastedLine[]
 }
+export type PriceCheckItem = { id: number; price: number; cost: number }
+export type PriceCheckInput = { items: PriceCheckItem[] }
+
+export type RepriceLine = { position: number; name: string; price: number; newPrice: number; cost: number; newCost: number }
+export type RepriceQuote = { quoteId: number; lines: RepriceLine[] }
+export type RepriceQuotesInput = { quotes: RepriceQuote[] }
