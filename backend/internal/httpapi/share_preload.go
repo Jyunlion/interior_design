@@ -23,19 +23,31 @@ const (
 
 	loginPageSource = "src/pages/LoginPage.tsx"
 
-	homeChunk     = "home"
-	caseChunk     = "case"
-	designerChunk = "designer"
-	routesChunk   = "routes"
+	homeChunk       = "home"
+	caseChunk       = "case"
+	designerChunk   = "designer"
+	routesChunk     = "routes"
+	firstReadsChunk = "first-reads"
 )
 
 var casePagePath = regexp.MustCompile(`^/cases/\d+/?$`)
 
 var caseTabSources = map[string]string{
-	"design":     "src/components/case/DesignOverview.tsx",
-	"payments":   "src/components/case/PaymentsTab.tsx",
-	"schedule":   "src/components/case/ScheduleTab.tsx",
-	"selections": "src/components/case/SelectionsPanel.tsx",
+	"design":           "src/components/case/DesignOverview.tsx",
+	"meetings":         "src/components/case/MeetingsTab.tsx",
+	"design-agreement": "src/components/case/DesignAgreementsTab.tsx",
+	"design-steps":     "src/components/case/DesignScheduleTab.tsx",
+	"proposals":        "src/components/case/ProposalsTab.tsx",
+	"documents":        "src/components/case/DocumentsTab.tsx",
+	"selections":       "src/components/case/SelectionsPanel.tsx",
+	"changes":          "src/components/case/ChangeOrdersTab.tsx",
+	"payments":         "src/components/case/PaymentsTab.tsx",
+	"expenses":         "src/components/case/ExpensesTab.tsx",
+	"deposits":         "src/components/case/DepositsTab.tsx",
+	"site":             "src/components/case/SiteLogsTab.tsx",
+	"logs":             "src/components/case/SiteLogsTab.tsx",
+	"schedule":         "src/components/case/ScheduleTab.tsx",
+	"punch":            "src/components/case/PunchPanel.tsx",
 }
 
 var shareViewNames = map[store.ShareKind]string{
@@ -91,8 +103,8 @@ type preloadIndexEntry struct {
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
 	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
 	view := shareViewNames[meta.kind]
-	index, ok := s.loadPreloadIndex(info, sharePathPrefix+view, func(manifest map[string]viteChunk) []string {
-		return sharePageAssets(manifest, view)
+	index, ok := s.loadPreloadIndex(info, sharePathPrefix+view, func(raw []byte, manifest map[string]viteChunk) []byte {
+		return withPreloadLinks(raw, sharePageAssets(manifest, view))
 	})
 	if !ok {
 		http.NotFound(w, r)
@@ -109,22 +121,32 @@ func designerPageTarget(r *http.Request) (string, string) {
 	case "/login":
 		return homeChunk, loginPageSource
 	}
-	if !casePagePath.MatchString(r.URL.Path) {
-		return designerChunk, ""
+	if casePagePath.MatchString(r.URL.Path) {
+		return caseChunk, caseTabSources[r.URL.Query().Get("tab")]
 	}
-	return caseChunk, caseTabSources[r.URL.Query().Get("tab")]
+	return designerChunk, designerPageSource(r)
 }
 
 func (s *staticSite) serveDesignerIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
-	chunk, tabSource := designerPageTarget(r)
-	index, ok := s.loadPreloadIndex(info, chunk+":"+tabSource, func(manifest map[string]viteChunk) []string {
-		return chunkAssets(manifest, chunkKey(manifest, routesChunk), chunkKey(manifest, chunk), tabSource)
+	chunk, source := designerPageTarget(r)
+	index, ok := s.loadPreloadIndex(info, chunk+":"+source, func(raw []byte, manifest map[string]viteChunk) []byte {
+		assets := chunkAssets(manifest, chunkKey(manifest, routesChunk), chunkKey(manifest, chunk), source)
+		return withPreloadLinks(withFirstReads(raw, manifest), assets)
 	})
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	serveIndexBody(w, r, withHomeScreenLinks(index))
+}
+
+func withFirstReads(index []byte, manifest map[string]viteChunk) []byte {
+	chunk, ok := manifest[chunkKey(manifest, firstReadsChunk)]
+	if !ok {
+		return index
+	}
+	script := `<script type="module" async crossorigin src="/` + html.EscapeString(chunk.File) + `"></script>` + "\n"
+	return bytes.Replace(index, []byte("<script "), []byte(script+"<script "), 1)
 }
 
 func chunkKey(manifest map[string]viteChunk, name string) string {
@@ -154,7 +176,7 @@ func serveByContent(w http.ResponseWriter, r *http.Request, name string, body []
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
 
-func (s *staticSite) loadPreloadIndex(info os.FileInfo, target string, assets func(map[string]viteChunk) []string) ([]byte, bool) {
+func (s *staticSite) loadPreloadIndex(info os.FileInfo, target string, render func([]byte, map[string]viteChunk) []byte) ([]byte, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.preloadIndex.raw == nil || !s.preloadIndex.modTime.Equal(info.ModTime()) || s.preloadIndex.size != info.Size() {
@@ -166,7 +188,7 @@ func (s *staticSite) loadPreloadIndex(info os.FileInfo, target string, assets fu
 	}
 	body, ok := s.preloadIndex.byTarget[target]
 	if !ok {
-		body = withPreloadLinks(s.preloadIndex.raw, assets(s.preloadIndex.manifest))
+		body = render(s.preloadIndex.raw, s.preloadIndex.manifest)
 		s.preloadIndex.byTarget[target] = body
 	}
 	return body, true

@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { brotliAssets } from './brotliAssets.ts'
 import { firstLoadGroups } from './codeSplitting.ts'
 import { offlineShell } from './offlineShell.ts'
 
 export default defineConfig({
-  plugins: [react(), offlineShell()],
+  plugins: [react(), offlineShell(), brotliAssets()],
   build: {
     manifest: true,
     rolldownOptions: { output: { codeSplitting: { groups: firstLoadGroups() } } },

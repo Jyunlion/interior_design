@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import CaseDimensions from './components/dimensions/CaseDimensions.tsx'
 import RequireLogin from './components/RequireLogin.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
@@ -8,6 +8,7 @@ import { RoundBar } from './components/round/lazyBar.ts'
 import { lazyPage } from './lib/lazyPage.ts'
 import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
 import { oneAtATime } from './lib/pageWork.ts'
+import { readAhead } from './lib/readAhead.ts'
 import { setUpOffline } from './offline/lazy.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
@@ -88,6 +89,8 @@ function preloadDesignerPages() {
 }
 
 function DesignerApp() {
+  const { pathname, search } = useLocation()
+  readAhead(pathname, search)
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

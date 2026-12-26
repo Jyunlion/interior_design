@@ -2,14 +2,17 @@ import { resolve } from 'node:path'
 
 type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
-type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner', Set<string>>
+type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner' | 'commonTools', Set<string>>
 
-const chunkNames = ['core', 'routes', 'shared', 'designer', 'home', 'case', 'share', 'anywhere'] as const
+const chunkNames = ['core', 'routes', 'shared', 'designer', 'home-tools', 'case-tools', 'home', 'case', 'share', 'anywhere'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
 
+const homePage = 'pages/CaseListPage.tsx'
+const casePage = 'pages/CaseDetailPage.tsx'
 const sharePage = 'pages/SharePage.tsx'
+const manyScreens = 5
 const sharePageOwn = [sharePage, 'components/share/shareViews.ts']
 
 function sourceId(path: string): string {
@@ -21,6 +24,10 @@ function reachableFrom(graph: ModuleGraph, source: string, followLazyImports = f
   if (!graph.getModuleInfo(root)) {
     throw new Error(`code splitting root moved, update its path: ${root}`)
   }
+  return modulesFrom(graph, root, followLazyImports)
+}
+
+function modulesFrom(graph: ModuleGraph, root: string, followLazyImports = false): Set<string> {
   const reached = new Set<string>()
   const pending = [root]
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
@@ -32,6 +39,18 @@ function reachableFrom(graph: ModuleGraph, source: string, followLazyImports = f
     pending.push(...info.importedIds, ...(followLazyImports ? info.dynamicallyImportedIds : []))
   }
   return reached
+}
+
+function toolsOfManyScreens(graph: ModuleGraph, designer: Set<string>): Set<string> {
+  const firstScreens = [homePage, casePage].map(sourceId)
+  const laterScreens = new Set([...designer].flatMap((id) => graph.getModuleInfo(id)?.dynamicallyImportedIds ?? []).filter((id) => !firstScreens.includes(id)))
+  const screensUsing = new Map<string, number>()
+  for (const screen of laterScreens) {
+    for (const id of modulesFrom(graph, screen)) {
+      screensUsing.set(id, (screensUsing.get(id) ?? 0) + 1)
+    }
+  }
+  return new Set([...screensUsing].filter(([, screens]) => screens >= manyScreens).map(([id]) => id))
 }
 
 function laterChunkOf(id: string, reach: Reach): ChunkName | null {
@@ -59,26 +78,36 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (onHome && onCase) {
     return 'designer'
   }
+  if (reach.commonTools.has(id)) {
+    return onHome ? 'home-tools' : 'case-tools'
+  }
   return onHome ? 'home' : 'case'
+}
+
+function reachOf(graph: ModuleGraph): Reach {
+  const laterDesigner = reachableFrom(graph, 'DesignerApp.tsx', true)
+  return {
+    entry: reachableFrom(graph, 'main.tsx'),
+    routes: reachableFrom(graph, 'DesignerApp.tsx'),
+    share: reachableFrom(graph, 'sharePage.ts', true),
+    home: reachableFrom(graph, homePage),
+    case: reachableFrom(graph, casePage),
+    sharePage: reachableFrom(graph, sharePage),
+    laterDesigner,
+    commonTools: toolsOfManyScreens(graph, laterDesigner),
+  }
 }
 
 export function firstLoadGroups() {
   let reach: Reach | undefined
   const firstLoads = chunkNames.map((name, index) => ({
     name: (id: string, graph: ModuleGraph) => {
-      reach ??= {
-        entry: reachableFrom(graph, 'main.tsx'),
-        routes: reachableFrom(graph, 'DesignerApp.tsx'),
-        share: reachableFrom(graph, 'sharePage.ts', true),
-        home: reachableFrom(graph, 'pages/CaseListPage.tsx'),
-        case: reachableFrom(graph, 'pages/CaseDetailPage.tsx'),
-        sharePage: reachableFrom(graph, sharePage),
-        laterDesigner: reachableFrom(graph, 'DesignerApp.tsx', true),
-      }
+      reach ??= reachOf(graph)
       return chunkOf(id, reach) === name ? name : null
     },
     debugName: name,
     priority: chunkNames.length - index + 1,
   }))
-  return [...firstLoads, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
+  const firstReads = { name: (id: string) => (id === sourceId('api/firstReads.ts') ? 'first-reads' : null), debugName: 'first-reads', priority: chunkNames.length + 2 }
+  return [firstReads, ...firstLoads, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
 }

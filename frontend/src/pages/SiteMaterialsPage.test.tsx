@@ -244,7 +244,7 @@ describe('SiteMaterialsPage', () => {
     expect(screen.queryByRole('button', { name: '記成支出：木皮' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '已到貨：木皮' }))
     fireEvent.click(await screen.findByRole('button', { name: '記成支出：木皮' }))
-    expect(screen.getByLabelText('付給誰')).toHaveValue('林木行')
+    expect(await screen.findByLabelText('付給誰')).toHaveValue('林木行')
     expect(screen.getByLabelText('備註（選填）')).toHaveValue('木皮')
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '9000' } })
     fireEvent.click(screen.getByRole('button', { name: '記成支出' }))

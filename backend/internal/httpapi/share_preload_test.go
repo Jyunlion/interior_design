@@ -173,7 +173,7 @@ func gunzipOrPlain(t *testing.T, recorder *httptest.ResponseRecorder) string {
 
 func TestPreloadedSourcesExistInFrontend(t *testing.T) {
 	t.Parallel()
-	for _, source := range append(slices.Collect(maps.Values(caseTabSources)), sharePageSource) {
+	for _, source := range slices.Concat(slices.Collect(maps.Values(caseTabSources)), slices.Collect(maps.Values(designerPageSources)), []string{sharePageSource, loginPageSource}) {
 		if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(source))); err != nil {
 			t.Errorf("preloaded source moved, update its path: %v", err)
 		}
@@ -186,7 +186,10 @@ func TestDesignerChunkNamesMatchTheBuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("chunk names moved, update routesChunk, homeChunk, caseChunk and designerChunk: %v", err)
 	}
-	if want := "const chunkNames = ['core', '" + routesChunk + "', 'shared', '" + designerChunk + "', '" + homeChunk + "', '" + caseChunk + "', '"; !strings.Contains(string(source), want) {
+	if want := "const chunkNames = ['core', '" + routesChunk + "', 'shared', '" + designerChunk + "', 'home-tools', 'case-tools', '" + homeChunk + "', '" + caseChunk + "', '"; !strings.Contains(string(source), want) {
+		t.Errorf("codeSplitting.ts has no %q", want)
+	}
+	if want := "? '" + firstReadsChunk + "' : null"; !strings.Contains(string(source), want) {
 		t.Errorf("codeSplitting.ts has no %q", want)
 	}
 }

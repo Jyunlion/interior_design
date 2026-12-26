@@ -139,3 +139,7 @@ export function prefetchQuoteCase(caseId: number): void {
     casePageApi.getSurfaces(caseId)
   })
 }
+
+export function prefetchCaseTab(caseId: number, param: string): void {
+  prefetch(() => tabRequests(caseId, resolveCaseTab(param)))
+}
