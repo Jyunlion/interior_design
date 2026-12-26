@@ -1,4 +1,5 @@
 import type { SearchAnswer } from '../api/types.ts'
+import { caseHistoryPath } from './caseHistoryPath.ts'
 import { progressMessage } from './clientMessages.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
@@ -84,6 +85,8 @@ function told(answer: SearchAnswer): Told {
       return paymentTold(answer)
     case 'progress':
       return progressTold(answer)
+    case 'history':
+      return { what: '確認紀錄', to: caseHistoryPath(answer.caseId), lines: ['業主哪一天確認、簽了什麼'] }
     default:
       return { what: '', to: `/cases/${answer.caseId}`, lines: [] }
   }
