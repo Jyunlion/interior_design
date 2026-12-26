@@ -600,7 +600,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		if summary.WeeklyReport, err = weeklyReportState(weeklyReport, c, now); err != nil {
 			return nil, err
 		}
-		work, err := parseUpcomingWork(upcoming)
+		work, err := parseUpcomingWork(upcoming, today)
 		if err != nil {
 			return nil, err
 		}

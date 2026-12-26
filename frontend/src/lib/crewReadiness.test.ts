@@ -51,6 +51,12 @@ describe('nothingMissingText', () => {
 })
 
 describe('readiness texts', () => {
+  it('counts the drawings nobody uploaded apart from the ones waiting for a signature', () => {
+    const gaps: ReadinessGap[] = [{ kind: 'drawing_missing', names: ['水電開關插座圖', '天花燈具圖'] }, { kind: 'drawing', id: 2, names: ['平面圖 第 1 版'] }]
+    expect(readinessDetail([crew('2026-12-24', gaps)])).toBe('泥作 12/24（四）進場，還缺 2 張圖、1 份圖面簽名')
+    expect(readinessGapText(gaps[0], '2026-12-24', today)).toBe('還沒有圖：水電開關插座圖、天花燈具圖')
+  })
+
   it('sums up the first crew and counts the others', () => {
     const gaps: ReadinessGap[] = [
       { kind: 'selections', names: ['浴室 壁磚', '門檻'], sent: true }, { kind: 'material', id: 1 }, { kind: 'drawing', id: 2 },

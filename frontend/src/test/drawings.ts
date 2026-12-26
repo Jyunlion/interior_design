@@ -1,4 +1,4 @@
-import type { CaseCrewAssignment, CaseDocument, CaseDrawingViews, DrawingPlan, DrawingReview, EarlierPins } from '../api/types.ts'
+import type { DrawingSet, CaseCrewAssignment, CaseDocument, CaseDrawingViews, DrawingPlan, DrawingReview, EarlierPins } from '../api/types.ts'
 import { vi } from 'vitest'
 
 export function drawing(id: number, title: string, changes: Partial<CaseDocument> = {}): CaseDocument {
@@ -30,6 +30,7 @@ type Server = {
   plan?: Partial<DrawingPlan>
   earlierPins?: EarlierPins
   reviews?: { enabled: boolean; reviews: DrawingReview[] }
+  set?: DrawingSet
   answer?: (sent: Sent) => unknown
 }
 
@@ -56,6 +57,9 @@ export function serveDrawings(server: Server): Sent[] {
       }
       if (path.endsWith('/drawing-views')) {
         return answered({ crews: [], views: [], ...server.crewViews })
+      }
+      if (path.endsWith('/drawing-set')) {
+        return answered(server.set ?? { sheets: [], hasTrades: true })
       }
       if (path.endsWith('/drawing-reviews')) {
         return answered(server.reviews ?? { enabled: false, reviews: [] })

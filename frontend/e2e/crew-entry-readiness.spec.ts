@@ -142,5 +142,18 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
     await client.close()
   })
 
+  await test.step('a drawing nobody made yet is asked for before the crew comes, and one upload settles it', async () => {
+    await page.reload()
+    await expect(row.getByText('還沒有圖：天花燈具圖')).toBeVisible()
+    await row.getByRole('link', { name: '補圖' }).click()
+    const needed = page.getByRole('region', { name: '師傅進場前要有的圖' })
+    await expect(needed.getByText('還缺 1 張')).toBeVisible()
+    await needed.getByLabel('上傳天花燈具圖').setInputFiles({ name: 'IMG_0412.png', mimeType: 'image/png', buffer: png })
+    await expect(needed.getByText('都有了 2 張')).toBeVisible()
+    await page.goto(`/cases/${created.id}?tab=schedule#schedule-${electrician.id}`)
+    await expect(row.getByText('業主還沒簽圖面：配電圖 第 2 版')).toBeVisible()
+    await expect(row.getByText(/還沒有圖/)).toHaveCount(0)
+  })
+
   expect(failures).toEqual([])
 })
