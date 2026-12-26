@@ -22,6 +22,7 @@ const (
 type SiteVisit struct {
 	CaseName string              `json:"caseName"`
 	Archived bool                `json:"archived,omitempty"`
+	Sample   bool                `json:"sample,omitempty"`
 	Day      string              `json:"day"`
 	Crews    []SiteVisitCrew     `json:"crews"`
 	Photos   []SiteVisitPhotos   `json:"photos"`
@@ -119,7 +120,7 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	var measured, items = byCase[Measurement]{}, byCase[ClientItem]{}
 	err := s.TogetherWithMain(ctx,
 		func(ctx context.Context) error {
-			err := s.db.QueryRowContext(ctx, `SELECT name, archived_at IS NOT NULL FROM cases WHERE id = ?`, caseID).Scan(&visit.CaseName, &visit.Archived)
+			err := s.db.QueryRowContext(ctx, `SELECT name, archived_at IS NOT NULL, is_sample FROM cases WHERE id = ?`, caseID).Scan(&visit.CaseName, &visit.Archived, &visit.Sample)
 			return notFoundIfNoRows(err)
 		},
 		readInto(&schedule, func(ctx context.Context) ([]CrewAssignment, error) {

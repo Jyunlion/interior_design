@@ -88,13 +88,13 @@ var placedPhoneAgreementColumns = `said.id, said.kind, said.said, said.crew_name
 	a.id, COALESCE(a.trade, ''), CASE WHEN a.id IS NOT NULL THEN CAST(` + crewEntryDayOf("a") + ` AS TEXT) END, COALESCE(a.ends_on, '')
 	FROM crew_phone_agreements said LEFT JOIN cases c ON c.id = said.case_id LEFT JOIN crew_assignments a ON a.id = said.crew_assignment_id`
 
-func scanPlacedPhoneAgreement(row rowScanner) (PlacedPhoneAgreement, error) {
+func scanPlacedPhoneAgreement(row rowScanner, leading ...any) (PlacedPhoneAgreement, error) {
 	var agreement PlacedPhoneAgreement
 	var agreedAt string
 	var toldAt sql.NullString
 	var visitID sql.NullInt64
 	visit := PhoneAgreementVisit{}
-	if err := row.Scan(&agreement.ID, &agreement.Kind, &agreement.Text, &agreement.CrewName, &agreedAt, &toldAt, &agreement.CaseID, &agreement.CaseName, &visitID, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn); err != nil {
+	if err := row.Scan(append(leading, &agreement.ID, &agreement.Kind, &agreement.Text, &agreement.CrewName, &agreedAt, &toldAt, &agreement.CaseID, &agreement.CaseName, &visitID, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn)...); err != nil {
 		return agreement, err
 	}
 	agreement.AgreedAt, agreement.ToldAt = mustParseTime(agreedAt), parseTime(toldAt)
@@ -223,6 +223,10 @@ func (s *Store) RecordPhoneAgreement(ctx context.Context, input PhoneAgreementIn
 
 func (s *Store) MarkPhoneAgreementTold(ctx context.Context, id int64) error {
 	return s.changePhoneAgreement(ctx, "mark phone agreement told", `UPDATE crew_phone_agreements SET told_at = ? WHERE id = ?`, s.timestamp(), id)
+}
+
+func (s *Store) ForgetPhoneAgreementTold(ctx context.Context, id int64) error {
+	return s.changePhoneAgreement(ctx, "forget phone agreement told", `UPDATE crew_phone_agreements SET told_at = NULL WHERE id = ?`, id)
 }
 
 func (s *Store) DeletePhoneAgreement(ctx context.Context, id int64) error {

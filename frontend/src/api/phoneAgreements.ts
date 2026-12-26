@@ -7,5 +7,6 @@ export const phoneAgreementsApi = {
   record: (input: PhoneAgreementInput) => request<PlacedPhoneAgreement>('POST', '/phone-agreements', phoneAgreementInput(input)),
   confirm: (visitId: number, confirmed: boolean) => request<CrewAssignment>('PUT', `/schedule/${visitId}/phone-confirmation`, phoneConfirmationInput({ confirmed })),
   told: (id: number) => request<void>('POST', `/phone-agreements/${id}/told`),
+  untold: (id: number) => request<void>('DELETE', `/phone-agreements/${id}/told`),
   remove: (id: number) => request<void>('DELETE', `/phone-agreements/${id}`),
 }

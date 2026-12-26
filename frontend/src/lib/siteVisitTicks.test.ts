@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadTicks, saveTicks } from './siteVisitTicks.ts'
+import { casesTickedOn, loadTicks, saveTicks } from './siteVisitTicks.ts'
 
 describe('到場清單的勾', () => {
   afterEach(() => localStorage.clear())
@@ -16,5 +16,13 @@ describe('到場清單的勾', () => {
     expect(loadTicks(7, '2026-12-23')).toEqual({})
     saveTicks(7, '2026-12-23', {})
     expect(localStorage.length).toBe(0)
+  })
+
+  it('找得到當天勾過的案子，昨天勾的不算', () => {
+    saveTicks(12, '2026-12-23', { 'look:1:0': true })
+    saveTicks(7, '2026-12-23', { 'look:1:0': true })
+    saveTicks(8, '2026-12-22', { 'look:1:0': true })
+    localStorage.setItem('other', '1')
+    expect(casesTickedOn('2026-12-23')).toEqual([7, 12])
   })
 })

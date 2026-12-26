@@ -134,7 +134,7 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 
 func studioWidePaths(realCase, newCase, contact int64) []string {
 	paths := []string{
-		"/api/activity", "/api/todos/due", "/api/client-intakes", "/api/backup-status", "/api/studio", "/api/studio/next-quote", "/api/receivables", "/api/leads", "/api/crews",
+		"/api/activity", "/api/day-wrap-up", "/api/todos/due", "/api/client-intakes", "/api/backup-status", "/api/studio", "/api/studio/next-quote", "/api/receivables", "/api/leads", "/api/crews",
 		"/api/crew-contacts", "/api/crew-book", "/api/crew-name-dismissals", "/api/stop-notices", "/api/payables/due", "/api/payouts", "/api/overpayments", "/api/material-orders", "/api/site-materials", "/api/materials",
 		"/api/borrowed-samples", "/api/borrowed-samples/due", "/api/inspirations", "/api/portfolio", "/api/task-snoozes", "/api/shift-notices", "/api/work-standards", "/api/catalog", "/api/expense-payees", "/api/feedback", "/api/holiday-coverage",
 		"/api/vendor-checks?month=2026-11", "/api/vendor-checks?month=2026-12",

@@ -10,10 +10,11 @@ import (
 
 func (a *api) registerPhoneAgreements(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/phone-agreements/draft":      a.draftPhoneAgreement,
-		"POST /api/phone-agreements":           a.recordPhoneAgreement,
-		"POST /api/phone-agreements/{id}/told": a.changePhoneAgreement(a.store.MarkPhoneAgreementTold),
-		"DELETE /api/phone-agreements/{id}":    a.changePhoneAgreement(a.store.DeletePhoneAgreement),
+		"GET /api/phone-agreements/draft":        a.draftPhoneAgreement,
+		"POST /api/phone-agreements":             a.recordPhoneAgreement,
+		"POST /api/phone-agreements/{id}/told":   a.changePhoneAgreement(a.store.MarkPhoneAgreementTold),
+		"DELETE /api/phone-agreements/{id}/told": a.changePhoneAgreement(a.store.ForgetPhoneAgreementTold),
+		"DELETE /api/phone-agreements/{id}":      a.changePhoneAgreement(a.store.DeletePhoneAgreement),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import { draftText, dropQuickDraft, opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { canSendLater, onQuickSend, sendAgain, sendingDraft } from '../../lib/quickSend.ts'
+import { wrapUpPath } from '../../lib/wrapUpPath.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import SpotReminder from '../spots/SpotReminder.tsx'
 import QuickIcon, { type QuickShape } from './QuickIcon.tsx'
@@ -133,9 +134,14 @@ function QuickMenu({ chosen, today, onStart, onMeasure, onContinue }: Props) {
         )}
       </div>
       {chosen && <SpotReminder key={chosen.id} of={{ id: chosen.id, name: chosen.name, archivedAt: null }} today={today} />}
-      <Link className="button button--quiet button--block" to="/cases/new" replace>
-        ＋ 新增案件
-      </Link>
+      <div className="button-row button-row--split">
+        <Link className="button button--quiet" to="/cases/new" replace>
+          ＋ 新增案件
+        </Link>
+        <Link className="button button--quiet" to={wrapUpPath} replace>
+          今天收尾
+        </Link>
+      </div>
     </>
   )
 }

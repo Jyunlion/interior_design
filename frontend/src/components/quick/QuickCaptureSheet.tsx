@@ -21,6 +21,7 @@ import { store } from '../../lib/deviceStore.ts'
 export type QuickCaptureSheetProps = {
   opener: RefObject<HTMLElement | null>
   pageCase?: { id: number; name: string }
+  start?: QuickDraft
   onClose: () => void
   onLeave: () => void
 }
@@ -29,10 +30,10 @@ type Step = { draft: QuickDraft; files: File[] }
 
 const titles: Record<QuickKind, string> = { ...quickKinds, log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失' }
 
-function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureSheetProps) {
+function QuickCaptureSheet({ opener, pageCase, start: unfinished, onClose, onLeave }: QuickCaptureSheetProps) {
   const [today] = useState(todayInTaipei)
   const { cases, chosen, phase, choose, reload } = useQuickCases(pageCase)
-  const [step, setStep] = useState<Step | null>(null)
+  const [step, setStep] = useState<Step | null>(unfinished ? { draft: unfinished, files: [] } : null)
   const [record, setRecord] = useState<QuickRecord | null>(null)
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState('')

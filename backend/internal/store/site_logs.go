@@ -203,11 +203,11 @@ func captionLogPhotos(tx *Tx, input SiteLogInput) {
 
 const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at, crews, ` + logCaptionsByPhoto
 
-func scanSiteLog(row interface{ Scan(...any) error }) (SiteLog, error) {
+func scanSiteLog(row interface{ Scan(...any) error }, extra ...any) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
 	var createdAt, crews, captions string
-	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt, &crews, &captions); err != nil {
+	if err := row.Scan(append([]any{&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt, &crews, &captions}, extra...)...); err != nil {
 		return SiteLog{}, err
 	}
 	if crews != "" {

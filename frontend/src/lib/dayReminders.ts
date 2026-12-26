@@ -60,3 +60,11 @@ function newClientMeetingMessage({ clientName, startsOn, startsAt, place }: Appo
   ]
   return toClient(clientName ?? '', lines.filter(Boolean).join('\n'))
 }
+
+export function rememberReminded(today: string, key: string): void {
+  saveReminded(today, [...loadReminded(today).filter((other) => other !== key), key])
+}
+
+export function forgetReminded(today: string, key: string): void {
+  saveReminded(today, loadReminded(today).filter((other) => other !== key))
+}
