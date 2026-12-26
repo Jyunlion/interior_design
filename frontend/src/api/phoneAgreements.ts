@@ -1,4 +1,4 @@
-import { phoneAgreementInput } from './inputs.ts'
+import { phoneAgreementInput } from './pageInputs.ts'
 import { request } from './request.ts'
 import type { PhoneAgreementDraft, PhoneAgreementInput, PhoneAgreementPlace, PlacedPhoneAgreement } from './types.ts'
 

@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { scheduleDraftInput } from './inputs.ts'
+import { scheduleDraftInput } from './pageInputs.ts'
 import type { ScheduleDraft, ScheduleDraftInput, ScheduleDraftResult } from './types.ts'
 
 const pathOf = (caseId: number) => `/cases/${caseId}/schedule-draft`

@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { weeklyReportInput, weeklyReportReminderInput } from './inputs.ts'
+import { weeklyReportInput, weeklyReportReminderInput } from './pageInputs.ts'
 import type { WeeklyReportInput, WeeklyReportReminderInput, WeeklyReports } from './types.ts'
 
 export const weeklyReportsApi = {

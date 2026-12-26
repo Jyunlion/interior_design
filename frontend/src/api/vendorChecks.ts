@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { vendorCheckInput, vendorCheckPayInput } from './inputs.ts'
+import { vendorCheckInput, vendorCheckPayInput } from './pageInputs.ts'
 import type { VendorCheckInput, VendorCheckPayInput, VendorMonth, VendorStatement } from './types.ts'
 
 export const vendorChecksApi = {

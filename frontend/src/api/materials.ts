@@ -1,5 +1,6 @@
 import { request } from './client.ts'
-import { materialInput, selectionTradeInput } from './inputs.ts'
+import { selectionTradeInput } from './inputs.ts'
+import { materialInput } from './pageInputs.ts'
 import type { Material, MaterialInput, ProposalItemInput, SavedMaterial, SelectionInput, SelectionTradeInput } from './types.ts'
 
 export const materialsApi = {

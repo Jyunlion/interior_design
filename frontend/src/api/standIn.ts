@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { standInChoiceInput, standInPhoneInput, standInToldInput, visitAnswersSeenInput, visitAsksInput } from './inputs.ts'
+import { standInChoiceInput, standInPhoneInput, standInToldInput, visitAnswersSeenInput, visitAsksInput } from './pageInputs.ts'
 import type { StandIn, StandInChoiceInput, StandInPhoneInput, StandInToldInput } from './types.ts'
 
 export type StandInPlace = { visitId: number; from: string }

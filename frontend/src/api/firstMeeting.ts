@@ -1,5 +1,5 @@
 import { request } from './client.ts'
-import { firstMeetingAnswerInput, firstMeetingApplyInput, firstMeetingPhotosInput, firstMeetingQuestionInput, firstMeetingRetireInput } from './inputs.ts'
+import { firstMeetingAnswerInput, firstMeetingApplyInput, firstMeetingPhotosInput, firstMeetingQuestionInput, firstMeetingRetireInput } from './pageInputs.ts'
 import type { FirstMeeting, FirstMeetingAnswer, FirstMeetingApplyInput, FirstMeetingPhotosInput, FirstMeetingQuestion } from './types.ts'
 
 export const firstMeetingApi = {

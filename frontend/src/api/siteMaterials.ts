@@ -1,4 +1,4 @@
-import { materialOrdersAskedInput } from './inputs.ts'
+import { materialOrdersAskedInput } from './pageInputs.ts'
 import { request } from './request.ts'
 import type { MaterialOrder, MaterialOrderAsk, SiteMaterials } from './types.ts'
 
