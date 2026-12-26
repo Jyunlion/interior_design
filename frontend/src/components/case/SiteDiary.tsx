@@ -58,7 +58,9 @@ function SiteDiary({ caseData, logs, schedule, progressToken }: Props) {
     }
   }
 
-  const days = (shown: SiteLog[]) => shown.map((log) => <DiaryDay key={log.id} log={log} crews={crewsThere(log, schedule)} kept={kept} seenByClient={seenByClient(log, progressToken)} onOpen={viewing.open} />)
+  const firstShown = (searching ? found : logs).find(({ photoIds }) => photoIds.length > 0)
+
+  const days = (shown: SiteLog[]) => shown.map((log) => <DiaryDay key={log.id} log={log} first={log === firstShown} crews={crewsThere(log, schedule)} kept={kept} seenByClient={seenByClient(log, progressToken)} onOpen={viewing.open} />)
 
   return (
     <>

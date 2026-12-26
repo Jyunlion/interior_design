@@ -26,7 +26,7 @@
 ## 技術
 - 版面計算是純函式（`lib/boardLayout.ts`，斷行在 `lib/boardText.ts`），畫圖在 `lib/boardDrawing.ts`；要放哪些在 `lib/materialBoard.ts`。整頁延後載入，後端沒有改。
 - 畫面上看到的就是同一張 canvas，輸出 JPEG（品質 0.92），不會和預覽不一樣。
-- 主照用原圖，其餘用 `?size=screen`；照片與標誌都來自同一個網域，canvas 不會被瀏覽器鎖住。照片方向由瀏覽器依 EXIF 處理。
+- 先用 `?size=thumb` 畫出來，再換成清楚的：主照用原圖，其餘用 `?size=screen`；照片與標誌都來自同一個網域，canvas 不會被瀏覽器鎖住。照片方向由瀏覽器依 EXIF 處理。
 - iPhone：canvas 最多 460 萬像素，遠低於 Safari 的 1,670 萬上限；離開頁面時釋放。圖片在按下時才轉檔，若系統說要再按一次，圖已經做好，第二下就會打開分享。
 
 ## 重大決策（已照建議處理）
