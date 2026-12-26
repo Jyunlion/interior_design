@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client.ts'
@@ -55,6 +55,22 @@ describe('TodayAgenda', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+  })
+
+  it.each([
+    ['一個工地直接開那案', [crew(5, '木作', '2026-12-20', '2026-12-28')], [], '/cases/1/site-visit'],
+    ['兩個工地先選', [crew(5, '木作', '2026-12-20', '2026-12-28')], [visit(1, '15:00', '討論')], '/site-visit'],
+  ])('到場清單：%s', async (_, crews, visits, path) => {
+    stubToday({ crews, visits })
+    renderAgenda()
+    await waitFor(() => expect(screen.getByRole('link', { name: '到場清單 ›' })).toHaveAttribute('href', path))
+  })
+
+  it('沒有工地要去就不出現到場清單', async () => {
+    stubToday({ crews: [], visits: [visit(4, '11:00', '', { intakeId: 9, caseId: 0 })] })
+    renderAgenda()
+    await screen.findByRole('link', { name: /新客見面/ })
+    expect(screen.queryByRole('link', { name: '到場清單 ›' })).toBeNull()
   })
 
   it('says who comes when: visits by time, crews entering, crews at work, then deliveries', async () => {

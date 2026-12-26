@@ -16,6 +16,7 @@ export const caseParts = [
   'appointments',
   'design-overview',
   'site-logs',
+  'site-visit',
   'photo-spots',
   'plan-spots',
   'inspirations',

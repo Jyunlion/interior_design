@@ -4463,6 +4463,7 @@ export type QuickRecordInput = {
   punchRoom?: PunchRoomInput
   punchRecheck?: PunchRecheckInput
   photoDimensions?: PhotoDimensionsInput
+  photoItem?: PhotoItemShotInput
 }
 
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
@@ -5196,3 +5197,26 @@ export type NextQuoteTerms = {
   terms: string
   from?: { quoteId: number; caseId: number; caseName: string; version: number; status: QuoteStatus }
 }
+export type SiteVisitCrew = { id: number; trade: string; crewName: string; entersOn: string; standards: string[] }
+export type SiteVisitPhotoItem = { id: number; name: string; takenToday?: boolean }
+export type SiteVisitPhotos = { assignmentId: number; trade: string; coveredBy: { trade: string; entersOn: string } | null; items: SiteVisitPhotoItem[] }
+export type SiteVisitSpot = { id: number; name: string; lastTakenOn: string; due: boolean }
+export type SiteVisitDefect = { id: number; location: string; description: string }
+export type SiteVisitQuestion = { id: number; trade: string; crewName: string; description: string; waiting: boolean; answered?: boolean }
+export type SiteVisitMeasure = { space: string; gaps: { of: 'window' | 'door' | 'ceiling'; side: 'width' | 'height' }[] }
+export type SiteVisitItem = { id: number; name: string; gaps: ClientItemSizeGap[] }
+export type SiteVisitTodo = { id: number; title: string; dueOn: string; done: boolean }
+export type SiteVisit = {
+  caseName: string
+  archived?: boolean
+  day: string
+  crews: SiteVisitCrew[]
+  photos: SiteVisitPhotos[]
+  spots: SiteVisitSpot[]
+  defects: SiteVisitDefect[]
+  issues: SiteVisitQuestion[]
+  measures: SiteVisitMeasure[]
+  items: SiteVisitItem[]
+  todos: SiteVisitTodo[]
+}
+export type PhotoItemShotInput = { itemId: number; photoId: number }

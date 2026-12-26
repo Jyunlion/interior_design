@@ -79,6 +79,14 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(page.getByText('這裡要連線才看得到')).toBeVisible()
   })
 
+  await test.step('the list for today opens and a tick on it is still there after a reload', async () => {
+    const seen = page.getByRole('region', { name: '要看的' }).getByRole('checkbox').first()
+    await page.goto(`/cases/${caseId}/site-visit`)
+    await seen.check()
+    await page.reload()
+    await expect(seen).toBeChecked()
+  })
+
   await test.step('a page without kept data asks for a connection, and client links are left alone', async () => {
     await page.goto('/money')
     await expect(page.getByText('這裡要連線才看得到，連上後會自己打開。')).toBeVisible()

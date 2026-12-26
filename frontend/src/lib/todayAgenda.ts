@@ -2,6 +2,7 @@ import type { Appointment, Case, CrewAssignment } from '../api/types.ts'
 import { appointmentDayLabel } from './appointments.ts'
 import { materialOrderCasePath } from './materialOrders.ts'
 import { addDays, doneOnDay, formatDay, scheduledCrewsOnDay, schedulePath } from './schedule.ts'
+import { siteVisitPath } from './siteVisitPath.ts'
 
 export type AgendaRow = {
   key: string
@@ -75,6 +76,11 @@ export function nextVisit(visits: Appointment[], today: string): Appointment | n
 export function nextVisitText({ startsOn, startsAt, intakeId, caseName, title }: Appointment, today: string): string {
   const who = intakeId ? `見${caseName || '新客'}` : `${caseName} 業主${title}`
   return [appointmentDayLabel(startsOn, today) || formatDay(startsOn), startsAt, who].filter(Boolean).join(' ')
+}
+
+export function siteListPath(visits: Appointment[], crews: CrewAssignment[], today: string): string | null {
+  const sites = [...visits.filter(({ startsOn }) => startsOn === today), ...scheduledCrewsOnDay(crews, today)].map(({ caseId }) => caseId).filter(Boolean)
+  return sites.length === 0 ? null : siteVisitPath(sites.every((id) => id === sites[0]) ? sites[0] : undefined)
 }
 
 export function agendaRows(visits: Appointment[], crews: CrewAssignment[], cases: Case[], today: string): AgendaRow[] {

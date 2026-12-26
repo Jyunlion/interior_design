@@ -221,6 +221,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: '開關插座', exact: true }).click()
     await designer.check('一個空間的加一項')
     await designer.open('材質板', `/cases/${caseId}/board`)
+    await designer.open('到場清單', `/cases/${caseId}/site-visit`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
     const { savedId: rentId } = await apiCall<{ savedId: number }>(page, 'POST', '/studio-costs', { name: `房租${suffix}`, amount: 1, day: 31, everyMonths: 1, fromMonth: taipeiToday().slice(0, 7), lastMonth: '' })

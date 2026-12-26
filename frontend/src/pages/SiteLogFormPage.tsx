@@ -25,6 +25,7 @@ import { randomKey } from '../lib/randomKey.ts'
 import { laborReportsOn } from '../lib/stopDays.ts'
 import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, crewsOnDay, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
 import { siteLogAnchor } from '../lib/siteLogs.ts'
+import { readVisitLog } from '../lib/siteVisit.ts'
 import { offReason } from '../lib/workCalendar.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { allOf, useLoaded } from '../lib/useLoaded.ts'
@@ -42,10 +43,11 @@ function SiteLogFormPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [draft] = useState(() => readSiteLogDraft(location.state))
+  const [fromVisit] = useState(() => (params.logId ? null : readVisitLog(location.state)))
   const keepsLocalDraft = logId === null && draft === null
   const [restored, setRestored] = useState(() => (keepsLocalDraft ? loadLocalSiteLog(caseId) : null))
   const [logDate, setLogDate] = useState(draft?.logDate ?? restored?.logDate ?? todayInTaipei())
-  const [summary, setSummary] = useState(draft?.summary ?? restored?.summary ?? '')
+  const [summary, setSummary] = useState(() => appendLines(draft?.summary ?? restored?.summary ?? '', fromVisit?.lines ?? []))
   const [concealedWork, setConcealedWork] = useState(restored?.concealedWork ?? false)
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [stopReason, setStopReason] = useState<StopReason | ''>(restored?.stopReason ?? '')
@@ -96,6 +98,12 @@ function SiteLogFormPage() {
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId, logId])
+
+  useEffect(() => {
+    if (fromVisit && location.state !== null) {
+      void navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [fromVisit, location, navigate])
 
   useEffect(() => {
     if (keepsLocalDraft) {
@@ -249,6 +257,7 @@ function SiteLogFormPage() {
       <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
       {logId !== null && loading && <ErrorText message={error} />}
       {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容。</p>}
+      {fromVisit && fromVisit.lines.length > 0 && <p className="notice">已帶入到場清單做完的事。{fromVisit.leftOut && '師傅問的和自己的待辦沒有帶進來，業主可能看得到日誌。'}</p>}
       {restored && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的內容。`} action="清空重寫" onDiscard={discardRestored} />}
       {!loading && (
         <form ref={form} className="log-form" onSubmit={handleSubmit}>

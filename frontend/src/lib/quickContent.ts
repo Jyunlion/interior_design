@@ -5,6 +5,7 @@ import { describedPunch } from './punch.ts'
 import type { MeasureDraft } from './photoDimensions.ts'
 import type { RecheckDraft } from './punchWalk.ts'
 import type { SpotDraft } from './photoSpots.ts'
+import type { ConcealedDraft } from './siteVisit.ts'
 import { punchAnchor } from './planPins.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
@@ -51,6 +52,10 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
     const { photoIds, ...drawn } = draft.value as MeasureDraft
     return { ...record, photoDimensions: { photoId: photoIds[0], ...drawn } }
   }
+  if (draft.kind === 'concealed') {
+    const { itemId, photoIds } = draft.value as ConcealedDraft
+    return { ...record, photoItem: { itemId, photoId: photoIds[0] } }
+  }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
 
@@ -81,11 +86,14 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
     const { space, lines } = draft.value as MeasureDraft
     return [`${space}丈量照片`, lines.length > 0 ? `${lines.length} 條尺寸` : ''].filter(Boolean).join('，')
   }
+  if (draft.kind === 'concealed') {
+    return `封起來前的照片：${(draft.value as ConcealedDraft).name}`
+  }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`
 }
 
 export function recordPath(draft: QuickDraft, record: QuickRecord): string {
-  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}`, measure: '/measurements' }
+  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}`, measure: '/measurements', concealed: '/site-visit' }
   return `/cases/${draft.caseId}${places[draft.kind]}`
 }
