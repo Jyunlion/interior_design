@@ -7,6 +7,7 @@ import { freshReplies, type ReplyFeed } from '../lib/freshReplies.ts'
 import { focusIsLost, focusRegion } from '../lib/focus.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
+import { beginRound } from '../lib/taskRound.ts'
 import type { SnoozedEntry, SnoozeTarget } from '../lib/taskSnooze.ts'
 import type { HomeTaskList } from '../lib/useHomeTasks.ts'
 import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
@@ -114,7 +115,13 @@ function TodayTasks({ cases, list, notices = [], onReminded, replies, children }
   const others = later.find(({ place }) => place === 'other')?.tasks.length ?? 0
   const folded = notices.length > 0 && others + notices.length > 1
   const groups = folded && others === 0 ? [...later, otherGroup] : later
-  const actions: RowActions = { cases, today: todayInTaipei(), onReminded, onSnooze: (home, items, until) => void postpone(home, items, until) }
+  const actions: RowActions = {
+    cases,
+    today: todayInTaipei(),
+    onReminded,
+    onSnooze: (home, items, until) => void postpone(home, items, until),
+    onOpen: ({ key }) => beginRound({ tasks: visible, cases, openedKey: key }),
+  }
 
   useEffect(() => {
     if (settled.message && focusIsLost()) {

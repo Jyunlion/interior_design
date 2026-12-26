@@ -42,8 +42,9 @@ async function expectStoppedAt(page: Page, title: string) {
   const heading = page.locator('.timeline__step .group__title').filter({ hasText: title }).first()
   await expect(async () => {
     const top = (await heading.boundingBox())?.y ?? -1
-    expect(top).toBeGreaterThan(56)
-    expect(top).toBeLessThan(200)
+    const header = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop))
+    expect(top).toBeGreaterThan(header)
+    expect(top).toBeLessThan(header + 144)
   }).toPass({ timeout: 5000 })
 }
 

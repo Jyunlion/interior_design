@@ -96,6 +96,13 @@ function sharedGet<T>(path: string): Promise<T> {
   return promise
 }
 
+const savedWatchers = new Set<() => void>()
+
+export function whenSaved(watcher: () => void): () => void {
+  savedWatchers.add(watcher)
+  return () => savedWatchers.delete(watcher)
+}
+
 const addsOnly = /^\/auth\/|\/(?:quick-records|photos)$/
 
 export function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -104,7 +111,10 @@ export function request<T>(method: string, path: string, body?: unknown): Promis
   }
   sharedGets.clear()
   const sent = kept.since && !addsOnly.test(path) ? kept.check().then(() => send<T>(method, path, body)) : send<T>(method, path, body)
-  return sent.finally(() => sharedGets.clear())
+  return sent.finally(() => {
+    sharedGets.clear()
+    savedWatchers.forEach((watcher) => watcher())
+  })
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {

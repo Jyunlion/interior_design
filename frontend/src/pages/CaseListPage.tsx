@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
@@ -21,6 +21,7 @@ import { answeredIntakeIds } from '../lib/leads.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
 import { splitListed } from '../lib/recentActivity.ts'
+import { endRound } from '../lib/taskRound.ts'
 import { useActivity } from '../lib/useActivity.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -97,6 +98,7 @@ function CaseListPage() {
   const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
 
   useWhenRecorded(null, load)
+  useEffect(endRound, [])
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
