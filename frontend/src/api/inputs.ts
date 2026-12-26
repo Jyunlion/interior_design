@@ -433,3 +433,7 @@ export const payoutsFinishInput = only<PayoutsFinishInput>({ ids: true })
 import type { LaterItemInput, LaterItemsInput } from './types.ts'
 export const laterItemInput = only<LaterItemInput>({ key: true, left: true, item: true })
 export const laterItemsInput = only<LaterItemsInput>({ batch: true, taxRate: true, items: true })
+import type { LearnCostItem, LearnCostsInput, UnlearnCostsInput } from './caseLookback.ts'
+export const learnCostItem = only<LearnCostItem>({ id: true, from: true, to: true })
+export const learnCostsInput = only<LearnCostsInput>({ trade: true, items: true })
+export const unlearnCostsInput = only<UnlearnCostsInput>({ trade: true })

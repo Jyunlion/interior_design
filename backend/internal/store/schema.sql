@@ -2193,3 +2193,4 @@ ALTER TABLE line_items ADD COLUMN IF NOT EXISTS selection_unit_delta BIGINT NOT 
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS selection_spec_before TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS quoted_at TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS asked_at TEXT;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS learned_costs TEXT NOT NULL DEFAULT '[]';

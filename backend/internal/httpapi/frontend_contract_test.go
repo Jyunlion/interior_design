@@ -16,6 +16,9 @@ import (
 )
 
 var frontendInputTypes = map[string]any{
+	"LearnCostItem":               store.LearnCostItem{},
+	"LearnCostsInput":             store.LearnCostsInput{},
+	"UnlearnCostsInput":           store.UnlearnCostsInput{},
 	"CashBalanceInput":            store.CashBalanceInput{},
 	"CrewMemoInput":               store.CrewMemoInput{},
 	"CrewBankAccount":             store.CrewBankAccount{},

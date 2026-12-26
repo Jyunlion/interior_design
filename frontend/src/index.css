@@ -1883,6 +1883,21 @@ details > summary {
   white-space: nowrap;
 }
 
+@media screen {
+  .report-table__case {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media print {
+  .report-table__case {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
 .report-table__sub {
   display: block;
   color: var(--muted);

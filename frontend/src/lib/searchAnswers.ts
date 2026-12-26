@@ -1,5 +1,6 @@
 import type { SearchAnswer } from '../api/types.ts'
 import { caseHistoryPath } from './caseHistoryPath.ts'
+import { caseLookbackPath, lookbackName } from './caseLookbackPath.ts'
 import { progressMessage } from './clientMessages.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
@@ -87,6 +88,8 @@ function told(answer: SearchAnswer): Told {
       return progressTold(answer)
     case 'history':
       return { what: '確認紀錄', to: caseHistoryPath(answer.caseId), lines: ['業主哪一天確認、簽了什麼'] }
+    case 'lookback':
+      return { what: lookbackName, to: caseLookbackPath(answer.caseId), lines: ['賺多少、哪個工種報少了'] }
     default:
       return { what: '', to: `/cases/${answer.caseId}`, lines: [] }
   }

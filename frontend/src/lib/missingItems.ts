@@ -1,4 +1,4 @@
-import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
+import type { QuoteUsualItems, TradeLesson, UsualItem } from '../api/types.ts'
 import { formatMoney, halfWidth } from './format.ts'
 import type { DraftItem } from './items.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
@@ -167,7 +167,25 @@ export function splitDetails(needed: MissingItem[]): MissingGroups {
   return { main: needed.filter(({ detail }) => !detail), details }
 }
 
-export function missingTitle({ main, details }: MissingGroups): string {
+const lessonKey = ({ key }: TradeLesson) => `lesson:${key}`
+
+export type QuoteLesson = { keys: string[]; trade: string; text: string }
+
+export function relevantLessons(usual: QuoteUsualItems | null, items: DraftItem[]): QuoteLesson[] {
+  const quoted = new Set(items.filter((item) => item.name.trim() !== '' && !item.deduction).map((item) => tradeKey(item.trade)))
+  return (usual?.lessons ?? [])
+    .filter((lesson) => quoted.has(lesson.key) && !usual?.unneeded.includes(lessonKey(lesson)))
+    .map((lesson) => ({ keys: [lessonKey(lesson)], trade: lesson.trade, text: `最近 ${lesson.cases} 案實際比報的多花約 ${lesson.percent}%` }))
+}
+
+export function missingTitle({ main, details }: MissingGroups, lessons: QuoteLesson[] = []): string {
+  const taught = lessons.length > 0 ? `${lessons.map(({ trade }) => trade).join('、')}以前報少了` : ''
+  if (taught && main.length === 0) {
+    return taught
+  }
+  if (taught) {
+    return `可能漏了 ${main.length} 項，${taught}`
+  }
   if (main.length > 0) {
     return `可能漏了 ${main.length} 項`
   }

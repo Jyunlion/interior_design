@@ -162,7 +162,7 @@ func (s *Store) SearchAnswers(ctx context.Context, query string) (SearchAnswers,
 		for i, term := range terms {
 			ask, known := domain.AskOf(term)
 			asked := matchingAll(cases, slices.Delete(slices.Clone(terms), i, i+1))
-			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && ask.Kind != domain.AskSpace && ask.Kind != domain.AskHistory) {
+			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && !slices.Contains([]domain.AskKind{domain.AskSpace, domain.AskHistory, domain.AskLookback}, ask.Kind)) {
 				continue
 			}
 			asks := []domain.SearchAsk{ask}
@@ -207,6 +207,14 @@ func (s *Store) answersTo(ctx context.Context, ask domain.SearchAsk, known bool,
 		answers := make([]SearchAnswer, len(cases))
 		for i, c := range cases {
 			answers[i] = c.answer(domain.AskHistory)
+		}
+		return answers, nil
+	case domain.AskLookback:
+		answers := []SearchAnswer{}
+		for _, c := range cases {
+			if c.state != CaseRunning {
+				answers = append(answers, c.answer(domain.AskLookback))
+			}
 		}
 		return answers, nil
 	default:

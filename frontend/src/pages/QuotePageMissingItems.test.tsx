@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Quote } from '../api/types.ts'
+import type { Quote, TradeLesson } from '../api/types.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote = {
@@ -19,11 +19,11 @@ const usual = {
   items: [cleaning, covering],
 }
 
-function renderQuote({ status = 'draft', markStatus = 200 } = {}) {
+function renderQuote({ status = 'draft', markStatus = 200, lessons = [] as TradeLesson[] } = {}) {
   const calls: { path: string; body: unknown }[] = []
   const answer = (path: string): unknown => {
     if (path.endsWith('/usual-items')) {
-      return usual
+      return { ...usual, lessons }
     }
     if (path.endsWith('/unneeded-items')) {
       return { unneeded: [] }
@@ -138,5 +138,15 @@ describe('QuotePage missing items', () => {
     const calls = renderQuote({ status: 'sent' })
     await screen.findByText(/預覽業主畫面/)
     expect(calls.some(({ path }) => path.endsWith('/usual-items'))).toBe(false)
+  })
+
+  it('以前報少的工種收在同一塊，按知道了就收起並記住', async () => {
+    const calls = renderQuote({ lessons: [{ key: '水電', trade: '水電', cases: 2, percent: 12 }] })
+    const summary = await screen.findByText('可能漏了 2 項，水電以前報少了', { selector: '.missing-items__title' })
+    fireEvent.click(summary)
+    expect(screen.getByRole('list', { name: '以前報少的工種' })).toHaveTextContent('水電：最近 2 案實際比報的多花約 12%')
+    fireEvent.click(screen.getByRole('button', { name: '知道了：水電' }))
+    await waitFor(() => expect(screen.queryByRole('list', { name: '以前報少的工種' })).not.toBeInTheDocument())
+    expect(calls.find(({ path }) => path.endsWith('/unneeded-items'))?.body).toEqual({ keys: ['lesson:水電'], unneeded: true })
   })
 })

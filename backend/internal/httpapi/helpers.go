@@ -49,6 +49,9 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"the item library costs changed":                          "項目庫的成本剛改過，這次沒有存。重新整理後再看一次",
+	"choose the costs to update":                              "請選要更新哪幾項",
+	"the sample case does not change the item library":        "範例案件不會改到你的項目庫",
 	"a visit was finished, removed or called off":             "師傅的進場剛剛改過，這次沒有存。重新整理後再選一次",
 	"this visit no longer needs a crew":                       "這次進場已經做完或不用進場了，不用再找人",
 	"nobody is needed for this visit any more":                "這次已經不用回覆了，謝謝您",

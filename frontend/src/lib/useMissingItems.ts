@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { QuoteUsualItems } from '../api/types.ts'
 import type { DraftItem } from './items.ts'
-import { missingItems, missingTitle, splitDetails, splitUnneeded, type MissingItem } from './missingItems.ts'
+import { missingItems, missingTitle, relevantLessons, splitDetails, splitUnneeded, type MissingItem } from './missingItems.ts'
 import { revealHeading } from './reveal.ts'
 
 export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
@@ -28,6 +28,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
   const { needed, skipped } = splitUnneeded(usual ? missingItems(usual, drafts) : [], usual?.unneeded ?? [])
 
   const groups = splitDetails(needed)
+  const lessons = relevantLessons(usual, drafts)
 
   function setKeys(change: (keys: string[]) => string[]) {
     setUsual((current) => current && { ...current, unneeded: change(current.unneeded) })
@@ -41,7 +42,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     setKeys((current) => current.filter((key) => !keys.includes(key)))
   }
 
-  async function mark({ keys }: MissingItem, unneeded: boolean) {
+  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean) {
     const [apply, undo] = unneeded ? [add, drop] : [drop, add]
     apply(keys)
     setError('')
@@ -59,7 +60,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     setSeen(true)
   }
 
-  return { usual, needed, ...groups, title: missingTitle(groups), skipped, error, seen, box, open, mark, onSeen: () => setSeen(true) }
+  return { usual, needed, ...groups, lessons, title: missingTitle(groups, lessons), skipped, error, seen, box, open, mark, onSeen: () => setSeen(true) }
 }
 
 export type MissingItemsState = ReturnType<typeof useMissingItems>

@@ -1,18 +1,25 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import type { CaseMargin } from '../api/types.ts'
 import { caseMarginPath, marginRow } from '../lib/expenses.ts'
+import { revealWhenSettled } from '../lib/reveal.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import Money from './Money.tsx'
 import MoreRows from './MoreRows.tsx'
 
 const marginsShown = 5
+const marginsAnchor = 'margins'
 
 function CaseMargins({ margins }: { margins: CaseMargin[] }) {
   const [open, setOpen] = useState(false)
   const { first, hidden } = foldRows(margins, marginsShown)
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${marginsAnchor}`
+
+  useEffect(() => (targeted && section.current ? revealWhenSettled(section.current) : undefined), [targeted])
+
   return (
-    <section className="stack" aria-label="各案毛利">
+    <section ref={section} id={marginsAnchor} className="stack" aria-label="各案毛利">
       <h2 className="section-title">各案毛利</h2>
       <ul className="group">
         {(open ? margins : first).map((margin) => {

@@ -4,6 +4,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
+import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, grossMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
@@ -207,6 +208,11 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
         figures
       )}
       {completed && profit && <UnrecordedCosts profit={profit} />}
+      {completed && profit && (
+        <Link className="button button--secondary button--block" to={caseLookbackPath(caseData.id)}>
+          結案檢討：哪個工種報少了
+        </Link>
+      )}
       {advances.unbilled > 0 && (
         <Link className="money-reminder" to={`/cases/${caseData.id}?tab=payments`}>
           <span>

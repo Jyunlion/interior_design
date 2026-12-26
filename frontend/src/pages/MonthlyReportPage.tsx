@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
 import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import StudioCostSummary from '../components/StudioCostSummary.tsx'
+import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -134,7 +135,9 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
           {cases.map((c) => (
             <tr key={c.caseId}>
               <td>
-                {c.caseName}
+                <Link className="report-table__case" to={caseLookbackPath(c.caseId)}>
+                  {c.caseName}
+                </Link>
                 <span className="report-table__sub">{monthDay(c.acceptedOn)} 驗收</span>
                 {c.missingCostItems > 0 && c.estimatedCost > 0 && <span className="report-table__sub">{c.missingCostItems} 項沒填成本</span>}
               </td>

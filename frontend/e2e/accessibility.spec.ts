@@ -141,6 +141,18 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('需求清單展開一項')
   })
 
+  await test.step('looking back at a finished case', async () => {
+    const finishedId = await seedConfirmedQuote(page, `E2E 結案 ${suffix}`, [{ trade: '泥作', name: `貼磚${suffix}`, unit: '坪', quantity: 10, unitPrice: 5000, unitCost: 3000 }])
+    await apiCall(page, 'POST', `/cases/${finishedId}/expenses`, {
+      spentOn: taipeiToday(), payee: '阿土', trade: '泥作', amount: 33600, note: '', paid: true, paidOn: taipeiToday(), photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '',
+    })
+    await apiCall(page, 'POST', `/cases/${finishedId}/archive`)
+    await designer.open('結案檢討', `/cases/${finishedId}/lookback`)
+    await page.locator('summary').filter({ hasText: '泥作' }).click()
+    await page.getByRole('button', { name: '看 1 項成本要改成多少：泥作' }).click()
+    await designer.check('結案檢討看新成本')
+  })
+
   await test.step('designer pages', async () => {
     await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('確認紀錄', `/cases/${caseId}/history`)
