@@ -5220,7 +5220,7 @@ export type NextQuoteTerms = {
 export type SiteVisitCrew = { id: number; trade: string; crewName: string; entersOn: string; standards: string[] }
 export type SiteVisitPhotoItem = { id: number; name: string; takenToday?: boolean }
 export type SiteVisitPhotos = { assignmentId: number; trade: string; coveredBy: { trade: string; entersOn: string } | null; items: SiteVisitPhotoItem[] }
-export type SiteVisitSpot = { id: number; name: string; lastTakenOn: string; due: boolean }
+export type SiteVisitSpot = { id: number; name: string; lastTakenOn: string; due: boolean; newTrade?: string }
 export type SiteVisitDefect = { id: number; location: string; description: string }
 export type SiteVisitQuestion = { id: number; trade: string; crewName: string; description: string; waiting: boolean; answered?: boolean }
 export type SiteVisitMeasure = { space: string; gaps: { of: 'window' | 'door' | 'ceiling'; side: 'width' | 'height' }[] }
@@ -5238,8 +5238,11 @@ export type SiteVisit = {
   measures: SiteVisitMeasure[]
   items: SiteVisitItem[]
   todos: SiteVisitTodo[]
+  photoIdeas?: SiteVisitPhotoIdeas[]
+  progress?: { trades: string[]; takenToday?: boolean }
 }
-export type PhotoItemShotInput = { itemId: number; photoId: number }
+export type SiteVisitPhotoIdeas = { trade: string; chosen?: boolean; items: { name: string; takenToday?: boolean }[] }
+export type PhotoItemShotInput = { itemId: number; photoId: number; trade?: string; name?: string }
 export type BorrowedPlaceInput = { vendor: string; returnOn: string; caseId: number; selectionId: number; materialId: number }
 export type BorrowedPieceInput = { name: string; photoId: number }
 export type BorrowedSamplesInput = BorrowedPlaceInput & { samples: BorrowedPieceInput[] }

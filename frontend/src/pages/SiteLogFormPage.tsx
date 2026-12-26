@@ -64,6 +64,7 @@ function SiteLogFormPage() {
   const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
   const progressLink = useLoaded(`progress-link:${caseId}`, async () => (await api.listCaseAppointments(caseId)).progressToken)
   const written = useLoaded(keepsLocalDraft ? `site-logs:${caseId}` : null, () => api.listSiteLogs(caseId))
+  const concealedShots = useLoaded(`concealed-photos:${caseId}`, () => api.concealedPhotos(caseId))
   const schedule = scheduleInfo.value ?? []
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -125,6 +126,7 @@ function SiteLogFormPage() {
     void clearPendingPhotos(`siteLog:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
+  const ownShots = (concealedShots.value ?? []).filter(({ source, crewName, takenOn, photoIds: ids }) => source === 'crew' && crewName === '' && takenOn === logDate && ids.some((id) => !photoIds.includes(id)))
   const today = todayInTaipei()
   const scheduled = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
@@ -141,9 +143,13 @@ function SiteLogFormPage() {
     }
   }
 
+  function bringPhotos(ids: number[]) {
+    setPhotoIds((current) => [...current, ...ids.filter((id) => !current.includes(id))])
+  }
+
   function bringConcealedPhotos(crew: CrewAssignment) {
     setSummary((current) => appendLines(current, [concealedPhotosLine(crew)]))
-    setPhotoIds((current) => [...current, ...concealedPhotoIds(crew).filter((id) => !current.includes(id))])
+    bringPhotos(concealedPhotoIds(crew))
     setConcealedWork(true)
   }
 
@@ -297,7 +303,7 @@ function SiteLogFormPage() {
               </div>
             )}
             <div className="log-form__folds">
-              <ConcealedFold crews={scheduled} schedule={schedule} day={logDate} concealed={concealedWork} onConcealed={setConcealedWork} onBring={bringConcealedPhotos} />
+              <ConcealedFold crews={scheduled} schedule={schedule} day={logDate} concealed={concealedWork} onConcealed={setConcealedWork} onBring={bringConcealedPhotos} ownShots={ownShots} onBringOwn={bringPhotos} />
               <DayFold
                 day={logDate}
                 today={today}

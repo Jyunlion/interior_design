@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -33,6 +31,9 @@ type SiteVisit struct {
 	Measures []SiteVisitMeasure  `json:"measures"`
 	Items    []SiteVisitItem     `json:"items"`
 	Todos    []SiteVisitTodo     `json:"todos"`
+
+	PhotoIdeas []SiteVisitPhotoIdeas `json:"photoIdeas"`
+	Progress   *SiteVisitProgress    `json:"progress,omitempty"`
 }
 
 type SiteVisitCrew struct {
@@ -66,6 +67,7 @@ type SiteVisitSpot struct {
 	Name        string `json:"name"`
 	LastTakenOn string `json:"lastTakenOn"`
 	Due         bool   `json:"due"`
+	NewTrade    string `json:"newTrade,omitempty"`
 }
 
 type SiteVisitDefect struct {
@@ -111,6 +113,9 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	visit := SiteVisit{Day: today}
 	var schedule []CrewAssignment
 	var takenToday map[int64]bool
+	var ownLists []PhotoList
+	var shots []looseShot
+	var loggedToday bool
 	var measured, items = byCase[Measurement]{}, byCase[ClientItem]{}
 	err := s.TogetherWithMain(ctx,
 		func(ctx context.Context) error {
@@ -121,6 +126,9 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 			return s.queryCrewAssignments(ctx, `a.case_id = ? AND c.accepted_at IS NULL`, caseID)
 		}),
 		readOf(&takenToday, caseID, s.photoItemsTakenToday),
+		readOf(&shots, caseID, s.looseShots),
+		readOf(&loggedToday, caseID, s.loggedPhotoToday),
+		readInto(&ownLists, s.savedPhotoLists),
 		readOf(&visit.Spots, caseID, s.siteVisitSpots),
 		readOf(&visit.Defects, caseID, s.defectsToRecheck),
 		readOf(&visit.Issues, caseID, s.siteVisitQuestions),
@@ -135,6 +143,10 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	}
 	visit.Crews = siteVisitCrews(schedule, today)
 	visit.Photos = siteVisitPhotos(schedule, takenToday, today)
+	var withoutLines []string
+	if visit.PhotoIdeas, withoutLines = siteVisitPhotoIdeas(visit, schedule, ownLists, shots); len(withoutLines) > 0 {
+		visit.Progress = &SiteVisitProgress{Trades: withoutLines, TakenToday: loggedToday}
+	}
 	visit.Spots = withSpotsDue(visit.Spots, schedule, today)
 	visit.Measures = missingMeasures(measured.of(caseID))
 	visit.Items = itemsToMeasure(items.of(caseID))
@@ -209,11 +221,9 @@ func coverOf(concealed CrewAssignment, schedule []CrewAssignment) (next *SiteVis
 
 func withSpotsDue(spots []SiteVisitSpot, schedule []CrewAssignment, today string) []SiteVisitSpot {
 	for i, spot := range spots {
-		changed := slices.ContainsFunc(schedule, func(crew CrewAssignment) bool {
-			entersOn := crew.entersOn()
-			return entersOn <= today && entersOn > spot.LastTakenOn
-		})
-		spots[i].Due = spot.LastTakenOn < today && (changed || spot.LastTakenOn <= shiftDate(today, -siteVisitSpotEveryDays))
+		newTrade := latestTradeSince(schedule, spot.LastTakenOn, today)
+		spots[i].NewTrade = newTrade
+		spots[i].Due = spot.LastTakenOn < today && (newTrade != "" || spot.LastTakenOn <= shiftDate(today, -siteVisitSpotEveryDays))
 	}
 	return spots
 }
@@ -345,22 +355,4 @@ func (s *Store) siteVisitTodos(ctx context.Context, caseID int64) ([]SiteVisitTo
 			return nil
 		})
 	return todos, err
-}
-
-type PhotoItemShotInput struct {
-	ItemID  int64 `json:"itemId"`
-	PhotoID int64 `json:"photoId"`
-}
-
-func (s *Store) quickPhotoItemShot(input PhotoItemShotInput) (quickInsert, error) {
-	return recordedAs(func(ctx context.Context, tx *Tx, caseID int64) (int64, error) {
-		item, err := lockCrewPhotoItem(ctx, tx, input.ItemID)
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			return 0, err
-		}
-		if err != nil || item.caseID != caseID {
-			return 0, fmt.Errorf("%w: the photo item is not on this case any more", ErrInvalid)
-		}
-		return input.ItemID, s.addPhotosToItem(ctx, tx, caseID, input.ItemID, []int64{input.PhotoID})
-	}), nil
 }

@@ -53,8 +53,8 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
     return { ...record, photoDimensions: { photoId: photoIds[0], ...drawn } }
   }
   if (draft.kind === 'concealed') {
-    const { itemId, photoIds } = draft.value as ConcealedDraft
-    return { ...record, photoItem: { itemId, photoId: photoIds[0] } }
+    const { itemId, trade, name, photoIds } = draft.value as ConcealedDraft
+    return { ...record, photoItem: { itemId, photoId: photoIds[0], ...(trade && { trade, name }) } }
   }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
@@ -87,7 +87,8 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
     return [`${space}丈量照片`, lines.length > 0 ? `${lines.length} 條尺寸` : ''].filter(Boolean).join('，')
   }
   if (draft.kind === 'concealed') {
-    return `封起來前的照片：${(draft.value as ConcealedDraft).name}`
+    const { trade, name } = draft.value as ConcealedDraft
+    return `${trade ? `${trade}的照片` : '封起來前的照片'}：${name}`
   }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`

@@ -87,7 +87,15 @@ describe('SiteVisitPage', () => {
     expect(screen.queryByRole('checkbox', { name: /水平一致/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '寫進日誌' }))
     fireEvent.click(screen.getByRole('button', { name: '照樣寫日誌' }))
-    expect(await screen.findByText('{"siteVisit":{"lines":["看過水電：水平一致"],"leftOut":false}}')).toBeInTheDocument()
+    expect(await screen.findByText('{"siteVisit":{"lines":["今天到工地看了水電：水平一致。"],"leftOut":false}}')).toBeInTheDocument()
+  })
+
+  it('沒排拍照清單的工種，按一下就有得拍', async () => {
+    stubVisit({ ...visit, photos: [], photoIdeas: [{ trade: '拆除', items: [{ name: '拆完現況' }] }] })
+    open(76)
+    fireEvent.click(await screen.findByRole('button', { name: '用這份清單' }))
+    expect(screen.getByLabelText('拍：拆完現況')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /完工就有前後對照/ })).toHaveLength(1)
   })
 
   it('沒有要看的、已封存、讀不到，各有各的話', async () => {

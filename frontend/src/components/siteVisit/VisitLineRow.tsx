@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
-import type { VisitLine } from '../../lib/siteVisit.ts'
+import type { ShotOf, VisitLine } from '../../lib/siteVisit.ts'
 import QuickIcon from '../quick/QuickIcon.tsx'
 
-type Props = { line: VisitLine; urgent: boolean; onTick: (key: string, done: boolean) => void; onPhoto: (itemId: number, name: string, photo: File) => void }
+type Props = { line: VisitLine; urgent: boolean; onTick: (key: string, done: boolean) => void; onPhoto: (of: ShotOf, name: string, photo: File) => void }
 
 function Words({ line: { title, detail } }: { line: VisitLine }) {
   return (
@@ -13,7 +13,7 @@ function Words({ line: { title, detail } }: { line: VisitLine }) {
   )
 }
 
-function PhotoButton({ line, urgent, itemId, onPhoto }: { line: VisitLine; urgent: boolean; itemId: number } & Pick<Props, 'onPhoto'>) {
+function PhotoButton({ line, urgent, of, onPhoto }: { line: VisitLine; urgent: boolean; of: ShotOf } & Pick<Props, 'onPhoto'>) {
   return (
     <label className={`button ${urgent && !line.done ? 'button--primary' : 'button--secondary'} visit-line__act visit-line__camera`}>
       <QuickIcon shape="camera" />
@@ -28,7 +28,7 @@ function PhotoButton({ line, urgent, itemId, onPhoto }: { line: VisitLine; urgen
           const [photo] = event.target.files ?? []
           event.target.value = ''
           if (photo) {
-            onPhoto(itemId, line.title, photo)
+            onPhoto(of, line.title, photo)
           }
         }}
       />
@@ -60,7 +60,7 @@ function VisitLineRow({ line, urgent, onTick, onPhoto }: Props) {
               ✓
             </span>
           )}
-          {action?.kind === 'photo' && <PhotoButton line={line} urgent={urgent} itemId={action.itemId} onPhoto={onPhoto} />}
+          {action?.kind === 'photo' && <PhotoButton line={line} urgent={urgent} of={{ itemId: action.itemId, trade: action.trade }} onPhoto={onPhoto} />}
           {link}
         </div>
       )}
