@@ -1,0 +1,130 @@
+import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import type { ShareSiteWall, SiteWallTrade } from '../../api/types.ts'
+import { groupBySpace } from '../../lib/clientList.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { lightPending } from '../../lib/lights.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
+import { closedDays, comingVisits, offDaysAhead, openDays, openLists } from '../../lib/siteWall.ts'
+import CabinetSpec from '../CabinetSpec.tsx'
+import LightLineText from './LightLineText.tsx'
+import OutletLineText from './OutletLineText.tsx'
+import '../../styles/needs.css'
+import '../../styles/site-wall-share.css'
+
+function Spaces<T extends { id: number; space: string }>({ title, lines, show }: { title: string; lines: T[]; show: (line: T) => ReactNode }) {
+  return (
+    lines.length > 0 && (
+      <section className="stack" aria-label={title}>
+        <h3>{title}</h3>
+        {groupBySpace(lines).map((group) => (
+          <div key={group.space}>
+            <h4>{group.space}</h4>
+            <ul className="group">
+              {group.lines.map((line) => (
+                <li key={line.id} className="group__item">
+                  {show(line)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    )
+  )
+}
+
+function whenText({ visits }: SiteWallTrade): string {
+  const coming = visits.filter(({ done }) => !done)
+  return coming.length > 0 ? coming.map(({ startsOn, endsOn }) => formatDayRange(startsOn, endsOn)).join('、') : '做完了'
+}
+
+function TradeFold({ trade, opened }: { trade: SiteWallTrade; opened: boolean }) {
+  const open = openLists(trade)
+  const heading = (
+    <>
+      <span className="wall-scan__trade">{trade.trade}</span>
+      <span className="wall-scan__days">{whenText(trade)}</span>
+    </>
+  )
+  if (trade.standards.length + trade.outlets.length + trade.lights.length + trade.cabinets.length === 0 && !open) {
+    return <li className="wall-scan__row">{heading}</li>
+  }
+  return (
+    <li>
+      <details open={opened || undefined}>
+        <summary className="wall-scan__row">{heading}</summary>
+        <div className="stack wall-scan__more">
+          {trade.standards.length > 0 && (
+            <section aria-label="施工要求">
+              <h3>施工要求</h3>
+              <ol>
+                {trade.standards.map((standard) => (
+                  <li key={standard}>{standard}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {open && <p className="text-danger">{open}還有沒定案的，這裡沒寫的先不要做，問設計師。</p>}
+          <Spaces title="開關插座" lines={trade.outlets} show={(line) => <OutletLineText line={line} />} />
+          <Spaces title="燈具" lines={trade.lights.filter((line) => !lightPending(line))} show={(line) => <LightLineText line={line} />} />
+          <Spaces
+            title="櫃體"
+            lines={trade.cabinets}
+            show={(line) => (
+              <>
+                <CabinetSpec cabinet={line} />
+                {line.note && <p className="muted">備註：{line.note}</p>}
+              </>
+            )}
+          />
+        </div>
+      </details>
+    </li>
+  )
+}
+
+function SiteWallView({ wall }: { wall: ShareSiteWall }) {
+  const { search } = useLocation()
+  const scanned = Number(new URLSearchParams(search).get('v'))
+  if (wall.ended) {
+    return <p className="notice notice--done">這個工地已經完工，沒有要進場的工班了。</p>
+  }
+  const visits = comingVisits(wall.trades)
+  const ahead = offDaysAhead(wall.workCalendar, visits, todayInTaipei())
+  const closed = [closedDays(wall.workCalendar), ahead.days.join('、')].filter(Boolean).join('；')
+  const own = (trade: SiteWallTrade) => trade.visits.some(({ id }) => id === scanned)
+  const trades = [...wall.trades].sort((a, b) => Number(own(b)) - Number(own(a)))
+  return (
+    <div className="stack wall-scan">
+      <p className="notice">這是最新日期，和牆上不同時看這裡。</p>
+      <section className="card stack" aria-label="施工時間">
+        <p>
+          <strong>可以施工：</strong>
+          {[openDays(wall.workCalendar), wall.workHours].filter(Boolean).join(' ') || '先問設計師'}
+        </p>
+        {closed && (
+          <p>
+            <strong>不能施工：</strong>
+            {closed}
+          </p>
+        )}
+      </section>
+      <section className="card" aria-labelledby="wall-scan-title">
+        <h2 id="wall-scan-title">進場日期</h2>
+        {trades.length > 0 ? (
+          <ul className="wall-scan__list">
+            {trades.map((trade) => (
+              <TradeFold key={trade.trade} trade={trade} opened={own(trade)} />
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">設計師還沒排好日期。</p>
+        )}
+      </section>
+      <p className="hint">你是這裡的師傅？圖面、回報完工和工錢，看設計師用 LINE 傳給你的進場通知。</p>
+    </div>
+  )
+}
+
+export default SiteWallView
