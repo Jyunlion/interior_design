@@ -51,6 +51,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareCrewStatement:   {title: "師傅對帳單", description: "打開核對工錢與請款紀錄。"},
 	store.ShareCrewPrice:       {title: "請師傅報價", description: "打開填上你的價錢，可以先存、之後再送。"},
 	store.ShareCrewAsk:         {title: "這幾天能不能來", description: "打開看工種、日期和地區，按一下就能回覆。"},
+	store.ShareSiteWall:        {title: "工地施工單", description: "打開看各工種最新的進場日期和做法。"},
 	store.ShareCrewSchedule:    {title: "我的行程", description: "打開查看接下來的進場行程，確認能不能到。"},
 	store.ShareDrawingApproval: {title: "圖面確認", description: "打開查看圖面，確認後線上簽名。"},
 	store.ShareHandover:        {title: "交屋點交清單", description: "打開逐項點收，完成後線上簽名。"},

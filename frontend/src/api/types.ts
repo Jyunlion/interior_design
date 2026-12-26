@@ -924,7 +924,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'crew_price' | 'crew_ask'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'crew_price' | 'crew_ask' | 'site_wall'
 
 export type PeerCase = {
   case: Case
@@ -996,6 +996,7 @@ export type ShareView = {
   stopNotices?: ShareStopNotice[]
   crewPrice?: CrewPriceSheet
   crewAsk?: VisitAskSheet
+  siteWall?: ShareSiteWall
   quote?: Quote
   quoteBook?: QuoteBook
   changeOrder?: ChangeOrder
@@ -5086,3 +5087,36 @@ export type PayoutsInput = { expenses: PayoutExpense[] }
 export type PayoutPaidInput = { paidOn: string; byCash: boolean }
 
 export type PayoutsFinishInput = { ids: number[] }
+export type SiteWallVisit = { id: number; startsOn: string; endsOn: string; done: boolean }
+
+export type SiteWallTrade = {
+  trade: string
+  visits: SiteWallVisit[]
+  standards: string[]
+  outlets: CrewOutletLine[]
+  cabinets: CrewCabinetLine[]
+  lights: CrewLightLine[]
+  outletsOpen: boolean
+  cabinetsOpen: boolean
+  lightsOpen: boolean
+  standardsHeld?: number
+  plans?: SharedPlan[]
+}
+
+export type SiteWallHours = { workHours: string; workCalendar: WorkCalendar; trades: SiteWallTrade[] }
+
+export type ShareSiteWall = SiteWallHours & { ended: boolean }
+
+export type SiteWallPrivacy = 'code' | 'client' | 'phone' | 'money'
+
+export type SiteWallNote = { text: string; private?: SiteWallPrivacy }
+
+export type SiteWallLink = { token: string; stopped: boolean }
+
+export type SiteWallDesk = SiteWallHours & {
+  case: Case
+  studio: Pick<Studio, 'name' | 'phone' | 'lineId'>
+  notes: SiteWallNote[]
+  drawings: { id: number; title: string; version: number }[]
+  link: SiteWallLink
+}

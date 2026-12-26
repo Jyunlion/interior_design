@@ -162,6 +162,7 @@ type shareView struct {
 	Lights        *store.ClientLights   `json:"lights,omitempty"`
 	CrewPrice     *store.CrewPriceSheet `json:"crewPrice,omitempty"`
 	CrewAsk       *store.VisitAskSheet  `json:"crewAsk,omitempty"`
+	SiteWall      *shareSiteWall        `json:"siteWall,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -602,6 +603,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareCrewAsk:
 		sheet, err := a.store.VisitAskSheet(ctx, link.TargetID)
 		view.Case, view.CrewAsk = shareCase{Sample: view.Case.Sample}, &sheet
+		return view, err
+	case store.ShareSiteWall:
+		view.SiteWall, err = a.siteWallShare(ctx, c)
+		view.Case, studio = shareCase{Sample: view.Case.Sample}, contactOnly(studio)
 		return view, err
 	case store.ShareDrawingApproval:
 		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)

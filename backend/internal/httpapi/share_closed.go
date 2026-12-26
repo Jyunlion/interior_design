@@ -35,6 +35,9 @@ func closedLinkMessage(link store.ClosedShareLink) string {
 	if link.Kind == store.ShareCrewAsk {
 		return "這次已經不用麻煩您了，謝謝。"
 	}
+	if link.Kind == store.ShareSiteWall {
+		return "這張施工單的 QR code 停用了。現場如果有貼新的一張請掃新的，沒有的話請直接問設計師。"
+	}
 	name, ok := closedDocumentNames[link.Kind]
 	switch {
 	case !ok:

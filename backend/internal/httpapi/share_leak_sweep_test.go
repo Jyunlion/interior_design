@@ -208,6 +208,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewAsk:         {shownKeys: []string{"crewAsk", "location"}, deniedKeys: []string{"candidates", "busy", "replaces", "address", "caseName", "agreedPay"}},
+	store.ShareSiteWall:        {visible: []leakCanary{canaryStandardA, canaryStandardB}, shownKeys: []string{"siteWall", "trades", "standards"}, deniedKeys: []string{"agreedPay", "claims", "pay", "siteRules", "address", "clientName", "crewName", "confirmedBy", "plans", "notes", "taxId", "issues", "requests", "statementLink"}},
 	store.ShareCrewPrice:       {visible: []leakCanary{canaryPriceNote, canaryCrewAQuoted, canarySelection}, shownKeys: []string{"crewPrice", "material"}, deniedKeys: []string{"quotes", "result", "crewContactId", "materials", "selectionId", "replacedIds", "priceDelta", "clientComment", "confirmedBy"}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.ShareClientIntake:    {allowedKeys: []string{"budget", "budgetText"}},
@@ -262,6 +263,7 @@ type leakSweepSeed struct {
 	comparedDrawing     int64
 	retiredDrawing      int64
 	crewWhileWorking    map[string]string
+	wallWhileOpen       map[string]string
 }
 
 func (seed *leakSweepSeed) link(kind store.ShareKind, token string) {
@@ -662,6 +664,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", drawing.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.SharePeer, link.Token)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-wall-link", caseID), nil, http.StatusOK, &link)
+	seed.link(store.ShareSiteWall, link.Token)
+	_, openWall := client.shareGet("/api/share/" + link.Token)
+	seed.wallWhileOpen = map[string]string{"while the site is open": openWall}
 	var settlement store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
 	tc.remindSettlement(settlement.ID, http.StatusOK)
@@ -836,6 +842,9 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	fetch(fmt.Sprintf("%s/documents/%d", base, seed.internalDoc), receiptStatus)
 	if kind == store.ShareCrew {
 		maps.Copy(bodies, seed.crewWhileWorking)
+	}
+	if kind == store.ShareSiteWall {
+		maps.Copy(bodies, seed.wallWhileOpen)
 	}
 	fetch(fmt.Sprintf("%s/documents/%d", base, seed.comparedDrawing), http.StatusNotFound)
 	fetch(fmt.Sprintf("%s/documents/%d", base, seed.retiredDrawing), http.StatusNotFound)

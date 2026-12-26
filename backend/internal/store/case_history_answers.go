@@ -142,6 +142,9 @@ type listedThing struct {
 	Purpose    string `json:"purpose"`
 	Quantity   int    `json:"quantity"`
 	WidthCm    *int   `json:"widthCm"`
+	LengthCm   *int   `json:"lengthCm"`
+	Watts      *int   `json:"watts"`
+	Kelvin     *int   `json:"kelvin"`
 	HeightCm   *int   `json:"heightCm"`
 	Note       string `json:"note"`
 	ClientNote string `json:"clientNote"`
@@ -155,6 +158,8 @@ func (thing listedThing) line(list string) EventLine {
 		if thing.HeightCm != nil {
 			text += fmt.Sprintf("，高 %d 公分", *thing.HeightCm)
 		}
+	case string(ShareLights):
+		text = thing.lightText()
 	case string(ShareCabinets):
 		text = placed(thing.Space, thing.Name)
 		if thing.WidthCm != nil {
@@ -167,12 +172,28 @@ func (thing listedThing) line(list string) EventLine {
 	return EventLine{Text: text}
 }
 
+func (thing listedThing) lightText() string {
+	amount := fmt.Sprintf(" ×%d", thing.Quantity)
+	if thing.LengthCm != nil {
+		amount = fmt.Sprintf(" %d 公分", *thing.LengthCm)
+	}
+	text := placed(placed(thing.Space, thing.Kind), thing.Purpose) + amount
+	if thing.Watts != nil {
+		text += fmt.Sprintf("，%dW", *thing.Watts)
+	}
+	if thing.Kelvin != nil {
+		text += fmt.Sprintf("，%dK", *thing.Kelvin)
+	}
+	return text
+}
+
 func (s *Store) readListConfirmations(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "list confirmations", `
 		SELECT 'needs', id, version, confirmed_by, confirmed_at, lines FROM client_need_confirmations WHERE case_id = ?
 		UNION ALL SELECT 'outlets', id, version, confirmed_by, confirmed_at, lines FROM case_outlet_confirmations WHERE case_id = ?
-		UNION ALL SELECT 'cabinets', id, version, confirmed_by, confirmed_at, lines FROM case_cabinet_confirmations WHERE case_id = ?`, []any{caseID, caseID, caseID}, func(row rowScanner) error {
+		UNION ALL SELECT 'cabinets', id, version, confirmed_by, confirmed_at, lines FROM case_cabinet_confirmations WHERE case_id = ?
+		UNION ALL SELECT 'lights', id, version, confirmed_by, confirmed_at, lines FROM case_light_confirmations WHERE case_id = ?`, []any{caseID, caseID, caseID, caseID}, func(row rowScanner) error {
 		var event CaseEvent
 		var id int64
 		var list, at, lines string

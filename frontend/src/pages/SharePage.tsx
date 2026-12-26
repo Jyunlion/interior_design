@@ -39,6 +39,7 @@ import {
   QuoteView,
   SelectionsView,
   SettlementView,
+  SiteWallView,
   withViewLoaded,
   type AnyShare,
 } from '../components/share/shareViews.ts'
@@ -85,6 +86,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   lights: '燈具表',
   crew_price: '請師傅報價',
   crew_ask: '這幾天能不能來',
+  site_wall: '工地施工單',
 }
 
 function kindLabel(view: ShareView, defectsFirst = false): string {
@@ -202,7 +204,7 @@ function SharedDocument({ token }: { token: string }) {
 }
 
 function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
-  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'crew_ask' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
+  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'crew_ask' && view.kind !== 'site_wall' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
   const { state, hash } = useLocation()
   const defectsFirst = view.kind === 'crew' && hash === `#${defectsPlace}` && Boolean(view.crew?.punchItems?.length)
@@ -267,6 +269,20 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
         <ContentChangedNotice />
         {view.crewPrice && <CrewPriceView token={token} sheet={view.crewPrice} onUpdated={setView} />}
         {view.crewAsk && <CrewAskView token={token} sheet={view.crewAsk} onUpdated={setView} />}
+        {view.studio && <StudioFooter studio={view.studio} />}
+      </main>
+    )
+  }
+
+  if (view.kind === 'site_wall') {
+    return (
+      <main className="page share-page share-page--crew">
+        <header className="doc-header">
+          <LargeTextToggle />
+          {view.studio?.name && <p className="doc-header__kind">{view.studio.name}</p>}
+          <h1>{kindLabel(view)}</h1>
+        </header>
+        {view.siteWall && <SiteWallView wall={view.siteWall} />}
         {view.studio && <StudioFooter studio={view.studio} />}
       </main>
     )

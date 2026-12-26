@@ -312,7 +312,7 @@ function CaseDetailPage() {
               <>
                 <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
                 {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} onShowTab={showTab} />}
-                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />}
+                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} printable={!caseData.archivedAt && !caseData.acceptedAt} onShowTab={showTab} />}
                 {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
               </>
             )}

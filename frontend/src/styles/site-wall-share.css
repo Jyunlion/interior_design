@@ -1,0 +1,74 @@
+.wall-scan h2 {
+  margin: 0 0 4px;
+}
+
+.wall-scan :is(h3, h4) {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.wall-scan h4 {
+  color: var(--muted);
+}
+
+.wall-scan ol {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.wall-scan ol > li {
+  padding-block: 4px;
+}
+
+.wall-scan__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wall-scan__list > li {
+  border-top: 1px solid var(--rule);
+}
+
+.wall-scan__list > li:first-child {
+  border-top: 0;
+}
+
+.wall-scan__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 14px 0;
+}
+
+summary.wall-scan__row {
+  cursor: pointer;
+}
+
+summary.wall-scan__row::after {
+  width: 100%;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  content: '看做法';
+}
+
+details[open] > summary.wall-scan__row::after {
+  content: '收起來';
+}
+
+.wall-scan__trade {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.wall-scan__days {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wall-scan__more {
+  padding-bottom: 16px;
+}

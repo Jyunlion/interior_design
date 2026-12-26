@@ -26,7 +26,7 @@ var (
 	keptFromHistory = []string{string(SharePeer), string(ShareCrewPrice), string(ShareCrewAsk), string(SharePunch)}
 
 	caseLinkNames = map[ShareKind]string{
-		ShareSelections: "選材清單", ShareNeeds: "需求清單", ShareOutlets: "開關插座表", ShareCabinets: "櫃體表", ShareProgress: "進度連結", ShareAcceptance: "驗收連結", ShareHandover: "交屋清單",
+		ShareSelections: "選材清單", ShareNeeds: "需求清單", ShareOutlets: "開關插座表", ShareCabinets: "櫃體表", ShareLights: "燈具表", ShareProgress: "進度連結", ShareAcceptance: "驗收連結", ShareHandover: "交屋清單",
 	}
 	deletedNames = map[ShareKind]string{
 		ShareQuote: "報價", ShareChangeOrder: "變更單", ShareMeeting: "會議紀錄", ShareDesignAgreement: "設計委託單", ShareConstructionContract: "工程合約書", ShareDrawingApproval: "圖面", ShareDocument: "圖面",
