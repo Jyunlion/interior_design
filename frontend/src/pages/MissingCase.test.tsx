@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import CaseFormPage from './CaseFormPage.tsx'
+import CaseHistoryPage from './CaseHistoryPage.tsx'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
 import MaterialBoardPage from './MaterialBoardPage.tsx'
 import PhotoSpotPages from './PhotoSpotPages.tsx'
@@ -39,6 +40,7 @@ it.each([
   ['a new change order', '/cases/9/change-orders/new', '/cases/:caseId/change-orders/new', ChangeOrderPage],
   ['a new site log', '/cases/9/site-logs/new', '/cases/:caseId/site-logs/new', SiteLogFormPage],
   ['the weekly report', '/cases/9/weekly', '/cases/:caseId/weekly', WeeklyReportPage],
+  ['the record of agreements', '/cases/9/history', '/cases/:caseId/history', CaseHistoryPage],
   ['style photos', '/cases/9/first-meeting/photos', '/cases/:caseId/first-meeting/photos', StylePhotosPage],
   ['a photo spot', '/cases/9/spots/3', '/cases/:caseId/spots/*', PhotoSpotPages],
   ['the punch walk', '/cases/9/walk', '/cases/:caseId/walk/*', PunchWalkPages],

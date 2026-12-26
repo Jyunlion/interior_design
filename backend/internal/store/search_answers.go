@@ -162,7 +162,7 @@ func (s *Store) SearchAnswers(ctx context.Context, query string) (SearchAnswers,
 		for i, term := range terms {
 			ask, known := domain.AskOf(term)
 			asked := matchingAll(cases, slices.Delete(slices.Clone(terms), i, i+1))
-			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && ask.Kind != domain.AskSpace) {
+			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && ask.Kind != domain.AskSpace && ask.Kind != domain.AskHistory) {
 				continue
 			}
 			asks := []domain.SearchAsk{ask}
@@ -203,6 +203,12 @@ func (s *Store) answersTo(ctx context.Context, ask domain.SearchAsk, known bool,
 		return s.quoteAnswers(ctx, scope, cases)
 	case domain.AskPayment:
 		return s.paymentAnswers(ctx, scope, cases)
+	case domain.AskHistory:
+		answers := make([]SearchAnswer, len(cases))
+		for i, c := range cases {
+			answers[i] = c.answer(domain.AskHistory)
+		}
+		return answers, nil
 	default:
 		return s.progressAnswers(ctx, scope, cases)
 	}

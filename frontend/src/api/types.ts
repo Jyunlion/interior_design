@@ -4731,7 +4731,7 @@ export type ScheduleDraftInput = { visits: CrewAssignmentInput[] }
 export type ScheduleDraftResult = { key: string; visits: number }
 
 export type SearchAnswer = {
-  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'case'
+  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'history' | 'case'
   caseId: number
   caseName: string
   clientName: string

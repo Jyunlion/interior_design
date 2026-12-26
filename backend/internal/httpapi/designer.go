@@ -107,6 +107,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
 		"PUT /api/cases/{id}/design-stage/skipped":         a.setDesignStageSkipped,
 		"GET /api/cases/{id}/design-overview":              listAction(a.store.CaseDesignOverview),
+		"GET /api/cases/{id}/history":                      listAction(a.store.CaseHistory),
 		"GET /api/cases/{id}/cover":                        listAction(a.store.CaseCoverChoices),
 		"PUT /api/cases/{id}/cover":                        a.setCaseCover,
 		"GET /api/cases/{id}/client-photo":                 listAction(a.store.ClientPhotoChoices),

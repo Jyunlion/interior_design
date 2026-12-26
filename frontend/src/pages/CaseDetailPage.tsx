@@ -28,6 +28,7 @@ import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { urgentAlerts, type CaseSection } from '../lib/caseAlerts.ts'
 import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
 import { sectionInHash, useCaseSection } from '../lib/useCaseSection.ts'
+import { caseHistoryPath } from '../lib/caseHistoryPath.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import { warrantyCheckinAnchor } from '../lib/warranty.ts'
 import { caseTabParam, caseTabs, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
@@ -193,9 +194,14 @@ function CaseDetailPage() {
           title={caseData.name}
           backTo={backTo}
           actions={
-            <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
-              編輯
-            </Link>
+            <>
+              <Link className="button button--quiet button--small" to={caseHistoryPath(caseId)} aria-label="確認紀錄">
+                紀錄
+              </Link>
+              <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
+                編輯
+              </Link>
+            </>
           }
         />
       )}
