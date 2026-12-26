@@ -398,10 +398,11 @@ const materialOrdersAskedFields = only<MaterialOrdersAskedInput>({ orders: true 
 export const materialOrdersAskedInput = (input: MaterialOrdersAskedInput) => materialOrdersAskedFields({ orders: input.orders.map(materialOrderAsk) })
 import type { StudioPatch } from './types.ts'
 export const studioPatch = only<StudioPatch>({ name: true, phone: true, lineId: true, taxId: true, address: true, bankName: true, bankAccount: true, accountName: true, targetMarginPercent: true, issuesInvoices: true, quoteValidDays: true, color: true })
-import type { StandInChoiceInput, StandInToldInput, VisitAnswerInput, VisitAnswersSeenInput, VisitAsksInput } from './types.ts'
+import type { StandInChoiceInput, StandInPhoneInput, StandInToldInput, VisitAnswerInput, VisitAnswersSeenInput, VisitAsksInput } from './types.ts'
 export const visitAsksInput = only<VisitAsksInput>({ crewContactIds: true })
 export const visitAnswersSeenInput = only<VisitAnswersSeenInput>({ until: true })
-export const standInChoiceInput = only<StandInChoiceInput>({ askId: true })
+export const standInChoiceInput = only<StandInChoiceInput>({ askId: true, contactId: true })
+export const standInPhoneInput = only<StandInPhoneInput>({ contactId: true, answer: true })
 export const standInToldInput = only<StandInToldInput>({ askIds: true, before: true })
 export const visitAnswerInput = only<VisitAnswerInput>({ answer: true, startsOn: true, note: true })
 import type { ProposalOpinionInput, SelectionOpinionInput } from './types.ts'

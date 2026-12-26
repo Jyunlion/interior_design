@@ -375,6 +375,24 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
+  it('shows on the visit itself that the crew also works elsewhere on those days', async () => {
+    const booked = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
+    const elsewhere = { ...booked, id: 9, caseId: 2, caseName: '林辦公室', startsOn: '2099-12-16', endsOn: '2099-12-17' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(jsonResponse(url.includes('/schedule?from=') ? [booked, elsewhere] : url.endsWith('/cases/7/schedule') ? [booked] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('撞期：12/16（三）也排在林辦公室')).toBeInTheDocument()
+  })
+
   it('lets the designer take the dates a crew asked for and reply on LINE', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
     const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }

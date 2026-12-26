@@ -4994,6 +4994,7 @@ export type VisitAsk = VisitReply & CrewDates & {
   sentAt: string | null
   openedAt: string | null
   toldAt: string | null
+  byPhone?: boolean
 }
 
 export type StandInCandidate = {
@@ -5009,17 +5010,32 @@ export type StandInCandidate = {
   ask?: VisitAsk
 }
 
-export type StandInBefore = CrewDates & { name: string; told: boolean; toldAt: string | null }
+export type StandInBefore = CrewDates & { name: string; told: boolean; toldAt: string | null; visitId?: number; keeps?: CrewDates; claimedPay?: number }
 
 export type StandInFound = { ask: VisitAsk; before: StandInBefore; others: VisitAsk[]; notified: boolean; canUndo: boolean }
 
-export type StandIn = { visit: CrewAssignment & { calledOffAt?: string }; district: string; blocked: boolean; candidates: StandInCandidate[]; found?: StandInFound }
+export type CrewReport = 'done' | 'labor' | 'claim' | 'request' | 'issue'
+
+export type StandInRest = CrewDates & { keeps?: CrewDates }
+
+export type StandIn = {
+  visit: CrewAssignment & { calledOffAt?: string }
+  district: string
+  blocked: boolean
+  reported?: CrewReport[]
+  rest?: StandInRest
+  handedTo?: { visitId: number; crewName: string }
+  candidates: StandInCandidate[]
+  found?: StandInFound
+}
 
 export type VisitAsksInput = { crewContactIds: number[] }
 
 export type VisitAnswersSeenInput = { until: string }
 
-export type StandInChoiceInput = { askId: number }
+export type StandInChoiceInput = { askId: number; contactId: number }
+
+export type StandInPhoneInput = { contactId: number; answer: 'yes' | 'no' | '' }
 
 export type StandInToldInput = { askIds: number[]; before: boolean }
 

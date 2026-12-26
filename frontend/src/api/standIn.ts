@@ -1,12 +1,17 @@
 import { request } from './client.ts'
-import { standInChoiceInput, standInToldInput, visitAnswersSeenInput, visitAsksInput } from './inputs.ts'
-import type { StandIn, StandInToldInput } from './types.ts'
+import { standInChoiceInput, standInPhoneInput, standInToldInput, visitAnswersSeenInput, visitAsksInput } from './inputs.ts'
+import type { StandIn, StandInChoiceInput, StandInPhoneInput, StandInToldInput } from './types.ts'
+
+export type StandInPlace = { visitId: number; from: string }
+
+const at = ({ visitId, from }: StandInPlace, action = '') => `/schedule/${visitId}/stand-in${action}${from && `?from=${from}`}`
 
 export const standInApi = {
-  open: (visitId: number) => request<StandIn>('GET', `/schedule/${visitId}/stand-in`),
-  ask: (visitId: number, crewContactIds: number[]) => request<StandIn>('POST', `/schedule/${visitId}/stand-in/asks`, visitAsksInput({ crewContactIds })),
-  seen: (visitId: number, until: string) => request<StandIn>('POST', `/schedule/${visitId}/stand-in/seen`, visitAnswersSeenInput({ until })),
-  choose: (visitId: number, askId: number) => request<StandIn>('POST', `/schedule/${visitId}/stand-in/choose`, standInChoiceInput({ askId })),
-  told: (visitId: number, input: StandInToldInput) => request<StandIn>('POST', `/schedule/${visitId}/stand-in/told`, standInToldInput(input)),
-  undo: (visitId: number) => request<StandIn>('POST', `/schedule/${visitId}/stand-in/undo`),
+  open: (place: StandInPlace) => request<StandIn>('GET', at(place)),
+  ask: (place: StandInPlace, crewContactIds: number[]) => request<StandIn>('POST', at(place, '/asks'), visitAsksInput({ crewContactIds })),
+  seen: (place: StandInPlace, until: string) => request<StandIn>('POST', at(place, '/seen'), visitAnswersSeenInput({ until })),
+  phone: (place: StandInPlace, input: StandInPhoneInput) => request<StandIn>('POST', at(place, '/phone'), standInPhoneInput(input)),
+  choose: (place: StandInPlace, input: StandInChoiceInput) => request<StandIn>('POST', at(place, '/choose'), standInChoiceInput(input)),
+  told: (place: StandInPlace, input: StandInToldInput) => request<StandIn>('POST', at(place, '/told'), standInToldInput(input)),
+  undo: (place: StandInPlace) => request<StandIn>('POST', at(place, '/undo')),
 }

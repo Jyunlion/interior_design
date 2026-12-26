@@ -1,8 +1,8 @@
-import type { CrewAssignment, CrewBookVisit, CrewDates, CrewLastPay, StandIn, StandInCandidate, VisitAsk, VisitReply } from '../api/types.ts'
+import type { CrewAssignment, CrewBookVisit, CrewDates, CrewLastPay, CrewReport, StandIn, StandInBefore, StandInCandidate, VisitAsk, VisitReply } from '../api/types.ts'
 import { formatMoney, formatNearDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
-import { formatDayRange } from './schedule.ts'
+import { addDays, formatDay, formatDayRange } from './schedule.ts'
 import { shareUrl } from './share.ts'
 
 export const asksAtOnce = 20
@@ -29,6 +29,49 @@ export function notThisTimeMessage(name: string, visit: Visit, dates: CrewDates)
   return `${crewGreeting(name, '師傅您好')}，「${visit.caseName}」${tradeHeading(visit.trade)} ${daysOf(dates)}這次不用過來了，我已經另外安排，謝謝您！`
 }
 
+export function takenOverMessage(name: string, visit: Visit, before: StandInBefore): string {
+  const { keeps, claimedPay = 0 } = before
+  if (!keeps) {
+    return `${notThisTimeMessage(name, visit, before)}${claimedPay > 0 ? '之前的請款照常處理。' : ''}`
+  }
+  return `${crewGreeting(name, '師傅您好')}，「${visit.caseName}」${tradeHeading(visit.trade)}您做到 ${formatDay(keeps.endsOn)}，後面的我另外安排別人接。已經做的照算，謝謝您！`
+}
+
+const reportNames: Record<CrewReport, string> = { done: '完工', labor: '出工', claim: '請款', request: '叫料', issue: '現場問題' }
+
+export function reportedText(reported: CrewReport[] = []): string {
+  return reported.map((report) => reportNames[report]).join('、')
+}
+
+export function daysLeft({ visit, rest }: Pick<StandIn, 'visit' | 'rest'>, firstLeft: string): string[] {
+  if (!rest) {
+    return []
+  }
+  const days: string[] = []
+  for (let day = firstLeft; day <= rest.endsOn; day = addDays(day, 1)) {
+    if (!visit.offDays?.some(({ date }) => date === day)) {
+      days.push(day)
+    }
+  }
+  return days
+}
+
+export function candidateAnchor(contactId: number): string {
+  return `stand-in-${contactId}`
+}
+
+export function canCome(reply: Pick<VisitReply, 'answer'> | undefined): boolean {
+  return reply?.answer === 'yes' || reply?.answer === 'other_dates'
+}
+
+export function elsewhere(busy: CrewBookVisit[], caseId: number): CrewBookVisit[] {
+  return busy.filter((visit) => visit.caseId !== caseId)
+}
+
+export function clashQuestion(name: string, busy: CrewBookVisit[]): string {
+  return `撞期：${name} ${busy.map((visit) => `${daysOf(visit)}也排在${visit.caseName}`).join('、')}。`
+}
+
 export function replyText({ answer, answerStartsOn, answerEndsOn }: VisitReply): string {
   switch (answer) {
     case 'yes':
@@ -47,7 +90,7 @@ export function askStatus(ask: VisitAsk | undefined): string {
     return ''
   }
   if (ask.answeredAt) {
-    return `${formatNearDateTime(ask.answeredAt)} 回覆`
+    return `${formatNearDateTime(ask.answeredAt)} ${ask.byPhone ? '電話說的' : '回覆'}`
   }
   return ask.sentAt ? `${formatNearDateTime(ask.sentAt)} 問過，${ask.openedAt ? '看過，還沒回' : '還沒回'}` : ''
 }
@@ -70,7 +113,7 @@ export function standInGroups(candidates: StandInCandidate[]): StandInGroups {
   const groups: StandInGroups = { can: [], waiting: [], cannot: [], otherTrades: [] }
   for (const candidate of candidates) {
     const answer = candidate.ask?.answer
-    if (answer === 'yes' || answer === 'other_dates') {
+    if (canCome(candidate.ask)) {
       groups.can.push(candidate)
     } else if (answer === 'no') {
       groups.cannot.push(candidate)
@@ -84,15 +127,25 @@ export function standInGroups(candidates: StandInCandidate[]): StandInGroups {
   return groups
 }
 
-export function stillNeeded({ visit, blocked }: Pick<StandIn, 'visit' | 'blocked'>, today: string): boolean {
-  return !blocked && !visit.doneAt && !visit.calledOffAt && visit.endsOn >= today
+export function stillNeeded({ visit, blocked, rest }: Pick<StandIn, 'visit' | 'blocked' | 'rest'>, today: string): boolean {
+  return (!blocked || rest !== undefined) && !visit.doneAt && !visit.calledOffAt && visit.endsOn >= today
+}
+
+export function notNeededText({ visit, handedTo, reported = [] }: Pick<StandIn, 'visit' | 'handedTo' | 'reported'>, today: string): string {
+  if (handedTo) {
+    return `剩下的日子已經交給${handedTo.crewName || '別人'}了。`
+  }
+  if (visit.doneAt || visit.calledOffAt || (visit.endsOn < today && reported.length === 0)) {
+    return '這次進場已經結束，不用再找人。'
+  }
+  return '這次進場的日子都過完了。還要別人接著做，請到排程新增一筆。'
 }
 
 export function toAskFirst(candidates: StandInCandidate[]): number[] {
   return candidates
     .filter(({ sameTrade }) => sameTrade)
     .slice(0, asksAtOnce)
-    .filter(({ ask }) => !ask)
+    .filter(({ ask }) => !ask?.shareToken)
     .map(({ contactId }) => contactId)
 }
 

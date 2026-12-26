@@ -52,6 +52,9 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
     await row.getByRole('button', { name: /^更多/ }).click()
     await row.getByRole('menuitem', { name: '找別人來做' }).click()
     await expect(page.getByRole('heading', { name: '找別人來做' })).toBeVisible()
+    await page.getByRole('button', { name: `就請${third}` }).click()
+    await expect(page.getByText(`把進場通知傳給${third}`)).toBeVisible()
+    await page.getByRole('button', { name: '復原' }).click()
     const ask = page.getByRole('link', { name: `傳 LINE 問${third}` })
     const question = await linkText(ask)
     expect(question).not.toContain(caseName)
@@ -75,6 +78,20 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
     await expect(crewPage.getByText(/就麻煩您了/)).toBeVisible()
     await page.getByRole('link', { name: '看排程 ›' }).click()
     await expect(row.getByText(third)).toBeVisible()
+  })
+
+  await test.step('a visit the crew already claimed for is handed over in one step, and its claim stays with that crew', async () => {
+    const claimed = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '磁磚', crewName: first, crewPhone: '', startsOn: taipeiDaysFromToday(20), endsOn: taipeiDaysFromToday(20), agreedPay: null, dayRate: null, photoList: [] })
+    const link = await apiCall<{ token: string }>(page, 'POST', `/schedule/${claimed.id}/link`)
+    await apiCall(page, 'POST', `/share/${link.token}/crew-claims`, { name: first, amount: 5000, description: '訂金', photoIds: [] })
+    await page.goto(`/schedule/${claimed.id}/stand-in`)
+    await expect(page.getByRole('region', { name: '交給別人的日子' })).toContainText(`${first}已經回報過請款`)
+    await page.getByRole('button', { name: `就請${third}` }).click()
+    await expect(page.getByText(`把進場通知傳給${third}`)).toBeVisible()
+    expect(page.url()).not.toContain(`/schedule/${claimed.id}/`)
+    await expectNoSidewaysScroll(page)
+    await page.getByRole('link', { name: `看${first}那筆 ›` }).click()
+    await expect(page.getByRole('region', { name: '不用再進場的師傅' })).toContainText(/會留著：請款 NT\$\W*5,000/)
   })
 
   await test.step('deleting the visit asks first', async () => {

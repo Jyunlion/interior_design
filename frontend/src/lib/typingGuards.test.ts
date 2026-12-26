@@ -26,7 +26,7 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/ExpenseList.tsx', 'components/case/SiteDiary.tsx', 'components/cash/TrialSheet.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'components/walk/RoomTape.tsx', 'pages/CaseHistoryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/case/ExpenseList.tsx', 'components/case/SiteDiary.tsx', 'components/cash/TrialSheet.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'components/standIn/RestPanel.tsx', 'components/walk/RoomTape.tsx', 'pages/CaseHistoryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/SiteWallPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 

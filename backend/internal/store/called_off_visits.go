@@ -84,26 +84,30 @@ func (s *Store) LeftoverVisits(ctx context.Context, caseID int64) (LeftoverVisit
 
 func (s *Store) CallOffVisits(ctx context.Context, caseID int64, input VisitsCalledOffInput) error {
 	return s.changeLeftoverVisits(ctx, caseID, input, `called_off_at IS NULL AND done_at IS NULL`, func(tx *Tx, id int64, now string) error {
-		undo := crewShiftUndo{}
-		var dates CrewDates
-		if err := tx.QueryRowContext(ctx, `SELECT starts_on, ends_on FROM crew_assignments WHERE id = ?`, id).Scan(&dates.StartsOn, &dates.EndsOn); err != nil {
-			return fmt.Errorf("read visit to call off: %w", err)
-		}
-		if err := undo.remember(ctx, tx, CrewShiftVisit{ID: id, To: dates}); err != nil {
-			return err
-		}
-		before, err := json.Marshal(undo.Visits[0])
-		if err != nil {
-			return fmt.Errorf("encode visit before calling off: %w", err)
-		}
-		if err := keepHeardDates(ctx, tx, id, now); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx,
-			`UPDATE crew_assignments SET called_off_at = ?, called_off_told_at = NULL, called_off_before = ?, confirmed_at = NULL, confirmed_by = '', reschedule_requested_at = NULL WHERE id = ?`,
-			now, string(before), id)
-		return err
+		return callOffVisit(ctx, tx, id, now)
 	})
+}
+
+func callOffVisit(ctx context.Context, tx *Tx, id int64, now string) error {
+	undo := crewShiftUndo{}
+	var dates CrewDates
+	if err := tx.QueryRowContext(ctx, `SELECT starts_on, ends_on FROM crew_assignments WHERE id = ?`, id).Scan(&dates.StartsOn, &dates.EndsOn); err != nil {
+		return fmt.Errorf("read visit to call off: %w", err)
+	}
+	if err := undo.remember(ctx, tx, CrewShiftVisit{ID: id, To: dates}); err != nil {
+		return err
+	}
+	before, err := json.Marshal(undo.Visits[0])
+	if err != nil {
+		return fmt.Errorf("encode visit before calling off: %w", err)
+	}
+	if err := keepHeardDates(ctx, tx, id, now); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx,
+		`UPDATE crew_assignments SET called_off_at = ?, called_off_told_at = NULL, called_off_before = ?, confirmed_at = NULL, confirmed_by = '', reschedule_requested_at = NULL WHERE id = ?`,
+		now, string(before), id)
+	return err
 }
 
 func (s *Store) UndoCallOffVisits(ctx context.Context, caseID int64, input VisitsCalledOffInput) error {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -50,6 +51,7 @@ type VisitAsk struct {
 	Note           string         `json:"note"`
 	AnsweredAt     *time.Time     `json:"answeredAt"`
 	ToldAt         *time.Time     `json:"toldAt"`
+	ByPhone        bool           `json:"byPhone,omitempty"`
 
 	question visitQuestion
 }
@@ -72,6 +74,12 @@ type CaseVisitAsk struct {
 	AnswerEndsOn   string         `json:"answerEndsOn"`
 	Note           string         `json:"note"`
 	AnsweredAt     *time.Time     `json:"answeredAt"`
+	ByPhone        bool           `json:"byPhone,omitempty"`
+}
+
+type StandInPhoneInput struct {
+	ContactID int64          `json:"contactId"`
+	Answer    VisitAskAnswer `json:"answer"`
 }
 
 type VisitAsksInput struct {
@@ -105,24 +113,26 @@ func questionOf(visit CrewAssignment) visitQuestion {
 	return visitQuestion{visitID: visit.ID, replaces: visit.CrewName, CrewDates: CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}}
 }
 
-func (s *Store) AskCrewsForVisit(ctx context.Context, visitID int64, input VisitAsksInput) error {
+func (ask VisitAsk) offered() CrewDates {
+	return CrewDates{StartsOn: ask.AnswerStartsOn, EndsOn: ask.AnswerEndsOn}
+}
+
+func (s *Store) AskCrewsForVisit(ctx context.Context, place StandInPlace, input VisitAsksInput) error {
 	contactIDs := slices.Compact(slices.Sorted(slices.Values(input.CrewContactIDs)))
 	if len(contactIDs) == 0 || len(contactIDs) > maxVisitAsksAtOnce {
 		return fmt.Errorf("%w: ask 1 to 20 crews about a visit", ErrInvalid)
 	}
-	visit, err := s.CrewAssignmentAlone(ctx, visitID)
+	need, err := s.openNeed(ctx, place)
 	if err != nil {
 		return err
 	}
+	visit, visitID := need.visit, place.VisitID
 	c, err := s.GetCase(ctx, visit.CaseID)
 	if err != nil {
 		return err
 	}
 	if domain.RevealsHome(visit.Trade, c.Address, c.ClientName, c.ClientPhone) {
 		return fmt.Errorf("%w: the trade of a visit names the client", ErrInvalid)
-	}
-	if visit.DoneAt != nil || visit.CalledOffAt != nil {
-		return errVisitNeedsNobody
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		var asked int
@@ -133,7 +143,7 @@ func (s *Store) AskCrewsForVisit(ctx context.Context, visitID int64, input Visit
 			return fmt.Errorf("%w: too many crews asked about a visit", ErrInvalid)
 		}
 		for _, contactID := range contactIDs {
-			if err := s.askCrewForVisit(ctx, tx, visit, contactID); err != nil {
+			if err := s.askCrewForVisit(ctx, tx, need, contactID); err != nil {
 				return err
 			}
 		}
@@ -141,25 +151,31 @@ func (s *Store) AskCrewsForVisit(ctx context.Context, visitID int64, input Visit
 	})
 }
 
-func (s *Store) askCrewForVisit(ctx context.Context, tx *Tx, visit CrewAssignment, contactID int64) error {
-	question, now := questionOf(visit), s.timestamp()
-	var askID int64
+func (s *Store) askCrewForVisit(ctx context.Context, tx *Tx, need visitNeed, contactID int64) error {
+	now := s.timestamp()
+	ask, err := visitAskOf(ctx, tx, need, contactID, now)
+	if err != nil {
+		return err
+	}
+	_, err = ensureShareLink(ctx, tx, need.visit.CaseID, ShareCrewAsk, ask.ID, now)
+	return err
+}
+
+func visitAskOf(ctx context.Context, tx *Tx, need visitNeed, contactID int64, now string) (VisitAsk, error) {
+	question := need.question()
+	ask := VisitAsk{ContactID: contactID, CrewDates: question.CrewDates, question: question}
 	err := tx.QueryRowContext(ctx,
 		`INSERT INTO crew_visit_asks (case_id, crew_assignment_id, crew_contact_id, crew_name, replaces, starts_on, ends_on, created_at)
 		 SELECT ?, ?, k.id, k.name, ?, ?, ?, ? FROM crew_contacts k WHERE k.id = ?
-		 ON CONFLICT (crew_assignment_id, crew_contact_id, starts_on, ends_on, replaces) DO UPDATE SET crew_name = excluded.crew_name RETURNING id`,
-		visit.CaseID, visit.ID, question.replaces, question.StartsOn, question.EndsOn, now, contactID).Scan(&askID)
-	if err != nil {
-		return notFoundIfNoRows(err)
-	}
-	_, err = ensureShareLink(ctx, tx, visit.CaseID, ShareCrewAsk, askID, now)
-	return err
+		 ON CONFLICT (crew_assignment_id, crew_contact_id, starts_on, ends_on, replaces) DO UPDATE SET crew_name = excluded.crew_name RETURNING id, crew_name`,
+		need.visit.CaseID, need.visit.ID, question.replaces, question.StartsOn, question.EndsOn, now, contactID).Scan(&ask.ID, &ask.CrewName)
+	return ask, notFoundIfNoRows(err)
 }
 
 func (s *Store) visitAsks(ctx context.Context, visitID int64) ([]VisitAsk, error) {
 	asks := []VisitAsk{}
 	err := eachRow(ctx, s.db, "visit asks",
-		`SELECT q.id, COALESCE(q.crew_contact_id, 0), q.crew_name, q.crew_assignment_id, q.replaces, q.starts_on, q.ends_on, q.answer, q.answer_starts_on, q.answer_ends_on, q.answer_note, q.answered_at, q.told_at,
+		`SELECT q.id, COALESCE(q.crew_contact_id, 0), q.crew_name, q.crew_assignment_id, q.replaces, q.starts_on, q.ends_on, q.answer, q.answer_starts_on, q.answer_ends_on, q.answer_note, q.answered_at, q.told_at, q.by_phone,
 		   COALESCE(l.token, ''), l.sent_at, l.last_opened_at
 		 FROM crew_visit_asks q LEFT JOIN share_links l ON l.kind = '`+string(ShareCrewAsk)+`' AND l.target_id = q.id AND l.case_id = q.case_id AND l.revoked_at IS NULL
 		 WHERE q.crew_assignment_id = ? ORDER BY q.id`, []any{visitID},
@@ -167,7 +183,7 @@ func (s *Store) visitAsks(ctx context.Context, visitID int64) ([]VisitAsk, error
 			var ask VisitAsk
 			var answeredAt, toldAt, sentAt, openedAt sql.NullString
 			if err := row.Scan(&ask.ID, &ask.ContactID, &ask.CrewName, &ask.question.visitID, &ask.question.replaces, &ask.question.StartsOn, &ask.question.EndsOn, &ask.Answer, &ask.AnswerStartsOn, &ask.AnswerEndsOn, &ask.Note,
-				&answeredAt, &toldAt, &ask.ShareToken, &sentAt, &openedAt); err != nil {
+				&answeredAt, &toldAt, &ask.ByPhone, &ask.ShareToken, &sentAt, &openedAt); err != nil {
 				return err
 			}
 			ask.CrewDates = ask.question.CrewDates
@@ -182,15 +198,15 @@ func (s *Store) listVisitAsks(ctx context.Context, scope caseScope) (byCase[Case
 	where, args := scope.filter("q.case_id")
 	asks := byCase[CaseVisitAsk]{}
 	err := eachRow(ctx, s.db, "case visit asks",
-		`SELECT q.case_id, q.crew_assignment_id, a.trade, q.replaces, q.starts_on, q.ends_on, q.crew_name, l.sent_at, q.answer, q.answer_starts_on, q.answer_ends_on, q.answer_note, q.answered_at
+		`SELECT q.case_id, q.crew_assignment_id, a.trade, q.replaces, q.starts_on, q.ends_on, q.crew_name, l.sent_at, q.answer, q.answer_starts_on, q.answer_ends_on, q.answer_note, q.answered_at, q.by_phone
 		 FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id
-		 JOIN share_links l ON l.kind = '`+string(ShareCrewAsk)+`' AND l.target_id = q.id AND l.case_id = q.case_id AND l.sent_at IS NOT NULL
-		 WHERE `+where+` ORDER BY q.id`, args,
+		 LEFT JOIN share_links l ON l.kind = '`+string(ShareCrewAsk)+`' AND l.target_id = q.id AND l.case_id = q.case_id AND l.sent_at IS NOT NULL
+		 WHERE (l.sent_at IS NOT NULL OR q.by_phone) AND `+where+` ORDER BY q.id`, args,
 		func(row rowScanner) error {
 			var caseID int64
 			var ask CaseVisitAsk
 			var sentAt, answeredAt sql.NullString
-			if err := row.Scan(&caseID, &ask.AssignmentID, &ask.Trade, &ask.Replaces, &ask.StartsOn, &ask.EndsOn, &ask.CrewName, &sentAt, &ask.Answer, &ask.AnswerStartsOn, &ask.AnswerEndsOn, &ask.Note, &answeredAt); err != nil {
+			if err := row.Scan(&caseID, &ask.AssignmentID, &ask.Trade, &ask.Replaces, &ask.StartsOn, &ask.EndsOn, &ask.CrewName, &sentAt, &ask.Answer, &ask.AnswerStartsOn, &ask.AnswerEndsOn, &ask.Note, &answeredAt, &ask.ByPhone); err != nil {
 				return err
 			}
 			ask.SentAt, ask.AnsweredAt = parseTime(sentAt), parseTime(answeredAt)
@@ -200,32 +216,38 @@ func (s *Store) listVisitAsks(ctx context.Context, scope caseScope) (byCase[Case
 	return asks, err
 }
 
-func (s *Store) MarkVisitAnswersSeen(ctx context.Context, visitID int64, input VisitAnswersSeenInput) error {
-	until := formatTime(input.Until)
+func (s *Store) MarkVisitAnswersSeen(ctx context.Context, place StandInPlace, input VisitAnswersSeenInput) error {
+	visitID, until := place.VisitID, formatTime(input.Until)
 	if _, err := s.db.ExecContext(ctx, `UPDATE crew_visit_asks SET seen_at = ? WHERE crew_assignment_id = ? AND answered_at <= ? AND COALESCE(seen_at, '') < ?`, until, visitID, until, until); err != nil {
 		return fmt.Errorf("mark visit answers seen: %w", err)
 	}
 	return nil
 }
 
-func (s *Store) askedVisit(ctx context.Context, askID int64) (VisitAsk, CrewAssignment, error) {
+func (s *Store) askedVisit(ctx context.Context, askID int64) (VisitAsk, visitNeed, error) {
 	var visitID int64
 	if err := s.db.QueryRowContext(ctx, `SELECT crew_assignment_id FROM crew_visit_asks WHERE id = ?`, askID).Scan(&visitID); err != nil {
-		return VisitAsk{}, CrewAssignment{}, notFoundIfNoRows(err)
+		return VisitAsk{}, visitNeed{}, notFoundIfNoRows(err)
 	}
 	var asks []VisitAsk
 	var visit CrewAssignment
-	if err := s.Together(ctx, readOf(&asks, visitID, s.visitAsks), readOf(&visit, visitID, s.CrewAssignmentAlone)); err != nil {
-		return VisitAsk{}, CrewAssignment{}, err
+	var reports visitReports
+	if err := s.Together(ctx, readOf(&asks, visitID, s.visitAsks), readOf(&visit, visitID, s.CrewAssignmentAlone), readOf(&reports, visitID, s.visitReports)); err != nil {
+		return VisitAsk{}, visitNeed{}, err
 	}
 	index := slices.IndexFunc(asks, func(ask VisitAsk) bool { return ask.ID == askID })
 	if index < 0 {
-		return VisitAsk{}, CrewAssignment{}, ErrNotFound
+		return VisitAsk{}, visitNeed{}, ErrNotFound
 	}
-	return asks[index], visit, nil
+	need, err := needOf(visit, reports, asks[index].question.StartsOn, s.today())
+	if errors.Is(err, ErrInvalid) {
+		err = nil
+	}
+	return asks[index], need, err
 }
 
-func (ask VisitAsk) stateFor(visit CrewAssignment, today string) VisitAskState {
+func (ask VisitAsk) stateFor(need visitNeed, today string) VisitAskState {
+	visit := need.visit
 	switch {
 	case visit.CalledOffAt != nil:
 		return VisitAskOff
@@ -233,7 +255,7 @@ func (ask VisitAsk) stateFor(visit CrewAssignment, today string) VisitAskState {
 		return VisitAskChosen
 	case visit.CrewName != ask.question.replaces || visit.DoneAt != nil:
 		return VisitAskFilled
-	case ask.question != questionOf(visit):
+	case ask.question != need.question():
 		return VisitAskChanged
 	case visit.EndsOn < today:
 		return VisitAskOver
@@ -243,12 +265,16 @@ func (ask VisitAsk) stateFor(visit CrewAssignment, today string) VisitAskState {
 }
 
 func (s *Store) VisitAskSheet(ctx context.Context, askID int64) (VisitAskSheet, error) {
-	ask, visit, err := s.askedVisit(ctx, askID)
+	ask, need, err := s.askedVisit(ctx, askID)
 	if err != nil {
 		return VisitAskSheet{}, err
 	}
-	sheet := VisitAskSheet{State: ask.stateFor(visit, s.today()), Trade: visit.Trade, CrewName: ask.CrewName, Location: domain.DistrictOf(visit.CaseAddress), CrewDates: ask.question.CrewDates,
+	visit := need.visit
+	sheet := VisitAskSheet{State: ask.stateFor(need, s.today()), Trade: visit.Trade, CrewName: ask.CrewName, Location: domain.DistrictOf(visit.CaseAddress), CrewDates: ask.question.CrewDates,
 		Answer: ask.Answer, AnswerStartsOn: ask.AnswerStartsOn, AnswerEndsOn: ask.AnswerEndsOn, Note: ask.Note, AnsweredAt: ask.AnsweredAt}
+	if ask.ByPhone {
+		sheet.Answer, sheet.AnsweredAt = "", nil
+	}
 	return sheet, nil
 }
 
@@ -285,20 +311,22 @@ func (s *Store) offeredDates(ctx context.Context, visit CrewAssignment, startsOn
 }
 
 func (s *Store) AnswerVisitAsk(ctx context.Context, link ShareLink, input VisitAnswerInput) error {
-	ask, visit, err := s.askedVisit(ctx, link.TargetID)
+	ask, need, err := s.askedVisit(ctx, link.TargetID)
 	if err != nil {
 		return err
 	}
-	if ask.stateFor(visit, s.today()) != VisitAskOpen {
+	if ask.stateFor(need, s.today()) != VisitAskOpen {
 		return errVisitAskClosed
 	}
-	input, dates, err := s.normalizedVisitAnswer(ctx, visit, input)
+	asked := need.visit
+	asked.StartsOn, asked.EndsOn = need.dates().StartsOn, need.dates().EndsOn
+	input, dates, err := s.normalizedVisitAnswer(ctx, asked, input)
 	if err != nil {
 		return err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_visit_asks q SET answer = ?, answer_starts_on = ?, answer_ends_on = ?, answer_note = ?,
-		   answered_at = CASE WHEN q.answer = ? AND q.answer_starts_on = ? AND q.answer_note = ? THEN q.answered_at ELSE ? END
+		`UPDATE crew_visit_asks q SET answer = ?, answer_starts_on = ?, answer_ends_on = ?, answer_note = ?, by_phone = FALSE, seen_at = CASE WHEN q.by_phone THEN NULL ELSE q.seen_at END,
+		   answered_at = CASE WHEN NOT q.by_phone AND q.answer = ? AND q.answer_starts_on = ? AND q.answer_note = ? THEN q.answered_at ELSE ? END
 		 FROM crew_assignments a WHERE q.id = ? AND a.id = q.crew_assignment_id AND a.crew_name = q.replaces`,
 		input.Answer, dates.StartsOn, dates.EndsOn, input.Note, input.Answer, dates.StartsOn, input.Note, s.timestamp(), ask.ID)
 	if err != nil {
@@ -333,6 +361,7 @@ type standInAnswerScan struct {
 	CrewName     string `json:"crewName"`
 	crewDatesScan
 	Asked          CrewDates      `json:"asked"`
+	Reported       bool           `json:"reported"`
 	Answer         VisitAskAnswer `json:"answer"`
 	AnswerStartsOn string         `json:"answerStartsOn"`
 }
@@ -341,12 +370,17 @@ const unseenStandInAnswers = `crew_visit_asks q JOIN ` + siteVisits + ` ka ON ka
 	WHERE q.case_id = cases.id AND q.answered_at > COALESCE(q.seen_at, '') AND ka.done_at IS NULL AND ka.crew_name = q.replaces`
 
 var standInAnswersColumn = `(SELECT json_agg(json_build_object('assignmentId', ka.id, 'trade', ka.trade, 'crewName', q.crew_name, 'entersOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on,
-	'asked', json_build_object('startsOn', q.starts_on, 'endsOn', q.ends_on), 'answer', q.answer, 'answerStartsOn', q.answer_starts_on) ORDER BY q.answered_at, q.id) FROM ` + unseenStandInAnswers + `)`
+	'reported', ` + strings.ReplaceAll(crewReportedWork, "a.", "ka.") + `, 'asked', json_build_object('startsOn', q.starts_on, 'endsOn', q.ends_on), 'answer', q.answer, 'answerStartsOn', q.answer_starts_on) ORDER BY q.answered_at, q.id) FROM ` + unseenStandInAnswers + `)`
 
 func standInAnswersOf(scans []standInAnswerScan, today string) []StandInAnswer {
 	answers := []StandInAnswer{}
 	for _, scan := range scans {
-		if dates := scan.dates(); dates == scan.Asked && dates.EndsOn >= today {
+		dates := scan.dates()
+		aboutTheRest := scan.Reported && scan.Asked.EndsOn == dates.EndsOn && scan.Asked.StartsOn > dates.StartsOn && scan.Asked.StartsOn >= today
+		if aboutTheRest {
+			dates = scan.Asked
+		}
+		if dates == scan.Asked && dates.EndsOn >= today {
 			answers = append(answers, StandInAnswer{AssignmentID: scan.AssignmentID, Trade: scan.Trade, CrewName: scan.CrewName, CrewDates: dates, Answer: scan.Answer, AnswerStartsOn: scan.AnswerStartsOn})
 		}
 	}

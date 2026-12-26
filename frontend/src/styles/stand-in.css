@@ -111,3 +111,66 @@
 .stand-in-more[open] > summary::after {
   content: '▴';
 }
+
+.stand-in__call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.stand-in__call > span {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.stand-in__call .button {
+  min-width: 72px;
+}
+
+.stand-in__said {
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.stand-in-clash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stand-in-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stand-in-rest p {
+  margin: 0;
+}
+
+.stand-in-rest__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.stand-in-rest__from .input {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.stand-in-kept {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.stand-in-kept a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

@@ -9,11 +9,12 @@ import (
 
 func (a *api) registerCrewStandIns(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/schedule/{id}/stand-in":         a.standInCommand(func(context.Context, int64) error { return nil }),
-		"POST /api/schedule/{id}/stand-in/asks":   standInAction(a, a.store.AskCrewsForVisit),
-		"POST /api/schedule/{id}/stand-in/seen":   standInAction(a, a.store.MarkVisitAnswersSeen),
+		"GET /api/schedule/{id}/stand-in":         a.standInCommand(func(_ context.Context, place store.StandInPlace) (int64, error) { return place.VisitID, nil }),
+		"POST /api/schedule/{id}/stand-in/asks":   standInAction(a, onVisit(a.store.AskCrewsForVisit)),
+		"POST /api/schedule/{id}/stand-in/seen":   standInAction(a, onVisit(a.store.MarkVisitAnswersSeen)),
+		"POST /api/schedule/{id}/stand-in/phone":  standInAction(a, onVisit(a.store.MarkPhoneAnswer)),
 		"POST /api/schedule/{id}/stand-in/choose": standInAction(a, a.store.ChooseStandIn),
-		"POST /api/schedule/{id}/stand-in/told":   standInAction(a, a.store.RecordStandInTold),
+		"POST /api/schedule/{id}/stand-in/told":   standInAction(a, onVisit(a.store.RecordStandInTold)),
 		"POST /api/schedule/{id}/stand-in/undo":   a.standInCommand(a.store.UndoStandIn),
 	}
 	for pattern, handler := range routes {
@@ -22,27 +23,38 @@ func (a *api) registerCrewStandIns(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/crew-ask", a.limitShareWrite(a.answerVisitAsk))
 }
 
-func standInAction[T any](a *api, act func(ctx context.Context, visitID int64, input T) error) http.HandlerFunc {
+func onVisit[T any](act func(ctx context.Context, place store.StandInPlace, input T) error) func(context.Context, store.StandInPlace, T) (int64, error) {
+	return func(ctx context.Context, place store.StandInPlace, input T) (int64, error) {
+		return place.VisitID, act(ctx, place, input)
+	}
+}
+
+func standInAction[T any](a *api, act func(ctx context.Context, place store.StandInPlace, input T) (int64, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var input T
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		a.standInCommand(func(ctx context.Context, visitID int64) error { return act(ctx, visitID, input) })(w, r)
+		a.standInCommand(func(ctx context.Context, place store.StandInPlace) (int64, error) { return act(ctx, place, input) })(w, r)
 	}
 }
 
-func (a *api) standInCommand(act func(ctx context.Context, visitID int64) error) http.HandlerFunc {
+func (a *api) standInCommand(act func(ctx context.Context, place store.StandInPlace) (int64, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r, "id")
 		if !ok {
 			return
 		}
-		if err := act(r.Context(), id); err != nil {
+		place := store.StandInPlace{VisitID: id, From: r.URL.Query().Get("from")}
+		shown, err := act(r.Context(), place)
+		if err != nil {
 			writeStoreError(w, err)
 			return
 		}
-		view, err := a.store.StandIn(r.Context(), id)
+		if shown != id {
+			place = store.StandInPlace{VisitID: shown}
+		}
+		view, err := a.store.StandIn(r.Context(), place)
 		respond(w, http.StatusOK, view, err)
 	}
 }

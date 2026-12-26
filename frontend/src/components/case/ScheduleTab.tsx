@@ -91,6 +91,9 @@ import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
+import { useVisitClashes } from '../../lib/useVisitClashes.ts'
+import { type Clash, clashesOf, clashSites, daysText } from '../../lib/scheduleBoard.ts'
+import ClashLines from '../schedule/ClashLines.tsx'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
@@ -264,6 +267,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
+  const clashes = useVisitClashes(assignments ?? [], today)
   const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
@@ -414,6 +418,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                     readiness={waits}
                     crews={assignments ?? []}
                     today={today}
+                    clashes={clashesOf(clashes, assignment.id)}
                     leads={assignment.id === leading}
                     justAdded={created?.id === assignment.id}
                     startOrder={orderVisitId === assignment.id}
@@ -808,6 +813,7 @@ type RowProps = {
   assignment: CaseCrewAssignment
   crews: CaseCrewAssignment[]
   today: string
+  clashes: Clash[]
   justAdded: boolean
   leads: boolean
   startOrder: boolean
@@ -886,7 +892,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift, onCallOff }: RowProps) {
+function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift, onCallOff }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -1076,6 +1082,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       <span className="crew-fold__main">
         {heading}
         {folded && fold.note && <span className={`crew-fold__note${fold.kind === 'done' ? ' crew-fold__note--done' : ''}`}>{fold.note}</span>}
+        {folded && clashes.length > 0 && <span className="crew-fold__note text-danger">撞期：{clashes.map((clash) => `${daysText(clash.days)}也排在${clashSites(clash, assignment.caseId)}`).join('、')}</span>}
       </span>
       <span aria-hidden="true">{open ? '▴' : '▾'}</span>
     </button>
@@ -1135,6 +1142,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
       {foldRow ?? <div className="row">{heading}</div>}
       {!news && saved}
+      <ClashLines clashes={clashes} caseId={assignment.caseId} />
       {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
       {unseen && <p className="visit__news">{unseen}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}
