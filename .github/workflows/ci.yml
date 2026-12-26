@@ -90,16 +90,61 @@ jobs:
           working-directory: backend
       - run: go build -o bin/server ./cmd/server
 
+  backend-upgrade:
+    if: github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/app?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Start PostgreSQL
+        working-directory: .
+        run: >-
+          docker run -d --name postgres -p 5432:5432 --tmpfs /var/lib/postgresql/data
+          -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app postgres:17-alpine
+          -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c jit=off
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out the production version
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: production
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.mod', 'backend/go.sum') }}
+      - name: Rehearse the upgrade and the rollback
+        run: |
+          timeout 60 sh -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 1; done'
+          go run ./cmd/rehearse -old ../production
+
   backend:
     if: ${{ !cancelled() }}
-    needs: [backend-test, backend-lint]
+    needs: [backend-test, backend-lint, backend-upgrade]
     runs-on: ubuntu-latest
     steps:
       - name: Require every backend job to pass
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          UPGRADE: ${{ needs.backend-upgrade.result }}
+          BASE: ${{ github.base_ref }}
         run: |
           echo "$RESULTS"
+          if [ "$UPGRADE" = skipped ] && [ "$BASE" != main ]; then
+            RESULTS=${RESULTS/skipped/}
+          fi
           for result in $RESULTS; do
             [ "$result" = success ] || exit 1
           done
