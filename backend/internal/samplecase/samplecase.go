@@ -88,7 +88,7 @@ func (s *story) tell(ctx context.Context) error {
 	}{
 		{"pictures", s.takePictures}, {"needs", s.listNeeds}, {"measurements", s.measure}, {"proposal", s.propose}, {"arranged needs", s.arrangeNeeds},
 		{"item sizes", s.askItemSizes}, {"drawings", s.drawPlans}, {"quote", s.quote},
-		{"outlets", s.listOutlets}, {"cabinets", s.listCabinets}, {"materials", s.chooseMaterials}, {"surfaces", s.finishSurfaces}, {"design steps", s.planDesign}, {"crews", s.schedule},
+		{"outlets", s.listOutlets}, {"cabinets", s.listCabinets}, {"lights", s.listLights}, {"materials", s.chooseMaterials}, {"surfaces", s.finishSurfaces}, {"design steps", s.planDesign}, {"crews", s.schedule},
 		{"billing", s.billByProgress}, {"meeting", s.meet}, {"change order", s.changeOrder}, {"new layout", s.redrawLayout}, {"second installment", s.requestSecondInstallment},
 		{"site logs", s.logSite}, {"defect", s.findDefect}, {"weekly report", s.reportWeek},
 		{"counters", s.offerCounters}, {"plan marks", s.markPlans}, {"handover", s.promiseHandover},

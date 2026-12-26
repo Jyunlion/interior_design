@@ -172,6 +172,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你看過',
     })),
+    ...onlyWhen(summary.lightsToReview, () => ({
+      key: 'lightsToReview',
+      title: `業主補充了燈具表 ${summary.lightsToReview} 項`,
+      opens: { to: listPath('lights', id) },
+      like: 'clientReplies',
+      timing: '等你看過',
+    })),
     ...onlyWhen(summary.sizesToReview, () => ({
       key: 'sizesToReview',
       title: `業主改了已用在圖上的家電尺寸 ${summary.sizesToReview} 項`,

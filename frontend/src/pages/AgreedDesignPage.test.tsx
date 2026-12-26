@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('AgreedDesignPage', () => {
   it('folds the rooms with a count so the page is its own index, and opens them all to print', async () => {
-    const room = (space: string) => ({ space, selections: [{ item: '壁磚', spec: '米白', photoIds: [] }], cabinets: [], outlets: [{ id: 1, addedByClient: false, space, kind: '單插', quantity: 1, heightCm: 110, purpose: '', note: '', clientNote: '靠左' }] })
+    const room = (space: string) => ({ space, selections: [{ item: '壁磚', spec: '米白', photoIds: [] }], cabinets: [], lights: [], outlets: [{ id: 1, addedByClient: false, space, kind: '單插', quantity: 1, heightCm: 110, purpose: '', note: '', clientNote: '靠左' }] })
     show({ spaces: [room('主浴'), room('客浴')], sizes: [], documents: [] })
     const bathroom = await screen.findByRole('region', { name: '主浴' })
     expect(bathroom).toHaveTextContent('選材 1・開關插座 1')
@@ -44,12 +44,14 @@ describe('AgreedDesignPage', () => {
           space: '主浴',
           selections: [{ item: '壁磚', spec: '米白', photoIds: [12], surfaces: ['主浴 牆面'] }, { item: '龍頭', spec: '金', photoIds: [], priceOpen: true }],
           cabinets: [],
+          lights: [],
           outlets: [],
         },
         {
           space: '客廳',
           selections: [],
           cabinets: [],
+          lights: [],
           outlets: [{ id: 1, addedByClient: false, space: '客廳', kind: '單插', quantity: 1, heightCm: 110, purpose: '免治馬桶', note: '', clientNote: '靠左' }],
         },
       ],

@@ -62,6 +62,7 @@ import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
+import { lightQuote } from '../lib/lightQuote.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote } from '../lib/surfaceQuote.ts'
@@ -172,9 +173,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const draftCaseId = quote?.status === 'draft' ? quote.caseId : 0
   const outletsListed = useListedForQuote(outletQuote, draftCaseId)
   const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
+  const lightsListed = useListedForQuote(lightQuote, draftCaseId)
   const surfacesListed = useListedForQuote(surfaceQuote, draftCaseId)
   const lists = [
     { list: outletQuote, listed: outletsListed },
+    { list: lightQuote, listed: lightsListed },
     { list: cabinetQuote, listed: cabinetsListed },
     { list: surfaceQuote, listed: surfacesListed },
   ]

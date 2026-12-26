@@ -50,6 +50,7 @@ var shareViewNames = map[store.ShareKind]string{
 	store.ShareNeeds:           "NeedsView",
 	store.ShareOutlets:         "OutletsView",
 	store.ShareCabinets:        "CabinetsView",
+	store.ShareLights:          "LightsView",
 	store.ShareDocument:        "DocumentView",
 	store.ShareDrawingApproval: "DrawingApprovalView",
 	store.ShareCrew:            "CrewView",

@@ -26,6 +26,7 @@ export function clientTodoPath(caseId: number, todo: CaseClientTodo): string | n
       return needsPath(caseId)
     case 'outlets':
     case 'cabinets':
+    case 'lights':
       return listPath(todo.kind, caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`

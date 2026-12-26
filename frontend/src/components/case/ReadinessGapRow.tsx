@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ApiError, api, cabinetsApi, errorMessage, needsApi, outletsApi } from '../../api/client.ts'
+import { ApiError, api, cabinetsApi, errorMessage, lightsApi, needsApi, outletsApi } from '../../api/client.ts'
 import type { Case, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { drawingApprovalMessage } from '../../lib/documents.ts'
@@ -10,10 +10,12 @@ import { listPath } from '../../lib/clientList.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText } from '../../lib/crewReadiness.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
-import { cabinetsMessage, cabinetsReminderMessage } from '../../lib/cabinets.ts'
+import { cabinetsMessage } from '../../lib/cabinets.ts'
+import { lightsMessage } from '../../lib/lights.ts'
+import { cabinetsReminderMessage, lightsReminderMessage, outletsReminderMessage } from '../../lib/listReminders.ts'
 import { finalPath } from '../../lib/listEntry.ts'
 import { needsMessage, needsReminderMessage } from '../../lib/needs.ts'
-import { outletsMessage, outletsReminderMessage } from '../../lib/outlets.ts'
+import { outletsMessage } from '../../lib/outlets.ts'
 import { photoListAnchor } from '../../lib/photoLists.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { vendorDeliveryMessage } from '../../lib/materialOrders.ts'
@@ -54,6 +56,7 @@ const sharedLists = {
   needs: { name: '需求清單', calls: needsApi, message: needsMessage, reminder: needsReminderMessage },
   outlets: { name: '開關插座表', calls: outletsApi, message: outletsMessage, reminder: outletsReminderMessage },
   cabinets: { name: '櫃體表', calls: cabinetsApi, message: cabinetsMessage, reminder: cabinetsReminderMessage },
+  lights: { name: '燈具表', calls: lightsApi, message: lightsMessage, reminder: lightsReminderMessage },
 }
 
 async function listShare(caseData: Case, kind: keyof typeof sharedLists, sent: boolean): Promise<Share> {
@@ -95,7 +98,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => drawingShare(caseData, gap) }
     case 'needs':
     case 'outlets':
-    case 'cabinets': {
+    case 'cabinets':
+    case 'lights': {
       const { kind } = gap
       if (gap.asked && !gap.edited) {
         return { label: '去看', to: listPath(kind, caseData.id) }
@@ -125,6 +129,7 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'needs_review':
     case 'outlets_review':
     case 'cabinets_review':
+    case 'lights_review':
       return { label: '去看', to: screen }
     case 'sizes':
       return { label: '請業主填', to: screen }

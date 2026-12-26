@@ -20,6 +20,7 @@ type pendingFollowUps struct {
 	SizesReview   int     `json:"sizesReview"`
 
 	CabinetsReview int `json:"cabinetsReview"`
+	LightsReview   int `json:"lightsReview"`
 
 	ListsAsked []ShareKind `json:"listsAsked"`
 
@@ -72,7 +73,8 @@ var pendingFollowUpsColumn = `
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
 		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
 		'cabinetsReview', (SELECT COUNT(*) FROM case_cabinets k WHERE k.case_id = cases.id AND k.needs_review),
-		'listsAsked', (SELECT json_agg(r.list ORDER BY array_position(ARRAY['` + string(ShareNeeds) + `', '` + string(ShareOutlets) + `', '` + string(ShareCabinets) + `'], r.list)) FROM client_list_asks r
+		'lightsReview', (SELECT COUNT(*) FROM case_lights l WHERE l.case_id = cases.id AND l.needs_review),
+		'listsAsked', (SELECT json_agg(r.list ORDER BY array_position(ARRAY['` + string(ShareNeeds) + `', '` + string(ShareOutlets) + `', '` + string(ShareCabinets) + `', '` + string(ShareLights) + `'], r.list)) FROM client_list_asks r
 			WHERE r.case_id = cases.id AND r.settled_at IS NULL AND r.answered_at IS NULL),
 		'proposalsAsked', (SELECT json_agg(` + latestProposalID + ` ORDER BY p.asked_at, p.id) FROM design_proposals p
 			WHERE p.case_id = cases.id AND p.status = '` + string(ProposalAsked) + `' AND NOT ` + newerSentProposal + `),
@@ -121,6 +123,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.NeedsToReview = pending.unlessAsked(ShareNeeds, pending.NeedsReview)
 	summary.OutletsToReview = pending.unlessAsked(ShareOutlets, pending.OutletsReview)
 	summary.CabinetsToReview = pending.unlessAsked(ShareCabinets, pending.CabinetsReview)
+	summary.LightsToReview = pending.unlessAsked(ShareLights, pending.LightsReview)
 	summary.SizesToReview = pending.SizesReview
 	if pending.CrewPricesBack > 0 {
 		summary.CrewPricesBack, summary.CrewPricesOpenIn = pending.CrewPricesBack, pending.CrewPricesOpenIn

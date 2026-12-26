@@ -81,7 +81,7 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets'): boolean {
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets' | 'lights'): boolean {
   return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
 }
 
@@ -102,6 +102,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     ...gaps.filter((gap) => gap.kind === 'photos').map((gap) => `${gap.trade}照片`),
     ...(countOf(gaps, 'outlets') > 0 ? ['開關插座表確認'] : []),
     ...(countOf(gaps, 'cabinets') > 0 ? ['櫃體表確認'] : []),
+    ...(countOf(gaps, 'lights') > 0 ? ['燈具表確認'] : []),
     ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
   ].join('、')
 }
@@ -169,6 +170,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return listGapText(listNames.outlets, gap)
     case 'cabinets':
       return listGapText(listNames.cabinets, gap)
+    case 'lights':
+      return listGapText(listNames.lights, gap)
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':
@@ -201,6 +204,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return reviewText(listNames.outlets, gap)
     case 'cabinets_review':
       return reviewText(listNames.cabinets, gap)
+    case 'lights_review':
+      return reviewText(listNames.lights, gap)
     case 'sizes':
       return `業主還沒填 ${names.length} 項家電家具尺寸：${nameList(names)}`
     case 'sizes_changed':

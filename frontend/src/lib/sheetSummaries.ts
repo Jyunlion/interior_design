@@ -1,5 +1,6 @@
-import type { CabinetInput, Need, Outlet, OutletInput } from '../api/types.ts'
+import type { CabinetInput, LightInput, Need, Outlet, OutletInput } from '../api/types.ts'
 import { cabinetDetails, isRequested, sizeMissing } from './cabinets.ts'
+import { isRequestedLight, lengthMissing, lightDetails } from './lights.ts'
 import { mustsText, unsettledMusts } from './needs.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
@@ -38,6 +39,19 @@ export function sharedOutletSpecs(outlets: OutletInput[]): SharedSpecs {
 
 export function outletNoteSpecs({ note }: Pick<OutletInput, 'note'>): Spec[] {
   return note ? [{ label: '備註', text: note }] : []
+}
+
+export function lightGaps(lights: (LightInput & { id: number })[]): SheetGap[] {
+  const planned = lights.filter((light) => !isRequestedLight(light))
+  return [
+    ...sheetGap(idsOf(lights.filter(isRequestedLight)), (count) => `${count} 項業主想加的還沒填規格`),
+    ...sheetGap(idsOf(planned.filter(lengthMissing)), (count) => `${count} 條燈條還沒填長度`),
+    ...sheetGap(idsOf(planned.filter(({ kelvin }) => kelvin === null)), (count) => `${count} 項色溫未定`),
+  ]
+}
+
+export function sharedLightSpecs(lights: LightInput[]): SharedSpecs {
+  return sharedSpecs(lights.filter((light) => !isRequestedLight(light)).map(lightDetails))
 }
 
 export function needGaps(needs: Need[]): SheetGap[] {

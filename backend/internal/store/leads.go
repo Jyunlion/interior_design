@@ -134,7 +134,7 @@ const selectionStatusBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id
 	FROM material_selections ms WHERE ms.case_id = c.id)`
 
 var clientLeadLinks = []string{
-	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
+	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareLights), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
 }
 
 func (s *Store) LeadBoard(ctx context.Context) (LeadBoard, error) {
@@ -213,13 +213,13 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
 		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), ''),
 		   `+designStepsDueColumn("c")+`, `+designStageColumns+`, sel.token, sel.sent_at,
-		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`
+		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`, `+lightList.shareColumns("light")+`
 		 FROM `+realCases+` c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
-		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+`
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+lightList.shareJoins("light")+`
 		 WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
 		slices.Concat([]any{clientLeadLinks, today, today, today, ClientRequestReceived, today}, s.designStepsDueArgs(), s.designStageArgs(),
-			[]any{ShareSelections, ShareNeeds, ShareOutlets, ShareCabinets}),
+			[]any{ShareSelections, ShareNeeds, ShareOutlets, ShareCabinets, ShareLights}),
 		func(row rowScanner) error {
 			lead, err := scanCaseLead(row)
 			leads = append(leads, lead)
@@ -233,15 +233,16 @@ func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var movedAt string
 	var openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
 	var stage designStageScan
-	var needs, outlets, cabinets listShareScan
+	var needs, outlets, cabinets, lights listShareScan
 	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
 		&openQuote, &proposals, &agreements, &quotes, &selections, &estimate, &appointment, &lead.NextDesignStepOn, &stepsDue}
-	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets())...)
+	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets(), lights.targets())...)
 	if err != nil {
 		return CaseLead{}, err
 	}
 	lead.MovedAt = mustParseTime(movedAt)
 	lead.Sources.NeedsShare, lead.Sources.OutletsShare, lead.Sources.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
+	lead.Sources.LightsShare = lights.share()
 	lead.Sources.SelectionsShare = SelectionsShare{Token: selectionsToken.String, SharedAt: parseTime(selectionsSentAt)}
 	if lead.DesignStage, err = stage.facts(); err != nil {
 		return CaseLead{}, err

@@ -24,7 +24,7 @@ function contentOf(items: DraftItem[]): string {
       item.deduction,
       item.space?.trim() ?? '',
       item.selectionId ?? 0,
-      [item.outlet, item.cabinet, item.surface].map((source) => source && [source.kind, source.count]),
+      [item.outlet, item.cabinet, item.light, item.surface].map((source) => source && [source.kind, source.count]),
     ]),
   )
 }

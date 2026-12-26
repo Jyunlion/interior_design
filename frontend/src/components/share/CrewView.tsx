@@ -29,6 +29,7 @@ import CrewPayAck from './CrewPayAck.tsx'
 import CrewPhotoList from './CrewPhotoList.tsx'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import CrewCabinets from './CrewCabinets.tsx'
+import CrewLights from './CrewLights.tsx'
 import CrewOutlets from './CrewOutlets.tsx'
 import CrewStandards from './CrewStandards.tsx'
 import CrewWork from './CrewWork.tsx'
@@ -316,6 +317,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }:
       </>
     ),
     cabinets: <CrewCabinets trade={crew.trade} cabinets={crew.cabinets} changed={crew.contentUpdate?.cabinets !== undefined} />,
+    lights: <CrewLights lights={crew.lights} changed={crew.contentUpdate?.lights !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
     punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,

@@ -131,6 +131,8 @@ type CaseSummary struct {
 	ProposalsAsked    []int64     `json:"proposalsAsked,omitempty"`
 
 	CabinetRemindsDue int `json:"cabinetRemindsDue,omitempty"`
+	LightsToReview    int `json:"lightsToReview,omitempty"`
+	LightRemindsDue   int `json:"lightRemindsDue,omitempty"`
 	SizesToReview     int `json:"sizesToReview,omitempty"`
 
 	CrewPricesBack   int   `json:"crewPricesBack,omitempty"`
@@ -175,6 +177,8 @@ type CaseSummary struct {
 	OutletsEdited           bool    `json:"-"`
 	CabinetsUnsent          bool    `json:"-"`
 	CabinetsEdited          bool    `json:"-"`
+	LightsUnsent            bool    `json:"-"`
+	LightsEdited            bool    `json:"-"`
 	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
 
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`
@@ -432,6 +436,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM client_need_confirmations nc WHERE nc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_outlet_confirmations oc WHERE oc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_cabinet_confirmations kc WHERE kc.case_id = cases.id) +
+	(SELECT COUNT(*) FROM case_light_confirmations lc WHERE lc.case_id = cases.id) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL AND s.in_person_at IS NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),

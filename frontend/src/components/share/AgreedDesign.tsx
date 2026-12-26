@@ -7,6 +7,7 @@ import { formatDate } from '../../lib/format.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
+import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
@@ -69,6 +70,14 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
             <CabinetSpec cabinet={cabinet} />
             {cabinet.note && <span className="muted pre-wrap">備註：{cabinet.note}</span>}
             <ClientNote text={cabinet.clientNote} />
+          </>
+        )}
+      </Lines>
+      <Lines title="燈具" lines={space.lights}>
+        {(light) => (
+          <>
+            <LightLineText line={light} />
+            <ClientNote text={light.clientNote} />
           </>
         )}
       </Lines>

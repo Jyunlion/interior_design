@@ -250,6 +250,22 @@ func (s *story) listCabinets(ctx context.Context) error {
 	return s.ConfirmCabinets(ctx, s.CaseID, s.client, store.CabinetsReply{Seen: shown.Seen})
 }
 
+func (s *story) listLights(ctx context.Context) error {
+	s.on(-32, 20, 30)
+	if _, err := s.AddLights(ctx, s.CaseID, store.LightsInput{Lights: lights}); err != nil {
+		return err
+	}
+	if err := s.sendAndOpen(ctx, store.ShareLights, s.CaseID); err != nil {
+		return err
+	}
+	shown, err := s.ClientLights(ctx, s.CaseID)
+	if err != nil {
+		return err
+	}
+	s.on(-31, 12, 30)
+	return s.ConfirmLights(ctx, s.CaseID, s.client, store.LightsReply{Seen: shown.Seen})
+}
+
 func (s *story) chooseMaterials(ctx context.Context) error {
 	s.on(-31, 14, 0)
 	if err := s.offer(ctx, materials, nil); err != nil {

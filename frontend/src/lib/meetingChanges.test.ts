@@ -8,8 +8,8 @@ const outlet = (id: number, change: Partial<OutletLine>): OutletLine => ({ id, s
 it('writes each change of the meeting in plain words under the name of its list', () => {
   const changes: MeetingChanges = {
     startedAt: '2026-12-24T06:00:00Z',
-    before: { needs: [need(1, { text: '鋼琴', space: '客廳' })], outlets: [outlet(3, {})], cabinets: [], sizes: [{ id: 5, name: '冰箱', size: '' }, { id: 6, name: '沙發', size: '寬 200' }] },
-    after: { needs: [need(2, {})], outlets: [outlet(3, { quantity: 2 })], cabinets: [], sizes: [{ id: 5, name: '冰箱', size: '寬 60' }, { id: 7, name: '餐桌', size: '' }] },
+    before: { needs: [need(1, { text: '鋼琴', space: '客廳' })], outlets: [outlet(3, {})], cabinets: [], lights: [], sizes: [{ id: 5, name: '冰箱', size: '' }, { id: 6, name: '沙發', size: '寬 200' }] },
+    after: { needs: [need(2, {})], outlets: [outlet(3, { quantity: 2 })], cabinets: [], lights: [], sizes: [{ id: 5, name: '冰箱', size: '寬 60' }, { id: 7, name: '餐桌', size: '' }] },
     proposals: [{ title: '第一版提案', option: '木質' }],
   }
   const lines = meetingChanges(changes)

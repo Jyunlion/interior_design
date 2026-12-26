@@ -13,7 +13,7 @@ function Landed() {
   return <p>{pathname + search + hash}</p>
 }
 
-const nothing = { needs: [], outlets: [], cabinets: [], sizes: [] }
+const nothing = { needs: [], outlets: [], cabinets: [], lights: [], sizes: [] }
 const noChanges: MeetingChanges = { startedAt: '2026-12-24T06:00:00Z', before: nothing, after: nothing, proposals: [] }
 
 function show(agenda: Partial<MeetingAgenda>, { saveStatus = 200, view = '', changes = noChanges, chosen = agenda } = {}) {

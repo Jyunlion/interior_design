@@ -15,6 +15,7 @@ import { quotePath } from '../../lib/quoteLinks.ts'
 import { quoteStatusLabels } from '../../lib/search.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
+import { amountText, isRequestedLight, lengthMissing, lightAmountText, powerText } from '../../lib/lights.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
@@ -104,6 +105,22 @@ function Outlets({ caseId, view: { sheet } }: Props) {
           title={outletName(outlet)}
           detail={outlet.kind === requestedKind ? [] : [outlet.purpose && outlet.kind, `×${outlet.quantity}`, outlet.heightCm !== null && heightText(outlet.heightCm)]}
           state={outlet.kind === requestedKind ? '業主想加' : heightUndecided(outlet) ? '高度沒定' : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
+function Lights({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="燈具" aside={lightAmountText(sheet.lights)}>
+      {sheet.lights.map((light) => (
+        <SpaceRow
+          key={light.id}
+          to={fromSpace(`${listPath('lights', caseId)}?item=${light.id}`, sheet.name)}
+          title={isRequestedLight(light) ? light.purpose : light.kind}
+          detail={isRequestedLight(light) ? [] : [light.purpose, amountText(light), powerText(light)]}
+          state={isRequestedLight(light) ? '業主想加' : lengthMissing(light) ? '長度沒定' : ''}
         />
       ))}
     </SpaceSection>
@@ -233,6 +250,7 @@ function SpaceLists({ quote, ...props }: PhotosProps & Pick<CaseSpaces, 'quote'>
       <Needs {...props} />
       <Cabinets {...props} />
       <Outlets {...props} />
+      <Lights {...props} />
       <Items {...props} />
       <QuoteLines {...props} quote={quote} />
       <Punches {...props} />

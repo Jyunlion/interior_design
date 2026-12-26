@@ -139,7 +139,3 @@ export function outletsMessage(caseData: MessageCase, again: boolean): string {
     ? `${greeting}的開關插座表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
     : `${greeting}每個空間的開關、插座位置和高度整理好了。麻煩點連結對照平常的使用習慣，想多裝或換位置可以直接寫，沒問題請按確認，水電會照這張表施工：`
 }
-
-export function outletsReminderMessage(caseData: MessageCase, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的開關插座表，不知道您看過了嗎？水電會照這張表配線，封牆後要再加或移位就要敲牆；沒問題的話麻煩按確認，謝謝！\n${link}`
-}

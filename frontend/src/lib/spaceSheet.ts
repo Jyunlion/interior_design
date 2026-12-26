@@ -1,8 +1,9 @@
-import type { Cabinet, CaseSpaces, ClientItem, Need, Outlet, SpaceChoice, SpaceSheet, SurfaceFinish, SurfaceKey } from '../api/types.ts'
+import type { Cabinet, CaseSpaces, ClientItem, Light, Need, Outlet, SpaceChoice, SpaceSheet, SurfaceFinish, SurfaceKey } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
 import { itemSizesPath } from './itemSizes.ts'
 import { listPath } from './clientList.ts'
 import { itemPath } from './planPins.ts'
+import { isRequestedLight, lengthMissing } from './lights.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { selectionPath } from './selections.ts'
 import { type FinishState, type FinishView, stateLabels, surfaceKeys, surfaceLabels, viewSurface } from './surfaces.ts'
@@ -22,7 +23,7 @@ export type SpaceView = {
   absent: SpacePart[]
 }
 
-export type SpacePart = 'need' | 'material' | 'cabinet' | 'outlet' | 'photo'
+export type SpacePart = 'need' | 'material' | 'cabinet' | 'outlet' | 'light' | 'photo'
 
 const settledStates: readonly FinishState[] = ['skipped', 'confirmed', 'own']
 
@@ -33,6 +34,10 @@ export const isDecision = ({ priority }: Pick<Need, 'priority'>) => priority !==
 export const cabinetUndecided = (cabinet: Cabinet) => isRequested(cabinet) || sizeMissing(cabinet)
 
 export const outletUndecided = (outlet: Outlet) => outlet.kind === requestedKind || heightUndecided(outlet)
+
+export const lightUndecided = (light: Light) => isRequestedLight(light) || lengthMissing(light)
+
+export const lightName = ({ purpose, kind }: Pick<Light, 'purpose' | 'kind'>) => purpose || kind
 
 const latinEnd = /[\x21-\x7e]$/
 
@@ -135,14 +140,22 @@ export function viewSpace(caseId: number, { choices, scheduled }: SpacesAround, 
       brief: outlet.kind === requestedKind ? outletName(outlet) : about(outletName(outlet), '高度'),
       to: itemPath(caseId, { kind: 'outlet', id: outlet.id }),
     })),
+    ...sheet.lights.filter(lightUndecided).map((light) => ({
+      key: isRequestedLight(light) ? 'light-asked' : 'light',
+      label: isRequestedLight(light) ? '業主想加燈' : '燈條沒定長度',
+      name: lightName(light),
+      brief: isRequestedLight(light) ? light.purpose : about(lightName(light), '長度'),
+      to: `${listPath('lights', caseId)}?item=${light.id}`,
+    })),
     ...sizedGaps(caseId, sized),
   ]
-  const total = surfaces.length + others.length + sheet.cabinets.length + sheet.outlets.length + sized.length + decisions.length
+  const total = surfaces.length + others.length + sheet.cabinets.length + sheet.outlets.length + sheet.lights.length + sized.length + decisions.length
   const lists: [SpacePart, number][] = [
     ['need', sheet.needs.length],
     ['material', surfaces.filter(({ view }) => view.state !== 'unchosen').length + others.length],
     ['cabinet', sheet.cabinets.length],
     ['outlet', sheet.outlets.length],
+    ['light', sheet.lights.length],
     ['photo', sheet.spots.length + sheet.sitePhotos.length],
   ]
   return {
@@ -167,7 +180,7 @@ export function missingText(view: Pick<SpaceView, 'gaps' | 'surfaces'>, limit = 
   return names.length > limit ? `${names.slice(0, limit).join('、')}等 ${names.length} 項` : names.join('、')
 }
 
-const shortGaps: Record<string, string> = { cabinet: '櫃子尺寸', 'cabinet-asked': '業主想加的櫃子', outlet: '插座高度', 'outlet-asked': '業主想加的插座', item: '家電家具尺寸', need: '需求' }
+const shortGaps: Record<string, string> = { cabinet: '櫃子尺寸', 'cabinet-asked': '業主想加的櫃子', outlet: '插座高度', 'outlet-asked': '業主想加的插座', light: '燈條長度', 'light-asked': '業主想加的燈', item: '家電家具尺寸', need: '需求' }
 
 export function missingInShort(view: Pick<SpaceView, 'gaps' | 'surfaces'>): string {
   return view.gaps.flatMap((gap) => (gap.names.length > 1 && shortGaps[gap.key] ? [shortGaps[gap.key]] : briefOf(gap, view))).join('、')
@@ -182,8 +195,8 @@ export function decidedFirst(views: SpaceView[]): SpaceView[] {
   return [...views].sort((a, b) => Number(started(b)) - Number(started(a)))
 }
 
-export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {
-  return [boards, needs, surfaces, choices, cabinets, outlets, items, quoteLines, punches, spots, sitePhotos].reduce((sum, { length }) => sum + length, 0)
+export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, lights, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {
+  return [boards, needs, surfaces, choices, cabinets, outlets, lights, items, quoteLines, punches, spots, sitePhotos].reduce((sum, { length }) => sum + length, 0)
 }
 
 export function settledText({ sheet, settled, total }: Pick<SpaceView, 'sheet' | 'settled' | 'total'>): string {

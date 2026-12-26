@@ -30,7 +30,7 @@ export type QuotePlan = {
 export type Rounding = { label: string; round: (count: number, kind?: string) => string }
 
 export type QuoteList = {
-  field: 'outlet' | 'cabinet' | 'surface'
+  field: 'outlet' | 'cabinet' | 'light' | 'surface'
   name: string
   changeTitle: string
   sheetParam: string
@@ -60,7 +60,7 @@ function withSource(list: QuoteList, item: DraftItem, source: ListQuoteSource): 
 }
 
 function listedIn(detail: string): number {
-  return [...detail.matchAll(/(\d+) (?:cm|處|迴)(?=、|$)/g)].reduce((sum, [, count]) => sum + Number(count), 0)
+  return [...detail.matchAll(/(\d+) (?:cm|處|迴|盞)(?=、|$)/g)].reduce((sum, [, count]) => sum + Number(count), 0)
 }
 
 function hasOldDetail({ detailFits }: QuoteList, { kind, count, detail }: ListQuoteSource, current: string): boolean {
@@ -127,7 +127,7 @@ export function hasLinesFrom(list: QuoteList, items: DraftItem[]): boolean {
 }
 
 function sameWork(list: QuoteList, item: DraftItem, count: ListCount, name: string): boolean {
-  return !item.deduction && !item.outlet && !item.cabinet && !item.surface && list.sameWorkTrade(item.trade, count) && normalizedName(item.name) === normalizedName(name)
+  return !item.deduction && !item.outlet && !item.cabinet && !item.light && !item.surface && list.sameWorkTrade(item.trade, count) && normalizedName(item.name) === normalizedName(name)
 }
 
 export function planFor(list: QuoteList, count: ListCount, setting: QuoteSetting, catalog: CatalogItem[], items: DraftItem[], rounding: Rounding = list.roundings[0]): QuotePlan {

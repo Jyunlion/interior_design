@@ -10,7 +10,7 @@ import MaterialBoardPage from './MaterialBoardPage.tsx'
 const photo = (photoId: number, title = '', spec = '') => ({ id: photoId, photoId, title, spec, reaction: '' as const })
 
 const bedroom: SpaceSheet = {
-  name: '主臥', kind: 'room', names: ['主臥'], rooms: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [],
+  name: '主臥', kind: 'room', names: ['主臥'], rooms: [], needs: [], surfaces: [], choices: [], cabinets: [], lights: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [],
   boards: [{ proposalId: 5, title: '提案', option: '木質', decided: true, name: '主臥', description: '', colors: [{ name: '霧灰綠', hex: '#8d9d8f' }], items: [photo(1), photo(2, '胡桃木地板', '霧面'), photo(3, '亞麻窗簾', '米灰')] }],
 }
 

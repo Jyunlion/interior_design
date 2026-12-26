@@ -1,5 +1,5 @@
 import { acceptanceApi } from '../api/acceptance.ts'
-import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
+import { api, cabinetsApi, designStepsApi, estimatesApi, lightsApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
 import { crewShiftApi } from '../api/crewShift.ts'
 import { defectReportsApi } from '../api/defectReports.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
@@ -127,6 +127,7 @@ export function prefetchQuoteCase(caseId: number): void {
     estimatesApi.list(caseId)
     outletsApi.list(caseId)
     cabinetsApi.list(caseId)
+    lightsApi.list(caseId)
     surfacesApi.get(caseId)
   })
 }

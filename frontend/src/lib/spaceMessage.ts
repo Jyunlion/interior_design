@@ -3,8 +3,9 @@ import { withoutPrices } from './boardText.ts'
 import { isRequested, sizeText } from './cabinets.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { specText } from './itemSizes.ts'
+import { amountText, isRequestedLight } from './lights.ts'
 import { requestedKind } from './outlets.ts'
-import { cabinetUndecided, isDecision, outletName, outletUndecided, type SpaceView } from './spaceSheet.ts'
+import { cabinetUndecided, isDecision, lightName, lightUndecided, outletName, outletUndecided, type SpaceView } from './spaceSheet.ts'
 import { choiceSpec, type FinishState } from './surfaces.ts'
 
 type Part = 'settled' | 'asked' | 'open'
@@ -41,6 +42,7 @@ const withoutLabel = (texts: string[], label: string) => texts.filter((text) => 
 function linesOf({ sheet, surfaces, choices }: SpaceView): Line[] {
   const planned = sheet.needs.filter(isDecision)
   const fixedOutlets = sheet.outlets.filter((outlet) => !outletUndecided(outlet))
+  const fixedLights = sheet.lights.filter((light) => !lightUndecided(light))
   return [
     ...sheet.boards.filter(({ decided }) => decided).map(({ title, option }): Line => ({ part: 'settled', text: `設計提案：${[title, option].filter(Boolean).join('・')}` })),
     ...surfaces.map(({ label, view }) => materialLine(view.state, label, view.choice ? withoutLabel(choiceTexts(view.choice), label) : view.title)),
@@ -48,6 +50,8 @@ function linesOf({ sheet, surfaces, choices }: SpaceView): Line[] {
     ...sheet.cabinets.map((cabinet): Line => (cabinetUndecided(cabinet) ? { part: 'open', text: isRequested(cabinet) ? `想加的櫃子：${cabinet.name}` : `${cabinet.name}的尺寸` } : { part: 'settled', text: `${cabinet.name}：${sizeText(cabinet)}` })),
     ...(fixedOutlets.length > 0 ? [{ part: 'settled' as const, text: `插座開關：${[...new Set(fixedOutlets.map(outletName))].join('、')}` }] : []),
     ...sheet.outlets.filter(outletUndecided).map((outlet): Line => ({ part: 'open', text: outlet.kind === requestedKind ? `想加的插座：${outletName(outlet)}` : `${outletName(outlet)}的插座高度` })),
+    ...(fixedLights.length > 0 ? [{ part: 'settled' as const, text: `燈具：${fixedLights.map((light) => `${lightName(light)} ${amountText(light)}`).join('、')}` }] : []),
+    ...sheet.lights.filter(lightUndecided).map((light): Line => ({ part: 'open', text: isRequestedLight(light) ? `想加的燈：${light.purpose}` : `${lightName(light)}的燈條長度` })),
     ...sheet.items.filter(({ needsSize }) => needsSize).map(({ name, size }): Line => (size.gaps.length > 0 ? { part: 'asked', text: `${name}的尺寸` } : { part: 'settled', text: [name, specText(size)].filter(Boolean).join('：') })),
     ...planned.filter(({ status }) => status !== 'skipped').map(({ status, text }): Line => ({ part: status === 'planned' ? 'settled' : 'open', text })),
   ]

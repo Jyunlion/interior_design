@@ -107,6 +107,8 @@ import type {
 import { request, sessionApi } from './request.ts'
 import { crewInsuranceInput } from './inputs.ts'
 import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, surfacesInput } from './inputs.ts'
+import { askLightsChangeInput, confirmLightsInput, lightInput, lightsInput } from './inputs.ts'
+import type { AskLightsChangeInput, ConfirmLightsInput, LightInput, LightList } from './types.ts'
 import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
 import { crewWorkOrderInput, crewWorkOrderObjectionInput, crewWorkOrderSkipInput, workOrderConfirmInput } from './inputs.ts'
 import type { CrewWorkOrderDraft, CrewWorkOrderInput, CrewWorkOrderObjectionInput } from './types.ts'
@@ -925,6 +927,19 @@ export const cabinetsApi = {
   recordReminder: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reminded`),
   confirm: (token: string, input: ConfirmCabinetsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-confirm`, confirmCabinetsInput(input)),
   askChange: (token: string, input: AskCabinetsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-ask-change`, askCabinetsChangeInput(input)),
+}
+
+export const lightsApi = {
+  list: (caseId: number) => request<LightList>('GET', `/cases/${caseId}/lights`),
+  add: (caseId: number, lights: LightInput[]) => request<LightList>('POST', `/cases/${caseId}/lights`, lightsInput({ lights })),
+  update: (id: number, input: LightInput) => request<LightList>('PUT', `/lights/${id}`, lightInput(input)),
+  remove: (id: number) => request<LightList>('DELETE', `/lights/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/lights/sources`),
+  share: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/share`),
+  markReviewed: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reviewed`),
+  recordReminder: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reminded`),
+  confirm: (token: string, input: ConfirmLightsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/lights-confirm`, confirmLightsInput(input)),
+  askChange: (token: string, input: AskLightsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/lights-ask-change`, askLightsChangeInput(input)),
 }
 
 export const surfacesApi = {

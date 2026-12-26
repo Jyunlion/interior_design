@@ -135,6 +135,25 @@ var outlets = []store.OutletSpec{
 	outlet("浴室", "單插", 1, 120, "吹風機"), outlet("浴室", "單切開關", 1, 120, "門口"), outlet("浴室", "燈具出線", 1, 0, "天花崁燈"),
 }
 
+func light(space, kind string, quantity, watts, kelvin int, purpose, hole string) store.LightSpec {
+	return store.LightSpec{Space: space, Kind: kind, Quantity: quantity, Watts: &watts, Kelvin: &kelvin, Purpose: purpose, Hole: hole}
+}
+
+func lightStrip(space string, lengthCm, watts, kelvin int, purpose string) store.LightSpec {
+	spec := light(space, "燈條", 1, watts, kelvin, purpose, "")
+	spec.LengthCm = &lengthCm
+	return spec
+}
+
+var lights = []store.LightSpec{
+	light("客廳", "嵌燈", 8, 9, 3000, "天花", "9.5 公分"), light("客廳", "軌道燈", 3, 10, 3000, "臥榻上方", ""), lightStrip("客廳", 430, 10, 3000, "電視牆上方燈溝"),
+	light("廚房", "嵌燈", 4, 18, 4000, "天花", "9.5 公分"), light("廚房", "吊燈", 3, 8, 3000, "中島", ""),
+	light("主臥", "嵌燈", 4, 7, 3000, "天花", "7.5 公分"), light("主臥", "吊燈", 2, 5, 2700, "床頭", ""),
+	light("次臥", "嵌燈", 3, 9, 3000, "天花", "9.5 公分"),
+	light("書房", "嵌燈", 2, 12, 4000, "天花", "9.5 公分"),
+	light("浴室", "嵌燈", 1, 18, 4000, "天花", "9.5 公分"),
+}
+
 func cabinet(space, name string, form store.CabinetForm, widthCm, depthCm, heightCm int, interior string) store.CabinetSpec {
 	spec := store.CabinetSpec{Space: space, Name: name, Kind: store.CabinetSystem, Form: form, WidthCm: &widthCm, DepthCm: &depthCm, Door: "霧面橡木紋", Board: "塑合板 E0", Hardware: "緩衝鉸鏈", Interior: interior}
 	if heightCm > 0 {

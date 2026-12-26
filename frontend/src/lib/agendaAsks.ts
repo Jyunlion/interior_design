@@ -23,6 +23,8 @@ function askOf(line: AgendaLine): { lead: string; name: string } {
       return { lead: `${seen ? '請先看看' : '一起看'}需求清單，有沒有漏掉的`, name: '' }
     case 'outlets':
       return { lead: `${seen ? '請先想想' : '一起看'}插座和開關夠不夠用、位置順不順手`, name: '' }
+    case 'lights':
+      return { lead: `${seen ? '請先想想' : '一起看'}每個空間的燈夠不夠亮、喜歡黃光還是白光`, name: '' }
     case 'cabinets':
       return { lead: `${seen ? '請先想想' : '一起看'}櫃子要收哪些東西、夠不夠放`, name: '' }
     case 'sizes':
