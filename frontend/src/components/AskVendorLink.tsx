@@ -2,12 +2,12 @@ import type { MaterialOrder } from '../api/types.ts'
 import { vendorDeliveryMessage } from '../lib/materialOrders.ts'
 import LineShareLink from './LineShareLink.tsx'
 
-type Props = { order: MaterialOrder; place: { name: string; address: string }; beside?: boolean; onAsked: () => void }
+type Props = { order: MaterialOrder; place: { name: string; address: string }; beside?: boolean; main?: boolean; onAsked: () => void }
 
-function AskVendorLink({ order, place, beside = false, onAsked }: Props) {
+function AskVendorLink({ order, place, beside = false, main = false, onAsked }: Props) {
   return (
     <LineShareLink
-      className={`button button--small ${beside ? 'button--line' : 'button--secondary'}`}
+      className={`button button--small ${main ? 'button--line' : 'button--secondary'}`}
       label={`LINE 問廠商：${order.item}`}
       message={vendorDeliveryMessage(place, order)}
       onShared={onAsked}

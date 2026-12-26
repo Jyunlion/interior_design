@@ -52,7 +52,6 @@ function OwedMoney({ groups, ...row }: Props) {
           <col className="owed-table__col--name" />
           <col className="owed-table__col--amount" />
           <col className="owed-table__col--due" />
-          <col className="owed-table__col--late" />
           <col className="owed-table__col--contact" />
           <col className="owed-table__col--actions" />
         </colgroup>
@@ -63,8 +62,9 @@ function OwedMoney({ groups, ...row }: Props) {
             <th scope="col" className="owed-table__number">
               金額
             </th>
-            <th scope="col">期限</th>
-            <th scope="col">逾期</th>
+            <th scope="col" className="owed-table__short">
+              期限
+            </th>
             <th scope="col">最近聯絡</th>
             <td />
           </tr>
@@ -78,12 +78,12 @@ function OwedMoney({ groups, ...row }: Props) {
               <td className="owed-table__number">
                 <Money amount={total} />
               </td>
-              <td colSpan={4} />
+              <td colSpan={3} />
             </tr>
             {rows}
             {hidden > 0 && (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={6}>
                   <ul className="owed-table__more">{more}</ul>
                 </td>
               </tr>

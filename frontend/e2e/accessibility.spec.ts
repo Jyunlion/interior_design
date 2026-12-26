@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openAddItems, openSelection } from './designer.ts'
-import { apiCall, designAgreementInput, estimateInput, openClient, openOrder, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, estimateInput, openClient, openOrder, showAllMaterials, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -235,6 +235,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('list', { name: '工種和日期' }).getByRole('button', { expanded: false }).first().click()
     await designer.check('依報價排初稿')
     await designer.open('還沒到場的料', '/materials')
+    await showAllMaterials(page)
     await openOrder(page.getByRole('listitem'), `水龍頭${suffix}`)
     await designer.check('還沒到場的料展開動作')
     await designer.open('材料庫', '/catalog/materials')

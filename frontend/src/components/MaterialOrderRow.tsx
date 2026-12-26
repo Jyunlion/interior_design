@@ -1,11 +1,14 @@
 import { useId, type ReactNode } from 'react'
 import { photoUrl, thumbUrl } from '../api/client.ts'
+import FirstMark from './FirstMark.tsx'
 import '../styles/material-order-row.css'
 
 type Props = {
   title: string
   meta: string
   alert?: string
+  alertTone?: 'danger' | 'warning'
+  first?: boolean
   badge?: ReactNode
   note?: ReactNode
   photoId?: number
@@ -16,10 +19,11 @@ type Props = {
   children: ReactNode
 }
 
-function MaterialOrderRow({ title, meta, alert, badge, note, photoId, open, onToggle, action, below, children }: Props) {
+function MaterialOrderRow({ title, meta, alert, alertTone = 'danger', first = false, badge, note, photoId, open, onToggle, action, below, children }: Props) {
   const moreId = useId()
   return (
-    <li className="order-row">
+    <li className={first ? 'order-row order-row--first' : 'order-row'}>
+      {first && <FirstMark />}
       <div className="order-row__head">
         <button type="button" className="order-row__toggle" aria-expanded={open} aria-controls={open ? moreId : undefined} onClick={onToggle}>
           {photoId !== undefined && <img className="order-row__photo" src={thumbUrl(photoUrl(photoId))} alt="" loading="lazy" />}
@@ -27,7 +31,7 @@ function MaterialOrderRow({ title, meta, alert, badge, note, photoId, open, onTo
             <span className="order-row__title">
               <span className="group__title">{title}</span> {badge}
             </span>{' '}
-            <span className="muted">{meta}</span> {alert && <span className="order-row__alert text-danger">{alert}</span>} {note}
+            <span className="muted">{meta}</span> {alert && <span className={`order-row__alert text-${alertTone}`}>{alert}</span>} {note}
           </span>
         </button>
         {action}

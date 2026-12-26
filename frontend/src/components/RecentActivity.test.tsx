@@ -2,10 +2,15 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Activity } from '../api/types.ts'
+import { useActivity } from '../lib/useActivity.ts'
 import RecentActivity from './RecentActivity.tsx'
 
 async function openCase(name: RegExp) {
   fireEvent.click(await screen.findByRole('button', { name }))
+}
+
+function Recent() {
+  return <RecentActivity activities={useActivity().activities} />
 }
 
 describe('RecentActivity', () => {
@@ -22,7 +27,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
 
@@ -48,7 +53,7 @@ describe('RecentActivity', () => {
     ]), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     const row = await screen.findByRole('button', { name: /^王宅 4 則/ })
@@ -66,7 +71,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('阿明 同意 水電工錢 NT$ 65,000')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
@@ -79,7 +84,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('阿土 回報 泥作出工 12/10 3 人')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
@@ -94,7 +99,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect(await screen.findByText('阿明 回報 水電現場問題')).toHaveClass('text-danger')
@@ -114,7 +119,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('王太太 簽收了 交屋清單')).closest('a')).toHaveAttribute('href', '/cases/3?tab=punch')
@@ -141,7 +146,7 @@ describe('RecentActivity', () => {
     )
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     await openCase(/^王宅 2 則/)
@@ -150,7 +155,7 @@ describe('RecentActivity', () => {
     expect(change.closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
     expect(screen.getByText('留言：那天要上班')).toBeInTheDocument()
     expect(screen.getByText('王太太 回覆可以到 丈量 12/18')).not.toHaveClass('text-danger')
-    const pending = decodeURIComponent(screen.getByRole('link', { name: 'LINE 回覆業主' }).getAttribute('href')?.split('text=')[1] ?? '')
+    const pending = decodeURIComponent((await screen.findByRole('link', { name: 'LINE 回覆業主' })).getAttribute('href')?.split('text=')[1] ?? '')
     expect(pending).toContain('收到您想把「王宅」的選材改到 12/22（二）')
 
     fireEvent.click(screen.getByRole('button', { name: '改成這個時間' }))
@@ -167,7 +172,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('陳先生 回報已匯款 第 1 期 NT$ 30,000（末五碼 12345）')).closest('a')).toHaveAttribute('href', '/cases/7?tab=payments')
@@ -182,7 +187,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     const question = await screen.findByText('阿明 對帳有疑問：尾款少算 500')
@@ -218,12 +223,12 @@ describe('RecentActivity', () => {
     )
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
 
     await openCase(/^王宅 2 則/)
-    const notify = screen.getByRole('button', { name: '通知下一個工種：木作' })
+    const notify = await screen.findByRole('button', { name: '通知下一個工種：木作' })
     expect(screen.getAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(1)
     fireEvent.click(notify)
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
@@ -242,7 +247,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
 
@@ -257,7 +262,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
 
@@ -272,7 +277,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('王小姐 修改了需求調查')).closest('a')).toHaveAttribute('href', '/intakes?open=7')
@@ -285,7 +290,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect((await screen.findByText('王太太 完成了 請挑選浴室磁磚花色')).closest('a')).toHaveAttribute('href', '/cases/3#case-todos')
@@ -300,7 +305,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     expect(await screen.findByText('附 2 張照片')).toBeInTheDocument()
@@ -314,7 +319,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     const title = await screen.findByText('王太太 都不喜歡 客廳 地板')
@@ -330,7 +335,7 @@ describe('RecentActivity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter>
-        <RecentActivity />
+        <Recent />
       </MemoryRouter>,
     )
     const title = await screen.findByText('王太太 收回了 客廳 地板的確認（淺橡木色）')

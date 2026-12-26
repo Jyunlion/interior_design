@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenMaterialOrder } from '../api/types.ts'
-import { groupSiteMaterials, orderedMaterial, siteMaterials } from './siteMaterials.ts'
+import { firstToHandle, groupSiteMaterials, orderedMaterial, siteMaterials } from './siteMaterials.ts'
 
 const today = '2026-12-19'
 
@@ -42,12 +42,22 @@ describe('siteMaterials', () => {
       today,
     )
     expect(groups.map(({ when, materials }) => [when, ...materials.map(({ key }) => key)])).toEqual([
-      ['holds_up', 'order-7', 'order-4', 'order-8', 'order-9'],
+      ['late', 'order-7', 'order-8'],
+      ['tight', 'order-4', 'order-9'],
       ['this_week', 'order-5'],
       ['next_week', 'order-6', 'order-2'],
       ['later', 'order-1'],
       ['undated', 'order-3'],
     ])
+  })
+
+  it('points at the most pressing one that is not already waiting for an answer', () => {
+    const late = orderedMaterial(order(1, { expectedOn: '2026-12-17', warnings: ['overdue'], askedOn: '2026-12-19' }), today)
+    const tight = orderedMaterial(order(2, { crewStartsOn: '2026-12-22' }), today)
+    const fine = orderedMaterial(order(3, { expectedOn: '2026-12-28' }), today)
+    expect(firstToHandle([fine, tight, { ...late, waits: false }], today)).toBe('order-1')
+    expect(firstToHandle([fine, tight, late], today)).toBe('order-2')
+    expect(firstToHandle([fine, late], today)).toBeUndefined()
   })
 
   it('counts a crew request without a day as urgent and a client item by its crew when it has no day', () => {

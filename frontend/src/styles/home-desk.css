@@ -48,7 +48,7 @@
     background: var(--paper);
   }
 
-  .home-links > :is([href='/studio'], [href='/crews']) {
+  .home-links > :is([href='/studio'], [href='/crews'], [href='/materials']) {
     display: none;
   }
 

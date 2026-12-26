@@ -28,7 +28,7 @@ const appFeatures: AppFeature[] = [
   { name: '工作室名稱、標誌與主色', to: '/studio/brand', words: '品牌 標誌 logo 主色 品牌色 顏色 店名' },
   { name: '工作室聯絡方式', to: '/studio/contact', words: '電話 LINE 統編 統一編號 地址 聯絡' },
   { name: '匯款帳號', to: '/studio/bank', words: '銀行 帳戶 戶名 轉帳 收款帳號' },
-  { name: '報價預設', to: '/studio/quote', words: '有效天數 期限 目標毛利 毛利率 營業稅 含稅 發票' },
+  { name: '報價預設', to: '/studio/quote', words: '備註 條款 不含項目 有效天數 期限 目標毛利 毛利率 營業稅 含稅 發票' },
   { name: '備份', to: '/studio/backup', words: '下載資料 匯出 自動備份' },
   { name: '訂閱行事曆', to: '/studio/calendar', words: '行事曆 Google iPhone 日曆 同步' },
   { name: '登出所有裝置', to: '/studio/devices', words: '登出 裝置 手機不見 密碼' },

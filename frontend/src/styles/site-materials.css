@@ -23,3 +23,7 @@
 .material-fold__summary > .section-title {
   flex: 1;
 }
+
+.materials-overview > p {
+  margin: 0;
+}

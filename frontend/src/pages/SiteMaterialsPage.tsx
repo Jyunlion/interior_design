@@ -9,6 +9,7 @@ import AskVendorLink from '../components/AskVendorLink.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../components/MaterialOrderExpense.tsx'
 import MaterialOrderRow from '../components/MaterialOrderRow.tsx'
+import MoreRows from '../components/MoreRows.tsx'
 import OrderSelectionNote from '../components/OrderSelectionNote.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ArrivalDayButton from '../components/ArrivalDayButton.tsx'
@@ -18,11 +19,13 @@ import { useArrivalDay } from '../components/useArrivalDay.tsx'
 import { useRowMenu } from '../components/useRowMenu.tsx'
 import { useVendorAsk } from '../components/useVendorAsk.tsx'
 import { selectionsReminderMessage } from '../lib/clientReminders.ts'
+import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { materialOrderAlert, materialOrderCanExpense, materialOrderCasePath, materialOrderCrewDay, materialOrderDay, vendorBatchMessage } from '../lib/materialOrders.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { shareUrl } from '../lib/share.ts'
 import {
+  firstToHandle,
   groupSiteMaterials,
   orderedMaterial,
   remindedLately,
@@ -34,6 +37,7 @@ import {
   whenLabels,
   whenNeeded,
   type MaterialStage,
+  type MaterialWhen,
   type SiteMaterial,
 } from '../lib/siteMaterials.ts'
 import { waitsForVendor } from '../lib/vendorAsks.ts'
@@ -43,6 +47,8 @@ type RowProps = {
   order: OpenMaterialOrder
   today: string
   urgent: boolean
+  late: boolean
+  first: boolean
   arrived: boolean
   busy: boolean
   open: boolean
@@ -62,7 +68,7 @@ function AskVendorAboutAll({ vendor, orders, onAsked, className = '' }: { vendor
   )
 }
 
-function OpenOrderRow({ order, today, urgent, arrived, busy, open, sameVendor, onToggle, onArrived, onUndo, onPickVendor, onChanged }: RowProps) {
+function OpenOrderRow({ order, today, urgent, late, first, arrived, busy, open, sameVendor, onToggle, onArrived, onUndo, onPickVendor, onChanged }: RowProps) {
   const [expensing, setExpensing] = useState(false)
   const navigate = useNavigate()
   const vendor = order.vendor.trim()
@@ -96,6 +102,8 @@ function OpenOrderRow({ order, today, urgent, arrived, busy, open, sameVendor, o
       title={order.item}
       meta={[!arrived && day, order.caseName, vendor].filter(Boolean).join('・')}
       alert={arrival.warns && open ? '' : alert}
+      alertTone={late ? 'danger' : 'warning'}
+      first={first}
       badge={arrived && <span className="badge badge--confirmed">今天到貨</span>}
       note={
         <>
@@ -109,9 +117,9 @@ function OpenOrderRow({ order, today, urgent, arrived, busy, open, sameVendor, o
       action={
         !arrived &&
         (askNow ? (
-          <AskVendorLink order={order} place={place} beside onAsked={askThis} />
+          <AskVendorLink order={order} place={place} beside main={first} onAsked={askThis} />
         ) : (
-          (waits || !dated) && !(open && arrival.choosing) && <ArrivalDayButton order={order} main={!dated} onStart={startDating} />
+          (waits || !dated) && !(open && arrival.choosing) && <ArrivalDayButton order={order} main={first} onStart={startDating} />
         ))
       }
       below={asking.notice}
@@ -164,6 +172,8 @@ function Chip({ label, count, active, onPick }: { label: string; count: number; 
   )
 }
 
+const pressingShown = 6
+
 type Pick = { stage?: MaterialStage; vendor?: string }
 
 function MaterialChips({ materials, stage, vendor, onPick }: { materials: SiteMaterial[]; stage: string; vendor: string; onPick: (pick: Pick) => void }) {
@@ -189,6 +199,7 @@ function SiteMaterialsPage() {
   const [latest, setLatest] = useState<Map<number, MaterialOrder>>(new Map())
   const [reminded, setReminded] = useState<Map<number, string>>(new Map())
   const [openIds, setOpenIds] = useState<Set<number>>(new Set())
+  const [unfolded, setUnfolded] = useState<MaterialWhen[]>([])
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [params, setParams] = useSearchParams()
@@ -248,7 +259,7 @@ function SiteMaterialsPage() {
 
   if (!data) {
     return (
-      <main className="page page--with-bar stack">
+      <main className="page page--with-bar page--wide stack">
         <PageHeader title={siteMaterialsTitle} backTo="/" />
         {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
         <AppNav />
@@ -270,14 +281,17 @@ function SiteMaterialsPage() {
   const ordersOf = (name: string) => waitingOrders.filter((order) => name !== '' && order.vendor.trim() === name)
   const shown = materials.filter((material) => (vendor ? material.vendor === vendor : !stage || material.stage === stage))
 
-  function materialRow(material: SiteMaterial, urgent: boolean) {
+  function materialRow(material: SiteMaterial, when: MaterialWhen) {
+    const urgent = when === 'late' || when === 'tight'
+    const isFirst = material.key === first
     if (material.stage !== 'arrive') {
       const link = material.stage === 'choose' && urgent && !remindedLately(material.link, today) ? material.link : undefined
       const remind = link && {
+        count: link.count,
         message: selectionsReminderMessage({ name: link.caseName, clientName: link.clientName }, link.count, shareUrl(link.token), link.decisions),
         onReminded: () => void recordReminder(link.caseId),
       }
-      return <WaitingMaterialRow key={material.key} row={waitingRow(material, today)} urgent={urgent} remind={remind} />
+      return <WaitingMaterialRow key={material.key} row={waitingRow(material, today)} when={when} first={isFirst} remind={remind} />
     }
     const { order } = material
     return (
@@ -286,6 +300,8 @@ function SiteMaterialsPage() {
         order={order}
         today={today}
         urgent={urgent}
+        late={when === 'late'}
+        first={isFirst}
         arrived={arrivedIds.has(order.id)}
         busy={busyId === order.id}
         open={openIds.has(order.id)}
@@ -300,50 +316,62 @@ function SiteMaterialsPage() {
   }
 
   const groups = groupSiteMaterials(shown, today)
+  const first = firstToHandle(shown.map(now).filter(missing), today)
   const openLater = Boolean(stage || vendor) || groups.every(({ when }) => when === 'later' || when === 'undated')
   const caseCount = new Set(waiting.map(({ caseId }) => caseId)).size
   return (
-    <main className="page page--with-bar stack">
+    <main className={`page page--with-bar${materials.length === 0 ? '' : ' page--wide desk'}`}>
       <PageHeader title={siteMaterialsTitle} backTo="/" />
       {materials.length === 0 ? (
         <p className="hint">排了進場的案件，料都到了。新的在案件「設計 → 選材」加選材或記下訂。</p>
       ) : (
         <>
-          <p className="muted" role="status">
-            {waiting.length === 0 ? '都標記到貨了' : `${caseCount} 個案件共 ${waiting.length} 項還沒到場`}
-          </p>
-          <MaterialChips materials={materials} stage={stage} vendor={vendor} onPick={pick} />
-          {vendor && ordersOf(vendor).length > 1 && <AskVendorAboutAll vendor={vendor} orders={ordersOf(vendor)} onAsked={() => asking.ask(ordersOf(vendor))} className="button--line" />}
-          {asking.notice}
-          {groups.map(({ when, materials: listed }) => {
-            const group = listed.map(now)
-            const open = group.filter((material) => missing(material) && whenNeeded(material, today) === when).length
-            const count = open > 0 && <span className="muted">{open} 項</span>
-            const list = <ul className="group">{group.map((material) => materialRow(material, when === 'holds_up'))}</ul>
-            if (when === 'later' || when === 'undated') {
-              return (
-                <details key={`${when}-${stage}-${vendor}`} className="material-fold" aria-label={whenLabels[when]} open={openLater}>
-                  <summary className="material-fold__summary">
-                    <h2 className="section-title">
-                      {whenLabels[when]} {count}
-                    </h2>
-                  </summary>
-                  {list}
-                </details>
+          <div className="desk__side materials-overview">
+            <p className="muted" role="status">
+              {waiting.length === 0 ? '都標記到貨了' : `${caseCount} 個案件共 ${waiting.length} 項還沒到場`}
+            </p>
+            <MaterialChips materials={materials} stage={stage} vendor={vendor} onPick={pick} />
+            {vendor && ordersOf(vendor).length > 1 && <AskVendorAboutAll vendor={vendor} orders={ordersOf(vendor)} onAsked={() => asking.ask(ordersOf(vendor))} className="button--line" />}
+            {asking.notice}
+            <ErrorText message={error} reveal />
+          </div>
+          <div className="desk__main">
+            {groups.map(({ when, materials: listed }) => {
+              const group = listed.map(now)
+              const open = group.filter((material) => missing(material) && whenNeeded(material, today) === when).length
+              const count = open > 0 && <span className="muted">{open} 項</span>
+              const { first: listedFirst, hidden } = when === 'late' || when === 'tight' ? foldRows(group, Math.max(pressingShown, group.findIndex(({ key }) => key === first) + 1)) : { first: group, hidden: 0 }
+              const allShown = unfolded.includes(when)
+              const list = (
+                <ul className="group">
+                  {(allShown ? group : listedFirst).map((material) => materialRow(material, when))}
+                  <MoreRows hidden={hidden} open={allShown} unit="項" onToggle={() => setUnfolded(allShown ? unfolded.filter((other) => other !== when) : [...unfolded, when])} />
+                </ul>
               )
-            }
-            return (
-              <section key={when} className="stack" aria-label={whenLabels[when]}>
-                <h2 className="section-title">
-                  {whenLabels[when]} {count}
-                </h2>
-                {list}
-              </section>
-            )
-          })}
+              if (when === 'later' || when === 'undated') {
+                return (
+                  <details key={`${when}-${stage}-${vendor}`} className="material-fold" aria-label={whenLabels[when]} open={openLater}>
+                    <summary className="material-fold__summary">
+                      <h2 className="section-title">
+                        {whenLabels[when]} {count}
+                      </h2>
+                    </summary>
+                    {list}
+                  </details>
+                )
+              }
+              return (
+                <section key={when} className="stack" aria-label={whenLabels[when]}>
+                  <h2 className="section-title">
+                    {whenLabels[when]} {count}
+                  </h2>
+                  {list}
+                </section>
+              )
+            })}
+          </div>
         </>
       )}
-      <ErrorText message={error} />
       <AppNav />
     </main>
   )

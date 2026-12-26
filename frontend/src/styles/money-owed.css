@@ -209,11 +209,7 @@
   }
 
   .owed-table__col--due {
-    width: 58px;
-  }
-
-  .owed-table__col--late {
-    width: 72px;
+    width: 100px;
   }
 
   .owed-table__col--contact {
@@ -226,6 +222,10 @@
 
   .owed-table__short {
     white-space: nowrap;
+  }
+
+  .owed-table :is(th, td).owed-table__short {
+    padding-left: 14px;
   }
 
   .owed-table__group > * {

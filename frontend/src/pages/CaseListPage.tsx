@@ -22,6 +22,8 @@ import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
+import { splitListed } from '../lib/recentActivity.ts'
+import { useActivity } from '../lib/useActivity.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -114,6 +116,8 @@ function CaseListPage() {
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
+  const activity = useActivity(showHomeWidgets)
+  const replies = useMemo(() => splitListed(activity.activities, own, waitingIntakes), [activity.activities, own, waitingIntakes])
   const today = todayInTaipei()
   const visits = useLoaded(showHomeWidgets ? today : null, () => api.listAppointments(today, lastVisitDay(today)))
   const firstDay = useFirstDay(real, showHomeWidgets)
@@ -143,7 +147,7 @@ function CaseListPage() {
         )}
         {showHomeWidgets && cases && <TodayAgenda cases={own} visits={visits} />}
         {showHomeWidgets && (
-          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded}>
+          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded} replies={{ waiting: replies.waiting, since: activity.since }}>
             {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
             <BackupReminder onShown={setBackupShown} />
           </TodayTasks>
@@ -158,7 +162,7 @@ function CaseListPage() {
             <TomorrowReminders />
           </Suspense>
         )}
-        {showHomeWidgets && <RecentActivity cases={own} waitingIntakes={waitingIntakes} />}
+        {showHomeWidgets && <RecentActivity activities={replies.others} />}
       </div>
       <div className="desk__main home-cases">
         {showHomeWidgets && own.length > 0 && (

@@ -59,7 +59,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   await test.step('designer sees the pending claim and records it as a paid expense', async () => {
     await openHome(page)
     await expect(homeTask(page, caseName, '師傅請款待核對 1 筆')).toBeVisible()
-    await expect(page.getByText(`${crewName} 請款`)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '業主與師傅最近的回覆' }).getByText(`${crewName} 請款`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })

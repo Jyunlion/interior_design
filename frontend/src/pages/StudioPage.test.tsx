@@ -37,7 +37,7 @@ function stubApi(saved: unknown[], backupStatus: unknown = { lastExportAt: null,
         saved.push(JSON.parse(String(init.body)))
         return json({ ...current, ...(JSON.parse(String(init.body)) as object) })
       }
-      return json(url.endsWith('/studio') ? current : url.endsWith('/studio/logo') ? { logo: null } : url.endsWith('/studio-costs') ? { today: '2026-12-25', monthlyTotal: 35000, costs: [] } : [])
+      return json(url.endsWith('/studio') ? current : url.endsWith('/studio/logo') ? { logo: null } : url.endsWith('/studio/next-quote') ? nextQuote : url.endsWith('/studio-costs') ? { today: '2026-12-25', monthlyTotal: 35000, costs: [] } : [])
     }),
   )
 }
@@ -52,6 +52,8 @@ function openStudio(path: string) {
     </MemoryRouter>,
   )
 }
+
+const nextQuote = { terms: '1. 保固一年', from: { quoteId: 9, caseId: 3, caseName: '林宅', version: 2, status: 'sent' } }
 
 const row = (name: RegExp) => screen.findByRole('link', { name })
 
@@ -88,6 +90,16 @@ describe('StudioPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText(/已儲存/)
     expect(saved[0].issuesInvoices).toBe(true)
+  })
+
+  it('shows the wording the next quote starts with and which quote it comes from', async () => {
+    stubApi([])
+    openStudio('/studio/quote')
+
+    const wording = within(await screen.findByRole('region', { name: '備註與條款' }))
+    expect(await wording.findByText('1. 保固一年')).toBeInTheDocument()
+    expect(wording.getByText(/照抄最近一份：林宅・第 2 版。這份已經傳出去/)).toBeInTheDocument()
+    expect(wording.getByRole('link', { name: '看這份報價' })).toHaveAttribute('href', '/quotes/9?case=3')
   })
 
   it('saves how many days a sent quote stays valid, 30 by default', async () => {
@@ -127,13 +139,13 @@ describe('StudioPage', () => {
   })
 
   it('says what each part holds now and marks what a client would miss', async () => {
-    stubApi([], undefined, { ...studio, phone: '0912345678', bankName: '玉山 808', bankAccount: '0987-6500-12345', quoteValidDays: 14, issuesInvoices: true, color: '#27415e' })
+    stubApi([], undefined, { ...studio, phone: '0912345678', bankName: '玉山 808', bankAccount: '0987-6500-12345', accountName: '林木', quoteValidDays: 14, issuesInvoices: true, color: '#27415e' })
     openStudio('/studio')
 
     expect(await row(/^匯款帳號玉山 808・末五碼 12345/)).toHaveAttribute('href', '/studio/bank')
     expect(await row(/^品牌木與光・靛藍/)).toBeInTheDocument()
     expect(await row(/^聯絡方式0912345678/)).toBeInTheDocument()
-    expect(await row(/^報價預設有效 14 天・加 5% 營業稅・目標毛利 25%/)).toBeInTheDocument()
+    expect(await row(/^報價預設備註與條款・有效 14 天・加 5% 營業稅・目標毛利 25%/)).toBeInTheDocument()
     expect(await row(/^工作室開銷平均每月 NT\$\s?35,000/)).toHaveAttribute('href', '/money/studio-costs')
     expect(screen.queryByText(/還沒填/)).toBeNull()
     for (const name of [/^各工種的施工要求/, /^封起來前要拍的照片/, /^待辦範本/, /^保養與使用須知/, /^停工公告/, /^訂閱行事曆/, /^備份/, /^登入的裝置/]) {
@@ -156,8 +168,13 @@ describe('StudioPage', () => {
     fireEvent.click(await row(/^匯款帳號/))
     fireEvent.change(await screen.findByLabelText('帳號'), { target: { value: '0012345' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-    await screen.findByText('已儲存，請款通知會顯示這個帳號。')
+    await screen.findByText('已儲存，還沒填戶名。業主匯款時沒辦法核對收款人。')
     expect(saved).toEqual([{ bankName: '', bankAccount: '0012345', accountName: '' }])
+    expect(screen.getByRole('textbox', { name: /^戶名/ })).toHaveAccessibleDescription('業主匯款時會核對戶名，建議填上。')
+    fireEvent.change(screen.getByRole('textbox', { name: /^戶名/ }), { target: { value: '林木' } })
+    expect(screen.queryByText('業主匯款時會核對戶名，建議填上。')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存，請款通知會顯示這個帳號。')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: '返回' }))
     expect(await row(/^匯款帳號末五碼 12345/)).toBeInTheDocument()

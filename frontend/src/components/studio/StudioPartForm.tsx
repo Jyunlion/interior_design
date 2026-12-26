@@ -5,13 +5,14 @@ import type { Studio, StudioLogo } from '../../api/types.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { quoteValidDays as defaultQuoteValidDays } from '../../lib/quoteValidity.ts'
 import { fieldsOf, studioPartTitles } from '../../lib/studioParts.ts'
-import type { StudioFormPart } from '../../lib/studioProfile.ts'
+import { holderMissing, type StudioFormPart } from '../../lib/studioProfile.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import StudioColorField from '../StudioColorField.tsx'
 import StudioLogoField from '../StudioLogoField.tsx'
+import NextQuoteWording from './NextQuoteWording.tsx'
 
 const savedNotes: Record<StudioFormPart, string> = {
   brand: '已儲存，業主打開的連結與列印的單據會顯示這些資料。',
@@ -19,6 +20,8 @@ const savedNotes: Record<StudioFormPart, string> = {
   bank: '已儲存，請款通知會顯示這個帳號。',
   quote: '已儲存',
 }
+
+const holderMissingNote = '已儲存，還沒填戶名。業主匯款時沒辦法核對收款人。'
 
 export type AfterSaving = { to: string; next?: StudioFormPart }
 
@@ -42,6 +45,7 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
   const [draft, setDraft] = useState(studio)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [lacksHolder, setLacksHolder] = useState(false)
   const [busy, setBusy] = useState(false)
   const fields = useFieldError<'taxId' | 'targetMargin' | 'quoteValidDays'>()
   const navigate = useNavigate()
@@ -82,7 +86,8 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
       setDraft(stored)
       onSaved(stored)
       setError('')
-      setNotice(savedNotes[part])
+      setLacksHolder(part === 'bank' && holderMissing(stored))
+      setNotice(part === 'bank' && holderMissing(stored) ? holderMissingNote : savedNotes[part])
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -91,6 +96,8 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
       setBusy(false)
     }
   }
+
+  const askHolder = part === 'bank' && holderMissing(draft)
 
   const { form } = useKeepTyping({ value: fieldsOf(draft, part), saved: fieldsOf(studio, part), what: studioPartTitles[part], save: store })
 
@@ -159,12 +166,25 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
           </label>
           <label className="field">
             <span>戶名</span>
-            <input className="input" value={draft.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
+            <input
+              className="input"
+              value={draft.accountName}
+              maxLength={40}
+              placeholder="存摺上的名字"
+              aria-describedby={askHolder ? 'holder-missing' : undefined}
+              onChange={(e) => update({ accountName: e.target.value })}
+            />
+            {askHolder && (
+              <span id="holder-missing" className="hint text-warning">
+                業主匯款時會核對戶名，建議填上。
+              </span>
+            )}
           </label>
         </>
       )}
       {part === 'quote' && (
         <>
+          <NextQuoteWording validDays={studio.quoteValidDays ?? defaultQuoteValidDays} />
           <label className="field">
             <span>報價有效天數</span>
             <input
@@ -209,7 +229,7 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
         </>
       )}
       <ErrorText message={error} reveal />
-      <ActionBar status={notice}>
+      <ActionBar status={notice} statusTone={lacksHolder ? 'due' : 'done'}>
         <button className="button button--primary" type="submit" disabled={busy}>
           {saveLabel(after)}
         </button>

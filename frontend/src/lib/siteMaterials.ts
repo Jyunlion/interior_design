@@ -22,7 +22,7 @@ export const stageLabels: Record<MaterialStage, string> = {
   client: '業主自備',
 }
 
-export type SiteMaterial = { key: string; caseId: number; vendor: string; neededOn: string; holdsUp: boolean; waits: boolean } & (
+export type SiteMaterial = { key: string; caseId: number; vendor: string; neededOn: string; holdsUp: boolean; late: boolean; waits: boolean } & (
   | { stage: 'choose'; choice: UndecidedMaterial; link?: SelectionLink }
   | { stage: 'order'; selection: OpenSelectionToOrder }
   | { stage: 'arrive'; order: OpenMaterialOrder }
@@ -30,20 +30,29 @@ export type SiteMaterial = { key: string; caseId: number; vendor: string; needed
   | { stage: 'client'; item: OpenClientItem }
 )
 
-export type MaterialWhen = 'holds_up' | 'this_week' | 'next_week' | 'later' | 'undated'
+export type MaterialWhen = 'late' | 'tight' | 'this_week' | 'next_week' | 'later' | 'undated'
 
 export const whenLabels: Record<MaterialWhen, string> = {
-  holds_up: '會拖到師傅',
+  late: '會拖到師傅',
+  tight: '快來不及',
   this_week: '這週要用',
   next_week: '下週要用',
   later: '之後要用',
   undated: '還沒排進場日',
 }
 
+const startsBy = (day: string, today: string) => day !== '' && day <= today
 const soon = (day: string, today: string) => day !== '' && day <= addDays(today, soonDays)
 
 function orderHoldsUp(order: OpenMaterialOrder, today: string): boolean {
   return materialOrderHoldsUpCrew(order, today) || hasWarning(order, 'overdue') || (order.expectedOn === '' && soon(order.crewStartsOn, today))
+}
+
+function orderLate(order: OpenMaterialOrder, today: string): boolean {
+  if (hasWarning(order, 'overdue') || (order.crewStartsOn !== '' && order.expectedOn > order.crewStartsOn)) {
+    return true
+  }
+  return startsBy(order.crewStartsOn, today) && order.expectedOn !== order.crewStartsOn
 }
 
 export function orderedMaterial(order: OpenMaterialOrder, today: string): SiteMaterial {
@@ -54,6 +63,7 @@ export function orderedMaterial(order: OpenMaterialOrder, today: string): SiteMa
     vendor: order.vendor.trim(),
     neededOn: order.crewStartsOn || order.expectedOn,
     holdsUp: orderHoldsUp(order, today),
+    late: orderLate(order, today),
     waits: waitsForVendor(order, today),
     order,
   }
@@ -64,7 +74,7 @@ export function siteMaterials({ orders, toOrder, undecided, selectionLinks, requ
   return [
     ...undecided.map((choice): SiteMaterial => {
       const link = choice.redo ? undefined : links.get(choice.caseId)
-      return { stage: 'choose', key: `choice-${choice.selectionId}`, caseId: choice.caseId, vendor: '', neededOn: choice.crewStartsOn, holdsUp: choice.due, waits: remindedLately(link, today), choice, link }
+      return { stage: 'choose', key: `choice-${choice.selectionId}`, caseId: choice.caseId, vendor: '', neededOn: choice.crewStartsOn, holdsUp: choice.due, late: startsBy(choice.crewStartsOn, today), waits: remindedLately(link, today), choice, link }
     }),
     ...toOrder.map((selection): SiteMaterial => ({
       stage: 'order',
@@ -73,6 +83,7 @@ export function siteMaterials({ orders, toOrder, undecided, selectionLinks, requ
       vendor: selection.vendor.trim(),
       neededOn: selection.crewStartsOn,
       holdsUp: selection.due,
+      late: startsBy(selection.crewStartsOn, today),
       waits: false,
       selection,
     })),
@@ -84,12 +95,13 @@ export function siteMaterials({ orders, toOrder, undecided, selectionLinks, requ
       vendor: '',
       neededOn: request.neededOn,
       holdsUp: request.neededOn === '' || soon(request.neededOn, today),
+      late: startsBy(request.neededOn, today),
       waits: false,
       request,
     })),
     ...clientItems.map((item): SiteMaterial => {
       const neededBy = item.neededBy || item.crewStartsOn
-      return { stage: 'client', key: `item-${item.id}`, caseId: item.caseId, vendor: '', neededOn: neededBy, holdsUp: clientItemDueSoon({ status: item.status, neededBy }, today), waits: false, item }
+      return { stage: 'client', key: `item-${item.id}`, caseId: item.caseId, vendor: '', neededOn: neededBy, holdsUp: clientItemDueSoon({ status: item.status, neededBy }, today), late: startsBy(neededBy, today), waits: false, item }
     }),
   ]
 }
@@ -102,9 +114,9 @@ function sundayOf(day: string): string {
   return addDays(day, (7 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7)
 }
 
-export function whenNeeded({ holdsUp, neededOn }: Pick<SiteMaterial, 'holdsUp' | 'neededOn'>, today: string): MaterialWhen {
+export function whenNeeded({ holdsUp, late, neededOn }: Pick<SiteMaterial, 'holdsUp' | 'late' | 'neededOn'>, today: string): MaterialWhen {
   if (holdsUp) {
-    return 'holds_up'
+    return late ? 'late' : 'tight'
   }
   if (neededOn === '') {
     return 'undated'
@@ -123,13 +135,18 @@ export function groupSiteMaterials(materials: SiteMaterial[], today: string): { 
     .filter((group) => group.materials.length > 0)
 }
 
+export function firstToHandle(materials: SiteMaterial[], today: string): string | undefined {
+  const pressing = groupSiteMaterials(materials, today).find(({ when }) => when === 'late' || when === 'tight')?.materials ?? []
+  return pressing.find(({ waits }) => !waits)?.key ?? materials.find(({ holdsUp, waits }) => holdsUp && !waits)?.key
+}
+
 export function stageCounts(materials: SiteMaterial[]): { stage: MaterialStage; count: number }[] {
   return (Object.keys(stageLabels) as MaterialStage[])
     .map((stage) => ({ stage, count: materials.filter((material) => material.stage === stage).length }))
     .filter(({ count }) => count > 0)
 }
 
-export type NextStep = { text: string; to: string; tone: 'primary' | 'secondary' }
+export type NextStep = { text: string; to: string }
 
 export type WaitingRow = { title: string; meta: string; when: string; note: string; step: NextStep }
 
@@ -141,7 +158,7 @@ function lateSuffix(day: string, today: string): string {
   return day < today ? `，已晚 ${daysBetween(day, today)} 天` : ''
 }
 
-function choiceRow({ choice, link, holdsUp }: Extract<SiteMaterial, { stage: 'choose' }>, today: string): WaitingRow {
+function choiceRow({ choice, link }: Extract<SiteMaterial, { stage: 'choose' }>, today: string): WaitingRow {
   const { decideBy, trade, crewStartsOn } = choice
   const decide = decideBy && `${formatDay(decideBy)}${decideBy < today ? '就該決定了' : '前要決定'}`
   const reminded = link?.lastRemindedAt ? `${formatShortDate(link.lastRemindedAt)} 提醒過` : ''
@@ -152,7 +169,7 @@ function choiceRow({ choice, link, holdsUp }: Extract<SiteMaterial, { stage: 'ch
     meta: [choice.caseName, state].join('・'),
     when: [crewDay(trade, crewStartsOn), decide].filter(Boolean).join('，'),
     note: reminded,
-    step: { text, to: `/cases/${choice.caseId}?tab=selections`, tone: holdsUp && !link ? 'primary' : 'secondary' },
+    step: { text, to: `/cases/${choice.caseId}?tab=selections` },
   }
 }
 
@@ -163,24 +180,24 @@ function orderNote({ priceUnsigned, previouslyItem }: OpenSelectionToOrder): str
   return priceUnsigned ? '價差還沒簽' : ''
 }
 
-function toOrderRow({ selection, holdsUp }: Extract<SiteMaterial, { stage: 'order' }>, today: string): WaitingRow {
+function toOrderRow({ selection }: Extract<SiteMaterial, { stage: 'order' }>, today: string): WaitingRow {
   const needsLeadDays = selection.crewStartsOn !== '' && selection.orderBy === ''
   return {
     title: selectionTitle(selection),
     meta: [selection.caseName, selection.spec, selection.vendor].filter(Boolean).join('・'),
     when: `${orderDay(selection, today).text}${needsLeadDays ? '，還沒填交期' : ''}`,
     note: orderNote(selection),
-    step: { text: '下訂', to: selectionOrdersPath(selection.caseId), tone: holdsUp ? 'primary' : 'secondary' },
+    step: { text: '下訂', to: selectionOrdersPath(selection.caseId) },
   }
 }
 
-function requestRow({ request, holdsUp }: Extract<SiteMaterial, { stage: 'crew' }>, today: string): WaitingRow {
+function requestRow({ request }: Extract<SiteMaterial, { stage: 'crew' }>, today: string): WaitingRow {
   return {
     title: requestSummary(request),
     meta: [request.caseName, `${request.trade} ${request.requester}`.trim()].join('・'),
     when: request.neededOn ? `${formatDay(request.neededOn)}要${lateSuffix(request.neededOn, today)}` : '等你回覆',
     note: '',
-    step: { text: '回師傅', to: `/cases/${request.caseId}#${crewRequestsAnchor}`, tone: holdsUp ? 'primary' : 'secondary' },
+    step: { text: '回師傅', to: `/cases/${request.caseId}#${crewRequestsAnchor}` },
   }
 }
 
@@ -190,7 +207,7 @@ function clientItemRow({ item, holdsUp }: Extract<SiteMaterial, { stage: 'client
     meta: [item.caseName, `業主自備，${clientItemStatusLabels[item.status]}`].join('・'),
     when: clientItemDeadlineText(item, today) || crewDay(item.trade, item.crewStartsOn),
     note: '',
-    step: { text: holdsUp ? '催業主' : '看自備品', to: `/cases/${item.caseId}?tab=selections#${clientItemsAnchor}`, tone: holdsUp ? 'primary' : 'secondary' },
+    step: { text: holdsUp ? '催業主' : '看自備品', to: `/cases/${item.caseId}?tab=selections#${clientItemsAnchor}` },
   }
 }
 

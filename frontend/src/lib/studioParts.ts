@@ -2,7 +2,7 @@ import type { BackupStatus, Studio, StudioLogo, StudioPatch } from '../api/types
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { quoteValidDays as defaultQuoteValidDays } from './quoteValidity.ts'
 import { studioPalettes } from './studioPalettes.ts'
-import { partsToFill, type StudioFormPart } from './studioProfile.ts'
+import { holderMissing, partsToFill, type StudioFormPart } from './studioProfile.ts'
 
 export type StudioPart = StudioFormPart | 'calendar' | 'backup' | 'devices'
 
@@ -63,10 +63,11 @@ export function studioRowNote(studio: Studio, part: StudioFormPart, logo: Studio
     return { text: joined([studio.phone, studio.lineId && `LINE ${studio.lineId}`, studio.taxId && '有統編']) }
   }
   if (part === 'bank') {
-    return { text: joined([studio.bankName, accountEnding(studio.bankAccount)]) }
+    return { text: joined([studio.bankName, accountEnding(studio.bankAccount), holderMissing(studio) && '還沒填戶名']) }
   }
   return {
     text: joined([
+      '備註與條款',
       `有效 ${studio.quoteValidDays ?? defaultQuoteValidDays} 天`,
       studio.issuesInvoices ? '加 5% 營業稅' : '不加營業稅',
       studio.targetMarginPercent > 0 && `目標毛利 ${studio.targetMarginPercent}%`,

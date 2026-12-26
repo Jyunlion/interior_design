@@ -71,9 +71,9 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
           <Money amount={receivable.amount} />
           {partPaid && <span className="muted">{partPaid}</span>}
         </td>
-        <td className="owed-table__short">{formatNearDate(receivable.dueOn)}</td>
         <td className="owed-table__short">
-          <strong className={isLate(receivable) ? 'text-danger' : 'owed__when'}>{isLate(receivable) ? `${receivable.daysOverdue} 天` : howLongText(receivable, today)}</strong>
+          <strong className={isLate(receivable) ? 'text-danger' : 'owed__when'}>{howLongText(receivable, today)}</strong>
+          <span className="muted">{formatNearDate(receivable.dueOn)}</span>
         </td>
         <td className="muted">
           {lastContactLines(receivable).map((line) => (
@@ -88,7 +88,7 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
       </tr>
       {paying && (
         <tr>
-          <td colSpan={7}>
+          <td colSpan={6}>
             <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
           </td>
         </tr>
