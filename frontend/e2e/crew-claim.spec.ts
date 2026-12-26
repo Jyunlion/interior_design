@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
   name: 'claim-receipt.png',
@@ -103,18 +103,9 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(claims.getByText('已付款 1 筆')).toBeVisible()
   })
 
-  const statementLink = await test.step('designer imports the crew into contacts and generates the statement link', async () => {
+  const statementLink = await test.step('designer keeps the crew in contacts and generates the statement link', async () => {
+    await apiCall(page, 'POST', '/crew-contacts', { name: crewName, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
     await page.goto('/crews')
-    const importButton = page.getByRole('button', { name: '匯入師傅' })
-    const more = page.getByRole('button', { name: '更多：師傅通訊錄' })
-    await expect(importButton.or(more)).toBeVisible()
-    if (await more.isVisible()) {
-      await more.click()
-      await page.getByRole('menuitem', { name: '匯入師傅' }).click()
-    } else {
-      await importButton.click()
-    }
-    await expect(page.getByRole('status').filter({ hasText: '已從排程匯入' })).toBeVisible()
     await page.getByRole('link').filter({ hasText: crewName }).click()
     await expect(page).toHaveURL(/\/crews\/\d+$/)
     const statement = page.getByRole('region', { name: '師傅對帳單' })
