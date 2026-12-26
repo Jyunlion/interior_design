@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openAddItems, openSelection } from './designer.ts'
@@ -15,6 +16,16 @@ const quoteItems = [
 ]
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+async function raiseAQuotedPrice(page: Page, suffix: string) {
+  const priced = { trade: '泥作', name: `貼磚${suffix}`, unit: '坪', unitPrice: 5000, brandModel: '', unitCost: 3600 }
+  const quoted = await apiCall<Id>(page, 'POST', '/cases', { name: `調價的案子${suffix}` })
+  const quote = await apiCall<Id>(page, 'POST', `/cases/${quoted.id}/quotes`)
+  await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [priced, { ...priced, unitPrice: 5600 }].map((line) => ({ ...line, quantityMilli: 12000 })) })
+  const { id } = await apiCall<Id>(page, 'POST', '/catalog', priced)
+  await apiCall(page, 'PUT', `/catalog/${id}`, { ...priced, unitPrice: 5800, unitCost: 4200 })
+  await page.evaluate((item) => localStorage.setItem('pricesToCheck', JSON.stringify({ items: [item] })), { id, price: 5000, cost: 3600 })
+}
 
 test('main designer pages and share pages have no serious or critical WCAG 2.2 AA violations', async ({ page, browser }) => {
   test.slow()
@@ -224,6 +235,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('今天去挑', `/cases/${caseId}/showroom`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('報價項目庫', '/catalog')
+    await raiseAQuotedPrice(page, suffix)
+    await designer.open('調價後的報價', '/catalog/price-check')
+    await expect(page.getByText(`調價的案子${suffix}`)).toBeVisible()
     await designer.open('還沒到場的料', '/materials')
     await showAllMaterials(page)
     await openOrder(page.getByRole('listitem'), `水龍頭${suffix}`)

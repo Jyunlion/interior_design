@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CatalogPriceAdjustResult } from '../api/types.ts'
+import type { CatalogPriceAdjustResult, CatalogPriceChange } from '../api/types.ts'
 import { defaultPriceAdjustSettings, parseRule, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import ErrorText from './ErrorText.tsx'
@@ -8,7 +8,7 @@ import { catalogApi } from '../api/catalog.ts'
 import { errorMessage } from '../api/request.ts'
 
 type Props = {
-  onAdjusted: (message: string) => void
+  onAdjusted: (message: string, changes: CatalogPriceChange[]) => void
 }
 
 function previewChanges(result: CatalogPriceAdjustResult): PriceChange[] {
@@ -25,7 +25,8 @@ function previewChanges(result: CatalogPriceAdjustResult): PriceChange[] {
 
 function adjustedMessage(result: CatalogPriceAdjustResult): string {
   const clamped = result.clamped > 0 ? `，其中 ${result.clamped} 項變成 0 元，記得檢查` : ''
-  return `已調整 ${result.changes.length} 項單價${clamped}。已送出的報價與變更單不受影響。`
+  const what = result.changes.some((change) => change.newPrice !== change.oldPrice) ? '單價' : '成本'
+  return `已調整 ${result.changes.length} 項${what}${clamped}。`
 }
 
 function CatalogPriceAdjust({ onAdjusted }: Props) {
@@ -36,7 +37,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
   const [busy, setBusy] = useState(false)
   const startRequest = useLatestRequest()
   const { rule, problem } = parseRule(settings)
-  const request = { trades: settings.trades, mode: settings.mode, value: rule?.value ?? 0, includeCost: settings.includeCost }
+  const request = { trades: settings.trades, mode: settings.mode, value: rule?.value ?? 0, includeCost: settings.includeCost, keepPrice: settings.includeCost && settings.keepPrice === true }
   const requestKey = JSON.stringify(request)
 
   useEffect(() => {
@@ -73,7 +74,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     try {
       const result = await catalogApi.adjustCatalogPrices(request)
       close()
-      onAdjusted(adjustedMessage(result))
+      onAdjusted(adjustedMessage(result), result.changes)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -95,7 +96,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     <section className="card stack" aria-label="批次調價">
       <h2 className="section-title">批次調價</h2>
       <p className="hint">已送出或已確認的報價、已簽的變更單都不會變。</p>
-      <PriceAdjustForm trades={preview?.result.trades ?? []} settings={settings} problem={problem} onChange={setSettings} />
+      <PriceAdjustForm trades={preview?.result.trades ?? []} settings={settings} problem={problem} costOnly onChange={setSettings} />
       {rule && current && <PriceAdjustPreview changes={changes} />}
       <ErrorText message={error} />
       <div className="button-row button-row--split">

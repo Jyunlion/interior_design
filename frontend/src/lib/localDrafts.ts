@@ -91,6 +91,10 @@ export function clearLocalQuote(quoteId: number): void {
   clear(quoteKey(quoteId))
 }
 
+export function hasLocalQuote(quoteId: number): boolean {
+  return load<LocalQuote>(quoteKey(quoteId), (v) => Array.isArray(v.drafts)) !== null
+}
+
 export type LocalQuoteNote = { suggested: string; text: string }
 
 function quoteNoteKey(quoteId: number): string {

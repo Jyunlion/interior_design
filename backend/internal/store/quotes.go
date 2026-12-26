@@ -379,50 +379,56 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		if err != nil {
 			return err
 		}
-		var oldTotal int64
-		var taxRate int
-		var creditWanted bool
-		if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted); err != nil {
-			return fmt.Errorf("load quote total: %w", err)
-		}
-		if update.TaxRate != nil {
-			if !domain.ValidTaxRate(*update.TaxRate) {
-				return fmt.Errorf("%w: tax rate must be 0 or %d", ErrInvalid, domain.BusinessTaxPercent)
-			}
-			taxRate = *update.TaxRate
-		}
-		if update.ApplyDesignCredit != nil {
-			creditWanted = *update.ApplyDesignCredit
-		}
-		credit, err := quoteDesignCredit(ctx, tx, caseID, creditWanted)
-		if err != nil {
-			return err
-		}
-		amounts := domain.QuoteAmountsOf(items, discount, credit.agreed, taxRate)
-		total = amounts.Total
-		if items, err = s.placeSelectionPrices(ctx, tx, caseID, id, items); err != nil {
-			return err
-		}
-		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
-			return err
-		}
-		tx.later(`UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
-			amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id)
-		if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
-			return err
-		}
-		if terms != nil {
-			tx.later(`UPDATE quotes SET terms = ? WHERE id = ?`, *terms, id)
-		}
-		if err := saveExclusions(ctx, tx, id, exclusions); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, s.timestamp())
+		update.Items, update.Terms, update.Exclusions = items, terms, exclusions
+		total, err = s.writeQuoteItems(ctx, tx, id, caseID, discount, update)
+		return err
 	})
 	if err != nil {
 		return Quote{}, err
 	}
 	return answer(s, Quote{ID: id, Total: total}, func() (Quote, error) { return s.loadQuote(ctx, id) })
+}
+
+func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discount int64, update QuoteUpdate) (int64, error) {
+	var oldTotal int64
+	var taxRate int
+	var creditWanted bool
+	if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted); err != nil {
+		return 0, fmt.Errorf("load quote total: %w", err)
+	}
+	if update.TaxRate != nil {
+		if !domain.ValidTaxRate(*update.TaxRate) {
+			return 0, fmt.Errorf("%w: tax rate must be 0 or %d", ErrInvalid, domain.BusinessTaxPercent)
+		}
+		taxRate = *update.TaxRate
+	}
+	if update.ApplyDesignCredit != nil {
+		creditWanted = *update.ApplyDesignCredit
+	}
+	credit, err := quoteDesignCredit(ctx, tx, caseID, creditWanted)
+	if err != nil {
+		return 0, err
+	}
+	amounts := domain.QuoteAmountsOf(update.Items, discount, credit.agreed, taxRate)
+	items, err := s.placeSelectionPrices(ctx, tx, caseID, id, update.Items)
+	if err != nil {
+		return 0, err
+	}
+	if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+		return 0, err
+	}
+	tx.later(`UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
+		amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id)
+	if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
+		return 0, err
+	}
+	if update.Terms != nil {
+		tx.later(`UPDATE quotes SET terms = ? WHERE id = ?`, *update.Terms, id)
+	}
+	if err := saveExclusions(ctx, tx, id, update.Exclusions); err != nil {
+		return 0, err
+	}
+	return amounts.Total, touchCase(ctx, tx, caseID, s.timestamp())
 }
 
 func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {

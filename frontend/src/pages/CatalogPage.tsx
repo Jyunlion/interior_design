@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CatalogInput, CatalogItem } from '../api/types.ts'
+import type { CatalogInput, CatalogItem, CatalogPriceChange } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CatalogItemSheet from '../components/CatalogItemSheet.tsx'
 import { type CatalogMark, CatalogRows, CatalogTrades } from '../components/CatalogList.tsx'
@@ -8,11 +8,13 @@ import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import LoadedPart from '../components/LoadedPart.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PriceNewsBar from '../components/priceCheck/PriceNewsBar.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
 import { catalogGroupKey, catalogGroups, catalogRowId, recentlyUsed, searchCatalog } from '../lib/catalogList.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
+import { rememberPrices } from '../lib/pendingPrices.ts'
 import type { CatalogView } from '../lib/catalogGrid.ts'
 import { deskPart } from '../lib/deskPart.ts'
 import type { CatalogDeskProps } from '../components/desk/CatalogDesk.tsx'
@@ -32,6 +34,7 @@ const recentCount = 6
 const smallCatalog = 12
 
 const tradePlace = (item: CatalogItem) => `trade-${catalogGroupKey(item)}`
+const movedPrice = (before: CatalogItem, after: CatalogItem) => ({ id: after.id, oldPrice: before.unitPrice, newPrice: after.unitPrice, oldCost: before.unitCost, newCost: after.unitCost })
 const isUnpriced = (item: CatalogItem) => item.unitPrice === 0
 
 function CatalogPage() {
@@ -49,6 +52,12 @@ function CatalogPage() {
   const startRequest = useLatestRequest()
   const desk = useCatalogDesk()
   const [view, setView] = useState<CatalogView>('all')
+  const [priceEdits, setPriceEdits] = useState(0)
+
+  function notePrices(changes: Parameters<typeof rememberPrices>[0]) {
+    rememberPrices(changes)
+    setPriceEdits((count) => count + 1)
+  }
 
   const load = useCallback(() => {
     const isLatest = startRequest()
@@ -71,6 +80,11 @@ function CatalogPage() {
     load()
   }
 
+  function adjusted(message: string, changes: CatalogPriceChange[]) {
+    notePrices(changes)
+    reloaded(message)
+  }
+
   function close() {
     const at = editing
     setEditing(null)
@@ -88,6 +102,9 @@ function CatalogPage() {
       const saved = item ? await catalogApi.updateCatalogItem(item.id, input) : await catalogApi.createCatalogItem(input)
       const savedPlace = desk ? 'desk' : item && !place.startsWith('trade-') ? place : tradePlace(saved)
       const known = items.some(({ id }) => id === saved.id)
+      if (item) {
+        notePrices([movedPrice(item, saved)])
+      }
       setItems((current) => (known ? current.map((one) => (one.id === saved.id ? saved : one)) : [saved, ...current]))
       setMark({ id: saved.id, place: savedPlace, text: item ? '已儲存' : '已加入' })
       setToggled((current) => (savedPlace === tradePlace(saved) ? { ...current, [catalogGroupKey(saved)]: true } : current))
@@ -113,6 +130,7 @@ function CatalogPage() {
     try {
       const saved = await catalogApi.updateCatalogItem(id, input)
       startRequest()
+      notePrices(items.filter((one) => one.id === id).map((before) => movedPrice(before, saved)))
       setItems((current) => current.map((one) => (one.id === id ? saved : one)))
       return { saved }
     } catch (failure) {
@@ -207,11 +225,12 @@ function CatalogPage() {
   const tools = (
     <>
       <QuoteBundleManager />
-      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={reloaded} />}
+      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={adjusted} />}
       {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
       <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
     </>
   )
+  const priceNews = !editing && <PriceNewsBar key={priceEdits} />
   const sheet = editing && (
     <CatalogItemSheet
       key={editing.item?.id ?? 'new'}
@@ -256,6 +275,7 @@ function CatalogPage() {
             }}
           />
         )}
+        {priceNews}
         {sheet}
         <AppNav />
       </main>
@@ -314,6 +334,7 @@ function CatalogPage() {
       <div className="stack catalog-tools" hidden={searching || filtering}>
         {tools}
       </div>
+      {priceNews}
       {sheet}
       <AppNav />
     </main>

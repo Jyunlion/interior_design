@@ -126,6 +126,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
 		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
 		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
+		"POST /api/catalog/price-check":                    inputAction(a.store.CheckCatalogPrices),
+		"POST /api/catalog/price-check/quotes":             inputAction(a.store.RepriceQuotes),
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
 		"DELETE /api/catalog/{id}":                         a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":                       a.listQuotes,
