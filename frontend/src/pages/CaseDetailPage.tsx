@@ -19,7 +19,7 @@ import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import NeverConfirmed from '../components/case/NeverConfirmed.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
-import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
+import { WarrantyCheckin } from '../components/case/lazyWarranty.ts'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
@@ -36,7 +36,7 @@ import { spaceBackPath } from '../lib/spacePaths.ts'
 import { rememberCase } from '../lib/recents.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
-import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { prefetchCasePage, prefetchCaseTab } from '../lib/casePrefetch.ts'
 import { slashDate } from '../lib/dateText.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -65,7 +65,9 @@ function ExpiringWarranty({ caseData, warranty, onSent }: { caseData: Case; warr
       <p>
         保固 {slashDate(warranty.startsOn)} 起至 {slashDate(warranty.endsOn)}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
       </p>
-      <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
+      <Suspense>
+        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
+      </Suspense>
     </div>
   )
 }
@@ -132,11 +134,13 @@ function CaseDetailPage() {
       return
     }
     askedTab.current = param
+    prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { replace: true })
   }
 
   function openDesignView(param: string) {
     askedTab.current = param
+    prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { state: { overview: shownTab } })
   }
 

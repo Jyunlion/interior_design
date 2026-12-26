@@ -20,6 +20,7 @@ const (
 	spaIndex                = "index.html"
 	assetsPrefix            = "assets/"
 	sharePathPrefix         = "/s/"
+	brotliExtension         = ".br"
 )
 
 var compressibleExtensions = map[string]bool{
@@ -87,6 +88,9 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if compressibleExtensions[path.Ext(name)] {
 		header.Add("Vary", "Accept-Encoding")
+		if acceptsCoding(r.Header.Get("Accept-Encoding"), "br") && s.serveBrotli(w, r, name) {
+			return
+		}
 		if acceptsGzip(r.Header.Get("Accept-Encoding")) {
 			if body, ok := s.gzipBody(name, info); ok {
 				header.Set("Content-Encoding", "gzip")
@@ -128,18 +132,40 @@ func cacheControlFor(name string) string {
 	return revalidateCacheControl
 }
 
+func (s *staticSite) serveBrotli(w http.ResponseWriter, r *http.Request, name string) bool {
+	if !strings.HasPrefix(name, assetsPrefix) {
+		return false
+	}
+	file, err := s.root.Open(name + brotliExtension)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	w.Header().Set("Content-Encoding", "br")
+	http.ServeContent(w, r, name, info.ModTime(), file)
+	return true
+}
+
 func acceptsGzip(acceptEncoding string) bool {
+	return acceptsCoding(acceptEncoding, "gzip")
+}
+
+func acceptsCoding(acceptEncoding, wanted string) bool {
 	for part := range strings.SplitSeq(acceptEncoding, ",") {
 		coding, params, _ := strings.Cut(part, ";")
-		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+		if !strings.EqualFold(strings.TrimSpace(coding), wanted) {
 			continue
 		}
-		return gzipQuality(params) > 0
+		return codingQuality(params) > 0
 	}
 	return false
 }
 
-func gzipQuality(params string) float64 {
+func codingQuality(params string) float64 {
 	for param := range strings.SplitSeq(params, ";") {
 		key, value, _ := strings.Cut(strings.TrimSpace(param), "=")
 		if strings.EqualFold(strings.TrimSpace(key), "q") {

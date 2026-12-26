@@ -159,7 +159,7 @@ describe('CaseMaterialOrders', () => {
     expect(within(recordedRow).queryByRole('button', { name: /記成支出/ })).toBeNull()
     const row = screen.getByText('霧面灰地磚').closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '記成支出：霧面灰地磚' }))
-    expect(within(row).getByLabelText('付給誰')).toHaveValue('大同建材')
+    expect(await within(row).findByLabelText('付給誰')).toHaveValue('大同建材')
     expect(within(row).getByLabelText('工種（選填）')).toHaveValue('泥作')
     expect(within(row).getByLabelText('備註（選填）')).toHaveValue('霧面灰地磚（40 箱）')
     expect(within(row).getByLabelText('日期')).toHaveValue('2026-12-18')

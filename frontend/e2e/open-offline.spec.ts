@@ -26,7 +26,7 @@ const label = /^\d\d\/\d\d \d\d:\d\d 的資料/
 const cacheNames = (page: Page) => page.evaluate(async () => (await caches.keys()).sort())
 const keptPaths = (page: Page) => page.evaluate(async () => (await (await caches.open('kept-answers')).keys()).map(({ url }) => new URL(url).pathname))
 const workers = (page: Page) => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
-const entryOf = (page: Page) => page.locator('script[type="module"]').getAttribute('src')
+const entryOf = (page: Page) => page.locator('script[type="module"]:not([async])').getAttribute('src')
 const today = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 
 async function loseConnection(context: BrowserContext, server: Own) {

@@ -4,6 +4,11 @@ import { gzipSync } from 'node:zlib'
 
 const budgetsKB = { js: 92, css: 20 }
 const firstLoadBudgetsKB = { home: 164, case: 176 }
+const directOpenBudgetsKB = {
+  'src/pages/QuotePage.tsx': 332,
+  'src/components/case/ScheduleTab.tsx': 304,
+  'src/components/case/SelectionsPanel.tsx': 280,
+}
 const distDir = process.argv[2] ?? 'dist'
 
 function entryAssets(html) {
@@ -31,27 +36,38 @@ for (const kind of Object.keys(budgetsKB)) {
 
 const manifest = JSON.parse(readFileSync(join(distDir, '.vite/manifest.json'), 'utf8'))
 
-function firstLoadFiles(chunkName) {
-  const starts = ['routes', chunkName].map((name) => Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === name))
-  if (starts.includes(undefined)) return null
+function chunkNamed(name) {
+  return Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === name)
+}
+
+function filesFrom(starts) {
+  if (starts.some((key) => !manifest[key])) return null
   const keys = new Set(['index.html', ...starts])
   for (const key of keys) for (const imported of manifest[key].imports ?? []) keys.add(imported)
   return [...keys].map((key) => manifest[key].file)
 }
 
-for (const [chunkName, budget] of Object.entries(firstLoadBudgetsKB)) {
-  const files = firstLoadFiles(chunkName)
+function checkLoad(name, starts, budget) {
+  const files = filesFrom(starts)
   if (!files) {
     failed = true
-    console.error(`no chunk named routes or ${chunkName} in the manifest`)
-    continue
+    console.error(`no chunk for ${name} in the manifest`)
+    return
   }
   const total = files.reduce((sum, file) => sum + gzipKB(file), 0)
   const over = total > budget
   failed ||= over
-  const line = `first load of ${chunkName}, js: ${total.toFixed(2)} kB gzip (budget ${budget} kB)${over ? ' OVER BUDGET' : ''}`
+  const line = `${name}, js: ${total.toFixed(2)} kB gzip (budget ${budget} kB)${over ? ' OVER BUDGET' : ''}`
   if (over) console.error(line)
   else console.log(line)
+}
+
+for (const [chunkName, budget] of Object.entries(firstLoadBudgetsKB)) {
+  checkLoad(`first load of ${chunkName}`, [chunkNamed('routes'), chunkNamed(chunkName)], budget)
+}
+for (const [source, budget] of Object.entries(directOpenBudgetsKB)) {
+  const page = source.includes('/case/') ? 'case' : 'designer'
+  checkLoad(`direct open of ${source}`, [chunkNamed('routes'), chunkNamed(page), source], budget)
 }
 
 const entryPaths = new Set(assets.map((asset) => asset.path))
