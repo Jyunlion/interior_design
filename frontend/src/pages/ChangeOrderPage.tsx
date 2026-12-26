@@ -93,7 +93,8 @@ function ChangeOrderPage() {
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
-  const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
+  const addsLater = startsNew && query.get('add') === 'later'
+  const [title, setTitle] = useState(lineDraft?.title ?? (restored?.title || (addsLater ? '加做之前延後的項目' : '')))
   const [reason, setReason] = useState(lineDraft?.reason ?? restored?.reason ?? '')
   const [drafts, setDrafts] = useState<DraftItem[]>(() => restored?.drafts ?? [blankItem()])
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
@@ -476,7 +477,7 @@ function ChangeOrderPage() {
             <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
           </label>
           {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} />
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} startWithLater={addsLater} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>

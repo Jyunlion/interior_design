@@ -21,6 +21,7 @@ const offersUndoElsewhere: readonly string[] = [
   './dimensions/DimensionEditor.tsx: () => removeLine(line.id)',
   './proposal/PhotoSheet.tsx: onRemove',
   './proposal/SpaceLayout.tsx: onRemove, danger: true',
+  "./trial/TrialItem.tsx: () => onEdit(edit?.how === 'drop' ? null : { how: 'drop' }, true)",
   './weekly/WeekEditor.tsx: onRemove',
 ]
 const isTheConfirmation: readonly string[] = ['./BlankEstimateNotice.tsx: onRemove', './case/DismissReportForm.tsx: ']

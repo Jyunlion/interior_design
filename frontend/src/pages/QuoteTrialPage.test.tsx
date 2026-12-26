@@ -1,0 +1,146 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { LineItem, Quote } from '../api/types.ts'
+import QuoteTrialPage from './QuoteTrialPage.tsx'
+
+const line = (trade: string, name: string, quantityMilli: number, unitPrice: number, unitCost: number): LineItem => ({ trade, name, unit: '尺', quantityMilli, unitPrice, unitCost, brandModel: '', note: '' })
+
+const quote = {
+  id: 4, caseId: 7, version: 1, status: 'sent', subtotal: 300_000, discount: 0, taxRate: 5, tax: 15_000, total: 315_000, terms: '', exclusions: [],
+  items: [line('木作', '主臥衣櫃', 10_000, 10_000, 7_000), line('木作', '電視牆', 10_000, 8_000, 5_000), line('油漆', '全室油漆', 100_000, 1_200, 800)],
+} as unknown as Quote
+
+type Call = { method: string; path: string; body: Record<string, unknown> }
+
+function serve({ status = 'sent', budget = 250_000, updateFails = false } = {}): Call[] {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace('/api', '')
+      const method = init?.method ?? 'GET'
+      if (method !== 'GET') {
+        calls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : {} })
+      }
+      const failed = updateFails && method === 'PUT'
+      const body = failed ? { error: 'invalid', message: '伺服器忙線中' } : path.startsWith('/cases/') ? (path.endsWith('/later-items') ? { items: [], earlier: [] } : { id: 7, name: '陳宅', clientName: '陳小姐', budget }) : path.endsWith('/next-version') ? { ...quote, id: 5, version: 2, status: 'draft' } : { ...quote, status }
+      return Promise.resolve(new Response(JSON.stringify(body), { status: failed ? 500 : 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+  return calls
+}
+
+function QuoteStop() {
+  const { pathname, state } = useLocation()
+  return <p>{`報價頁 ${pathname} ${(state as { quoteNotice?: string } | null)?.quoteNotice ?? ''}`}</p>
+}
+
+function show() {
+  return render(
+    <MemoryRouter initialEntries={['/quotes/4/trial']}>
+      <Routes>
+        <Route path="/quotes/:quoteId/trial" element={<QuoteTrialPage />} />
+        <Route path="/quotes/:quoteId" element={<QuoteStop />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+const gap = () => screen.getByRole('region', { name: '離業主的預算還差多少' })
+
+function choose(item: RegExp, how: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: item }))
+  fireEvent.click(screen.getByRole('button', { name: how }))
+}
+
+describe('QuoteTrialPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('shrinks the gap as items go, keeps the trial after leaving, and touches nothing on the server', async () => {
+    const calls = serve()
+    const first = show()
+    await waitFor(() => expect(gap()).toHaveTextContent('超出 NT$ 65,000'))
+    choose(/^主臥衣櫃/, /^之後再做/)
+    expect(gap()).toHaveTextContent('放得下，還剩 NT$ 40,000')
+    first.unmount()
+
+    show()
+    await waitFor(() => expect(gap()).toHaveTextContent('放得下，還剩 NT$ 40,000'))
+    expect(calls).toEqual([])
+  })
+
+  it('turns a sent quote into the next version with the same total and keeps the postponed item', async () => {
+    const calls = serve()
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    choose(/^主臥衣櫃/, /^之後再做/)
+    choose(/^電視牆/, /^拿掉/)
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('NT$ 126,000')
+    fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
+
+    expect(await screen.findByText('報價頁 /quotes/5 已照試算改好，少 NT$ 189,000，1 項留在案件的「之後再做」')).toBeInTheDocument()
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /cases/7/later-items', 'POST /quotes/4/next-version', 'PUT /quotes/5'])
+    expect(calls[0].body.items).toEqual([expect.objectContaining({ item: expect.objectContaining({ name: '主臥衣櫃', unitPrice: 10_000 }) })])
+    expect((calls[2].body.items as LineItem[]).map(({ name }) => name)).toEqual(['全室油漆'])
+    expect(localStorage).toHaveLength(0)
+  })
+
+  it('leaves the draft and the trial alone when saving fails', async () => {
+    serve({ status: 'draft', updateFails: true })
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    choose(/^電視牆/, /^拿掉/)
+    fireEvent.click(screen.getByRole('button', { name: '放進報價草稿' }))
+    expect(await screen.findByText(/伺服器忙線中/)).toBeInTheDocument()
+    expect(gap()).toHaveTextContent('放得下，還剩 NT$ 19,000')
+  })
+
+  it('says nothing about the margin until asked, and forgets it on the next visit', async () => {
+    serve()
+    const first = show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    expect(document.body).not.toHaveTextContent('毛利')
+    fireEvent.click(screen.getByRole('button', { name: '試算的其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '看毛利（只給你看）' }))
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('毛利')
+    first.unmount()
+
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    expect(document.body).not.toHaveTextContent('毛利')
+  })
+
+  it('asks for the total first when the case has no budget', async () => {
+    serve({ budget: 0 })
+    show()
+    const box = await screen.findByLabelText(/業主說最多多少/)
+    fireEvent.click(screen.getByRole('button', { name: '開始試算' }))
+    expect(screen.getByText('請填業主說的總價，例如 120 或 1,200,000')).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: '開始試算' }))
+    expect(gap()).toHaveTextContent('超出 NT$ 15,000')
+  })
+
+  it('cuts one trade by a percentage and can undo everything', async () => {
+    serve()
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    fireEvent.click(within(screen.getByRole('group', { name: '木作整個降價' })).getByRole('button', { name: '10%' }))
+    expect(gap()).toHaveTextContent('超出 NT$ 46,100')
+    fireEvent.click(screen.getByRole('button', { name: '試算的其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '全部回到原本' }))
+    expect(gap()).toHaveTextContent('超出 NT$ 65,000')
+    fireEvent.click(screen.getByRole('button', { name: '復原' }))
+    expect(gap()).toHaveTextContent('超出 NT$ 46,100')
+  })
+
+  it('sends a signed quote to a change order instead', async () => {
+    serve({ status: 'confirmed' })
+    show()
+    expect(await screen.findByRole('link', { name: '開變更單' })).toHaveAttribute('href', '/cases/7/change-orders/new')
+  })
+})

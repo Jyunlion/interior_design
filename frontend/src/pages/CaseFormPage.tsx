@@ -97,6 +97,8 @@ function CaseFormPage() {
   const returnTo = safeReturnPath(searchParams.get('return'))
   const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
+  const clientParam = id === null && intakeId === null ? searchParams.get('client') : null
+  const clientCaseId = clientParam ? Number(clientParam) : null
   const then = id === null ? searchParams.get('then') : null
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
   const [intakeReferenceCount, setIntakeReferenceCount] = useState(0)
@@ -114,7 +116,9 @@ function CaseFormPage() {
   const intake = intakeInfo.value
   const savedInfo = useLoaded(id === null ? null : `edit:${id}:${adjustStops}`, () => Promise.all([api.getCase(id ?? 0), api.listWarrantyItems(id ?? 0), adjustStops ? loadStopDays(id ?? 0) : null]))
   const saved = savedInfo.value
-  const prefillSource = id !== null ? `edit:${id}:${adjustStops}` : intakeId !== null ? `intake:${intakeId}` : ''
+  const clientInfo = useLoaded(clientCaseId === null ? null : `client:${clientCaseId}`, () => api.getCase(clientCaseId ?? 0))
+  const clientCase = clientInfo.value
+  const prefillSource = id !== null ? `edit:${id}:${adjustStops}` : intakeId !== null ? `intake:${intakeId}` : clientCaseId !== null ? `client:${clientCaseId}` : ''
   const [prefilledFrom, setPrefilledFrom] = useState('')
   const prefilled = prefilledFrom === prefillSource
 
@@ -127,6 +131,12 @@ function CaseFormPage() {
     setIntakePhotoCount(intake.photoIds.length)
     setIntakeReferenceCount(intake.referencePhotoIds.length)
     setIntakeMeeting(intake.meetingOn ? meetingText(intake) : '')
+  }
+
+  if (!prefilled && clientCase) {
+    setPrefilledFrom(prefillSource)
+    const { clientName, clientPhone, address } = clientCase
+    setForm((current) => ({ ...current, clientName, clientPhone, address }))
   }
 
   if (!prefilled && saved) {
@@ -280,19 +290,22 @@ function CaseFormPage() {
   }
 
   if (!prefilled) {
-    const source = id === null ? intakeInfo : savedInfo
+    const source = id !== null ? savedInfo : intakeId !== null ? intakeInfo : clientInfo
+    const back = id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : `/cases/${clientCaseId}`
+    const failed = id !== null ? source.error : intakeId !== null ? `需求調查沒載入，先不要重填：${source.error}` : `業主資料沒帶進來：${source.error}`
     return (
       <main className="page">
-        <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/intakes' : `/cases/${id}`} />
-        {source.phase === 'failed' ? <LoadRetryNotice text={id === null ? `需求調查沒載入，先不要重填：${source.error}` : source.error} onRetry={source.reload} /> : <p className="muted">載入中…</p>}
+        <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={back} />
+        {source.phase === 'failed' ? <LoadRetryNotice text={failed} onRetry={source.reload} /> : <p className="muted">載入中…</p>}
       </main>
     )
   }
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : intakeId !== null ? '/intakes' : '/'} />
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : intakeId !== null ? '/intakes' : clientCaseId !== null ? `/cases/${clientCaseId}` : '/'} />
       <form ref={page} className="stack" onSubmit={handleSubmit}>
+        {clientCase && <p className="notice">已帶入「{clientCase.name}」的業主資料；地址不同的話記得改。</p>}
         {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
         <div className="grid-2">
           <label className="field">

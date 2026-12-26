@@ -2,6 +2,7 @@ import { resolveCaseTab } from '../../lib/caseTabs.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 
 export const ChangeOrdersTab = lazyPage(() => import('./ChangeOrdersTab.tsx'))
+export const LaterItemsCard = lazyPage(() => import('./LaterItemsCard.tsx'))
 export const QuoteSourcePicker = lazyPage(() => import('./QuoteSourcePicker.tsx'))
 export const RequestItem = lazyPage(() => import('./RequestItem.tsx'))
 export const PaymentsTab = lazyPage(() => import('./PaymentsTab.tsx'))

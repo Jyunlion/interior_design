@@ -266,6 +266,8 @@ var frontendInputTypes = map[string]any{
 	"ConfirmCabinetsInput":        confirmCabinetsRequest{},
 	"AskCabinetsChangeInput":      askCabinetsChangeRequest{},
 	"UnneededItemsInput":          store.UnneededItemsInput{},
+	"LaterItemsInput":             store.LaterItemsInput{},
+	"LaterItemInput":              store.LaterItemInput{},
 	"OutletInput":                 store.OutletSpec{},
 	"OutletsInput":                store.OutletsInput{},
 	"OutletAdditionInput":         store.OutletAddition{},

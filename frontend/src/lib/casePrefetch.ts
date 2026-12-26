@@ -3,6 +3,7 @@ import { api, cabinetsApi, designStepsApi, estimatesApi, lightsApi, outletsApi, 
 import { crewShiftApi } from '../api/crewShift.ts'
 import { defectReportsApi } from '../api/defectReports.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
+import { laterItemsApi } from '../api/laterItems.ts'
 import { leftoverVisitsApi } from '../api/leftoverVisits.ts'
 import { photoSpotsApi } from '../api/photoSpots.ts'
 import { plansApi } from '../api/plans.ts'
@@ -54,6 +55,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.listClientRequests(caseId)
     api.listLinkOpens(caseId)
     estimatesApi.list(caseId)
+    laterItemsApi.list(caseId)
   } else if (tab === 'payments' && moneyView === 'expenses') {
     api.listExpenses(caseId)
     api.getCaseProfit(caseId)

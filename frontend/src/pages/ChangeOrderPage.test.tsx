@@ -49,6 +49,24 @@ describe('ChangeOrderPage new order draft', () => {
     forgetTargetMargin()
   })
 
+  it('opens on the postponed items and adds the ticked ones', async () => {
+    const later = { key: 'k1', item: { trade: '木作', name: '主臥衣櫃', unit: '尺', quantityMilli: 10000, unitPrice: 9200, brandModel: '', note: '', space: '主臥', amount: 92000 }, amount: 92000, taxRate: 5, postponedAt: '2026-12-26T03:00:00Z' }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/later-items') ? { items: [later, { ...later, key: 'k2', item: { ...later.item, name: '次臥衣櫃' }, used: { kind: 'change_order', id: 3, number: 1, caseId: 7, caseName: '王宅' } }], earlier: [] } : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])))
+    render(
+      <MemoryRouter initialEntries={['/cases/7/change-orders/new?add=later']}>
+        <Routes>
+          <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('checkbox', { name: /主臥衣櫃/ }))
+    expect(screen.queryByRole('checkbox', { name: /次臥衣櫃/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '加入 1 項' }))
+    fireEvent.click(await screen.findByRole('button', { name: '完成（1）' }))
+    expect(screen.getByLabelText('標題')).toHaveValue('加做之前延後的項目')
+    expect(screen.getAllByText('NT$ 92,000').length).toBeGreaterThan(0)
+  })
+
   it('restores an unsaved new change order after leaving the page', () => {
     vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
     const first = renderNew()

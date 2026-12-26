@@ -40,6 +40,29 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('starts a new case for the client of an earlier one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/cases/7') ? { id: 7, name: '信義區陳宅', clientName: '陳小姐', clientPhone: '0912-000-111', address: '台北市信義區松仁路 100 號', budget: 1_200_000, notes: '舊案備註' } : { throughYear: 2027 }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new?client=7']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/已帶入「信義區陳宅」的業主資料/)).toBeInTheDocument()
+    expect(screen.getByLabelText('業主姓名')).toHaveValue('陳小姐')
+    expect(screen.getByLabelText('業主電話')).toHaveValue('0912-000-111')
+    expect(screen.getByLabelText('地址')).toHaveValue('台北市信義區松仁路 100 號')
+    expect(screen.getByLabelText('案件名稱')).toHaveValue('')
+    expect(screen.queryByDisplayValue('舊案備註')).toBeNull()
+  })
+
   it('says the crew sees the case name and takes the client out of it in one tap', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ throughYear: 2027 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     render(

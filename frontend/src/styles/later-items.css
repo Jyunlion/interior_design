@@ -1,0 +1,62 @@
+.later-items .group {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+
+.later-item {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.later-item + .later-item {
+  border-top: 1px dashed var(--rule);
+}
+
+.later-item__line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.later-item__end {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+}
+
+.later-item__end > .button {
+  min-height: 44px;
+  margin-right: -10px;
+}
+
+.later-item--used .group__title,
+.later-item--used .money {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.later-items__from {
+  margin: 0;
+  padding: 12px 16px 8px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.later-items__foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.later-items__foot:empty {
+  display: none;
+}
+
+.later-items__foot > .hint {
+  margin: 0;
+}

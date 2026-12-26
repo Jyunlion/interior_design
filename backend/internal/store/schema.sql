@@ -2187,3 +2187,4 @@ CREATE INDEX IF NOT EXISTS crew_payout_expenses_payout ON crew_payout_expenses (
 ALTER TABLE crew_visit_asks ADD COLUMN IF NOT EXISTS by_phone BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE crew_stand_ins ADD COLUMN IF NOT EXISTS handed_before TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS continues_visit_id BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS later_items TEXT NOT NULL DEFAULT '[]';
