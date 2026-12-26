@@ -29,6 +29,7 @@ import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
 import FoldLink from './FoldLink.tsx'
 import FinishChangeSummary from './FinishChangeSummary.tsx'
+import MoveInDays from './MoveInDays.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import OpenDesignSteps from './OpenDesignSteps.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -280,6 +281,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
             <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />
             {handedOver}
             <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
+            <MoveInDays items={progress.moveIn ?? []} today={today} />
             {visits}
             {schedule}
             {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}

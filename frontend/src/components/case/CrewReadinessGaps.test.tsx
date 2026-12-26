@@ -8,6 +8,7 @@ import ScheduleTab from './ScheduleTab.tsx'
 import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 vi.mock('./CaseCrewIssues.tsx', () => ({ default: () => null }))
 
 const startsOn = addDays(todayInTaipei(), 3)

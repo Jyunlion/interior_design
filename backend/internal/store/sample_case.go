@@ -101,7 +101,7 @@ var errSampleExists = errors.New("the sample case already exists")
 
 func insertSampleCase(ctx context.Context, tx *Tx, input CaseInput, now string) (int64, error) {
 	var id int64
-	err := tx.QueryRowContext(ctx, `INSERT INTO cases (name, is_sample, created_at, updated_at) VALUES (?, TRUE, ?, ?) ON CONFLICT DO NOTHING RETURNING id`, input.Name, now, now).Scan(&id)
+	err := tx.QueryRowContext(ctx, `INSERT INTO cases (name, is_sample, move_in_plan, created_at, updated_at) VALUES (?, TRUE, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`, input.Name, shownMoveInPlan, now, now).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, errSampleExists
 	}

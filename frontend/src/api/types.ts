@@ -1061,6 +1061,7 @@ export type ShareView = {
     words?: string
     shiftedOn?: string
     weekly?: WeeklyReport[]
+    moveIn?: MoveInItem[]
   }
   handover?: Handover
   acceptance?: {
@@ -5358,3 +5359,21 @@ export type CaseKey = CaseKeyDetails & { id: number; holdings: KeyHolding[]; mov
 export type CaseKeyInput = CaseKeyDetails & { holder: KeyHolder }
 export type KeyMoveInput = { quantity: number; from: KeyHolder; to: KeyHolder }
 export type KeysToCollect = { holder: KeyHolder; names: string[]; quantity: number }
+export type MoveInItem = {
+  key: string
+  name: string
+  why?: string
+  on?: string
+  arranged?: boolean
+  unconfirmed?: boolean
+  byFinish?: boolean
+  after?: { trade: string; endsOn: string }
+  bookBy?: string
+  bookWhy?: string
+  was?: string
+  earlier?: { name: string; by: string }[]
+}
+export type CaseMoveInItem = MoveInItem & { waiting?: string[]; hidden?: boolean; fixed?: boolean; estimateOn?: string; own?: boolean }
+export type CaseMoveIn = { shown: boolean; items: CaseMoveInItem[]; progressToken: string }
+export type MoveInShownInput = { shown: boolean }
+export type MoveInItemInput = { name: string; on: string; hidden: boolean }

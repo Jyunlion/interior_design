@@ -13,6 +13,11 @@ const (
 	shareCacheEntries = 200
 )
 
+type unseenDays struct {
+	decide []store.ShownDecideDay
+	moveIn *store.MoveInDays
+}
+
 type shareViewEntry struct {
 	token          string
 	body           []byte
@@ -21,7 +26,7 @@ type shareViewEntry struct {
 	expires        time.Time
 	openRecordedAt time.Time
 
-	unseenDecideDays []store.ShownDecideDay
+	unseen unseenDays
 }
 
 type shareViewCache struct {
@@ -42,7 +47,7 @@ type shareViewHit struct {
 	body       []byte
 	recordOpen bool
 
-	unseenDecideDays []store.ShownDecideDay
+	unseen unseenDays
 }
 
 func newShareViewCache(version *dataVersion, now func() time.Time, limit int) *shareViewCache {
@@ -72,10 +77,10 @@ func (c *shareViewCache) lookup(token string) (shareViewHit, bool) {
 	}
 	c.order.MoveToFront(element)
 	recordOpen := entry.openRecordedAt.IsZero() || !now.Before(entry.openRecordedAt.Add(store.LinkVisitWindow))
-	return shareViewHit{body: entry.body, recordOpen: recordOpen, unseenDecideDays: entry.unseenDecideDays}, true
+	return shareViewHit{body: entry.body, recordOpen: recordOpen, unseen: entry.unseen}, true
 }
 
-func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, openRecordedAt time.Time, unseenDecideDays ...store.ShownDecideDay) {
+func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, openRecordedAt time.Time, unseen ...unseenDays) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
@@ -85,7 +90,10 @@ func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, 
 	if element, ok := c.entries[token]; ok {
 		c.remove(element)
 	}
-	entry := &shareViewEntry{token: token, body: body, version: stamp.version, day: stamp.day, expires: now.Add(shareCacheTTL), openRecordedAt: openRecordedAt, unseenDecideDays: unseenDecideDays}
+	entry := &shareViewEntry{token: token, body: body, version: stamp.version, day: stamp.day, expires: now.Add(shareCacheTTL), openRecordedAt: openRecordedAt}
+	if len(unseen) > 0 {
+		entry.unseen = unseen[0]
+	}
 	c.entries[token] = c.order.PushFront(entry)
 	for c.order.Len() > c.limit {
 		c.remove(c.order.Back())
