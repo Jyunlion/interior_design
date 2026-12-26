@@ -371,3 +371,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [pay-crews-in-one-go](2026-12-26-pay-crews-in-one-go.md) | 一頁選好這次要付的師傅，逐位轉帳記帳再通知 | #632 |
 | [site-wall-sheet](2026-12-26-site-wall-sheet.md) | 貼在工地牆上的 A4 施工單，掃 QR code 看最新日期 | #634 |
 | [upgrade-rehearsal](2026-12-26-upgrade-rehearsal.md) | 上線前自動演練升級與退回 | #635 |
+| [fit-the-budget](2026-12-26-fit-the-budget.md) | 對著業主說的總價試算拿掉、換便宜、延後，一鍵變成草稿或下一版；延後的項目留在案件 | #636 |
+| [stand-in-by-phone](2026-12-26-stand-in-by-phone.md) | 電話講好就定下替手，回報過的師傅也能交接剩下的日子，撞期當場提醒（取代 #627 規則 13） | #640 |
+| [measure-from-photo](2026-12-26-measure-from-photo.md) | 從「＋」與日誌標註標尺寸，完成就帶入丈量；門窗缺一邊也能存 | #641 |
+| [trial-whole-case](2026-12-26-trial-whole-case.md) | 現金流試算再接一整案，並看接下來半年同時幾案 | #646、#637 |
+| [round-36-screens](2026-12-26-round-36-screens.md) | 首頁「剛回你的」、還沒到場的料分急迫程度、報價與收支的畫面修正 | #644、#645 |
