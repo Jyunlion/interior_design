@@ -19,7 +19,9 @@ export type TradeDetails = { trade: string; items: MissingItem[] }
 
 export type MissingGroups = { main: MissingItem[]; details: TradeDetails[] }
 
-type QuotedLine = { trade: string; name: string; space: string; text: string; removal: boolean }
+export type QuotedWork = Pick<DraftItem, 'trade' | 'name' | 'note' | 'brandModel' | 'space'>
+
+type QuotedLine = { trade: string; tradeKey: string; wholeTrade: string; name: string; space: string; text: string; removal: boolean }
 
 type ContentRule = {
   key: string
@@ -82,33 +84,41 @@ export function compactName(text: string): string {
   return halfWidth(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 }
 
-function quotedLines(items: DraftItem[]): QuotedLine[] {
-  return items
-    .filter((item) => item.name.trim() !== '' && !item.deduction)
-    .map((item) => {
-      const name = compactName(item.name)
-      const removal = !repairWords.test(name) && (removalWords.test(name) || (sameTrade(item.trade, '拆除') && !/清運|運棄|廢棄物|垃圾|保護/.test(name)))
-      return { trade: item.trade, name, space: item.space ?? '', text: compactName(`${item.trade}${item.name}${item.note}${item.brandModel}`), removal }
-    })
+export function quotedWork(items: DraftItem[]): QuotedWork[] {
+  return items.filter((item) => item.name.trim() !== '' && !item.deduction).map(({ trade, name, note, brandModel, space }) => ({ trade, name, note, brandModel, space }))
+}
+
+function quotedLines(work: QuotedWork[]): QuotedLine[] {
+  return work.map((item) => {
+    const name = compactName(item.name)
+    const removal = !repairWords.test(name) && (removalWords.test(name) || (sameTrade(item.trade, '拆除') && !/清運|運棄|廢棄物|垃圾|保護/.test(name)))
+    return {
+      trade: item.trade,
+      tradeKey: tradeKey(item.trade),
+      wholeTrade: tradeKey(name.replace(/費用?$/, '')),
+      name,
+      space: item.space ?? '',
+      text: compactName(`${item.trade}${item.name}${item.note}${item.brandModel}`),
+      removal,
+    }
+  })
 }
 
 const shortestSharedName = 3
 
-function quotesWholeTrade(line: QuotedLine, trade: string): boolean {
-  return sameTrade(line.name.replace(/費用?$/, ''), trade)
-}
-
 function quotesItem(lines: QuotedLine[], item: UsualItem): boolean {
+  const trade = tradeKey(item.trade)
   return lines.some(
     (line) =>
       line.text.includes(item.key) ||
-      quotesWholeTrade(line, item.trade) ||
-      (line.name.length >= shortestSharedName && item.key.includes(line.name) && sameTrade(line.trade, item.trade)),
+      (trade !== '' && line.wholeTrade === trade) ||
+      (line.name.length >= shortestSharedName && item.key.includes(line.name) && trade !== '' && line.tradeKey === trade),
   )
 }
 
 function quotesTrade(lines: QuotedLine[], key: string): boolean {
-  return lines.some((line) => tradeKey(line.trade) === key || (key.length >= 2 && line.text.includes(compactName(key))))
+  const words = compactName(key)
+  return lines.some((line) => line.tradeKey === key || (key.length >= 2 && line.text.includes(words)))
 }
 
 function fromUsual(item: UsualItem): MissingItem {
@@ -135,8 +145,8 @@ function missingFromContent(lines: QuotedLine[], usual: UsualItem[]): (MissingIt
     })
 }
 
-export function missingItems(usual: QuoteUsualItems, items: DraftItem[]): MissingItem[] {
-  const lines = quotedLines(items)
+export function missingItems(usual: QuoteUsualItems, work: QuotedWork[]): MissingItem[] {
+  const lines = quotedLines(work)
   if (lines.length === 0) {
     return []
   }
@@ -171,8 +181,8 @@ const lessonKey = ({ key }: TradeLesson) => `lesson:${key}`
 
 export type QuoteLesson = { keys: string[]; trade: string; text: string }
 
-export function relevantLessons(usual: QuoteUsualItems | null, items: DraftItem[]): QuoteLesson[] {
-  const quoted = new Set(items.filter((item) => item.name.trim() !== '' && !item.deduction).map((item) => tradeKey(item.trade)))
+export function relevantLessons(usual: QuoteUsualItems | null, work: QuotedWork[]): QuoteLesson[] {
+  const quoted = new Set(work.map(({ trade }) => tradeKey(trade)))
   return (usual?.lessons ?? [])
     .filter((lesson) => quoted.has(lesson.key) && !usual?.unneeded.includes(lessonKey(lesson)))
     .map((lesson) => ({ keys: [lessonKey(lesson)], trade: lesson.trade, text: `最近 ${lesson.cases} 案實際比報的多花約 ${lesson.percent}%` }))

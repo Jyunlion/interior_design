@@ -26,6 +26,15 @@ export function whenIdle(task: () => void, fallbackMs = idleFallbackMs): () => v
   return () => window.clearTimeout(timer)
 }
 
+const betweenTasksMs = 50
+
+export async function oneAtATime(tasks: (() => Promise<unknown>)[]): Promise<void> {
+  for (const task of tasks) {
+    await new Promise<void>((resume) => whenIdle(resume, betweenTasksMs))
+    await task()
+  }
+}
+
 export function whenPageReady(task: () => void): () => void {
   let stopIdle = () => {}
   let pause: number | undefined

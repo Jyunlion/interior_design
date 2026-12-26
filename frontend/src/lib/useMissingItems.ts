@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { QuoteUsualItems } from '../api/types.ts'
 import type { DraftItem } from './items.ts'
-import { missingItems, missingTitle, relevantLessons, splitDetails, splitUnneeded, type MissingItem } from './missingItems.ts'
+import { missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded, type MissingItem, type QuotedWork } from './missingItems.ts'
 import { revealHeading } from './reveal.ts'
 
 export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
@@ -25,10 +25,14 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     }
   }, [quoteId])
 
-  const { needed, skipped } = splitUnneeded(usual ? missingItems(usual, drafts) : [], usual?.unneeded ?? [])
+  const written = JSON.stringify(quotedWork(drafts))
+  const { missing, lessons } = useMemo(() => {
+    const work = JSON.parse(written) as QuotedWork[]
+    return { missing: usual ? missingItems(usual, work) : [], lessons: relevantLessons(usual, work) }
+  }, [usual, written])
+  const { needed, skipped } = splitUnneeded(missing, usual?.unneeded ?? [])
 
   const groups = splitDetails(needed)
-  const lessons = relevantLessons(usual, drafts)
 
   function setKeys(change: (keys: string[]) => string[]) {
     setUsual((current) => current && { ...current, unneeded: change(current.unneeded) })
