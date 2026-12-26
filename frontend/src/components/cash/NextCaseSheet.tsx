@@ -1,20 +1,20 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { workloadApi } from '../../api/workload.ts'
 import type { Workload } from '../../api/types.ts'
-import { bareAmount } from '../../lib/cashBalance.ts'
-import { parseMoney, parseWholeNumber } from '../../lib/format.ts'
-import { addMonths, basisText, costOf, offerText, rowKey, splitChoices, splitText, suggestedStart, weeksOf, type CostFrom, type NextCase } from '../../lib/nextCase.ts'
+import { parseWholeNumber } from '../../lib/format.ts'
+import { budgetFieldText, formatBudget, parseBudget } from '../../lib/intakeBudget.ts'
+import { addMonths, basisLines, costOf, offerText, rowKey, splitChoices, splitText, suggestedStart, weeksFrom, weeksOf, type CostFrom, type NextCase, type WeeksFrom } from '../../lib/nextCase.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
-import MoneyField from '../MoneyField.tsx'
-import MoneyReading from '../MoneyReading.tsx'
+import WanInput from '../WanInput.tsx'
+import PlanBasis from './PlanBasis.tsx'
 
 type FormProps = { workload: Workload; plan: NextCase | null; row: string | null; today: string; onApply: (plan: NextCase) => void }
 
-type Fields = { row: string; total: string; startOn: string; weeks: string; cost: string; costFrom: CostFrom; split: string }
+type Fields = { row: string; total: string; startOn: string; weeks: string; weeksFrom: WeeksFrom; cost: string; costFrom: CostFrom; split: string }
 
 const keptSplit = 'kept'
 
@@ -25,9 +25,10 @@ function fieldsFor(workload: Workload, key: string, today: string, before?: Fiel
   const cost = costOf(habits, row?.offer)
   return {
     row: row ? key : '',
-    total: row?.offer ? bareAmount(row.offer.total) : (before?.total ?? ''),
+    total: row?.offer ? budgetFieldText(row.offer.total) : (before?.total ?? ''),
     startOn: (row && suggestedStart(row, weeks, today)) ?? before?.startOn ?? addMonths(today, 1),
     weeks: String(weeks),
+    weeksFrom: weeksFrom(habits, row),
     cost: String(cost.percent),
     costFrom: cost.from,
     split: splitChoices(habits, row?.offer)[0].key,
@@ -35,7 +36,7 @@ function fieldsFor(workload: Workload, key: string, today: string, before?: Fiel
 }
 
 function fieldsOf(plan: NextCase): Fields {
-  return { row: plan.row ?? '', total: bareAmount(plan.total), startOn: plan.startOn, weeks: String(plan.weeks), cost: String(plan.costPercent), costFrom: 'typed', split: keptSplit }
+  return { row: plan.row ?? '', total: budgetFieldText(plan.total), startOn: plan.startOn, weeks: String(plan.weeks), weeksFrom: plan.sources.weeks, cost: String(plan.costPercent), costFrom: plan.sources.cost, split: keptSplit }
 }
 
 function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
@@ -44,8 +45,12 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
   const invalid = useFieldError<'total' | 'startOn' | 'weeks' | 'cost'>()
   const offered = rows.filter(({ stage, offer }) => offer !== undefined || stage === 'lead' || stage === 'design')
   const chosen = offered.find((candidate) => rowKey(candidate) === fields.row)
-  const choices = [...(plan && row === null ? [{ key: keptSplit, label: splitText(plan.installments), installments: plan.installments }] : []), ...splitChoices(habits, chosen?.offer)]
-  const basis = plan && fields.split === keptSplit && fields.cost === String(plan.costPercent) ? plan.basis : basisText(habits, fields.costFrom)
+  const choices = [...(plan && row === null ? [{ key: keptSplit, from: plan.sources.split, label: splitText(plan.installments), installments: plan.installments }] : []), ...splitChoices(habits, chosen?.offer)]
+  const split = choices.find(({ key }) => key === fields.split) ?? choices[0]
+  const sources = { cost: fields.costFrom, weeks: fields.weeksFrom, split: split.from }
+  const basis = basisLines(habits, sources)
+  const reading = formatBudget(parseBudget(fields.total) ?? 0)
+  const totalId = useId()
   const totalControl = invalid.control('total')
 
   function edit(change: Partial<Fields>, field?: 'total' | 'startOn' | 'weeks' | 'cost') {
@@ -57,11 +62,11 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const total = parseMoney(fields.total)
+    const total = parseBudget(fields.total)
     const weeks = parseWholeNumber(fields.weeks)
     const cost = parseWholeNumber(fields.cost)
     if (total === null || total <= 0) {
-      return invalid.fail('total', '請填整數金額，例如 1,200,000 或 120 萬')
+      return invalid.fail('total', '請填這案的總價，例如 120 或 1,200,000')
     }
     if (fields.startOn < today) {
       return invalid.fail('startOn', fields.startOn === '' ? '請選開工日' : '請選今天或以後的日期')
@@ -72,7 +77,6 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
     if (cost === null || cost < 1 || cost > 200) {
       return invalid.fail('cost', '請填 1 到 200')
     }
-    const { installments } = choices.find(({ key }) => key === fields.split) ?? choices[0]
     onApply({
       name: chosen ? chosen.name || '未命名的新客' : '新案子',
       row: chosen ? rowKey(chosen) : null,
@@ -81,9 +85,12 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
       startOn: fields.startOn,
       weeks,
       costPercent: cost,
-      installments,
+      installments: split.installments,
       paid: { materialPermille: habits.materialPermille, crewPaid: habits.crewPaid, materialPaid: habits.materialPaid },
+      sources,
       basis,
+      notBefore: chosen ? suggestedStart(chosen, weeks, today) : null,
+      finishMonth: chosen?.finishMonth ?? null,
       on: true,
     })
   }
@@ -103,10 +110,18 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
           </select>
         </label>
       )}
-      <MoneyField label="總價（NT$）" value={fields.total} onChange={(total) => edit({ total }, 'total')} inputRef={totalControl.ref} aria-invalid={totalControl['aria-invalid']} aria-describedby={totalControl['aria-describedby']}>
-        <MoneyReading text={fields.total} explained={invalid.message('total') !== ''} />
+      <div className="field">
+        <label htmlFor={totalId}>總價</label>
+        <span className="next-case-form__total">
+          <WanInput {...totalControl} id={totalId} placeholder="例：120" value={fields.total} onChange={(total) => edit({ total }, 'total')} />
+        </span>
+        {reading && (
+          <p className="hint" role="status">
+            ＝ {reading}
+          </p>
+        )}
         <ErrorText id={invalid.errorId('total')} message={invalid.message('total')} />
-      </MoneyField>
+      </div>
       <div className="next-case-form__pair">
         <label className="field">
           <span>開工日</span>
@@ -114,7 +129,7 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
         </label>
         <label className="field">
           <span>做幾週</span>
-          <input {...invalid.control('weeks')} className="input" inputMode="numeric" value={fields.weeks} onChange={(event) => edit({ weeks: event.target.value }, 'weeks')} />
+          <input {...invalid.control('weeks')} className="input" inputMode="numeric" value={fields.weeks} onChange={(event) => edit({ weeks: event.target.value, weeksFrom: 'typed' }, 'weeks')} />
         </label>
       </div>
       <ErrorText id={invalid.errorId('startOn')} message={invalid.message('startOn')} />
@@ -136,7 +151,7 @@ function NextCaseForm({ workload, plan, row, today, onApply }: FormProps) {
         </label>
       </div>
       <ErrorText id={invalid.errorId('cost')} message={invalid.message('cost')} />
-      <p className="hint">{basis}</p>
+      <PlanBasis lines={basis} />
       <button type="submit" className="button button--primary button--block">
         {plan ? '套用' : '看撐不撐得住'}
       </button>

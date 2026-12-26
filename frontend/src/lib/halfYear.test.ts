@@ -10,7 +10,7 @@ const building = (id: number, buildFrom: string, buildTo: string) => row(id, 'bu
 const placed = (rows: WorkloadRow[], options: { wishes?: Record<string, string>; trial?: NextCase | null } = {}) => loadRows(rows, { weeks: 10, today, ...options })
 const storyOf = (rows: WorkloadRow[], options = {}) => loadStory(placed(rows, options), months, today)
 
-const trial: NextCase = { name: '新案子', row: null, caseId: null, total: 1, startOn: '2027-02-01', weeks: 8, costPercent: 70, installments: [], paid: { materialPermille: 0, crewPaid: [], materialPaid: [] }, basis: '', on: true }
+const trial: NextCase = { name: '新案子', row: null, caseId: null, total: 1, startOn: '2027-02-01', weeks: 8, costPercent: 70, installments: [], paid: { materialPermille: 0, crewPaid: [], materialPaid: [] }, sources: { cost: 'typed', weeks: 'typed', split: 'usual' }, basis: [], notBefore: null, finishMonth: null, on: true }
 
 describe('the coming half year', () => {
   it('spans this month and the six after it', () => {

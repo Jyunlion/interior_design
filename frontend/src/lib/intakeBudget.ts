@@ -43,6 +43,18 @@ export function parseBudget(text: string): number | null {
   return amount <= maxBudget ? amount : null
 }
 
+export function typedBudgetUnit(text: string): '萬' | '元' | '' {
+  const typed = normalizedNumberText(text)
+  if (/[萬元]/.test(typed)) {
+    return ''
+  }
+  return Number(typed) > yuanThreshold ? '元' : '萬'
+}
+
+export function budgetFieldText(budget: number): string {
+  return budget > yuanThreshold * 10000 ? String(budget) : wanFromBudget(budget)
+}
+
 export function wanFromBudget(budget: number): string {
   return budget > 0 ? String(budget / 10000) : ''
 }

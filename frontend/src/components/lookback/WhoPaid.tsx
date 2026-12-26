@@ -1,15 +1,19 @@
 import type { CSSProperties } from 'react'
 import type { CaseLookback } from '../../api/caseLookback.ts'
+import { overQuoteTrades } from '../../lib/caseLookback.ts'
 import { unbrokenMoney } from '../../lib/format.ts'
 
-function WhoPaid({ lookback: { recovered, absorbed, saved } }: { lookback: CaseLookback }) {
+function WhoPaid({ lookback }: { lookback: CaseLookback }) {
+  const { recovered, absorbed, saved } = lookback
   const extra = recovered + absorbed
   if (extra <= 0) {
     return null
   }
   return (
     <section className="who-paid" aria-label="多花的錢誰付">
-      <h2>比原本報價多花的 {unbrokenMoney(extra)}，誰付的</h2>
+      <h2>
+        {overQuoteTrades(lookback)} 個工種超過原本報價 {unbrokenMoney(extra)}
+      </h2>
       <span className="who-paid__bar" style={{ '--recovered': `${(recovered / extra) * 100}%` } as CSSProperties} aria-hidden="true">
         {recovered > 0 && <span className="who-paid__recovered" />}
         {absorbed > 0 && <span className="who-paid__absorbed" />}

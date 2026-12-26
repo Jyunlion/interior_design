@@ -10,7 +10,7 @@ const theParentHoldsTheValue: readonly string[] = [
   'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/ItemTradeField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MeasurementRow.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
   'components/LightFields.tsx', 'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/SelectionPriceField.tsx', 'components/SwapPriceField.tsx',
   'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/StudioColorField.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
-  'components/borrowed/ReturnDayField.tsx',
+  'components/borrowed/ReturnDayField.tsx', 'components/WanInput.tsx',
   'components/desk/ChoiceCell.tsx', 'components/desk/GridRow.tsx', 'components/desk/MoneyCell.tsx',
   'components/drawings/PickedFileRow.tsx',
   'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
@@ -31,7 +31,7 @@ const onlySearchesOrChoosesWhatToShow: readonly string[] = [
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/SiteWallPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 
-const confirmsOneAction: readonly string[] = ['components/CaseAreaAsk.tsx', 'components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx', 'components/trial/TrialCard.tsx']
+const confirmsOneAction: readonly string[] = ['components/CaseAreaAsk.tsx', 'components/case/CaseLifecycle.tsx', 'components/desk/PasteSheet.tsx', 'components/desk/TradeSheet.tsx', 'pages/HalfYearPage.tsx', 'pages/LoginPage.tsx']
 
 describe('typing on a designer page', () => {
   it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {

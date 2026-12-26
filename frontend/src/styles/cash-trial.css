@@ -308,3 +308,39 @@
     grid-column: 1;
   }
 }
+
+.next-case-form__total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.next-case-form__total .input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-basis {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.start-advice {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.start-advice__try {
+  min-height: 44px;
+  margin-top: 6px;
+}

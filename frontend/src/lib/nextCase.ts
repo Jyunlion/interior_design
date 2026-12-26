@@ -25,7 +25,10 @@ export type NextCase = {
   costPercent: number
   installments: HabitInstallment[]
   paid: Pick<CaseHabits, 'materialPermille' | 'crewPaid' | 'materialPaid'>
-  basis: string
+  sources: PlanSources
+  basis: string[]
+  notBefore: string | null
+  finishMonth: string | null
   on: boolean
 }
 
@@ -149,7 +152,7 @@ export function splitText(installments: Pick<HabitInstallment, 'sharePermille'>[
   return `${shares.length} 期${even ? '平均' : ` ${shares.map((share) => Math.round(share / 10)).join('/')}`}`
 }
 
-export type SplitChoice = { key: string; label: string; installments: HabitInstallment[] }
+export type SplitChoice = { key: string; from: SplitFrom; label: string; installments: HabitInstallment[] }
 
 export function splitChoices({ installments, installmentCases }: Pick<CaseHabits, 'installments' | 'installmentCases'>, offer?: WorkloadOffer): SplitChoice[] {
   const quoted = offer?.installments ?? []
@@ -158,11 +161,11 @@ export function splitChoices({ installments, installmentCases }: Pick<CaseHabits
   const learnt = installmentCases > 0
   const presets = splitPresets.map(({ key, steps }): SplitChoice => {
     const split = steps.map(({ name, percent }) => ({ name, sharePermille: percent * 10, atPermille: null, retentionMonths: 0 }))
-    return { key, label: splitText(split), installments: split }
+    return { key, from: 'usual', label: splitText(split), installments: split }
   })
   return [
-    ...(fromQuote.length > 0 ? [{ key: 'offer', label: `照報價 ${splitText(fromQuote)}`, installments: fromQuote }] : []),
-    ...(learnt ? [{ key: 'habit', label: `你常用的 ${splitText(installments)}`, installments }] : []),
+    ...(fromQuote.length > 0 ? [{ key: 'offer', from: 'offer' as const, label: `照報價 ${splitText(fromQuote)}`, installments: fromQuote }] : []),
+    ...(learnt ? [{ key: 'habit', from: 'cases' as const, label: `你常用的 ${splitText(installments)}`, installments }] : []),
     ...presets.toSorted((a, b) => Number(b.key === 'four') - Number(a.key === 'four')),
   ]
 }
@@ -189,6 +192,13 @@ export function offerText({ name, offer }: WorkloadRow): string {
 }
 
 export type CostFrom = 'offer' | 'cases' | 'target' | 'typed'
+export type WeeksFrom = 'dates' | 'cases' | 'usual' | 'typed'
+export type SplitFrom = 'offer' | 'cases' | 'usual'
+export type PlanSources = { cost: CostFrom; weeks: WeeksFrom; split: SplitFrom }
+
+export function weeksFrom({ weekCases }: Pick<CaseHabits, 'weekCases'>, row?: Pick<WorkloadRow, 'buildFrom' | 'buildTo'>): WeeksFrom {
+  return row?.buildFrom && row.buildTo ? 'dates' : weekCases > 0 ? 'cases' : 'usual'
+}
 
 export function costOf(habits: Pick<CaseHabits, 'costPercent' | 'costCases'>, offer?: WorkloadOffer): { percent: number; from: CostFrom } {
   if (offer?.cost) {
@@ -197,15 +207,24 @@ export function costOf(habits: Pick<CaseHabits, 'costPercent' | 'costCases'>, of
   return { percent: habits.costPercent, from: habits.costCases > 0 ? 'cases' : 'target' }
 }
 
-export function basisText(habits: CaseHabits, costFrom: CostFrom): string {
+export function basisLines(habits: CaseHabits, sources: PlanSources): string[] {
+  const { costCases, weekCases, installmentCases, paidCases } = habits
+  const fromCases = (count: number) => `照你做完的 ${count} 案`
   const cost: Record<CostFrom, string> = {
-    offer: '成本照這份報價填的',
-    cases: `成本照你做完的 ${habits.costCases} 案`,
-    target: `舊案還不夠算，成本先用目標毛利 ${100 - habits.costPercent}% 推`,
-    typed: '成本是你填的',
+    offer: '照這份報價填的',
+    cases: fromCases(costCases),
+    target: `用目標毛利 ${100 - habits.costPercent}% 推，舊案支出沒記齊`,
+    typed: '你填的',
   }
-  const paid = habits.paidCases > 0 ? `付款時間照你做完的 ${habits.paidCases} 案` : '工錢和材料先當每兩週付一次'
-  return `${cost[costFrom]}；${paid}。`
+  const weeks: Record<WeeksFrom, string> = { dates: '照這案的施工日期', cases: fromCases(weekCases), usual: `先抓 ${habits.weeks} 週，舊案還不夠`, typed: '你填的' }
+  const split: Record<SplitFrom, string> = { offer: '照這份報價填的', cases: fromCases(installmentCases), usual: '常見的分法' }
+  const figures = [
+    { name: '成本', from: cost[sources.cost] },
+    { name: '週數', from: weeks[sources.weeks] },
+    { name: '分期', from: split[sources.split] },
+    { name: '付款時間', from: paidCases > 0 ? fromCases(paidCases) : '先當每兩週付一次' },
+  ]
+  return [...new Set(figures.map(({ from }) => from))].map((from) => `${figures.filter((figure) => figure.from === from).map(({ name }) => name).join('、')}：${from}`)
 }
 
 export function planText({ total, startOn, weeks }: Pick<NextCase, 'total' | 'startOn' | 'weeks'>): string {

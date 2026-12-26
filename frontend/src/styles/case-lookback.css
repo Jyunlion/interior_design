@@ -292,7 +292,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lookback-total > :is(strong, .muted) {
+.lookback-total > strong:first-child {
+  text-align: left;
+}
+
+.lookback-total > :is(strong:not(:first-child), .muted) {
   flex-basis: 100%;
   text-align: right;
 }
@@ -381,4 +385,23 @@
     border-radius: var(--radius-group);
     overflow: hidden;
   }
+}
+
+.lookback-total > .lookback-total__parts {
+  flex-basis: 100%;
+  margin: 0;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.lookback-total__parts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lookback-total__parts dd {
+  margin: 0;
+  white-space: nowrap;
 }

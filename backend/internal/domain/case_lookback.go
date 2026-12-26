@@ -179,8 +179,12 @@ func (l CaseLookback) LearnRefusal(trade LookbackTrade) LearnRefusal {
 	return LearnPossible
 }
 
+func (t LookbackTrade) overPermille() int64 {
+	return roundDiv(t.Gap*wholePermille, t.QuotedCost)
+}
+
 func (t LookbackTrade) learnedCost(cost int64) int64 {
-	learned := roundDiv(cost*t.Spent, t.QuotedCost)
+	learned := roundDiv(cost*(wholePermille+t.overPermille()), wholePermille)
 	if learned < roundCostFrom {
 		return learned
 	}

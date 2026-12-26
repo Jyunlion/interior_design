@@ -27,6 +27,7 @@ import { cashOutlook, dayBalances, type CashOutlook, type DayBalance } from '../
 import { nextCaseKey, trialDifference, type TrialEntry, type TrialRecord } from '../lib/cashTrial.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { nextCaseAnswer, type NextCase } from '../lib/nextCase.ts'
+import { startAdvice } from '../lib/nextCaseStart.ts'
 import { studioCostsPath } from '../lib/studioCosts.ts'
 import { useCashTrial } from '../lib/useCashTrial.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
@@ -78,7 +79,9 @@ function Answer({ days, known, outlook: { lowest, firstShort } }: { days: DayBal
   )
 }
 
-function CaseAnswer({ recorded, tried, known }: { recorded: Forecast; tried: Forecast; known: boolean }) {
+function CaseAnswer({ recorded, tried, known, plan, onStart }: { recorded: Forecast; tried: Forecast; known: boolean; plan: NextCase; onStart: (startOn: string) => void }) {
+  const advice = useMemo(() => startAdvice(plan, recorded.days, tried.days, known), [plan, recorded.days, tried.days, known])
+  const startOn = advice?.startOn
   const { short, verdict, low, compared } = nextCaseAnswer(recorded, tried, known)
   return (
     <>
@@ -87,6 +90,12 @@ function CaseAnswer({ recorded, tried, known }: { recorded: Forecast; tried: For
         {low && <span>{low}</span>}
       </strong>
       <span>{compared}</span>
+      {advice && <span className="start-advice">{advice.text}</span>}
+      {startOn && (
+        <button type="button" className="button button--secondary button--small start-advice__try" onClick={() => onStart(startOn)}>
+          改成 {monthDay(startOn)} 開工看看
+        </button>
+      )}
     </>
   )
 }
@@ -184,7 +193,7 @@ function CashFlowPage() {
           <section className={`card cash-now${tried ? ' cash-now--trial' : ''}`} aria-label={`未來 ${forecast.flow.days} 天的帳上餘額`}>
             {tried ? <TrialHead opening={known ? opening : null} /> : <CashBalanceCard balance={forecast.flow.balance} today={forecast.flow.today} onSaved={showBalance} onCostSaved={load} />}
             <p className="cash-now__answer" role="status">
-              {taking && tried ? <CaseAnswer recorded={recorded} tried={tried} known={known} /> : <Answer days={forecast.days} known={known} outlook={forecast.outlook} />}
+              {taking && tried && plan ? <CaseAnswer recorded={recorded} tried={tried} known={known} plan={plan} onStart={(startOn) => takeCase({ ...plan, startOn })} /> : <Answer days={forecast.days} known={known} outlook={forecast.outlook} />}
               {mode === 'all' && gapsText(forecast.flow) && <a href="#cash-gaps">{gapsText(forecast.flow)}</a>}
               {!tried && (forecast.flow.studioCostCount ?? 0) === 0 && <Link to={studioCostsPath}>房租、薪水也算進來</Link>}
             </p>
