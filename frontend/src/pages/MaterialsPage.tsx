@@ -9,6 +9,7 @@ import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import { MaterialCard, MaterialList } from '../components/MaterialBrowser.tsx'
 import MaterialEditor from '../components/MaterialEditor.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { borrowedPath } from '../lib/borrowedPath.ts'
 import { libraryBoardPath } from '../lib/boardPaths.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import { inKeptOrder, keepMaterialPlace, useKeptMaterialPlace } from '../lib/materialPlace.ts'
@@ -57,7 +58,16 @@ function MaterialsPage() {
 
   return (
     <main className={`page page--with-bar page--wide materials${opened ? ' desk desk--right materials--opened' : ''}`}>
-      <PageHeader title={!opened || wide ? '材料庫' : adding ? '新增材料' : '材料'} backTo={!opened || wide ? undefined : materialsPath} actions={(!opened || wide) && materials?.some(({ photoIds }) => photoIds.length > 0) && <BoardLink to={libraryBoardPath} />} />
+      <PageHeader title={!opened || wide ? '材料庫' : adding ? '新增材料' : '材料'} backTo={!opened || wide ? undefined : materialsPath} actions={
+          (!opened || wide) && (
+            <>
+              <Link className="button button--secondary button--small" to={borrowedPath}>
+                借來的樣品
+              </Link>
+              {materials?.some(({ photoIds }) => photoIds.length > 0) && <BoardLink to={libraryBoardPath} />}
+            </>
+          )
+        } />
       <LibrarySwitch />
       <div className="desk__main">
         {empty && add}

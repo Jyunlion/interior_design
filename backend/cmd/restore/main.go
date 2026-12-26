@@ -103,6 +103,8 @@ var tableLabels = map[string]string{
 	"materials":                  "材料庫",
 	"material_photos":            "材料庫照片紀錄",
 	"inspirations":               "靈感圖庫",
+	"borrowed_samples":           "借來的樣品",
+	"borrowed_sample_photos":     "借來的樣品照片紀錄",
 	"first_meeting_photos":       "業主看照片的反應",
 	"portfolio_works":            "作品集",
 	"portfolio_photos":           "作品集照片紀錄",
@@ -236,7 +238,7 @@ func printSummary(stdout io.Writer, title string, counts []store.TableCount) {
 	_, _ = fmt.Fprintln(stdout, title)
 	files, emptyTables := 0, 0
 	for _, count := range counts {
-		if count.Table == "photos" || count.Table == "case_documents" || count.Table == "material_photos" || count.Table == "inspirations" || count.Table == "portfolio_photos" {
+		if count.Table == "photos" || count.Table == "case_documents" || count.Table == "material_photos" || count.Table == "borrowed_sample_photos" || count.Table == "inspirations" || count.Table == "portfolio_photos" {
 			files += count.Rows
 		}
 		if count.Rows == 0 {

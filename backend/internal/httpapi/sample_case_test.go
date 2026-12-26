@@ -134,7 +134,7 @@ func studioWidePaths(realCase, newCase, contact int64) []string {
 	paths := []string{
 		"/api/activity", "/api/todos/due", "/api/client-intakes", "/api/backup-status", "/api/studio", "/api/studio/next-quote", "/api/receivables", "/api/leads", "/api/crews",
 		"/api/crew-contacts", "/api/crew-book", "/api/crew-name-dismissals", "/api/stop-notices", "/api/payables/due", "/api/payouts", "/api/overpayments", "/api/material-orders", "/api/site-materials", "/api/materials",
-		"/api/inspirations", "/api/portfolio", "/api/task-snoozes", "/api/shift-notices", "/api/work-standards", "/api/catalog", "/api/expense-payees", "/api/feedback", "/api/holiday-coverage",
+		"/api/borrowed-samples", "/api/borrowed-samples/due", "/api/inspirations", "/api/portfolio", "/api/task-snoozes", "/api/shift-notices", "/api/work-standards", "/api/catalog", "/api/expense-payees", "/api/feedback", "/api/holiday-coverage",
 		"/api/photo-lists", "/api/quote-bundles", "/api/site-log-phrases", "/api/todo-templates", "/api/care-guides", "/api/ledger.csv?month=2026-11", "/api/ledger.csv?month=2026-12",
 		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/cash-flow?days=182", "/api/workload", "/api/studio-costs", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
 		"/api/reports/payees.csv?year=2026", "/api/reports/year-end?year=2026", "/api/reports/tax-period?period=2026-11", "/api/reports/tax-period.csv?period=2026-11",

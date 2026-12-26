@@ -246,6 +246,7 @@ export type MeetingAgenda = {
   next: { title: string; startsOn: string; startsAt: string } | null
   lastMeeting: { id: number; heldOn: string; title: string; body: string } | null
   firstMeeting?: boolean
+  samples?: BorrowedSample[]
 }
 
 export type AgendaOwnLineInput = { title: string }
@@ -5231,3 +5232,12 @@ export type SiteVisit = {
   todos: SiteVisitTodo[]
 }
 export type PhotoItemShotInput = { itemId: number; photoId: number }
+export type BorrowedPlaceInput = { vendor: string; returnOn: string; caseId: number; selectionId: number; materialId: number }
+export type BorrowedPieceInput = { name: string; photoId: number }
+export type BorrowedSamplesInput = BorrowedPlaceInput & { samples: BorrowedPieceInput[] }
+export type BorrowedSampleInput = BorrowedPlaceInput & BorrowedPieceInput
+export type BorrowedReturnInput = { ids: number[]; returned: boolean }
+export type BorrowedExtendInput = { ids: number[]; returnOn: string }
+export type BorrowedSample = BorrowedSampleInput & { id: number; borrowedOn: string; caseName: string; selectionName: string; materialName: string; returnedAt: string | null }
+export type BorrowedSamples = { samples: BorrowedSample[]; vendors: string[] }
+export type BorrowedDue = { vendor: string; count: number; returnOn: string }

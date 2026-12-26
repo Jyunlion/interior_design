@@ -72,6 +72,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await apiCall(page, 'POST', '/catalog', { trade: '水電', name: `插座迴路${suffix}`, unit: '處', unitPrice: 1800, brandModel: '', unitCost: null })
   await apiCall(page, 'POST', `/cases/${caseId}/material-orders`, { item: `水龍頭${suffix}`, vendor: '大同建材', note: '', trade: '', orderedOn: taipeiDaysFromToday(-9), expectedOn: taipeiDaysFromToday(-2) })
   const material = await apiCall<Id>(page, 'POST', '/materials', { trade: '泥作', name: `地磚${suffix}`, spec: '霧面灰', vendor: '大同建材', vendorContact: '0912-345-678', price: 1800, unit: '坪', note: '', photoIds: [] })
+  await apiCall(page, 'POST', '/borrowed-samples', { vendor: `冠軍建材${suffix}`, returnOn: taipeiToday(), caseId, selectionId: 0, materialId: material.id, samples: [{ name: '灰色霧面磚', photoId: 0 }, { name: '米色亮面磚', photoId: 0 }] })
   const [bare, finish] = await Promise.all(['bare.png', 'finish.png'].map(async (name) => (await (await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name, mimeType: 'image/png', buffer: png } } })).json()) as Id))
   await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiToday(), summary: '廚房完成', concealedWork: false, photoIds: [bare.id, finish.id] })
   const work = await apiCall<Id>(page, 'POST', '/portfolio/works', {
@@ -252,6 +253,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openOrder(page.getByRole('listitem'), `水龍頭${suffix}`)
     await designer.check('還沒到場的料展開動作')
     await designer.open('材料庫', '/catalog/materials')
+    await designer.open('借來的樣品', '/catalog/materials/samples')
+    await designer.open('記借來的樣品', '/catalog/materials/samples?item=new')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
     await designer.open('靈感圖庫', '/catalog/inspiration')
     await designer.open('靈感照片', `/catalog/inspiration?photo=${inspirationId}`)

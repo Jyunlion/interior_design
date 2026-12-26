@@ -1,4 +1,4 @@
-import type { Case, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import type { BorrowedDue, Case, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { clientTodosWaiting } from './attention.ts'
 import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
 import { standInAnswersDay } from './standInAnswers.ts'
@@ -8,7 +8,7 @@ import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
 import { alwaysFirst, compareRank, pressingDay, urgencyOf } from './taskRank.ts'
 import { waitedDays } from './waitingSince.ts'
-import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
+import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, samplesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
 
 export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
 
@@ -70,6 +70,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   invoiceReady: 'other',
   permit: 'other',
   depositDates: 'other',
+  samplesDue: 'other',
 }
 
 export const otherGroup: HomeGroup = { place: 'other', title: '其他提醒', count: 0, tasks: [] }
@@ -84,11 +85,11 @@ const laterPlaces: { place: LaterPlace; title: string }[] = [
 
 export type HomeItem = { key: string; name: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; siteDay?: string; waitingDays?: number }
 
-export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; unit: '案' | '筆' | '項'; items: HomeItem[] }
+export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; unit: '案' | '筆' | '項' | '家'; items: HomeItem[] }
 
 export type HomeGroup = { place: LaterPlace; title: string; count: number; tasks: HomeTask[] }
 
-export type HomeSources = { cases: Case[]; payables?: Payable[]; notices?: StopNotice[]; overpayments?: OpenOverpayment[]; leads?: StaleLead[]; todos?: Todo[]; weekCrews?: string[] }
+export type HomeSources = { cases: Case[]; payables?: Payable[]; notices?: StopNotice[]; overpayments?: OpenOverpayment[]; leads?: StaleLead[]; todos?: Todo[]; weekCrews?: string[]; samples?: BorrowedDue[] }
 
 function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, today: string): string | undefined {
   switch (group) {
@@ -170,17 +171,20 @@ function byRank(tasks: HomeTask[], today: string): HomeTask[] {
 
 const payableKey = ({ expenseId }: Payable) => `payable-${expenseId}`
 const todoKey = ({ id }: Todo) => `todo-${id}`
+const samplesKey = ({ vendor }: BorrowedDue) => `samples-${vendor}`
 const overpaymentKey = ({ caseId }: OpenOverpayment) => `overpayment-${caseId}`
 
 function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, TodayTask[]>, today: string): HomeTask {
   const group = taskGroup(task.key)
-  const { payables = [], overpayments = [], notices = [], todos = [] } = sources
+  const { payables = [], overpayments = [], notices = [], todos = [], samples = [] } = sources
   const listed = (unit: HomeTask['unit'], items: HomeItem[]) => placed(task, group, unit, items, today)
   switch (group) {
     case 'payables':
       return listed('筆', payables.map((p) => itemOf(payablesTask([p], today), { key: payableKey(p), caseId: p.caseId, dueOn: p.dueOn }, p.caseName)))
     case 'todos':
       return listed('項', todos.map((todo) => itemOf(dueTodosTask([todo], today), { key: todoKey(todo), caseId: todo.caseId, dueOn: todo.dueOn }, todo.caseName)))
+    case 'samplesDue':
+      return listed('家', samples.map((due) => itemOf(samplesTask([due], today), { key: samplesKey(due), dueOn: due.returnOn < today ? today : due.returnOn })))
     case 'overpayments':
       return listed('案', overpayments.map((open) => itemOf(overpaymentsTask([open]), { key: overpaymentKey(open), caseId: open.caseId }, open.caseName)))
     case 'stopNotice':
@@ -202,18 +206,20 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
 }
 
 export function homeTasks(sources: HomeSources, today: string): HomeTask[] {
-  const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [], weekCrews = [] } = sources
+  const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [], weekCrews = [], samples = [] } = sources
   const tasksOfCase = new Map(cases.map((c) => [c, todayTasks([c], [], today, notices)]))
-  return byRank(todayTasks(cases, payables, today, notices, overpayments, leads, todos, weekCrews).map((task) => homeTask(task, sources, tasksOfCase, today)), today)
+  return byRank(todayTasks(cases, payables, today, notices, overpayments, leads, todos, weekCrews, samples).map((task) => homeTask(task, sources, tasksOfCase, today)), today)
 }
 
-function taskOfItems({ task, group }: HomeTask, items: HomeItem[], { cases, payables = [], overpayments = [], todos = [] }: HomeSources, today: string): TodayTask {
+function taskOfItems({ task, group }: HomeTask, items: HomeItem[], { cases, payables = [], overpayments = [], todos = [], samples = [] }: HomeSources, today: string): TodayTask {
   const keys = new Set(items.map(({ key }) => key))
   switch (group) {
     case 'payables':
       return payablesTask(payables.filter((p) => keys.has(payableKey(p))), today)
     case 'todos':
       return dueTodosTask(todos.filter((todo) => keys.has(todoKey(todo))), today)
+    case 'samplesDue':
+      return samplesTask(samples.filter((due) => keys.has(samplesKey(due))), today)
     case 'overpayments':
       return overpaymentsTask(overpayments.filter((open) => keys.has(overpaymentKey(open))))
     default: {
@@ -259,7 +265,7 @@ export function laterGroups(tasks: HomeTask[], cases: Case[]): HomeGroup[] {
     .filter(({ tasks: own }) => own.length > 0)
 }
 
-export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'crewWeek', 'stopNotice', 'resume'])
+export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'crewWeek', 'stopNotice', 'resume', 'samplesDue'])
 
 export type CaseCounts = { urgent: number; waiting: number; later: number }
 

@@ -5,7 +5,7 @@ const sources = import.meta.glob<string>(['../components/**/*.tsx', '../pages/**
 const saves = /type="submit"|^\s*(?:儲存|存[^在到檔成放入]{1,4}|改成這天|訂這天|加入清單)\s*$/m
 
 const nothingHereIsSent: readonly string[] = [
-  'components/BankAccountForm.tsx',
+  'components/BankAccountForm.tsx', 'components/borrowed/SampleForm.tsx',
   'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx', 'components/InspirationViewer.tsx',
   'components/NewCrewContact.tsx', 'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/UninvoicedPayments.tsx',
   'components/case/CaseBeforeAfter.tsx', 'components/case/CrewClaimActions.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',

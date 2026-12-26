@@ -1,4 +1,4 @@
-import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import type { BorrowedDue, Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseStage, designStepsText, expiryLabel, waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
 import { itemSizesPath } from './itemSizes.ts'
@@ -13,6 +13,7 @@ import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
 import { billingDuePath, transferReportPath } from './billingTrigger.ts'
 import { quotePath } from './quoteLinks.ts'
+import { borrowedPath } from './borrowedPath.ts'
 import { type ListKind, listPath } from './clientList.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { profitDropText } from './caseProfit.ts'
@@ -37,13 +38,13 @@ import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
 }
 
-export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
+export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
@@ -99,6 +100,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'feedback',
   'invoiceReady',
   'permit',
+  'samplesDue',
   'depositDates',
   'changeTotal',
 ]
@@ -633,6 +635,15 @@ export function dueTodosTask(todos: Todo[], today: string): TodayTask {
   return { key: 'todos', label: `到期的待辦 ${todos.length} 項`, detail: caseNames(todos.map((todo) => ({ name: todo.title })), '項') }
 }
 
+export function samplesTask(due: BorrowedDue[], today: string): TodayTask {
+  if (due.length === 1) {
+    const [{ vendor, count, returnOn }] = due
+    const when = dueLabel(returnOn, today)
+    return { key: 'samplesDue', label: `該還 ${vendor} 的樣品 ${count} 件`, detail: returnOn < today ? when : `${when}要還`, to: borrowedPath }
+  }
+  return { key: 'samplesDue', label: `該還樣品 ${due.length} 家`, detail: caseNames(due.map(({ vendor }) => ({ name: vendor })), '家'), to: borrowedPath }
+}
+
 export function permitDue(c: Case): string {
   const stage = caseStage(c)
   const notice = permitNotice(c.permitStage, stage === 'building', stage === 'done')
@@ -678,6 +689,7 @@ export function todayTasks(
   staleLeads: StaleLead[] = [],
   todos: Todo[] = [],
   weekCrews: string[] = [],
+  samples: BorrowedDue[] = [],
 ): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
@@ -698,6 +710,9 @@ export function todayTasks(
   }
   if (todos.length > 0) {
     tasks.push(dueTodosTask(todos, today))
+  }
+  if (samples.length > 0) {
+    tasks.push(samplesTask(samples, today))
   }
   tasks.push(...reasonTask('crewReschedules', cases, '組', today))
   tasks.push(...reasonTask('standInAnswers', cases, '位', today))

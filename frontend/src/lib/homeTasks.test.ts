@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, totalTitle, urgentTasks, type HomePlace } from './homeTasks.ts'
+import { addDays } from './schedule.ts'
 import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
 
 const today = '2026-12-22'
@@ -118,8 +119,23 @@ describe('every kind of reminder has a place on home', () => {
     expect(planOn('2026-12-20').place).toBe('now')
   })
 
+  it('names the vendors whose samples are due, late ones together with what is due today', () => {
+    const due = [
+      { vendor: '冠軍建材', count: 3, returnOn: addDays(today, -2) },
+      { vendor: '森木', count: 1, returnOn: addDays(today, 2) },
+    ]
+    const [both] = homeTasks({ cases: [], samples: due }, today)
+    expect(both).toMatchObject({ place: 'now', unit: '家', task: { label: '該還樣品 2 家', detail: '冠軍建材、森木', to: '/catalog/materials/samples' } })
+    expect(both.items.map(({ title, detail, dueOn }) => [title, detail, dueOn])).toEqual([
+      ['該還 冠軍建材 的樣品 3 件', '逾期 2 天', today],
+      ['該還 森木 的樣品 1 件', expect.stringContaining('要還'), addDays(today, 2)],
+    ])
+    const [later] = keepItems([both], (_, { key }) => key === 'samples-森木', { cases: [], samples: due }, today)
+    expect(later).toMatchObject({ place: 'other', task: { label: '該還 森木 的樣品 1 件' } })
+  })
+
   it('leaves no kind without a sample here', () => {
-    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek'])
+    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek', 'samplesDue'])
     expect([...covered].sort()).toEqual([...todayTaskOrder].sort())
     expect(Object.keys(taskPlaces).sort()).toEqual([...todayTaskOrder].sort())
   })
