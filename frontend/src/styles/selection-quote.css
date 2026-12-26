@@ -1,0 +1,78 @@
+.to-quote {
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.to-quote > h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.to-quote__ways {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.to-quote__changes {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.to-quote__changes > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.to-quote__changes dt {
+  display: grid;
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.to-quote__changes dt > .muted {
+  font-size: 0.875rem;
+}
+
+.to-quote__changes dd {
+  margin: 0 0 0 auto;
+}
+
+.to-quote__amounts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.to-quote__before {
+  color: var(--muted);
+}
+
+.to-quote__changes .to-quote__total {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.to-quote__total strong {
+  font-size: 1.25rem;
+}
+
+.to-quote__skip {
+  align-self: flex-start;
+  margin-left: -8px;
+}

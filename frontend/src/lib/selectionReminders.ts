@@ -29,12 +29,21 @@ export type SelectionFacts = {
 }
 
 function clientAnswer({ selections, waiting }: SelectionFacts, today: string): SelectionReminder[] {
-  const count = draftGroups(selections).length
-  if (count === 0 || waiting === undefined) {
+  const groups = draftGroups(selections)
+  if (groups.length === 0 || waiting === undefined) {
     return []
   }
   const due = dueDecisions(waiting?.decisions, today).length > 0
-  return [waiting?.token && waiting.since ? { kind: 'waiting', count, todo: waiting, due: due || canRemindTodo(waiting, today) } : { kind: 'ask', count, due }]
+  if (!waiting?.token || !waiting.since) {
+    return [{ kind: 'ask', count: groups.length, due }]
+  }
+  const unasked = groups.filter(({ options }) => options.every((option) => option.unasked)).length
+  const asked = groups.length - unasked
+  const todo = unasked > 0 ? { ...waiting, count: asked } : waiting
+  return [
+    ...(asked > 0 ? [{ kind: 'waiting', count: asked, todo, due: due || canRemindTodo(waiting, today) } as const] : []),
+    ...(unasked > 0 ? [{ kind: 'ask', count: unasked, due } as const] : []),
+  ]
 }
 
 const urgency: Record<SelectionReminder['kind'], number> = { late: 0, changed: 1, order: 2, waiting: 3, ask: 3, redo: 4, price: 5, trade: 6, items: 7, sizes: 8 }

@@ -188,7 +188,7 @@ func (input LaterItemsInput) checked(now string) ([]domain.LaterItem, error) {
 			return nil, fmt.Errorf("%w: item %d has an invalid count", ErrInvalid, i+1)
 		}
 		keys[item.Key] = true
-		lines[i] = item.Item.WithoutListSource()
+		lines[i] = item.Item.WithoutListSource().WithoutSelection()
 	}
 	lines, err := normalizeItems(lines, false)
 	if err != nil {

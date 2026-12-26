@@ -15,6 +15,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/selections/{id}/in-person":      listInput(a.store.ChooseSelectionInPerson),
+		"POST /api/selections/{id}/asked":          a.recordSelectionAsked,
 		"GET /api/selections/{id}/swap":            a.selectionSwap,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
@@ -44,6 +45,18 @@ func (a *api) selectionSwap(w http.ResponseWriter, r *http.Request) {
 	}
 	swap, err := a.store.SelectionSwap(r.Context(), id)
 	respond(w, http.StatusOK, swap, err)
+}
+
+func (a *api) recordSelectionAsked(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.RecordSelectionAsked(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) selectionsLink(w http.ResponseWriter, r *http.Request) {

@@ -106,7 +106,7 @@ describe('SelectionsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: /選項 B/ }))
     expect(total).toHaveTextContent('合計加 NT$ 9,000')
     expect(total).toHaveTextContent('另外 1 項設計師還沒寫價差，沒算在內。')
-    expect(total).toHaveTextContent('要等您在變更單上簽名才算數')
+    expect(total).toHaveTextContent('會寫進報價或變更單，等您簽名才算數')
   })
 
   it('lets the client dislike every option of one item and confirm the others with a comment', async () => {

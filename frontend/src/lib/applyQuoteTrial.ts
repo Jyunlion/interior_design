@@ -41,25 +41,34 @@ function appliedNotice({ before, after, steps }: TrialResult): string {
   return [`已照試算改好，${change >= 0 ? '少' : '多'} ${formatMoney(Math.abs(change))}`, later > 0 ? `${later} 項留在案件的「之後再做」` : ''].filter(Boolean).join('，')
 }
 
+export async function rewriteQuote(quote: Quote, rewrite: (target: Quote, content: TrialContent) => TrialContent): Promise<{ quote: Quote; saved: boolean }> {
+  const target = quote.status === 'sent' ? await api.reviseQuote(quote.id) : quote
+  const content = trialContent(target)
+  const next = rewrite(target, content)
+  saveLocalQuote(target, next)
+  if (wrongCells(next.drafts).length > 0) {
+    return { quote: target, saved: false }
+  }
+  try {
+    await api.updateQuote(target.id, toLineItems(next.drafts).items, next.terms, parseMoney(next.discount) ?? 0, next.taxRate, next.designCreditApplied, filledExclusions(next.exclusions))
+    clearLocalQuote(target.id)
+    return { quote: target, saved: true }
+  } catch (failure) {
+    if (target === quote) {
+      saveLocalQuote(quote, content)
+      throw failure
+    }
+    return { quote: target, saved: false }
+  }
+}
+
 export async function applyQuoteTrial(quote: Quote, trial: QuoteTrial): Promise<{ quote: Quote; notice: string }> {
   const tried = tryQuote(trialBase(quote, trialContent(quote)), trial)
   await laterItemsApi.postpone(quote.caseId, { batch: trial.id, taxRate: quote.taxRate ?? 0, items: postponedItems(tried, trial) })
-  const target = quote.status === 'sent' ? await api.reviseQuote(quote.id) : quote
-  const content = trialContent(target)
-  const base = trialBase(target, content)
-  const next = { ...content, drafts: triedDrafts(base, trial), discount: discountText(tryQuote(base, trial).after.discount) }
-  saveLocalQuote(target, next)
-  if (wrongCells(next.drafts).length === 0) {
-    try {
-      await api.updateQuote(target.id, toLineItems(next.drafts).items, next.terms, parseMoney(next.discount) ?? 0, next.taxRate, next.designCreditApplied, filledExclusions(next.exclusions))
-      clearLocalQuote(target.id)
-    } catch (failure) {
-      if (target === quote) {
-        saveLocalQuote(quote, content)
-        throw failure
-      }
-    }
-  }
+  const written = await rewriteQuote(quote, (target, content) => {
+    const base = trialBase(target, content)
+    return { ...content, drafts: triedDrafts(base, trial), discount: discountText(tryQuote(base, trial).after.discount) }
+  })
   clearLocalTrial(quote.id)
-  return { quote: target, notice: appliedNotice(tried) }
+  return { quote: written.quote, notice: appliedNotice(tried) }
 }

@@ -70,7 +70,7 @@ func (input QuoteBundleInput) normalized() (QuoteBundleInput, error) {
 		items[i].BrandModel = strings.TrimSpace(items[i].BrandModel)
 		items[i].Note = strings.TrimSpace(items[i].Note)
 	}
-	input.Items = withoutListSources(items)
+	input.Items = copiedElsewhere(items)
 	return input, nil
 }
 

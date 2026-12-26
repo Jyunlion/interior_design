@@ -116,7 +116,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await page.getByRole('button', { name: '補新選項：客浴・地磚' }).click()
     await page.getByLabel('品牌、型號或色號').fill('米白洗石子')
     await page.getByRole('button', { name: '加入選項' }).click()
-    await expect(page.getByRole('dialog', { name: '客浴・地磚' }).getByText('業主還在選')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '客浴・地磚' }).getByText('還沒請業主選')).toBeVisible()
     await clientPage.reload()
     await expect(clientPage.getByText(/您上次說：黑色太暗/)).toBeVisible()
   })

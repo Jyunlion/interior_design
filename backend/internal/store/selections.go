@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -74,6 +75,10 @@ type Selection struct {
 	coveredUnsigned   bool
 	replacedSpec      string
 
+	Quoted    *SelectionQuoted `json:"quoted,omitempty"`
+	LeftQuote bool             `json:"leftQuote,omitempty"`
+	Unasked   bool             `json:"unasked,omitempty"`
+
 	Fingerprint   string     `json:"fingerprint,omitempty"`
 	TakeBackUntil *time.Time `json:"takeBackUntil,omitempty"`
 	AnswerID      int64      `json:"-"`
@@ -107,6 +112,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
 		selection.PriceSettled, selection.PriceCovered = false, 0
 		selection.QuantityMilli, selection.Unit = 0, ""
+		selection.Quoted, selection.LeftQuote, selection.Unasked = nil, false, false
 		selection.Decision = selection.Decision.forClient()
 		selection.LeadDays = nil
 		shown[i] = selection
@@ -171,20 +177,30 @@ var selectionColumns = `id, case_id, location, item, spec, note, status, confirm
 	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
-	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit`
+	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit,
+	` + quotedLineOf("material_selections") + `, quoted_at IS NOT NULL, ` + selectionUnaskedOf("material_selections") + ` AS unasked`
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
 	var createdAt string
 	var confirmedAt, rejectedAt, takenBackAt, inPersonAt sql.NullString
 	var priceDelta, changeOrderID sql.NullInt64
+	var quoted sql.NullString
+	var quotedBefore bool
 	targets := []any{&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
-		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit}
+		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit,
+		&quoted, &quotedBefore, &selection.Unasked}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
+	if quoted.Valid {
+		if err := json.Unmarshal([]byte(quoted.String), &selection.Quoted); err != nil {
+			return Selection{}, fmt.Errorf("decode the quote line of a selection: %w", err)
+		}
+	}
+	selection.LeftQuote = quotedBefore && selection.Quoted == nil && selection.Status == SelectionConfirmed && selection.ChangeOrderID == nil && !selection.PriceSettled
 	selection.CreatedAt = mustParseTime(createdAt)
 	selection.ConfirmedAt = parseTime(confirmedAt)
 	selection.RejectedAt = parseTime(rejectedAt)

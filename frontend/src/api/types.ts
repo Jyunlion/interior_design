@@ -18,6 +18,9 @@ export type LineItem = {
   surfaceKind?: string
   surfaceAmount?: number
   listDetail?: string
+  selectionDelta?: number
+  selectionUnitDelta?: number
+  selectionSpecBefore?: string
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -293,6 +296,7 @@ export type Case = CaseInput & {
   invoiceInfo?: InvoiceInfo | null
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
+  unsignedQuote?: { id: number; version: number; status: 'draft' | 'sent' }
   designStage?: DesignStage | null
   neverConfirmed?: CaseClientTodo[]
   coverPhotoId?: number
@@ -1783,7 +1787,12 @@ export type Selection = SelectionInput & {
   leadDays?: number
   inPersonAt?: string
   inPersonUndo?: boolean
+  quoted?: SelectionQuoted
+  leftQuote?: boolean
+  unasked?: boolean
 }
+
+export type SelectionQuoted = { quoteId: number; version: number; signed?: boolean; delta: number; line: string; ownLine?: boolean }
 
 export type SelectionDecision = {
   by: string

@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, photoUrl, surfacesApi } from '../../api/client.ts'
-import type { FamilyOpinion, Selection, SelectionTakeBack } from '../../api/types.ts'
+import type { Case, FamilyOpinion, Selection, SelectionTakeBack } from '../../api/types.ts'
 import { familyComments } from '../../lib/family.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { isOpenPlace, placeStateLabels, type MaterialPlace } from '../../lib/materialWall.ts'
+import { isOpenPlace, placeStateText, type MaterialPlace } from '../../lib/materialWall.ts'
 import { materialOrderDatesLine, materialOrdersAnchor } from '../../lib/materialOrders.ts'
+import { quotePath } from '../../lib/quoteLinks.ts'
+import { placeInQuote } from '../../lib/selectionQuote.ts'
+import { signedMoney } from '../../lib/selectionPrice.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
 import { emptySelection, openPriceNote, optionLetter, selectionAnchor } from '../../lib/selections.ts'
 import { measuredQuantity } from '../../lib/selectionSwap.ts'
@@ -24,12 +27,15 @@ import PhotoViewer from '../present/PhotoViewer.tsx'
 import EarlierOption from './EarlierOption.tsx'
 import SelectionForm from './SelectionForm.tsx'
 import SelectionOption, { type OptionActions } from './SelectionOption.tsx'
+import SendSelection from './SendSelection.tsx'
 import SwapWarnings from './SwapWarnings.tsx'
 import SelectionTradeEditor from './SelectionTradeEditor.tsx'
 
+const SelectionToQuote = lazy(() => import('./SelectionToQuote.tsx'))
+
 type Props = OptionActions & {
   place: MaterialPlace
-  caseName: string
+  caseData: Case
   linkedId: number
   addAsked: number
   missingTrade: Map<number, string>
@@ -73,7 +79,7 @@ async function loadSwap(original: Selection) {
 
 const unknownQuantity = { quantityMilli: 0, unit: '' }
 
-function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, takeBacks, family, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
+function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, takeBacks, family, crewSupplied, saved, onAdded, onJump, ...actions }: Props) {
   const { run, scheduled, suggest, tradeNeeds, taxRate, onChoose, onDeleted } = actions
   const { current, changes, earlier, title, state, orders } = place
   const [adding, setAdding] = useAdding(addAsked)
@@ -103,11 +109,14 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
   const warnings = swappable && (
     <>
       {swapInfo.phase === 'failed' && <LoadRetryNotice text="沒載入師傅看過了沒，換款前記得先問。" onRetry={swapInfo.reload} />}
-      <SwapWarnings caseName={caseName} original={first} orders={orders} crews={swapInfo.value?.crews ?? []} />
+      <SwapWarnings caseName={caseData.name} original={first} orders={orders} crews={swapInfo.value?.crews ?? []} />
     </>
   )
   const waiting = offered[0]
-  const priceNote = confirmed && !first.changeOrderId ? openPriceNote(first) : ''
+  const { unsignedQuote } = caseData
+  const inQuote = placeInQuote(place)
+  const pick = unsignedQuote && 'pick' in inQuote ? inQuote : undefined
+  const priceNote = confirmed && !first.changeOrderId && !first.quoted && !pick ? openPriceNote(first) : ''
 
   useEffect(() => {
     document.getElementById(selectionAnchor(linkedId))?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
@@ -122,7 +131,7 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
       </ul>
       <div ref={setBelow} className="options-below" />
       <div className="stack">
-        <p className={`place-state${open ? ' place-state--open' : ''}`}>{first.inPersonAt ? `${placeStateLabels[state]}・當面選定` : placeStateLabels[state]}</p>
+        <p className={`place-state${open ? ' place-state--open' : ''}`}>{first.inPersonAt ? `${placeStateText(place)}・當面選定` : placeStateText(place)}</p>
         {changing && <p>業主確認前，照原本的這一款。</p>}
         {changing && warnings}
         {changing && (
@@ -142,6 +151,12 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
           </p>
         ))}
         {(choosing || changing) && waiting.decision && <SelectionDecideBy title={title} decision={waiting.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(waiting.id, day, leadDays))} />}
+        {(choosing || changing) && <SendSelection key={waiting.id} caseData={caseData} title={title} options={offered} run={run} />}
+        {pick && unsignedQuote && (
+          <Suspense fallback={<p className="muted">載入中…</p>}>
+            <SelectionToQuote key={`${pick.pick.selection.id}:${pick.state}`} quoteId={unsignedQuote.id} inQuote={pick} run={run} onPlaced={() => actions.onSaved(id, pick.pick.target === 0 ? '報價已更新' : '已進報價')} />
+          </Suspense>
+        )}
         {(open || confirmed) && !adding && (
           <button type="button" className={`button button--block ${state === 'redo' ? 'button--primary' : 'button--secondary'}`} onClick={() => setAdding(true)}>
             {state === 'redo' ? '補新選項' : open ? '加一個選項' : '業主想換'}
@@ -176,6 +191,15 @@ function SelectionDetail({ caseName, place, linkedId, addAsked, missingTrade, ta
                   改回待確認
                 </button>
               )}
+            </Fact>
+          )}
+          {'quoted' in inQuote && (
+            <Fact label="報價">
+              <span>
+                {inQuote.state === 'placed' ? `已進報價（${signedMoney(inQuote.quoted.delta)}）` : '報價裡還是之前那款'}
+                {inQuote.state === 'unpriced' && '，現在這款沒寫價差，請直接到報價改'}
+              </span>
+              <Link className="button button--quiet button--small" to={quotePath(inQuote.quoted.quoteId, caseId)}>看第 {inQuote.quoted.version} 版報價</Link>
             </Fact>
           )}
           {priceNote && (

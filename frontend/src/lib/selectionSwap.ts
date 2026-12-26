@@ -14,7 +14,7 @@ export type SwapPriceError = { field: 'amount' | 'quantity' | 'unit'; error: str
 
 export const maxUnit = 10
 
-function eachOf(total: number, quantityMilli: number): number | null {
+export function exactUnitPrice(total: number, quantityMilli: number): number | null {
   const each = quantityMilli > 0 ? Math.round((total * 1000) / quantityMilli) : 0
   return each > 0 && lineAmount(quantityMilli, each) === total ? each : null
 }
@@ -26,7 +26,7 @@ export function toSwapPriceForm(input: Pick<SelectionInput, 'priceDelta' | 'quan
   if (!needsAmount(form.choice)) {
     return { ...form, ...counted }
   }
-  const each = eachOf(Number(form.amount), quantityMilli)
+  const each = exactUnitPrice(Number(form.amount), quantityMilli)
   return each === null ? { ...form, quantity: '', unit: '' } : { ...form, amount: String(each), ...counted }
 }
 

@@ -6,9 +6,9 @@ import { signedMoney, untaxedNote } from '../../lib/selectionPrice.ts'
 import { earlierChangeOrder, priceOwed, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
 
-type Props = { caseId: number; selections: Selection[]; taxRate: number; quoteConfirmed: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> }
+type Props = { caseId: number; selections: Selection[]; taxRate: number; unsignedQuote: boolean; onOpen: (selection: Selection) => void; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
-function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }: Props & { priced: Selection[] }) {
+function PriceDraft({ caseId, selections, taxRate, unsignedQuote, onOpen, run, priced }: Props & { priced: Selection[] }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +56,12 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
                 <span>{selectionTitle(selection)}</span>
                 <span className="selection-price">{signedMoney(priceOwed(selection))}</span>
               </div>
-              {Boolean(selection.priceCovered) && (
+              {unsignedQuote && (
+                <button type="button" className="button button--secondary button--small" aria-label={`放進報價：${selectionTitle(selection)}`} onClick={() => onOpen(selection)}>
+                  放進報價
+                </button>
+              )}
+              {!unsignedQuote && Boolean(selection.priceCovered) && (
                 <p className="muted">
                   之前那款{signedMoney(selection.priceCovered ?? 0)}，{earlier ? `已開在變更單 #${earlier}` : '另外處理了'}，這次只開差額。
                 </p>
@@ -67,14 +72,16 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
       </ul>
       <ErrorText message={error} />
       <div className="button-row">
-        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void createDraft()}>
-          做成變更單草稿
-        </button>
+        {!unsignedQuote && (
+          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void createDraft()}>
+            做成變更單草稿
+          </button>
+        )}
         <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle()}>
-          不用另開變更單
+          {unsignedQuote ? '都不用算進報價' : '不用另開變更單'}
         </button>
       </div>
-      <p className="hint">草稿你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}價差已算進報價或不收，就按「不用另開變更單」。</p>
+      <p className="hint">{unsignedQuote ? '放進去之前會先列出改哪一項、總計變多少。' : '草稿你看過再傳給業主簽。價差已算進報價或不收，就按「不用另開變更單」。'}</p>
     </section>
   )
 }
