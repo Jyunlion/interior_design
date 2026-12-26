@@ -386,3 +386,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [vendor-monthly-check](2026-12-26-vendor-monthly-check.md) | 材料行月結帳單跨案逐筆勾、差額問廠商、對起來一次付 | #650 |
 | [phone-agreements](2026-12-26-phone-agreements.md) | 電話裡講好的記下來，請款核對時看得到 | #651 |
 | [first-photos](2026-12-26-first-photos.md) | 工地照片與材質板第一次開更快，看過的照片隔天不重傳 | #652 |
+| [confirmed-by-phone](2026-12-26-confirmed-by-phone.md) | 師傅電話裡說好就算確認，替手可以只換那幾天 | #653 |
+| [what-to-photograph](2026-12-26-what-to-photograph.md) | 到場清單依工種列出今天該拍什麼，只列設計師看得出來的 | #654 |
+| [before-signing-wording](2026-12-26-before-signing-wording.md) | 簽約前選材價差只提報價，記得業主說的上限 | #655 |
+| [clear-money-answers](2026-12-26-clear-money-answers.md) | 再接一案建議開工日，結案檢討的差額看得懂 | #656 |
+| [leaner-home](2026-12-26-leaner-home.md) | 首頁與案件頁只下載第一眼用到的程式 | #657 |
