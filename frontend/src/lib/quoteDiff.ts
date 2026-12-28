@@ -87,14 +87,18 @@ export function installmentsReplanned({ installments }: QuoteVersionDiff): boole
 }
 
 export function nothingChanged(diff: QuoteVersionDiff): boolean {
-  return !diff.installments && itemAdjustments(diff).length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged && !diff.exclusions
+  return !diff.installments && diff.added.length + diff.removed.length + diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged && !diff.exclusions
+}
+
+export function removedItems({ removed }: QuoteVersionDiff): { later: QuoteDiffItem[]; gone: QuoteDiffItem[] } {
+  return { later: removed.filter(({ later }) => later), gone: removed.filter(({ later }) => !later) }
 }
 
 function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
   return [
     ...diff.changed.map(({ before, after }) => ({ text: changedText(before, after), size: Math.abs(after.amount - before.amount) })),
     ...diff.added.map((item) => ({ text: `新增 ${item.name}`, size: Math.abs(item.amount) })),
-    ...diff.removed.map((item) => ({ text: `刪除 ${item.name}`, size: Math.abs(item.amount) })),
+    ...removedItems(diff).gone.map((item) => ({ text: `刪除 ${item.name}`, size: Math.abs(item.amount) })),
   ]
 }
 
@@ -104,21 +108,30 @@ function wordingText(diff: QuoteVersionDiff): string {
   return changed.length > 0 ? `改了${changed.join('、')}` : ''
 }
 
+function listed(texts: string[]): string {
+  const more = texts.length > maxAdjustments ? `等 ${texts.length} 項` : ''
+  return `${texts.slice(0, maxAdjustments).join('、')}${more}`
+}
+
+function laterText(diff: QuoteVersionDiff): string {
+  const { later } = removedItems(diff)
+  return later.length > 0 ? `之後再做：${listed([...later].sort((a, b) => b.amount - a.amount).map(({ name }) => name))}` : ''
+}
+
 export function quoteDiffSummary(diff: QuoteVersionDiff): string {
-  const items = itemAdjustments(diff)
-  const discountChanged = diff.discountBefore !== diff.discountAfter
   const head = `這版${totalDeltaText(diff.totalDelta)}`
-  const discount = discountChanged ? [{ text: discountText(diff), size: Math.abs(diff.discountAfter - diff.discountBefore) }] : []
+  const later = laterText(diff)
+  const discount = diff.discountBefore === diff.discountAfter ? '' : discountText(diff)
   const credit = designCreditChanged(diff) ? [{ text: designCreditText(diff), size: Math.abs((diff.designCreditAfter ?? 0) - (diff.designCreditBefore ?? 0)) }] : []
   const tax = taxToggled(diff) ? [{ text: taxText(diff), size: Math.abs((diff.taxAfter ?? 0) - (diff.taxBefore ?? 0)) }] : []
   const wording = wordingText(diff)
   const alsoWording = wording && `，也${wording}`
-  if (items.length === 0) {
-    const pricing = [...discount, ...credit, ...tax].map((adjustment) => adjustment.text).join('、')
+  const items = itemAdjustments(diff)
+  if (items.length === 0 && !later) {
+    const pricing = [discount, ...[...credit, ...tax].map(({ text }) => text)].filter(Boolean).join('、')
     return pricing ? `${head}，${pricing}${alsoWording}` : wording && `${head}，${wording}`
   }
-  const ranked = [...items, ...discount, ...credit, ...tax].sort((a, b) => b.size - a.size)
-  const shown = ranked.slice(0, maxAdjustments).map((adjustment) => adjustment.text).join('、')
-  const more = ranked.length > maxAdjustments ? `等 ${ranked.length} 項` : ''
-  return `${head}，主要調整：${shown}${more}${alsoWording}`
+  const ranked = [...items, ...credit, ...tax].sort((a, b) => b.size - a.size).map(({ text }) => text)
+  const changes = [ranked.length > 0 && `主要調整：${listed(ranked)}`, later, discount].filter(Boolean).join('；')
+  return `${head}，${changes}${alsoWording}`
 }

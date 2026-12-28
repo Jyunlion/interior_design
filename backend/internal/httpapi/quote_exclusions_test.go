@@ -163,6 +163,8 @@ func TestItemsLeftOutToFitTheBudgetReachTheClientAndFollowTheCase(t *testing.T) 
 	}
 	if diff := view.Quote.VersionDiff; diff == nil || diff.Exclusions == nil || !reflect.DeepEqual(diff.Exclusions.Added, lines[1:]) {
 		t.Errorf("client version diff = %+v", diff)
+	} else if removed := diff.Removed; len(removed) != 2 || !removed[0].Later || removed[1].Later {
+		t.Errorf("client has to tell postponed from removed: %+v", removed)
 	}
 
 	third := tc.nextVersion(sent.ID)

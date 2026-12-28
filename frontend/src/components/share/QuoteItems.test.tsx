@@ -33,6 +33,11 @@ describe('QuoteItems', () => {
     expect(row('項目1')).toHaveClass('items-table__folded')
   })
 
+  it('starts with the arrangement the first version had', () => {
+    render(<QuoteItems token="tok" items={items(4)} samples={samples} onOpenPhoto={vi.fn()} total={4000} bySpace={false} />)
+    expect(screen.getByRole('button', { name: '依工種' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('unfolds and folds the whole list at once', () => {
     renderItems(12)
     fireEvent.click(screen.getByRole('button', { name: '全部展開' }))

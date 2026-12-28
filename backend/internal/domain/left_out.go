@@ -55,6 +55,24 @@ func ExclusionsWithoutLeftOut(exclusions []string, items []LeftOutItem) []string
 	return slices.DeleteFunc(slices.Clone(exclusions), func(line string) bool { return own[foldLine(line)] })
 }
 
+func postponedBy(items []LeftOutItem) func(LineItem) bool {
+	written := map[laterName][]LeftOutHow{}
+	for _, item := range items {
+		if item.Line != "" {
+			name := leftOutNameOf(item.Name, item.Space)
+			written[name] = append(written[name], item.How)
+		}
+	}
+	return func(item LineItem) bool {
+		name := leftOutNameOf(item.Name, item.Space)
+		hows := written[name]
+		if len(hows) > 1 {
+			written[name] = hows[1:]
+		}
+		return len(hows) > 0 && hows[0] == LeftOutLater
+	}
+}
+
 func leftOutNameOf(name, space string) laterName {
 	return laterName{name: strings.Join(strings.Fields(name), " "), space: ItemSpace(space)}
 }

@@ -101,7 +101,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     await expect(clientPage.getByText('單價 NT$ 200,000 → NT$ 150,000')).toBeVisible()
     await expect(clientPage.getByText('新增 1 項')).toBeVisible()
     await expect(clientPage.getByText('移除 1 項')).toBeVisible()
-    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['新增窗簾', '新增系統櫃五金'])
+    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['這版不含窗簾', '這版不含系統櫃五金'])
     await expect(clientPage.getByText('付款分期有調整')).toBeVisible()
     await clientPage.getByRole('button', { name: '不含 窗簾、系統櫃五金' }).click()
     await expect(clientPage.getByRole('region', { name: '不含這些' })).toBeInViewport()
