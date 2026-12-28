@@ -970,6 +970,7 @@ export type ClientTodo = {
   amount?: number
   dueOn?: string
   signFrom?: string
+  stopsWork?: boolean
   dueChangedFrom?: string
   overdue: boolean
   count?: number

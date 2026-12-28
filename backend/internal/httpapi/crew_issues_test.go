@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -415,5 +416,48 @@ func TestSearchFindsCrewIssues(t *testing.T) {
 		if hit := results.Groups[0].Hits[0]; hit.ID != issue.ID || hit.CaseID != env.caseID || hit.Status != string(store.CrewIssueHandled) {
 			t.Fatalf("hit = %+v", hit)
 		}
+	}
+}
+
+func TestTheChangeOrderACrewStoppedForSaysSoToTheClient(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	var progress shareLinkResponse
+	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", env.caseID), nil, http.StatusOK, &progress)
+	send := func(description string, waiting bool) {
+		env.t.Helper()
+		issue := env.report(store.CrewIssueInput{Name: "小陳", Description: description, Waiting: waiting})
+		converted := env.act(issue.ID, "change-order", nil, http.StatusOK)
+		path := fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID)
+		env.do(http.MethodPut, path, map[string]any{"title": description, "items": []map[string]any{item("水電", "更換水管", "式", 1000, 12000)}}, http.StatusOK, nil)
+		env.do(http.MethodPost, path+"/send", nil, http.StatusOK, nil)
+	}
+	stops := func() map[string]bool {
+		env.t.Helper()
+		found := map[string]bool{}
+		for _, todo := range env.progressTodos(progress.Token) {
+			found[todo.Title] = todo.StopsWork
+		}
+		return found
+	}
+	send("牆內漏水", true)
+	send("插座想加高", false)
+	want := map[string]bool{"#1 牆內漏水": true, "#2 插座想加高": false}
+	if got := stops(); !maps.Equal(got, want) {
+		t.Fatalf("todos = %v", got)
+	}
+	var listed []designerClientTodo
+	env.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/client-todos", env.caseID), nil, http.StatusOK, &listed)
+	if len(listed) != 2 || listed[0].StopsWork == listed[1].StopsWork {
+		t.Fatalf("designer sees %+v", listed)
+	}
+	if _, body := env.crew.fetch("/api/share/" + progress.Token); strings.Contains(string(body), "阿明") || strings.Contains(string(body), "小陳") {
+		t.Fatalf("the client sees who stopped: %s", body)
+	}
+
+	env.crew.do(http.MethodPost, "/api/share/"+env.token+"/done", map[string]string{"name": "阿明"}, http.StatusOK, nil)
+	want["#1 牆內漏水"] = false
+	if got := stops(); !maps.Equal(got, want) {
+		t.Fatalf("after the crew finished = %v", got)
 	}
 }
