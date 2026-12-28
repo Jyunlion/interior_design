@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewFold } from './crewFold.ts'
-import { withoutRepeatedIssues } from './readinessGaps.ts'
+import { withoutRepeatedGaps } from './readinessGaps.ts'
 
 const today = '2026-12-22'
 const base = { id: 1, trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-10', endsOn: '2026-12-15', doneAt: null, unfinished: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: null, claimedPay: 0, photoIds: [] } as unknown as CaseCrewAssignment
@@ -52,15 +52,23 @@ describe('crewFold', () => {
   })
 })
 
-describe('withoutRepeatedIssues', () => {
+describe('withoutRepeatedGaps', () => {
   it('names each site issue once, at the first crew it holds up, and drops a crew with nothing else missing', () => {
     const issue = (id: number) => ({ kind: 'issue' as const, id, names: ['漏水'] })
     const crew = (assignmentId: number, startsOn: string, list: CrewReadiness['gaps']) => ({ assignmentId, trade: '', startsOn, gaps: list }) as CrewReadiness
-    const told = withoutRepeatedIssues([
+    const told = withoutRepeatedGaps([
       crew(3, '2027-01-09', [issue(1), issue(2), { kind: 'crew' }]),
       crew(2, '2027-01-05', [issue(1)]),
       crew(4, '2027-01-12', [issue(1)]),
     ])
     expect(told.map(({ assignmentId, gaps: left }) => [assignmentId, left.map(({ kind, id }) => id ?? kind)])).toEqual([[2, [1]], [3, [2, 'crew']]])
+  })
+
+  it('names a trade that is late, a missing photo and an unsigned drawing once, but keeps what each crew has to see itself', () => {
+    const gaps = [{ kind: 'unreported', id: 1 }, { kind: 'rework', id: 1 }, { kind: 'photos', id: 1 }, { kind: 'drawing', id: 1 }, { kind: 'drawing_update', id: 1 }, { kind: 'crew' }] as CrewReadiness['gaps']
+    const crew = (assignmentId: number, startsOn: string) => ({ assignmentId, trade: '', startsOn, gaps }) as CrewReadiness
+    const [first, second] = withoutRepeatedGaps([crew(1, '2027-01-05'), crew(2, '2027-01-09')])
+    expect(first.gaps).toHaveLength(6)
+    expect(second.gaps.map(({ kind }) => kind)).toEqual(['drawing_update', 'crew'])
   })
 })

@@ -40,6 +40,10 @@ export function silentCrews(visits: CaseCrewAssignment[], today: string): Silent
   })
 }
 
+export function silentReasons(crews: SilentCrew[]): { reason: string; crews: SilentCrew[] }[] {
+  return [...new Set(crews.map(({ reason }) => reason))].map((reason) => ({ reason, crews: crews.filter((crew) => crew.reason === reason) }))
+}
+
 export function overlapsAhead(visits: CaseCrewAssignment[], calendar: WorkCalendar | undefined, today: string): Overlap[] {
   const ahead = visits.filter(({ doneAt, endsOn }) => doneAt === null && endsOn >= today).map((visit) => (visit.startsOn < today ? { ...visit, startsOn: today } : visit))
   return ahead.flatMap((visit, index) =>

@@ -61,6 +61,33 @@ describe('ScheduleTab', () => {
     expect(screen.getByRole('button', { name: /^做完了/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('says once for the group that nobody was asked to confirm, and still takes a phone confirmation per crew', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: 30000 }
+    const visits = ['水電', '泥作', '木作', '油漆'].map((trade, index) => ({ ...base, id: index + 1, trade, crewName: `阿${trade}`, startsOn: addDays(today, index + 1), endsOn: addDays(today, index + 1) }))
+    const crewReadiness = visits.map(({ id, trade, startsOn }) => ({ assignmentId: id, trade, crewName: '', startsOn, gaps: [{ kind: 'crew', sent: false }] }))
+    const open = async (listed: typeof visits) => {
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? listed : []))))
+      const page = render(<ScheduleTab caseData={{ ...caseData, summary: { crewReadiness } } as unknown as Case} />, { wrapper: MemoryRouter })
+      await screen.findByRole('heading', { name: /^接著來/ })
+      return page
+    }
+    const { unmount } = await open(visits)
+    expect(screen.getAllByText(/還沒請師傅確認進場/).map(({ textContent }) => textContent)).toEqual(['4 組都還沒請師傅確認進場'])
+    expect(screen.queryByText(/還缺/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^油漆・阿油漆/ }))
+    expect(screen.getByRole('button', { name: '阿油漆電話確認了' })).toBeInTheDocument()
+    expect(screen.getAllByText(/還沒(請師傅)?確認進場/)).toHaveLength(1)
+    unmount()
+
+    await open(visits.slice(0, 3))
+    expect(screen.getAllByText(/還沒請師傅確認進場/)).toHaveLength(1)
+    expect(screen.getAllByText(/還沒在連結同意工錢/)).toHaveLength(1)
+    expect(screen.queryByText('還沒記意外險到期日')).toBeNull()
+    expect(screen.getByText('3 位未提供意外險：阿水電、阿泥作、阿木作')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /電話確認了$/ })).toHaveLength(3)
+  })
+
   it('says the site cannot work today and how many days are done, as home does', async () => {
     const today = todayInTaipei()
     const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: '2026-01-01T00:00:00Z', confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
@@ -315,8 +342,8 @@ describe('ScheduleTab', () => {
     await openReminders()
     const hints = await screen.findByRole('list', { name: '還沒在師傅通訊錄' })
     await vi.waitFor(() => expect(hints.querySelectorAll('li')).toHaveLength(2))
-    expect(hints.textContent).toContain('阿忠 還沒在師傅通訊錄（水電、冷氣・0912-345-678）')
-    expect(hints.textContent).toContain('阿彬 還沒在師傅通訊錄（油漆）')
+    expect(hints.textContent).toContain('阿忠 水電、冷氣・0912-345-678')
+    expect(hints.textContent).toContain('阿彬 油漆')
     expect(hints.textContent).not.toContain('林師傅')
     expect(hints.textContent).not.toContain('大同建材')
 

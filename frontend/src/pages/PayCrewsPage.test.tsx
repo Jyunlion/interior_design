@@ -66,6 +66,30 @@ describe('PayCrewsPage', () => {
     })
   })
 
+  it('lists who is due first and folds the rest with a count, unless someone in it is already chosen', async () => {
+    const later = payeeOf('阿國', [payableOf(4, '阿國', 8000)])
+    const claim = { id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000 }
+    const fold = (name: string) => screen.getByRole('region', { name }).querySelector('details')
+    const { page } = open({ ...choosing, payees: [...payees, later], pendingClaims: [claim] })
+    await screen.findByRole('checkbox', { name: /^阿明/ })
+    expect(fold('這週到期')).not.toHaveAttribute('open')
+    expect(fold('這週到期')).toHaveTextContent(/這週到期1 位・NT\$.50,000/)
+    expect(fold('還沒到付款日')).not.toHaveAttribute('open')
+    expect(fold('還沒到付款日')).toHaveTextContent(/1 位・NT\$.8,000/)
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')).filter((name) => name !== '這次要付的')).toEqual(['該付了', '師傅請款，還沒核對', '這週到期', '還沒到付款日'])
+    page.unmount()
+
+    const again = open(paying).page
+    fireEvent.click(await screen.findByRole('button', { name: '改名單' }))
+    expect(fold('這週到期')).toHaveAttribute('open')
+    again.unmount()
+
+    open({ ...choosing, payees: [payees[1], later] })
+    await screen.findByRole('checkbox', { name: /^陳師傅/ })
+    expect(fold('這週到期')).toHaveAttribute('open')
+    expect(fold('還沒到付款日')).not.toHaveAttribute('open')
+  })
+
   it('lets one case of a person wait', async () => {
     open(choosing)
     fireEvent.click(await screen.findByRole('button', { name: '看每一筆：阿明' }))

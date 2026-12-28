@@ -436,3 +436,15 @@
   margin: 0;
   font-size: 0.875rem;
 }
+
+.payout-accounts {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.payout-fold__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

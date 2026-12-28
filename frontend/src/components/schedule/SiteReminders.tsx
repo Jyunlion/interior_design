@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import type { Case, CaseCrewAssignment, CrewContact, ShiftNotice } from '../../api/types.ts'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
-import { siteReminderText, type SiteReminder } from '../../lib/siteReminders.ts'
+import { silentReasons, siteReminderText, type SiteReminder } from '../../lib/siteReminders.ts'
 import { useGuardedClose } from '../../lib/unsavedEdits.ts'
 import CaseDelayRisks from '../case/CaseDelayRisks.tsx'
 import { AddedAfterDone, NeverScheduled } from '../case/ConstructionScope.tsx'
@@ -53,13 +53,12 @@ function ReminderRow({ reminder, caseData, today, run, onOpenShift, onContactAdd
     case 'unscheduled':
       return <NeverScheduled caseData={caseData} added={caseData.summary?.addedAfterDone} run={run} />
     case 'silent':
-      return (
-        <Lines title={siteReminderText(reminder)}>
-          {reminder.crews.map(({ visit, reason }) => (
+      return silentReasons(reminder.crews).map(({ reason, crews }) => (
+        <Lines key={reason} title={`${crews.length} 組${reason}`}>
+          {crews.map(({ visit }) => (
             <li key={visit.id} className="row">
               <span>
                 {crewOf(visit)} <span className="muted">{formatDayRange(visit.startsOn, visit.endsOn)}</span>
-                <span className="reminders__why">{reason}</span>
               </span>
               <a className="button button--secondary button--small" href={`#${scheduleAnchor(visit.id)}`} aria-label={`去傳：${crewOf(visit)}`}>
                 去傳
@@ -67,7 +66,7 @@ function ReminderRow({ reminder, caseData, today, run, onOpenShift, onContactAdd
             </li>
           ))}
         </Lines>
-      )
+      ))
     case 'insurance':
       return (
         <Lines title={siteReminderText(reminder)}>
@@ -99,11 +98,14 @@ function ReminderRow({ reminder, caseData, today, run, onOpenShift, onContactAdd
       )
     case 'directory':
       return (
-        <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
-          {reminder.contacts.map((contact) => (
-            <DirectoryHint key={contact.name} contact={contact} onAdded={onContactAdded} onDismissed={onNameDismissed} />
-          ))}
-        </ul>
+        <>
+          <strong>{siteReminderText(reminder)}</strong>
+          <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
+            {reminder.contacts.map((contact) => (
+              <DirectoryHint key={contact.name} contact={contact} onAdded={onContactAdded} onDismissed={onNameDismissed} />
+            ))}
+          </ul>
+        </>
       )
   }
 }

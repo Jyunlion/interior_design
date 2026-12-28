@@ -56,6 +56,10 @@ function PendingClaims({ claims }: { claims: PendingCrewClaim[] }) {
   )
 }
 
+function picksAny(payees: PayoutPayee[], picked: ReadonlySet<number>): boolean {
+  return payees.some(({ items }) => items.some(({ expenseId }) => picked.has(expenseId)))
+}
+
 type Props = { board: PayoutBoard; busy: boolean; notice?: ReactNode; onStart: (expenses: PayoutExpense[]) => void; onCancel?: () => void }
 
 function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
@@ -64,6 +68,9 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
   const now = payeesWhen(board, 'now')
   const week = payeesWhen(board, 'week')
   const later = payeesWhen(board, 'later')
+  const [weekOpen, setWeekOpen] = useState(() => now.length === 0 || picksAny(week, picked))
+  const [laterOpen, setLaterOpen] = useState(() => now.length + week.length === 0 || picksAny(later, picked))
+  const withoutAccount = now.filter(({ bankAccount }) => !bankAccount).length
   const nothingDue = now.length + week.length === 0
 
   function pick(ids: number[], chosen: boolean) {
@@ -73,6 +80,8 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
       return next
     })
   }
+
+  const dueInFold = (payees: PayoutPayee[]) => sumOfItems(payees.flatMap((payee) => usualItems(payee, board)))
 
   const pickAll = (payees: PayoutPayee[], section: string) => {
     const usual = payees.flatMap((payee) => usualItems(payee, board)).map(({ expenseId }) => expenseId)
@@ -117,29 +126,30 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
             <span>該付了</span>
             {pickAll(now, '該付了')}
           </h2>
+          {withoutAccount > 0 && <p className="muted payout-accounts">{withoutAccount} 位還沒有帳號，轉帳時再補</p>}
           {rows(now)}
         </section>
       )}
+      <PendingClaims claims={board.pendingClaims} />
       {week.length > 0 && (
-        <section className="stack" aria-label="這週到期">
-          <h2 className="section-title">
-            <span>
-              這週到期 <span className="muted">到 {formatDay(board.weekEnd)}</span>
-            </span>
-            {pickAll(week, '這週到期')}
-          </h2>
-          {rows(week)}
+        <section aria-label="這週到期">
+          <MoneyFold title="這週到期" count={week.length} unit="位" total={dueInFold(week)} open={weekOpen} onOpenChange={setWeekOpen}>
+            <div className="payout-fold__tools">
+              <span className="muted">到 {formatDay(board.weekEnd)}</span>
+              {pickAll(week, '這週到期')}
+            </div>
+            {rows(week)}
+          </MoneyFold>
         </section>
       )}
       {nothingDue && later.length > 0 && <p className="empty">這週沒有到期的師傅款。</p>}
       {later.length > 0 && (
         <section aria-label="還沒到付款日">
-          <MoneyFold title="還沒到付款日" count={later.length} unit="位" total={sumOfItems(later.flatMap(({ items }) => items))} open={nothingDue || undefined}>
+          <MoneyFold title="還沒到付款日" count={later.length} unit="位" total={dueInFold(later)} open={laterOpen} onOpenChange={setLaterOpen}>
             {rows(later)}
           </MoneyFold>
         </section>
       )}
-      <PendingClaims claims={board.pendingClaims} />
       {board.payees.length > 0 && (
         <ActionBar>
           {onCancel && (

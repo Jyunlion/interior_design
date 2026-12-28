@@ -59,12 +59,13 @@ describe('QuotePage budget gap', () => {
     expect(screen.getByRole('link', { name: /試算到預算內/ })).toHaveAttribute('href', expect.stringContaining('/quotes/4/trial'))
 
     fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '2000' } })
-    expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveTextContent('目前報價 NT$ 39,000')
+    expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveTextContent('還剩 NT$ 1,000')
     expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveAttribute('data-state', 'within')
 
     fireEvent.click(screen.getByRole('checkbox', { name: /營業稅/ }))
     const taxed = screen.getByRole('region', { name: /業主預算比較/ })
-    expect(taxed).toHaveTextContent('目前報價（含稅） NT$ 40,950')
+    expect(taxed).not.toHaveTextContent('40,950')
+    expect(screen.getAllByText('NT$ 40,950')).toHaveLength(1)
     expect(taxed).toHaveTextContent('超出 NT$ 950（2.4%）')
   })
 

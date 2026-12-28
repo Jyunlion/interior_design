@@ -33,7 +33,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await expect(page).not.toHaveURL(/outlets=1/)
     await expect(page.getByText('12 處 × NT$ 900')).toBeVisible()
     await expect(page.getByText('含：客廳 8 處、主臥 4 處')).toBeVisible()
-    await expect(page.getByText('合計 NT$ 21,300')).toBeVisible()
+    await expect(page.getByText('總計NT$ 21,300')).toBeVisible()
     await expect(page.getByText('開關插座表還有沒加進報價的：網路 1 處')).toBeVisible()
   })
 
@@ -60,7 +60,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await changed.getByRole('button', { name: '更新報價' }).click()
     await expect(changed).toHaveCount(0)
     await expect(page.getByText('14 處 × NT$ 900')).toBeVisible()
-    await expect(page.getByText('合計 NT$ 23,100')).toBeVisible()
+    await expect(page.getByText('總計NT$ 23,100')).toBeVisible()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await expect(page.getByText(/^已儲存/)).toBeVisible()
   })
