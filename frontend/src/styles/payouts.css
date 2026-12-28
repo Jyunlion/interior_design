@@ -431,3 +431,8 @@
 .payout-row__receipt > .button--quiet {
   margin-left: -12px;
 }
+
+.payout-sum__later {
+  margin: 0;
+  font-size: 0.875rem;
+}

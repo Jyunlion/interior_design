@@ -189,7 +189,7 @@ describe('ExpensesTab', () => {
 
   describe('paying from the list', () => {
     function stubPaying() {
-      let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '2026-12-20', invoiceNo: '', advanceId: null, createdAt: '' }
+      let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '2026-12-20', invoiceNo: '', advanceId: null, createdAt: '', mayWithhold: true }
       const bodies: Partial<Expense>[] = []
       vi.stubGlobal(
         'fetch',
@@ -197,7 +197,7 @@ describe('ExpensesTab', () => {
           if (init?.method === 'PUT') {
             const body = JSON.parse(String(init.body))
             bodies.push(body)
-            expense = { ...expense, ...body }
+            expense = { ...expense, ...body, mayWithhold: !body.paid }
             return Promise.resolve(jsonResponse(expense))
           }
           return Promise.resolve(jsonResponse(String(input).endsWith('/expenses') ? [expense] : []))
@@ -211,8 +211,11 @@ describe('ExpensesTab', () => {
     it('pays today in one tap and takes it back with undo', async () => {
       const bodies = stubPaying()
       render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-      fireEvent.click(await screen.findByRole('button', payButton))
+      const pay = await screen.findByRole('button', payButton)
+      expect(screen.getByText(/付款前先問記帳士：2 萬以上/)).toBeInTheDocument()
+      fireEvent.click(pay)
       const notice = await screen.findByRole('complementary', { name: '剛付的款' })
+      await waitFor(() => expect(screen.queryByText(/付款前先問記帳士/)).toBeNull())
       expect(bodies[0]).toMatchObject({ paid: true, paidOn: todayInTaipei() })
       await waitFor(() => expect(screen.queryByRole('button', payButton)).toBeNull())
       fireEvent.click(within(notice).getByRole('button', { name: '復原付款：阿明 NT$ 30,000' }))

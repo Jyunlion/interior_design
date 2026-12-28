@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewContact, Payable } from '../api/types.ts'
 import '../styles/payables-list.css'
-import { duePayables, duePayableText, payableMessage, payablesByPayee, validPaidOn, type PayeeDues } from '../lib/expenses.ts'
+import { duePayables, duePayableText, isPayableDue, payableMessage, payablesByPayee, validPaidOn, type PayeeDues } from '../lib/expenses.ts'
 import { formatNearDate, formatMoney, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
+import WithholdingHint from './labor/WithholdingHint.tsx'
 import Money from './Money.tsx'
 import MoneyFold from './MoneyFold.tsx'
 import MoreRows from './MoreRows.tsx'
@@ -19,16 +20,19 @@ function sumOf(items: Payable[]): number {
   return items.reduce((sum, { amount }) => sum + amount, 0)
 }
 
-function ConfirmPaid({ items, onPaid, onCancel }: { items: Payable[]; onPaid: MarkPaid; onCancel: () => void }) {
+function ConfirmPaid({ items, today, onPaid, onCancel }: { items: Payable[]; today: string; onPaid: MarkPaid; onCancel: () => void }) {
   const [busy, setBusy] = useState(false)
   const [paidOn, setPaidOn] = useState(todayInTaipei)
+  const notDue = items.filter((item) => !isPayableDue(item, today))
   return (
     <div className="stack payables__confirm">
       <p>
         確定已付給{items[0].payee}
         {items.length > 1 && '共'} <Money amount={sumOf(items)} />
         {items.length > 1 && `（${items.length} 筆）`}？
+        {notDue.length > 0 && notDue.length < items.length && `其中 ${unbrokenMoney(sumOf(notDue))}（${notDue.length} 筆）還沒到付款日。`}
       </p>
+      <WithholdingHint items={items} />
       <PaidOnField value={paidOn} onChange={setPaidOn} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
@@ -54,7 +58,7 @@ function ConfirmPaid({ items, onPaid, onCancel }: { items: Payable[]; onPaid: Ma
 
 function PayableRow({ payable, today, onlyOne, onPaid }: { payable: Payable; today: string; onlyOne: boolean; onPaid: MarkPaid }) {
   const [confirming, setConfirming] = useState(false)
-  const due = Boolean(payable.dueOn && payable.dueOn <= today)
+  const due = isPayableDue(payable, today)
   return (
     <li>
       <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
@@ -70,7 +74,7 @@ function PayableRow({ payable, today, onlyOne, onPaid }: { payable: Payable; tod
       </Link>
       {!onlyOne &&
         (confirming ? (
-          <ConfirmPaid items={[payable]} onPaid={onPaid} onCancel={() => setConfirming(false)} />
+          <ConfirmPaid items={[payable]} today={today} onPaid={onPaid} onCancel={() => setConfirming(false)} />
         ) : (
           <div className="payables__mark">
             <button type="button" className="button button--quiet button--small" aria-label={`只標這筆已付：${payable.caseName} ${formatMoney(payable.amount)}`} onClick={() => setConfirming(true)}>
@@ -94,10 +98,13 @@ function PayeeFold({ dues, due, contacts, today, open, sendsFirst, onOpenChange,
           <span className="group__main">
             <strong>{dues.payee}</strong>
             {due.length > 0 ? (
-              <span className="text-danger">
-                {due.length} 筆到付款日了
-                {due.length < dues.items.length && `，${unbrokenMoney(sumOf(due))}`}
-              </span>
+              <>
+                <span className="text-danger">
+                  {due.length} 筆到付款日了
+                  {due.length < dues.items.length && `，${unbrokenMoney(sumOf(due))}`}
+                </span>
+                {due.length < dues.items.length && <span className="muted">另 {dues.items.length - due.length} 筆還沒到付款日</span>}
+              </>
             ) : (
               <span className="muted">{dues.items.length} 筆</span>
             )}
@@ -112,7 +119,7 @@ function PayeeFold({ dues, due, contacts, today, open, sendsFirst, onOpenChange,
             ))}
           </ul>
           {confirming ? (
-            <ConfirmPaid items={dues.items} onPaid={onPaid} onCancel={() => setConfirming(false)} />
+            <ConfirmPaid items={dues.items} today={today} onPaid={onPaid} onCancel={() => setConfirming(false)} />
           ) : (
             <div className="button-row">
               <a className={`button ${sendsFirst ? 'button--line' : 'button--secondary'} button--small`} href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">

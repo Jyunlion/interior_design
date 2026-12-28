@@ -1,6 +1,6 @@
 import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee } from '../api/types.ts'
 import { monthDay, formatDay } from './dateText.ts'
-import { paymentNotice } from './expenses.ts'
+import { isPayableDue, paymentNotice } from './expenses.ts'
 import { daysBetween } from './todos.ts'
 
 export type PayoutStep = 'choose' | 'transfer' | 'tell'
@@ -16,15 +16,13 @@ function firstDue(items: Payable[]): string {
 }
 
 export function payWhen(items: Payable[], { today, weekEnd }: Pick<PayoutBoard, 'today' | 'weekEnd'>): PayWhen {
-  const due = firstDue(items)
-  if (!due || due > weekEnd) {
-    return 'later'
-  }
-  return due <= today ? 'now' : 'week'
+  const dueBy = (day: string) => items.some((item) => isPayableDue(item, day))
+  return dueBy(today) ? 'now' : dueBy(weekEnd) ? 'week' : 'later'
 }
 
-export function dueInTime(payee: PayoutPayee, { weekEnd }: Pick<PayoutBoard, 'weekEnd'>): Payable[] {
-  return payee.items.filter(({ dueOn }) => dueOn && dueOn <= weekEnd)
+export function usualItems({ items }: PayoutPayee, board: Pick<PayoutBoard, 'today' | 'weekEnd'>): Payable[] {
+  const when = payWhen(items, board)
+  return when === 'later' ? items : items.filter((item) => isPayableDue(item, when === 'now' ? board.today : board.weekEnd))
 }
 
 export function payeesWhen(board: PayoutBoard, when: PayWhen): PayoutPayee[] {
@@ -35,17 +33,17 @@ export function payeesWhen(board: PayoutBoard, when: PayWhen): PayoutPayee[] {
 
 export function firstChoice(board: PayoutBoard): Set<number> {
   const waiting = waitingPayouts(board)
-  const items = waiting.length > 0 ? waiting.flatMap((payout) => payout.items) : board.payees.flatMap((payee) => dueInTime(payee, board))
+  const items = waiting.length > 0 ? waiting.flatMap((payout) => payout.items) : payeesWhen(board, 'now').flatMap((payee) => usualItems(payee, board))
   return new Set(items.map(({ expenseId }) => expenseId))
 }
 
-export type Chosen = { people: number; total: number; expenses: PayoutExpense[] }
+export type Chosen = { people: number; total: number; notDue: number; expenses: PayoutExpense[] }
 
 export function chosenOf(board: PayoutBoard, picked: ReadonlySet<number>): Chosen {
   const inOrder = (['now', 'week', 'later'] as const).flatMap((when) => payeesWhen(board, when))
   const perPerson = inOrder.map(({ items }) => items.filter(({ expenseId }) => picked.has(expenseId))).filter((items) => items.length > 0)
   const items = perPerson.flat()
-  return { people: perPerson.length, total: sumOfItems(items), expenses: items.map(({ expenseId, amount }) => ({ id: expenseId, amount })) }
+  return { people: perPerson.length, total: sumOfItems(items), notDue: sumOfItems(items.filter((item) => !isPayableDue(item, board.today))), expenses: items.map(({ expenseId, amount }) => ({ id: expenseId, amount })) }
 }
 
 export function dueText(dueOn: string | undefined, today: string): string {

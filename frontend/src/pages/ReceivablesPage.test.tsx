@@ -588,6 +588,34 @@ describe('ReceivablesPage', () => {
     }
   })
 
+  it('says which part of a total is not due yet and reminds of withholding before a big payment is marked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    const payable = { ...overview.payables[0], amount: 15000, mayWithhold: true, dueOn: '2026-12-15' }
+    const later = { ...payable, expenseId: 12, dueOn: '2026-12-16' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, payables: [payable, later] })),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/money#payables']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
+      expect(screen.getByRole('link', { name: /還沒付師傅/ })).toHaveTextContent('NT$ 30,000該付了 NT$ 15,000其他還沒到付款日')
+      expect(payables).toHaveTextContent('1 筆到付款日了，NT$ 15,000另 1 筆還沒到付款日')
+      fireEvent.click(within(payables).getByRole('button', { name: '全部標記已付' }))
+      expect(payables).toHaveTextContent('其中 NT$ 15,000（1 筆）還沒到付款日。')
+      expect(within(payables).getByText(/付款前先問記帳士/)).toBeInTheDocument()
+      fireEvent.click(within(payables).getByRole('button', { name: '取消' }))
+      fireEvent.click(within(payables).getAllByRole('button', { name: /只標這筆已付/ })[0])
+      expect(within(payables).queryByText(/付款前先問記帳士/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('lists every payee past the pay date open on a laptop, with one green LINE button', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
     stubScreenWidth(1280)

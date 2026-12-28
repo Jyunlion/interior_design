@@ -40,6 +40,7 @@ test('the designer pays a crew for two cases in one transfer, leaves for the ban
 
   await test.step('copies what the bank app asks for and records the first person', async () => {
     await progress('第 1 位，共 2 位')
+    await expect(page.getByText(/付款前先問記帳士/)).toBeVisible()
     await screenReader.check('一位一位轉')
     await page.getByRole('button', { name: /^帳號 9015/ }).click()
     await expect.poll(copied).toBe('901540123456')

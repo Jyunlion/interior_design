@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import type { PayoutBoard, PayoutExpense, PayoutPayee, PendingCrewClaim } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { chosenOf, dueInTime, firstChoice, payeesWhen, sumOfItems } from '../../lib/payouts.ts'
+import { chosenOf, firstChoice, payeesWhen, sumOfItems, usualItems } from '../../lib/payouts.ts'
 import ActionBar from '../ActionBar.tsx'
 import Money from '../Money.tsx'
 import MoneyFold from '../MoneyFold.tsx'
@@ -60,12 +60,11 @@ type Props = { board: PayoutBoard; busy: boolean; notice?: ReactNode; onStart: (
 
 function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
   const [picked, setPicked] = useState(() => firstChoice(board))
-  const { people, total, expenses } = chosenOf(board, picked)
+  const { people, total, notDue, expenses } = chosenOf(board, picked)
   const now = payeesWhen(board, 'now')
   const week = payeesWhen(board, 'week')
   const later = payeesWhen(board, 'later')
-  const inTime = [...now, ...week].flatMap((payee) => dueInTime(payee, board))
-  const allPicked = inTime.every(({ expenseId }) => picked.has(expenseId))
+  const nothingDue = now.length + week.length === 0
 
   function pick(ids: number[], chosen: boolean) {
     setPicked((current) => {
@@ -73,6 +72,17 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
       ids.forEach((id) => (chosen ? next.add(id) : next.delete(id)))
       return next
     })
+  }
+
+  const pickAll = (payees: PayoutPayee[], section: string) => {
+    const usual = payees.flatMap((payee) => usualItems(payee, board)).map(({ expenseId }) => expenseId)
+    const allPicked = usual.every((id) => picked.has(id))
+    const label = allPicked ? '全部不選' : '全選'
+    return (
+      <button type="button" className="button button--quiet button--small payout-all" aria-label={`${label}：${section}`} onClick={() => pick(usual, !allPicked)}>
+        {label}
+      </button>
+    )
   }
 
   const rows = (payees: PayoutPayee[]) => (
@@ -90,6 +100,7 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
           <span>{people > 0 ? `選了 ${people} 位，共` : '還沒選人'}</span>
           <Money amount={total} />
         </p>
+        {notDue > 0 && <p className="muted payout-sum__later">{notDue === total ? '都還沒到付款日' : `其中 ${formatMoney(notDue)} 還沒到付款日`}</p>}
         {board.cashNow !== null ? (
           <Balance now={board.cashNow} total={total} />
         ) : (
@@ -104,9 +115,7 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
         <section className="stack" aria-label="該付了">
           <h2 className="section-title">
             <span>該付了</span>
-            <button type="button" className="button button--quiet button--small payout-all" onClick={() => pick(inTime.map(({ expenseId }) => expenseId), !allPicked)}>
-              {allPicked ? '全部不選' : '全選'}
-            </button>
+            {pickAll(now, '該付了')}
           </h2>
           {rows(now)}
         </section>
@@ -117,14 +126,15 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
             <span>
               這週到期 <span className="muted">到 {formatDay(board.weekEnd)}</span>
             </span>
+            {pickAll(week, '這週到期')}
           </h2>
           {rows(week)}
         </section>
       )}
-      {inTime.length === 0 && later.length > 0 && <p className="empty">這週沒有到期的師傅款。</p>}
+      {nothingDue && later.length > 0 && <p className="empty">這週沒有到期的師傅款。</p>}
       {later.length > 0 && (
         <section aria-label="還沒到付款日">
-          <MoneyFold title="還沒到付款日" count={later.length} unit="位" total={sumOfItems(later.flatMap(({ items }) => items))} open={inTime.length === 0 || undefined}>
+          <MoneyFold title="還沒到付款日" count={later.length} unit="位" total={sumOfItems(later.flatMap(({ items }) => items))} open={nothingDue || undefined}>
             {rows(later)}
           </MoneyFold>
         </section>

@@ -4,6 +4,7 @@ import { formatMoney, formatNearDate } from '../../lib/format.ts'
 import { itemText, sumOfItems } from '../../lib/payouts.ts'
 import BankAccountForm from '../BankAccountForm.tsx'
 import Money from '../Money.tsx'
+import WithholdingHint from '../labor/WithholdingHint.tsx'
 import CopyRows from './CopyRows.tsx'
 
 type Props = { payout: Payout; byCash: boolean; onByCash: (byCash: boolean) => void; onAccount: (account: CrewBankAccount) => Promise<void> }
@@ -58,6 +59,7 @@ function TransferCard({ payout, byCash, onByCash, onAccount }: Props) {
           ))}
         </div>
       </div>
+      {!changed && <WithholdingHint items={items} />}
       {changed ? (
         <div className="notice notice--warning stack" role="alert">
           <p>

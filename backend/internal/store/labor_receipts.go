@@ -74,8 +74,12 @@ func laborReceiptColumns(expenseID string) string {
 	 EXISTS (SELECT 1 FROM labor_receipt_expenses lx JOIN labor_receipts lr ON lr.id = lx.receipt_id WHERE lx.expense_id = ` + expenseID + ` AND lr.returned_at IS NOT NULL)`
 }
 
+func paidWithoutInvoice(payee, invoiceNo string) bool {
+	return strings.TrimSpace(invoiceNo) == "" && !domain.LooksLikeSupplier(payee)
+}
+
 func (mark LaborReceiptMark) of(payee, invoiceNo string, paid bool) *LaborReceiptMark {
-	needsOne := paid && strings.TrimSpace(invoiceNo) == "" && !domain.LooksLikeSupplier(payee)
+	needsOne := paid && paidWithoutInvoice(payee, invoiceNo)
 	if mark.ID == 0 && !needsOne {
 		return nil
 	}

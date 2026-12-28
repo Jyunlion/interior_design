@@ -173,6 +173,7 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 				return err
 			}
 			item.LaborReceipt = receipt.of(item.Payee, invoiceNo, item.PaidOn != "")
+			item.MayWithhold = item.PaidOn == "" && paidWithoutInvoice(item.Payee, invoiceNo)
 			if last := len(payouts) - 1; last < 0 || payouts[last].ID != payout.ID {
 				payout.PaidAt, payout.ToldAt = parseTime(paidAt), parseTime(toldAt)
 				payouts = append(payouts, payout)

@@ -34,6 +34,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import WithholdingHint from '../labor/WithholdingHint.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
@@ -724,6 +725,7 @@ function ExpenseRow({ caseId, withLaborReceipt, expense, payees, run, anchor, sa
         </span>
         {menu}
       </div>
+      {withLaborReceipt && <WithholdingHint items={[expense]} short />}
       {!expense.paid && paidOn !== null && (
         <div className="stack">
           <PaidOnField value={paidOn} onChange={setPaidOn} />

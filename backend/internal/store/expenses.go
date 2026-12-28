@@ -34,6 +34,7 @@ type Expense struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
+	MayWithhold  bool              `json:"mayWithhold,omitempty"`
 }
 
 func (input ExpenseInput) normalized() (ExpenseInput, error) {
@@ -116,6 +117,7 @@ func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	}
 	expense.Paid = paid == 1
 	expense.LaborReceipt = receipt.of(expense.Payee, expense.InvoiceNo, expense.Paid)
+	expense.MayWithhold = !expense.Paid && paidWithoutInvoice(expense.Payee, expense.InvoiceNo)
 	if advanceID.Valid {
 		expense.AdvanceID = &advanceID.Int64
 	}
