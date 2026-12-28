@@ -66,6 +66,9 @@ export const leadTimeChoices = [
   { days: 7, label: '1 週' },
   { days: 14, label: '2 週' },
   { days: 28, label: '4 週' },
+  { days: 42, label: '6 週' },
+  { days: 56, label: '8 週' },
+  { days: 84, label: '12 週' },
 ] as const
 
 const usualDaysToDecide = 7

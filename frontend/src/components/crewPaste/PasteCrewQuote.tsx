@@ -108,29 +108,31 @@ function PasteCrewQuote({ trades, trade: firstTrade = '', contacts, crewName, pl
     <div ref={form} className="stack">
       {crewName === undefined && (
         <>
-          <label className="field">
-            <span>哪位師傅傳的</span>
-            <select className="input" value={contactId} onChange={(event) => chooseContact(Number(event.target.value))}>
-              <option value={0} disabled>
-                請選師傅
-              </option>
-              {trade && matching.length > 0 ? (
-                <>
-                  <optgroup label={trade}>{matching.map(option)}</optgroup>
-                  {others.length > 0 && <optgroup label="其他工種">{others.map(option)}</optgroup>}
-                </>
-              ) : (
-                contacts.map(option)
-              )}
-            </select>
-          </label>
-          <NewCrewContact
-            trade={trade}
-            onAdded={(added) => {
-              onContactAdded?.(added)
-              chooseContact(added.id, added)
-            }}
-          />
+          <div className="pasted-crew">
+            <label className="field">
+              <span>哪位師傅傳的</span>
+              <select className="input" value={contactId} onChange={(event) => chooseContact(Number(event.target.value))}>
+                <option value={0} disabled>
+                  請選師傅
+                </option>
+                {trade && matching.length > 0 ? (
+                  <>
+                    <optgroup label={trade}>{matching.map(option)}</optgroup>
+                    {others.length > 0 && <optgroup label="其他工種">{others.map(option)}</optgroup>}
+                  </>
+                ) : (
+                  contacts.map(option)
+                )}
+              </select>
+            </label>
+            <NewCrewContact
+              trade={trade}
+              onAdded={(added) => {
+                onContactAdded?.(added)
+                chooseContact(added.id, added)
+              }}
+            />
+          </div>
           {shownTrades.length > 0 ? (
             <div className="chip-row" role="group" aria-label="哪個工種">
               {shownTrades.map((each) => (
@@ -149,7 +151,7 @@ function PasteCrewQuote({ trades, trade: firstTrade = '', contacts, crewName, pl
       )}
       <label className="field">
         <span>師傅傳的文字</span>
-        <textarea className="input pasted-text" rows={7} value={source} maxLength={longestSource} placeholder={'在 LINE 長按訊息複製，貼在這裡，例：\n插座 12個 @350\n開關 8個 300\n浴室防水 1萬8\n以上不含料'} onChange={(event) => setSource(event.target.value)} />
+        <textarea className="input pasted-text" rows={5} value={source} maxLength={longestSource} placeholder={'在 LINE 長按訊息複製，貼在這裡，例：\n插座 12個 @350\n開關 8個 300\n浴室防水 1萬8\n以上不含料'} onChange={(event) => setSource(event.target.value)} />
       </label>
       {preview && (
         <p className="hint" role="status">

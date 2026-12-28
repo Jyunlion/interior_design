@@ -9,6 +9,7 @@ import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import CrewPriceAsk from './CrewPriceAsk.tsx'
 import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
+import PasteBox from './crewPaste/PasteBox.tsx'
 import PasteNotLoaded from './crewPaste/PasteNotLoaded.tsx'
 import ErrorText from './ErrorText.tsx'
 import '../styles/crew-price.css'
@@ -116,7 +117,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
     </button>
   )
   const pasteForm = pasting && (
-    <section className="card stack" aria-label="貼上師傅傳的報價">
+    <PasteBox className="card stack">
       <h2 className="section-title">貼上師傅傳的報價</h2>
       <Suspense fallback={<p className="hint">載入中…</p>}>
         <PasteIntoQuote
@@ -141,7 +142,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
           }}
         />
       </Suspense>
-    </section>
+    </PasteBox>
   )
   const form = asking && (
     <section className="card stack" aria-label="向師傅詢價">

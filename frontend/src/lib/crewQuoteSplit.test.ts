@@ -91,6 +91,61 @@ describe('several prices on one line', () => {
   })
 })
 
+describe('what the crew leaves out', () => {
+  const noted = (text: string) => readCrewQuote(text).others.filter(({ kind }) => kind === 'note').map((line) => line.text)
+
+  it.each<[string, string[], string]>([
+    ['不含燈具', [], '不含燈具'],
+    ['※以上不含燈具及安裝', [], '※以上不含燈具及安裝'],
+    ['不包含冷氣', [], '不包含冷氣'],
+    ['不含燈具3盞', [], '不含燈具3盞'],
+    ['不含燈具 約3000', [], '不含燈具 約3000'],
+    ['配線一萬二、不含燈具、插座@350共20個', ['配線｜?12000', '插座｜20個｜單價350'], '不含燈具'],
+    ['配線12000、不含燈具、衛浴設備、插座3500', ['配線｜?12000', '插座｜?3500'], '不含燈具、衛浴設備'],
+    ['配線12000 不含燈具', ['配線｜?12000'], '不含燈具'],
+    ['不含燈具 配線 12000', ['配線｜?12000'], '不含燈具'],
+    ['廚具、不含龍頭、45000', ['廚具｜?45000'], '不含龍頭'],
+  ])('is noted, never an item to price: %s', (text, rows, note) => {
+    expect(shown(text)).toEqual(rows)
+    expect(noted(text)).toEqual([note])
+    expect(readCrewQuote(text).remark).toBe(note)
+  })
+
+  it('covers a list under a title and a row of a table', () => {
+    expect(noted('配線 12000\n不含：\n燈具\n衛浴設備\n\n弱電')).toEqual(['不含燈具', '不含衛浴設備', '弱電'])
+    const table = readCrewQuote('項目\t數量\t單價\n配線\t1\t12000\n不含燈具\t\t')
+    expect([table.rows.map(({ name }) => name), table.remark]).toEqual([['配線'], '不含燈具'])
+  })
+
+  it('keeps a total beside it, and what an item itself does not include', () => {
+    expect(readCrewQuote('以上不含燈具總共45000')).toMatchObject({ rows: [], total: 45_000, remark: '以上不含燈具' })
+    expect(readCrewQuote('合計45000不含燈具')).toMatchObject({ rows: [], total: 45_000, remark: '不含燈具' })
+    expect(shown('廚具、不含龍頭 45000')).toEqual(['廚具、不含龍頭｜?45000'])
+    expect(shown('木作天花板不含油漆 3800/坪 12坪')).toEqual(['木作天花板不含油漆｜12坪｜單價3800'])
+    expect(readCrewQuote('配線 12000，不含料').withMaterials).toBe(false)
+  })
+
+  it('does not name the price under it', () => {
+    expect(readCrewQuote('不含燈具\n12個 350').rows.map(({ name, problem }) => [name, problem])).toEqual([['', '看不出是哪一項']])
+  })
+})
+
+describe('the salutation', () => {
+  it.each(['王設計師您好，', '王設計師 ', 'Amy您好，', '設計師好 ', '林姐，', 'Hi 小林，', 'Dear 設計師：', '親愛的設計師，', '各位好，', '小林你好 我是阿明 ', '王設計師您好\n', '陳小姐\n'])('is not part of the first item: %s', (greeting) => {
+    expect(shown(`${greeting}配線 12000、插座 3500`)).toEqual(['配線｜?12000', '插座｜?3500'])
+    expect(readCrewQuote(`${greeting}配線 12000`).others.map(({ kind }) => kind)).toEqual(['chat'])
+    expect(readCrewQuote(`${greeting}配線 12000`).remark).toBe('')
+  })
+
+  it('does not name a price under it either', () => {
+    expect(readCrewQuote('陳先生好\n1200').rows.map(({ name }) => name)).toEqual([''])
+  })
+
+  it.each(['老闆門 12000', '小姐房油漆 12000', '大姐頭櫃 12000', '主臥 12000'])('leaves item names alone: %s', (text) => {
+    expect(shown(text)).toEqual([text.replace(' ', '｜?')])
+  })
+})
+
 describe('a line that is hard to split', () => {
   it.each<[string, string[]]>([
     ['配線12000 插座7000 燈具3000', ['配線 12000', '插座 7000', '燈具 3000']],
@@ -131,7 +186,7 @@ describe('a very long message', () => {
   const longest = 20_000
   const fill = (unit: string) => unit.repeat(Math.ceil(longest / unit.length)).slice(0, longest)
 
-  it.each(['甲、', '1', '1,', '1、', '一', '一萬', '，', ' ', '(', '（、', '總共', '共計總', '謝謝您好', '配線12000 ', '配線12000、', '1x', '1個', '各', '另計', '@', '$', '-', '0912-', '含稅', '算你', '1\t', '各1', '配線：', '優惠', '折'])('is read at once when it repeats 「%s」', (unit) => {
+  it.each(['甲、', '1', '1,', '1、', '一', '一萬', '，', ' ', '(', '（、', '總共', '共計總', '謝謝您好', '配線12000 ', '配線12000、', '1x', '1個', '各', '另計', '@', '$', '-', '0912-', '含稅', '算你', '1\t', '各1', '配線：', '優惠', '折', '不含', '不含燈具', '不含燈具 ', '（不含', '不含：\n', '您好', 'Hi ', '設計師 ', '王設計師您好 ', '我是阿明 '])('is read at once when it repeats 「%s」', (unit) => {
     for (const text of [`${fill(unit)}甲`, `配線${fill(unit)}！`, fill(`${unit.repeat(190 / unit.length)}甲\n`)]) {
       const started = performance.now()
       readCrewQuote(text)

@@ -174,6 +174,29 @@ describe('QuoteTrialPage', () => {
     expect(calls).toEqual([{ method: 'PUT', path: '/cases/7/client-limit', body: { limit: 300_000, asBudget: true } }])
   })
 
+  it('asks whether the case budget follows when the client says another limit', async () => {
+    const calls = serve({ clientLimit: 300_000 })
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    expect(screen.queryByRole('group', { name: '要不要改案件的業主預算' })).toBeNull()
+    const say = (wan: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /改業主說的總價/ }))
+      fireEvent.change(screen.getByLabelText(/業主說最多多少/), { target: { value: wan } })
+      fireEvent.click(screen.getByRole('button', { name: '開始試算' }))
+    }
+    say('28')
+    expect(screen.getByText('案件的業主預算還是 25 萬，也改成 28 萬嗎？')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '不用' }))
+    expect(screen.queryByRole('group', { name: '要不要改案件的業主預算' })).toBeNull()
+    say('29')
+    fireEvent.click(screen.getByRole('button', { name: '一起改' }))
+    expect(await screen.findByText('案件的業主預算已改成 29 萬')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '要不要改案件的業主預算' })).toBeNull()
+    expect(calls.map(({ body }) => body)).toEqual([{ limit: 280_000, asBudget: false }, { limit: 290_000, asBudget: false }, { limit: 290_000, asBudget: true }])
+    say('29')
+    expect(screen.queryByRole('group', { name: '要不要改案件的業主預算' })).toBeNull()
+  })
+
   it('names which amounts include tax where they meet', async () => {
     serve()
     show()

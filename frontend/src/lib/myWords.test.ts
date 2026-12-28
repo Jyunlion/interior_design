@@ -90,9 +90,10 @@ describe('messages in the designer’s own words', () => {
 describe('every message the designer sends', () => {
   const sources = import.meta.glob<string>(['./*.ts', '../components/**/*.tsx', '../pages/**/*.tsx', '!./*.test.ts', '!../**/*.test.tsx', '!../components/share/**'], { query: '?raw', import: 'default', eager: true })
   const greeters = ['./greeting.ts', './myWords.ts', './appFeatures.ts', './studioParts.ts', '../pages/SharePage.tsx', '../components/studio/WordingForm.tsx']
+  const readsPastedGreetings = './crewQuoteWords.ts'
 
   it('gets its greeting from toClient, toCrew or toVendor', () => {
-    const handMade = Object.entries(sources).filter(([path, source]) => !greeters.includes(path) && /您好|crewGreeting/.test(source)).map(([path]) => path)
+    const handMade = Object.entries(sources).filter(([path, source]) => !greeters.includes(path) && path !== readsPastedGreetings && /您好|crewGreeting/.test(source)).map(([path]) => path)
     expect(handMade).toEqual([])
   })
 })

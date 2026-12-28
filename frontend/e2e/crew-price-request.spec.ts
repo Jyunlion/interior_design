@@ -113,6 +113,10 @@ test('crews price draft quote lines from their own links and the chosen price be
     await page.goto(`/quotes/${quote.id}#crew-prices`)
     await panel.getByRole('button', { name: '貼上師傅傳的' }).click()
     const form = page.getByRole('region', { name: '貼上師傅傳的報價' })
+    await expect.poll(() => form.evaluate((box) => {
+      const { top, bottom } = box.getBoundingClientRect()
+      return top >= (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) && bottom <= (document.querySelector('.action-bar')?.getBoundingClientRect().top ?? window.innerHeight)
+    })).toBe(true)
     await form.getByLabel('哪位師傅傳的').selectOption({ label: `${typed}（水電）` })
     await form.getByLabel('師傅傳的文字').fill(`下午2:05\t${typed}\t電鈴配線 15個 420、燈具出線 8個 650，燈具另計\n下午2:07\t${typed}\t連工帶料 總共11,500`)
     await form.getByRole('button', { name: '一項一項看' }).click()

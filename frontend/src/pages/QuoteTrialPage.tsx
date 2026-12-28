@@ -81,6 +81,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
   })
   const [budget, setBudget] = useState(caseData.budget ?? 0)
   const [notice, setNotice] = useState('')
+  const [justSaid, setJustSaid] = useState(0)
   const [cleared, setCleared] = useState<QuoteTrial | null>(null)
   const [round, setRound] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -122,6 +123,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
       await saveClientLimit(quote.caseId, { limit, asBudget })
       if (asBudget) {
         setBudget(limit)
+        setJustSaid(0)
         setNotice(`案件的業主預算已改成 ${inWanText(limit)} 萬`)
       }
     } catch (failure) {
@@ -136,6 +138,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
 
   function aimAt(target: number) {
     change({ ...trial, target })
+    setJustSaid(target)
     void keepLimit(target, false)
   }
 
@@ -194,6 +197,19 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
         }
       />
       <TrialCard target={trial.target} original={before.total} now={after.total} taxed={taxed} note={note} onTarget={aimAt} />
+      {justSaid > 0 && justSaid !== budget && (
+        <div className="notice notice--action" role="group" aria-label="要不要改案件的業主預算">
+          <span>{budget > 0 ? `案件的業主預算還是 ${inWanText(budget)} 萬，也改成 ${targetText}嗎？` : `案件還沒填業主預算，也填 ${targetText}嗎？`}</span>
+          <span className="trial-budget-ask">
+            <button type="button" className="button button--quiet button--small" onClick={() => setJustSaid(0)}>
+              不用
+            </button>
+            <button type="button" className="button button--secondary button--small" onClick={() => void keepLimit(justSaid, true)}>
+              {budget > 0 ? '一起改' : '一起填'}
+            </button>
+          </span>
+        </div>
+      )}
       {cleared && (
         <div className="notice notice--action" role="status">
           <span>已全部回到原本</span>
