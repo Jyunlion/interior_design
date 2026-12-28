@@ -3,6 +3,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import type { CrewAssignment, CrewLaborDay } from '../../api/types.ts'
 import { designerLaborLine, maxLaborNote, maxLaborWorkers, parseWorkers } from '../../lib/crewLabor.ts'
+import { laborDayLeaveText } from '../../lib/leaveSite.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -118,6 +119,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
                     </span>
                     <span className="muted">{dayOrigin(day)}</span>
                   </div>
+                  {day.leave && <p className="muted">{laborDayLeaveText(day)}</p>}
                   {day.note && <p className="pre-wrap">{day.note}</p>}
                   <div className="button-row">
                     <button type="button" className="button button--quiet button--small" aria-label={`改 ${monthDay(day.workOn)} 出工`} onClick={() => rows.open(day.workOn)}>

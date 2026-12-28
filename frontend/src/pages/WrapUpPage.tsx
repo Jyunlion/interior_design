@@ -12,6 +12,7 @@ import CrewActions from '../components/wrapUp/CrewActions.tsx'
 import DeliveryActions from '../components/wrapUp/DeliveryActions.tsx'
 import DrawingsActions from '../components/wrapUp/DrawingsActions.tsx'
 import LogActions from '../components/wrapUp/LogActions.tsx'
+import LeaveActions from '../components/wrapUp/LeaveActions.tsx'
 import PayNoticeActions, { NobodyNeedsNotice, type PayNoticeItem } from '../components/wrapUp/PayNoticeActions.tsx'
 import TomorrowCard from '../components/wrapUp/TomorrowCard.tsx'
 import WaiveDeliveries from '../components/wrapUp/WaiveDeliveries.tsx'
@@ -151,6 +152,8 @@ function WrapUpPage() {
         return <AgreementActions agreement={item.agreement} needsLine={item.needsLine} needsDates={item.needsDates} today={today} tools={tools} />
       case 'log':
         return <LogActions site={item.site} skipKey={item.key} tools={tools} />
+      case 'leave':
+        return <LeaveActions caseId={item.caseId} caseName={item.caseName} tools={tools} />
       case 'delivery':
         return <DeliveryActions delivery={item.delivery} tools={tools} />
       case 'payNotice':
@@ -172,8 +175,9 @@ function WrapUpPage() {
   const foldedNotices = payNotices.length > noticesShown + 1 ? payNotices.slice(noticesShown) : []
   const groups = [
     { title: '明天會用到，先收', items: listed.filter(({ forTomorrow }) => forTomorrow) },
+    { title: '離開工地前', items: listed.filter(({ kind }) => kind === 'leave') },
     { title: '付了款，還沒通知', items: allNotices ? payNotices : payNotices.filter((item) => !foldedNotices.includes(item)) },
-    { title: '今天留個紀錄', items: listed.filter((item) => !item.forTomorrow && item.kind !== 'payNotice' && (allDeliveries || !folded.includes(item))) },
+    { title: '今天留個紀錄', items: listed.filter((item) => !item.forTomorrow && item.kind !== 'payNotice' && item.kind !== 'leave' && (allDeliveries || !folded.includes(item))) },
   ].filter(({ items }) => items.length > 0)
   const tomorrow = <TomorrowCard plan={plan} ahead={sources.ahead} today={today} />
 

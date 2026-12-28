@@ -49,6 +49,13 @@ type CrewUnreportedVisit struct {
 type CrewScheduleLabor struct {
 	TodayWorkers int  `json:"todayWorkers"`
 	DesignerSet  bool `json:"designerSet"`
+
+	Leave *CrewScheduleLeave `json:"leave,omitempty"`
+}
+
+type CrewScheduleLeave struct {
+	LeaveOffer
+	Answer *SiteLeave `json:"answer,omitempty"`
 }
 
 type CrewScheduleLaborInput struct {
@@ -142,6 +149,22 @@ func laborReportableToday(visit CrewScheduleVisit, today string) bool {
 	return visit.PaidByDay && !visit.Done && !visit.CalledOff && visit.StartsOn <= today && visit.EndsOn >= today
 }
 
+func scheduleLeave(trade, checks, left string) (*CrewScheduleLeave, error) {
+	lists, err := decodeTradeLines(leaveBook, checks)
+	if err != nil {
+		return nil, err
+	}
+	answer, err := decodeSiteLeave(left)
+	if err != nil {
+		return nil, err
+	}
+	offer := NewLeaveOffer(lists, trade)
+	if offer == nil {
+		return nil, nil
+	}
+	return &CrewScheduleLeave{LeaveOffer: *offer, Answer: answer}, nil
+}
+
 func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from string) ([]CrewScheduleVisit, error) {
 	today := s.taipeiToday()
 	rows, err := s.db.QueryContext(ctx,
@@ -150,12 +173,14 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
+		        CASE WHEN d.work_on = ? THEN COALESCE((SELECT lists FROM studio_leave_checks WHERE id = 1), '') END,
+		        COALESCE((SELECT `+siteLeaveJSON+` FROM site_leave_checks v WHERE v.crew_assignment_id = a.id AND v.work_on = d.work_on), ''),
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, CAST(`+coveredDaysOf("a")+` AS TEXT), `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
 		 ORDER BY a.starts_on, a.ends_on, a.id
-		 LIMIT ?`, ShareCrew, today, contactID, from, maxCrewScheduleVisits)
+		 LIMIT ?`, ShareCrew, s.shiftDay(), today, contactID, from, maxCrewScheduleVisits)
 	if err != nil {
 		return nil, fmt.Errorf("list crew schedule: %w", err)
 	}
@@ -166,10 +191,12 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		var labor CrewScheduleLabor
 		var calendar crewCalendarScan
 		var sundayWork bool
+		var leaveChecks sql.NullString
+		var left string
 		var dates crewDateChangeScan
 		if err := rows.Scan(append([]any{&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
 			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CalledOff, &visit.CaseAccepted, &visit.CrewToken,
-			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
+			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet, &leaveChecks, &left,
 			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &calendar.covered, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
@@ -179,6 +206,11 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		visit.OffDays = workCalendar.CrewOffDaysBetween(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
 		visit.ScheduleOffDays = workCalendar.CrewOffDaysBetween(visit.StartsOn, visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
+			if leaveChecks.Valid {
+				if labor.Leave, err = scheduleLeave(visit.Trade, leaveChecks.String, left); err != nil {
+					return nil, err
+				}
+			}
 			visit.Labor = &labor
 		}
 		visits = append(visits, visit)

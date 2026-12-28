@@ -40,6 +40,10 @@ func (s *Store) ResetTakeOverChecks(ctx context.Context) ([]WorkStandardList, er
 }
 
 func TakeOverLinesFor(lists []WorkStandardList, trade string) []string {
+	return linesOfTrade(lists, trade, maxTakeOverLines)
+}
+
+func linesOfTrade(lists []WorkStandardList, trade string, most int) []string {
 	matching := [][]string{}
 	for _, wanted := range domain.SplitTrades(trade) {
 		for _, list := range lists {
@@ -49,9 +53,9 @@ func TakeOverLinesFor(lists []WorkStandardList, trade string) []string {
 		}
 	}
 	lines := []string{}
-	for row := range maxTakeOverLines {
+	for row := range most {
 		for _, list := range matching {
-			if row < len(list) && len(lines) < maxTakeOverLines && !slices.Contains(lines, list[row]) {
+			if row < len(list) && len(lines) < most && !slices.Contains(lines, list[row]) {
 				lines = append(lines, list[row])
 			}
 		}

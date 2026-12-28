@@ -27,6 +27,7 @@ type VisitCardProps = {
   crewName: string
   onConfirm: () => Promise<void>
   onReportLabor: (workers: number) => Promise<void>
+  onLeave: (last: boolean, seen: string) => Promise<void>
 }
 
 function visitStatus(visit: CrewScheduleVisit): { text: string; badge: string } {
@@ -106,7 +107,7 @@ function CalledOffCard({ visit }: Pick<VisitCardProps, 'visit'>) {
   )
 }
 
-function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCardProps) {
+function VisitCard({ visit, today, crewName, onConfirm, onReportLabor, onLeave }: VisitCardProps) {
   const status = visitStatus(visit)
   const confirmable = canConfirm(visit) && !visit.labor
   const hasPrimaryAction = confirmable || visit.labor !== undefined
@@ -129,7 +130,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
           </a>
         </p>
       )}
-      {visit.labor && <CrewScheduleLabor labor={visit.labor} crewName={crewName} onReport={onReportLabor} />}
+      {visit.labor && <CrewScheduleLabor labor={visit.labor} crewName={crewName} onReport={onReportLabor} onLeave={onLeave} />}
       {confirmable && <ConfirmVisit crewName={crewName} onConfirm={onConfirm} />}
       {visit.crewToken ? (
         <a
@@ -186,6 +187,10 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
     onUpdated(await crewShareApi.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
   }
 
+  async function leaveSite(visit: CrewScheduleVisit, last: boolean, seen: string) {
+    onUpdated(await crewShareApi.leaveScheduledSite(token, visit.id, { name: schedule.crewName, last, seen }))
+  }
+
   async function saveInsurance(input: CrewInsuranceInput) {
     onUpdated(await crewShareApi.setCrewScheduleInsurance(token, input))
   }
@@ -204,7 +209,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
             visit.calledOff ? (
               <CalledOffCard key={visit.id} visit={visit} />
             ) : (
-              <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
+              <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} onLeave={(last, seen) => leaveSite(visit, last, seen)} />
             ),
           )}
         </ul>

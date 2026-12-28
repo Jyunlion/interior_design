@@ -79,6 +79,8 @@ function TemplateEditor({ start, adding, otherTrades, rules, deletedEffect, newK
     change()
   }
 
+  const group = rules.groups?.[opened.trade]
+  const removeLabel = group ? '刪除這一列' : '刪除這個工種'
   const messageAt = (at: Problem['at']) => (problem?.at === at ? problem.message : '')
 
   return (
@@ -95,22 +97,26 @@ function TemplateEditor({ start, adding, otherTrades, rules, deletedEffect, newK
         })
       }}
     >
-      <div>
-        <label className="field">
-          <span>工種</span>
-          <input
-            ref={tradeField}
-            className="input"
-            value={trade}
-            maxLength={20}
-            placeholder="例：水電，或「磁磚/泥作」"
-            aria-invalid={messageAt('trade') ? true : undefined}
-            aria-describedby={messageAt('trade') ? tradeErrorId : undefined}
-            onChange={(event) => edit(() => setTrade(event.target.value))}
-          />
-        </label>
-        <ErrorText id={tradeErrorId} message={messageAt('trade')} />
-      </div>
+      {group ? (
+        <p className="hint">{group}</p>
+      ) : (
+        <div>
+          <label className="field">
+            <span>工種</span>
+            <input
+              ref={tradeField}
+              className="input"
+              value={trade}
+              maxLength={20}
+              placeholder="例：水電，或「磁磚/泥作」"
+              aria-invalid={messageAt('trade') ? true : undefined}
+              aria-describedby={messageAt('trade') ? tradeErrorId : undefined}
+              onChange={(event) => edit(() => setTrade(event.target.value))}
+            />
+          </label>
+          <ErrorText id={tradeErrorId} message={messageAt('trade')} />
+        </div>
+      )}
       <TemplateLines entries={entries} rules={rules} error={messageAt('lines')} newKey={newKey} onChange={(next) => edit(() => setEntries(next))} />
       <ErrorText message={messageAt('save')} />
       {removing ? (
@@ -122,8 +128,8 @@ function TemplateEditor({ start, adding, otherTrades, rules, deletedEffect, newK
               取消
             </button>
           ) : (
-            <button type="button" className="button button--danger-text" aria-label={`刪除這個工種：${opened.trade}`} onClick={() => setRemoving(true)}>
-              刪除這個工種
+            <button type="button" className="button button--danger-text" aria-label={`${removeLabel}：${opened.trade}`} onClick={() => setRemoving(true)}>
+              {removeLabel}
             </button>
           )}
           <button type="submit" className="button button--primary" disabled={busy}>

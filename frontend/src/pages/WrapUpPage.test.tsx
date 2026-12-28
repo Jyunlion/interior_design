@@ -20,7 +20,7 @@ const site = { caseId: 1, caseName: '王宅', log: null, photoIds: [21, 22] }
 const orders = [1, 2, 3, 4].map((id) => ({ id, caseId: 1, caseName: '王宅', item: `料 ${id}`, vendor: '大同', note: '', trade: '' }))
 
 function put(wrapUp: object, reminders: object = {}) {
-  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], ...wrapUp }
+  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], leaves: null, ...wrapUp }
   answers[`/day-reminders?day=${tomorrow}`] = { crews: [], appointments: [], ...reminders }
 }
 
@@ -241,6 +241,22 @@ describe('今天收尾', () => {
     expect(sent).toEqual([
       { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'told' } },
       { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'waiting' } },
+    ])
+  })
+
+  it('離開前沒人確認，按一下我確認過了就收好，可以復原', async () => {
+    put({ leaves: [] })
+    answers[`/schedule?from=${day}&to=${tomorrow}`] = [{ ...crew, startsOn: day, endsOn: day, dayRate: 2800, laborDays: [{ workOn: day, workers: 1 }] }]
+    open()
+    const group = await screen.findByRole('region', { name: '離開工地前' })
+    expect(group).toHaveTextContent('王宅離開前沒人確認')
+    await press('我確認過了：王宅')
+    expect(await screen.findByText('王宅的水、電、門我確認過了')).toBeVisible()
+    await press('復原：王宅的水、電、門我確認過了')
+    expect(await screen.findByRole('button', { name: '我確認過了：王宅' })).toBeVisible()
+    expect(sent.map(({ method, path }) => [method, path])).toEqual([
+      ['PUT', '/cases/1/leave-check'],
+      ['DELETE', '/cases/1/leave-check'],
     ])
   })
 

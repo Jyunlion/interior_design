@@ -32,6 +32,8 @@ type DayWrapUp struct {
 	UnseenChanges   []WrapUpUnseenChange    `json:"unseenChanges"`
 
 	PayNotices []PayNotice `json:"payNotices"`
+
+	Leaves []WrapUpLeave `json:"leaves"`
 }
 
 func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
@@ -41,6 +43,8 @@ func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
 	var logPhotos map[int64][]int64
 	var loose []WrapUpSite
 	var arriving crewsArriving
+	var leaves []WrapUpLeave
+	var leaveChecks []WorkStandardList
 	err := s.concurrently(ctx,
 		readOn(&logs, today, s.lastLogsOfDay),
 		readOn(&logPhotos, today, s.photosInLogsOfDay),
@@ -48,6 +52,8 @@ func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
 		readOn(&wrapUp.Agreements, today, s.phoneAgreementsSince),
 		readOn(&wrapUp.Deliveries, today, s.deliveriesWithoutExpense),
 		readOn(&wrapUp.PayNotices, today, s.crewsNotToldOfPayment),
+		readOn(&leaves, today, s.leavesOfDay),
+		readInto(&leaveChecks, s.ListLeaveChecks),
 		readOn(&arriving, shiftDate(today, 1), s.crewsArrivingOn))
 	if err != nil {
 		return DayWrapUp{}, err
@@ -56,6 +62,7 @@ func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
 		logs[i].Log.PhotoIDs = nonNilIDs(logPhotos[logs[i].Log.ID])
 	}
 	wrapUp.MissingDrawings, wrapUp.UnseenChanges = arriving.missing, arriving.unseen
+	wrapUp.Leaves = s.leavesToWrapUp(leaves, leaveChecks)
 	wrapUp.Sites = withLoosePhotos(logs, loose)
 	return wrapUp, nil
 }

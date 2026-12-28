@@ -185,6 +185,10 @@ var seedStatements = []string{
 	 SELECT a.id, '木作', '["板子接縫有留縫，沒有翹起來","釘頭沒有凸出來","轉角平直，沒有撞凹"]', a.crew_name, a.created_at, i.id IS NULL, i.id
 	 FROM crew_assignments a LEFT JOIN crew_issues i ON i.crew_assignment_id = a.id WHERE a.done_at IS NOT NULL AND a.crew_name <> ''`,
 
+	`INSERT INTO site_leave_checks (case_id, crew_assignment_id, work_on, lines, was_last, checked_by, checked_at)
+	 SELECT a.case_id, a.id, a.ends_on, '["水龍頭關緊，沒有滴水","用完的電都關了，延長線拔掉","垃圾帶走或集中好"]', a.id % 2 = 0, a.crew_name, a.done_at
+	 FROM crew_assignments a WHERE a.done_at IS NOT NULL AND a.crew_name <> ''`,
+
 	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,

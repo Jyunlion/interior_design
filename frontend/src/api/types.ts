@@ -1129,6 +1129,7 @@ export type ShareView = {
 }
 
 export type ShareCrew = {
+  leave?: ShareLeave
   takeOver?: ShareTakeOver
   trade: string
   crewName: string
@@ -1599,7 +1600,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   draftKey?: string
 }
 
-export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
+export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null; leave?: SiteLeave & { lines: string[] } }
 
 export type NextTradeNotice = {
   assignmentId: number
@@ -2462,7 +2463,7 @@ export type CrewFinishedVisit = { id: number; trade: string; caseName: string; d
 
 export type CrewUnreportedVisit = { id: number; trade: string; caseName: string; startsOn: string; endsOn: string; rescheduling: boolean; crewToken: string }
 
-export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
+export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean; leave?: ShareLeave }
 
 export type CrewScheduleShare = {
   kind: 'crew_schedule'
@@ -5455,7 +5456,7 @@ export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: bo
 export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null; photoIds: number[] }
 export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
 export type WrapUpDelivery = MaterialOrder & { caseName: string }
-export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[]; payNotices: PayNotice[] }
+export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[]; payNotices: PayNotice[]; leaves: WrapUpLeave[] | null }
 export type CrewPricePastedLine = { lineId: number; name: string; spec: string; space: string; unit: string; quantityMilli: number; pricedQuantityMilli: number; unitPrice: number; declined: boolean }
 
 export type CrewPricePasteInput = {
@@ -5826,3 +5827,10 @@ export type YearGoal = {
   unsure: YearCase[]
   usual: { profit: number; cases: number; finished: boolean }
 }
+export type SiteLeave = { by: string; at: string; last: boolean }
+
+export type ShareLeave = { lines: string[]; lastLines: string[]; seen: string; alone?: boolean; answer?: SiteLeave }
+
+export type LeaveInput = { name: string; last: boolean; seen: string }
+
+export type WrapUpLeave = { caseId: number; crew: string; at: string; last: boolean }

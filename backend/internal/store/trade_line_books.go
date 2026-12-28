@@ -47,6 +47,13 @@ func (s *Store) tradeLines(ctx context.Context, book tradeLineBook) ([]WorkStand
 	if err != nil {
 		return nil, fmt.Errorf("get %ss: %w", book.what, err)
 	}
+	return decodeTradeLines(book, raw)
+}
+
+func decodeTradeLines(book tradeLineBook, raw string) ([]WorkStandardList, error) {
+	if raw == "" {
+		return book.defaults, nil
+	}
 	lists := []WorkStandardList{}
 	if err := json.Unmarshal([]byte(raw), &lists); err != nil {
 		return nil, fmt.Errorf("decode %ss: %w", book.what, err)

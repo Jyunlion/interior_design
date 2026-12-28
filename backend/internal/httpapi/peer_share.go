@@ -106,6 +106,9 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	for i := range records.Schedule {
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
 		records.Schedule[i].PhoneAgreements, records.Schedule[i].TakeOver = nil, nil
+		for day := range records.Schedule[i].LaborDays {
+			records.Schedule[i].LaborDays[day].Leave = nil
+		}
 	}
 	records.PhotoSpots = []store.PhotoSpot{}
 	records.PhotoDimensions = []store.PhotoDimensions{}
