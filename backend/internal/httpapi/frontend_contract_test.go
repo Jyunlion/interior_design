@@ -333,6 +333,8 @@ var frontendInputTypes = map[string]any{
 	"ClientLimitInput":            store.ClientLimitInput{},
 	"MoveInShownInput":            store.MoveInShownInput{},
 	"MoveInItemInput":             store.MoveInItemInput{},
+	"ArrangementInput":            store.ArrangementInput{},
+	"ArrangementDoneInput":        store.ArrangementDoneInput{},
 	"DrawingSheetInput":           store.DrawingSheetInput{},
 	"DrawingPickInput":            store.DrawingPickInput{},
 	"DrawingReminderInput":        store.DrawingReminderInput{},

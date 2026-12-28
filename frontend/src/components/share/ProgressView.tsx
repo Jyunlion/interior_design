@@ -29,6 +29,7 @@ import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
 import FoldLink from './FoldLink.tsx'
 import FinishChangeSummary from './FinishChangeSummary.tsx'
+import MoveInArrangements from './MoveInArrangements.tsx'
 import MoveInDays from './MoveInDays.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import OpenDesignSteps from './OpenDesignSteps.tsx'
@@ -39,6 +40,7 @@ import ProgressSiteLogs from './ProgressSiteLogs.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import ShareFold from './ShareFold.tsx'
+import { movingDay } from '../../lib/arrangements.ts'
 import { stageDates } from '../../lib/progressStage.ts'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -283,6 +285,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
             {handedOver}
             <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
             <MoveInDays items={progress.moveIn ?? []} today={today} />
+            <MoveInArrangements token={token} arrangements={progress.arrangements ?? []} movingOn={movingDay(progress.moveIn ?? [])} today={today} onUpdated={onUpdated} />
             {visits}
             {schedule}
             {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}

@@ -39,11 +39,12 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	var photoID sql.NullInt64
 	var source, label, caption, shiftedAt sql.NullString
 	var daysAway, weekly, moveIn, notice string
+	var depositTracked bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT cover.client_title, cover.client_words, photo.id, photo.source, photo.label, photo.caption, (SELECT created_at FROM crew_shifts WHERE case_id = cover.id), `+shareAwayDaysJSON+`,
-		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan, cover.neighbor_notice
+		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan, `+depositTrackedOf("cover")+`, cover.neighbor_notice
 		 FROM cases cover LEFT JOIN LATERAL (`+shownClientPhoto+`) photo ON TRUE WHERE cover.id = ?`, s.today(), caseID, caseID).
-		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &daysAway, &weekly, &moveIn, &notice)
+		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &daysAway, &weekly, &moveIn, &depositTracked, &notice)
 	if err != nil {
 		return ClientCover{}, notFoundIfNoRows(err)
 	}
@@ -53,6 +54,7 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	if cover.MoveIn, err = parseMoveInPlan(moveIn); err != nil {
 		return ClientCover{}, err
 	}
+	cover.MoveIn.DepositTracked = depositTracked
 	if cover.Notice, err = parseNeighborNotice(notice); err != nil {
 		return ClientCover{}, err
 	}

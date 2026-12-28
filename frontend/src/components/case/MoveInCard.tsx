@@ -17,6 +17,7 @@ import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import RowEditor from '../RowEditor.tsx'
 import ShareActions from '../ShareActions.tsx'
+import ArrangementRows from './ArrangementRows.tsx'
 import MoveInForm from './MoveInForm.tsx'
 import '../../styles/list-cards.css'
 import '../../styles/move-in.css'
@@ -74,7 +75,7 @@ function MoveInCard({ caseData, assignments }: Props) {
   if (!loaded.value) {
     return null
   }
-  const { shown, items, progressToken } = loaded.value
+  const { shown, items, arrangements = [], progressToken } = loaded.value
   const listed = items.filter(({ hidden }) => !hidden)
   const hidden = items.filter((item) => item.hidden)
   if (!shown && !items.some(({ on }) => on)) {
@@ -145,6 +146,7 @@ function MoveInCard({ caseData, assignments }: Props) {
           )
         })}
       </ul>
+      <ArrangementRows caseId={caseId} arrangements={arrangements} rows={rows} today={today} run={run} onChanged={loaded.set} />
       <div className="move-in-card__foot">
         {hidden.length > 0 && (
           <div className="move-in-card__hidden">
@@ -173,7 +175,7 @@ function MoveInCard({ caseData, assignments }: Props) {
           <ShareActions
             token={sending}
             place={moveInSection}
-            message={moveInMessage(caseData, listed, today)}
+            message={moveInMessage(caseData, listed, today, arrangements)}
             title={shown ? '傳給業主' : '傳給業主，進度頁也會開始顯示'}
             reveal
             onShared={() => void run(() => moveInApi.told(caseId))}

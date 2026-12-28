@@ -83,6 +83,7 @@ const (
 	canaryCrewCLabor    leakCanary = "crew C labor day note"
 	canaryCrewADayRate  leakCanary = "crew A day rate on my schedule"
 	canaryClientItem    leakCanary = "client supplied item spec note"
+	canaryArrangement   leakCanary = "what the designer asks the client to arrange before moving in"
 	canaryItemBrand     leakCanary = "brand and model of an appliance the client keeps"
 	canaryFeedback      leakCanary = "client feedback comment"
 	canaryHandover      leakCanary = "handover item note"
@@ -207,7 +208,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom, canaryExclusion}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "exclusions", "separateDesignFee", "quoteBook", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer", "leftOut"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTitle, canaryClientWords, canaryWeekly, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryOutlet, canaryOutletNote, canaryCabinet, canaryCabinetNote, canaryLight, canaryLightNote, canaryDoor, canaryDoorNote, canaryAircon, canaryAirconNote, canarySurface, canarySurfaceElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"plans", "surfaces", "spaces", "sizes", "weekAhead", "moveIn", "weekly", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets", "lights", "doors", "aircons"}, deniedKeys: append([]string{"openedAt", "finishes", "wastePercent", "sizesToReview", "sizeAskedAt", "needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "lightsToReview", "lightRemindsDue", "doorsToReview", "doorRemindsDue", "airconsToReview", "airconRemindsDue", "needsReview", "estimateOn", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTitle, canaryClientWords, canaryWeekly, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryArrangement, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryOutlet, canaryOutletNote, canaryCabinet, canaryCabinetNote, canaryLight, canaryLightNote, canaryDoor, canaryDoorNote, canaryAircon, canaryAirconNote, canarySurface, canarySurfaceElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"plans", "surfaces", "spaces", "sizes", "weekAhead", "moveIn", "arrangements", "clientItems", "weekly", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets", "lights", "doors", "aircons"}, deniedKeys: append([]string{"openedAt", "finishes", "wastePercent", "sizesToReview", "sizeAskedAt", "needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "lightsToReview", "lightRemindsDue", "doorsToReview", "doorRemindsDue", "airconsToReview", "airconRemindsDue", "needsReview", "estimateOn", "suggested", "daysBefore", "leftOut", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"acceptance"}, deniedKeys: []string{"fixReport", "recheck", "workLeft", "reason"}},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareProposal:        {visible: []leakCanary{canaryClientName, canaryProposal}, tokenKinds: clientLinkKinds, shownKeys: []string{"proposal"}},
@@ -340,6 +341,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCrewAPay:    "314159", canaryCrewBPay: "161803",
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
 			canaryClientItem: "CLIENTITEMSPECCANARY", canaryCrewAOldNote: "CREWAOLDNOTECANARY",
+			canaryArrangement: "ARRANGEMENTCANARY",
 			canaryItemBrand:   "ITEMBRANDCANARY",
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
@@ -668,6 +670,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.ShareProgress, link.Token)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/move-in", caseID), store.MoveInShownInput{Shown: true}, http.StatusOK, nil)
+	threeDays := 3
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/move-in/arrangements", caseID), store.ArrangementInput{Name: value(canaryArrangement), DaysBefore: &threeDays}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: value(canaryClientTodo), DueOn: "2026-12-05", ForClient: true}, http.StatusCreated, nil)
 	var answered store.Todo
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "業主已回覆的待辦", ForClient: true}, http.StatusCreated, &answered)
@@ -728,11 +732,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.wallWhileOpen = map[string]string{"while the site is open": openWall}
 	var openProgress struct {
 		Progress struct {
-			MoveIn json.RawMessage `json:"moveIn"`
+			MoveIn       json.RawMessage `json:"moveIn"`
+			Arrangements json.RawMessage `json:"arrangements"`
 		} `json:"progress"`
 	}
 	client.do(http.MethodGet, "/api/share/"+seed.links[store.ShareProgress], nil, http.StatusOK, &openProgress)
-	seed.moveInBeforeAcceptance = map[string]string{"move-in days before acceptance": fmt.Sprintf(`{"moveIn":%s}`, openProgress.Progress.MoveIn)}
+	seed.moveInBeforeAcceptance = map[string]string{"move-in days before acceptance": fmt.Sprintf(`{"moveIn":%s,"arrangements":%s}`, openProgress.Progress.MoveIn, openProgress.Progress.Arrangements)}
 	var settlement store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
 	tc.remindSettlement(settlement.ID, http.StatusOK)
