@@ -75,6 +75,21 @@ func TestRequiredChecksCoverEveryPartialJob(t *testing.T) {
 	}
 }
 
+func TestDependabotMergeSurvivesSkippedPartialJobs(t *testing.T) {
+	ci := readRepoFile(t, ".github/workflows/ci.yml")
+	condition := capture(t, "ci.yml", ci, `(?s)\n  dependabot-merge:\n    needs: [^\n]+\n    if: >-\n(.*?)\n    runs-on:`)
+	for _, required := range []string{
+		"!cancelled()",
+		"!contains(needs.*.result, 'failure')",
+		"!contains(needs.*.result, 'cancelled')",
+		"!contains(needs.*.result, 'skipped')",
+	} {
+		if !strings.Contains(condition, required) {
+			t.Errorf("dependabot-merge condition lacks %s, so a skipped backend-upgrade skips the merge or a red check does not block it", required)
+		}
+	}
+}
+
 func TestCIRunsEveryPlaywrightProject(t *testing.T) {
 	ci := readRepoFile(t, ".github/workflows/ci.yml")
 	config := readRepoFile(t, "frontend/playwright.config.ts")
