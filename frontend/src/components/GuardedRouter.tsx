@@ -5,15 +5,17 @@ import { heldFromLeaving, placeOf } from '../lib/leaving.ts'
 
 function GuardedRouter({ children }: { children: ReactNode }) {
   const [history] = useState(() => createBrowserHistory({ v5Compat: true }))
-  const [shown, setShown] = useState({ action: history.action, location: history.location })
+  const [shown, setShown] = useState({ action: history.action, location: history.location, visit: 0 })
+  const onScreen = useRef(shown)
   const place = useRef(shown.location)
   const popping = useRef<'returning' | 'leaving' | null>(null)
   const leaveOnceBack = useRef<(() => void) | null>(null)
-  const goneBackTo = useRef<typeof shown.location | null>(null)
+  const opening = useRef<{ location: typeof shown.location; back: boolean } | null>(null)
 
   useInsertionEffect(() => {
-    if (goneBackTo.current === shown.location) {
-      goneBackTo.current = null
+    onScreen.current = shown
+    if (opening.current?.location === shown.location) {
+      opening.current = null
     }
   }, [shown])
 
@@ -45,8 +47,9 @@ function GuardedRouter({ children }: { children: ReactNode }) {
         if (onlyLayer) {
           return
         }
-        goneBackTo.current = action === 'POP' ? location : null
-        startTransition(() => setShown({ action, location }))
+        const otherPage = action !== 'REPLACE' && location.pathname !== onScreen.current.location.pathname
+        opening.current = action === 'POP' || otherPage ? { location, back: action === 'POP' } : null
+        startTransition(() => setShown(({ visit }) => ({ action, location, visit: otherPage ? visit + 1 : visit })))
       }),
     [history],
   )
@@ -56,7 +59,8 @@ function GuardedRouter({ children }: { children: ReactNode }) {
       (go: Navigator['push']): Navigator['push'] =>
       (to, state, options) => {
         const leave = () => go(to, state, options)
-        if (!heldFromLeaving(place.current, placeOf(to, place.current), leave)) {
+        const pageAlreadyLeft = onScreen.current.visit !== shown.visit
+        if (!pageAlreadyLeft && !heldFromLeaving(place.current, placeOf(to, place.current), leave)) {
           leave()
         }
       }
@@ -67,13 +71,13 @@ function GuardedRouter({ children }: { children: ReactNode }) {
       go: history.go,
       push: unlessHeld(history.push),
       replace: (to, state, options) => {
-        const fromPageAlreadyLeft = goneBackTo.current !== null
-        if (!fromPageAlreadyLeft) {
+        const tidiesPageBeingLeft = opening.current !== null && (opening.current.back || placeOf(to, place.current).pathname === onScreen.current.location.pathname)
+        if (!tidiesPageBeingLeft) {
           replace(to, state, options)
         }
       },
     }
-  }, [history])
+  }, [history, shown.visit])
 
   return (
     <Router location={shown.location} navigationType={shown.action} navigator={navigator}>

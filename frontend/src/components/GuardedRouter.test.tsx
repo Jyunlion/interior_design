@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useEffect, useState } from 'react'
+import { type ComponentType, lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { leaveQuietly } from '../lib/leaving.ts'
@@ -184,5 +184,89 @@ describe('a page that tidies its address late', () => {
     await phoneBack()
     expect(await screen.findByRole('link', { name: '約見面' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
+  })
+
+  it('does not take the address of the page a link is opening', async () => {
+    let arrive: (page: { default: ComponentType }) => void = () => {}
+    const Slow = lazy(() => new Promise<{ default: ComponentType }>((resolve) => (arrive = resolve)))
+    render(
+      <GuardedRouter>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<TidiesWhenAsked />} />
+            <Route path="/slow" element={<Slow />} />
+          </Routes>
+        </Suspense>
+      </GuardedRouter>,
+    )
+    fireEvent.click(screen.getByRole('link', { name: '慢慢開' }))
+    act(() => void window.dispatchEvent(new Event('tidy')))
+    await act(async () => arrive({ default: () => <p>開好了</p> }))
+    expect(await screen.findByText('開好了')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/slow')
+  })
+})
+
+function TidiesWhenAsked() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const tidy = () => void navigate('/?tidy', { replace: true })
+    window.addEventListener('tidy', tidy)
+    return () => window.removeEventListener('tidy', tidy)
+  }, [navigate])
+  return <Link to="/slow">慢慢開</Link>
+}
+
+describe('an answer that arrives after the page was left', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+
+  const answers: (() => void)[] = []
+  const answer = () => act(async () => answers.splice(0).forEach((arrive) => arrive()))
+
+  function Creates({ replace }: { replace: boolean }) {
+    const navigate = useNavigate()
+    const create = async () => {
+      await new Promise<void>((arrive) => answers.push(arrive))
+      void navigate('/made/1', { replace })
+      await new Promise<void>((arrive) => answers.push(arrive))
+      void navigate('/made/2', { replace })
+    }
+    return (
+      <button type="button" onClick={() => void create()}>
+        新增
+      </button>
+    )
+  }
+
+  const open = async (replace: boolean) => {
+    render(
+      <GuardedRouter>
+        <Routes>
+          <Route path="/" element={<Link to="/new">去新增</Link>} />
+          <Route path="/new" element={<Creates replace={replace} />} />
+          <Route path="/made/:id" element={<p>新的那一份</p>} />
+        </Routes>
+      </GuardedRouter>,
+    )
+    fireEvent.click(screen.getByRole('link', { name: '去新增' }))
+    fireEvent.click(await screen.findByRole('button', { name: '新增' }))
+  }
+
+  it.each([['opens a page', false], ['replaces the page', true]])('leaves her where she went when it %s', async (_, replace) => {
+    await open(replace)
+    await phoneBack()
+    await screen.findByRole('link', { name: '去新增' })
+    await answer()
+    expect(window.location.pathname).toBe('/')
+    expect(screen.getByRole('link', { name: '去新增' })).toBeInTheDocument()
+  })
+
+  it('still goes on from the address the page gave itself', async () => {
+    await open(true)
+    await answer()
+    await screen.findByText('新的那一份')
+    expect(window.location.pathname).toBe('/made/1')
+    await answer()
+    await waitFor(() => expect(window.location.pathname).toBe('/made/2'))
   })
 })

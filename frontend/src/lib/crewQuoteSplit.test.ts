@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cpuMs } from '../test/cpuTime.ts'
 import { readCrewQuote, readSplitRow, rowsTotal, type CrewQuoteRow } from './crewQuoteText.ts'
 
 function shownRow(row: CrewQuoteRow): string {
@@ -188,9 +189,7 @@ describe('a very long message', () => {
 
   it.each(['甲、', '1', '1,', '1、', '一', '一萬', '，', ' ', '(', '（、', '總共', '共計總', '謝謝您好', '配線12000 ', '配線12000、', '1x', '1個', '各', '另計', '@', '$', '-', '0912-', '含稅', '算你', '1\t', '各1', '配線：', '優惠', '折', '不含', '不含燈具', '不含燈具 ', '（不含', '不含：\n', '您好', 'Hi ', '設計師 ', '王設計師您好 ', '我是阿明 '])('is read at once when it repeats 「%s」', (unit) => {
     for (const text of [`${fill(unit)}甲`, `配線${fill(unit)}！`, fill(`${unit.repeat(190 / unit.length)}甲\n`)]) {
-      const started = performance.now()
-      readCrewQuote(text)
-      expect(performance.now() - started).toBeLessThan(2500)
+      expect(cpuMs(() => readCrewQuote(text))).toBeLessThan(2500)
     }
   })
 

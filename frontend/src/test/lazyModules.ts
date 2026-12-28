@@ -10,8 +10,9 @@ vi.mock('../lib/lazyPage.ts', async (importOriginal) => {
   return {
     ...original,
     lazyPage: (importer: Parameters<typeof original.lazyPage>[0]) => {
-      unloaded.add(importer)
-      return original.lazyPage(importer)
+      const page = original.lazyPage(importer)
+      unloaded.add(() => importer().then(page.preload))
+      return page
     },
   }
 })

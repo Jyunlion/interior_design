@@ -1,10 +1,8 @@
 import { use, useLayoutEffect } from 'react'
-import { arrivedPages, laterPagesArrival } from '../laterPages.ts'
+import { laterPagesArrival } from '../laterPages.ts'
 
 function PagesArriving({ onArrived }: { onArrived: () => void }) {
-  if (!arrivedPages()) {
-    use(laterPagesArrival())
-  }
+  use(laterPagesArrival())
   useLayoutEffect(onArrived, [onArrived])
   return null
 }

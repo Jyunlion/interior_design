@@ -114,7 +114,7 @@ describe('CatalogPage', () => {
     fireEvent.change(screen.getByLabelText('單價（NT$）'), { target: { value: '4200' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     const row = (await screen.findByText('平釘天花板')).closest('li') as HTMLElement
-    expect(within(row).getByText(/4,200/)).toBeTruthy()
+    expect(await within(row).findByText(/4,200/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /^編輯 平釘天花板/ }))
     fireEvent.click(screen.getByRole('button', { name: '從項目庫刪除' }))
@@ -256,13 +256,14 @@ describe('CatalogPage', () => {
   it('finds an item at once by trade, name and brand without asking the server again', async () => {
     const fetchMock = showLibrary()
     await screen.findByRole('region', { name: '最近用過' })
-    const before = fetchMock.mock.calls.length
+    await waitFor(() => expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain('/api/catalog/price-adjust'))
+    const read = fetchMock.mock.calls.map(([input]) => String(input))
     fireEvent.change(screen.getByLabelText('搜尋項目庫'), { target: { value: '油漆 a920' } })
     expect(screen.getByRole('button', { name: /^編輯 油漆項目 3/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^編輯 油漆項目 2/ })).toBeNull()
     fireEvent.change(screen.getByLabelText('搜尋項目庫'), { target: { value: '沒有這項' } })
     expect(screen.getByText('找不到「沒有這項」。')).toBeInTheDocument()
-    expect(fetchMock.mock.calls).toHaveLength(before)
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(read)
   })
 
   it('says it saved on the row that was opened and gives the focus back to it', async () => {

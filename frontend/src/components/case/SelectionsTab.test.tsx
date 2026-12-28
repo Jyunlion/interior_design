@@ -203,7 +203,7 @@ describe('SelectionsTab', () => {
     const added = (await screen.findByRole('link', { name: /客浴・地磚/ })).closest('li') as HTMLElement
     await waitFor(() => expect(within(added).getByRole('status')).toHaveTextContent('已加入'))
     await waitFor(() => expect(scrolled).toContain('2'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('button', { name: /1 項還沒請業主選/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: '請業主選' })).toHaveClass('button--primary')
     expect(onChanged).toHaveBeenCalledTimes(1)

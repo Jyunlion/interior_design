@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App.tsx'
+import { loadLaterPages } from './laterPages.ts'
+
+await loadLaterPages()
 
 const sources = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx'], { query: '?raw', import: 'default', eager: true })
 const filesWithRoutes = Object.keys(sources).filter((file) => sources[file].includes('<Routes'))

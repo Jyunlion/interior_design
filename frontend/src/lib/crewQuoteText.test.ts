@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cpuMs } from '../test/cpuTime.ts'
 import { readCrewQuote, rowsTotal, type CrewQuoteHints } from './crewQuoteText.ts'
 
 function shown(text: string, hints?: CrewQuoteHints): string[] {
@@ -142,9 +143,7 @@ describe('a whole message', () => {
 
   it('answers at once for a long message of repeated greetings', () => {
     for (const words of ['謝謝您好', '老闆好', '設計師好', '再麻煩']) {
-      const started = performance.now()
-      readCrewQuote(`${words.repeat(40)}甲`)
-      expect(performance.now() - started).toBeLessThan(500)
+      expect(cpuMs(() => readCrewQuote(`${words.repeat(40)}甲`))).toBeLessThan(500)
     }
   })
 

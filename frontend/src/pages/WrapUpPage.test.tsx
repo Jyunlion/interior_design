@@ -279,6 +279,7 @@ describe('今天收尾', () => {
   it('寫到一半的支出接著寫', async () => {
     const draft = { id: '1700000000001', kind: 'expense', caseId: 1, caseName: '王宅', day, value: { amount: '', invoiceNo: '', input: { spentOn: day, payee: '五金行', trade: '', amount: 0, note: '', paid: true, paidOn: day, photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' } }, photosWaiting: 0, photoCases: {}, savedAt: now, key: 'k'.repeat(32), pressed: null, refused: '' }
     localStorage.setItem(`quickDraft:${draft.id}`, JSON.stringify(draft))
+    answers['/cases'] = [{ id: 1, name: '王宅' }]
     open()
     await press('繼續寫：支出還沒打金額')
     expect(await screen.findByRole('dialog')).toBeVisible()
