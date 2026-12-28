@@ -17,6 +17,8 @@ const (
 	SurfaceSkirting SurfaceKind = "skirting"
 )
 
+var surfaceKinds = []SurfaceKind{SurfaceFloor, SurfaceWall, SurfaceCeiling, SurfaceSkirting}
+
 var surfaceNames = map[SurfaceKind]string{SurfaceFloor: "地板", SurfaceWall: "牆面", SurfaceCeiling: "天花", SurfaceSkirting: "踢腳"}
 
 const (
@@ -176,9 +178,13 @@ func (s *Store) CaseSurfaces(ctx context.Context, caseID int64) (SurfaceSchedule
 	if err != nil {
 		return SurfaceSchedule{}, err
 	}
+	return schedule.withChoicesOf(selections), nil
+}
+
+func (schedule SurfaceSchedule) withChoicesOf(selections []Selection) SurfaceSchedule {
 	schedule.Choices = surfaceChoices(selections)
 	schedule.Finishes = pointAtChoices(schedule.Finishes, selections, schedule.Choices)
-	return schedule, nil
+	return schedule
 }
 
 func (s *Store) bareSelections(ctx context.Context, caseID int64) ([]Selection, error) {

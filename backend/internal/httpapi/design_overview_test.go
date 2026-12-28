@@ -79,3 +79,41 @@ func TestDesignOverviewCountsTheSpacesTheListShows(t *testing.T) {
 		t.Fatalf("overview says %d spaces, the list shows %d: %v", got, len(listed.Spaces), spaceNames(listed))
 	}
 }
+
+func TestDesignOverviewCountsTheRoomsWhoseSurfacesAreNotChosenYet(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	expect := func(step string, begun, unchosen int) {
+		t.Helper()
+		var found store.DesignOverview
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusOK, &found)
+		if found.SurfaceSpaces != begun || found.SurfaceSpacesUnchosen != unchosen {
+			t.Errorf("%s: %d rooms begun and %d not filled, want %d and %d", step, found.SurfaceSpaces, found.SurfaceSpacesUnchosen, begun, unchosen)
+		}
+	}
+	chosen := func(space string, finish store.SurfaceFinishSpec) []store.SurfaceInput {
+		return []store.SurfaceInput{surfaceOf(space, store.SurfaceFloor, finish), surfaceOf(space, store.SurfaceWall, finish), surfaceOf(space, store.SurfaceCeiling, finish), surfaceOf(space, store.SurfaceSkirting, finish)}
+	}
+	own, skipped := store.SurfaceFinishSpec{Material: "得利 A123"}, store.SurfaceFinishSpec{Skipped: true}
+
+	expect("nothing measured", 0, 0)
+	tc.measureRooms(caseID, store.MeasurementInput{Name: "客廳", LengthCm: 500, WidthCm: 400, HeightCm: 280}, store.MeasurementInput{Name: "主臥", LengthCm: 400, WidthCm: 300})
+	expect("nothing chosen", 0, 2)
+	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("客廳", store.SurfaceFloor, own), surfaceOf("主臥", store.SurfaceFloor, own))
+	expect("one surface in every room", 2, 2)
+	tc.saveSurfaces(caseID, http.StatusOK, chosen("客廳", own)...)
+	expect("one room filled", 2, 1)
+	tc.saveSurfaces(caseID, http.StatusOK, chosen("主臥", skipped)...)
+	expect("every room filled", 2, 0)
+	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("客廳", store.SurfaceFloor, store.SurfaceFinishSpec{Part: "窗邊", WidthCm: 100, HeightCm: 100, Material: "石材"}))
+	expect("only part of a floor chosen", 2, 1)
+	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("客廳", store.SurfaceFloor, store.SurfaceFinishSpec{Part: "整面", WidthCm: 500, HeightCm: 400, Material: "石材"}))
+	expect("the parts cover the floor", 2, 0)
+	tile := tc.addSelection(caseID, store.SelectionInput{Location: "客廳", Item: "地磚", Spec: "霧面灰"})
+	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("客廳", store.SurfaceFloor, store.SurfaceFinishSpec{SelectionID: tile.ID}))
+	expect("the floor is a selection", 2, 0)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", tile.ID), nil, http.StatusNoContent, nil)
+	expect("that selection is deleted", 2, 1)
+}

@@ -142,11 +142,11 @@ export function measurementState({ measuredSpaces }: DesignOverview, unsaved: bo
   return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
 }
 
-export function surfacesState({ surfaceSpaces, measuredSpaces }: DesignOverview): RowState {
+export function surfacesState({ surfaceSpaces, surfaceSpacesUnchosen: unchosen }: DesignOverview): RowState {
   if (surfaceSpaces === 0) {
-    return notStarted
+    return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none' } : notStarted
   }
-  return surfaceSpaces >= measuredSpaces ? done(`${surfaceSpaces} 個空間`) : started(`${surfaceSpaces}/${measuredSpaces} 個空間`)
+  return unchosen > 0 ? started(`${unchosen} 間還沒選完`) : done(`${surfaceSpaces} 個空間都選了`)
 }
 
 export function spacesState({ spaces }: DesignOverview): RowState {
