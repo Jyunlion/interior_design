@@ -7,8 +7,10 @@ import PageHeader from '../components/PageHeader.tsx'
 import { QuickCaptureSheet } from '../components/quick/lazySheet.ts'
 import AgreementActions from '../components/wrapUp/AgreementActions.tsx'
 import AppointmentActions from '../components/wrapUp/AppointmentActions.tsx'
+import ChangesActions from '../components/wrapUp/ChangesActions.tsx'
 import CrewActions from '../components/wrapUp/CrewActions.tsx'
 import DeliveryActions from '../components/wrapUp/DeliveryActions.tsx'
+import DrawingsActions from '../components/wrapUp/DrawingsActions.tsx'
 import LogActions from '../components/wrapUp/LogActions.tsx'
 import TomorrowCard from '../components/wrapUp/TomorrowCard.tsx'
 import WrapUpRow, { type RowTools } from '../components/wrapUp/WrapUpRow.tsx'
@@ -18,7 +20,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import type { QuickDraft } from '../lib/quickDrafts.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
 import { useWrapUp } from '../lib/useWrapUp.ts'
-import { tomorrowPlan, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
+import { tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
 import type { Settled } from '../lib/wrapUpLog.ts'
 import { loadSkips, skip, unskip } from '../lib/wrapUpSkips.ts'
 import '../styles/wrap-up.css'
@@ -32,11 +34,12 @@ function withSettled(open: WrapUpItem[], done: Done[]): WrapUpItem[] {
   return [...open, ...done.filter(({ item }) => !listed.has(item.key)).map(({ item }) => item)]
 }
 
-function Lead({ left, finished, skipped }: { left: number; finished: number; skipped: number }) {
+function Lead({ left, finished, skipped }: { left: number; finished: number; skipped: WrapUpItem[] }) {
   const total = left + finished
-  const conclusion = skipped > 0 ? `今天收完了，略過 ${skipped} 件` : '今天都收好了'
+  const conclusion = wrapUpConclusion(skipped)
+  const settled = left === 0 && !skipped.some(({ kind }) => kind === 'changes')
   return (
-    <div className={`wrap-lead${left === 0 ? ' wrap-lead--done' : ''}`}>
+    <div className={`wrap-lead${settled ? ' wrap-lead--done' : ''}`}>
       <p role="status">{left > 0 ? `還有 ${left} 件沒收` : conclusion}</p>
       {finished > 0 && left > 0 && (
         <div className="tape__track wrap-lead__tape" role="img" aria-label={`收好 ${finished} 件，共 ${total} 件`}>
@@ -98,6 +101,10 @@ function WrapUpPage() {
             </Link>
           </div>
         )
+      case 'drawings':
+        return <DrawingsActions missing={item.missing} tools={tools} />
+      case 'changes':
+        return <ChangesActions change={item.change} today={today} tools={tools} />
       case 'crew':
         return <CrewActions crew={item.crew} today={today} tools={tools} />
       case 'appointment':
@@ -130,7 +137,7 @@ function WrapUpPage() {
   return (
     <main className="page page--with-bar wrap-up">
       <PageHeader title="今天收尾" backTo="/" />
-      <Lead left={left} finished={listed.length - left} skipped={skipped.length} />
+      <Lead left={left} finished={listed.length - left} skipped={skipped} />
       {left === 0 && tomorrow}
       {groups.map(({ title, items }) => (
         <section key={title} className="wrap-group" aria-label={title}>

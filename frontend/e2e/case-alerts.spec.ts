@@ -19,6 +19,7 @@ test('a case with many alerts keeps its tabs on the first screen, leads with wha
   })
   await apiCall(page, 'POST', `/change-orders/${order.id}/send`)
   const assignment = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName, crewPhone: '', startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(3), note: '' })
+  await apiCall(page, 'PUT', `/cases/${caseId}/drawing-set/reminder`, { off: true })
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
   await apiCall(page, 'POST', `/share/${token}/crew-issues`, { name: crewName, description: '牆內漏水', waiting: true, photoIds: [] })
   for (const [item, days] of [['矽利康', 5], ['PVC 管', 1]] as const) {

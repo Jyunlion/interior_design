@@ -1,6 +1,7 @@
-import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
+import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
 import { appointmentWhen } from './appointments.ts'
 import { schedulePath } from './casePlaces.ts'
+import { contentSectionNames } from './crewSections.ts'
 import { scheduledCrewsOnDay } from './crewsOnDay.ts'
 import { addDays, formatDayRange } from './dateText.ts'
 import { appointmentReminderKey, crewReminderKey } from './dayReminders.ts'
@@ -20,6 +21,8 @@ type Row = { key: string; forTomorrow: boolean; title: string; detail: string; s
 export type WrapUpItem = Row &
   (
     | { kind: 'visit'; to: string }
+    | { kind: 'drawings'; missing: WrapUpMissingDrawings }
+    | { kind: 'changes'; change: WrapUpUnseenChange }
     | { kind: 'crew'; crew: CrewReminder }
     | { kind: 'appointment'; appointment: AppointmentReminder }
     | { kind: 'agreement'; agreement: WrapUpAgreement; needsLine: boolean; needsDates: boolean }
@@ -60,6 +63,25 @@ function visitItems({ visits, drafts }: WrapUpSources): WrapUpItem[] {
     }
     return [{ ...row, forTomorrow: false, title: `到場清單還差 ${open.length} 件`, detail: joined(visit.caseName, open.slice(0, namesListed).map(({ title }) => title).join('、')) }]
   })
+}
+
+function drawingsItem(missing: WrapUpMissingDrawings): WrapUpItem {
+  return { key: `drawings-${missing.caseId}`, kind: 'drawings', forTomorrow: true, title: `還沒有圖：${missing.names.join('、')}`, detail: joined(`明天${missing.trades.join('、')}進場 ${missing.caseName}`), skipLabel: '', missing }
+}
+
+export const changesKey = ({ assignmentId }: Pick<WrapUpUnseenChange, 'assignmentId'>) => `changes-${assignmentId}`
+
+function changesItem(change: WrapUpUnseenChange): WrapUpItem {
+  const changed = [...change.drawings, ...change.sections.map((section) => contentSectionNames[section])].join('、')
+  return { key: changesKey(change), kind: 'changes', forTomorrow: true, title: `${[change.trade, change.crewName].filter(Boolean).join(' ')}還沒看過修改`, detail: joined(changed, `明天進場 ${change.caseName}`), skipLabel: leaveIt, change }
+}
+
+export function wrapUpConclusion(skipped: WrapUpItem[]): string {
+  const unseen = skipped.filter(({ kind }) => kind === 'changes').length
+  if (unseen > 0) {
+    return `明天還有 ${unseen} 組師傅沒看過修改`
+  }
+  return skipped.length > 0 ? `今天收完了，略過 ${skipped.length} 件` : '今天都收好了'
 }
 
 function crewItem(crew: CrewReminder): WrapUpItem {
@@ -166,6 +188,8 @@ export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem
   const agreements = wrapUp.agreements.map((agreement) => agreementItem(agreement, skips, tomorrow)).filter((item) => item !== null)
   const items = [
     ...visitItems(sources),
+    ...wrapUp.missingDrawings.map(drawingsItem),
+    ...wrapUp.unseenChanges.filter((change) => !reminded.includes(changesKey(change))).map(changesItem),
     ...reminders.crews.filter((crew) => (crew.confirmedAt === null || crew.reschedule !== null) && !reminded.includes(crewReminderKey(crew))).map(crewItem),
     ...reminders.appointments.filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
     ...agreements,

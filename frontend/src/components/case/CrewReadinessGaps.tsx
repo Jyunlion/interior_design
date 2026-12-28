@@ -1,10 +1,14 @@
 import { useState } from 'react'
+import { drawingSetApi } from '../../api/drawingSet.ts'
+import { errorMessage } from '../../api/request.ts'
 import type { Case, CrewReadiness } from '../../api/types.ts'
 import { startsSoon } from '../../lib/crewReadiness.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import PhoneConfirm from '../phone/PhoneConfirm.tsx'
+import ErrorText from '../ErrorText.tsx'
 import MoreRows from '../MoreRows.tsx'
+import UndoNotice from '../UndoNotice.tsx'
 import ReadinessGapRow from './ReadinessGapRow.tsx'
 import '../../styles/crew-readiness.css'
 import { readinessGapText } from '../../lib/readinessGaps.ts'
@@ -13,13 +17,37 @@ const shownGaps = 2
 
 type Props = {
   caseData: Case
-  readiness: CrewReadiness
+  readiness?: CrewReadiness
   crewStatus?: string
   phoneConfirm?: { visitId: number; who: string; onChanged: () => void }
   onChanged?: () => void
 }
 
 function CrewReadinessGaps({ caseData, readiness, crewStatus, phoneConfirm, onChanged }: Props) {
+  const [turnedOff, setTurnedOff] = useState(0)
+  const [undone, setUndone] = useState(true)
+  const [error, setError] = useState('')
+
+  async function remind(off: boolean) {
+    await drawingSetApi.remind(caseData.id, { off })
+    setUndone(!off)
+    setTurnedOff((count) => count + Number(off))
+    setError('')
+    onChanged?.()
+  }
+
+  return (
+    <>
+      <UndoNotice removal={{ removedLabel: undone ? '' : '缺的圖', removals: turnedOff, done: '這案不再提醒', undo: () => void remind(false).catch((failure: unknown) => setError(errorMessage(failure))) }} />
+      <ErrorText message={error} />
+      {readiness && <GapList caseData={caseData} readiness={readiness} crewStatus={crewStatus} phoneConfirm={phoneConfirm} onChanged={onChanged} onRemindersOff={() => remind(true)} />}
+    </>
+  )
+}
+
+type GapListProps = Props & { readiness: CrewReadiness; onRemindersOff: () => Promise<unknown> }
+
+function GapList({ caseData, readiness, crewStatus, phoneConfirm, onChanged, onRemindersOff }: GapListProps) {
   const [open, setOpen] = useState(false)
   const gaps = phoneConfirm ? [...readiness.gaps].sort((a, b) => Number(b.kind === 'crew') - Number(a.kind === 'crew')) : readiness.gaps
   const { first, hidden } = foldRows(gaps, shownGaps)
@@ -39,7 +67,7 @@ function CrewReadinessGaps({ caseData, readiness, crewStatus, phoneConfirm, onCh
               )}
             </li>
           ) : (
-            <ReadinessGapRow key={`${gap.kind}-${gap.id ?? 0}`} caseData={caseData} assignmentId={readiness.assignmentId} gap={gap} startsOn={readiness.startsOn} onChanged={onChanged} />
+            <ReadinessGapRow key={`${gap.kind}-${gap.id ?? 0}`} caseData={caseData} assignmentId={readiness.assignmentId} gap={gap} startsOn={readiness.startsOn} onChanged={onChanged} onRemindersOff={onRemindersOff} />
           ),
         )}
         <MoreRows hidden={hidden} open={open} unit="項" onToggle={() => setOpen(!open)} />

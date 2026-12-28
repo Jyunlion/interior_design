@@ -58,6 +58,23 @@ describe('CrewReadinessGaps', () => {
     expect(calls).toContain('POST /api/cases/7/selections-reminded')
   })
 
+  it('turns off the missing drawing reminder for the case in one tap, and back on', async () => {
+    const calls = stubApi({})
+    const onChanged = vi.fn()
+    const readiness = readinessWith({ kind: 'drawing_missing', names: ['水電開關插座圖'] })
+    render(
+      <MemoryRouter>
+        <CrewReadinessGaps caseData={caseWith([readiness])} readiness={readiness} onChanged={onChanged} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('還沒有圖：水電開關插座圖')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '圖用 LINE 傳，這案不提醒' }))
+    fireEvent.click(await screen.findByRole('button', { name: '復原「缺的圖」' }))
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2))
+    expect(calls).toEqual(Array(2).fill('PUT /api/cases/7/drawing-set/reminder'))
+    expect(screen.queryByRole('button', { name: '復原「缺的圖」' })).not.toBeInTheDocument()
+  })
+
   it('asks the crew who has the key to pass it on, and points to where the handover is recorded', async () => {
     stubApi({})
     renderGaps({ ...readinessWith({ kind: 'keys', id: 4, names: ['大門鑰匙'], holder: { kind: 'crew', name: '王師傅' } }), startsOn: addDays(todayInTaipei(), 1) })

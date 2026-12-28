@@ -74,6 +74,16 @@ describe('DrawingSetCheck', () => {
     ])
   })
 
+  it('still lists the drawings after the reminder is turned off, and turns it back on', async () => {
+    const sent = serveDrawings({ documents: [], set: { ...setOf(lights), reminderOff: true }, answer: ({ body }) => ({ ...setOf(lights), reminderOff: (body as { off: boolean }).off }) })
+    openTab()
+    expect(await screen.findByText('還缺 1 張')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '恢復提醒' }))
+    fireEvent.click(await screen.findByRole('button', { name: '圖用 LINE 傳，這案不提醒' }))
+    expect(await screen.findByText('這案的圖用 LINE 傳，不提醒缺圖')).toBeInTheDocument()
+    expect(sent.map(({ body }) => body)).toEqual([{ off: false }, { off: true }])
+  })
+
   it('hears which drawing it is when the name was no help, and when the guess was wrong', async () => {
     const found = { ...lights, state: 'ready' as const, drawings: [{ groupId: 1, title: 'IMG_0412', crew: 'opened' as const }] }
     const sent = serveDrawings({ documents: [drawing(1, 'IMG_0412', { approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', signed: true } }), drawing(2, '合約', { category: 'contract' })], set: setOf(lights), answer: ({ body }) => ((body as { is: boolean }).is ? setOf(found) : setOf(lights)) })

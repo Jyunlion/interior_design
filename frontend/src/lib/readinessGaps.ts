@@ -4,6 +4,8 @@ import { keyPlace } from './keyPlace.ts'
 import { listNames } from './clientListNames.ts'
 import { listedNames, startsSoon } from './crewReadiness.ts'
 
+export const drawingsOnLineLabel = '圖用 LINE 傳，這案不提醒'
+
 export function readinessOf(summary: CaseSummary | undefined, assignmentId: number): CrewReadiness | undefined {
   return summary?.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
 }

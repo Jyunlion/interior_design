@@ -13,7 +13,17 @@ type allowedChange struct {
 	reason     string
 }
 
-var expectedChanges = []allowedChange{}
+const (
+	beforeRound13   = "fa343877"
+	undrawnReminded = "沒有圖的案件也提醒缺圖，首頁與排程先列缺圖（docs/plans/2026-12-28-missing-drawing-without-files.md）"
+)
+
+var expectedChanges = []allowedChange{
+	{production: beforeRound13, route: "/api/cases", field: "*crewReadiness[]*", reason: undrawnReminded},
+	{production: beforeRound13, route: "/api/cases/{id}", field: "*crewReadiness[]*", reason: undrawnReminded},
+	{production: beforeRound13, route: "/api/cases/{id}/export", field: "case.summary.crewReadiness[]*", reason: undrawnReminded},
+	{production: beforeRound13, route: "/api/export", field: "cases[].case.summary.crewReadiness[]*", reason: undrawnReminded},
+}
 
 func allowedFor(production string) []allowedChange {
 	current := []allowedChange{}

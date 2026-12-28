@@ -23,6 +23,10 @@ type DrawingPickInput struct {
 	Is      bool                    `json:"is"`
 }
 
+type DrawingReminderInput struct {
+	Off bool `json:"off"`
+}
+
 type SheetCrewSight string
 
 const (
@@ -49,11 +53,15 @@ type SetSheet struct {
 type DrawingSet struct {
 	Sheets    []SetSheet `json:"sheets"`
 	HasTrades bool       `json:"hasTrades"`
+
+	ReminderOff bool `json:"reminderOff"`
 }
 
 type drawingChoices struct {
 	Skipped []domain.DrawingSheetKind            `json:"skipped,omitempty"`
 	Picked  map[string][]domain.DrawingSheetKind `json:"picked,omitempty"`
+
+	ReminderOff bool `json:"reminderOff,omitempty"`
 }
 
 type drawingSetSources struct {
@@ -105,14 +113,12 @@ var drawingSetFields = `'choices', cases.drawing_set,
 	'cabinets', (SELECT json_agg(listed.kind) FROM case_cabinets listed WHERE listed.case_id = cases.id AND ` + listedLine + `),
 	'selected', (SELECT json_agg(DISTINCT s.location || ' ' || s.item || E'\n' || s.trade) FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND s.status <> '` + string(SelectionRejected) + `')`
 
-var drawingSetWhenUsed = `CASE WHEN EXISTS (SELECT 1 FROM case_documents d WHERE d.case_id = cases.id AND d.category = '` + string(DocumentDrawing) + `') THEN json_build_object(` + drawingSetFields + `) END`
-
-var drawingSetQuery = `SELECT json_build_object(` + drawingSetFields + `,
+var drawingSetWithVisits = `json_build_object(` + drawingSetFields + `,
 	'visits', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'startsOn', ` + crewEntryDayIn("cases", "a") + `, 'endsOn', a.ends_on, 'done', a.done_at IS NOT NULL,
 			'sent', link.sent_at IS NOT NULL, 'openedAt', link.last_opened_at) ORDER BY a.starts_on, a.id)
 		FROM ` + siteVisits + ` a LEFT JOIN LATERAL (SELECT MAX(l.sent_at) AS sent_at, MAX(l.last_opened_at) AS last_opened_at FROM share_links l
 			WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = a.id AND l.revoked_at IS NULL) link ON TRUE
-		WHERE a.case_id = cases.id)) FROM cases WHERE cases.id = ?`
+		WHERE a.case_id = cases.id))`
 
 func parseDrawingChoices(encoded string) (drawingChoices, error) {
 	choices := drawingChoices{}
@@ -197,7 +203,11 @@ func (sources drawingSetSources) set(today string) (DrawingSet, error) {
 	for _, visit := range sources.Visits {
 		facts.Visits = append(facts.Visits, domain.SheetVisit{ID: visit.ID, Trade: visit.Trade, StartsOn: string(visit.StartsOn), Done: visit.Done || visit.EndsOn < forgotten})
 	}
-	set := DrawingSet{Sheets: []SetSheet{}, HasTrades: len(facts.Quoted)+len(facts.Visits) > 0}
+	choices, err := parseDrawingChoices(sources.Choices)
+	if err != nil {
+		return DrawingSet{}, err
+	}
+	set := DrawingSet{Sheets: []SetSheet{}, HasTrades: len(facts.Quoted)+len(facts.Visits) > 0, ReminderOff: choices.ReminderOff}
 	for _, sheet := range domain.DrawingSet(facts) {
 		shown := SetSheet{Kind: sheet.Kind, Name: sheet.Name, State: sheet.State, Trades: sheet.Trades, Need: sheet.Need, Drawings: []SetDrawing{}, Listed: sheet.Listed}
 		for _, drawing := range sources.Drawings {
@@ -210,27 +220,38 @@ func (sources drawingSetSources) set(today string) (DrawingSet, error) {
 	return set, nil
 }
 
+func (sources drawingSetSources) missingFor(visits []domain.SheetVisit) ([]domain.DrawingSheet, error) {
+	choices, err := parseDrawingChoices(sources.Choices)
+	if err != nil || choices.ReminderOff || len(visits) == 0 {
+		return nil, err
+	}
+	facts, err := sources.facts()
+	if err != nil {
+		return nil, err
+	}
+	facts.Visits = visits
+	return slices.DeleteFunc(domain.DrawingSet(facts), func(sheet domain.DrawingSheet) bool {
+		return sheet.State != domain.SheetMissing || sheet.Need == nil
+	}), nil
+}
+
 func (sources *drawingSetSources) missingBefore(crews []upcomingWorkCrew, today string) (map[int64][]string, error) {
 	missing := map[int64][]string{}
 	if sources == nil {
 		return missing, nil
 	}
-	facts, err := sources.facts()
-	if err != nil {
-		return missing, err
-	}
-	for _, crew := range crews {
-		if !crew.ReworkOpen {
-			facts.Visits = append(facts.Visits, domain.SheetVisit{ID: crew.ID, Trade: crew.Trade, StartsOn: string(crew.StartsOn)})
-		}
-	}
 	soon := shiftDate(today, CrewReadinessWithinDays)
-	for _, sheet := range domain.DrawingSet(facts) {
-		if sheet.State == domain.SheetMissing && sheet.Need != nil && sheet.Need.StartsOn <= soon {
-			missing[sheet.Need.AssignmentID] = append(missing[sheet.Need.AssignmentID], sheet.Name)
+	visits := []domain.SheetVisit{}
+	for _, crew := range crews {
+		if startsOn := string(crew.StartsOn); !crew.ReworkOpen && startsOn >= today && startsOn <= soon {
+			visits = append(visits, domain.SheetVisit{ID: crew.ID, Trade: crew.Trade, StartsOn: startsOn})
 		}
 	}
-	return missing, nil
+	sheets, err := sources.missingFor(visits)
+	for _, sheet := range sheets {
+		missing[sheet.Need.AssignmentID] = append(missing[sheet.Need.AssignmentID], sheet.Name)
+	}
+	return missing, err
 }
 
 func missingSheetGaps(names []string) []ReadinessGap {
@@ -243,7 +264,7 @@ func missingSheetGaps(names []string) []ReadinessGap {
 func readDrawingSet(ctx context.Context, q scopeQueryer, caseID int64) (drawingSetSources, error) {
 	var raw sql.NullString
 	sources := drawingSetSources{}
-	if err := q.QueryRowContext(ctx, drawingSetQuery, caseID).Scan(&raw); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT `+drawingSetWithVisits+` FROM cases WHERE cases.id = ?`, caseID).Scan(&raw); err != nil {
 		return sources, notFoundIfNoRows(err)
 	}
 	if err := json.Unmarshal([]byte(raw.String), &sources); err != nil {
@@ -260,10 +281,14 @@ func (s *Store) DrawingSet(ctx context.Context, caseID int64) (DrawingSet, error
 	return sources.set(s.today())
 }
 
-func (s *Store) changeDrawingSet(ctx context.Context, caseID int64, kind domain.DrawingSheetKind, change func(drawingSetSources, *drawingChoices) error) (DrawingSet, error) {
+func knownSheet(kind domain.DrawingSheetKind) error {
 	if !slices.Contains(domain.DrawingSheetKinds(), kind) {
-		return DrawingSet{}, fmt.Errorf("%w: unknown drawing sheet", ErrInvalid)
+		return fmt.Errorf("%w: unknown drawing sheet", ErrInvalid)
 	}
+	return nil
+}
+
+func (s *Store) changeDrawingSet(ctx context.Context, caseID int64, change func(drawingSetSources, *drawingChoices) error) (DrawingSet, error) {
 	set := DrawingSet{}
 	err := s.inTx(ctx, func(tx *Tx) error {
 		var id int64
@@ -304,14 +329,27 @@ func withKind(kinds []domain.DrawingSheetKind, kind domain.DrawingSheetKind, wan
 }
 
 func (s *Store) SkipDrawingSheet(ctx context.Context, caseID int64, input DrawingSheetInput) (DrawingSet, error) {
-	return s.changeDrawingSet(ctx, caseID, input.Kind, func(_ drawingSetSources, choices *drawingChoices) error {
+	if err := knownSheet(input.Kind); err != nil {
+		return DrawingSet{}, err
+	}
+	return s.changeDrawingSet(ctx, caseID, func(_ drawingSetSources, choices *drawingChoices) error {
 		choices.Skipped = withKind(choices.Skipped, input.Kind, input.Skipped)
 		return nil
 	})
 }
 
+func (s *Store) SetDrawingReminder(ctx context.Context, caseID int64, input DrawingReminderInput) (DrawingSet, error) {
+	return s.changeDrawingSet(ctx, caseID, func(_ drawingSetSources, choices *drawingChoices) error {
+		choices.ReminderOff = input.Off
+		return nil
+	})
+}
+
 func (s *Store) PickDrawingSheet(ctx context.Context, caseID int64, input DrawingPickInput) (DrawingSet, error) {
-	return s.changeDrawingSet(ctx, caseID, input.Kind, func(sources drawingSetSources, choices *drawingChoices) error {
+	if err := knownSheet(input.Kind); err != nil {
+		return DrawingSet{}, err
+	}
+	return s.changeDrawingSet(ctx, caseID, func(sources drawingSetSources, choices *drawingChoices) error {
 		index := slices.IndexFunc(sources.Drawings, func(drawing setDrawing) bool { return drawing.GroupID == input.GroupID })
 		if index < 0 {
 			return fmt.Errorf("%w: the drawing does not belong to this case", ErrInvalid)

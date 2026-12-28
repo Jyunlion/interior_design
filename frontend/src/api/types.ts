@@ -5393,13 +5393,13 @@ export type DrawingSetSheet = {
   drawings: { groupId: number; title: string; crew?: 'opened' | 'sent' }[]
   listed?: number
 }
-export type DrawingSet = { sheets: DrawingSetSheet[]; hasTrades: boolean }
+export type DrawingSet = { sheets: DrawingSetSheet[]; hasTrades: boolean; reminderOff?: boolean }
 export type DrawingSheetInput = { kind: DrawingSheetKind; skipped: boolean }
 export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: boolean }
 export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null; photoIds: number[] }
 export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
 export type WrapUpDelivery = MaterialOrder & { caseName: string }
-export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[] }
+export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[] }
 export type CrewPricePastedLine = { lineId: number; name: string; spec: string; space: string; unit: string; quantityMilli: number; pricedQuantityMilli: number; unitPrice: number; declined: boolean }
 
 export type CrewPricePasteInput = {
@@ -5421,3 +5421,6 @@ export type PriceCheckInput = { items: PriceCheckItem[] }
 export type RepriceLine = { position: number; name: string; price: number; newPrice: number; cost: number; newCost: number }
 export type RepriceQuote = { quoteId: number; lines: RepriceLine[] }
 export type RepriceQuotesInput = { quotes: RepriceQuote[] }
+export type DrawingReminderInput = { off: boolean }
+export type WrapUpMissingDrawings = { caseId: number; caseName: string; trades: string[]; names: string[] }
+export type WrapUpUnseenChange = { caseId: number; caseName: string; assignmentId: number; trade: string; crewName: string; drawings: string[]; sections: UnseenCrewChange['sections'] }
