@@ -1,4 +1,4 @@
-import type { LaborReceiptChoice, LaborReceiptMark } from '../api/types.ts'
+import type { LaborReceiptChoice, LaborReceiptMark, Payable } from '../api/types.ts'
 
 export const maxWork = 120
 export const maxReceiptName = 40
@@ -6,6 +6,10 @@ export const askBookkeeperFrom = 20000
 
 export const newLaborReceiptPath = (expenseId: number) => `/money/labor-receipts/new?expense=${expenseId}`
 export const laborReceiptPath = (receiptId: number) => `/money/labor-receipts/${receiptId}`
+
+export function mayNeedWithholding(items: Pick<Payable, 'amount' | 'mayWithhold'>[]): boolean {
+  return items.reduce((sum, { amount, mayWithhold }) => sum + (mayWithhold ? amount : 0), 0) >= askBookkeeperFrom
+}
 
 type Paid = { expenseId: number; paidOn: string; amount: number; laborReceipt?: LaborReceiptMark }
 

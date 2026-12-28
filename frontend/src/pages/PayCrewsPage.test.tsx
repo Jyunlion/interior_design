@@ -21,12 +21,12 @@ const allPaid = boardOf({ payouts: [mingPaid, chenPaid] })
 
 function open(board: PayoutBoard, answers: Parameters<typeof heldServer>[0] = {}) {
   const server = heldServer({ 'GET /payouts': { body: board }, ...answers })
-  render(
+  const page = render(
     <MemoryRouter>
       <PayCrewsPage />
     </MemoryRouter>,
   )
-  return server
+  return Object.assign(server, { page })
 }
 
 const paidButton = (name: string) => screen.findByRole('button', { name })
@@ -44,10 +44,15 @@ describe('PayCrewsPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('starts with everyone due this week ticked and shows what is left in the bank', async () => {
+  it('starts with only those due by today ticked, says when later money is added and shows what is left in the bank', async () => {
     const server = open(choosing, { 'POST /payouts': { body: paying } })
     const sum = await screen.findByRole('region', { name: '這次要付的' })
+    expect(sum).toHaveTextContent('選了 1 位，共')
+    expect(sum).toHaveTextContent(/付完帳上約剩 NT\$.158,000/)
+    expect(sum).not.toHaveTextContent('還沒到付款日')
+    fireEvent.click(screen.getByRole('button', { name: '全選：這週到期' }))
     expect(sum).toHaveTextContent('選了 2 位，共')
+    expect(sum).toHaveTextContent(/其中 NT\$.50,000 還沒到付款日/)
     expect(sum).toHaveTextContent(/付完帳上約剩 NT\$.108,000/)
     fireEvent.click(screen.getByRole('checkbox', { name: /陳師傅/ }))
     expect(sum).toHaveTextContent('選了 1 位，共')
@@ -65,13 +70,24 @@ describe('PayCrewsPage', () => {
     open(choosing)
     fireEvent.click(await screen.findByRole('button', { name: '看每一筆：阿明' }))
     fireEvent.click(screen.getByRole('checkbox', { name: /林宅/ }))
-    expect(screen.getByRole('region', { name: '這次要付的' })).toHaveTextContent(/選了 2 位，共NT\$.80,000/)
+    expect(screen.getByRole('region', { name: '這次要付的' })).toHaveTextContent(/選了 1 位，共NT\$.30,000/)
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /^阿明/ }).indeterminate).toBe(true)
   })
 
   it('warns when the bank does not have enough', async () => {
-    open({ ...choosing, cashNow: 80000 })
-    expect(await screen.findByRole('region', { name: '這次要付的' })).toHaveTextContent(/帳上約 NT\$.80,000，還差 NT\$.12,000/)
+    open({ ...choosing, cashNow: 30000 })
+    expect(await screen.findByRole('region', { name: '這次要付的' })).toHaveTextContent(/帳上約 NT\$.30,000，還差 NT\$.12,000/)
+  })
+
+  it('reminds of withholding before a payment of NT$20,000 or more without an invoice', async () => {
+    const hint = /沒開發票、一次付 2 萬以上，可能要先扣所得稅或補充保險費，付款前先問記帳士/
+    const [split, below, invoiced] = [[12000, 8000], [12000, 7999], [12000, 8000]].map((amounts, at) => amounts.map((amount, i) => payableOf(10 * at + i, '阿明', amount, '2026-12-23', { mayWithhold: at < 2 || i > 0 })))
+    for (const [items, shown] of [[split, true], [below, false], [invoiced, false]] as const) {
+      const { unmount } = open(boardOf({ payouts: [payoutOf(11, '阿明', items)] })).page
+      expect(await screen.findByRole('button', { name: /轉好了：阿明/ })).toBeInTheDocument()
+      expect(screen.queryByText(hint) !== null).toBe(shown)
+      unmount()
+    }
   })
 
   it('keeps claims that are not checked yet out of the choice and links to them', async () => {

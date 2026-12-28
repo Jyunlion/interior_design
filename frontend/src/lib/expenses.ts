@@ -145,9 +145,13 @@ export function expectedPayOnError(value: string, spentOn: string): string {
 
 export const claimExpectedPayHint = '師傅的對帳單會顯示「預計哪天匯款」；沒填的話，對帳單寫記帳後 7 天，當天首頁會提醒你付款'
 
+export function isPayableDue({ dueOn }: Pick<Payable, 'dueOn'>, day: string): boolean {
+  return Boolean(dueOn && dueOn <= day)
+}
+
 export function duePayables(payables: Payable[], today: string): Payable[] {
   return payables
-    .filter((p) => p.dueOn && p.dueOn <= today)
+    .filter((payable) => isPayableDue(payable, today))
     .sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? '') || a.spentOn.localeCompare(b.spentOn) || a.expenseId - b.expenseId)
 }
 

@@ -263,3 +263,47 @@ func TestExpenseStatementFindsOneTransferForSeveralExpenses(t *testing.T) {
 		t.Fatalf("another amount = %+v", other)
 	}
 }
+
+func TestPaymentsWithoutAnInvoiceAreMarkedBeforeTheyArePaid(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	lin := tc.newCase("林宅")
+	ming := tc.unpaidExpense(lin, "阿明", 30000, "2026-12-01")
+	supplier := tc.unpaidExpense(lin, "冠軍建材", 30000, "2026-12-01")
+	invoiced := tc.addExpense(lin, store.ExpenseInput{SpentOn: "2026-11-20", Payee: "阿華", Amount: 30000, InvoiceNo: "AB-12345678"})
+	want := map[int64]bool{ming.ID: true, supplier.ID: false, invoiced.ID: false}
+
+	board := tc.payoutBoard()
+	var overview store.ReceivablesOverview
+	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusOK, &overview)
+	listed := overview.Payables
+	for _, payee := range board.Payees {
+		listed = append(listed, payee.Items...)
+	}
+	for _, payout := range tc.startPayouts(ming, supplier, invoiced).Payouts {
+		listed = append(listed, payout.Items...)
+	}
+	if len(listed) != 9 {
+		t.Fatalf("listed %d payables, want 9", len(listed))
+	}
+	for _, item := range listed {
+		if item.MayWithhold != want[item.ExpenseID] {
+			t.Errorf("%s: mayWithhold = %v", item.Payee, item.MayWithhold)
+		}
+	}
+	for _, expense := range []store.Expense{ming, supplier, invoiced} {
+		if tc.expenseNow(expense).MayWithhold != want[expense.ID] {
+			t.Errorf("the case page marks %s wrongly", expense.Payee)
+		}
+	}
+
+	for _, payout := range tc.payoutBoard().Payouts {
+		tc.payoutAction(payout.ID, "paid", paidByTransfer, http.StatusOK)
+	}
+	for _, payout := range tc.payoutBoard().Payouts {
+		if payout.Items[0].MayWithhold {
+			t.Errorf("%s is already paid", payout.Name)
+		}
+	}
+}

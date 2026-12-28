@@ -100,6 +100,7 @@ type Payable struct {
 	DueOn           string `json:"dueOn,omitempty"`
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
+	MayWithhold  bool              `json:"mayWithhold,omitempty"`
 }
 
 const recentPaidDays = 30
@@ -467,6 +468,7 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 		}
 		p.setDueOn(claimRecordedAt)
 		p.LaborReceipt = receipt.of(p.Payee, invoiceNo, p.PaidOn != "")
+		p.MayWithhold = p.PaidOn == "" && paidWithoutInvoice(p.Payee, invoiceNo)
 		payables = append(payables, p)
 	}
 	if err := rows.Err(); err != nil {
