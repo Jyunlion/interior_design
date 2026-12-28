@@ -29,7 +29,7 @@ test('furniture listed by room is chosen on the selection link, bought by the cl
     await sofa.click()
     await page.getByRole('link', { name: '加款式給業主選' }).click()
     await expect(page.getByLabel(/項目/).first()).toHaveValue('沙發')
-    await page.getByRole('button', { name: '2 週' }).click()
+    await page.getByRole('button', { name: '2 週', exact: true }).click()
     await expect(page.getByRole('group', { name: '決定期限' })).toContainText(`請業主 ${day(taipeiDaysFromToday(40 - 14 - 3))}`)
   })
 

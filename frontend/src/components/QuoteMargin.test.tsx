@@ -29,6 +29,19 @@ describe('QuoteMargin', () => {
     expect(region).toHaveTextContent('填了成本的項目，毛利低於 20%')
   })
 
+  it('does not show a loss while selling prices are still blank', () => {
+    const { unmount } = show([line('水電', '', '9000'), line('水電', '', '4200')])
+    expect(screen.getByRole('region', { name: '報價毛利' })).toHaveTextContent(/^還有 2 項沒填單價，填了才算進毛利$/)
+    unmount()
+    show([line('水電', '', '90000'), line('木作', '10000', '7000')])
+    expect(screen.getByRole('region', { name: '報價毛利' })).toHaveTextContent('報價毛利（30%）NT$ 3,000還有 1 項沒填單價，填了才算進毛利')
+  })
+
+  it('does not call a discount on a half priced quote a loss', () => {
+    show([line('水電', '', '90000'), line('木作', '10000', '7000')], 5000)
+    expect(screen.getByRole('region', { name: '報價毛利' })).toHaveTextContent('報價毛利還算不出來還有 1 項沒填單價')
+  })
+
   it('gives no number when the only known cost is a saving', () => {
     show([line('木作', '3000', '2000', true), line('水電', '9000')])
     expect(screen.getByRole('region', { name: '報價毛利' })).toHaveTextContent('報價毛利還算不出來還有 1 項沒填成本：水電')

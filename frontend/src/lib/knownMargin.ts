@@ -1,4 +1,4 @@
-import type { DraftItem } from './items.ts'
+import { isUnpriced, type DraftItem } from './items.ts'
 import { lineAmount, parseMoney, parseQuantity } from './format.ts'
 
 export type KnownMargin = { revenue: number; cost: number; items: number; missingCost: number; missingTrades: string[] }
@@ -10,7 +10,7 @@ function shareOf(discount: number, part: number, whole: number): number {
 export function knownMargin(drafts: DraftItem[], discount = 0): KnownMargin {
   let [revenue, whole, cost, items] = [0, 0, 0, 0]
   const missingTrades: string[] = []
-  for (const draft of drafts) {
+  for (const draft of drafts.filter((item) => !isUnpriced(item))) {
     const quantity = (parseQuantity(draft.quantity) ?? 0) * (draft.deduction ? -1 : 1)
     const amount = lineAmount(quantity, parseMoney(draft.unitPrice) ?? 0)
     const unitCost = draft.unitCost?.trim() ? (parseMoney(draft.unitCost) ?? 0) : 0

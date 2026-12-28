@@ -798,8 +798,9 @@ describe('SelectionsTab', () => {
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await openTile(/地磚/)
     fireEvent.click(await screen.findByRole('button', { name: '訂期限：主臥・地磚' }))
-    fireEvent.click(screen.getByRole('button', { name: '4 週' }))
-    await waitFor(() => expect(writes).toEqual([{ url: '/api/selections/5/decide-by', body: { decideBy: null, leadDays: 28 } }]))
+    expect(within(screen.getByRole('group', { name: '交期快選' })).getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['現貨', '1 週', '2 週', '4 週', '6 週', '8 週', '12 週'])
+    fireEvent.click(screen.getByRole('button', { name: '8 週' }))
+    await waitFor(() => expect(writes).toEqual([{ url: '/api/selections/5/decide-by', body: { decideBy: null, leadDays: 56 } }]))
   })
 
   it('says which items have no day before the link goes out, and sets them together in one tap', async () => {

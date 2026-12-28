@@ -222,6 +222,12 @@
   flex: none;
 }
 
+.trial-budget-ask {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
 .trial-cost {
   display: grid;
   gap: 8px;

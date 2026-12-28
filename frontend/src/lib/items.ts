@@ -247,13 +247,18 @@ export function followsSiteOrder(items: { trade: string }[]): boolean {
   return sectionsOf(orderByTrade(items)).every((section, index) => section === sections[index])
 }
 
-export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[] }
+export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[]; unpriced: number }
 
 export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   let revenue = 0
   let cost = 0
+  let unpriced = 0
   const missingTrades: string[] = []
   for (const draft of drafts) {
+    if (isUnpriced(draft)) {
+      unpriced += 1
+      continue
+    }
     const quantity = parseQuantity(draft.quantity) ?? 0
     const signed = draft.deduction ? -quantity : quantity
     const amount = lineAmount(signed, parseMoney(draft.unitPrice) ?? 0)
@@ -268,7 +273,7 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
     cost += lineAmount(signed, unitCost)
   }
   revenue -= discount
-  return { revenue, cost, missingCost: missingTrades.length, missingTrades }
+  return { revenue, cost, missingCost: missingTrades.length, missingTrades, unpriced }
 }
 
 export function isUnpriced(item: DraftItem): boolean {

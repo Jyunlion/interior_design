@@ -23,7 +23,7 @@ const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.t
 const savedAtOnceWithUndo: readonly string[] = ['components/useArrivalDay.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/trial/TrialDiscount.tsx', 'components/trial/TrialItem.tsx', 'components/trial/TrialTrade.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/trial/TrialCost.tsx', 'components/trial/TrialDiscount.tsx', 'components/trial/TrialItem.tsx', 'components/trial/TrialTrade.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [

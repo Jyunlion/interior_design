@@ -1,4 +1,5 @@
 import { groupPieces, splitPieces, type Piece } from './crewQuotePieces.ts'
+import { exclusionEnd, exclusionStart, greetingLength, saysExcluded } from './crewQuoteWords.ts'
 import { parseMoney, parseQuantity } from './format.ts'
 import { tidyMoney } from './itemGrid.ts'
 import { knownUnits, parseTable, readLines, readSetup } from './pasteItems.ts'
@@ -51,7 +52,7 @@ const yuan = '\\s*(?:元整?|塊錢|塊|圓整?)?'
 const laterWords = /另計|另外計|另外算|另算|另報|另外報|另估|議價|再議|面議|再談|再算|再報|再看|現場看|看現場|未定|待定/
 const freeWords = /免費|贈送|附送|不用錢|不收錢|不另計價/
 export const isFree = (words: string) => freeWords.test(words)
-const declinedWords = /不做|沒做|沒有做|不包|不接/
+const declinedWords = /不做|沒做|沒有做|不包(?![含括])|不接/
 const withoutMaterials = /不含材料|不含料|不包料|未含料|材料另計|料另計|料錢另計|料另外算|料你們出|料業主出|業主備料|業主自備|純工資|純工錢|純工|工錢而已|只算工/
 const includingMaterials = /連工帶料|帶工帶料|包工包料|包工帶料|工帶料|含工帶料|含工含料|含工料|工料都含|含料|包料/
 const taxWords = /稅|發票/
@@ -406,6 +407,9 @@ function pushTableRows(text: string, trade: string, reading: Reading): boolean {
     } else if (line.kind === 'trade' || line.kind === 'above') {
       section = line.kind === 'trade' ? line.text : section
       reading.others.push({ id: line.id, text: line.text, kind: 'heading' })
+    } else if (price === null && total === null && saysExcluded(line.text)) {
+      reading.others.push({ id: line.id, text: line.text, kind: 'note' })
+      reading.remarks.push(line.text)
     } else {
       const quantityMilli = parseQuantity(line.item.quantity)
       const sure = setup.header >= 0 || total !== null || quantityMilli === 1000
@@ -452,6 +456,9 @@ function understand(text: string): Understood {
   const phone = text.replace(phoneNumber, ' ')
   const bare = plainText(phone)
   if (bankAccount.test(text) || (phone !== text && readNumbers(bare).price === null)) {
+    return as({ kind: 'note' })
+  }
+  if (saysExcluded(bare) && !taxWords.test(bare)) {
     return as({ kind: 'note' })
   }
   const stated = lastAmount(bare)
@@ -507,11 +514,13 @@ function pieceOf(text: string): Piece {
   const read = item?.read ?? null
   const loose = said?.kind === 'note' || said?.kind === 'heading'
   const { price = null, quantityMilli = null } = read ?? {}
+  const excludes = saysExcluded(plainText(line))
   return {
     text: line,
+    excludes,
     alone: !item && !(loose && line !== '' && !aboutTheJob.test(line) && !taxWords.test(line) && !phoneNumber.test(line) && !bankAccount.test(line)),
     named: loose || (read !== null && read.name !== '' && !onlyTotalWords(read.name)),
-    priced: price !== null,
+    priced: price !== null || (excludes && (lastAmount(line) ?? 0) >= smallestSurePrice),
     counted: quantityMilli !== null,
     settled: Boolean(item?.later || item?.declined),
     describes: price === null && !item?.later && !item?.declined && describing.test(line),
@@ -519,6 +528,11 @@ function pieceOf(text: string): Piece {
     amount: said?.stated ?? null,
     product: price !== null && quantityMilli !== null ? Math.round((quantityMilli * price) / 1000) : null,
   }
+}
+
+function isPlainWords(line: string): boolean {
+  const said = line.length > longestLine ? null : understand(line)
+  return said !== null && (said.kind === 'note' || said.kind === 'heading') && !/[:：]$/.test(line) && !aboutTheJob.test(line) && !taxWords.test(line) && !phoneNumber.test(line) && !bankAccount.test(line)
 }
 
 const inlineHeading = /^([^\d:：]{1,12})[:：]\s*(?=\S)/
@@ -538,18 +552,32 @@ function cutTotal(text: string): string[] {
   return head?.named && head.priced && tail?.subtotal && tail.amount !== head.product ? [head.text, tail.text] : [text]
 }
 
+function cutExclusion(text: string): string[] {
+  const line = text.normalize('NFKC')
+  const at = text.length > longestLine ? -1 : exclusionStart(line)
+  const head = at > 0 ? pieceOf(line.slice(0, at)) : null
+  if (at < 0 || (head && !(head.priced ? head.named : head.subtotal && head.amount !== null))) {
+    return [text]
+  }
+  const excluded = line.slice(at)
+  const end = exclusionEnd(excluded)
+  const rest = pieceOf(excluded.slice(end))
+  const tail = (rest.named && rest.priced) || (/^[總合共]/.test(rest.text) && rest.subtotal && rest.amount !== null) ? [excluded.slice(0, end), rest.text] : [excluded]
+  return head ? [head.text, ...tail] : tail.length > 1 ? tail : [text]
+}
+
 type SplitLine = { text: string; parts: string[]; unclear: boolean; place?: string; inline?: boolean }
 
 function splitLine(message: string): SplitLine[] {
   const dated = message.length > longestLine || !dateLine.test(message.normalize('NFKC')) ? message.replace(leadingDate, '') : message
-  const written = splitPieces(dated).flatMap(cutDiscount)
+  const written = splitPieces(dated).flatMap(cutDiscount).flatMap(cutExclusion)
   const texts = written.length > 1 ? written.flatMap((text, index) => (index === written.length - 1 ? cutTotal(text) : [text])) : written
   if (texts.length < 2 || chatWords.test(tidy(message).slice(0, longestLine))) {
     return [{ text: texts.length === 1 ? texts[0] : message, parts: [], unclear: false }]
   }
   const heading = inlineHeading.exec(texts[0].slice(0, longestLine))
   const rest = heading ? texts[0].slice(heading[0].length) : ''
-  if (!heading || !pieceOf(rest).named) {
+  if (!heading || saysExcluded(texts[0]) || !pieceOf(rest).named) {
     return groupPieces(texts.map(pieceOf))
   }
   const place = isPlace.test(heading[1]) ? heading[1].trim() : undefined
@@ -637,6 +665,10 @@ export function readSplitRow(row: CrewQuoteRow, text: string, nextId = Math.floo
   const rows = lines.map((line, index): CrewQuoteRow => {
     const id = row.id + ((nextId - row.id) * (index + 1)) / (lines.length + 1)
     const said = line.length > longestLine ? null : understand(line)
+    if (said && saysExcluded(line) && said.kind === 'note') {
+      remarks.push(line)
+      return { ...emptyRow, id, source: line, section: row.section, name: line, declined: true }
+    }
     if (said?.kind === 'item') {
       if (said.alsoNote) {
         remarks.push(line)
@@ -650,9 +682,20 @@ export function readSplitRow(row: CrewQuoteRow, text: string, nextId = Math.floo
 
 export const emptyRow: Omit<CrewQuoteRow, 'id' | 'source' | 'name'> = { section: '', quantityMilli: null, unit: '', price: null, kind: 'unsure', statedTotal: null, later: '', declined: false, problem: '', pieces: [] }
 
+function cutGreeting(message: string, opening: boolean): [greeting: string, rest: string] {
+  const start = message.slice(0, longestLine)
+  if (chatWords.test(tidy(start))) {
+    return ['', message]
+  }
+  const length = greetingLength(start, opening)
+  return [message.slice(0, length), message.slice(length)]
+}
+
+const exclusionTitle = /^[(（]?(?:以上|本報價|報價|工程)?(?:不包含|不包括|未包含|不含|未含)(?:項目|範圍|的項目|的有)?[)）]?\s*[:：]?$/
+
 function joinNamesAbove(reading: Reading) {
   for (const row of reading.rows.filter(({ name, problem }) => name === '' && problem !== '')) {
-    const at = reading.others.findIndex((line) => line.id === row.id - 1 && line.kind === 'note')
+    const at = reading.others.findIndex((line) => line.id === row.id - 1 && line.kind === 'note' && !saysExcluded(line.text))
     if (at >= 0) {
       const [above] = reading.others.splice(at, 1)
       reading.remarks = reading.remarks.filter((remark) => remark !== above.text)
@@ -702,13 +745,31 @@ export function readCrewQuote(text: string, { crewNames = [], trade = '' }: Crew
   if (!pushTableRows(text, trade, reading)) {
     let section = ''
     let id = 0
-    for (const message of messageLines(text, crewNames)) {
+    let listsExcluded = false
+    for (const written of messageLines(text, crewNames)) {
+      const [greeting, message] = cutGreeting(written, reading.rows.length === 0)
+      if (greeting) {
+        id += 1
+        reading.others.push({ id, text: tidy(greeting), kind: 'chat' })
+      }
+      listsExcluded &&= written !== ''
       for (const piece of splitLine(message)) {
         const line = tidy(piece.text)
         if (!line) {
           continue
         }
         id += 1
+        if (exclusionTitle.test(line)) {
+          listsExcluded = true
+          reading.others.push({ id, text: line, kind: 'heading' })
+          continue
+        }
+        if (listsExcluded && isPlainWords(line)) {
+          reading.others.push({ id, text: `不含${line}`, kind: 'note' })
+          reading.remarks.push(`不含${line}`)
+          continue
+        }
+        listsExcluded = false
         const isTrade = trade !== '' && sameTrade(line.replace(/[:：]$/, ''), trade)
         if (isTrade) {
           reading.others.push({ id, text: line, kind: 'heading' })

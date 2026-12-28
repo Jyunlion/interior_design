@@ -1,0 +1,11 @@
+.paste-box {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}
+
+.paste-box:focus {
+  outline: none;
+}
+
+.work-order-form.paste-box {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

@@ -7,6 +7,7 @@ const shortNumber = /^[(（]?[\d０-９]{1,2}$/
 export type Piece = {
   text: string
   alone: boolean
+  excludes: boolean
   named: boolean
   priced: boolean
   counted: boolean
@@ -99,11 +100,14 @@ function belongsToOne(piece: Piece, open: Group | null, groups: Group[], moreIte
   return groups.length === 1 || moreItems || (open.product !== null && open.product === piece.amount) || (!open.priced && groups.some(({ priced }) => priced))
 }
 
+const addsToExclusion = ({ alone, named, priced, counted, settled }: Piece) => !alone && named && !priced && !counted && !settled
+
 export function groupPieces(pieces: Piece[]): PieceGroup[] {
   const lines: (Group | Piece)[] = []
   const groups: Group[] = []
   const lastItem = pieces.findLastIndex(({ alone, named }) => !alone && named)
   let open = null as Group | null
+  let excluded = null as Piece | null
   const start = (piece: Piece) => {
     open = begin(piece)
     groups.push(open)
@@ -111,6 +115,17 @@ export function groupPieces(pieces: Piece[]): PieceGroup[] {
   }
   for (const [at, piece] of pieces.entries()) {
     const current: Group | null = open
+    const waiting = current !== null && !finished(current)
+    if (piece.excludes && !(waiting && piece.priced)) {
+      excluded = { ...piece, alone: true }
+      lines.push(excluded)
+      continue
+    }
+    if (excluded && !waiting && addsToExclusion(piece)) {
+      excluded.text += `、${piece.text}`
+      continue
+    }
+    excluded = null
     if (current && piece.alone && belongsToOne(piece, current, groups, at < lastItem)) {
       join(current, { ...piece, named: false, priced: true })
     } else if (piece.alone) {

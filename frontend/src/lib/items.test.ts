@@ -156,7 +156,11 @@ describe('draftMargin', () => {
 
   it('computes margin after the discount and counts items without cost', () => {
     const margin = draftMargin([draft('10000', '7000'), draft('5000', ''), draft('3000', '2000', '2')], 1000)
-    expect(margin).toEqual({ revenue: 20000, cost: 11000, missingCost: 1, missingTrades: [''] })
+    expect(margin).toEqual({ revenue: 20000, cost: 11000, missingCost: 1, missingTrades: [''], unpriced: 0 })
+  })
+
+  it('waits for the price of an item before counting its cost as a loss', () => {
+    expect(draftMargin([draft('10000', '7000'), draft('', '5000'), draft('0', '300')])).toMatchObject({ revenue: 10000, cost: 7300, unpriced: 1 })
   })
 
   it('has no cost until some cost is filled', () => {
