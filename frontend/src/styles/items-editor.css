@@ -191,10 +191,6 @@
   outline: 4px solid var(--paper);
 }
 
-.page:has(.quote-bar) .items-editor__foot--held {
-  bottom: calc(var(--bar-height) + 44px + env(safe-area-inset-bottom));
-}
-
 .page:has(.action-bar__unpriced) .items-editor__foot--held,
 .page:has(.action-bar__status:not(:empty)) .items-editor__foot--held {
   bottom: calc(var(--bar-height) + 62px + env(safe-area-inset-bottom));

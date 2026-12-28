@@ -17,9 +17,9 @@ function verdict({ over, under, range }: EstimateComparison): string {
   return under > 0 ? `比最低少 ${unbrokenMoney(under)}` : '在概算範圍內'
 }
 
-type Props = { comparison: EstimateComparison; discount: number; designCredit: number }
+type Props = { comparison: EstimateComparison; discount: number; designCredit: number; shownTotal?: number }
 
-function QuoteEstimate({ comparison, discount, designCredit }: Props) {
+function QuoteEstimate({ comparison, discount, designCredit, shownTotal }: Props) {
   const { version, seenByClient, range, amount, taxIncluded, taxDiffers, over, groups, extras } = comparison
   const tax = taxIncluded ? '（含稅）' : '（未稅）'
   return (
@@ -28,9 +28,11 @@ function QuoteEstimate({ comparison, discount, designCredit }: Props) {
         <span>
           第 {version} 版概算 {rangeText(range)}
         </span>
-        <span>
-          目前報價{tax} {unbrokenMoney(amount)}
-        </span>
+        {amount !== shownTotal && (
+          <span>
+            目前報價{tax} {unbrokenMoney(amount)}
+          </span>
+        )}
         <strong className="budget-gap__diff">{verdict(comparison)}</strong>
       </p>
       {!seenByClient && <p className="muted budget-gap__note">這份概算還沒傳給業主</p>}

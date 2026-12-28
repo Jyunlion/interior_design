@@ -33,10 +33,12 @@ function QuoteSpaceGaps({ items, rooms, onChange }: Props) {
           <span>
             {unassignedSpace} {gaps.count} 項
           </span>
-          <span>
-            <Money amount={gaps.amount} />
-            {gaps.share > 0 && <span className="muted">　{gaps.share}%</span>}
-          </span>
+          {gaps.share < 100 && (
+            <span>
+              <Money amount={gaps.amount} />
+              {gaps.share > 0 && <span className="muted">　{gaps.share}%</span>}
+            </span>
+          )}
         </p>
       )}
       {gaps && gaps.offers.length > 0 && (

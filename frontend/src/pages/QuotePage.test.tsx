@@ -181,6 +181,22 @@ describe('QuotePage restored draft with unnamed items', () => {
     expect(puts).toHaveLength(1)
   })
 
+  it('keeps adding, the one total and what it is made of in the bar', async () => {
+    stubSaving()
+    restore([ceiling])
+    renderPage()
+    const add = await screen.findByRole('button', { name: '＋ 加項目' })
+    expect(add.closest('.action-bar')).not.toBeNull()
+    fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '1000' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /營業稅/ }))
+    expect(screen.queryByText(/^合計/)).toBeNull()
+    expect(screen.getAllByText('NT$ 30,450')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^尚未儲存/ }))
+    expect(within(screen.getByRole('group', { name: '報價狀態' })).getByText(/^項目合計 NT\$\s30,000・折讓 -NT\$\s1,000・營業稅 NT\$\s1,450$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    expect(screen.getAllByRole('button', { name: '＋ 加項目' }).every((button) => button.closest('.action-bar') === null)).toBe(true)
+  })
+
   it('shows the save status as the quote changes and saves', async () => {
     stubSaving()
     restore([{ ...blank, unitPrice: '500', name: '天花板' }])

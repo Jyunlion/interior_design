@@ -19,11 +19,12 @@ type Props = {
   caseData: Case
   readiness?: CrewReadiness
   crewStatus?: string
+  others?: boolean
   phoneConfirm?: { visitId: number; who: string; onChanged: () => void }
   onChanged?: () => void
 }
 
-function CrewReadinessGaps({ caseData, readiness, crewStatus, phoneConfirm, onChanged }: Props) {
+function CrewReadinessGaps({ caseData, readiness, crewStatus, others, phoneConfirm, onChanged }: Props) {
   const [turnedOff, setTurnedOff] = useState(0)
   const [undone, setUndone] = useState(true)
   const [error, setError] = useState('')
@@ -40,20 +41,20 @@ function CrewReadinessGaps({ caseData, readiness, crewStatus, phoneConfirm, onCh
     <>
       <UndoNotice removal={{ removedLabel: undone ? '' : '缺的圖', removals: turnedOff, done: '這案不再提醒', undo: () => void remind(false).catch((failure: unknown) => setError(errorMessage(failure))) }} />
       <ErrorText message={error} />
-      {readiness && <GapList caseData={caseData} readiness={readiness} crewStatus={crewStatus} phoneConfirm={phoneConfirm} onChanged={onChanged} onRemindersOff={() => remind(true)} />}
+      {readiness && <GapList caseData={caseData} readiness={readiness} crewStatus={crewStatus} others={others} phoneConfirm={phoneConfirm} onChanged={onChanged} onRemindersOff={() => remind(true)} />}
     </>
   )
 }
 
 type GapListProps = Props & { readiness: CrewReadiness; onRemindersOff: () => Promise<unknown> }
 
-function GapList({ caseData, readiness, crewStatus, phoneConfirm, onChanged, onRemindersOff }: GapListProps) {
+function GapList({ caseData, readiness, crewStatus, others = false, phoneConfirm, onChanged, onRemindersOff }: GapListProps) {
   const [open, setOpen] = useState(false)
   const gaps = phoneConfirm ? [...readiness.gaps].sort((a, b) => Number(b.kind === 'crew') - Number(a.kind === 'crew')) : readiness.gaps
   const { first, hidden } = foldRows(gaps, shownGaps)
   return (
     <section className={`crew-readiness notice stack${startsSoon(readiness.startsOn, todayInTaipei()) ? ' notice--warning' : ''}`} aria-label={`${readiness.trade}進場前還缺`}>
-      <strong>進場前還缺 {readiness.gaps.length} 項</strong>
+      <strong>進場前{others ? '另' : '還'}缺 {readiness.gaps.length} 項</strong>
       <ul className="crew-readiness__gaps">
         {(open ? gaps : first).map((gap) =>
           gap.kind === 'crew' ? (

@@ -41,8 +41,10 @@ function PayeePick({ payee, board, picked, onPick }: Props) {
         <span className="payee-pick__who">
           <span className="group__title">{name}</span>
           <span className="muted">{whatFor(counted)}</span>
-          <span className={dueTone(due, today)}>{payeeDueText(usual, today)}</span>
-          {!bankAccount && <span className="payee-pick__missing">還沒有帳號，轉帳時再補</span>}
+          <span>
+            <span className={dueTone(due, today)}>{payeeDueText(usual, today)}</span>
+            {!bankAccount && <span className="payee-pick__missing">・沒有帳號</span>}
+          </span>
         </span>
         <Money amount={sumOfItems(counted)} className={chosen.length > 0 ? undefined : 'payee-pick__off'} />
       </label>

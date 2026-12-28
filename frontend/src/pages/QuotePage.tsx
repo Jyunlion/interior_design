@@ -56,7 +56,7 @@ import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../l
 import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusions.ts'
 import { confirmLeftOut, pendingLines, wordingConflicts } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
-import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, moneyExample, parseMoney, unbrokenMoney } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
@@ -117,6 +117,14 @@ function shownAmounts(quote: Quote, drafts: DraftItem[], discount: string, taxRa
   return quoteAmounts(subtotal, parseMoney(discount) ?? 0, taxRate, agreedCredit)
 }
 
+function breakdownText(drafts: DraftItem[], { discount, designCredit, tax, total }: ReturnType<typeof shownAmounts>): string {
+  const subtotal = drafts.reduce((sum, draft) => sum + draftAmount(draft), 0)
+  if (subtotal === total) {
+    return ''
+  }
+  return [`項目合計 ${unbrokenMoney(subtotal)}`, discount > 0 && `折讓 ${unbrokenMoney(-discount)}`, designCredit > 0 && `設計費折抵 ${unbrokenMoney(-designCredit)}`, tax > 0 && `營業稅 ${unbrokenMoney(tax)}`].filter(Boolean).join('・')
+}
+
 function knownMilestones(payments: Payments | null): Payments['milestones'] | null {
   return payments && Array.isArray(payments.milestones) ? payments.milestones : null
 }
@@ -174,6 +182,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const pricing = quote?.status === 'draft' || quote?.status === 'sent'
   const paymentsInfo = useLoaded(caseId && pricing ? `payments:${caseId}` : null, () => casePageApi.listPayments(caseId ?? 0))
   const payments = paymentsInfo.value
+  const [barAdd, setBarAdd] = useState<HTMLElement | null>(null)
   const typed = useRef(0)
   const sending = useSingleRun()
   const revising = useSingleRun()
@@ -772,6 +781,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               lists={lists}
               menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
               deskNote={deskNote}
+              bar={{ add: barAdd, note: deskNote }}
               onDiscount={() => revealField(discountInput.current)}
               onChange={changeItems}
             />
@@ -796,7 +806,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               budget={caseData?.budget}
               budgetText={caseData?.budgetQuote?.budgetText}
               total={amounts.total}
-              quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
+              quoteLabel={quote.status === 'draft' ? undefined : (quote.taxRate ?? 0) > 0 ? '目前報價（含稅）' : '目前報價'}
               note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
               items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
               trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
@@ -804,7 +814,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
             {comparison && (
               <div ref={estimateBox} tabIndex={-1}>
-                <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
+                <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} shownTotal={quote.status === 'draft' ? amounts.total : undefined} />
               </div>
             )}
             {!pricesFirst && crewPrices}
@@ -957,7 +967,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               notice={notice}
               save={{ state: saveState, dirty, stashedAt }}
               onJump={(cells) => editor.current?.revealCells(cells)}
+              breakdown={breakdownText(drafts, amounts)}
               noteRef={setDeskNote}
+              addRef={setBarAdd}
             />
           ) : (
             awaitingClient &&

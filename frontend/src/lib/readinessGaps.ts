@@ -15,13 +15,16 @@ export function withoutDrawingUpdates(readiness: CrewReadiness | undefined): Cre
   return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
 }
 
-export function withoutRepeatedIssues(readiness: CrewReadiness[]): CrewReadiness[] {
-  const told = new Set<number | undefined>()
+const toldOnce: ReadonlySet<ReadinessGap['kind']> = new Set(['issue', 'rework', 'unreported', 'photos', 'drawing'])
+
+export function withoutRepeatedGaps(readiness: CrewReadiness[]): CrewReadiness[] {
+  const told = new Set<string>()
+  const about = ({ kind, id }: ReadinessGap) => `${kind}-${id}`
   return [...readiness]
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
     .map((crew) => {
-      const gaps = crew.gaps.filter((gap) => gap.kind !== 'issue' || !told.has(gap.id))
-      gaps.filter((gap) => gap.kind === 'issue').forEach((gap) => told.add(gap.id))
+      const gaps = crew.gaps.filter((gap) => !toldOnce.has(gap.kind) || !told.has(about(gap)))
+      gaps.forEach((gap) => told.add(about(gap)))
       return { ...crew, gaps }
     })
     .filter((crew) => crew.gaps.length > 0)
