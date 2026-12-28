@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
-import type { PayoutBoard, PayoutExpense, PayoutPayee, PendingCrewClaim } from '../../api/types.ts'
+import type { PayoutBoard, PayoutExpense, PayoutPayee } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { chosenOf, firstChoice, payeesWhen, sumOfItems, usualItems } from '../../lib/payouts.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -8,8 +8,8 @@ import Money from '../Money.tsx'
 import MoneyFold from '../MoneyFold.tsx'
 import PayeePick from './PayeePick.tsx'
 import PayoutTape from './PayoutTape.tsx'
+import PendingClaims from './PendingClaims.tsx'
 import { formatDay } from '../../lib/dateText.ts'
-import { crewClaimsAnchor } from '../../lib/casePlaces.ts'
 
 function Balance({ now, total }: { now: number; total: number }) {
   const left = now - total
@@ -19,40 +19,6 @@ function Balance({ now, total }: { now: number; total: number }) {
     <PayoutTape label={answer} filled={total} total={Math.max(now, 0)} over={over}>
       <span className={over ? 'text-danger' : undefined}>{answer}</span>
     </PayoutTape>
-  )
-}
-
-function PendingClaims({ claims }: { claims: PendingCrewClaim[] }) {
-  if (claims.length === 0) {
-    return null
-  }
-  return (
-    <section className="stack" aria-label="師傅請款，還沒核對">
-      <h2 className="section-title">
-        <span>師傅請款，還沒核對</span>
-        <Money amount={sumOfItems(claims)} />
-      </h2>
-      <p className="hint">核對並記成支出後，才會列進要付的名單。</p>
-      <ul className="group">
-        {claims.map(({ id, caseId, caseName, trade, payee, amount }) => (
-          <li key={id}>
-            <Link className="group__link" to={`/cases/${caseId}?tab=expenses#${crewClaimsAnchor}`}>
-              <span className="group__main">
-                <span className="group__title">{payee}</span>
-                <span className="muted">{[caseName, trade].filter(Boolean).join('・')}</span>
-              </span>
-              <span className="payout-claim__amount">
-                <Money amount={amount} />
-                <span className="muted">去核對</span>
-              </span>
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 

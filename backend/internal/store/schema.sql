@@ -2384,3 +2384,8 @@ CREATE TABLE IF NOT EXISTS case_door_confirmations (
 );
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS door_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS door_count BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS crew_pay_notices (
+    expense_id BIGINT PRIMARY KEY REFERENCES case_expenses(id) ON DELETE CASCADE,
+    by_cash BOOLEAN NOT NULL DEFAULT FALSE,
+    settled_at TEXT
+);

@@ -1674,7 +1674,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments; caseArchived?: boolean }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number }
 
@@ -5176,7 +5176,7 @@ export type Payout = {
   toldAt: string | null
 }
 
-export type PendingCrewClaim = { id: number; caseId: number; caseName: string; crewAssignmentId: number; trade: string; payee: string; amount: number }
+export type PendingCrewClaim = { id: number; caseId: number; caseName: string; crewAssignmentId: number; trade: string; payee: string; amount: number; person: string; personName: string; caseArchived?: boolean }
 
 export type PayoutBoard = { today: string; weekEnd: string; payees: PayoutPayee[]; payouts: Payout[]; pendingClaims: PendingCrewClaim[]; cashNow: number | null }
 
@@ -5186,7 +5186,7 @@ export type PayoutsInput = { expenses: PayoutExpense[] }
 
 export type PayoutPaidInput = { paidOn: string; byCash: boolean }
 
-export type PayoutsFinishInput = { ids: number[] }
+export type PayoutsFinishInput = { ids: number[]; noNotice: boolean }
 export type SiteWallVisit = { id: number; startsOn: string; endsOn: string; done: boolean }
 
 export type SiteWallTrade = {
@@ -5431,7 +5431,7 @@ export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: bo
 export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null; photoIds: number[] }
 export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
 export type WrapUpDelivery = MaterialOrder & { caseName: string }
-export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[] }
+export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[]; payNotices: PayNotice[] }
 export type CrewPricePastedLine = { lineId: number; name: string; spec: string; space: string; unit: string; quantityMilli: number; pricedQuantityMilli: number; unitPrice: number; declined: boolean }
 
 export type CrewPricePasteInput = {
@@ -5573,3 +5573,6 @@ export type ShareCrewDoors = {
   version?: number
   revising?: boolean
 }
+export type PayNotice = { name: string; paidOn: string; byCash?: boolean; total: number; items: Payable[] }
+export type PayNoticeState = 'waiting' | 'told' | 'notNeeded'
+export type PayNoticesInput = { expenseIds: number[]; state: PayNoticeState }

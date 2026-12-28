@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { boardOf, payableOf, payeeOf, payoutOf } from '../test/payouts.ts'
 import { duePayables } from './expenses.ts'
-import { chosenOf, dueText, firstChoice, nextWaiting, payeesWhen, payoutNotice, stepOf, usualItems, whatFor } from './payouts.ts'
+import { chosenOf, dueText, firstChoice, nextWaiting, paidNotice, payeesWhen, stepOf, usualItems, whatFor } from './payouts.ts'
 
-const ming = payeeOf('阿明', [payableOf(1, '阿明', 30000, '2026-12-23'), payableOf(2, '阿明', 12000, '2026-12-27', { caseName: '林宅' }), payableOf(3, '阿明', 9000, '2027-01-08')])
+const ming = payeeOf('阿明', [payableOf(1, '阿明', 30000, '2026-12-23'), payableOf(2, '阿明', 12000, '2026-12-27', { caseId: 2, caseName: '林宅' }), payableOf(3, '阿明', 9000, '2027-01-08')])
 const chen = payeeOf('陳師傅', [payableOf(4, '陳師傅', 50000, '2026-12-26')])
 const store = payeeOf('特力屋', [payableOf(5, '特力屋', 800)])
 const board = boardOf({ payees: [store, chen, ming] })
@@ -87,11 +87,11 @@ describe('where a round continues', () => {
 
 it('writes one notice for the whole transfer and never says a cash payment was wired', () => {
   const items = ming.items.slice(0, 2)
-  const wired = payoutNotice(payoutOf(1, '阿明', items, { paidOn: '2026-12-25' }))
+  const wired = paidNotice(payoutOf(1, '阿明', items, { paidOn: '2026-12-25' }))
   expect(wired).toContain('以下款項已於 12/25 匯出，共 NT$ 42,000')
   expect(wired).toContain('王宅')
   expect(wired).toContain('林宅')
-  const cash = payoutNotice(payoutOf(1, '阿明', items, { paidOn: '2026-12-25', byCash: true }))
+  const cash = paidNotice(payoutOf(1, '阿明', items, { paidOn: '2026-12-25', byCash: true }))
   expect(cash).toContain('現金')
   expect(cash).not.toContain('匯出')
 })

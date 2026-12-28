@@ -20,6 +20,7 @@ func (a *api) registerPayouts(mux *http.ServeMux) {
 		"POST /api/payouts/{id}/refresh": a.changePayoutWith(a.store.RefreshPayout),
 		"POST /api/payouts/{id}/told":    a.changePayoutWith(a.store.TellPayout),
 		"DELETE /api/payouts/{id}":       a.changePayoutWith(a.store.DropPayout),
+		"PUT /api/pay-notices":           a.settlePayNotices,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -78,6 +79,18 @@ func (a *api) finishPayouts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.respondPayouts(w, r, a.store.FinishPayouts(r.Context(), input))
+}
+
+func (a *api) settlePayNotices(w http.ResponseWriter, r *http.Request) {
+	var input store.PayNoticesInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SettlePayNotices(r.Context(), input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) payPayout(w http.ResponseWriter, r *http.Request) {

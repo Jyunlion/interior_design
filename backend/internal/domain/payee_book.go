@@ -66,3 +66,11 @@ func (book PayeeBook) PersonKey(payee string) string {
 	}
 	return "name:" + payeeKey(payee)
 }
+
+func (book PayeeBook) PersonKeyAt(payee, place string) string {
+	key := book.PersonKey(payee)
+	if len(book.owners[payeeKey(payee)]) > 1 {
+		return key + "@" + place
+	}
+	return key
+}

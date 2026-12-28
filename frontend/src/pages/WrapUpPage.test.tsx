@@ -20,7 +20,7 @@ const site = { caseId: 1, caseName: '王宅', log: null, photoIds: [21, 22] }
 const orders = [1, 2, 3, 4].map((id) => ({ id, caseId: 1, caseName: '王宅', item: `料 ${id}`, vendor: '大同', note: '', trade: '' }))
 
 function put(wrapUp: object, reminders: object = {}) {
-  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], ...wrapUp }
+  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], ...wrapUp }
   answers[`/day-reminders?day=${tomorrow}`] = { crews: [], appointments: [], ...reminders }
 }
 
@@ -219,6 +219,45 @@ describe('今天收尾', () => {
     expect(screen.getByRole('button', { name: '記支出：料 2' })).toBeVisible()
     expect(screen.getByText('不用記支出的 3 件')).toBeVisible()
     expect(sent).toEqual([])
+  })
+
+  const paidTo = (id: number, name: string) => ({ name, paidOn: day, total: 5000, items: [{ expenseId: id, caseId: 1, caseName: '王宅', payee: name, trade: '水電', amount: 5000, spentOn: day, paidOn: day, note: '' }] })
+
+  it('付了款還沒通知的，傳 LINE 就收好，復原會再列；略過不算收好', async () => {
+    put({ payNotices: [paidTo(31, '阿明')] })
+    open()
+    const line = await screen.findByRole('link', { name: 'LINE 傳付款通知：阿明' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toContain('匯出，共 NT$ 5,000')
+    expect(screen.queryByRole('button', { name: /位都不用通知/ })).toBeNull()
+    await press(/^今天先略過：阿明/)
+    expect(screen.getByRole('status')).toHaveTextContent('還有 1 位師傅沒通知付款')
+    expect(screen.queryByText(/都收好了|收完了/)).toBeNull()
+    fireEvent.click(screen.getByText('今天略過的 1 件'))
+    await press(/^復原：阿明/)
+    await share('LINE 傳付款通知：阿明')
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    await press('復原：付款通知傳給阿明了')
+    expect(await screen.findByRole('link', { name: 'LINE 傳付款通知：阿明' })).toBeVisible()
+    expect(sent).toEqual([
+      { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'told' } },
+      { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'waiting' } },
+    ])
+  })
+
+  it('很多位沒通知先列三位，可以一次標都不用通知', async () => {
+    put({ payNotices: [31, 32, 33, 34, 35].map((id) => paidTo(id, `師傅${id}`)) })
+    open()
+    expect(await screen.findAllByRole('link', { name: /^LINE 傳付款通知/ })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /還有 2 位還沒通知/ })).toBeVisible()
+    await press('不用通知：師傅31')
+    await screen.findByText('不用通知師傅31')
+    down = '/pay-notices'
+    await press('這 4 位都不用通知')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    down = ''
+    await press('這 4 位都不用通知')
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    expect(sent.at(-1)?.body).toEqual({ expenseIds: [32, 33, 34, 35], state: 'notNeeded' })
   })
 
   it('寫到一半的支出接著寫', async () => {
