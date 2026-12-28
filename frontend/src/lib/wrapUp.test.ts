@@ -26,7 +26,7 @@ const siteVisit = (extra: Partial<SiteVisit> = {}) =>
   ({ caseName: '王宅', day: today, crews: [], photos: [], spots: [], defects: [], issues: [], measures: [], items: [], todos: [{ id: 1, title: '帶鑰匙', dueOn: today, done: true }, { id: 2, title: '量門寬', dueOn: today, done: false }], ...extra }) as unknown as SiteVisit
 
 function sources(extra: Partial<WrapUpSources> = {}, wrapUp: Partial<WrapUpSources['wrapUp']> = {}): WrapUpSources {
-  return { wrapUp: { day: today, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], ...wrapUp }, reminders: { crews: [], appointments: [] }, schedule: [], visits: [], drafts: [], reminded: [], ...extra }
+  return { wrapUp: { day: today, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], leaves: null, ...wrapUp }, reminders: { crews: [], appointments: [] }, schedule: [], visits: [], drafts: [], reminded: [], ...extra }
 }
 
 const keys = (of: WrapUpSources, skips: string[] = []) => wrapUpItems(of, skips).map(({ key }) => key)
@@ -39,6 +39,20 @@ describe('今天還沒收的事', () => {
   it('會影響明天的排在前面', () => {
     const all = sources({ reminders: { crews: [crew()], appointments: [meeting()] }, visits: [{ caseId: 1, visit: siteVisit(), ticks: {} }], schedule: [onSiteToday] }, { agreements: [agreement()], deliveries: [delivery] })
     expect(wrapUpItems(all, []).map(({ kind }) => kind)).toEqual(['crew', 'appointment', 'visit', 'agreement', 'log', 'delivery'])
+  })
+
+  it('點工或今天完工的師傅離開前沒人確認才列，一案一列', () => {
+    const visit = (extra: Partial<CrewAssignment>) => ({ ...onSiteToday, caseId: 1, trade: '泥作', crewName: '阿德', doneAt: null, dayRate: 2800, laborDays: [], ...extra }) as CrewAssignment
+    const rows = (schedule: CrewAssignment[], leaves: WrapUpSources['wrapUp']['leaves']) => wrapUpItems(sources({ schedule }, { leaves }), []).filter(({ kind }) => kind === 'leave').map(({ key, title, detail }) => [key, title, detail])
+    const crews = [visit({}), visit({ id: 6, trade: '木作', crewName: '老林', dayRate: undefined })]
+    const at = '2026-12-26T09:20:00Z'
+    expect(rows(crews, [])).toEqual([['leave-1', '王宅離開前沒人確認', '水、電、門、垃圾・今天泥作 阿德在場']])
+    expect(rows(crews, [{ caseId: 1, crew: '泥作 阿德', at, last: false }])).toEqual([['leave-1', '王宅沒人說門鎖了', '泥作 阿德 17:20 說都好了，那時還有人在']])
+    expect(rows(crews, [{ caseId: 1, crew: '泥作 阿德', at, last: true }])).toEqual([])
+    expect(rows(crews, null)).toEqual([])
+    expect(rows([crews[1]], [])).toEqual([])
+    expect(rows([visit({ dayRate: undefined, doneAt: at })], [])).toHaveLength(1)
+    expect(rows([visit({ offDays: [{ date: today, reason: '週日' }] })], [])).toEqual([])
   })
 
   it('明天進場的師傅缺的圖一案一列、不能略過，還沒看過的修改略過後不說收完了', () => {

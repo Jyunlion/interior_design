@@ -81,6 +81,7 @@ var designerPageSources = map[string]string{
 	"/crews/{crewId}":                         "src/pages/CrewsPage.tsx",
 	"/studio/care-guides":                     "src/pages/CareGuidesPage.tsx",
 	"/studio/work-standards":                  "src/pages/WorkStandardsPage.tsx",
+	"/studio/leave-checks":                    "src/pages/LeaveChecksPage.tsx",
 	"/studio/take-over-checks":                "src/pages/TakeOverChecksPage.tsx",
 	"/studio/photo-lists":                     "src/pages/PhotoListsPage.tsx",
 	"/studio/todo-templates":                  "src/pages/TodoTemplatesPage.tsx",

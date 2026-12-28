@@ -1,7 +1,7 @@
-import type { CrewDoneInput, CrewRescheduleInput, CrewStatementShare, CrewScheduleShare, ShareView, CrewInsuranceInput, CrewScheduleLaborInput, CrewReworkDoneInput, CrewRequestInput, CrewIssueInput, CrewClaimInput, PunchFixInput, CrewLeftoverInput, CrewStatementReplyInput, CrewPayAckInput, CrewLaborReportInput, CrewPriceReplyInput, CrewWorkOrderObjectionInput, TakeOverInput } from './types.ts'
+import type { CrewDoneInput, CrewRescheduleInput, CrewStatementShare, CrewScheduleShare, ShareView, CrewInsuranceInput, CrewScheduleLaborInput, CrewReworkDoneInput, CrewRequestInput, CrewIssueInput, CrewClaimInput, PunchFixInput, CrewLeftoverInput, CrewStatementReplyInput, CrewPayAckInput, CrewLaborReportInput, CrewPriceReplyInput, CrewWorkOrderObjectionInput, TakeOverInput, LeaveInput } from './types.ts'
 import { request } from './request.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { crewDoneInput, crewRescheduleInput, crewLeftoverInput, crewStatementReplyInput, punchFixInput, crewRequestInput, crewClaimInput, crewPayAckInput, crewLaborReportInput, crewScheduleLaborInput, crewReworkDoneInput, crewIssueInput, crewChangesSeenInput, crewPriceReplyInput, crewWorkOrderObjectionInput, workOrderConfirmInput, takeOverInput } from './shareInputs.ts'
+import { crewDoneInput, crewRescheduleInput, crewLeftoverInput, crewStatementReplyInput, punchFixInput, crewRequestInput, crewClaimInput, crewPayAckInput, crewLaborReportInput, crewScheduleLaborInput, crewReworkDoneInput, crewIssueInput, crewChangesSeenInput, crewPriceReplyInput, crewWorkOrderObjectionInput, workOrderConfirmInput, takeOverInput, leaveInput } from './shareInputs.ts'
 
 export const crewShareApi = {
   confirmCrewChanges: (token: string, seen: string) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/changes-seen`, crewChangesSeenInput({ seen })),
@@ -45,6 +45,7 @@ export const crewShareApi = {
   submitCrewIssue: (token: string, input: CrewIssueInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues`, crewIssueInput(input)),
   takeOverSite: (token: string, input: TakeOverInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/take-over`, takeOverInput(input)),
+  leaveSite: (token: string, input: LeaveInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leave`, leaveInput(input)),
   withdrawCrewIssue: (token: string, id: number) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues/${id}/withdraw`),
   uploadCrewClaimPhoto: (token: string, file: File) => {
@@ -72,6 +73,8 @@ export const crewShareApi = {
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name, seen }),
   reportCrewScheduleLabor: (token: string, visitId: number, input: CrewScheduleLaborInput) =>
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/labor`, crewScheduleLaborInput(input)),
+  leaveScheduledSite: (token: string, visitId: number, input: LeaveInput) =>
+    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/leave`, leaveInput(input)),
   setCrewScheduleInsurance: (token: string, input: CrewInsuranceInput) =>
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/insurance`, crewInsuranceInput(input)),
   replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>

@@ -132,6 +132,8 @@ var tableLabels = map[string]string{
 	"studio_work_standards":      "各工種施工要求",
 	"studio_take_over_checks":    "接手前要看的地方",
 	"crew_take_overs":            "師傅接手前看過的紀錄",
+	"studio_leave_checks":        "離開前要看的地方",
+	"site_leave_checks":          "離開工地前看過的紀錄",
 	"crew_photo_items":           "隱蔽工程要拍的項目",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",

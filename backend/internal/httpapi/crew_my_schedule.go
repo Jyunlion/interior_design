@@ -53,6 +53,7 @@ func (a *api) registerCrewScheduleShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}/schedule.ics", a.crewScheduleCalendar)
 	mux.HandleFunc("POST /api/share/{token}/visits/{id}/confirm", a.limitShareWrite(a.confirmCrewScheduleVisit))
 	mux.HandleFunc("POST /api/share/{token}/visits/{id}/labor", a.limitShareWrite(a.reportCrewScheduleLabor))
+	mux.HandleFunc("POST /api/share/{token}/visits/{id}/leave", a.limitShareWrite(a.leaveScheduledSite))
 }
 
 func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +69,13 @@ func (a *api) reportCrewScheduleLabor(w http.ResponseWriter, r *http.Request) {
 	var input store.CrewScheduleLaborInput
 	a.scheduleVisitAction(w, r, &input, func(token string, id int64) error {
 		return a.store.ReportCrewScheduleLabor(r.Context(), token, id, input)
+	})
+}
+
+func (a *api) leaveScheduledSite(w http.ResponseWriter, r *http.Request) {
+	var input store.LeaveInput
+	a.scheduleVisitAction(w, r, &input, func(token string, id int64) error {
+		return a.store.LeaveSiteFromSchedule(r.Context(), token, id, input)
 	})
 }
 

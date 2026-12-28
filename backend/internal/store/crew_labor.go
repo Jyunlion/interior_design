@@ -25,6 +25,7 @@ type CrewLaborDay struct {
 	ReportedBy  string     `json:"reportedBy"`
 	ReportedAt  time.Time  `json:"reportedAt"`
 	CorrectedAt *time.Time `json:"correctedAt"`
+	Leave       *SiteLeave `json:"leave,omitempty"`
 }
 
 type CrewLaborReportInput struct {
@@ -39,20 +40,21 @@ type CrewLaborDayInput struct {
 	Note    string `json:"note"`
 }
 
-const crewLaborDayColumns = `d.crew_assignment_id, d.work_on, d.workers, d.note, d.reported_by, d.reported_at, d.corrected_at`
+const crewLaborDayColumns = `d.crew_assignment_id, d.work_on, d.workers, d.note, d.reported_by, d.reported_at, d.corrected_at, COALESCE((SELECT ` + siteLeaveJSON + ` FROM site_leave_checks v WHERE v.crew_assignment_id = d.crew_assignment_id AND v.work_on = d.work_on), '')`
 
 func scanCrewLaborDay(row rowScanner) (int64, CrewLaborDay, error) {
 	var assignmentID int64
 	var day CrewLaborDay
-	var reportedAt string
+	var reportedAt, leave string
 	var correctedAt sql.NullString
-	err := row.Scan(&assignmentID, &day.WorkOn, &day.Workers, &day.Note, &day.ReportedBy, &reportedAt, &correctedAt)
+	err := row.Scan(&assignmentID, &day.WorkOn, &day.Workers, &day.Note, &day.ReportedBy, &reportedAt, &correctedAt, &leave)
 	if err != nil {
 		return 0, day, err
 	}
 	day.ReportedAt = mustParseTime(reportedAt)
 	day.CorrectedAt = parseTime(correctedAt)
-	return assignmentID, day, nil
+	day.Leave, err = decodeSiteLeave(leave)
+	return assignmentID, day, err
 }
 
 func (s *Store) laborDaysByAssignment(ctx context.Context, scope caseScope) (map[int64][]CrewLaborDay, error) {

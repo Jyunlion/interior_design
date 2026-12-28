@@ -36,6 +36,20 @@ func (p shareProbe) fewestFirstOpenRoundTrips(client *testClient, token string, 
 	return fewest
 }
 
+func TestAskingBeforeLeavingAddsNoRoundTripToTheCrewLink(t *testing.T) {
+	t.Parallel()
+	probe := newShareProbe(t)
+	site := probe.tc.siteToLeave()
+	probe.counter.latency.Store(int64(simulatedDatabaseRoundTrip))
+	budget := firstOpenRoundTripBudgets[store.ShareCrew]
+	if roundTrips := probe.fewestFirstOpenRoundTrips(probe.tc.anonymous(), site.token, budget); roundTrips > budget {
+		t.Errorf("first open of a crew link that asks before leaving took %d database round trips, budget %d", roundTrips, budget)
+	}
+	if probe.tc.shareView(site.token).Crew.Leave == nil {
+		t.Fatal("the link does not ask before leaving")
+	}
+}
+
 func TestFirstOpenOfShareLinksReadsTogether(t *testing.T) {
 	t.Parallel()
 	probe := newShareProbe(t)
