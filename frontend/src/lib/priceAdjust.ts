@@ -11,7 +11,6 @@ export type PriceAdjustSettings = {
   direction: PriceAdjustDirection
   value: string
   includeCost: boolean
-  keepPrice?: boolean
 }
 
 export type PriceAdjustRule = { mode: PriceAdjustMode; value: number }
