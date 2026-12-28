@@ -33,7 +33,7 @@ only point here. Keep it short: every line costs context in every session.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
 - The backend rejects unknown JSON fields, so frontend create/update payloads go through the field lists in `frontend/src/api/inputs.ts` (used only by lazy pages: `pageInputs.ts`; share pages: `shareInputs.ts`; portfolio: `portfolioInputs.ts`); `frontend_contract_test.go` checks them against the Go input structs. Add new input types to both.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
-- The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
+- The frontend predates the shadcn/ui + Tailwind default and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous <!-- autonomous | involved -->
 - Never import designer code, even dynamically, from `src/api/request.ts` or other modules share pages reach: it lands in the `shared` chunk clients download. Playwright blocks service workers by default; only `open-offline.spec.ts` allows them.
 - E2E specs (`frontend/e2e/`): add one only for a new journey between roles or for something only a real browser shows. Never delete coverage just to save time. `logIn` signs in through the API and opens no page: call `page.goto` next. A visit seeded relative to today needs `sundayWork: true` when the test counts its days or first working day, or it fails whenever that date is a Sunday.
