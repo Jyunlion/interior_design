@@ -141,6 +141,9 @@ func seedEveryBackupTable(tc *testClient) {
 	var springNotice store.StopNotice
 	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: "春節停工公告", StartsOn: "2027-02-05", EndsOn: "2027-02-14", Message: "期間暫停施工", CaseIDs: []int64{caseID}}, http.StatusCreated, &springNotice)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/stop-notices/%d/sent", springNotice.ID), store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	var away store.AwayPeriod
+	tc.do(http.MethodPost, "/api/away-periods", store.AwayPeriodInput{StartsOn: "2027-03-02", EndsOn: "2027-03-04", Note: "回老家"}, http.StatusCreated, &away)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/away-periods/%d/sent", away.ID), store.AwaySentInput{Person: fmt.Sprintf("case:%d", caseID)}, http.StatusOK, nil)
 	tc.confirmedQuoteVersion(caseID,
 		costedItem("水電", "總開關箱", "組", 1000, "", ""),
 		costedItem("水電", "浴室插座", "組", 2000, "", ""),

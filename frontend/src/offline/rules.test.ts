@@ -6,7 +6,7 @@ const now = Date.parse('2026-12-24T06:05:00Z')
 const minutesAgo = (minutes: number) => taipeiMinute(now - minutes * 60_000)
 
 describe('what may be kept on the phone', () => {
-  it.each(['/api/cases', '/api/cases/12', '/api/cases/12/schedule', '/api/cases/12/outlets', '/api/cases/12/site-visit', '/api/cases/12/showroom-trip', '/api/crew-contacts', '/api/appointments?from=2026-12-24&to=2026-12-24'])('keeps %s', (path) => {
+  it.each(['/api/cases', '/api/cases/12', '/api/cases/12/schedule', '/api/cases/12/outlets', '/api/cases/12/site-visit', '/api/cases/12/showroom-trip', '/api/crew-contacts', '/api/away-periods', '/api/appointments?from=2026-12-24&to=2026-12-24'])('keeps %s', (path) => {
     expect(isKeptAnswer(path)).toBe(true)
   })
 

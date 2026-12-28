@@ -4,7 +4,7 @@ import type { ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
-import { addDays } from '../../lib/dateText.ts'
+import { addDays, formatDay } from '../../lib/dateText.ts'
 
 const noop = () => undefined
 
@@ -38,6 +38,19 @@ describe('OnsiteAppointments', () => {
     expect(within(section).getByText('請留人開門')).toBeTruthy()
     expect(within(section).getByRole('link', { name: '把「選材」加入行事曆' })).toHaveAttribute('href', '/api/share/tok/appointments/3/calendar.ics')
     expect(within(section).queryByRole('link', { name: '把「已過的丈量」加入行事曆' })).toBeNull()
+  })
+
+  it('改時間不提供設計師不在的日子，自己選到會先說', () => {
+    const today = todayInTaipei()
+    const daysAway = [{ startsOn: addDays(today, 1), endsOn: addDays(today, 1) }]
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 3), agreed: true, daysAway })]} />)
+    fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
+    expect(screen.queryByRole('button', { name: '明天' })).toBeNull()
+    expect(screen.getByRole('button', { name: '後天' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('想改的日期'), { target: { value: daysAway[0].startsOn } })
+    expect(screen.getByText(`設計師 ${formatDay(daysAway[0].startsOn)}不在，請改選別天。只有這天方便也可以送出，設計師會再跟您說。`)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('想改的日期'), { target: { value: addDays(today, 4) } })
+    expect(screen.queryByText(/設計師 .*不在/)).toBeNull()
   })
 
   it('tells LINE users to open the default browser but still offers the calendar link', () => {

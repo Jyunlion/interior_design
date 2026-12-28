@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { BackupStatus, Studio, StudioLogo } from '../../api/types.ts'
+import { daysAwayPath } from '../../lib/awayDays.ts'
 import { backupNote, isFormPart, type RowNote, type StudioPart, studioPartTitles, studioRowNote, wordingNote } from '../../lib/studioParts.ts'
 import { type OverviewRow, useStudioOverview } from '../../lib/useStudioOverview.ts'
 import SampleCaseButton from '../SampleCaseButton.tsx'
@@ -20,7 +21,7 @@ const groups: { title: string; rows: Row[] }[] = [
       { to: '/studio/care-guides', title: '保養與使用須知', note: 'careGuides' },
     ],
   },
-  { title: '行程', rows: [{ to: '/studio/stop-notices', title: '停工公告', note: 'stopNotices' }, 'calendar'] },
+  { title: '行程', rows: [{ to: '/studio/stop-notices', title: '停工公告', note: 'stopNotices' }, { to: daysAwayPath, title: '我不在的日子', note: 'daysAway' }, 'calendar'] },
   { title: '資料與登入', rows: ['backup', 'devices'] },
 ]
 

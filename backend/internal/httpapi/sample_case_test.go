@@ -107,6 +107,9 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 	paths = append(paths, fmt.Sprintf("/api/schedule/%d/stand-in", env.newVisit(env.newCase("要找師傅的案子"), store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-10"})))
 	paths = append(paths, fmt.Sprintf("/api/phone-agreements/draft?contact=%d", contact.ID))
 	paths = append(paths, calendarPath(env.calendarFeedToken(http.MethodPost)))
+	var away store.AwayPeriod
+	env.do(http.MethodPost, "/api/away-periods", store.AwayPeriodInput{StartsOn: "2026-11-20", EndsOn: "2027-01-10"}, http.StatusCreated, &away)
+	paths = append(paths, "/api/away-periods", fmt.Sprintf("/api/away-periods/%d", away.ID))
 	for _, kind := range []string{"schedule", "statement"} {
 		var link shareLinkResponse
 		env.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/%s-link", contact.ID, kind), nil, http.StatusOK, &link)
@@ -116,7 +119,7 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 	for _, path := range paths {
 		before[path] = env.read(path)
 	}
-	for path, want := range map[string]string{"/api/receivables": "信義區老屋翻新", "/api/crews": "阿昌師傅", "/api/activity": "信義區老屋翻新", paths[len(paths)-3]: "信義區老屋翻新"} {
+	for path, want := range map[string]string{fmt.Sprintf("/api/away-periods/%d", away.ID): "信義區老屋翻新", "/api/receivables": "信義區老屋翻新", "/api/crews": "阿昌師傅", "/api/activity": "信義區老屋翻新", paths[len(paths)-3]: "信義區老屋翻新"} {
 		if !strings.Contains(before[path], want) {
 			t.Fatalf("%s does not show the real case: %s", path, before[path])
 		}

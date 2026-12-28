@@ -206,6 +206,19 @@ func OffDaysInRange(start, end, reason string) []OffDay {
 	return days
 }
 
+func WorkingDaysWithin(start, end string, offDays []OffDay) (first, last string) {
+	for _, date := range datesBetween(start, end) {
+		if slices.ContainsFunc(offDays, func(off OffDay) bool { return off.Date == date }) {
+			continue
+		}
+		if first == "" {
+			first = date
+		}
+		last = date
+	}
+	return first, last
+}
+
 func (c WorkCalendar) CrewOffDaysBetween(start, end string, sundayWork bool) []OffDay {
 	return c.ForCrew(sundayWork).OffDaysBetween(start, end)
 }

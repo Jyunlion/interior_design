@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client.ts'
-import type { Appointment, Case, CrewAssignment, MaterialDelivery } from '../api/types.ts'
+import type { Appointment, AwayPeriod, Case, CrewAssignment, MaterialDelivery } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { lastVisitDay } from '../lib/todayAgenda.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -18,7 +18,7 @@ function visit(id: number, startsAt: string, title: string, extra: Partial<Appoi
 
 const caseWith = (deliveriesToday?: MaterialDelivery[]) => ({ id: 1, name: '王宅', summary: { deliveriesToday } }) as unknown as Case
 
-type Answers = { visits?: Appointment[] | Error; crews?: CrewAssignment[] | Error }
+type Answers = { away?: AwayPeriod[]; visits?: Appointment[] | Error; crews?: CrewAssignment[] | Error }
 
 function stubToday(answers: Answers, now = '2026-12-23T02:00:00Z') {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -28,7 +28,7 @@ function stubToday(answers: Answers, now = '2026-12-23T02:00:00Z') {
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       calls.push(String(input))
-      const body = (String(input).includes('/appointments') ? answers.visits : answers.crews) ?? []
+      const body = (String(input).includes('/away-periods') ? answers.away : String(input).includes('/appointments') ? answers.visits : answers.crews) ?? []
       const failed = body instanceof Error
       return Promise.resolve(new Response(JSON.stringify(failed ? { error: '壞了' } : body), { status: failed ? 500 : 200, headers: { 'Content-Type': 'application/json' } }))
     }),
@@ -69,6 +69,24 @@ describe('TodayAgenda', () => {
   })
 
   it.each([
+    ['前一天', '2026-12-24', '2026-12-26', '明天起不在：12/24（四）～12/26（六） ›'],
+    ['不在的期間', '2026-12-22', '2026-12-24', '這幾天不在，12/25（五）回來 ›'],
+    ['最後一天', '2026-12-23', '2026-12-23', '今天不在，明天回來 ›'],
+  ])('%s有一行說不在，不露出備註', async (_, startsOn, endsOn, text) => {
+    stubToday({ away: [{ id: 1, startsOn, endsOn, note: '回診' }] })
+    renderAgenda([])
+    expect(await screen.findByRole('link', { name: text })).toHaveAttribute('href', '/studio/days-away')
+    expect(screen.queryByText(/回診/)).toBeNull()
+  })
+
+  it('還有兩天以上或已經回來時不說', async () => {
+    stubToday({ away: [{ id: 1, startsOn: '2026-12-25', endsOn: '2026-12-26', note: '' }, { id: 2, startsOn: '2026-12-20', endsOn: '2026-12-22', note: '' }] })
+    renderAgenda()
+    expect(await screen.findByText('今天沒有排行程')).toBeVisible()
+    expect(screen.queryByRole('link', { name: /不在/ })).toBeNull()
+  })
+
+  it.each([
     ['一個工地直接開那案', [crew(5, '木作', '2026-12-20', '2026-12-28')], [], '/cases/1/site-visit'],
     ['兩個工地先選', [crew(5, '木作', '2026-12-20', '2026-12-28')], [visit(1, '15:00', '討論')], '/site-visit'],
   ])('到場清單：%s', async (_, crews, visits, path) => {
@@ -97,8 +115,8 @@ describe('TodayAgenda', () => {
     expect(screen.getByRole('link', { name: /^到貨/ })).toHaveAttribute('href', '/cases/1?tab=selections#material-orders')
     expect(screen.getByRole('link', { name: /^11:00/ })).toHaveAttribute('href', '/intakes?open=9')
     expect(screen.getAllByRole('link', { name: '準備這次要談的：林宅' })[0]).toHaveAttribute('href', '/cases/2/agenda?from=home')
-    expect(calls).toHaveLength(2)
-    expect(calls.map((url) => url.split('?')[1]).sort()).toEqual(['from=2026-12-23&to=2026-12-23', 'from=2026-12-23&to=2027-01-05'])
+    expect(calls).toHaveLength(3)
+    expect(calls.flatMap((url) => url.split('?')[1] ?? []).sort()).toEqual(['from=2026-12-23&to=2026-12-23', 'from=2026-12-23&to=2027-01-05'])
     expect(screen.queryByText(/今天沒有/)).toBeNull()
   })
 
@@ -178,7 +196,7 @@ describe('TodayAgenda', () => {
   it('stays away for an account without cases or visits', async () => {
     const calls = stubToday({})
     renderAgenda([])
-    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    await vi.waitFor(() => expect(calls).toHaveLength(3))
     expect(screen.queryByRole('region', { name: '今天的行程' })).toBeNull()
   })
 })

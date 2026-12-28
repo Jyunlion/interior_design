@@ -11,6 +11,7 @@ import { useUndoableUpdate } from '../../lib/useUndoableRemoval.ts'
 import ActionBar from '../ActionBar.tsx'
 import CaseRoomPicks from '../case/CaseRoomPicks.tsx'
 import ErrorText from '../ErrorText.tsx'
+import AwayWarning from '../AwayWarning.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 
 type Props = { caseId: number; room: Showroom; onPlanned: () => void }
@@ -129,6 +130,7 @@ function TripPlan({ caseId, room, onPlanned }: Props) {
           ))}
           <input className="input" type="date" aria-label="哪一天去" required value={day} min={room.day} onChange={(event) => setDay(event.target.value || room.day)} />
         </div>
+        <AwayWarning day={day} />
       </section>
 
       <section className="stack" aria-label="去哪幾家">

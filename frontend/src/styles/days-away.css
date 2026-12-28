@@ -1,0 +1,40 @@
+.away-part {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.away-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.group__item.away-person {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.away-person__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.away-person > .button {
+  flex: none;
+}
+
+.away-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.away-lines a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 0;
+  color: var(--primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}

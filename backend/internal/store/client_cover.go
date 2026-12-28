@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type ClientCover struct {
 	Weekly    []WeeklyReport
 	MoveIn    MoveInPlan
 	Notice    NeighborNoticePlan
+	DaysAway  []ShareAwayDays
 }
 
 type ClientCoverInput struct {
@@ -36,12 +38,12 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	var cover ClientCover
 	var photoID sql.NullInt64
 	var source, label, caption, shiftedAt sql.NullString
-	var weekly, moveIn, notice string
+	var daysAway, weekly, moveIn, notice string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT cover.client_title, cover.client_words, photo.id, photo.source, photo.label, photo.caption, (SELECT created_at FROM crew_shifts WHERE case_id = cover.id),
+		`SELECT cover.client_title, cover.client_words, photo.id, photo.source, photo.label, photo.caption, (SELECT created_at FROM crew_shifts WHERE case_id = cover.id), `+shareAwayDaysJSON+`,
 		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan, cover.neighbor_notice
-		 FROM cases cover LEFT JOIN LATERAL (`+shownClientPhoto+`) photo ON TRUE WHERE cover.id = ?`, caseID, caseID).
-		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &weekly, &moveIn, &notice)
+		 FROM cases cover LEFT JOIN LATERAL (`+shownClientPhoto+`) photo ON TRUE WHERE cover.id = ?`, s.today(), caseID, caseID).
+		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &daysAway, &weekly, &moveIn, &notice)
 	if err != nil {
 		return ClientCover{}, notFoundIfNoRows(err)
 	}
@@ -53,6 +55,9 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	}
 	if cover.Notice, err = parseNeighborNotice(notice); err != nil {
 		return ClientCover{}, err
+	}
+	if err := json.Unmarshal([]byte(daysAway), &cover.DaysAway); err != nil {
+		return ClientCover{}, fmt.Errorf("decode days away: %w", err)
 	}
 	if photoID.Valid {
 		cover.Photo = &ClientPhoto{ID: photoID.Int64, Source: ClientPhotoSource(source.String), Label: label.String, Caption: caption.String}

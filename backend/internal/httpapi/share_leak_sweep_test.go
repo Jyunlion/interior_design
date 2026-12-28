@@ -91,6 +91,7 @@ const (
 	canaryCaseBudget    leakCanary = "case client budget"
 	canaryClientLimit   leakCanary = "most the client said they can pay"
 	canaryOtherNotice   leakCanary = "other case stop notice"
+	canaryAwayNote      leakCanary = "private note of the designer's days away"
 	canaryCrewCHandoff  leakCanary = "crew C handoff note"
 	canaryOtherHandoff  leakCanary = "other case handoff note"
 	canaryCrewCRework   leakCanary = "crew C rework note"
@@ -348,6 +349,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCaseBudget:   "2468013",
 			canaryClientLimit:  "2357911",
 			canaryOtherNotice:  "OTHERNOTICECANARY",
+			canaryAwayNote:     "AWAYNOTECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canarySeenShop: "SEENSHOPCANARY", canarySeenPrice: "6428571", canaryShowroom: "SHOWROOMCANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
 			canaryCrewAMemo: "CREWAMEMOCANARY", canaryPhoneTalk: "PHONETALKCANARY", canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
@@ -783,6 +785,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.tokens[otherFirstLink] = store.ShareCrew
 	seed.tokens[tc.assignmentLink(otherLater)] = store.ShareCrew
 	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: value(canaryOtherNotice), StartsOn: "2026-12-05", EndsOn: "2026-12-08", Message: value(canaryOtherNotice), CaseIDs: []int64{other}}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/away-periods", store.AwayPeriodInput{StartsOn: "2026-12-10", EndsOn: "2026-12-12", Note: value(canaryAwayNote)}, http.StatusCreated, nil)
 	tc.seedPortfolio(caseID, value, seed)
 	return seed
 }

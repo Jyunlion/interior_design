@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
 import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText } from '../../lib/appointments.ts'
+import { awayOn } from '../../lib/awayDays.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 import { missingNameError, useSignerField, type SignerField } from '../../lib/signerName.ts'
 import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -148,6 +150,7 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
   const [startsAt, setStartsAt] = useState(previous?.startsAt ?? '')
   const [message, setMessage] = useState(previous?.message ?? '')
   const [missing, setMissing] = useState('')
+  const away = awayOn(appointment.daysAway, startsOn)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -163,7 +166,7 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label={`想改時間：${appointment.title}`}>
       <p className="hint">設計師確認後會再跟您說。</p>
       <div className="chip-row" role="group" aria-label="快速選日期">
-        {replyDateChips(appointment, today).map((chip) => (
+        {replyDateChips(appointment, today).filter(({ value }) => !awayOn(appointment.daysAway, value)).map((chip) => (
           <button
             key={chip.label}
             type="button"
@@ -185,6 +188,11 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
           <input className="input" type="time" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
         </label>
       </div>
+      {away && (
+        <p className="notice notice--warning" role="status">
+          設計師 {formatDayRange(away.startsOn, away.endsOn)}不在，請改選別天。只有這天方便也可以送出，設計師會再跟您說。
+        </p>
+      )}
       <label className="field">
         <span>想說的話（選填）</span>
         <input

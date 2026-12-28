@@ -708,6 +708,12 @@ var messages = map[string]string{
 	"transfer report is already handled":             "這筆匯款回報已經處理過了",
 	"client has reported a transfer":                 "業主已回報匯款，請先確認收款或刪除回報後再撤回",
 
+	"the note about days away is too long":          "給自己的備註最多 200 字",
+	"a period away is too long":                     "一次最多 62 天",
+	"these days overlap another period away":        "這幾天和另一段不在的日子重疊，請改那一段",
+	"unknown person to tell about days away":        "記不起來這是要告訴誰，請重新整理",
+	"end must not be before start":                  "結束日不能早於開始日",
+	"start and end must be YYYY-MM-DD":              "請選開始和結束的日期",
 	"appointment reply message is too long":         "想說的話請在 100 字以內",
 	"appointment reply status is invalid":           "請選擇可以到或想改時間",
 	"preferred appointment date must be YYYY-MM-DD": "請選擇想改的日期",

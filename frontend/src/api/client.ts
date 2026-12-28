@@ -2,7 +2,7 @@ import type { DoorList, AirconList, BackupStatus, Activity, Case, ChangeOrder, S
 import { request, sessionApi } from './request.ts'
 import type { LightList } from './types.ts'
 import type { CabinetList, NeedList, OutletList } from './types.ts'
-import type { StopNotice } from './types.ts'
+import type { AwayPeriod, StopNotice } from './types.ts'
 import type { ScheduledCrew } from './types.ts'
 import type { TaskSnooze, TaskSnoozeClearInput, TaskSnoozeInput } from './types.ts'
 import type { OpenOverpayments } from './types.ts'
@@ -28,6 +28,7 @@ export const api = {
   recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),
 
   listStopNotices: () => request<StopNotice[]>('GET', '/stop-notices'),
+  listAwayPeriods: () => request<AwayPeriod[]>('GET', '/away-periods'),
 
   recordAcceptanceReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/acceptance-reminded`),
   recordMeetingReminder: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/reminded`),

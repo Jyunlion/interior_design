@@ -2570,6 +2570,7 @@ export type AppointmentReply = {
 
 export type ShareAppointment = AppointmentInput & {
   id: number
+  daysAway?: DayRange[]
   fingerprint?: string
   reply: AppointmentReply | null
 }
@@ -5722,4 +5723,33 @@ export type NeighborNotice = {
   contactName: string
   contactPhone: string
   given?: { on: string; from: string; to: string; changes: NoticeChange[] }
+}
+
+export type DayRange = { startsOn: string; endsOn: string }
+
+export type AwayPeriodInput = DayRange & { note: string }
+
+export type AwayPeriod = AwayPeriodInput & { id: number }
+
+export type AwaySentInput = { person: string }
+
+export type AwaySent = { person: string; sentAt: string }
+
+export type AwayCrew = { assignmentId: number; caseId: number; caseName: string; trade: string; crewName: string; from: string; to: string }
+
+export type AwayAppointment = { id: number; caseId: number; intakeId?: number; caseName: string; clientName: string; startsOn: string; startsAt: string; title: string }
+
+export type AwayInstallment = { milestoneId: number; caseId: number; caseName: string; clientName: string; name: string; amount: number; on: string; ready: boolean }
+
+export type AwayDelivery = { orderId: number; caseId: number; caseName: string; item: string; vendor: string; on: string }
+
+export type AwayFollowUp = { kind: 'todo' | 'design' | 'payment' | 'deposit' | 'warranty'; id: number; caseId: number; caseName: string; title: string; on: string }
+
+export type AwayPlan = AwayPeriod & {
+  crews: AwayCrew[]
+  appointments: AwayAppointment[]
+  installments: AwayInstallment[]
+  deliveries: AwayDelivery[]
+  followUps: AwayFollowUp[]
+  sent: AwaySent[]
 }
