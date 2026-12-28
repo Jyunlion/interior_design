@@ -193,6 +193,9 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 	for _, appointment := range entries.Appointments {
 		window.add(appointmentEvent(appointment))
 	}
+	for _, period := range entries.Away {
+		window.add(ical.Event{UID: fmt.Sprintf("away-%d", period.ID), Summary: "我不在", StartsOn: parseDay(period.StartsOn), EndsOn: parseDay(period.EndsOn)})
+	}
 	return window.events
 }
 

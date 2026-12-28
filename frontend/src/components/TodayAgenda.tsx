@@ -6,6 +6,7 @@ import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { agendaRows, nextVisit, nextVisitText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
 import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
+import { awayToday, daysAwayPath } from '../lib/awayDays.ts'
 import AgendaLink from './AgendaLink.tsx'
 import MoreRows from './MoreRows.tsx'
 import '../styles/today-agenda.css'
@@ -45,6 +46,7 @@ function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }
 function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointment[]> }) {
   const today = todayInTaipei()
   const crews = useLoaded(today, () => api.listSchedule(today, today))
+  const away = awayToday(useLoaded('away', api.listAwayPeriods).value, today)
   const [all, setAll] = useState(false)
   const failed = [visits, crews].filter(({ phase }) => phase === 'failed')
   const loading = visits.phase === 'loading' || crews.phase === 'loading'
@@ -55,7 +57,7 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
   const next = nextVisit(visits.value ?? [], today)
   const free = rows.length === 0 && !offCases
 
-  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !next) {
+  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !next && !away) {
     return null
   }
   return (
@@ -71,6 +73,11 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
           看兩週行程 ›
         </Link>
       </div>
+      {away && (
+        <Link className="today-agenda__more today-agenda__away" to={daysAwayPath}>
+          {away} ›
+        </Link>
+      )}
       {rows.length > 0 && (
         <ul className="group">
           {(all ? rows : first).map((row) => (

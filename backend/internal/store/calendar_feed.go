@@ -20,6 +20,7 @@ type CalendarFeedEntries struct {
 	BillingReady []BillingReadyMilestone
 	Deposits     []DepositDue
 	DesignSteps  []DatedDesignStep
+	Away         []AwayPeriod
 }
 
 func (s *Store) CalendarFeedToken(ctx context.Context) (string, error) {
@@ -90,6 +91,9 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 		return CalendarFeedEntries{}, err
 	}
 	if entries.DesignSteps, err = s.designStepsBetween(ctx, from, to); err != nil {
+		return CalendarFeedEntries{}, err
+	}
+	if entries.Away, err = s.queryAwayPeriods(ctx, `WHERE starts_on <= ? AND ends_on >= ? ORDER BY starts_on, id`, to, from); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	if entries.Appointments, err = s.ListVisitsBetween(ctx, from, to); err != nil {

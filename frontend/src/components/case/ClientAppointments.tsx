@@ -5,6 +5,7 @@ import { appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import AwayWarning from '../AwayWarning.tsx'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -328,6 +329,7 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
           <input className="input" type="time" value={input.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
         </label>
       </div>
+      <AwayWarning day={input.startsOn} />
       {replyNotice && <p className="hint">改日期或時間會清掉業主的回覆，記得再傳 LINE 提醒。</p>}
       {!(replyNotice && sameTime) && (
         <label className="checkbox">

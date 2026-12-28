@@ -3,6 +3,7 @@ import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import AwayWarning from '../AwayWarning.tsx'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { errorMessage } from '../../api/request.ts'
@@ -42,6 +43,7 @@ function MeetingForm({ intake, onSaved, onCancel }: Props) {
           <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
+      <AwayWarning day={day} />
       <ErrorText message={error} />
       <div className="button-row">
         <button type="submit" className="button button--primary button--small" disabled={busy || !day}>

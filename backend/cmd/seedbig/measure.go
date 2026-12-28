@@ -308,6 +308,7 @@ func benchPaths(t benchTargets) []string {
 		fmt.Sprintf("/api/crew-contacts/%d", t.crewContactID),
 		"/api/crew-name-dismissals",
 		"/api/stop-notices",
+		"/api/away-periods",
 		"/api/payables/due",
 		"/api/overpayments",
 		"/api/leads",
@@ -484,7 +485,7 @@ func homePaths(now time.Time) []string {
 		"/api/auth/me", "/api/studio", "/api/todos/due",
 		"/api/appointments?from=" + today + "&to=" + inTwoWeeks, "/api/schedule?from=" + today + "&to=" + today,
 		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
-		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads", "/api/task-snoozes", "/api/borrowed-samples/due",
+		"/api/payables/due", "/api/stop-notices", "/api/away-periods", "/api/overpayments", "/api/leads", "/api/task-snoozes", "/api/borrowed-samples/due",
 	}
 }
 

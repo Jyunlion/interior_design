@@ -291,6 +291,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerClientIntakes(mux)
 	a.registerLeads(mux)
 	a.registerStopNotices(mux)
+	a.registerAwayPeriods(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {

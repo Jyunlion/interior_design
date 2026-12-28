@@ -3,12 +3,12 @@ import { daysBetween } from './todos.ts'
 
 export type NoticeStatus = { text: string; badge: 'warning' | 'sent' | 'confirmed'; onLinks: boolean }
 
-export function noticeStatus(notice: Pick<StopNotice, 'startsOn' | 'endsOn'>, today: string): NoticeStatus {
+export function noticeStatus(notice: Pick<StopNotice, 'startsOn' | 'endsOn'>, today: string, ongoing = '停工中'): NoticeStatus {
   if (notice.endsOn < today) {
     return { text: '已結束', badge: 'confirmed', onLinks: false }
   }
   if (notice.startsOn <= today) {
-    return { text: '停工中', badge: 'warning', onLinks: true }
+    return { text: ongoing, badge: 'warning', onLinks: true }
   }
   const days = daysBetween(today, notice.startsOn)
   return { text: `${days} 天後開始`, badge: 'sent', onLinks: days <= 14 }

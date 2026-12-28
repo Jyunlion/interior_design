@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Appointment, Case } from '../../api/types.ts'
+import type { Appointment, AwayPeriod, Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { settleEffects } from '../../test/settle.ts'
 import ClientAppointments from './ClientAppointments.tsx'
 import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
-import { formatDay, addDays } from '../../lib/dateText.ts'
+import { formatDay, formatDayRange, addDays } from '../../lib/dateText.ts'
 
 const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
 
@@ -13,7 +13,7 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function stubApi(initial: Appointment[], initialToken: string) {
+function stubApi(initial: Appointment[], initialToken: string, away: AwayPeriod[] = []) {
   let appointments = initial
   let token = initialToken
   const requests: { method: string; url: string; body?: unknown }[] = []
@@ -24,6 +24,9 @@ function stubApi(initial: Appointment[], initialToken: string) {
       const url = String(input)
       const body = init?.body ? JSON.parse(String(init.body)) : undefined
       requests.push({ method, url, body })
+      if (url.endsWith('/away-periods')) {
+        return Promise.resolve(jsonResponse(away))
+      }
       if (method === 'POST' && url.endsWith('/appointments')) {
         const created = { ...body, id: 9, caseId: 3, caseName: '王宅', createdAt: '' }
         appointments = [...appointments, created]
@@ -106,13 +109,36 @@ describe('ClientAppointments', () => {
     expect(within(section).getByText('選材')).toBeTruthy()
   })
 
+  it('約的那天自己不在就提醒，業主想改到那天也提醒，都不擋', async () => {
+    const today = todayInTaipei()
+    const away = [{ id: 1, startsOn: addDays(today, 6), endsOn: addDays(today, 8), note: '回診' }]
+    const range = formatDayRange(away[0].startsOn, away[0].endsOn)
+    const asked = { id: 5, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 2), startsAt: '', title: '驗收', place: '', note: '', agreed: false, reply: { status: 'reschedule' as const, by: '王小姐', at: '', startsOn: addDays(today, 8), startsAt: '', message: '' } }
+    const requests = stubApi([asked], 'tok', away)
+    render(<ClientAppointments caseData={caseData} />)
+    expect(await screen.findByText(`${range}你不在。`)).toBeVisible()
+    expect(screen.getByRole('button', { name: '改成這個時間' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
+    fireEvent.click(screen.getByRole('button', { name: '選材' }))
+    await settleEffects()
+    expect(screen.getAllByText(`${range}你不在。`)).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '下週' }))
+    expect(screen.getAllByText(`${range}你不在。`)).toHaveLength(2)
+    expect(screen.queryByText(/回診/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '加入行程' }))
+    await waitFor(() => expect(requests.find(({ method }) => method === 'POST')?.body).toMatchObject({ startsOn: addDays(today, 7) }))
+  })
+
   it('keeps a visit just added when the first list answers after the reload', async () => {
     const added = { id: 9, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(todayInTaipei(), 1), startsAt: '', title: '選材', place: '', note: '', agreed: true, reply: null }
     const lists: ((appointments: Appointment[]) => void)[] = []
     vi.stubGlobal(
       'fetch',
-      vi.fn((_: RequestInfo | URL, init?: RequestInit) =>
-        init?.method === 'POST'
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).endsWith('/away-periods')
+          ? Promise.resolve(jsonResponse([]))
+          : init?.method === 'POST'
           ? Promise.resolve(jsonResponse(added, 201))
           : new Promise<Response>((resolve) => lists.push((appointments) => resolve(jsonResponse({ appointments, progressToken: '' })))),
       ),

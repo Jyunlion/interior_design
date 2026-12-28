@@ -278,6 +278,8 @@ var frontendInputTypes = map[string]any{
 	"PhotoSpotNameInput":          store.PhotoSpotNameInput{},
 	"PhotoSpotPhotoInput":         store.PhotoSpotPhotoInput{},
 	"CrewInsuranceInput":          store.CrewInsuranceInput{},
+	"AwayPeriodInput":             store.AwayPeriodInput{},
+	"AwaySentInput":               store.AwaySentInput{},
 	"StopNoticeInput":             store.StopNoticeInput{},
 	"StopNoticeSentInput":         store.StopNoticeSentInput{},
 	"BankStatementInput":          store.BankStatementInput{},
