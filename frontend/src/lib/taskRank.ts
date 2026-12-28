@@ -19,12 +19,10 @@ const answerGroups: readonly TaskGroup[] = ['crewReschedules', 'standInAnswers',
 
 const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'billing', 'overdueDeposits', 'crewClaims', 'unpaidLabor', 'overpayments']
 
+const moneyThatCanWait: readonly TaskGroup[] = ['crewClaims', 'unpaidLabor', 'overpayments']
+
 export function isStandstill(group: TaskGroup | undefined): boolean {
   return group !== undefined && standstillGroups.includes(group)
-}
-
-export function alwaysFirst(urgency: Urgency): boolean {
-  return urgency !== 'money' && urgency !== 'later'
 }
 
 function blocks(siteDay: string, today: string): boolean {
@@ -56,6 +54,11 @@ export function urgencyOf({ group, dueOn, overdue, siteDay }: Ranked, today: str
     return 'money'
   }
   return overdue || group === 'clientLate' || (dueOn && dueOn <= addDays(today, 1)) ? 'soon' : 'later'
+}
+
+export function comesFirst(ranked: Ranked, today: string): boolean {
+  const urgency = urgencyOf(ranked, today)
+  return urgency === 'money' ? !(ranked.group && moneyThatCanWait.includes(ranked.group)) : urgency !== 'later'
 }
 
 const groupsInOrder: readonly TaskGroup[] = [...standstillGroups, ...answerGroups, ...todayTaskOrder.filter((group) => !standstillGroups.includes(group) && !answerGroups.includes(group))]

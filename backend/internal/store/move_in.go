@@ -42,6 +42,13 @@ type MoveInPlan struct {
 	Own   []MoveInOwn                      `json:"own,omitempty"`
 	Made  int                              `json:"made,omitempty"`
 	Told  map[string]MoveInTold            `json:"told,omitempty"`
+
+	Arranging      MoveInArrangements `json:"arranging,omitzero"`
+	DepositTracked bool               `json:"-"`
+}
+
+func depositTrackedOf(cases string) string {
+	return `EXISTS(SELECT 1 FROM case_deposits WHERE case_id = ` + cases + `.id)`
 }
 
 type MoveInShownInput struct {
@@ -149,10 +156,54 @@ func (input MoveInItemInput) checked(own bool) (MoveInItemInput, error) {
 
 func (s *Store) MoveInPlan(ctx context.Context, caseID int64) (MoveInPlan, error) {
 	var encoded string
-	if err := s.db.QueryRowContext(ctx, `SELECT move_in_plan FROM cases WHERE id = ?`, caseID).Scan(&encoded); err != nil {
+	var depositTracked bool
+	if err := s.db.QueryRowContext(ctx, `SELECT move_in_plan, `+depositTrackedOf("cases")+` FROM cases WHERE id = ?`, caseID).Scan(&encoded, &depositTracked); err != nil {
 		return MoveInPlan{}, notFoundIfNoRows(err)
 	}
-	return parseMoveInPlan(encoded)
+	plan, err := parseMoveInPlan(encoded)
+	plan.DepositTracked = depositTracked
+	return plan, err
+}
+
+type MoveInRecord struct {
+	Case        Case
+	Schedule    []CrewAssignment
+	Scope       ConstructionScope
+	ClientItems []ClientItem
+	Plan        MoveInPlan
+}
+
+func (s *Store) MoveInRecords(ctx context.Context, caseIDs []int64) (map[int64]MoveInRecord, error) {
+	records := map[int64]MoveInRecord{}
+	var schedule []CrewAssignment
+	items := byCase[ClientItem]{}
+	err := s.Together(ctx,
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "move-in plans of cases", `SELECT `+caseColumns+`, move_in_plan, CAST(`+constructionWorkOf("cases")+` AS TEXT) FROM cases WHERE id = ANY(?)`, []any{caseIDs}, func(row rowScanner) error {
+				var encoded, work string
+				c, err := scanCase(row, &encoded, &work)
+				if err != nil {
+					return err
+				}
+				record := MoveInRecord{Case: c}
+				if record.Plan, err = parseMoveInPlan(encoded); err != nil {
+					return err
+				}
+				record.Scope, err = decodeConstructionScope(work)
+				records[c.ID] = record
+				return err
+			})
+		},
+		readInto(&schedule, func(ctx context.Context) ([]CrewAssignment, error) { return s.AssignmentsOfCases(ctx, caseIDs) }),
+		readInto(&items, func(ctx context.Context) (byCase[ClientItem], error) {
+			return s.listClientItems(ctx, someCases(caseIDs))
+		}))
+	visits := groupByCase(schedule, func(visit CrewAssignment) int64 { return visit.CaseID })
+	for id, record := range records {
+		record.Schedule, record.ClientItems = visits.of(id), items.of(id)
+		records[id] = record
+	}
+	return records, err
 }
 
 func (s *Store) changeMoveInPlan(ctx context.Context, caseID int64, change func(*MoveInPlan) error) error {

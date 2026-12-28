@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case, OpenOverpayment } from '../api/types.ts'
+import type { Case } from '../api/types.ts'
 import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -16,7 +16,7 @@ import { lastVisitDay, nextVisit } from '../lib/todayAgenda.ts'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
+import { caseCounts, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
@@ -75,10 +75,6 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
 
 const noCases: Case[] = []
 
-function owedRefunds(cases: Case[]): OpenOverpayment[] {
-  return cases.filter(({ summary }) => summary.overpaymentDue).map(({ id, name, archivedAt, summary }) => ({ caseId: id, caseName: name, amount: summary.overpaymentDue ?? 0, archived: Boolean(archivedAt) }))
-}
-
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [query, setQuery] = useState('')
@@ -93,7 +89,6 @@ function CaseListPage() {
   const real = useMemo(() => cases && realCases(cases), [cases])
   const own = real ?? noCases
   const tasks = useHomeTasks(own, !archived)
-  const ownTasks = useMemo(() => homeTasks({ cases: own, overpayments: owedRefunds(own) }, todayInTaipei()), [own])
 
   const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
 
@@ -114,14 +109,13 @@ function CaseListPage() {
 
   const openArchive = () => setSearchParams({ archived: 'true' })
   const showHomeWidgets = !archived
-  const urgentFirst = (c: Case) => (c.sample ? 2 : caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
+  const today = todayInTaipei()
+  const urgentFirst = (c: Case) => (c.sample ? 2 : caseCounts(c, today).urgent > 0 ? 0 : 1)
   const visible = listed.filter((c) => matchesQuery(c, query) && (archived || stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
-  const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
   const activity = useActivity(showHomeWidgets)
-  const replies = useMemo(() => splitListed(activity.activities, own, waitingIntakes), [activity.activities, own, waitingIntakes])
-  const today = todayInTaipei()
+  const replies = useMemo(() => splitListed(activity, own, waitingIntakes), [activity, own, waitingIntakes])
   const visits = useLoaded(showHomeWidgets ? today : null, () => api.listAppointments(today, lastVisitDay(today)))
   const firstDay = useFirstDay(real, showHomeWidgets)
 
@@ -196,6 +190,11 @@ function CaseListPage() {
                 ))}
               </div>
             )}
+            {!archived && (stage === 'designing' || stage === 'quoting') && (
+              <Link className="button button--quiet" to="/design-board">
+                排在一起看，誰會拖到開工 ›
+              </Link>
+            )}
           </>
         )}
         {cases && cases.length > 0 && visible.length === 0 &&
@@ -215,7 +214,7 @@ function CaseListPage() {
           <section className="stack" aria-label="案件清單">
             <ul className="group case-grid">
               {visible.map((c) => (
-                <CaseCard key={c.id} c={c} counts={caseCounts(cardTasks, c)} />
+                <CaseCard key={c.id} c={c} counts={caseCounts(c, today)} />
               ))}
             </ul>
           </section>

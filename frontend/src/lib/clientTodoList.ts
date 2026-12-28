@@ -19,8 +19,8 @@ export const clientTodosTitleId = 'client-todos-title'
 const urgentDays = 7
 const expiringKinds = new Set<ClientTodo['kind']>(['quote', 'design_agreement'])
 
-export function awaitsReply({ reply, agreed }: Pick<ShareAppointment, 'reply' | 'agreed'>): boolean {
-  return !reply && !agreed
+export function awaitsReply({ reply, agreed, moving }: Pick<ShareAppointment, 'reply' | 'agreed' | 'moving'>): boolean {
+  return !reply && !agreed && !moving
 }
 
 export function isExpired(todo: Pick<ClientTodo, 'kind' | 'overdue'>): boolean {
@@ -56,7 +56,7 @@ function appointmentEntry(appointment: ShareAppointment): ClientTodoEntry {
   return { type: 'appointment', key: `appointment-${appointment.id}`, date: appointment.startsOn, appointment }
 }
 
-const urgencies = ['on-site', 'soon', 'undated', 'later', 'optional'] as const
+const urgencies = ['stops-work', 'on-site', 'soon', 'undated', 'later', 'optional'] as const
 
 export function isOptional(entry: ClientTodoEntry): boolean {
   return entry.type === 'todo' && entry.todo.kind === 'feedback'
@@ -65,6 +65,9 @@ export function isOptional(entry: ClientTodoEntry): boolean {
 function urgencyOf(entry: ClientTodoEntry, today: string): (typeof urgencies)[number] {
   if (isOptional(entry)) {
     return 'optional'
+  }
+  if (entry.type === 'todo' && entry.todo.stopsWork) {
+    return 'stops-work'
   }
   if (entry.type === 'appointment' && entry.date === today) {
     return 'on-site'
@@ -96,14 +99,20 @@ export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppoin
   )
 }
 
-export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising'>): string {
+export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising' | 'toBuy'>): string {
   if (todo.revising) {
-    return '設計師正在改報價'
+    return todo.kind === 'quote' ? '設計師正在改報價' : `設計師還在定${listNames[todo.kind as ListKind]}`
+  }
+  if (todo.toBuy) {
+    return '您自己要買的'
   }
   return todo.asked ? `已請設計師修改${todo.kind === 'proposal' ? '設計提案' : listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]
 }
 
 export function clientTodoSubject(todo: ClientTodo): string {
+  if (todo.revising && todo.kind !== 'quote') {
+    return '現在還不用確認，定好會再傳給您'
+  }
   if (todo.revising) {
     return `${todo.title.replace('報價單 ', '')}先不用簽，改好會再請您確認`
   }
@@ -124,6 +133,8 @@ export function clientTodoSubject(todo: ClientTodo): string {
       return todo.label ?? todo.title
   }
 }
+
+export const stopsWorkText = '這一項先停工，等您回覆才能繼續做'
 
 export function clientTodoDeadline(todo: ClientTodo): string {
   const due = clientTodoDueText(todo)
@@ -150,7 +161,7 @@ export function stepFor(entry: ClientTodoEntry, today: string): NextStep {
   }
   const { todo } = entry
   const due = clientTodoDeadline(todo) || (entry.date && decideText(entry.date, today))
-  const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
+  const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoTitle(todo), detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
   return todo.token ? { ...step, token: todo.token } : step
 }
 
@@ -176,6 +187,9 @@ export function clientTodoDueText(todo: ClientTodo): string {
     case 'design_agreement':
       return `委託單有效至 ${day}`
     case 'client_item':
+      if (todo.toBuy) {
+        return `最早 ${day}要送到工地`
+      }
       return todo.overdue ? '請儘快送到工地' : `請於 ${day}前送到工地`
     case 'task':
       return todo.overdue ? '請儘快完成，有困難請跟設計師說' : `請於 ${day}前完成`

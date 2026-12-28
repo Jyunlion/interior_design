@@ -1,10 +1,10 @@
-import type { AppointmentReplyInput, AskCabinetsChangeInput, AskLightsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, ClientFeedbackInput, ClientIntakeCreateInput, ClientIntakeInput, ClientItemSizeReplyInput, ClientItemStatusInput, ClientRequestInput, ClientTodoDoneInput, ConfirmCabinetsInput, ConfirmLightsInput, ConfirmNeedsInput, ConfirmOutletsInput, CrewChangesSeenInput, CrewClaimInput, CrewDoneInput, CrewIssueInput, CrewLaborReportInput, CrewLeftoverInput, CrewLinePriceInput, CrewPayAckInput, CrewPriceReplyInput, CrewRequestInput, CrewRescheduleInput, CrewReworkDoneInput, CrewScheduleLaborInput, CrewStatementReplyInput, CrewWorkOrderObjectionInput, DefectReportInput, DesignDatesSeenInput, DrawingViewInput, IntakeLifestyle, IntakeMeetingInput, LightAdditionInput, ListNoteInput, NeedAdditionInput, OutletAdditionInput, ProposalOpinionInput, ProposalReactionInput, ProposalReplyInput, PunchFixInput, RepairInput, SeenDesignDate, SelectionOpinionInput, SelectionReplyInput, SelectionTakeBackInput, TransferReportInput, VisitAnswerInput, WorkOrderConfirmInput } from './types.ts'
+import type { AskDoorsChangeInput, ConfirmDoorsInput, DoorAdditionInput, AskAirconsChangeInput, ConfirmAirconsInput, AirconAdditionInput, AppointmentReplyInput, AskCabinetsChangeInput, AskLightsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, ClientFeedbackInput, ClientIntakeCreateInput, ClientIntakeInput, ClientItemSizeReplyInput, ClientItemStatusInput, ClientRequestInput, ClientTodoDoneInput, ConfirmCabinetsInput, ConfirmLightsInput, ConfirmNeedsInput, ConfirmOutletsInput, CrewChangesSeenInput, CrewClaimInput, CrewDoneInput, CrewIssueInput, CrewLaborReportInput, CrewLeftoverInput, CrewLinePriceInput, CrewPayAckInput, CrewPriceReplyInput, CrewRequestInput, CrewRescheduleInput, CrewReworkDoneInput, CrewScheduleLaborInput, CrewStatementReplyInput, CrewWorkOrderObjectionInput, DefectReportInput, DesignDatesSeenInput, DrawingViewInput, IntakeLifestyle, IntakeMeetingInput, LightAdditionInput, ListNoteInput, NeedAdditionInput, OutletAdditionInput, ProposalOpinionInput, ProposalReactionInput, ProposalReplyInput, PunchFixInput, RepairInput, SeenDesignDate, SelectionOpinionInput, SelectionReplyInput, SelectionTakeBackInput, TransferReportInput, VisitAnswerInput, WorkOrderConfirmInput, TakeOverInput, LeaveInput, ArrangementDoneInput } from './types.ts'
 import { only } from './inputs.ts'
 
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
 export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true, handoffNote: true, handoffPhotoIds: true, photosMissingReason: true })
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
-export const clientRequestInput = only<ClientRequestInput>({ location: true, description: true, name: true, photoIds: true })
+export const clientRequestInput = only<ClientRequestInput>({ location: true, description: true, name: true, photoIds: true, selectionId: true })
 export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: true, photoIds: true, itemKeys: true })
 export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true, bills: true })
 export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true, seen: true })
@@ -90,3 +90,28 @@ const askLightsChangeFields = only<AskLightsChangeInput>({ message: true, name: 
 
 export const askLightsChangeInput = (input: AskLightsChangeInput) =>
   askLightsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(lightAdditionInput) })
+
+const doorAdditionInput = only<DoorAdditionInput>({ space: true, place: true })
+const confirmDoorsFields = only<ConfirmDoorsInput>({ name: true, seen: true, notes: true, added: true })
+
+export const confirmDoorsInput = (input: ConfirmDoorsInput) =>
+  confirmDoorsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(doorAdditionInput) })
+
+const askDoorsChangeFields = only<AskDoorsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+
+export const askDoorsChangeInput = (input: AskDoorsChangeInput) =>
+  askDoorsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(doorAdditionInput) })
+
+const airconAdditionInput = only<AirconAdditionInput>({ space: true, place: true })
+const confirmAirconsFields = only<ConfirmAirconsInput>({ name: true, seen: true, notes: true, added: true })
+
+export const confirmAirconsInput = (input: ConfirmAirconsInput) =>
+  confirmAirconsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(airconAdditionInput) })
+
+const askAirconsChangeFields = only<AskAirconsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+
+export const askAirconsChangeInput = (input: AskAirconsChangeInput) =>
+  askAirconsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(airconAdditionInput) })
+export const takeOverInput = only<TakeOverInput>({ name: true, description: true, waiting: true, photoIds: true, fine: true, seen: true })
+export const leaveInput = only<LeaveInput>({ name: true, last: true, seen: true })
+export const arrangementDoneInput = only<ArrangementDoneInput>({ key: true, done: true, movingOn: true })

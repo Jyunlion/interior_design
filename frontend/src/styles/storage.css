@@ -1,0 +1,122 @@
+.owned-head,
+.storage-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0;
+}
+
+.owned-head h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.owned-count {
+  display: grid;
+  grid-template-columns: 1fr 48px 5.5rem 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.owned-count .button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.owned-count output {
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.storage-asks > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  list-style: none;
+}
+
+.storage-asks > summary::-webkit-details-marker {
+  display: none;
+}
+
+.storage-asks > summary::after {
+  color: var(--primary);
+  content: '▾' / '';
+}
+
+.storage-asks > summary > h2 {
+  flex: 1;
+  margin: 0;
+}
+
+.storage-asks[open] > summary {
+  margin-bottom: 8px;
+}
+
+.storage-asks[open] > summary::after {
+  content: '▴' / '';
+}
+
+.storage-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.storage-row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.storage-row .button {
+  align-self: flex-start;
+}
+
+.storage-row__enough {
+  color: var(--ok);
+}
+
+.storage-row__need {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.storage-tape {
+  display: block;
+  block-size: 8px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-55deg, var(--rule) 0 4px, var(--paper) 4px 8px);
+}
+
+.storage-tape__have {
+  display: block;
+  block-size: 100%;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.storage-tape__have--short {
+  background: var(--tape);
+}
+
+.storage-use {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem;
+  align-items: center;
+  gap: 12px;
+}
+
+.storage-how {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.25em;
+}

@@ -113,3 +113,19 @@ it('adds a question of her own and stops asking it later', async () => {
   expect(await screen.findByRole('button', { name: '恢復：有沒有神明桌？' })).toBeInTheDocument()
   expect(calls.map(({ method, body }) => [method, body])).toEqual([['POST', { text: '有沒有神明桌？' }], ['PUT', { retired: true }]])
 })
+
+it('says which answers stay on this page instead of becoming needs', async () => {
+  show({ answers: [answerTo('moveIn', { picked: ['newYear'] }), answerTo('decider', { picked: ['parents'], note: '預算要問爸爸' })] }, { view: 'review' })
+  expect(await screen.findByRole('checkbox', { name: '想在過年前搬進去' })).toBeChecked()
+  expect(screen.getByRole('button', { name: '加入 1 項需求' })).toBeEnabled()
+  const kept = within(screen.getByRole('region', { name: '只留在這裡，不會變成需求' }))
+  expect(kept.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['最後誰決定？ 爸媽、預算要問爸爸'])
+})
+
+it('changes how much a dislike matters without calling it a wish', async () => {
+  const { calls } = show({ answers: [answerTo('stylesDisliked', { picked: ['industrial'] })] }, { view: 'review' })
+  fireEvent.click(await screen.findByRole('button', { name: '不要的風格：工業風：一定不要，改成不要' }))
+  expect(screen.getByRole('button', { name: '不要的風格：工業風：不要，改成一定不要' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '加入 1 項需求' }))
+  await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ needs: [{ text: '不要的風格：工業風', priority: 'want' }] }))
+})

@@ -88,29 +88,51 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.Estimates = []store.Estimate{}
 	records.Needs = []store.Need{}
 	records.NeedConfirmations = []store.NeedConfirmation{}
+	records.NeedLandings = []store.NeedLanding{}
 	records.Outlets = []store.Outlet{}
 	records.OutletConfirmations = []store.OutletConfirmation{}
 	records.Cabinets = []store.Cabinet{}
 	records.CabinetConfirmations = []store.CabinetConfirmation{}
 	records.Lights = []store.Light{}
+	records.Doors = []store.Door{}
+	records.Aircons = []store.Aircon{}
 	records.LightConfirmations = []store.LightConfirmation{}
+	records.DoorConfirmations = []store.DoorConfirmation{}
+	records.AirconConfirmations = []store.AirconConfirmation{}
 	records.Surfaces = []store.SurfaceFinish{}
 	records.ListAsks = []store.CaseListAsk{}
 	records.CrewPrices = []store.CrewPriceRequest{}
 	records.VisitAsks = []store.CaseVisitAsk{}
 	for i := range records.Schedule {
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
-		records.Schedule[i].PhoneAgreements = nil
+		records.Schedule[i].PhoneAgreements, records.Schedule[i].TakeOver = nil, nil
+		for day := range records.Schedule[i].LaborDays {
+			records.Schedule[i].LaborDays[day].Leave = nil
+		}
+	}
+	for i := range records.CrewIssues {
+		records.CrewIssues[i].Fix, records.CrewIssues[i].Fixers = nil, nil
 	}
 	records.PhotoSpots = []store.PhotoSpot{}
 	records.PhotoDimensions = []store.PhotoDimensions{}
+	for i := range records.Quotes {
+		records.Quotes[i].LeftOut = nil
+		withoutOneClientPrices(records.Quotes[i].Items)
+	}
+	for i := range records.ChangeOrders {
+		withoutOneClientPrices(records.ChangeOrders[i].Items)
+	}
 	for i := range records.Selections {
 		records.Selections[i].Seen = nil
+	}
+	for i := range records.ClientItems {
+		records.ClientItems[i].Budget = 0
 	}
 	records.SelectionTakeBacks = []store.SelectionTakeBack{}
 	records.FamilyOpinions = []store.FamilyOpinion{}
 	records.MeetingAgenda = []store.AgendaEdit{}
 	records.FirstMeetingAnswers = []store.FirstMeetingRecord{}
+	records.Belongings = nil
 	records.WeeklyReports = []store.WeeklyReport{}
 	for i := range records.CrewClaims {
 		records.CrewClaims[i].AdjustReason = ""
@@ -133,7 +155,11 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.ProposalsAsked = nil
 	export.Case.Summary.CabinetRemindsDue = 0
 	export.Case.Summary.LightsToReview = 0
+	export.Case.Summary.DoorsToReview = 0
+	export.Case.Summary.AirconsToReview = 0
 	export.Case.Summary.LightRemindsDue = 0
+	export.Case.Summary.DoorRemindsDue = 0
+	export.Case.Summary.AirconRemindsDue = 0
 	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.CrewPricesBack = 0
 	export.Case.Summary.CrewPricesOpenIn = 0
@@ -144,6 +170,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.AddedAfterDone = nil
 	export.Case.Summary.DesignStepsDue = nil
 	export.Case.Summary.WeeklyReport = nil
+	export.Case.Summary.NoticeOutdated = false
 	export.Case.Summary.WaitingSince = nil
 	export.Case.Summary.FirstReportedMilestoneID = 0
 	export.Case.Summary.DepositsMissingRefundDate = 0
@@ -156,6 +183,12 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func withoutOneClientPrices(items []store.LineItemView) {
+	for i := range items {
+		items[i].UsualPrice, items[i].UsualCost = 0, 0
+	}
 }
 
 func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSummary) {

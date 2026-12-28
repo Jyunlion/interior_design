@@ -1,6 +1,7 @@
-import type { CabinetAdditionInput, CabinetLine, ClientCabinets } from '../../api/types.ts'
-import { blankCabinetRequest, cabinetChanges, cabinetListed, cabinetTitle, maxCabinetName } from '../../lib/cabinets.ts'
+import type { CabinetAdditionInput, CabinetLine, ClientCabinets, ShareQuestions } from '../../api/types.ts'
+import { blankCabinetRequest, cabinetChanges, cabinetListed, cabinetTitle, maxCabinetName, openCabinets } from '../../lib/cabinets.ts'
 import { wholeHome } from '../../lib/clientList.ts'
+import { fitsText } from '../../lib/cabinetHolds.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import CabinetVersion from '../CabinetVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
@@ -9,6 +10,18 @@ import PlainTerms from './PlainTerms.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
+
+function Fits({ cabinet }: { cabinet: CabinetLine }) {
+  const text = fitsText(cabinet)
+  return (
+    text && (
+      <p>
+        <strong>放得下：</strong>
+        {text}（照尺寸估的）
+      </p>
+    )
+  )
+}
 
 const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   storage: 'cabinet',
@@ -19,12 +32,14 @@ const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   onHold: '改好之前，師傅不會照這份做。',
   title: cabinetTitle,
   changes: cabinetChanges,
+  openRows: openCabinets,
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.name,
   noteExample: '例：想多一格放吸塵器',
   line: (line) => (
     <>
       <CabinetSpec cabinet={line} />
+      <Fits cabinet={line} />
       {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
     </>
   ),
@@ -57,8 +72,8 @@ const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   read: (view) => view.cabinets,
 }
 
-function CabinetsView({ token, cabinets, onUpdated }: UpdateProps & { cabinets: ClientCabinets }) {
-  return <ClientListView token={token} list={cabinets} desk={desk} onUpdated={onUpdated} />
+function CabinetsView({ token, cabinets, questions, onUpdated }: UpdateProps & { cabinets: ClientCabinets; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={cabinets} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default CabinetsView

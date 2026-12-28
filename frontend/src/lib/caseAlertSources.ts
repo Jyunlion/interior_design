@@ -94,7 +94,7 @@ export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
       title: clientTodoTitle(todo),
       note: todo.kind === 'task' ? undefined : alertDetail(todo),
       opens: { section: waitingClientAnchor } as const,
-      like: 'remind' as const,
+      like: todo.kind === 'task' ? ('todos' as const) : ('remind' as const),
       dueOn: todo.dueOn || firstDecideDay(todo.decisions),
       overdue: todo.overdue,
       timing: clientTodoTiming(todo),

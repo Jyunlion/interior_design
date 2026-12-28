@@ -1,6 +1,6 @@
-import type { ClientLights, LightAdditionInput, LightLine } from '../../api/types.ts'
+import type { ClientLights, LightAdditionInput, LightLine, ShareQuestions } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
-import { blankLightRequest, lightChanges, lightRequestListed, lightRequestTitle, lightsTotalText, lightTitle, maxLightPurpose } from '../../lib/lights.ts'
+import { blankLightRequest, lightChanges, lightRequestListed, lightRequestTitle, lightsTotalText, lightTitle, maxLightPurpose, openLights } from '../../lib/lights.ts'
 import LightVersion from '../LightVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
@@ -17,6 +17,7 @@ const desk: ClientListDesk<LightLine, LightAdditionInput> = {
   onHold: '改好之前，師傅不會照這份做。',
   title: lightTitle,
   changes: lightChanges,
+  openRows: openLights,
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.purpose || line.kind,
   noteExample: '例：想要亮一點、可以調光',
@@ -50,8 +51,8 @@ const desk: ClientListDesk<LightLine, LightAdditionInput> = {
   read: (view) => view.lights,
 }
 
-function LightsView({ token, lights, onUpdated }: UpdateProps & { lights: ClientLights }) {
-  return <ClientListView token={token} list={lights} desk={desk} onUpdated={onUpdated} />
+function LightsView({ token, lights, questions, onUpdated }: UpdateProps & { lights: ClientLights; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={lights} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default LightsView

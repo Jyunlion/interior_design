@@ -26,7 +26,7 @@ import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SavedLine from '../SavedLine.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -34,6 +34,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import WithholdingHint from '../labor/WithholdingHint.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
@@ -349,7 +350,7 @@ function TradeCostVariance({ trades }: { trades: TradeProfit[] }) {
 
   useEffect(() => {
     if (targeted) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted])
 
@@ -724,6 +725,7 @@ function ExpenseRow({ caseId, withLaborReceipt, expense, payees, run, anchor, sa
         </span>
         {menu}
       </div>
+      {withLaborReceipt && <WithholdingHint items={[expense]} short />}
       {!expense.paid && paidOn !== null && (
         <div className="stack">
           <PaidOnField value={paidOn} onChange={setPaidOn} />

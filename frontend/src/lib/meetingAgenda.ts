@@ -6,6 +6,7 @@ import { finalKindNames, neededText, recordScreen, gapScreen } from './finalDesi
 import { formatDay } from './dateText.ts'
 import { listPath } from './casePlaces.ts'
 import { appointmentDayLabel } from './appointmentDays.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
 
 export const agendaTitleLimit = 200
@@ -99,6 +100,8 @@ function kindGroupOf(line: AgendaLine): AgendaGroupKey {
     case 'outlets':
     case 'cabinets':
     case 'lights':
+    case 'doors':
+    case 'aircons':
     case 'sizes':
       return 'lists'
     case 'need':
@@ -142,8 +145,13 @@ function gapStatus(gap: ReadinessGap): string {
     case 'outlets_review':
     case 'cabinets_review':
     case 'lights_review':
+    case 'doors_review':
+    case 'aircons_review':
       return `業主補充或寫了備註 ${gap.count ?? 0} 項`
     default:
+      if (gap.leftOpen) {
+        return leftOpenText(gap.undecided ?? 0)
+      }
       if (gap.edited) {
         return '有修改還沒傳給業主'
       }
@@ -226,7 +234,9 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     case 'needs':
     case 'outlets':
     case 'cabinets':
-    case 'lights': {
+    case 'lights':
+    case 'doors':
+    case 'aircons': {
       const kind = line.kind === 'need' ? 'needs' : line.kind
       return { to: viaAgendaPath(listPath(kind, caseId)), label: `去${finalKindNames[kind]}` }
     }

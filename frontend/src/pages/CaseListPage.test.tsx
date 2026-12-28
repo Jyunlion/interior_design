@@ -145,7 +145,7 @@ describe('CaseListPage today tasks', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('puts what to chase today on top and the backup reminder below it', async () => {
-    const billing = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, billingReady: 1 } }
+    const billing = withSummary(1, '林宅', { billingReady: 1, payablesDue: 1, payablesDueAmount: 20000, payablesDueOn: '2026-12-10' })
     const claims = (id: number, name: string) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, pendingCrewClaims: 1 } })
     stubApi([billing, claims(2, '陳宅'), claims(3, '張宅')], {}, {
       '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }],
@@ -235,7 +235,10 @@ describe('CaseListPage today tasks', () => {
     const dropped = { ...makeCase(23, '沒談成', 0), archivedAt: '2026-11-01T00:00:00Z' }
     stubApi([1, 2, 3, 4].map((id) => makeCase(id, `林宅${id}`, 0)), {}, { archived: [done(21), done(22), dropped] })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '已完工' }))
+    fireEvent.click(await screen.findByRole('button', { name: '設計中' }))
+    expect(screen.getByRole('link', { name: '排在一起看，誰會拖到開工 ›' })).toHaveAttribute('href', '/design-board')
+    fireEvent.click(screen.getByRole('button', { name: '已完工' }))
+    expect(screen.queryByRole('link', { name: '排在一起看，誰會拖到開工 ›' })).not.toBeInTheDocument()
     expect(await screen.findByText('已完工的 2 案都在「已封存」。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '看已封存案件' }))
     expect(await screen.findByText('沒談成')).toBeInTheDocument()

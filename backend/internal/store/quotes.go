@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -59,9 +60,11 @@ type Quote struct {
 	DesignCreditApplied  bool             `json:"designCreditApplied,omitempty"`
 	DesignCreditOutdated bool             `json:"designCreditOutdated,omitempty"`
 	SignedDesignFee      *SignedDesignFee `json:"signedDesignFee,omitempty"`
+
+	LeftOut []domain.LeftOutItem `json:"leftOut,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax, content_changed_at, design_credit_applied, design_credit, exclusions`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax, content_changed_at, design_credit_applied, design_credit, exclusions, left_out`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
@@ -69,13 +72,16 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	var exclusions string
+	var exclusions, leftOut string
 	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount, &quote.TaxRate, &quote.Tax, &changedAt,
-		&quote.DesignCreditApplied, &quote.DesignCredit, &exclusions)
+		&quote.DesignCreditApplied, &quote.DesignCredit, &exclusions, &leftOut)
 	if err != nil {
 		return Quote{}, err
 	}
 	if quote.Exclusions, err = parseExclusions(exclusions); err != nil {
+		return Quote{}, err
+	}
+	if quote.LeftOut, err = parseLeftOut(leftOut); err != nil {
 		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
@@ -169,7 +175,8 @@ func (s *Store) quoteWithParts(quote Quote, parts quoteParts) Quote {
 	quote.Items = viewItems(parts.items)
 	quote.Expired = quote.ExpiredOn(s.today())
 	if previous := parts.previous; previous != nil {
-		diff := domain.DiffQuotes(previous.side, domain.QuoteSide{Version: quote.Version, Items: parts.items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate, Terms: quote.Terms, Exclusions: quote.Exclusions})
+		diff := domain.DiffQuotes(previous.side, domain.QuoteSide{Version: quote.Version, Items: parts.items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate, Terms: quote.Terms, Exclusions: quote.Exclusions, LeftOut: quote.LeftOut})
+		diff.BySpace = previous.bySpace
 		quote.VersionDiff = &diff
 		if len(previous.replacedIDs) > 0 {
 			quote.ReplacesVersion, quote.ReplacedIDs = previous.side.Version, previous.replacedIDs
@@ -182,6 +189,7 @@ func (s *Store) quoteWithParts(quote Quote, parts quoteParts) Quote {
 type previousQuote struct {
 	side        domain.QuoteSide
 	replacedIDs []int64
+	bySpace     bool
 }
 
 func (s *Store) previousQuote(ctx context.Context, caseID, version int64) (*previousQuote, error) {
@@ -190,10 +198,12 @@ func (s *Store) previousQuote(ctx context.Context, caseID, version int64) (*prev
 	var exclusions, replaced string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, version, discount, design_credit, tax_rate, terms, exclusions,
-		   (SELECT COALESCE(json_agg(id), '[]')::text FROM (`+quotesReplacedBefore("q.version + 1")+`) replaced)
+		   (SELECT COALESCE(json_agg(id), '[]')::text FROM (`+quotesReplacedBefore("q.version + 1")+`) replaced),
+		   (SELECT COUNT(*) FILTER (WHERE TRIM(i.space) <> '') * 2 > COUNT(*) FROM line_items i WHERE i.owner_kind = ? AND i.owner_id =
+		     (SELECT first.id FROM quotes first WHERE first.case_id = q.case_id AND first.status IN (?, ?, ?) ORDER BY first.version LIMIT 1))
 		 FROM quotes q WHERE case_id = ? AND version < ? AND status IN (?, ?, ?) ORDER BY version DESC LIMIT 1`,
-		caseID, version, QuoteSent, QuoteConfirmed, QuoteSuperseded).
-		Scan(&previousID, &previous.side.Version, &previous.side.Discount, &previous.side.DesignCredit, &previous.side.TaxRate, &previous.side.Terms, &exclusions, &replaced)
+		ownerQuote, QuoteSent, QuoteConfirmed, QuoteSuperseded, caseID, version, QuoteSent, QuoteConfirmed, QuoteSuperseded).
+		Scan(&previousID, &previous.side.Version, &previous.side.Discount, &previous.side.DesignCredit, &previous.side.TaxRate, &previous.side.Terms, &exclusions, &replaced, &previous.bySpace)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -301,7 +311,7 @@ func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, sourc
 	if err != nil {
 		return 0, err
 	}
-	exclusions, err := startingExclusions(ctx, tx, latestID, termsFromQuoteID)
+	wording, err := startingExclusions(ctx, tx, latestID, termsFromQuoteID)
 	if err != nil {
 		return 0, err
 	}
@@ -320,15 +330,17 @@ func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, sourc
 	var id int64
 	amounts := domain.QuoteAmountsOf(items, discount, credit.agreed, taxRate)
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO quotes (case_id, version, status, total, created_at, terms, discount, tax_rate, tax, design_credit_applied, design_credit, exclusions)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, latestVersion+1, QuoteDraft, amounts.Total, now, terms, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, exclusions).Scan(&id)
+		`INSERT INTO quotes (case_id, version, status, total, created_at, terms, discount, tax_rate, tax, design_credit_applied, design_credit, exclusions, left_out)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, latestVersion+1, QuoteDraft, amounts.Total, now, terms, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, wording.exclusions, wording.leftOut).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert quote: %w", err)
 	}
-	if err := addItems(ctx, tx, ownerQuote, id, items); err != nil {
+	known, err := priceDatesToCopy(ctx, tx, cmp.Or(source.FromQuoteID, latestID.Int64))
+	if err != nil {
 		return 0, err
 	}
+	addItems(tx, ownerQuote, id, items, known, now)
 	areaCheck, err := copiedAreaCheck(ctx, tx, source.FromQuoteID, items)
 	if err != nil {
 		return 0, err
@@ -347,6 +359,9 @@ type QuoteUpdate struct {
 
 	ApplyDesignCredit *bool
 	Exclusions        []string
+	LeftOut           []domain.LeftOutItem
+
+	repriced []RepriceLine
 }
 
 func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpdate) (Quote, error) {
@@ -366,6 +381,10 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 	if err != nil {
 		return Quote{}, err
 	}
+	leftOut, err := checkedLeftOut(update.LeftOut)
+	if err != nil {
+		return Quote{}, err
+	}
 	var total int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
@@ -379,7 +398,7 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		if err != nil {
 			return err
 		}
-		update.Items, update.Terms, update.Exclusions = items, terms, exclusions
+		update.Items, update.Terms, update.Exclusions, update.LeftOut = items, terms, exclusions, leftOut
 		total, err = s.writeQuoteItems(ctx, tx, id, caseID, discount, update)
 		return err
 	})
@@ -393,7 +412,9 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 	var oldTotal int64
 	var taxRate int
 	var creditWanted bool
-	if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted); err != nil {
+	var wording quoteWording
+	var clientLimit int64
+	if err := tx.QueryRowContext(ctx, `SELECT q.total, q.tax_rate, q.design_credit_applied, q.exclusions, q.left_out, COALESCE(NULLIF(c.client_limit, 0), c.budget) FROM quotes q JOIN cases c ON c.id = q.case_id WHERE q.id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted, &wording.exclusions, &wording.leftOut, &clientLimit); err != nil {
 		return 0, fmt.Errorf("load quote total: %w", err)
 	}
 	if update.TaxRate != nil {
@@ -410,13 +431,25 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 		return 0, err
 	}
 	amounts := domain.QuoteAmountsOf(update.Items, discount, credit.agreed, taxRate)
-	items, err := s.placeSelectionPrices(ctx, tx, caseID, id, update.Items)
+	saved, err := loadItems(ctx, tx, ownerQuote, id)
 	if err != nil {
 		return 0, err
 	}
-	if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+	items, err := s.placeSelectionPrices(ctx, tx, caseID, saved, update.Items)
+	if err != nil {
 		return 0, err
 	}
+	if clientLimit > 0 && oldTotal > clientLimit && update.repriced == nil {
+		if items, err = markCutsToFit(ctx, tx, items, saved); err != nil {
+			return 0, err
+		}
+	}
+	known, err := priceDatesOf(ctx, tx, ownerQuote, id)
+	if err != nil {
+		return 0, err
+	}
+	known.carryOver(update.repriced)
+	replaceItems(tx, ownerQuote, id, items, known, s.timestamp())
 	tx.later(`UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
 		amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id)
 	if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
@@ -425,7 +458,7 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 	if update.Terms != nil {
 		tx.later(`UPDATE quotes SET terms = ? WHERE id = ?`, *update.Terms, id)
 	}
-	if err := saveExclusions(ctx, tx, id, update.Exclusions); err != nil {
+	if err := saveExclusions(tx, id, wording, update); err != nil {
 		return 0, err
 	}
 	return amounts.Total, touchCase(ctx, tx, caseID, s.timestamp())
@@ -460,7 +493,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 		}
 		now := s.timestamp()
 		if status == QuoteDraft {
-			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, ownerQuote, id, items, now); err != nil {
 				return err
 			}
 			days, err := quoteValidDays(ctx, tx)
@@ -470,6 +503,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			tx.later(`UPDATE quotes SET sent_at = ?, valid_until = ?,
 				   content_changed_at = CASE WHEN withdrawn_content NOT IN ('', ?) THEN ? ELSE content_changed_at END WHERE id = ?`,
 				now, s.daysFromToday(days), content, now, id)
+			confirmLeftOut(tx, id)
 		}
 		tx.later(`UPDATE quotes SET status = ? WHERE id = ?`, QuoteSent, id)
 		if token, err = ensureShareLink(ctx, tx, caseID, ShareQuote, id, now); err != nil {

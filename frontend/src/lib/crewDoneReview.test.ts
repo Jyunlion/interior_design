@@ -4,6 +4,11 @@ import { crewDoneConfirmedMessage, crewReviewState, crewReworkMessage, openPunch
 const rework = { requestedAt: '2026-12-20T02:00:00Z', note: '補矽利康', photoIds: [], doneAt: null, doneBy: '', doneNote: '' }
 
 describe('crewReviewState', () => {
+  it('asks a crew that never reported done to fix something too', () => {
+    const rework = { note: '出線盒歪了', photoIds: [], requestedAt: '2026-12-13T02:00:00Z', doneAt: null }
+    expect(crewReviewState({ doneAt: null, rework } as unknown as Parameters<typeof crewReviewState>[0])).toBe('rework')
+  })
+
   it('follows the done report, rework and confirmation', () => {
     expect(crewReviewState({ doneAt: null })).toBe('none')
     expect(crewReviewState({ doneAt: '2026-12-20T01:00:00Z' })).toBe('pending')

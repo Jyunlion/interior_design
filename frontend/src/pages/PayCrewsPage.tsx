@@ -133,7 +133,7 @@ function PayCrewsPage() {
           onTold={(payout) => void change(() => payoutsApi.told(payout.id), () => setJustPaid(null))}
           onUndo={(payout) => void undo(payout)}
           onBack={() => goTo(null)}
-          onFinish={() => void change(() => payoutsApi.finish(board.payouts.flatMap(({ id, paidAt }) => (paidAt ? [id] : []))), (next) => (next.payouts.length > 0 ? goTo(null) : navigate('/money#paid')))}
+          onFinish={(noNotice) => void change(() => payoutsApi.finish(board.payouts.flatMap(({ id, paidAt }) => (paidAt ? [id] : [])), noNotice), (next) => (next.payouts.length > 0 ? goTo(null) : navigate('/money#paid')))}
         />
       )}
     </main>

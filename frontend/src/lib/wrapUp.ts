@@ -1,10 +1,14 @@
-import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
+import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, PayNotice, SiteLog, SiteVisit, WrapUpAgreement, WrapUpCrewFix, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
 import { appointmentWhen } from './appointments.ts'
 import { schedulePath } from './casePlaces.ts'
+import { fixerName, holdsUpNextCrew, nextCrewText } from './crewFixes.ts'
+import { contentSectionNames } from './crewSections.ts'
 import { scheduledCrewsOnDay } from './crewsOnDay.ts'
-import { addDays, formatDayRange } from './dateText.ts'
+import { addDays, formatDayRange, taipeiDay } from './dateText.ts'
+import { stillOn } from './appointmentDays.ts'
 import { appointmentReminderKey, crewReminderKey } from './dayReminders.ts'
-import { formatNearDateTime } from './format.ts'
+import { formatMoney, formatNearDateTime, timeInTaipei } from './format.ts'
+import { paidText, whatFor } from './payouts.ts'
 import { opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft } from './quickDrafts.ts'
 import { photoOnlySummary } from './quickLog.ts'
 import { crewPrefillLines } from './schedule.ts'
@@ -20,12 +24,17 @@ type Row = { key: string; forTomorrow: boolean; title: string; detail: string; s
 export type WrapUpItem = Row &
   (
     | { kind: 'visit'; to: string }
+    | { kind: 'drawings'; missing: WrapUpMissingDrawings }
+    | { kind: 'changes'; change: WrapUpUnseenChange }
+    | { kind: 'fix'; fix: WrapUpCrewFix }
     | { kind: 'crew'; crew: CrewReminder }
     | { kind: 'appointment'; appointment: AppointmentReminder }
     | { kind: 'agreement'; agreement: WrapUpAgreement; needsLine: boolean; needsDates: boolean }
     | { kind: 'log'; site: LogSite }
     | { kind: 'draft'; draft: QuickDraft }
     | { kind: 'delivery'; delivery: WrapUpDelivery }
+    | { kind: 'payNotice'; notice: PayNotice }
+    | { kind: 'leave'; caseId: number; caseName: string }
   )
 
 export type WrapUpSources = {
@@ -60,6 +69,46 @@ function visitItems({ visits, drafts }: WrapUpSources): WrapUpItem[] {
     }
     return [{ ...row, forTomorrow: false, title: `到場清單還差 ${open.length} 件`, detail: joined(visit.caseName, open.slice(0, namesListed).map(({ title }) => title).join('、')) }]
   })
+}
+
+function drawingsItem(missing: WrapUpMissingDrawings): WrapUpItem {
+  return { key: `drawings-${missing.caseId}`, kind: 'drawings', forTomorrow: true, title: `還沒有圖：${missing.names.join('、')}`, detail: joined(`明天${missing.trades.join('、')}進場 ${missing.caseName}`), skipLabel: '', missing }
+}
+
+export const changesKey = ({ assignmentId }: Pick<WrapUpUnseenChange, 'assignmentId'>) => `changes-${assignmentId}`
+
+function changesItem(change: WrapUpUnseenChange): WrapUpItem {
+  const changed = [...change.drawings, ...change.sections.map((section) => contentSectionNames[section])].join('、')
+  return { key: changesKey(change), kind: 'changes', forTomorrow: true, title: `${[change.trade, change.crewName].filter(Boolean).join(' ')}還沒看過修改`, detail: joined(changed, `明天進場 ${change.caseName}`), skipLabel: leaveIt, change }
+}
+
+export const fixDetail = (fix: WrapUpCrewFix, today: string) => joined(nextCrewText(fix, today), fix.caseName, fix.description)
+
+const canWait = (fix: WrapUpCrewFix, day: string) => fix.state === 'waiting' && !holdsUpNextCrew(fix, day)
+
+export function fixesAwaited({ day, crewFixes = [] }: DayWrapUp): WrapUpCrewFix[] {
+  return crewFixes.filter((fix) => canWait(fix, day))
+}
+
+function fixItem(fix: WrapUpCrewFix, today: string): WrapUpItem {
+  const who = fixerName(fix)
+  const titles = { unsent: `請${who}回來改，還沒傳`, waiting: `等${who}回來改`, reported: `${who}說改好了，還沒看`, done: '' }
+  return { key: `fix-${fix.state}-${fix.issueId}`, kind: 'fix', forTomorrow: true, title: titles[fix.state], detail: fixDetail(fix, today), skipLabel: leaveIt, fix }
+}
+
+export const needsNothing = ({ kind }: WrapUpItem) => kind === 'delivery'
+
+export const stillOwed = ({ kind }: WrapUpItem) => kind === 'changes' || kind === 'payNotice' || kind === 'fix'
+
+export function wrapUpConclusion(skipped: WrapUpItem[]): string {
+  const waiting = (kind: WrapUpItem['kind']) => skipped.filter((item) => item.kind === kind).length
+  const unseen = waiting('changes')
+  const untold = waiting('payNotice')
+  const unfixed = waiting('fix')
+  if (unseen + untold + unfixed > 0) {
+    return [unseen > 0 && `明天還有 ${unseen} 組師傅沒看過修改`, untold > 0 && `還有 ${untold} 位師傅沒通知付款`, unfixed > 0 && `還有 ${unfixed} 件等師傅回來改`].filter(Boolean).join('，')
+  }
+  return skipped.length > 0 ? `今天收完了，略過 ${skipped.length} 件` : '今天都收好了'
 }
 
 function crewItem(crew: CrewReminder): WrapUpItem {
@@ -139,6 +188,38 @@ function logItems({ wrapUp: { day, sites }, schedule, drafts }: WrapUpSources): 
   })
 }
 
+function askedToCheck({ dayRate, laborDays, doneAt }: CrewAssignment, day: string): boolean {
+  return Boolean(dayRate) || (laborDays ?? []).some(({ workOn }) => workOn === day) || (doneAt !== null && taipeiDay(doneAt) === day)
+}
+
+function leaveItems({ wrapUp: { day, leaves }, schedule }: WrapUpSources): WrapUpItem[] {
+  if (!leaves) {
+    return []
+  }
+  const crews = scheduledCrewsOnDay(schedule, day).filter((crew) => askedToCheck(crew, day))
+  const sites = new Map(crews.map(({ caseId, caseName }) => [caseId, caseName]))
+  return [...sites].flatMap(([caseId, caseName]): WrapUpItem[] => {
+    const left = leaves.filter((leave) => leave.caseId === caseId)
+    if (left.some(({ last }) => last)) {
+      return []
+    }
+    const latest = left.at(-1)
+    const names = crews.filter((crew) => crew.caseId === caseId).map(({ trade, crewName }) => [trade, crewName].filter(Boolean).join(' '))
+    return [
+      {
+        key: `leave-${caseId}`,
+        kind: 'leave',
+        forTomorrow: false,
+        title: latest ? `${caseName}沒人說門鎖了` : `${caseName}離開前沒人確認`,
+        detail: latest ? `${latest.crew} ${timeInTaipei(latest.at)} 說都好了，那時還有人在` : `水、電、門、垃圾・今天${names.join('、')}在場`,
+        skipLabel: leaveIt,
+        caseId,
+        caseName,
+      },
+    ]
+  })
+}
+
 function draftItem(draft: QuickDraft): WrapUpItem {
   const { id, kind, caseName, value } = draft
   const photos = photoCount(draft)
@@ -158,6 +239,11 @@ function deliveryItem(delivery: WrapUpDelivery): WrapUpItem {
   return { key: `delivery-${delivery.id}`, kind: 'delivery', forTomorrow: false, title: delivery.item, detail: joined('到貨了，還沒記多少錢', delivery.caseName, delivery.vendor), skipLabel: '不用記支出', delivery }
 }
 
+function payNoticeItem(notice: PayNotice): WrapUpItem {
+  const ids = notice.items.map(({ expenseId }) => expenseId)
+  return { key: `paid-${ids.join('-')}`, kind: 'payNotice', forTomorrow: false, title: `${notice.name} ${formatMoney(notice.total)}`, detail: joined(`${paidText(notice)}，還沒通知`, whatFor(notice.items)), skipLabel: leaveIt, notice }
+}
+
 const confirmed = ({ reply, agreed }: Appointment) => agreed || reply?.status === 'ok'
 
 export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem[] {
@@ -166,8 +252,13 @@ export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem
   const agreements = wrapUp.agreements.map((agreement) => agreementItem(agreement, skips, tomorrow)).filter((item) => item !== null)
   const items = [
     ...visitItems(sources),
+    ...wrapUp.missingDrawings.map(drawingsItem),
+    ...wrapUp.unseenChanges.filter((change) => !reminded.includes(changesKey(change))).map(changesItem),
+    ...(wrapUp.crewFixes ?? []).filter((fix) => !canWait(fix, wrapUp.day)).map((fix) => fixItem(fix, wrapUp.day)),
     ...reminders.crews.filter((crew) => (crew.confirmedAt === null || crew.reschedule !== null) && !reminded.includes(crewReminderKey(crew))).map(crewItem),
-    ...reminders.appointments.filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
+    ...stillOn(reminders.appointments).filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
+    ...leaveItems(sources),
+    ...wrapUp.payNotices.map(payNoticeItem),
     ...agreements,
     ...logItems(sources),
     ...drafts.filter((draft) => opensInForm(draft.kind) && !sendsByItself(draft)).map(draftItem),
@@ -181,7 +272,7 @@ export type FirstThing = { time: string; what: string; place: string; to: string
 export type Tomorrow = { day: string; first: FirstThing | null; others: { key: string; text: string; to: string }[] }
 
 export function tomorrowPlan(visits: AppointmentReminder[], schedule: CrewAssignment[], day: string): Tomorrow {
-  const meetings = visits.filter(({ startsOn }) => startsOn === day).sort((a, b) => (a.startsAt || '99').localeCompare(b.startsAt || '99'))
+  const meetings = stillOn(visits).filter(({ startsOn }) => startsOn === day).sort((a, b) => (a.startsAt || '99').localeCompare(b.startsAt || '99'))
   const crews = scheduledCrewsOnDay(schedule, day).sort((a, b) => Number(b.startsOn === day) - Number(a.startsOn === day))
   const things = [
     ...meetings.map(({ id, intakeId, caseId, caseName, caseAddress, title, startsAt, place }) => ({

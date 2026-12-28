@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { QuoteUsualItems } from '../api/types.ts'
+import type { LeftOutItem, QuoteUsualItems } from '../api/types.ts'
 import type { DraftItem } from './items.ts'
-import { missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded, type MissingItem, type QuotedWork } from './missingItems.ts'
+import { forgottenItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded, type MissingItem, type QuotedWork } from './missingItems.ts'
 import { revealHeading } from './reveal.ts'
 import { quotesApi } from '../api/quotes.ts'
 import { errorMessage } from '../api/request.ts'
 
-export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
+const keysAtOnce = 20
+
+export function useMissingItems(quoteId: number, drafts: DraftItem[], leftOut: LeftOutItem[]) {
   const [usual, setUsual] = useState<QuoteUsualItems | null>(null)
   const [error, setError] = useState('')
   const [seen, setSeen] = useState(false)
@@ -26,10 +28,10 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     }
   }, [quoteId])
 
-  const written = JSON.stringify(quotedWork(drafts))
+  const written = JSON.stringify([quotedWork(drafts), leftOut.map(({ trade, name, space }) => ({ trade, name, space, note: '', brandModel: '' }))])
   const { missing, lessons } = useMemo(() => {
-    const work = JSON.parse(written) as QuotedWork[]
-    return { missing: usual ? missingItems(usual, work) : [], lessons: relevantLessons(usual, work) }
+    const [work, left] = JSON.parse(written) as QuotedWork[][]
+    return { missing: usual ? forgottenItems(usual, work, left) : [], lessons: relevantLessons(usual, work) }
   }, [usual, written])
   const { needed, skipped } = splitUnneeded(missing, usual?.unneeded ?? [])
 
@@ -47,15 +49,19 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     setKeys((current) => current.filter((key) => !keys.includes(key)))
   }
 
-  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean) {
+  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean): Promise<boolean> {
     const [apply, undo] = unneeded ? [add, drop] : [drop, add]
     apply(keys)
     setError('')
     try {
-      await quotesApi.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
+      for (let from = 0; from < keys.length; from += keysAtOnce) {
+        await quotesApi.markQuoteItemsUnneeded(quoteId, { keys: keys.slice(from, from + keysAtOnce), unneeded })
+      }
+      return true
     } catch (failure) {
       undo(keys)
       setError(errorMessage(failure))
+      return false
     }
   }
 

@@ -37,6 +37,8 @@ type ClientItemInput struct {
 	Status   ClientItemStatus `json:"status"`
 
 	NeedsSize bool `json:"needsSize"`
+
+	Budget *int64 `json:"budget,omitempty"`
 }
 
 type ClientItemStatusInput struct {
@@ -59,6 +61,10 @@ type ClientItem struct {
 	NeedsSize   bool           `json:"needsSize"`
 	SizeAskedAt *time.Time     `json:"-"`
 	Size        ClientItemSize `json:"size"`
+
+	SelectionID int64  `json:"selectionId,omitempty"`
+	ChosenSpec  string `json:"chosenSpec,omitempty"`
+	Budget      int64  `json:"budget,omitempty"`
 }
 
 func (status ClientItemStatus) valid() bool {
@@ -98,6 +104,9 @@ func (input ClientItemInput) normalized() (ClientItemInput, error) {
 			return input, fmt.Errorf("%w: needed-by date must be YYYY-MM-DD", ErrInvalid)
 		}
 	}
+	if input.Budget != nil && !validFurnishingBudget(*input.Budget) {
+		return input, fmt.Errorf("%w: the budget is out of range", ErrInvalid)
+	}
 	limits := []struct {
 		value, field string
 		max          int
@@ -114,9 +123,10 @@ func (input ClientItemInput) normalized() (ClientItemInput, error) {
 	return input, nil
 }
 
-const clientItemColumns = `id, case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at,
+var clientItemColumns = `id, case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at,
 	needs_size, size_asked_at, size_plan, brand_model, width_mm, depth_mm, height_mm, voltage, size_revision, size_by, size_at, size_used, size_changed,
-	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_item_id = client_supplied_items.id), '')`
+	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_item_id = client_supplied_items.id), ''),
+	COALESCE(selection_id, 0), budget, ` + chosenSpecOfItem
 
 const clientItemOrder = ` ORDER BY CASE WHEN status = 'delivered' THEN 1 ELSE 0 END, CASE WHEN needed_by = '' THEN 1 ELSE 0 END, needed_by, id`
 
@@ -127,7 +137,8 @@ func scanClientItem(row rowScanner) (ClientItem, error) {
 	size := &item.Size
 	if err := row.Scan(&item.ID, &item.CaseID, &item.Name, &item.Quantity, &item.SpecNote, &item.NeededBy, &item.Trade,
 		&item.Status, &item.StatusBy, &statusAt, &createdAt,
-		&item.NeedsSize, &askedAt, &size.Plan, &size.BrandModel, &size.WidthMm, &size.DepthMm, &size.HeightMm, &size.Voltage, &size.Revision, &size.By, &sizeAt, &used, &size.Changed, &photoIDs); err != nil {
+		&item.NeedsSize, &askedAt, &size.Plan, &size.BrandModel, &size.WidthMm, &size.DepthMm, &size.HeightMm, &size.Voltage, &size.Revision, &size.By, &sizeAt, &used, &size.Changed, &photoIDs,
+		&item.SelectionID, &item.Budget, &item.ChosenSpec); err != nil {
 		return ClientItem{}, err
 	}
 	item.StatusAt = parseTime(statusAt)
@@ -204,9 +215,9 @@ func (s *Store) CreateClientItem(ctx context.Context, caseID int64, input Client
 		now := s.timestamp()
 		statusBy, statusAt := statusStamp(input.Status, now)
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO client_supplied_items (case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at, updated_at, needs_size, size_asked_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, input.Status, statusBy, statusAt, now, now, input.NeedsSize, askedStamp(input.NeedsSize, now)).Scan(&id); err != nil {
+			`INSERT INTO client_supplied_items (case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at, updated_at, needs_size, size_asked_at, budget)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(CAST(? AS BIGINT), 0)) RETURNING id`,
+			caseID, input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, input.Status, statusBy, statusAt, now, now, input.NeedsSize, askedStamp(input.NeedsSize, now), input.Budget).Scan(&id); err != nil {
 			return fmt.Errorf("insert client item: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -241,8 +252,8 @@ func (s *Store) UpdateClientItem(ctx context.Context, id int64, input ClientItem
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE client_supplied_items SET name = ?, quantity = ?, spec_note = ?, needed_by = ?, trade = ?, updated_at = ?,
-			   size_asked_at = CASE WHEN NOT CAST(? AS BOOLEAN) THEN NULL WHEN needs_size THEN size_asked_at ELSE ? END, needs_size = ? WHERE id = ?`,
-			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, input.NeedsSize, now, input.NeedsSize, id); err != nil {
+			   size_asked_at = CASE WHEN NOT CAST(? AS BOOLEAN) THEN NULL WHEN needs_size THEN size_asked_at ELSE ? END, needs_size = ?, budget = COALESCE(CAST(? AS BIGINT), budget) WHERE id = ?`,
+			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, input.NeedsSize, now, input.NeedsSize, input.Budget, id); err != nil {
 			return fmt.Errorf("update client item: %w", err)
 		}
 		if input.Status != current.Status {

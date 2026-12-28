@@ -3,7 +3,7 @@ import { siteVisitPath } from './siteVisitPath.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { doneOnDay, scheduledCrewsOnDay } from './crewsOnDay.ts'
 import { schedulePath, materialOrderCasePath } from './casePlaces.ts'
-import { appointmentDayLabel } from './appointmentDays.ts'
+import { appointmentDayLabel, stillOn } from './appointmentDays.ts'
 
 export type AgendaRow = {
   key: string
@@ -20,8 +20,12 @@ export type AgendaRow = {
 
 const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join('・')
 
-export function visitPath({ caseId, intakeId }: Pick<Appointment, 'caseId' | 'intakeId'>): string {
-  return intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule`
+export function visitPath({ id, caseId, intakeId, moving }: Pick<Appointment, 'id' | 'caseId' | 'intakeId' | 'moving'>): string {
+  return intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule${moving ? `&visit=${id}` : ''}`
+}
+
+export function newTimeText({ startsOn, intakeId, caseName }: Appointment): string {
+  return `和${intakeId ? caseName || '新客' : `${caseName} 業主`}約新時間（原本 ${formatDay(startsOn)}）`
 }
 
 function visitRow(visit: Appointment): AgendaRow {
@@ -68,10 +72,11 @@ export function lastVisitDay(today: string): string {
 }
 
 export function nextVisit(visits: Appointment[], today: string): Appointment | null {
-  if (visits.some(({ startsOn }) => startsOn === today)) {
+  const going = stillOn(visits)
+  if (going.some(({ startsOn }) => startsOn === today)) {
     return null
   }
-  return visits.filter(({ startsOn }) => startsOn > today).sort((a, b) => a.startsOn.localeCompare(b.startsOn) || byTime(a, b))[0] ?? null
+  return going.filter(({ startsOn }) => startsOn > today).sort((a, b) => a.startsOn.localeCompare(b.startsOn) || byTime(a, b))[0] ?? null
 }
 
 export function nextVisitText({ startsOn, startsAt, intakeId, caseName, title }: Appointment, today: string): string {
@@ -80,12 +85,12 @@ export function nextVisitText({ startsOn, startsAt, intakeId, caseName, title }:
 }
 
 export function siteListPath(visits: Appointment[], crews: CrewAssignment[], today: string): string | null {
-  const sites = [...visits.filter(({ startsOn }) => startsOn === today), ...scheduledCrewsOnDay(crews, today)].map(({ caseId }) => caseId).filter(Boolean)
+  const sites = [...stillOn(visits).filter(({ startsOn }) => startsOn === today), ...scheduledCrewsOnDay(crews, today)].map(({ caseId }) => caseId).filter(Boolean)
   return sites.length === 0 ? null : siteVisitPath(sites.every((id) => id === sites[0]) ? sites[0] : undefined)
 }
 
 export function agendaRows(visits: Appointment[], crews: CrewAssignment[], cases: Case[], today: string): AgendaRow[] {
-  const todays = visits.filter(({ startsOn }) => startsOn === today)
+  const todays = stillOn(visits).filter(({ startsOn }) => startsOn === today)
   const entering = scheduledCrewsOnDay(crews, today).map((crew) => ({ crew, late: crew.startsOn === today ? 0 : 1 }))
   return [
     ...todays.sort(byTime).map(visitRow),

@@ -34,29 +34,73 @@ func checkedExclusions(lines []string) ([]string, error) {
 	return exclusions, nil
 }
 
-func saveExclusions(ctx context.Context, tx *Tx, quoteID int64, exclusions []string) error {
-	if exclusions == nil {
-		return nil
-	}
-	encoded, err := json.Marshal(exclusions)
-	if err != nil {
-		return fmt.Errorf("encode quote exclusions: %w", err)
-	}
-	tx.later(`UPDATE quotes SET exclusions = ? WHERE id = ?`, string(encoded), quoteID)
-	return nil
+type quoteWording struct {
+	exclusions string
+	leftOut    string
 }
 
-func startingExclusions(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
-	sourceID := copyFromQuoteID
-	if sourceID == 0 {
-		sourceID = latestID.Int64
+func (stored quoteWording) decoded() ([]string, []domain.LeftOutItem, error) {
+	exclusions, err := parseExclusions(stored.exclusions)
+	if err != nil {
+		return nil, nil, err
 	}
-	if sourceID == 0 {
-		return noExclusions, nil
+	leftOut, err := parseLeftOut(stored.leftOut)
+	return exclusions, leftOut, err
+}
+
+func saveExclusions(tx *Tx, quoteID int64, stored quoteWording, update QuoteUpdate) error {
+	exclusions, leftOut, err := stored.decoded()
+	if err != nil {
+		return err
 	}
-	var exclusions string
-	if err := tx.QueryRowContext(ctx, `SELECT exclusions FROM quotes WHERE id = ?`, sourceID).Scan(&exclusions); err != nil {
-		return "", fmt.Errorf("load starting exclusions: %w", err)
+	if update.LeftOut != nil {
+		leftOut = update.LeftOut
 	}
-	return exclusions, nil
+	if update.Exclusions != nil {
+		exclusions = update.Exclusions
+		encoded, err := json.Marshal(exclusions)
+		if err != nil {
+			return fmt.Errorf("encode quote exclusions: %w", err)
+		}
+		tx.later(`UPDATE quotes SET exclusions = ? WHERE id = ?`, string(encoded), quoteID)
+	}
+	if len(leftOut) == 0 && stored.leftOut == noExclusions {
+		return nil
+	}
+	return saveLeftOut(tx, quoteID, domain.SettleLeftOut(leftOut, exclusions, update.Items))
+}
+
+func storedWording(ctx context.Context, tx *Tx, quoteID int64) (quoteWording, error) {
+	var stored quoteWording
+	if err := tx.QueryRowContext(ctx, `SELECT exclusions, left_out FROM quotes WHERE id = ?`, quoteID).Scan(&stored.exclusions, &stored.leftOut); err != nil {
+		return quoteWording{}, fmt.Errorf("load quote exclusions: %w", err)
+	}
+	return stored, nil
+}
+
+func startingExclusions(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (quoteWording, error) {
+	switch {
+	case copyFromQuoteID != 0:
+		return copiedExclusions(ctx, tx, copyFromQuoteID)
+	case latestID.Valid:
+		return storedWording(ctx, tx, latestID.Int64)
+	default:
+		return quoteWording{noExclusions, noExclusions}, nil
+	}
+}
+
+func copiedExclusions(ctx context.Context, tx *Tx, quoteID int64) (quoteWording, error) {
+	stored, err := storedWording(ctx, tx, quoteID)
+	if err != nil {
+		return quoteWording{}, err
+	}
+	exclusions, leftOut, err := stored.decoded()
+	if err != nil {
+		return quoteWording{}, err
+	}
+	encoded, err := json.Marshal(domain.ExclusionsWithoutLeftOut(exclusions, leftOut))
+	if err != nil {
+		return quoteWording{}, fmt.Errorf("encode copied exclusions: %w", err)
+	}
+	return quoteWording{string(encoded), noExclusions}, nil
 }

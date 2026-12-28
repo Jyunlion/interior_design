@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
@@ -58,13 +58,32 @@ describe('CrewReadinessGaps', () => {
     expect(calls).toContain('POST /api/cases/7/selections-reminded')
   })
 
-  it('asks the crew who has the key to pass it on, and points to where the handover is recorded', async () => {
+  it('turns off the missing drawing reminder for the case in one tap, and back on', async () => {
+    const calls = stubApi({})
+    const onChanged = vi.fn()
+    const readiness = readinessWith({ kind: 'drawing_missing', names: ['水電開關插座圖'] })
+    render(
+      <MemoryRouter>
+        <CrewReadinessGaps caseData={caseWith([readiness])} readiness={readiness} onChanged={onChanged} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('還沒有圖：水電開關插座圖')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '圖用 LINE 傳，這案不提醒' }))
+    fireEvent.click(await screen.findByRole('button', { name: '復原「缺的圖」' }))
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2))
+    expect(calls).toEqual(Array(2).fill('PUT /api/cases/7/drawing-set/reminder'))
+    expect(screen.queryByRole('button', { name: '復原「缺的圖」' })).not.toBeInTheDocument()
+  })
+
+  it('points a missing key to where both sides are told, and says when that is already arranged', () => {
     stubApi({})
-    renderGaps({ ...readinessWith({ kind: 'keys', id: 4, names: ['大門鑰匙'], holder: { kind: 'crew', name: '王師傅' } }), startsOn: addDays(todayInTaipei(), 1) })
-    fireEvent.click(screen.getByRole('button', { name: 'LINE 請他交接：大門鑰匙在王師傅那裡，請他交接過來' }))
-    expect(await screen.findByText('請王師傅交鑰匙')).toBeInTheDocument()
-    expect(lineText('傳到 LINE')).toContain('「林宅」明天阿泥師傅要進場，大門鑰匙在你那邊，麻煩交給他')
-    expect(screen.getByRole('link', { name: '交了就記一下 ›' })).toHaveAttribute('href', '#site-keys')
+    const gap = { kind: 'keys', id: 4, names: ['大門鑰匙'], holder: { kind: 'crew', name: '王師傅' } } as const
+    renderGaps({ ...readinessWith({ ...gap, names: ['大門鑰匙'] }), startsOn: addDays(todayInTaipei(), 1) })
+    expect(screen.getByRole('link', { name: '準備交接' })).toHaveAttribute('href', '#site-keys')
+    cleanup()
+    renderGaps(readinessWith({ ...gap, names: ['大門鑰匙'], arranged: true }))
+    expect(screen.getByText('大門鑰匙在王師傅那裡，約好了還沒拿到')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '看交接' })).toHaveAttribute('href', '#site-keys')
   })
 
   it('tells the crew about a changed drawing from the schedule', async () => {

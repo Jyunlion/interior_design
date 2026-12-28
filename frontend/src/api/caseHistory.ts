@@ -25,6 +25,7 @@ export type CaseEventKind =
   | 'date_told'
   | 'crew_done'
   | 'phone_agreed'
+  | 'taken_over'
 
 export type CaseEvent = {
   key: string

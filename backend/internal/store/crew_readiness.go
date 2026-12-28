@@ -30,6 +30,8 @@ const (
 	GapOutlets        ReadinessGapKind = "outlets"
 	GapCabinets       ReadinessGapKind = "cabinets"
 	GapLights         ReadinessGapKind = "lights"
+	GapDoors          ReadinessGapKind = "doors"
+	GapAircons        ReadinessGapKind = "aircons"
 	GapDrawing        ReadinessGapKind = "drawing"
 	GapDrawingUpdate  ReadinessGapKind = "drawing_update"
 	GapDrawingMissing ReadinessGapKind = "drawing_missing"
@@ -51,6 +53,8 @@ const (
 	GapOutletsReview  ReadinessGapKind = "outlets_review"
 	GapCabinetsReview ReadinessGapKind = "cabinets_review"
 	GapLightsReview   ReadinessGapKind = "lights_review"
+	GapDoorsReview    ReadinessGapKind = "doors_review"
+	GapAirconsReview  ReadinessGapKind = "aircons_review"
 )
 
 type ReadinessGap struct {
@@ -70,6 +74,11 @@ type ReadinessGap struct {
 	BeforeSigning bool `json:"beforeSigning,omitempty"`
 
 	Holder domain.KeyHolder `json:"holder,omitzero"`
+
+	Arranged bool `json:"arranged,omitempty"`
+
+	Undecided int  `json:"undecided,omitempty"`
+	LeftOpen  bool `json:"leftOpen,omitempty"`
 }
 
 type CrewReadiness struct {
@@ -87,6 +96,8 @@ type upcomingWork struct {
 	Outlets        *upcomingList       `json:"outlets"`
 	Cabinets       *upcomingList       `json:"cabinets"`
 	Lights         *upcomingList       `json:"lights"`
+	Doors          *upcomingList       `json:"doors"`
+	Aircons        *upcomingList       `json:"aircons"`
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
@@ -115,9 +126,11 @@ type upcomingSelection struct {
 }
 
 type upcomingList struct {
-	Sent   bool `json:"sent"`
-	Edited bool `json:"edited"`
-	Asked  bool `json:"asked"`
+	Sent      bool `json:"sent"`
+	Edited    bool `json:"edited"`
+	Asked     bool `json:"asked"`
+	Undecided int  `json:"undecided"`
+	LeftOpen  bool `json:"leftOpen"`
 }
 
 type upcomingDrawing struct {
@@ -159,9 +172,11 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
-		'outlets', ` + upcomingListOf("case_outlet_lists", ShareOutlets) + `,
-		'cabinets', ` + upcomingListOf("case_cabinet_lists", ShareCabinets) + `,
-		'lights', ` + upcomingListOf("case_light_lists", ShareLights) + `,
+		'outlets', ` + outletList.upcoming() + `,
+		'cabinets', ` + cabinetList.upcoming() + `,
+		'lights', ` + lightList.upcoming() + `,
+		'doors', ` + doorList.upcoming() + `,
+		'aircons', ` + airconList.upcoming() + `,
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -172,14 +187,16 @@ var upcomingWorkColumn = `
 			FROM crew_issues ki JOIN ` + siteVisits + ` ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
 		'photosWaiting',` + photosWaitingOf("cases.id") + `,
-		'drawingSet', ` + drawingSetWhenUsed + `)
+		'drawingSet', json_build_object(` + drawingSetFields + `))
 	END`
 
-func upcomingListOf(states string, kind ShareKind) string {
-	asked := unansweredAsk(kind, "st.case_id")
-	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent, 'asked', NOT st.unsent AND ` + asked + `)
-			FROM ` + states + ` st CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
-			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent OR ` + asked + `))`
+func (list clientList[I, L]) upcoming() string {
+	asked := unansweredAsk(list.share, "st.case_id")
+	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent, 'asked', NOT st.unsent AND ` + asked + `, 'undecided', open.undecided,
+				'leftOpen', NOT st.unsent AND NOT ` + asked + ` AND open.undecided > 0 AND (NOT st.awaiting OR (link.sent AND open.undecided = open.listed)))
+			FROM ` + list.states + ` st CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
+				CROSS JOIN LATERAL (SELECT COUNT(*) AS listed, COUNT(*) FILTER (WHERE ` + list.undecided + `) AS undecided FROM ` + list.items + ` WHERE case_id = cases.id) open
+			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent OR ` + asked + ` OR open.undecided > 0))`
 }
 
 func crewReadinessUntil(scope caseScope, today string) string {
@@ -191,7 +208,7 @@ func crewReadinessUntil(scope caseScope, today string) string {
 
 func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
-		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareLights, ShareDrawingApproval, ShareDrawingApproval,
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareLights, ShareDoors, ShareAircons, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
@@ -212,7 +229,7 @@ func parseUpcomingWork(raw sql.NullString, today string) (*upcomingWork, error) 
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
 	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
-		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent) + boolToInt(cases[i].Summary.LightsUnsent)
+		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent) + boolToInt(cases[i].Summary.LightsUnsent) + boolToInt(cases[i].Summary.DoorsUnsent) + boolToInt(cases[i].Summary.AirconsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
@@ -243,12 +260,14 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		}
 		gaps := []ReadinessGap{}
 		gaps = append(gaps, work.keys.entryGaps(crew.ID, today)...)
+		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
+		gaps = append(gaps, listGaps(GapDoors, work.Doors, hangsDoors(crew.Trade))...)
+		gaps = append(gaps, listGaps(GapAircons, work.Aircons, installsAircons(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
-		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
@@ -294,7 +313,7 @@ func listGaps(kind ReadinessGapKind, waiting *upcomingList, needed bool) []Readi
 	if waiting == nil || !needed {
 		return nil
 	}
-	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited, Asked: waiting.Asked}}
+	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited, Asked: waiting.Asked, Undecided: waiting.Undecided, LeftOpen: waiting.LeftOpen}}
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {
@@ -394,6 +413,14 @@ func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
 	if summary.LightsUnsent && hasGap(readiness, GapLights) {
 		summary.UnsentShares--
 		summary.UnsentEdits -= boolToInt(summary.LightsEdited)
+	}
+	if summary.DoorsUnsent && hasGap(readiness, GapDoors) {
+		summary.UnsentShares--
+		summary.UnsentEdits -= boolToInt(summary.DoorsEdited)
+	}
+	if summary.AirconsUnsent && hasGap(readiness, GapAircons) {
+		summary.UnsentShares--
+		summary.UnsentEdits -= boolToInt(summary.AirconsEdited)
 	}
 	summary.UnsentSharesBlocking = unsent - summary.UnsentShares
 	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)

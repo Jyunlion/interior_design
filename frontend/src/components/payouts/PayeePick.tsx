@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PayoutBoard, PayoutPayee } from '../../api/types.ts'
 import { formatMoney, formatNearDate } from '../../lib/format.ts'
-import { dueInTime, dueText, itemText, payeeDueText, payWhen, sumOfItems, whatFor } from '../../lib/payouts.ts'
+import { dueText, itemText, payeeDueText, payWhen, sumOfItems, usualItems, whatFor } from '../../lib/payouts.ts'
 import Money from '../Money.tsx'
 
 type Props = { payee: PayoutPayee; board: PayoutBoard; picked: ReadonlySet<number>; onPick: (ids: number[], chosen: boolean) => void }
@@ -15,12 +15,11 @@ function PayeePick({ payee, board, picked, onPick }: Props) {
   const { today } = board
   const box = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
-  const inTime = dueInTime(payee, board)
-  const usual = inTime.length > 0 ? inTime : items
+  const usual = usualItems(payee, board)
   const chosen = items.filter(({ expenseId }) => picked.has(expenseId))
   const counted = chosen.length > 0 ? chosen : usual
   const partly = chosen.length > 0 && usual.some(({ expenseId }) => !picked.has(expenseId))
-  const waitsLonger = items.length - inTime.length
+  const waitsLonger = items.length - usual.length
   const due = payWhen(items, board) === 'later' ? undefined : usual.map(({ dueOn }) => dueOn ?? '').sort()[0]
 
   useEffect(() => {
@@ -42,16 +41,19 @@ function PayeePick({ payee, board, picked, onPick }: Props) {
         <span className="payee-pick__who">
           <span className="group__title">{name}</span>
           <span className="muted">{whatFor(counted)}</span>
-          <span className={dueTone(due, today)}>{payeeDueText(usual, today)}</span>
-          {!bankAccount && <span className="payee-pick__missing">還沒有帳號，轉帳時再補</span>}
+          <span>
+            <span className={dueTone(due, today)}>{payeeDueText(usual, today)}</span>
+            {!bankAccount && <span className="payee-pick__missing">・沒有帳號</span>}
+          </span>
         </span>
         <Money amount={sumOfItems(counted)} className={chosen.length > 0 ? undefined : 'payee-pick__off'} />
       </label>
       {items.length > 1 && (
         <>
+          {payee.nameOnly && <p className="payee-pick__doubt text-warning">不在通訊錄，只看名字算成同一位。不是同一位就點開分次付。</p>}
           <button type="button" className="payee-pick__more" aria-expanded={open} aria-label={`${open ? '收起' : '看每一筆'}：${name}`} onClick={() => setOpen(!open)}>
             {open ? '收起' : '看每一筆'}
-            {!open && inTime.length > 0 && waitsLonger > 0 && `，另有 ${waitsLonger} 筆還沒到期`} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+            {!open && waitsLonger > 0 && `，另有 ${waitsLonger} 筆還沒到期`} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
           </button>
           {open && (
             <ul className="payee-pick__items">

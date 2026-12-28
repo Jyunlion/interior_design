@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientTodo, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
-import { clientTodoDueText, clientTodoEntries, stepsLeft, waitingForDesigner } from './clientTodoList.ts'
+import { clientTodoDueText, clientTodoEntries, clientTodoTitle, stepsLeft, waitingForDesigner } from './clientTodoList.ts'
 
 const today = '2026-12-22'
 const change = { stepId: 1, name: '施工圖', from: '2026-12-20', dueOn: '2026-12-28' }
@@ -49,6 +49,15 @@ describe('clientTodoEntries', () => {
     const reply = { status: 'ok' as const, by: '王太太', at: '', startsOn: '', startsAt: '', message: '' }
     const visits = [visit({ id: 1, startsOn: '2026-12-21' }), visit({ id: 2, reply }), visit({ id: 3, agreed: true }), visit({ id: 4 })]
     expect(clientTodoEntries([], visits, [], today).map((entry) => entry.key)).toEqual(['appointment-4'])
+  })
+})
+
+describe('what the client buys', () => {
+  it('waits as one line that says when the first piece has to be on site', () => {
+    const toBuy = todo({ kind: 'client_item', title: '沙發、地毯', dueOn: '2027-01-20', toBuy: true })
+    expect(clientTodoTitle(toBuy)).toBe('您自己要買的')
+    expect(clientTodoDueText(toBuy)).toBe('最早 1/20（三）要送到工地')
+    expect(clientTodoDueText(todo({ kind: 'client_item', title: '沙發', dueOn: '2026-12-24' }))).toBe('請於 12/24（四）前送到工地')
   })
 })
 

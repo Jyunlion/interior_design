@@ -151,3 +151,32 @@ func TestSiteVisitListsWhatIsOpenAndWhatWasFinishedToday(t *testing.T) {
 		t.Fatalf("todos = %v", titles)
 	}
 }
+
+func TestSiteVisitOfANewLeadAsksToMeasureAndAskTheFirstQuestions(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	first := tc.siteVisit(caseID).NewCase
+	if first == nil || first.Met || first.MeasuredSpaces != 0 || first.QuestionsLeft != len(store.FirstMeetingQuestions)-2 {
+		t.Fatalf("a new case = %+v", first)
+	}
+
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/first-meeting/answers", caseID), store.FirstMeetingAnswer{Key: "budget", Value: "1200000"}, http.StatusOK, nil)
+	tc.measureRooms(caseID, store.MeasurementInput{Name: "客廳", LengthCm: 420, WidthCm: 330})
+	if visit := tc.siteVisit(caseID).NewCase; visit.MeasuredSpaces != 1 || visit.QuestionsLeft != first.QuestionsLeft-1 || visit.Met {
+		t.Fatalf("after one room and one answer = %+v", visit)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/first-meeting/apply", caseID), store.FirstMeetingApplyInput{Budget: 1200000}, http.StatusOK, nil)
+	if visit := tc.siteVisit(caseID).NewCase; !visit.Met {
+		t.Fatalf("after the first meeting = %+v", visit)
+	}
+
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", CrewName: "阿力", StartsOn: "2026-12-20", EndsOn: "2026-12-21"})
+	if visit := tc.siteVisit(caseID); visit.NewCase != nil {
+		t.Fatalf("a case with work = %+v", visit.NewCase)
+	}
+	if visit := tc.siteVisit(tc.caseWithConfirmedQuote(100000)); visit.NewCase != nil {
+		t.Fatalf("a signed case = %+v", visit.NewCase)
+	}
+}

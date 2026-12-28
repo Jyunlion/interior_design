@@ -9,13 +9,13 @@ export const maxReworkNote = 300
 export const maxReworkPhotos = 3
 
 export function crewReviewState(crew: Reviewable): CrewReviewState {
-  if (!crew.doneAt) {
-    return 'none'
-  }
-  if (crew.doneConfirmedAt) {
+  if (crew.doneAt && crew.doneConfirmedAt) {
     return 'confirmed'
   }
-  return crew.rework && !crew.rework.doneAt ? 'rework' : 'pending'
+  if (crew.rework && !crew.rework.doneAt) {
+    return 'rework'
+  }
+  return crew.doneAt ? 'pending' : 'none'
 }
 
 export function pastReworkRequest(crew: Reviewable): CrewRework | null {
@@ -33,6 +33,6 @@ export function crewDoneConfirmedMessage(crew: Recipient, link: string): string 
   return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}我看過了，確認完工，辛苦了！\n${link}`)
 }
 
-export function crewReworkMessage(crew: Recipient, note: string, link: string): string {
-  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}還有地方要麻煩補做：\n${note}\n照片在連結裡，補好後請在連結按「補做完成回報」：${link}`)
+export function crewReworkMessage(crew: Recipient, note: string, link: string, hasPhotos = true): string {
+  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}還有地方要麻煩補做：\n${note}\n${hasPhotos ? '照片在連結裡，' : ''}補好後請在連結按「補做完成回報」：${link}`)
 }

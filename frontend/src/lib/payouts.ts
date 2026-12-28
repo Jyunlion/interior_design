@@ -1,6 +1,6 @@
-import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee } from '../api/types.ts'
+import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee, PayNotice, PendingCrewClaim } from '../api/types.ts'
 import { monthDay, formatDay } from './dateText.ts'
-import { paymentNotice } from './expenses.ts'
+import { isPayableDue, paymentNotice } from './expenses.ts'
 import { daysBetween } from './todos.ts'
 
 export type PayoutStep = 'choose' | 'transfer' | 'tell'
@@ -16,15 +16,13 @@ function firstDue(items: Payable[]): string {
 }
 
 export function payWhen(items: Payable[], { today, weekEnd }: Pick<PayoutBoard, 'today' | 'weekEnd'>): PayWhen {
-  const due = firstDue(items)
-  if (!due || due > weekEnd) {
-    return 'later'
-  }
-  return due <= today ? 'now' : 'week'
+  const dueBy = (day: string) => items.some((item) => isPayableDue(item, day))
+  return dueBy(today) ? 'now' : dueBy(weekEnd) ? 'week' : 'later'
 }
 
-export function dueInTime(payee: PayoutPayee, { weekEnd }: Pick<PayoutBoard, 'weekEnd'>): Payable[] {
-  return payee.items.filter(({ dueOn }) => dueOn && dueOn <= weekEnd)
+export function usualItems({ items }: PayoutPayee, board: Pick<PayoutBoard, 'today' | 'weekEnd'>): Payable[] {
+  const when = payWhen(items, board)
+  return when === 'later' ? items : items.filter((item) => isPayableDue(item, when === 'now' ? board.today : board.weekEnd))
 }
 
 export function payeesWhen(board: PayoutBoard, when: PayWhen): PayoutPayee[] {
@@ -35,17 +33,17 @@ export function payeesWhen(board: PayoutBoard, when: PayWhen): PayoutPayee[] {
 
 export function firstChoice(board: PayoutBoard): Set<number> {
   const waiting = waitingPayouts(board)
-  const items = waiting.length > 0 ? waiting.flatMap((payout) => payout.items) : board.payees.flatMap((payee) => dueInTime(payee, board))
+  const items = waiting.length > 0 ? waiting.flatMap((payout) => payout.items) : payeesWhen(board, 'now').flatMap((payee) => usualItems(payee, board))
   return new Set(items.map(({ expenseId }) => expenseId))
 }
 
-export type Chosen = { people: number; total: number; expenses: PayoutExpense[] }
+export type Chosen = { people: number; total: number; notDue: number; expenses: PayoutExpense[] }
 
 export function chosenOf(board: PayoutBoard, picked: ReadonlySet<number>): Chosen {
   const inOrder = (['now', 'week', 'later'] as const).flatMap((when) => payeesWhen(board, when))
   const perPerson = inOrder.map(({ items }) => items.filter(({ expenseId }) => picked.has(expenseId))).filter((items) => items.length > 0)
   const items = perPerson.flat()
-  return { people: perPerson.length, total: sumOfItems(items), expenses: items.map(({ expenseId, amount }) => ({ id: expenseId, amount })) }
+  return { people: perPerson.length, total: sumOfItems(items), notDue: sumOfItems(items.filter((item) => !isPayableDue(item, board.today))), expenses: items.map(({ expenseId, amount }) => ({ id: expenseId, amount })) }
 }
 
 export function dueText(dueOn: string | undefined, today: string): string {
@@ -60,15 +58,32 @@ export function payeeDueText(items: Payable[], today: string): string {
   return dueText(firstDue(items), today)
 }
 
-export function whatFor(items: Payable[]): string {
-  const cases = [...new Set(items.map(({ caseName }) => caseName))]
-  const trades = [...new Set(items.map(({ trade }) => trade).filter(Boolean))]
-  const what = trades.length === 1 ? trades[0] : ''
-  return [cases.length === 1 ? cases[0] : `${cases.length} 案`, what, items.length > 1 ? `${items.length} 筆` : ''].filter(Boolean).join('・')
+type OfCase = { caseId: number; caseName: string; caseArchived?: boolean }
+
+export function caseLabel({ caseName, caseArchived }: Omit<OfCase, 'caseId'>): string {
+  return caseArchived ? `${caseName}（已封存）` : caseName
 }
 
-export function itemText({ caseName, trade, note }: Payable): string {
-  return [caseName, trade, note.trim()].filter(Boolean).join('・')
+export function casesText(items: OfCase[]): string {
+  const cases = [...new Map(items.map((item) => [item.caseId, item])).values()]
+  const archived = cases.filter(({ caseArchived }) => caseArchived).length
+  return cases.length === 1 ? caseLabel(cases[0]) : `${cases.length} 案${archived > 0 ? `（${archived} 案已封存）` : ''}`
+}
+
+export function claimsByPerson(claims: PendingCrewClaim[]): PendingCrewClaim[][] {
+  const people = new Map<string, PendingCrewClaim[]>()
+  claims.forEach((claim) => people.set(claim.person, [...(people.get(claim.person) ?? []), claim]))
+  return [...people.values()]
+}
+
+export function whatFor(items: Payable[]): string {
+  const trades = [...new Set(items.map(({ trade }) => trade).filter(Boolean))]
+  const what = trades.length === 1 ? trades[0] : ''
+  return [casesText(items), what, items.length > 1 ? `${items.length} 筆` : ''].filter(Boolean).join('・')
+}
+
+export function itemText(item: Payable): string {
+  return [caseLabel(item), item.trade, item.note.trim()].filter(Boolean).join('・')
 }
 
 export function waitingPayouts({ payouts }: PayoutBoard): Payout[] {
@@ -92,10 +107,10 @@ export function nextWaiting(board: PayoutBoard, currentId: number | null, skippe
   return waiting.find(({ id }) => id === currentId) ?? waiting.find(({ id }) => !skipped.includes(id)) ?? waiting.toSorted((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id))[0]
 }
 
-export function payoutNotice({ name, paidOn, total, items, byCash }: Payout): string {
+export function paidNotice({ name, paidOn, total, items, byCash }: PayNotice): string {
   return paymentNotice({ payee: name, paidOn, total, items, byCash })
 }
 
-export function paidText({ paidOn, byCash }: Payout): string {
+export function paidText({ paidOn, byCash }: Pick<PayNotice, 'paidOn' | 'byCash'>): string {
   return `${monthDay(paidOn)} ${byCash ? '付現金' : '轉好了'}`
 }

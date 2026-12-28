@@ -110,6 +110,23 @@ describe('SurfacesPage', () => {
     expect(wall.getByLabelText('哪一塊')).toHaveValue('主牆')
   })
 
+  it('stays open when she goes on typing while it is being saved', async () => {
+    const sent = showPage(measured)
+    await screen.findByRole('heading', { name: '客廳' })
+    fireEvent.click(within(roomOf('客廳')).getByRole('button', { name: /^牆面/ }))
+    const wall = within(screen.getByRole('form', { name: '客廳牆面' }))
+    fireEvent.click(wall.getByRole('button', { name: '自己寫' }))
+    const material = wall.getByLabelText('材料或色號（師傅連結看不到）')
+    fireEvent.change(material, { target: { value: '得利' } })
+    fireEvent.click(wall.getByRole('button', { name: '儲存' }))
+    fireEvent.change(material, { target: { value: '得利 A123' } })
+    await waitFor(() => expect(wall.getByRole('button', { name: '儲存' })).toBeEnabled())
+    expect(wall.getByLabelText('材料或色號（師傅連結看不到）')).toHaveValue('得利 A123')
+    fireEvent.click(wall.getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
+    expect(sent).toHaveLength(2)
+  })
+
   it('states a shared material once and opens the next surface without one', async () => {
     const floors = ['客廳', '主臥'].map((space, index) => finish(index + 1, space, 'floor', { selectionId: 1 }))
     showPage({ rooms: [living, bedroom], choices: [wood], finishes: floors })

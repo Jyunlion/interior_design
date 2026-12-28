@@ -272,20 +272,21 @@ func dateString(t time.Time) string {
 
 func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
 	receivables, err := s.listReceivables(ctx, everyRealCase, now)
-	if err != nil {
-		return nil, err
-	}
+	return window.receivableItems(receivables), err
+}
+
+func (w cashFlowWindow) receivableItems(receivables []Receivable) []CashFlowItem {
 	items := []CashFlowItem{}
 	for _, r := range receivables {
 		due, err := time.Parse(time.DateOnly, r.DueOn)
 		if err != nil {
 			continue
 		}
-		items = append(items, window.placeReceipt(due, CashFlowItem{
+		items = append(items, w.placeReceipt(due, CashFlowItem{
 			Kind: CashFlowReceivable, Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount, MilestoneID: r.MilestoneID,
 		}))
 	}
-	return items, nil
+	return items
 }
 
 func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
@@ -321,6 +322,7 @@ type plannedMilestone struct {
 	accepted        bool
 	archived        bool
 	unpaid          int64
+	terms           domain.InstallmentTerms
 	trigger         triggeredMilestone
 }
 
@@ -333,7 +335,7 @@ func (m plannedMilestone) isRetention() bool {
 }
 
 func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {
-	byCase, order, err := s.planMilestones(ctx)
+	byCase, order, err := s.planMilestones(ctx, everyRealCase)
 	if err != nil {
 		return nil, err
 	}
@@ -351,29 +353,36 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 			flow.leaveOutArchived(byCase[caseID])
 			continue
 		}
-		var plan []plannedMilestone
-		for _, m := range byCase[caseID] {
-			m.trigger = triggers[m.id]
-			switch {
-			case m.ready():
-				items = append(items, readyMilestoneReceipt(m, window))
-				if m.kind == MilestoneConstruction && !m.isRetention() {
-					plan = append(plan, m)
-				}
-			case m.kind == MilestoneConstruction && !m.isRetention():
-				plan = append(plan, m)
-			case m.billed:
-			case m.kind != MilestoneConstruction:
-				flow.leaveOut(m, NotIncludedNotBilled)
-			case m.retentionMonths == 0:
-				flow.leaveOut(m, NotIncludedNoWarrantyMonths)
-			case !m.accepted:
-				flow.leaveOut(m, NotIncludedNotAccepted)
-			}
+		for i := range byCase[caseID] {
+			byCase[caseID][i].trigger = triggers[byCase[caseID][i].id]
 		}
-		items = append(items, estimateMilestoneReceipts(plan, window, flow)...)
+		items = append(items, window.milestoneItems(byCase[caseID], flow)...)
 	}
 	return items, nil
+}
+
+func (w cashFlowWindow) milestoneItems(milestones []plannedMilestone, flow *CashFlow) []CashFlowItem {
+	items := []CashFlowItem{}
+	var plan []plannedMilestone
+	for _, m := range milestones {
+		switch {
+		case m.ready():
+			items = append(items, readyMilestoneReceipt(m, w))
+			if m.kind == MilestoneConstruction && !m.isRetention() {
+				plan = append(plan, m)
+			}
+		case m.kind == MilestoneConstruction && !m.isRetention():
+			plan = append(plan, m)
+		case m.billed:
+		case m.kind != MilestoneConstruction:
+			flow.leaveOut(m, NotIncludedNotBilled)
+		case m.retentionMonths == 0:
+			flow.leaveOut(m, NotIncludedNoWarrantyMonths)
+		case !m.accepted:
+			flow.leaveOut(m, NotIncludedNotAccepted)
+		}
+	}
+	return append(items, estimateMilestoneReceipts(plan, w, flow)...)
 }
 
 func (f *CashFlow) leaveOut(m plannedMilestone, reason NotIncludedReason) {
@@ -436,13 +445,14 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 	return items
 }
 
-func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMilestone, []int64, error) {
+func (s *Store) planMilestones(ctx context.Context, scope caseScope) (map[int64][]plannedMilestone, []int64, error) {
+	filter, args := scope.filter("m.case_id")
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, `+installmentLabel+`, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on, c.accepted_at IS NOT NULL,
-		   c.archived_at IS NOT NULL, CASE WHEN m.paid_at IS NULL THEN m.amount - m.paid_amount ELSE 0 END
-		 FROM payment_milestones m JOIN `+realCases+` c ON c.id = m.case_id
-		 WHERE c.archived_at IS NULL OR m.paid_at IS NULL
-		 ORDER BY c.id, m.position, m.id`)
+		   c.archived_at IS NOT NULL, CASE WHEN m.paid_at IS NULL THEN m.amount - m.paid_amount ELSE 0 END, m.percent_milli, m.trigger_kind, m.trigger_trade
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE (c.archived_at IS NULL OR m.paid_at IS NULL) AND `+filter+`
+		 ORDER BY c.id, m.position, m.id`, args...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list planned milestones: %w", err)
 	}
@@ -451,9 +461,11 @@ func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMileston
 	order := []int64{}
 	for rows.Next() {
 		var m plannedMilestone
-		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.label, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn, &m.accepted, &m.archived, &m.unpaid); err != nil {
+		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.label, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn, &m.accepted, &m.archived, &m.unpaid,
+			&m.terms.PercentMilli, &m.terms.Kind, &m.terms.Trade); err != nil {
 			return nil, nil, fmt.Errorf("scan planned milestone: %w", err)
 		}
+		m.terms.Name, m.terms.Amount = m.name, m.amount
 		if _, seen := byCase[m.caseID]; !seen {
 			order = append(order, m.caseID)
 		}
@@ -467,9 +479,10 @@ func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMileston
 
 func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
 	payables, err := s.listPayables(ctx)
-	if err != nil {
-		return nil, err
-	}
+	return window.payableItems(payables), err
+}
+
+func (w cashFlowWindow) payableItems(payables []Payable) []CashFlowItem {
 	items := []CashFlowItem{}
 	for _, p := range payables {
 		originalOn := p.SpentOn
@@ -480,7 +493,7 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 		if err != nil {
 			continue
 		}
-		on := window.notBeforeToday(original)
+		on := w.notBeforeToday(original)
 		label := p.Payee
 		if p.Trade != "" {
 			label = p.Payee + "・" + p.Trade
@@ -488,11 +501,11 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 		expectedPay := p.ExpectedPayOn != ""
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: originalOn, Direction: CashOut, Kind: CashFlowPayable,
-			Overdue: expectedPay && original.Before(window.today), ExpectedPay: expectedPay,
+			Overdue: expectedPay && original.Before(w.today), ExpectedPay: expectedPay,
 			CaseID: p.CaseID, CaseName: p.CaseName, Label: label, Amount: p.Amount,
 		})
 	}
-	return items, nil
+	return items
 }
 
 func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {

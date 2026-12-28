@@ -177,16 +177,20 @@ func (s *Store) readWaitingDrawings(ctx context.Context, caseIDs []int64, waitin
 }
 
 func (reads crewVisitReads) needsBeforeDone(assignment CrewAssignment) []CrewNeed {
-	return slices.Concat(reads.punchNeed(assignment), reads.contentNeed(assignment), reads.returnedNeed(assignment))
+	return slices.Concat(reworkNeed(assignment), reads.punchNeed(assignment), reads.contentNeed(assignment), reads.returnedNeed(assignment))
+}
+
+func reworkNeed(assignment CrewAssignment) []CrewNeed {
+	if !assignment.ReworkOpen() {
+		return nil
+	}
+	return []CrewNeed{{Kind: CrewNeedsRework}}
 }
 
 func (reads crewVisitReads) finishedVisit(assignment CrewAssignment, today string) CrewFinishedVisit {
 	links := reads.links[assignment.ID]
 	doneAt := *assignment.DoneAt
-	needs := []CrewNeed{}
-	if assignment.ReworkOpen() {
-		needs = append(needs, CrewNeed{Kind: CrewNeedsRework})
-	}
+	needs := reworkNeed(assignment)
 	if assignment.Rework != nil && assignment.Rework.DoneAt != nil {
 		doneAt = *assignment.Rework.DoneAt
 	}

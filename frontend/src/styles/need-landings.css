@@ -1,0 +1,64 @@
+.landing {
+  gap: 8px;
+}
+
+.landing > h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.landing__list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.landing__list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
+}
+
+.landing__list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.landing__list .button {
+  flex: none;
+}
+
+.landing__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.landing__name {
+  font-size: 1rem;
+}
+
+.landing__kind {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.landing__likely {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.landing__likely .chip-link {
+  gap: 6px;
+  max-width: 100%;
+  text-align: left;
+}

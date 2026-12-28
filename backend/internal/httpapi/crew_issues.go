@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -19,6 +21,9 @@ const (
 	crewIssueClientPending  crewIssueProgress = "client_pending"
 	crewIssueClientApproved crewIssueProgress = "client_approved"
 	crewIssueClientRejected crewIssueProgress = "client_rejected"
+	crewIssueFixing         crewIssueProgress = "fixing"
+	crewIssueFixReported    crewIssueProgress = "fix_reported"
+	crewIssueFixed          crewIssueProgress = "fixed"
 )
 
 type shareCrewIssue struct {
@@ -32,6 +37,7 @@ type shareCrewIssue struct {
 	PhotoIDs    []int64           `json:"photoIds"`
 
 	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
+	FixTrade string             `json:"fixTrade,omitempty"`
 }
 
 func (a *api) registerCrewIssues(mux *http.ServeMux) {
@@ -42,6 +48,10 @@ func (a *api) registerCrewIssues(mux *http.ServeMux) {
 		"POST /api/crew-issues/{id}/change-order": a.actOnCrewIssue((*store.Store).ConvertCrewIssueToChangeOrder),
 		"POST /api/crew-issues/{id}/dismiss":      a.actOnCrewIssue((*store.Store).DismissCrewIssue),
 		"POST /api/crew-issues/{id}/line-sent":    a.actOnCrewIssue((*store.Store).RecordCrewIssueLineSent),
+		"POST /api/crew-issues/{id}/fix":          a.askForCrewFix,
+		"POST /api/crew-issues/{id}/fix/sent":     a.actOnCrewIssue((*store.Store).RecordCrewFixSent),
+		"POST /api/crew-issues/{id}/fix/done":     a.actOnCrewIssue((*store.Store).SettleCrewFix),
+		"POST /api/crew-issues/{id}/fix/cancel":   a.actOnCrewIssue((*store.Store).CancelCrewFix),
 
 		"POST /api/crew-issues/{id}/dismiss-result": a.actOnCrewIssue((*store.Store).DismissCrewIssueResult),
 	}
@@ -59,6 +69,10 @@ func crewIssueProgressOf(issue store.CrewIssue) crewIssueProgress {
 		return crewIssueWaiting
 	case issue.Status == store.CrewIssueDismissed:
 		return crewIssueDismissed
+	case issue.FixOpen() && issue.Fix.State == store.CrewFixReported:
+		return crewIssueFixReported
+	case issue.FixOpen() && issue.Fix.State == store.CrewFixWaiting:
+		return crewIssueFixing
 	case issue.ChangeOrderStatus == store.ChangeOrderApproved:
 		return crewIssueClientApproved
 	case issue.ChangeOrderStatus == store.ChangeOrderRejected:
@@ -67,6 +81,8 @@ func crewIssueProgressOf(issue store.CrewIssue) crewIssueProgress {
 		return crewIssueClientPending
 	case issue.ChangeOrderStatus == store.ChangeOrderDraft && !issue.ChangeOrderParked:
 		return crewIssuePreparing
+	case issue.Fix != nil && issue.Fix.DoneAt != nil:
+		return crewIssueFixed
 	case issue.Reply != "":
 		return crewIssueReplied
 	default:
@@ -81,8 +97,12 @@ func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignme
 	}
 	shared := make([]shareCrewIssue, 0, len(issues))
 	for _, issue := range issues {
+		progress, fixTrade := crewIssueProgressOf(issue), ""
+		if slices.Contains([]crewIssueProgress{crewIssueFixing, crewIssueFixReported, crewIssueFixed}, progress) {
+			fixTrade = issue.Fix.Trade
+		}
 		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
-			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
+			Progress: progress, FixTrade: fixTrade, Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
 	}
 	return shared, nil
 }
@@ -109,6 +129,19 @@ func (a *api) replyCrewIssue(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, issue, err)
 }
 
+func (a *api) askForCrewFix(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewFixInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	issue, err := a.store.AskForCrewFix(r.Context(), id, input)
+	respond(w, http.StatusOK, issue, err)
+}
+
 func (a *api) actOnCrewIssue(act func(*store.Store, context.Context, int64) (store.CrewIssue, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r, "id")
@@ -125,21 +158,10 @@ func (a *api) uploadCrewIssuePhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
-	file, header, err := r.FormFile("photo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
-		return
-	}
-	defer func() { _ = file.Close() }()
-	a.shareUploads.Lock()
-	photo, err := a.store.SaveCrewIssuePhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
-	a.shareUploads.Unlock()
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+	a.receiveSharedPhoto(w, r, choosePhotoPrompt, func(contentType string, file io.Reader) (int64, error) {
+		photo, err := a.store.SaveCrewIssuePhoto(r.Context(), assignment, contentType, file)
+		return photo.ID, err
+	})
 }
 
 func (a *api) submitCrewIssue(w http.ResponseWriter, r *http.Request) {

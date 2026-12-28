@@ -6,7 +6,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const { caseId, shareToken } = await seedSentQuote(page, `E2E 改版 ${uniqueSuffix()}`, [
-    { trade: '木作', name: '系統櫃', unit: '式', quantity: 1, unitPrice: 200000 },
+    { trade: '木作', name: '系統櫃', unit: '組', quantity: 1, unitPrice: 200000 },
     { trade: '油漆', name: '乳膠漆', unit: '坪', quantity: 30, unitPrice: 1000 },
   ])
   await apiCall(page, 'PUT', `/cases/${caseId}/payments`, {
@@ -53,8 +53,8 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     const id = Number(/quotes\/(\d+)/.exec(page.url())?.[1])
     await apiCall(page, 'PUT', `/quotes/${id}`, {
       items: [
-        { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 150000, brandModel: '', note: '' },
-        { trade: '水電', name: '配線', unit: '式', quantityMilli: 1000, unitPrice: 20000, brandModel: '', note: '' },
+        { trade: '木作', name: '系統櫃', unit: '組', quantityMilli: 1000, unitPrice: 150000, brandModel: '', note: '' },
+        { trade: '水電', name: '配線', unit: '迴', quantityMilli: 1000, unitPrice: 20000, brandModel: '', note: '' },
       ], terms: '', discount: 0, taxRate: 0,
     })
     await page.reload()
@@ -101,7 +101,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     await expect(clientPage.getByText('單價 NT$ 200,000 → NT$ 150,000')).toBeVisible()
     await expect(clientPage.getByText('新增 1 項')).toBeVisible()
     await expect(clientPage.getByText('移除 1 項')).toBeVisible()
-    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['新增窗簾', '新增系統櫃五金'])
+    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['這版不含窗簾', '這版不含系統櫃五金'])
     await expect(clientPage.getByText('付款分期有調整')).toBeVisible()
     await clientPage.getByRole('button', { name: '不含 窗簾、系統櫃五金' }).click()
     await expect(clientPage.getByRole('region', { name: '不含這些' })).toBeInViewport()

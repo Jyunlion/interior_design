@@ -12,10 +12,12 @@ type Props = {
   notice: string
   save: { state: SaveState; dirty: boolean; stashedAt: Date | null }
   onJump: (cells: WrongCell[]) => void
+  breakdown?: string
   noteRef?: Ref<HTMLDivElement>
+  addRef?: Ref<HTMLDivElement>
 }
 
-function QuoteBarStatus({ wrong, missing, overLimit, onTrim, notice, save, onJump, noteRef }: Props) {
+function QuoteBarStatus({ wrong, missing, overLimit, onTrim, notice, save, onJump, breakdown, noteRef, addRef }: Props) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const failed = save.state.phase === 'failed'
@@ -53,6 +55,7 @@ function QuoteBarStatus({ wrong, missing, overLimit, onTrim, notice, save, onJum
         <div id={detailsId} className="quote-bar__details" role="group" aria-label="報價狀態">
           {notice && <p>{notice}</p>}
           {hints}
+          {breakdown && <p>{breakdown}</p>}
           {!failed && <p className="muted">{fullStatus}</p>}
         </div>
       )}
@@ -62,6 +65,7 @@ function QuoteBarStatus({ wrong, missing, overLimit, onTrim, notice, save, onJum
         </p>
       )}
       <div className="quote-bar__row">
+        <div ref={addRef} className="quote-bar__add" />
         <div ref={noteRef} className="desk-note" />
         <div className="quote-bar__main">
           <span role="status" className={notice && !open ? 'quote-bar__notice' : 'visually-hidden'}>

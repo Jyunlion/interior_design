@@ -284,4 +284,15 @@ describe('TomorrowReminders', () => {
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(screen.getByText('還沒講好工錢')).toBeInTheDocument()
   })
+
+  it('offers a new time instead of a reminder for a visit that was called off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [{ ...reminders.appointments[0], moving: true }] })))
+    renderBlock()
+    expect(await screen.findByText('1 個約要改時間')).toBeInTheDocument()
+    expect(screen.queryByText(/沒提醒/)).toBeNull()
+    expect(screen.getByRole('link', { name: '和王宅 業主約新時間', hidden: true })).toHaveAttribute('href', '/cases/1?tab=schedule&visit=5')
+    expect(screen.queryByRole('link', { name: /LINE|撥打/, hidden: true })).toBeNull()
+  })
 })

@@ -41,7 +41,7 @@ describe('sortCaseAlerts', () => {
 
   it('puts a crew waiting to know its pay above everything that is only late', () => {
     const late = Array.from({ length: 6 }, (_, index) => alert(`late-${index}`, { dueOn: '2026-12-01' }))
-    const { shown } = splitCaseAlerts([...late, alert('money', { like: 'payables', overdue: true }), alert('pay', { like: 'workOrders' }), alert('on-site', { like: 'crewReadiness', siteDay: '2026-12-10' })], today)
+    const { shown } = splitCaseAlerts([...late, alert('money', { like: 'payables', overdue: true }), alert('pay', { like: 'workOrders' }), alert('on-site', { like: 'crewReadiness', siteDay: '2026-12-10' })], [], today)
     expect(keys(shown).slice(0, 2)).toEqual(['pay', 'on-site'])
   })
 
@@ -56,7 +56,7 @@ describe('splitCaseAlerts', () => {
   const dated = (day: number) => alert(`d${day}`, { dueOn: `2026-12-${day}` })
 
   it('shows the three most urgent and folds the rest, losing none', () => {
-    const { shown, folded, all, foldedUrgent } = splitCaseAlerts([dated(25), dated(21), dated(24), dated(22), dated(23), dated(27), dated(26)], today)
+    const { shown, folded, all, foldedUrgent } = splitCaseAlerts([dated(25), dated(21), dated(24), dated(22), dated(23), dated(27), dated(26)], [], today)
     expect(keys(shown)).toEqual(['d21', 'd22', 'd23'])
     expect(keys(folded)).toEqual(['d24', 'd25', 'd26', 'd27'])
     expect(all).toHaveLength(7)
@@ -64,10 +64,26 @@ describe('splitCaseAlerts', () => {
   })
 
   it('never shows more than three, and says how many of the folded ones cannot wait', () => {
-    const standstills = Array.from({ length: 5 }, (_, index) => alert(`still-${index}`, { like: 'crewIssuesWaiting' }))
-    const { shown, folded, foldedUrgent } = splitCaseAlerts([dated(28), ...standstills], today)
+    const urgent = ['crewIssuesWaiting', 'crewResults', 'workOrders', 'defectReports', 'crewIssues'] as const
+    const { shown, folded, foldedUrgent } = splitCaseAlerts([dated(28), ...urgent.map((like) => alert(like, { like }))], urgent, today)
     expect([shown.length, folded.length, foldedUrgent]).toEqual([3, 3, 2])
-    expect(splitCaseAlerts([21, 22, 23].map(dated), today).folded).toEqual([])
+    expect(splitCaseAlerts([21, 22, 23].map(dated), [], today).folded).toEqual([])
+  })
+})
+
+describe('how many of the folded rows come first', () => {
+  const replies = ['a', 'b', 'c', 'd'].map((key) => alert(key, { like: 'clientReplies' }))
+
+  it('counts a kind once, and not at all when one of its rows is already shown', () => {
+    expect(splitCaseAlerts([...replies, alert('billing', { like: 'billing' })], ['clientReplies', 'billing'], today).foldedUrgent).toBe(1)
+  })
+
+  it('leaves out rows whose kind does not come first, however they are sorted', () => {
+    expect(splitCaseAlerts([...replies, alert('claims', { like: 'crewClaims' }), alert('settlement', { like: 'billing' })], ['clientReplies'], today).foldedUrgent).toBe(0)
+  })
+
+  it('takes a late document for the client deadline that home counts', () => {
+    expect(splitCaseAlerts([...replies, alert('late', { like: 'remind', overdue: true }), alert('waiting', { like: 'remind' })], ['clientReplies', 'clientLate'], today).foldedUrgent).toBe(1)
   })
 })
 

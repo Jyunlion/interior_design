@@ -1,13 +1,15 @@
-import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
+import type { CrewOutletLine, ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
 import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
-import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
+import { beingFixed, crewIssueProgressHints, crewIssueProgressLabel, issueLabel } from './crewIssues.ts'
 import { crewSwapHold } from './crewSelections.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
+import { doorPending, doorTitle } from './doors.ts'
+import { airconPending, airconTitle } from './aircons.ts'
 import { lightPending, lightTitle } from './lights.ts'
-import { outletPending } from './outlets.ts'
+import { outletPending, requestedKind } from './outlets.ts'
 import { addDays } from './dateText.ts'
 import { selectionTitle } from './selectionDecisions.ts'
 
@@ -33,6 +35,9 @@ function issueHold(issue: ShareCrewIssue): CrewHold[] {
   if (issue.progress === 'waiting' && issue.waiting) {
     return [{ key: `issue-${issue.id}`, what, why: '停下來等設計師回覆' }]
   }
+  if (beingFixed(issue)) {
+    return [{ key: `issue-${issue.id}`, what, why: `${crewIssueProgressLabel(issue).text}，這一處先不要蓋住` }]
+  }
   return holdingIssues.includes(issue.progress) ? [{ key: `issue-${issue.id}`, what, why: crewIssueProgressHints[issue.progress] ?? '' }] : []
 }
 
@@ -42,7 +47,7 @@ export function unfinishedPrevious(crew: Pick<ShareCrew, 'neighbors' | 'startsOn
 }
 
 function previousHold(crew: ShareCrew, today: string): CrewHold[] {
-  const previous = unfinishedPrevious(crew, today)
+  const previous = (crew.issues ?? []).some(beingFixed) ? undefined : unfinishedPrevious(crew, today)
   return previous ? [{ key: 'previous', what: `前一個工種${previous.trade}${neighborState(previous, today).text}`, why: crew.startsOn > today ? '進場前先 LINE 問設計師' : '先 LINE 問設計師再做' }] : []
 }
 
@@ -59,7 +64,9 @@ function outletHold({ outlets }: ShareCrew): CrewHold[] {
 
 function pendingOutletHold({ outlets }: ShareCrew): CrewHold[] {
   const pending = outlets?.confirmedAt ? outlets.lines.filter(outletPending) : []
-  return pending.length > 0 ? [{ key: 'outlets-pending', what: pending.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why: '業主補充的還沒定案，等設計師通知' }] : []
+  const asked = pending.filter(({ kind, checking }) => checking || kind === requestedKind)
+  const lineHold = (key: string, held: CrewOutletLine[], why: string) => (held.length > 0 ? [{ key, what: held.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why }] : [])
+  return [...lineHold('outlets-pending', asked, '業主補充的還沒定案，等設計師通知'), ...lineHold('outlets-height', pending.filter((line) => !asked.includes(line)), '高度還沒定，先不要開槽')]
 }
 
 function cabinetHold({ cabinets }: ShareCrew): CrewHold[] {
@@ -87,11 +94,37 @@ function pendingLightHold({ lights }: ShareCrew): CrewHold[] {
   return pending.length > 0 ? [{ key: 'lights-pending', what: pending.map(lightTitle).join('、'), why: '還沒定案，等設計師通知再裝' }] : []
 }
 
+function doorHold({ doors }: ShareCrew): CrewHold[] {
+  if (!doors?.revising) {
+    return []
+  }
+  return [{ key: 'doors', what: '室內門', why: doors.confirmedAt ? '設計師正在修改，先不要做門框、訂門' : '業主還沒確認尺寸和開向，先不要做門框、訂門' }]
+}
+
+function pendingDoorHold({ doors }: ShareCrew): CrewHold[] {
+  const pending = doors && !doors.revising ? doors.lines.filter(doorPending) : []
+  return pending.length > 0 ? [{ key: 'doors-pending', what: pending.map(doorTitle).join('、'), why: '尺寸或開向還沒定案，等設計師通知再做' }] : []
+}
+
+function airconHold({ aircons }: ShareCrew): CrewHold[] {
+  if (!aircons?.revising) {
+    return []
+  }
+  return [{ key: 'aircons', what: '冷氣', why: aircons.confirmedAt ? '設計師正在修改，先不要配管、拉冷氣的電' : '業主還沒確認冷氣的位置和大小，先不要配管、拉冷氣的電' }]
+}
+
+function pendingAirconHold({ aircons }: ShareCrew): CrewHold[] {
+  const pending = aircons && !aircons.revising ? aircons.lines.filter(airconPending) : []
+  return pending.length > 0 ? [{ key: 'aircons-pending', what: pending.map(airconTitle).join('、'), why: '還有沒定的地方，等設計師通知再做' }] : []
+}
+
 function holdsAfterDone(crew: ShareCrew): CrewHold[] {
   return [
     ...(crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []),
     ...(crew.cabinets?.confirmedAt ? cabinetHold(crew) : []),
     ...(crew.lights?.confirmedAt ? lightHold(crew) : []),
+    ...(crew.doors?.confirmedAt ? doorHold(crew) : []),
+    ...(crew.aircons?.confirmedAt ? airconHold(crew) : []),
   ]
 }
 
@@ -117,6 +150,10 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...pendingOutletHold(crew),
     ...lightHold(crew),
     ...pendingLightHold(crew),
+    ...doorHold(crew),
+    ...pendingDoorHold(crew),
+    ...airconHold(crew),
+    ...pendingAirconHold(crew),
     ...cabinetHold(crew),
     ...pendingCabinetHold(crew),
     ...materialHold(crew),

@@ -79,8 +79,8 @@ export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, 
   return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
 }
 
-export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt'>): string {
-  return `${formatDay(intake.meetingOn ?? '')}${intake.meetingAt ? ` ${intake.meetingAt} ` : ''}見面`
+export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt' | 'meetingMoving'>): string {
+  return `${formatDay(intake.meetingOn ?? '')}${intake.meetingAt ? ` ${intake.meetingAt} ` : ''}見面${intake.meetingMoving ? '（已告訴對方要改時間）' : ''}`
 }
 
 export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contactName'>): string {

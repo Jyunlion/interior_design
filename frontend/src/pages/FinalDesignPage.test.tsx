@@ -35,6 +35,15 @@ function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('FinalDesignPage', () => {
+  it('lists what the client must have that landed nowhere, without holding anything back', async () => {
+    show({ settled: [{ kind: 'needs', records: [{ id: 0, title: '', ...signed }] }], needsLeft: [{ id: 4, space: '主臥', text: '衣服要掛得下', lost: true }], needsUnlinked: 2 })
+    const section = within(await screen.findByRole('region', { name: /業主一定要的，還沒著落/ }))
+    expect(section.getByRole('link', { name: /衣服要掛得下.*刪掉了/ })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final&item=4')
+    expect(section.getByText(/另有 2 項只勾了排進設計/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '還有 1 項需求沒著落' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '做成說明書，列印或存 PDF' })).toBeInTheDocument()
+  })
+
   it('leads every open item to its screen and folds kinds with several records', async () => {
     show({
       open: [{ kind: 'outlets', crew: { assignmentId: 3, trade: '水電', startsOn: '2099-12-26' } }],
@@ -48,6 +57,7 @@ describe('FinalDesignPage', () => {
     expect(screen.getByRole('region', { name: '沒請業主簽名的圖面' })).toHaveTextContent('平面圖 第 2 版（業主簽的是第 1 版）')
     expect(screen.getByText('選材 2 項').closest('details')).not.toHaveAttribute('open')
     expect(screen.getByRole('link', { name: '需求清單' })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final')
+    expect(screen.getByRole('link', { name: /^做成說明書/ })).toHaveAttribute('href', '/cases/1/handbook')
     expect(screen.getByRole('link', { name: '問家電家具尺寸' })).toHaveAttribute('href', '/cases/1?tab=selections#item-sizes')
     expect(screen.getByRole('region', { name: '這案沒有' })).toHaveTextContent(/變更單$/)
     expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/1?tab=schedule')

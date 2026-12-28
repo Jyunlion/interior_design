@@ -7,6 +7,7 @@ import { dueLabel } from './todos.ts'
 import { quotePath } from './quoteLinks.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { rescheduleAsks, rescheduleText, untoldDates, untoldText } from './crewDatesPending.ts'
+import { crewFixesText } from './crewFixes.ts'
 import { standInAnswersFirst, standInAnswersText } from './standInAnswers.ts'
 import { standInPath } from './standInPath.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
@@ -17,14 +18,15 @@ import { addDays } from './dateText.ts'
 import type { ListKind } from './casePlaces.ts'
 import { siteKeysAnchor, listPath, crewPricesAnchor, caseMarginPath, scheduleAnchor, schedulePath, itemSizesPath, materialOrdersAnchor, crewClaimsAnchor, transferReportPath, crewIssuesPath, selectionOrdersPath, clientItemsAnchor, warrantyCheckinAnchor, caseFeedbackAnchor } from './casePlaces.ts'
 import { profitDropText } from './profitDrop.ts'
+import { neighborNoticePath } from './neighborNoticePath.ts'
 import { keysOutText } from './keyPlace.ts'
 import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from './summaryCounts.ts'
 import { openRequestTab } from './clientRequestNames.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.sizesToReview ?? 0)
+  return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.airconsToReview ?? 0) + (summary.sizesToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -35,12 +37,14 @@ export function clientItemsDueCount(summary: CaseSummary): number {
   return summary.clientItemsDue ?? 0
 }
 
-export function remindCount(summary: CaseSummary): number {
-  const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
-  const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
-  const cabinets = readinessCovers(summary, 'cabinets') ? (summary.cabinetRemindsDue ?? 0) : 0
-  const lights = readinessCovers(summary, 'lights') ? (summary.lightRemindsDue ?? 0) : 0
-  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets - lights)
+export function remindCount(summary: CaseSummary, today = todayInTaipei()): number {
+  const selections = readinessCovers(summary, 'selections', today) ? (summary.selectionRemindsDue ?? 0) : 0
+  const outlets = readinessCovers(summary, 'outlets', today) ? (summary.outletRemindsDue ?? 0) : 0
+  const cabinets = readinessCovers(summary, 'cabinets', today) ? (summary.cabinetRemindsDue ?? 0) : 0
+  const lights = readinessCovers(summary, 'lights', today) ? (summary.lightRemindsDue ?? 0) : 0
+  const doors = readinessCovers(summary, 'doors', today) ? (summary.doorRemindsDue ?? 0) : 0
+  const aircons = readinessCovers(summary, 'aircons', today) ? (summary.airconRemindsDue ?? 0) : 0
+  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets - lights - doors - aircons)
 }
 
 export function transferReportCount(summary: CaseSummary): number {
@@ -71,7 +75,7 @@ function clientDeadlines(summary: CaseSummary, today: string): { count: number; 
 }
 
 export function clientLateCount(summary: CaseSummary, today = todayInTaipei()): number {
-  return Math.min(remindCount(summary), clientDeadlines(summary, today).reduce((sum, { count }) => sum + count, 0))
+  return Math.min(remindCount(summary, today), clientDeadlines(summary, today).reduce((sum, { count }) => sum + count, 0))
 }
 
 export function laterDecisions(summary: CaseSummary, today: string): string {
@@ -79,7 +83,7 @@ export function laterDecisions(summary: CaseSummary, today: string): string {
 }
 
 function decisionsToRemind(summary: CaseSummary, today: string): string {
-  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections') ? dueDecisionText(summary.selectionDecisions, today) : ''
+  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections', today) ? dueDecisionText(summary.selectionDecisions, today) : ''
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
@@ -141,6 +145,8 @@ function clientReplyPath({ id, summary }: Case): string {
     ['outlets', summary.outletsToReview],
     ['cabinets', summary.cabinetsToReview],
     ['lights', summary.lightsToReview],
+    ['doors', summary.doorsToReview],
+    ['aircons', summary.airconsToReview],
   ]
   const replied = listReplies.find(([, count]) => count)
   if (replied) {
@@ -167,6 +173,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewReschedules: (c) => schedulePath(c.id, rescheduleAsks(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
   standInAnswers: standInAnswersPath,
   crewDatesUntold: (c) => schedulePath(c.id, untoldDates(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
+  crewFixes: (c) => crewIssuesPath(c.id),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
   selectionsToPrice: selectionPricesPath,
@@ -204,6 +211,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   changeTotal: (c) => `/cases/${c.id}?tab=changes`,
   keysToCollect: (c) => `/cases/${c.id}?tab=schedule#${siteKeysAnchor}`,
   profitDrop: (c) => caseMarginPath(c.id, false),
+  noticeOutdated: (c) => neighborNoticePath(c.id),
 }
 
 export function focusPath(c: Case, focus: TodayFocus): string {
@@ -219,6 +227,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   crewReschedules: (summary) => summary.crewReschedules?.length ?? 0,
   standInAnswers: (summary) => summary.standInAnswers?.length ?? 0,
   crewDatesUntold: (summary, today = todayInTaipei()) => untoldDates(summary, today).length,
+  crewFixes: (summary) => summary.crewFixes?.length ?? 0,
   unsentShares: (summary) => summary.unsentShares ?? 0,
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
   selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
@@ -227,7 +236,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   delayRisk: delayRiskCount,
   crewReadiness: (summary, today) => homeReadiness(summary, today).length,
   warrantyCheckin: warrantyCheckinDueCount,
-  remind: (summary, today) => remindCount(summary) - clientLateCount(summary, today),
+  remind: (summary, today) => remindCount(summary, today) - clientLateCount(summary, today),
   drawings: drawingRemindCount,
   crewClaims: crewClaimCount,
   crewPrices: (summary) => summary.crewPricesBack ?? 0,
@@ -256,6 +265,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   changeTotal: (summary) => (summary.changeOrderWarning ? 1 : 0),
   keysToCollect: (summary) => summary.keysToCollect?.length ?? 0,
   profitDrop: (summary) => (summary.profitDrop ? 1 : 0),
+  noticeOutdated: (summary) => (summary.noticeOutdated ? 1 : 0),
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -267,6 +277,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewReschedules: '師傅要改期',
   standInAnswers: '師傅回覆能不能來',
   crewDatesUntold: '改了日期，還沒告訴師傅',
+  crewFixes: '等師傅回來改',
   unsentShares: '連結或修改還沒傳給業主',
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒處理',
@@ -304,6 +315,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   changeTotal: '追加減已超過原報價 20%',
   profitDrop: '預估毛利變低',
   keysToCollect: '師傅做完了，鑰匙還沒收回',
+  noticeOutdated: '日期改了，給鄰居的公告是舊的',
 }
 
 export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal' | 'profitDrop' | 'keysToCollect'>, string> = {
@@ -315,6 +327,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   crewReschedules: '組',
   standInAnswers: '位',
   crewDatesUntold: '組',
+  crewFixes: '件',
   unsentShares: '份',
   selectionsToRedo: '項',
   selectionsToPrice: '項',
@@ -338,6 +351,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   punch: '項',
   overdueDeposits: '筆',
   depositDates: '筆',
+  noticeOutdated: '份',
 }
 
 export function warrantyLeftText(daysLeft: number): string {
@@ -392,8 +406,11 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return summary.standInAnswers?.length ? standInAnswersText(standInAnswersFirst(summary)) : ''
     case 'crewDatesUntold':
       return focusCounts.crewDatesUntold(summary, today) > 0 ? untoldText(untoldDates(summary, today)) : ''
+    case 'crewFixes':
+      return summary.crewFixes?.length ? crewFixesText(summary.crewFixes, today) : ''
     case 'changeTotal':
-      return focusLabels.changeTotal
+    case 'noticeOutdated':
+      return focusLabels[focus]
     case 'profitDrop':
       return summary.profitDrop ? profitDropText(summary.profitDrop) : ''
     case 'keysToCollect':
@@ -408,6 +425,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.outletsToReview, '開關插座表的補充', '項'],
         [summary.cabinetsToReview, '櫃體表的補充', '項'],
         [summary.lightsToReview, '燈具表的補充', '項'],
+        [summary.doorsToReview, '室內門表的補充', '項'],
+        [summary.airconsToReview, '冷氣配置表的補充', '項'],
         [summary.sizesToReview, '已用的家電尺寸有改', '項'],
       ])
     case 'materialOrders':

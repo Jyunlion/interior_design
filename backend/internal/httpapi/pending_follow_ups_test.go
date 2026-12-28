@@ -147,6 +147,7 @@ func TestDislikedSelectionsAskForNewOptionsAndANewSend(t *testing.T) {
 	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
 	tc.login()
 	caseID := tc.newCase("林宅")
+	tc.sendsDrawingsOnLine(caseID)
 	tile := tc.addSelection(caseID, store.SelectionInput{Location: "浴室", Item: "壁磚", Spec: "灰", Trade: "泥作"})
 	link := tc.sentShareLink("/api/cases/%d/selections-link", caseID)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "林小姐", "seen": tc.seenSelections(link.Token), "replies": []store.SelectionReply{{SelectionID: tile.ID, None: true, Comment: "太暗"}}}, http.StatusOK, nil)

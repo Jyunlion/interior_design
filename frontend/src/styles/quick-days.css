@@ -1,0 +1,37 @@
+.quick-days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quick-days p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.quick-days__day {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 8px;
+  align-content: center;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.quick-days__day strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-days__day[aria-pressed='true'] {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}

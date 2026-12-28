@@ -1,5 +1,6 @@
 import type { Material, MaterialInput, MaterialOrderInput, SelectionInput } from '../api/types.ts'
 import { formatMoney } from './format.ts'
+import { sameNameFirst } from './sameNameFirst.ts'
 import { selectionOrderItem } from './materialOrders.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
 
@@ -66,10 +67,11 @@ export const everyMaterial: MaterialFind = { query: '', trade: '' }
 
 export function filterMaterials(materials: Material[], { query, trade }: MaterialFind): Material[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return materials.filter((material) => {
+  const found = materials.filter((material) => {
     const text = [material.trade, material.name, material.spec, material.vendor, material.vendorContact, material.note].join('\n').toLowerCase()
     return (trade === '' || sameTrade(material.trade, trade)) && words.every((word) => text.includes(word))
   })
+  return sameNameFirst(found, query)
 }
 
 export function contactPhone(contact: string): string {

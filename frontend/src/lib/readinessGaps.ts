@@ -1,8 +1,11 @@
 import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { formatDay } from './dateText.ts'
 import { keyPlace } from './keyPlace.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { listNames } from './clientListNames.ts'
 import { listedNames, startsSoon } from './crewReadiness.ts'
+
+export const drawingsOnLineLabel = '圖用 LINE 傳，這案不提醒'
 
 export function readinessOf(summary: CaseSummary | undefined, assignmentId: number): CrewReadiness | undefined {
   return summary?.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
@@ -13,13 +16,16 @@ export function withoutDrawingUpdates(readiness: CrewReadiness | undefined): Cre
   return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
 }
 
-export function withoutRepeatedIssues(readiness: CrewReadiness[]): CrewReadiness[] {
-  const told = new Set<number | undefined>()
+const toldOnce: ReadonlySet<ReadinessGap['kind']> = new Set(['issue', 'rework', 'unreported', 'photos', 'drawing'])
+
+export function withoutRepeatedGaps(readiness: CrewReadiness[]): CrewReadiness[] {
+  const told = new Set<string>()
+  const about = ({ kind, id }: ReadinessGap) => `${kind}-${id}`
   return [...readiness]
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
     .map((crew) => {
-      const gaps = crew.gaps.filter((gap) => gap.kind !== 'issue' || !told.has(gap.id))
-      gaps.filter((gap) => gap.kind === 'issue').forEach((gap) => told.add(gap.id))
+      const gaps = crew.gaps.filter((gap) => !toldOnce.has(gap.kind) || !told.has(about(gap)))
+      gaps.forEach((gap) => told.add(about(gap)))
       return { ...crew, gaps }
     })
     .filter((crew) => crew.gaps.length > 0)
@@ -61,7 +67,10 @@ function reviewText(name: string, { count = 0 }: ReadinessGap): string {
   return `業主在${name}補充或寫了備註，${count} 項還沒看過`
 }
 
-function listGapText(name: string, { asked, edited, sent }: ReadinessGap): string {
+function listGapText(name: string, { asked, edited, sent, leftOpen, undecided = 0 }: ReadinessGap): string {
+  if (leftOpen) {
+    return `${name}${leftOpenText(undecided)}`
+  }
   if (edited) {
     return `${name}有修改還沒傳給業主確認`
   }
@@ -90,6 +99,10 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return listGapText(listNames.cabinets, gap)
     case 'lights':
       return listGapText(listNames.lights, gap)
+    case 'doors':
+      return listGapText(listNames.doors, gap)
+    case 'aircons':
+      return listGapText(listNames.aircons, gap)
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':
@@ -104,6 +117,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'drawing_update':
       return `圖面更新，師傅還沒按「我看過新版」：${nameList(names)}`
     case 'keys':
+      if (gap.arranged) {
+        return `${names.join('、')}在${keyPlace(gap.holder)}，約好了還沒拿到`
+      }
       return `${names.join('、')}在${keyPlace(gap.holder)}，${gap.holder?.kind === 'me' ? '還沒交給師傅' : gap.holder?.kind === 'client' ? '要先跟業主拿' : '請他交接過來'}`
     case 'crew':
       return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
@@ -126,6 +142,10 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return reviewText(listNames.cabinets, gap)
     case 'lights_review':
       return reviewText(listNames.lights, gap)
+    case 'doors_review':
+      return reviewText(listNames.doors, gap)
+    case 'aircons_review':
+      return reviewText(listNames.aircons, gap)
     case 'sizes':
       return `業主還沒填 ${names.length} 項家電家具尺寸：${nameList(names)}`
     case 'sizes_changed':

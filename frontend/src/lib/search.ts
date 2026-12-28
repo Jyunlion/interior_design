@@ -37,6 +37,8 @@ export const searchKindLabels: Record<SearchKind, string> = {
   outlet: '開關插座表',
   cabinet: '櫃體表',
   light: '燈具表',
+  door: '室內門表',
+  aircon: '冷氣配置表',
   surface: '面材表',
   phone_agreement: '電話講好的',
 }
@@ -61,7 +63,7 @@ const selectionStatusLabels: Record<string, string> = {
   rejected: '業主都不喜歡',
 }
 
-const crewIssueLabels: Record<string, string> = crewIssueStatusLabels
+const crewIssueLabels: Record<string, string> = { ...crewIssueStatusLabels, fixing: '等前面的師傅回來改' }
 
 const crewRequestStatusLabels: Record<string, string> = {
   open: '待處理',
@@ -160,6 +162,10 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `${listPath('cabinets', hit.caseId)}?item=${hit.id}`
     case 'light':
       return `${listPath('lights', hit.caseId)}?item=${hit.id}`
+    case 'door':
+      return `${listPath('doors', hit.caseId)}?item=${hit.id}`
+    case 'aircon':
+      return `${listPath('aircons', hit.caseId)}?item=${hit.id}`
     case 'surface':
       return `${surfacesPath(hit.caseId)}?item=${hit.id}`
     case 'material':

@@ -33,6 +33,8 @@ const (
 	todoOutlets         clientTodoKind = "outlets"
 	todoCabinets        clientTodoKind = "cabinets"
 	todoLights          clientTodoKind = "lights"
+	todoDoors           clientTodoKind = "doors"
+	todoAircons         clientTodoKind = "aircons"
 	todoItemSizes       clientTodoKind = "item_sizes"
 )
 
@@ -48,6 +50,9 @@ type clientTodo struct {
 	Token   string         `json:"token,omitempty"`
 
 	SignFrom string `json:"signFrom,omitempty"`
+
+	StopsWork bool `json:"stopsWork,omitempty"`
+	ToBuy     bool `json:"toBuy,omitempty"`
 
 	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
 
@@ -70,6 +75,7 @@ type clientTodo struct {
 	unsent      bool
 	edited      bool
 	hidden      bool
+	clientOnly  bool
 }
 
 type clientTodoSources = store.ClientTodoSources
@@ -105,6 +111,8 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Contracts = shares.Contracts
 	sources.NeedsShare, sources.OutletsShare, sources.CabinetsShare = shares.NeedsShare, shares.OutletsShare, shares.CabinetsShare
 	sources.LightsShare = shares.LightsShare
+	sources.DoorsShare = shares.DoorsShare
+	sources.AirconsShare = shares.AirconsShare
 	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
 		return nil
@@ -184,6 +192,8 @@ func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoLights, "燈具的種類和數量", sources.LightsShare, sources.Case.ID)...)
+	todos = append(todos, listTodo(todoDoors, "室內門的樣式和開法", sources.DoorsShare, sources.Case.ID)...)
+	todos = append(todos, listTodo(todoAircons, "冷氣的位置和大小", sources.AirconsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, askedProposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
@@ -193,7 +203,7 @@ func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
 				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt,
-				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays})
+				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays, StopsWork: order.CrewStopped})
 		}
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
@@ -216,7 +226,7 @@ func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 		return todos
 	}
 	todos = append(todos, itemSizesTodo(sources)...)
-	return append(todos, clientItemTodos(today, sources.ClientItems)...)
+	return append(todos, clientItemTodos(today, sources)...)
 }
 
 func clientTasks(today string, tasks []store.Todo) []clientTodo {

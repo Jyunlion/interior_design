@@ -21,7 +21,10 @@ const (
 	viteManifestPath = ".vite/manifest.json"
 	sharePageSource  = "src/pages/SharePage.tsx"
 
-	loginPageSource = "src/pages/LoginPage.tsx"
+	loginPageSource     = "src/pages/LoginPage.tsx"
+	homePageSource      = "src/pages/CaseListPage.tsx"
+	casePageSource      = "src/pages/CaseDetailPage.tsx"
+	designerPagesSource = "src/DesignerApp.tsx"
 
 	homeChunk       = "home"
 	caseChunk       = "case"
@@ -65,6 +68,8 @@ var shareViewNames = map[store.ShareKind]string{
 	store.ShareOutlets:         "OutletsView",
 	store.ShareCabinets:        "CabinetsView",
 	store.ShareLights:          "LightsView",
+	store.ShareDoors:           "DoorsView",
+	store.ShareAircons:         "AirconsView",
 	store.ShareDocument:        "DocumentView",
 	store.ShareDrawingApproval: "DrawingApprovalView",
 	store.ShareCrew:            "CrewView",
@@ -101,7 +106,7 @@ type preloadIndexEntry struct {
 }
 
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
-	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
+	meta := s.shareMetas(r, strings.TrimPrefix(r.URL.Path, sharePathPrefix))
 	view := shareViewNames[meta.kind]
 	index, ok := s.loadPreloadIndex(info, sharePathPrefix+view, func(raw []byte, manifest map[string]viteChunk) []byte {
 		return withPreloadLinks(raw, sharePageAssets(manifest, view))
@@ -130,14 +135,21 @@ func designerPageTarget(r *http.Request) (string, string) {
 func (s *staticSite) serveDesignerIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
 	chunk, source := designerPageTarget(r)
 	index, ok := s.loadPreloadIndex(info, chunk+":"+source, func(raw []byte, manifest map[string]viteChunk) []byte {
-		assets := chunkAssets(manifest, chunkKey(manifest, routesChunk), chunkKey(manifest, chunk), source)
-		return withPreloadLinks(withFirstReads(raw, manifest), assets)
+		return withPreloadLinks(withFirstReads(raw, manifest), designerPageAssets(manifest, chunk, source))
 	})
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	serveIndexBody(w, r, withHomeScreenLinks(index))
+}
+
+func designerPageAssets(manifest map[string]viteChunk, chunk, source string) []string {
+	keys := []string{chunkKey(manifest, routesChunk), chunkKey(manifest, chunk)}
+	if chunk == designerChunk {
+		keys = append(keys, designerPagesSource)
+	}
+	return chunkAssets(manifest, append(keys, source)...)
 }
 
 func withFirstReads(index []byte, manifest map[string]viteChunk) []byte {
@@ -151,7 +163,8 @@ func withFirstReads(index []byte, manifest map[string]viteChunk) []byte {
 
 func chunkKey(manifest map[string]viteChunk, name string) string {
 	for key, chunk := range manifest {
-		if chunk.Name == name && strings.HasPrefix(key, "_") {
+		ownChunk := strings.HasPrefix(key, "_") || key == homePageSource || key == casePageSource
+		if chunk.Name == name && ownChunk {
 			return key
 		}
 	}

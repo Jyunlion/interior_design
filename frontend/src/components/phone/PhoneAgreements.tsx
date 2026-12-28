@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import type { PhoneAgreement, PhoneAgreementPlace, PhoneAgreementVisit, PlacedPhoneAgreement } from '../../api/types.ts'
 import { onAgreement } from '../../lib/phoneAgreements.ts'
+import { useIdlePreload } from '../../lib/useIdlePreload.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import MoreRows from '../MoreRows.tsx'
-import AgreementForm from './AgreementForm.tsx'
+import { AgreementForm } from './lazyAgreement.ts'
 import AgreementRow from './AgreementRow.tsx'
 import '../../styles/phone-agreements.css'
 
@@ -14,6 +15,7 @@ type About = { visit: PhoneAgreementVisit; agreements: PhoneAgreement[] } | { vi
 type Props = About & { place: PhoneAgreementPlace; crewName: string; startsOpen?: boolean; hiddenWhenEmpty?: boolean; onClosed?: () => void; onChanged: () => void }
 
 function PhoneAgreements({ place, crewName, visit, agreements, startsOpen = false, hiddenWhenEmpty = false, onClosed, onChanged }: Props) {
+  useIdlePreload(AgreementForm)
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
   const [justSaved, setJustSaved] = useState(0)
@@ -52,7 +54,11 @@ function PhoneAgreements({ place, crewName, visit, agreements, startsOpen = fals
           </button>
         )}
       </div>
-      {recording && <AgreementForm place={place} onSaved={({ id }) => setJustSaved(id)} onClose={close} />}
+      {recording && (
+        <Suspense fallback={<p className="muted">載入中…</p>}>
+          <AgreementForm place={place} onSaved={({ id }) => setJustSaved(id)} onClose={close} />
+        </Suspense>
+      )}
       {listed.length > 0 && (
         <ul className="agreements__list">
           {(all ? listed : listed.slice(0, shownFirst)).map((agreement) => (

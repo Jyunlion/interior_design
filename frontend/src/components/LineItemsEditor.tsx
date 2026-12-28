@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
-import { formatMoney, parseMoney } from '../lib/format.ts'
+import { formatAmount, formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
 import { laterGroups } from '../lib/laterItems.ts'
@@ -58,6 +58,7 @@ type Props = {
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
   deskNote?: HTMLElement | null
+  bar?: { add: HTMLElement | null; note: HTMLElement | null }
   onDiscount?: () => void
   offersStart?: boolean
   onAreaPing?: (areaPing: number) => Promise<void>
@@ -88,7 +89,7 @@ function itemDetail(item: DraftItem): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   const space = item.space?.trim() ? `${item.space.trim()}・` : ''
-  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 function groupGaps({ unpriced, withoutQuantity }: ItemGroup, toCheck: number): string[] {
@@ -111,6 +112,7 @@ function LineItemsEditor({
   editorRef,
   restored = false,
   deskNote,
+  bar,
   onDiscount,
   offersStart = false,
   onAreaPing,
@@ -517,6 +519,19 @@ function LineItemsEditor({
     </button>
   )
 
+  const addButton = (
+    <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+      ＋ 加項目
+    </button>
+  )
+
+  function barNote() {
+    if (undoable && !openItem) {
+      return <DeskNote text={undoable.text}>{undoButton}</DeskNote>
+    }
+    return notice && <DeskNote text={notice} />
+  }
+
   function deskNotes() {
     const status = pasted?.status(items)
     const isStuck = stuck?.items === items && stuck.key === workingKey
@@ -738,28 +753,28 @@ function LineItemsEditor({
           })}
           {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
           {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
-          <div className={openItem && !notice ? 'items-editor__foot' : 'items-editor__foot items-editor__foot--held'}>
-            {undoable && !openItem ? (
-              <div className="notice notice--action items-editor__undo" role="status">
-                <span>{undoable.text}</span>
-                {undoButton}
-              </div>
-            ) : (
-              notice && (
-                <p className="items-editor__notice" role="status">
-                  {notice}
-                </p>
-              )
-            )}
-            {!openItem && (
-              <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
-                ＋ 加項目
-              </button>
-            )}
-            <p className="items-editor__total">
-              合計 <Money amount={total} />
-            </p>
-          </div>
+          {bar?.add && !openItem && createPortal(addButton, bar.add)}
+          {bar?.note && createPortal(barNote(), bar.note)}
+          {!bar && (
+            <div className={openItem && !notice ? 'items-editor__foot' : 'items-editor__foot items-editor__foot--held'}>
+              {undoable && !openItem ? (
+                <div className="notice notice--action items-editor__undo" role="status">
+                  <span>{undoable.text}</span>
+                  {undoButton}
+                </div>
+              ) : (
+                notice && (
+                  <p className="items-editor__notice" role="status">
+                    {notice}
+                  </p>
+                )
+              )}
+              {!openItem && addButton}
+              <p className="items-editor__total">
+                合計 <Money amount={total} />
+              </p>
+            </div>
+          )}
         </>
       )}
       {sheet === 'add' && (

@@ -3,6 +3,7 @@ package store
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -132,12 +133,13 @@ func (s *Store) readDateEvents(ctx context.Context, caseID int64, _ *historySour
 func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	const visit = ` FROM crew_assignments a WHERE a.case_id = ? AND `
 	now, known, wanted := `CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on`, `CAST(`+crewEntryDayBetween("a", "known_starts_on", "known_ends_on")+` AS TEXT), a.known_ends_on`, `CAST(`+crewEntryDayBetween("a", "reschedule_starts_on", "reschedule_ends_on")+` AS TEXT), a.reschedule_ends_on`
+	askedReason := `CASE WHEN a.reschedule_requested_at IS NULL AND a.reschedule_by <> '' AND a.reschedule_ends_on = a.ends_on AND a.reschedule_starts_on <= a.starts_on THEN a.reschedule_reason ELSE '' END`
 	never := `CAST(NULL AS TEXT), ''`
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "crew date events", `
 		SELECT 'date_confirmed', a.id, a.id, a.trade, a.crew_name, a.confirmed_by, a.confirmed_at, `+now+`, `+never+`, '', FALSE`+visit+`a.confirmed_at IS NOT NULL AND a.confirmed_by <> ''
 		UNION ALL
-		SELECT 'date_changed', a.id, a.id, a.trade, a.crew_name, '', a.dates_changed_at, `+known+`, `+now+`, '', a.known_confirmed`+visit+`a.dates_changed_at IS NOT NULL AND a.known_starts_on <> '' AND a.called_off_at IS NULL
+		SELECT 'date_changed', a.id, a.id, a.trade, a.crew_name, '', a.dates_changed_at, `+known+`, `+now+`, `+askedReason+`, a.known_confirmed`+visit+`a.dates_changed_at IS NOT NULL AND a.known_starts_on <> '' AND a.called_off_at IS NULL
 		UNION ALL
 		SELECT 'date_asked', a.id, a.id, a.trade, a.crew_name, a.reschedule_by, a.reschedule_requested_at, `+now+`, `+wanted+`, a.reschedule_reason, FALSE`+visit+`a.reschedule_requested_at IS NOT NULL AND a.reschedule_starts_on <> ''
 		UNION ALL
@@ -150,13 +152,17 @@ func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *history
 		      FROM crew_date_sends d JOIN crew_assignments a ON a.id = d.crew_assignment_id WHERE a.case_id = ?) told
 		UNION ALL
 		SELECT 'visit_answered', q.id, a.id, a.trade, q.crew_name, q.crew_name, q.answered_at, CAST(NULL AS TEXT), q.answer, CAST(NULL AS TEXT), CASE WHEN q.answer_starts_on = '' THEN q.starts_on ELSE q.answer_starts_on END, q.answer_note, FALSE
-		FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id WHERE q.case_id = ? AND q.answered_at IS NOT NULL`, slices.Repeat([]any{caseID}, 7), func(row rowScanner) error {
+		FROM crew_visit_asks q JOIN crew_assignments a ON a.id = q.crew_assignment_id WHERE q.case_id = ? AND q.answered_at IS NOT NULL
+		UNION ALL
+		SELECT 'crew_left', v.id, a.id, a.trade, a.crew_name, v.checked_by, v.checked_at, `+never+`, `+never+`, v.lines, v.was_last
+		FROM site_leave_checks v JOIN crew_assignments a ON a.id = v.crew_assignment_id
+		WHERE v.case_id = ? AND NOT EXISTS (SELECT 1 FROM crew_labor_days d WHERE d.crew_assignment_id = a.id AND d.work_on = v.work_on)`, slices.Repeat([]any{caseID}, 8), func(row rowScanner) error {
 		var event CaseEvent
 		var id, visitID int64
 		var source, trade, by, recordedAt, note string
 		var from, to CrewDates
-		var hadConfirmed bool
-		if err := row.Scan(&source, &id, &visitID, &trade, &event.CrewName, &by, &recordedAt, scanEntryDay(&from.StartsOn), &from.EndsOn, scanEntryDay(&to.StartsOn), &to.EndsOn, &note, &hadConfirmed); err != nil {
+		var marked bool
+		if err := row.Scan(&source, &id, &visitID, &trade, &event.CrewName, &by, &recordedAt, scanEntryDay(&from.StartsOn), &from.EndsOn, scanEntryDay(&to.StartsOn), &to.EndsOn, &note, &marked); err != nil {
 			return err
 		}
 		event.Key, event.Kind, event.At = eventKey(source, id), EventKind(source), mustParseTime(recordedAt)
@@ -164,7 +170,14 @@ func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *history
 		if by = strings.TrimSpace(by); by != "" {
 			event.CrewName = by
 		}
-		event.describeCrewDates(source, crewOf(trade), from, to, hadConfirmed)
+		event.describeCrewDates(source, crewOf(trade), from, to, marked)
+		if source == "crew_left" {
+			var lines []string
+			if err := json.Unmarshal([]byte(note), &lines); err != nil {
+				return fmt.Errorf("decode leave checks: %w", err)
+			}
+			event.PrivateNote, event.Detail = "", "看了："+strings.Join(lines, "；")
+		}
 		event.Subject = event.What
 		events = append(events, event)
 		return nil
@@ -172,14 +185,17 @@ func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *history
 	return events, err
 }
 
-func (event *CaseEvent) describeCrewDates(source, crew string, from, to CrewDates, hadConfirmed bool) {
+func (event *CaseEvent) describeCrewDates(source, crew string, from, to CrewDates, marked bool) {
 	switch source {
 	case "date_confirmed":
 		event.What = "確認進場日期 " + slashedDates(from)
 	case "date_changed":
 		event.Who = byDesigner
 		event.What = fmt.Sprintf("改%s的進場日期：%s 改到 %s", crew, slashedDates(from), slashedDates(to))
-		if hadConfirmed {
+		if event.PrivateNote != "" {
+			event.Detail = crew + "要求改期"
+		}
+		if marked {
 			event.Unknown = "師傅原本確認過舊日期，確認的時間沒有留下。"
 		}
 	case "date_asked":
@@ -193,6 +209,11 @@ func (event *CaseEvent) describeCrewDates(source, crew string, from, to CrewDate
 		event.Kind, event.Who, event.What = EventDateChanged, byDesigner, crew+"不用再進場"
 	case "crew_done":
 		event.What = "回報完工"
+	case "crew_left":
+		event.Kind, event.What = EventTakenOver, "離開前看過工地，都好了"
+		if marked {
+			event.What = "最後離開，看過工地都好了"
+		}
 	case "visit_answered":
 		event.Kind = EventDateConfirmed
 		switch VisitAskAnswer(from.EndsOn) {

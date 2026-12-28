@@ -35,7 +35,7 @@ beforeEach(() => {
 it('appends change-order lines to an order the crew has not confirmed yet', async () => {
   const onSaved = show({ workOrders: [order], workOrderExtras: [added] })
   fireEvent.click(screen.getByRole('button', { name: '加進發包單' }))
-  const form = screen.getByRole('form', { name: '修改發包單' })
+  const form = await screen.findByRole('form', { name: '修改發包單' })
   fireEvent.click(within(form).getByRole('button', { name: '存發包單' }))
   expect(within(form).getByRole('alert')).toHaveTextContent('「單切開關」請填單價')
   expect(save).not.toHaveBeenCalled()

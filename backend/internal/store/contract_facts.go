@@ -50,6 +50,7 @@ type ContractFacts struct {
 	WorkHours        string                `json:"workHours"`
 	WarrantyMonths   int                   `json:"warrantyMonths"`
 	Attachments      []ContractAttachment  `json:"attachments"`
+	NeedsLeft        []NeedLeft            `json:"needsLeft,omitempty"`
 }
 
 func (facts ContractFacts) forClient() ContractFacts {
@@ -58,7 +59,7 @@ func (facts ContractFacts) forClient() ContractFacts {
 		installment.ExpectedOn = ""
 		installments[i] = installment
 	}
-	facts.Installments = installments
+	facts.Installments, facts.NeedsLeft = installments, nil
 	return facts
 }
 
@@ -109,7 +110,7 @@ func (s *Store) contractFacts(ctx context.Context, caseID int64) (ContractFacts,
 		Client:      ContractParty{Name: c.ClientName, Phone: c.ClientPhone},
 		SiteAddress: c.Address, StartOn: c.StartOn, FinishOn: c.FinishOn,
 		OffWeekdays: c.OffWeekdays, WorkOnHolidays: c.WorkOnHolidays, WorkHours: c.WorkHours, WarrantyMonths: c.WarrantyMonths,
-		Installments: contractInstallments(installments, triggers, c), Attachments: found.contractAttachments(),
+		Installments: contractInstallments(installments, triggers, c), Attachments: found.contractAttachments(), NeedsLeft: found.landing.Left,
 	}
 	if quote := found.confirmedQuote(); quote != nil {
 		facts.QuoteVersion, facts.QuoteConfirmedAt, facts.QuoteTotal, facts.TaxRate = quote.Version, quote.ConfirmedAt, quote.Total, quote.TaxRate
@@ -141,7 +142,7 @@ func contractInstallments(installments []domain.QuoteInstallment, triggers Miles
 	return shown
 }
 
-var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表", FinalLights: "燈具表"}
+var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表", FinalLights: "燈具表", FinalDoors: "室內門表", FinalAircons: "冷氣配置表"}
 
 func (found finalSources) contractAttachments() []ContractAttachment {
 	attachments := []ContractAttachment{}
@@ -149,7 +150,7 @@ func (found finalSources) contractAttachments() []ContractAttachment {
 		attachments = append(attachments, ContractAttachment{Kind: FinalQuote, Title: "報價單", Version: quote.Version, At: quote.ConfirmedAt})
 	}
 	settled := found.settledRecords()
-	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalLights, FinalCabinets} {
+	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalLights, FinalCabinets, FinalDoors, FinalAircons} {
 		for _, record := range settled[kind] {
 			if record.InPerson {
 				continue

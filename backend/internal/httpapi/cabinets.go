@@ -16,6 +16,10 @@ func (a *api) registerCabinets(mux *http.ServeMux) {
 		"POST /api/cases/{id}/cabinets/reminded": listAction(a.store.RecordCabinetsReminder),
 		"PUT /api/cabinets/{id}":                 listInput(a.store.UpdateCabinet),
 		"DELETE /api/cabinets/{id}":              listAction(a.store.DeleteCabinet),
+
+		"GET /api/cases/{id}/storage":            listAction(a.store.CaseStorageCheck),
+		"PUT /api/cases/{id}/storage/belongings": listInput(a.store.SaveBelongings),
+		"PUT /api/cases/{id}/storage/cabinets":   listInput(a.store.SetCabinetHolds),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

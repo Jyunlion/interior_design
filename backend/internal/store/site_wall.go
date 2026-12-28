@@ -27,9 +27,13 @@ type SiteWallTrade struct {
 	Outlets       []CrewOutlet    `json:"outlets"`
 	Cabinets      []CrewCabinet   `json:"cabinets"`
 	Lights        []CrewLight     `json:"lights"`
+	Doors         []CrewDoor      `json:"doors"`
+	Aircons       []CrewAircon    `json:"aircons"`
 	OutletsOpen   bool            `json:"outletsOpen"`
 	CabinetsOpen  bool            `json:"cabinetsOpen"`
 	LightsOpen    bool            `json:"lightsOpen"`
+	DoorsOpen     bool            `json:"doorsOpen"`
+	AirconsOpen   bool            `json:"airconsOpen"`
 	StandardsHeld int             `json:"standardsHeld,omitempty"`
 	Plans         []SharedPlan    `json:"plans,omitempty"`
 
@@ -65,6 +69,8 @@ func (s *Store) SiteWallTrades(ctx context.Context, c Case) ([]SiteWallTrade, er
 	var outlets *CrewOutlets
 	var cabinets *CrewCabinets
 	var lights *CrewLights
+	var doors *CrewDoors
+	var aircons *CrewAircons
 	reads := []func(context.Context) error{}
 	if at := slices.IndexFunc(trades, func(trade SiteWallTrade) bool { return domain.SameTrade(trade.Trade, electricalTrade) }); at >= 0 {
 		reads = append(reads, readInto(&outlets, func(ctx context.Context) (*CrewOutlets, error) { return s.CrewOutlets(ctx, trades[at].crew) }))
@@ -75,6 +81,12 @@ func (s *Store) SiteWallTrades(ctx context.Context, c Case) ([]SiteWallTrade, er
 	if at := slices.IndexFunc(trades, func(trade SiteWallTrade) bool { return installsLights(trade.Trade) }); at >= 0 {
 		reads = append(reads, readInto(&lights, func(ctx context.Context) (*CrewLights, error) { return s.CrewLights(ctx, trades[at].crew) }))
 	}
+	if at := slices.IndexFunc(trades, func(trade SiteWallTrade) bool { return hangsDoors(trade.Trade) }); at >= 0 {
+		reads = append(reads, readInto(&doors, func(ctx context.Context) (*CrewDoors, error) { return s.CrewDoors(ctx, trades[at].crew) }))
+	}
+	if at := slices.IndexFunc(trades, func(trade SiteWallTrade) bool { return installsAircons(trade.Trade) }); at >= 0 {
+		reads = append(reads, readInto(&aircons, func(ctx context.Context) (*CrewAircons, error) { return s.CrewAircons(ctx, trades[at].crew) }))
+	}
 	if err := s.Together(ctx, reads...); err != nil {
 		return nil, err
 	}
@@ -82,6 +94,8 @@ func (s *Store) SiteWallTrades(ctx context.Context, c Case) ([]SiteWallTrade, er
 		trades[i].addOutlets(outlets, client)
 		trades[i].addCabinets(cabinets, trades, client)
 		trades[i].addLights(lights, client)
+		trades[i].addDoors(doors, client)
+		trades[i].addAircons(aircons, client)
 	}
 	return trades, nil
 }
@@ -96,7 +110,7 @@ func tradesOnTheWall(schedule []CrewAssignment, client domain.WallClientInfo) []
 			return trade.Trade == visit.Trade || domain.SameTrade(trade.Trade, visit.Trade)
 		})
 		if at < 0 {
-			trades = append(trades, SiteWallTrade{Trade: visit.Trade, Visits: []SiteWallVisit{}, Standards: []string{}, Outlets: []CrewOutlet{}, Cabinets: []CrewCabinet{}, Lights: []CrewLight{}, crew: visit})
+			trades = append(trades, SiteWallTrade{Trade: visit.Trade, Visits: []SiteWallVisit{}, Standards: []string{}, Outlets: []CrewOutlet{}, Cabinets: []CrewCabinet{}, Lights: []CrewLight{}, Doors: []CrewDoor{}, Aircons: []CrewAircon{}, crew: visit})
 			at = len(trades) - 1
 		}
 		trade := &trades[at]
@@ -149,6 +163,40 @@ func (trade *SiteWallTrade) addLights(lights *CrewLights, client domain.WallClie
 			*text = client.ForTheWall(*text)
 		}
 		trade.Lights = append(trade.Lights, light)
+	}
+}
+
+func (trade *SiteWallTrade) addDoors(doors *CrewDoors, client domain.WallClientInfo) {
+	if doors == nil || !hangsDoors(trade.Trade) {
+		return
+	}
+	trade.DoorsOpen = doors.Revising || doors.ConfirmedAt == nil
+	for _, door := range doors.Lines {
+		if door.Checking {
+			trade.DoorsOpen = true
+			continue
+		}
+		for _, text := range append(door.texts(), &door.Space) {
+			*text = client.ForTheWall(*text)
+		}
+		trade.Doors = append(trade.Doors, door)
+	}
+}
+
+func (trade *SiteWallTrade) addAircons(aircons *CrewAircons, client domain.WallClientInfo) {
+	if aircons == nil || !installsAircons(trade.Trade) {
+		return
+	}
+	trade.AirconsOpen = aircons.Revising || aircons.ConfirmedAt == nil
+	for _, aircon := range aircons.Lines {
+		if aircon.Checking {
+			trade.AirconsOpen = true
+			continue
+		}
+		for _, text := range append(aircon.texts(), &aircon.Space) {
+			*text = client.ForTheWall(*text)
+		}
+		trade.Aircons = append(trade.Aircons, aircon)
 	}
 }
 

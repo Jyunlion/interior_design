@@ -17,6 +17,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"POST /api/selections/{id}/in-person":      listInput(a.store.ChooseSelectionInPerson),
 		"PUT /api/selections/{id}/seen":            listInput(a.store.SetSelectionSeen),
 		"POST /api/selections/{id}/asked":          a.recordSelectionAsked,
+		"POST /api/cases/{id}/selections-asked":    a.recordSelectionsAsked,
 		"GET /api/selections/{id}/swap":            a.selectionSwap,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
@@ -57,6 +58,22 @@ func (a *api) recordSelectionAsked(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.store.RecordSelectionAsked(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) recordSelectionsAsked(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionsAskedInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.RecordSelectionsAsked(r.Context(), id, input); err != nil {
 		writeStoreError(w, err)
 		return
 	}

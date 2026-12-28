@@ -14,7 +14,7 @@ type Props = {
   budget: number | undefined
   budgetText?: string
   total: number
-  quoteLabel: string
+  quoteLabel?: string
   items?: { trade: string; amount: number }[]
   note?: string
   trialPath?: (trade: string) => string
@@ -47,9 +47,11 @@ function QuoteBudget({ budget, budgetText, total, quoteLabel, items, note, trial
         <span>
           業主預算 <Money amount={gap.budget} />
         </span>
-        <span>
-          {quoteLabel} <Money amount={gap.total} />
-        </span>
+        {quoteLabel && (
+          <span>
+            {quoteLabel} <Money amount={gap.total} />
+          </span>
+        )}
         {gap.state !== 'unpriced' && <strong className="budget-gap__diff">{budgetVerdict(gap)}</strong>}
       </p>
       {budgetText && <p className="muted budget-gap__note">業主在需求調查填「{budgetText}」</p>}

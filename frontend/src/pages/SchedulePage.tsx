@@ -31,7 +31,8 @@ import '../styles/schedule-desk.css'
 import { selectionsApi } from '../api/selections.ts'
 import { visitsApi } from '../api/visits.ts'
 import { errorMessage } from '../api/request.ts'
-import { formatDay, addDays } from '../lib/dateText.ts'
+import { daysAwayPath } from '../lib/awayDays.ts'
+import { formatDay, formatDayRange, addDays } from '../lib/dateText.ts'
 
 const pageDays = 14
 const deskDays = 28
@@ -55,6 +56,7 @@ function SchedulePage() {
   const [proposed, setProposed] = useState<ProposedVisit | null>(null)
   const [shifting, setShifting] = useState<ShiftStart | null>(null)
   const untold = useLoaded('shift-notices', () => crewShiftApi.notices())
+  const daysAway = useLoaded('away', api.listAwayPeriods)
   const [shownDay, setShownDay] = useState<{ day: string } | null>(null)
   const [error, setError] = useState('')
   const opener = useRef<HTMLElement>(null)
@@ -186,7 +188,9 @@ function SchedulePage() {
     reload()
   }
 
-  const board = { rows, dates, today, clashes, shownDay, onOpen: open }
+  const away = daysAway.value ?? []
+  const awayShown = away.filter(({ startsOn, endsOn }) => startsOn <= to && endsOn >= from).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+  const board = { rows, dates, today, clashes, away, shownDay, onOpen: open }
   const shown = choice?.shown
 
   return (
@@ -244,10 +248,16 @@ function SchedulePage() {
         }}
       />
       {untold.phase === 'failed' && <LoadRetryNotice text={shiftNoticesFailed} onRetry={untold.reload} />}
+      {awayShown.length > 0 && (
+        <Link className="schedule-away" to={daysAwayPath}>
+          你不在：{awayShown.map(({ startsOn, endsOn }) => formatDayRange(startsOn, endsOn)).join('、')} ›
+        </Link>
+      )}
+      {daysAway.phase === 'failed' && <LoadRetryNotice text="你不在的日子沒載入，行程上看不到。" onRetry={daysAway.reload} />}
       <ClashNotice clashes={clashes} onShow={onBoard ? showDay : undefined} />
       {onBoard && sitesFailed && <LoadRetryNotice text="工地沒載入完，還沒排人的工地和不能施工的日子可能沒列出來。" onRetry={reload} />}
       {deliveriesFailed && <LoadRetryNotice text="材料到貨沒載入完，到貨的日子可能沒列出來。" onRetry={reload} />}
-      {shownCrews && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={shownCrews} appointments={appointments} deliveries={deliveries} clashes={clashes} />}
+      {shownCrews && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={shownCrews} appointments={appointments} deliveries={deliveries} clashes={clashes} away={away} />}
       {assignments && onBoard && (sites || sitesFailed) && (rows.length > 0 ? (
         onDesk ? (
           <Suspense fallback={<ScheduleBoard {...board} />}>

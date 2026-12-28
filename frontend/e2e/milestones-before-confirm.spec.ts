@@ -1,12 +1,12 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { failedApiCalls, openClient, seedSentQuote, signOnPad, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, seedSentQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer splits a sent quote into 3 periods, client sees them before signing, a change order lands in period 1', async ({ page, browser }) => {
   const caseName = `E2E 張宅分期 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
-  const { caseId, shareToken } = await seedSentQuote(page, caseName, [{ trade: '木作', name: '客廳造型天花板', unit: '坪', quantity: 10, unitPrice: 8000 }])
+  const { caseId, shareToken } = await seedSentQuote(page, caseName, [{ trade: '木作', name: '客廳造型天花板', unit: '坪', quantity: 10, unitPrice: 8000, unitCost: 6000 }], { startOn: taipeiDaysFromToday(30) })
   const quoteLink = `/s/${shareToken}`
 
   await test.step('designer sets a 3-period split before the client signs', async () => {
@@ -18,6 +18,16 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await expect(page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: 'NT$ 24,000' })).toBeVisible()
     await expect(page.getByRole('listitem').filter({ hasText: '完工驗收' }).filter({ hasText: 'NT$ 24,000' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^請款：/ })).toHaveCount(0)
+  })
+
+  await test.step('designer sees the money to advance, moves part of an installment earlier and takes it back', async () => {
+    await page.getByRole('button', { name: '這份分期會不會要我先墊錢？' }).click()
+    const gap = page.getByRole('region', { name: '會不會要先墊錢' })
+    await expect(gap.getByText(/最多要先墊 NT\$\s36,000，在第 2 期/)).toBeVisible()
+    await gap.getByRole('button', { name: /^套用：第 1 期/ }).first().click()
+    await expect(gap.getByText(/最多要先墊 NT\$\s36,000/)).toHaveCount(0)
+    await gap.getByRole('button', { name: /^復原/ }).click()
+    await expect(gap.getByText(/最多要先墊 NT\$\s36,000，在第 2 期/)).toBeVisible()
   })
 
   const { client, clientPage, clientFailures } = await openClient(browser)

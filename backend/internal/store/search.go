@@ -40,6 +40,8 @@ const (
 	SearchOutlet        SearchKind = "outlet"
 	SearchCabinet       SearchKind = "cabinet"
 	SearchLight         SearchKind = "light"
+	SearchDoor          SearchKind = "door"
+	SearchAircon        SearchKind = "aircon"
 	SearchSurface       SearchKind = "surface"
 
 	SearchPhoneAgreement SearchKind = "phone_agreement"
@@ -234,7 +236,7 @@ var searchSources = []searchSource{
 		kind: SearchCrewIssue, from: `crew_issues i JOIN cases c ON c.id = i.case_id JOIN crew_assignments a ON a.id = i.crew_assignment_id`, id: `i.id`, cased: true,
 		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), i.reporter)`,
 		body:   `concat_ws(E'\n', i.description, i.reply)`,
-		sortAt: `i.created_at`, status: `i.status`,
+		sortAt: `i.created_at`, status: `CASE WHEN i.fix_asked_at IS NOT NULL AND i.fix_done_at IS NULL THEN 'fixing' ELSE i.status END`,
 	},
 	{
 		kind: SearchPhoneAgreement, id: `said.id`, cased: true,
@@ -275,6 +277,18 @@ var searchSources = []searchSource{
 		title:  `l.space || ' ' || l.kind || CASE WHEN l.length_cm IS NULL THEN ' ×' || l.quantity ELSE ' ' || l.length_cm || ' cm' END`,
 		body:   `concat_ws(E'\n', l.watts || 'W', l.kelvin || 'K', NULLIF(l.purpose, ''), NULLIF(l.model, ''), NULLIF(l.hole, ''), NULLIF(l.note, ''), NULLIF(l.client_note, ''))`,
 		sortAt: `l.created_at`,
+	},
+	{
+		kind: SearchDoor, from: `case_doors d JOIN cases c ON c.id = d.case_id`, id: `d.id`, cased: true,
+		title:  `d.space || ' ' || d.kind || ' ×' || d.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(d.place, ''), d.width_cm || ' × ' || d.height_cm || ' cm', NULLIF(concat_ws(' ', NULLIF(d.opening, ''), NULLIF(d.swing, '')), ''), NULLIF(d.finish, ''), NULLIF(d.lock, ''), NULLIF(d.stopper, ''), NULLIF(d.note, ''), NULLIF(d.client_note, ''))`,
+		sortAt: `d.created_at`,
+	},
+	{
+		kind: SearchAircon, from: `case_aircons d JOIN cases c ON c.id = d.case_id`, id: `d.id`, cased: true,
+		title:  `d.space || ' ' || d.kind || ' ×' || d.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(d.place, ''), TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM (d.cooling_w / 1000.0)::numeric(6,3)::text)) || ' kW', NULLIF('室外機 ' || d.outdoor, '室外機 '), NULLIF(concat_ws(' ', NULLIF(d.drain, ''), NULLIF(d.power, '')), ''), NULLIF(d.also_cools, ''), NULLIF(d.note, ''), NULLIF(d.client_note, ''))`,
+		sortAt: `d.created_at`,
 	},
 	{
 		kind: SearchSurface, id: `f.id`, cased: true,

@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useId, useState } from 'react'
+import { type Ref, useId, useState } from 'react'
 import type { LightInput } from '../api/types.ts'
 import {
   commonKelvins,
@@ -20,53 +20,11 @@ import {
 } from '../lib/lights.ts'
 import CountStepper from './CountStepper.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
+import { Chip, KindPicker, TextField } from './SpecPickers.tsx'
 import { useCmFields } from './useCmFields.ts'
-import '../styles/cabinets.css'
 import '../styles/lights.css'
 
 type Props = { value: LightInput; purposeRef?: Ref<HTMLInputElement>; onChange: (value: LightInput) => void }
-
-function Chip({ active, label, onPick, children }: { active: boolean; label?: string; onPick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" className={`chip-link${active ? ' chip-link--active' : ''}`} aria-pressed={active} aria-label={label} onClick={onPick}>
-      {children}
-    </button>
-  )
-}
-
-function KindPicker({ value, onChange }: { value: string; onChange: (kind: string) => void }) {
-  const titleId = useId()
-  const [custom, setCustom] = useState(!lightKinds.some(({ kind }) => kind === value))
-
-  function pick(kind: string, typing: boolean) {
-    setCustom(typing)
-    onChange(kind)
-  }
-
-  return (
-    <>
-      <p id={titleId} className="cabinet-label">
-        種類
-      </p>
-      <div className="cabinet-picks" role="group" aria-labelledby={titleId}>
-        {lightKinds.map(({ kind }) => (
-          <Chip key={kind} active={!custom && value === kind} onPick={() => pick(kind, false)}>
-            {kind}
-          </Chip>
-        ))}
-        <Chip active={custom} label="其他種類" onPick={() => pick('', true)}>
-          其他
-        </Chip>
-      </div>
-      {custom && (
-        <label className="field">
-          <span>種類名稱</span>
-          <input className="input" maxLength={maxLightKind} value={value} placeholder="例：落地燈、感應燈" onChange={(event) => onChange(event.target.value)} />
-        </label>
-      )}
-    </>
-  )
-}
 
 function LengthField({ value, onChange }: { value: number | null; onChange: (lengthCm: number | null) => void }) {
   const id = useId()
@@ -128,20 +86,11 @@ function KelvinPicker({ value, onChange }: { value: number | null; onChange: (ke
   )
 }
 
-function TextField({ label, value, placeholder, max, inputRef, onChange }: { label: string; value: string; placeholder: string; max: number; inputRef?: Ref<HTMLInputElement>; onChange: (text: string) => void }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input ref={inputRef} className="input" maxLength={max} value={value} placeholder={placeholder} enterKeyHint="done" onChange={(event) => onChange(event.target.value)} />
-    </label>
-  )
-}
-
 function LightFields({ value, purposeRef, onChange }: Props) {
   const [detailed] = useState(lightDetails(value).length > 0)
   return (
     <>
-      <KindPicker value={value.kind} onChange={(kind) => onChange(withKind(value, kind))} />
+      <KindPicker title="種類" kinds={lightKinds.map(({ kind }) => kind)} value={value.kind} max={maxLightKind} placeholder="例：落地燈、感應燈" onChange={(kind) => onChange(withKind(value, kind))} />
       {isStripKind(value.kind) ? (
         <LengthField value={value.lengthCm} onChange={(lengthCm) => onChange({ ...value, lengthCm })} />
       ) : (

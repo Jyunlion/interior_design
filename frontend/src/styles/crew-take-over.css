@@ -1,0 +1,45 @@
+.crew-take-over h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.crew-take-over p {
+  margin: 0;
+}
+
+.crew-take-over__checks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.125rem;
+}
+
+.crew-take-over__checks li {
+  position: relative;
+  padding-left: 1.25em;
+  overflow-wrap: anywhere;
+}
+
+.crew-take-over__checks li::before {
+  content: '・';
+  position: absolute;
+  left: 0;
+}
+
+.crew-take-over__buttons {
+  display: grid;
+  gap: 8px;
+}
+
+.crew-take-over__answer {
+  display: grid;
+  justify-items: start;
+}
+
+.crew-take-over__answer .notice {
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

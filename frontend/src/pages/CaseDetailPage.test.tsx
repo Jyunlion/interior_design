@@ -55,6 +55,8 @@ const blankOverview = {
   steps: { total: 0, finished: 0 },
   measuredSpaces: 0,
   surfaceSpaces: 0,
+  surfaceSpacesUnchosen: 0,
+  furnishings: { total: 0, ready: 0, needsStyle: 0 },
   spaces: 0,
 }
 
@@ -150,6 +152,9 @@ describe('CaseDetailPage', () => {
     }
     expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
     expect(screen.getByRole('link', { name: /^印施工單/ })).toHaveAttribute('href', `/cases/1/wall?from=${view}`)
+    if (view === 'schedule') {
+      expect(screen.getByRole('link', { name: '鄰居公告' })).toHaveAttribute('href', '/cases/1/notice')
+    }
   })
 
   it('compares the client budget with the latest quote and links to it', async () => {
@@ -457,7 +462,7 @@ describe('CaseDetailPage', () => {
       needsPermit: true,
       acceptedAt: null,
       warranty: null,
-      summary: { ...caseData.summary, confirmedQuoteTotal: 500000, contractTotal: 500000, waitingCrewIssues: 1, openCrewIssues: 1, overduePaymentsCount: 1, pendingTransferReports: 1, overpaymentDue: 3000, changeOrderWarning: true },
+      summary: { ...caseData.summary, confirmedQuoteTotal: 500000, contractTotal: 500000, waitingCrewIssues: 1, openCrewIssues: 1, overduePaymentsCount: 1, pendingTransferReports: 1, paymentOverdueDays: 5, overpaymentDue: 3000, changeOrderWarning: true, todosDue: 1, openCrewRequests: 1, nextCrewRequest: { item: 'PVC 管', quantity: '20 支', neededOn: '2026-12-16' }, pendingCrewClaims: 1, clientTodos: 2, clientRemindsDue: 2, changeReplyOverdue: 1 },
     }
     const bodies: Record<string, unknown> = {
       '/api/cases/1': busy,
@@ -490,7 +495,7 @@ describe('CaseDetailPage', () => {
         </MemoryRouter>,
       )
       const alerts = await screen.findByRole('region', { name: '這個案件要處理的事' })
-      const more = await within(alerts).findByRole('button', { name: /^還有 8 件，5 件要先處理/ })
+      const more = await within(alerts).findByRole('button', { name: /^還有 8 件，3 件要先處理/ })
       const titles = () => [...alerts.querySelectorAll('.case-alert__title')].map((title) => title.textContent)
       expect(titles()).toEqual(['師傅停下來等你回覆 1 件', 'PVC 管（20 支）', '待辦：問磁磚'])
       expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()

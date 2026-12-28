@@ -21,7 +21,9 @@ function Rewritten({ before, after }: { before: string; after: string }) {
   )
 }
 
-function WordingChanges({ title, changes }: { title: string; changes: TextLinesDiff }) {
+type Props = { title: string; changes: TextLinesDiff; addedLabel?: string; removedLabel?: string }
+
+function WordingChanges({ title, changes, addedLabel = '新增', removedLabel = '拿掉' }: Props) {
   const { added, removed, changed, moved = [] } = changes
   return (
     <div className="quote-diff__group">
@@ -29,13 +31,13 @@ function WordingChanges({ title, changes }: { title: string; changes: TextLinesD
       <ul className="quote-diff__list quote-diff__wording">
         {added.map((line, index) => (
           <li key={`added-${index}`}>
-            <strong>新增</strong>
+            <strong>{addedLabel}</strong>
             <span>{line}</span>
           </li>
         ))}
         {removed.map((line, index) => (
           <li key={`removed-${index}`}>
-            <strong>拿掉</strong>
+            <strong>{removedLabel}</strong>
             <span>{line}</span>
           </li>
         ))}

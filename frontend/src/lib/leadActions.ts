@@ -1,5 +1,7 @@
-import type { Lead, LeadActionKind } from '../api/types.ts'
+import type { Lead, LeadActionKind, LeadReplyAbout } from '../api/types.ts'
+import { itemSizesPath, listPath } from './casePlaces.ts'
 import { firstMeetingMessage, intakeMessage } from './clientIntakes.ts'
+import { listNames } from './clientListNames.ts'
 import { intakeReminderMessage } from './clientReminders.ts'
 import { todoReminderMessage } from './clientTodoReminders.ts'
 import { designStepTarget, nextStepText } from './designStage.ts'
@@ -21,6 +23,21 @@ const actionLabels: Record<LeadActionKind, string> = {
   open_quote: '看報價單',
   remind_client: 'LINE 提醒業主',
   answer_client: '回覆業主提問',
+}
+
+function replyScreen(caseId: number, about?: LeadReplyAbout): { label: string; to: string } {
+  switch (about) {
+    case undefined:
+      return { label: actionLabels.answer_client, to: `/cases/${caseId}?tab=changes` }
+    case 'appointments':
+      return { label: '回覆業主改時間', to: `/cases/${caseId}?tab=schedule` }
+    case 'item_sizes':
+      return { label: '看業主改的尺寸', to: itemSizesPath(caseId) }
+    case 'selections':
+      return { label: '補新的選材', to: `/cases/${caseId}?tab=selections` }
+    default:
+      return { label: `看業主回覆的${listNames[about]}`, to: listPath(about, caseId) }
+  }
 }
 
 function leadMessage(lead: Lead, portfolioLink: string): string {
@@ -66,8 +83,6 @@ function leadScreen(lead: Lead): string {
       return `/proposals/${targetId}`
     case 'open_quote':
       return quotePath(targetId, lead.id)
-    case 'answer_client':
-      return `/cases/${lead.id}?tab=changes`
     default:
       return `/cases/${lead.id}`
   }
@@ -85,6 +100,9 @@ function answeredAction({ id, name, metOn, nextAppointment }: Lead): LeadActionV
 export function leadAction(lead: Lead, portfolioLink = ''): LeadActionView {
   if (lead.step === 'intake_submitted') {
     return answeredAction(lead)
+  }
+  if (lead.action.kind === 'answer_client') {
+    return replyScreen(lead.id, lead.action.about)
   }
   const label = leadActionLabel(lead)
   const message = leadMessage(lead, portfolioLink)

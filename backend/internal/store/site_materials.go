@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -38,6 +39,8 @@ type UndecidedMaterial struct {
 	DecideBy     string `json:"decideBy"`
 	Redo         bool   `json:"redo"`
 	Due          bool   `json:"due"`
+
+	Placement domain.MoveInKind `json:"placement,omitempty"`
 }
 
 type SelectionLink struct {
@@ -81,14 +84,14 @@ type activeCase struct {
 
 func (s *Store) SiteMaterials(ctx context.Context) (SiteMaterials, error) {
 	var found SiteMaterials
-	var ordering orderingWork
+	var unordered []unorderedSelection
 	var cases map[int64]activeCase
 	selections, decisions := byCase[Selection]{}, newSelectionDecisions()
 	var crews orderingWork
 	err := s.concurrently(ctx,
 		func(ctx context.Context) (err error) { found.Orders, err = s.OpenMaterialOrders(ctx); return err },
 		func(ctx context.Context) (err error) {
-			ordering, err = s.loadOrderingWork(ctx, everyRealCase, awaitingCrews)
+			unordered, err = s.selectionsNobodyOrdered(ctx, everyRealCase)
 			return err
 		},
 		func(ctx context.Context) (err error) { cases, err = s.activeCasesByID(ctx); return err },
@@ -104,8 +107,9 @@ func (s *Store) SiteMaterials(ctx context.Context) (SiteMaterials, error) {
 		return SiteMaterials{}, err
 	}
 	today := s.today()
-	found.ToOrder = ordering.openSelectionsToOrder(cases, today)
 	decisions.work = crews
+	crews.Selections = unordered
+	found.ToOrder = crews.openSelectionsToOrder(cases, today)
 	found.Undecided, found.SelectionLinks = undecidedMaterials(selections, decisions, cases, today)
 	for i := range found.ClientItems {
 		item := &found.ClientItems[i]
@@ -118,6 +122,9 @@ func (work orderingWork) openSelectionsToOrder(cases map[int64]activeCase, today
 	open := []OpenSelectionToOrder{}
 	for _, selection := range work.Selections {
 		order := work.toOrder(selection)
+		if order.CrewStartsOn == "" && !work.hasOpenVisit(selection.CaseID) {
+			continue
+		}
 		open = append(open, OpenSelectionToOrder{SelectionToOrder: order, CaseID: selection.CaseID, CaseName: cases[selection.CaseID].name,
 			Due: domain.OrderDue(order.CrewStartsOn, order.OrderBy, today)})
 	}
@@ -131,6 +138,7 @@ func undecidedMaterials(selections byCase[Selection], decisions *selectionDecisi
 		listed := selections[caseID]
 		decisions.addTo(listed)
 		places, seen, waiting := selectionProgressByPlace(listed), map[selectionPlace]bool{}, 0
+		crewsLeft, before := decisions.work.hasOpenVisit(caseID), len(undecided)
 		for _, selection := range listed {
 			progress := places[selection.place()]
 			if seen[selection.place()] || !progress.hasDraft && !progress.needsNewOptions() || progress.hasDraft && selection.Status != SelectionDraft {
@@ -144,11 +152,14 @@ func undecidedMaterials(selections byCase[Selection], decisions *selectionDecisi
 			} else {
 				waiting++
 			}
-			material.Trade, material.CrewStartsOn, material.DecideBy = decision.Trade, decision.CrewStartsOn, decision.By
+			if !crewsLeft && decision.CrewStartsOn == "" {
+				continue
+			}
+			material.Trade, material.CrewStartsOn, material.Placement, material.DecideBy = decision.Trade, decision.CrewStartsOn, decision.Placement, decision.By
 			material.Due = domain.ChoiceDue(decision.By, decision.RuleDay, decision.CrewStartsOn, today)
 			undecided = append(undecided, material)
 		}
-		if waiting > 0 && c.token != "" && c.sent {
+		if (crewsLeft || len(undecided) > before) && waiting > 0 && c.token != "" && c.sent {
 			links = append(links, SelectionLink{CaseID: caseID, CaseName: c.name, ClientName: c.clientName, Token: c.token, Count: waiting,
 				Decisions: OpenDecisions(listed), LastRemindedAt: c.lastRemindedAt})
 		}
@@ -157,18 +168,16 @@ func undecidedMaterials(selections byCase[Selection], decisions *selectionDecisi
 }
 
 func (d *selectionDecisions) ofRejected(selection Selection) *SelectionDecision {
-	row := d.rows[selection.ID]
-	decision := &SelectionDecision{Source: DecideByRule, CrewSupplied: row.crewSupplied}
-	decision.addOption(decideRow{}, d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays}))
+	decision := &SelectionDecision{Source: DecideByRule, CrewSupplied: d.rows[selection.ID].crewSupplied}
+	decision.addOption(decideRow{}, d.orderOf(selection))
 	decision.settle()
 	return decision
 }
 
 func (s *Store) loadSelectionsAwaitingCrews(ctx context.Context, selections byCase[Selection], decisions *selectionDecisions) error {
 	return eachRow(ctx, s.db, "selections of active cases",
-		`SELECT `+selectionColumns+`, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL, NULL, NULL FROM material_selections
-		 WHERE case_id IN (SELECT c.id FROM `+realCases+` c WHERE c.archived_at IS NULL AND c.accepted_at IS NULL
-			AND EXISTS (SELECT 1 FROM `+siteVisits+` ka WHERE ka.case_id = c.id AND ka.done_at IS NULL)) ORDER BY case_id, id`, nil,
+		`SELECT `+selectionColumns+`, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL, NULL, NULL, NULL FROM material_selections
+		 WHERE case_id IN (SELECT c.id FROM `+realCases+` c WHERE c.archived_at IS NULL AND c.accepted_at IS NULL) ORDER BY case_id, id`, nil,
 		func(row rowScanner) error {
 			selection, err := decisions.scan(row)
 			if err == nil {
@@ -180,14 +189,23 @@ func (s *Store) loadSelectionsAwaitingCrews(ctx context.Context, selections byCa
 
 func (s *Store) crewStartsOfActiveCases(ctx context.Context) (orderingWork, error) {
 	loaded := newSelectionDecisions()
-	var starts, materials sql.NullString
+	var starts, materials, placements sql.NullString
 	err := s.db.QueryRowContext(ctx, `SELECT (SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', `+crewEntryDayOf("ka")+`)) AS TEXT)
-		FROM `+siteVisits+` ka JOIN `+realCases+` c ON c.id = ka.case_id WHERE ka.done_at IS NULL AND c.archived_at IS NULL), CAST(`+libraryLeadTimes+` AS TEXT)`).Scan(&starts, &materials)
+		FROM `+siteVisits+` ka JOIN `+realCases+` c ON c.id = ka.case_id WHERE ka.done_at IS NULL AND c.archived_at IS NULL), CAST(`+libraryLeadTimes+` AS TEXT),
+		(SELECT CAST(json_agg(`+placementOf("placed")+`) AS TEXT) FROM `+realCases+` placed WHERE placed.archived_at IS NULL AND placed.accepted_at IS NULL
+			AND EXISTS (SELECT 1 FROM material_selections chosen WHERE chosen.case_id = placed.id))`).Scan(&starts, &materials, &placements)
 	if err != nil {
 		return orderingWork{}, fmt.Errorf("load crew starts of active cases: %w", err)
 	}
-	err = loaded.addWork(starts, materials)
-	return loaded.work, err
+	if err := loaded.addWork(starts, materials, sql.NullString{}); err != nil {
+		return orderingWork{}, err
+	}
+	if placements.Valid {
+		if err := json.Unmarshal([]byte(placements.String), &loaded.work.Placements); err != nil {
+			return orderingWork{}, err
+		}
+	}
+	return loaded.work, nil
 }
 
 func (s *Store) activeCasesByID(ctx context.Context) (map[int64]activeCase, error) {

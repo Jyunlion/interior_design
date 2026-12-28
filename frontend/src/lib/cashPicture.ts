@@ -9,7 +9,9 @@ function counts(item: CashFlowItem, mode: CashFlowMode): boolean {
   return mode === 'all' || !item.estimated
 }
 
-function itemsOf(flow: Pick<CashFlow, 'weeks'>): CashFlowItem[] {
+type DatedItems = { weeks: Pick<CashFlowWeek, 'items'>[] }
+
+function itemsOf(flow: DatedItems): CashFlowItem[] {
   return flow.weeks.flatMap((week) => week.items)
 }
 
@@ -17,7 +19,7 @@ function sumOf(items: Pick<CashFlowItem, 'amount'>[]): number {
   return items.reduce((sum, { amount }) => sum + amount, 0)
 }
 
-export function dayBalances(flow: Pick<CashFlow, 'today' | 'days' | 'weeks'>, opening: number, mode: CashFlowMode): DayBalance[] {
+export function dayBalances(flow: Pick<CashFlow, 'today' | 'days'> & DatedItems, opening: number, mode: CashFlowMode): DayBalance[] {
   const items = itemsOf(flow).filter((item) => counts(item, mode))
   let balance = opening
   return Array.from({ length: flow.days }, (_, index) => {
@@ -35,7 +37,7 @@ export function dayBalances(flow: Pick<CashFlow, 'today' | 'days' | 'weeks'>, op
 
 export type CashOutlook = { lowest: number; firstShort: number | null; estimatedFrom: number | null }
 
-export function cashOutlook(days: DayBalance[], flow: Pick<CashFlow, 'weeks'>, mode: CashFlowMode): CashOutlook {
+export function cashOutlook(days: DayBalance[], flow: DatedItems, mode: CashFlowMode): CashOutlook {
   const lowest = days.reduce((low, day, index) => (day.balance < days[low].balance ? index : low), 0)
   const firstShort = days.findIndex((day) => day.balance < 0)
   const estimatedDays = mode === 'all' ? itemsOf(flow).flatMap((item) => (item.estimated ? [item.on] : [])) : []

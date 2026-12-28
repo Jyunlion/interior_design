@@ -9,11 +9,11 @@ import SpaceSamples from './SpaceSamples.tsx'
 import TapeCut from './TapeCut.tsx'
 import { sectionNumber } from '../../lib/tradeGroups.ts'
 
-type Props = ItemsTotals & { token: string; items: LineItemView[]; samples: QuoteSample[]; onOpenPhoto: (photoId: number) => void }
+type Props = ItemsTotals & { token: string; items: LineItemView[]; samples: QuoteSample[]; onOpenPhoto: (photoId: number) => void; bySpace?: boolean }
 
-function QuoteItems({ token, items, samples, onOpenPhoto, ...totals }: Props) {
+function QuoteItems({ token, items, samples, onOpenPhoto, bySpace, ...totals }: Props) {
   const spaced = usesSpaces(items)
-  const [view, setView] = useState<ItemsView>(() => firstView(items))
+  const [view, setView] = useState<ItemsView>(() => firstView(items, bySpace))
   const groups = itemSections(items, view)
   const headed = groups.length > 1 || view === 'space'
   const foldable = headed && items.length > itemsShownOpen

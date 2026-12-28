@@ -14,7 +14,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { casePageApi } from '../../api/casePage.ts'
 import { quotesApi } from '../../api/quotes.ts'
 import { errorMessage } from '../../api/request.ts'
-import { clientRequestSourceName, clientRequestTitle } from '../../lib/clientRequestNames.ts'
+import { isListQuestion, clientRequestSourceName, clientRequestTitle } from '../../lib/clientRequestNames.ts'
 
 const maxReply = 200
 
@@ -136,7 +136,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
           value={reply}
           maxLength={maxReply}
           onChange={(e) => setReply(e.target.value)}
-          placeholder={request.sourceKind ? '例如：可以分四期，我改好再傳給您' : '例如：樑下高度不夠，下次到現場再討論'}
+          placeholder={isListQuestion(request) ? '例如：這裡有樑，只能這樣排；我到現場再跟您說明' : request.sourceKind === 'selections' ? '例如：這款是霧面的，好清也不滑' : request.sourceKind ? '例如：可以分四期，我改好再傳給您' : '例如：樑下高度不夠，下次到現場再討論'}
         />
       </label>
       <ErrorText message={error} />

@@ -1,4 +1,4 @@
-import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { boardImage, boardLayoutFor, canShareImages, drawBoard, letGo, type Picture, saveImage, shareImage } from '../../lib/boardDrawing.ts'
 import type { BoardFormat, BoardStudio } from '../../lib/boardLayout.ts'
 import {
@@ -82,7 +82,7 @@ function BoardEditor({ source, owner, children }: Props) {
   const lost = missing.length > 0 || (logoUrl !== '' && pictures.failed.includes(logoUrl))
   const ready = previews.waiting + pictures.waiting === 0 && !lost && drawnChoices === choices
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pen = canvas.current?.getContext('2d')
     if (pen) {
       const drawn = new Map(

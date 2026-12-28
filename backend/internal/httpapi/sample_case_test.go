@@ -107,6 +107,9 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 	paths = append(paths, fmt.Sprintf("/api/schedule/%d/stand-in", env.newVisit(env.newCase("要找師傅的案子"), store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-10"})))
 	paths = append(paths, fmt.Sprintf("/api/phone-agreements/draft?contact=%d", contact.ID))
 	paths = append(paths, calendarPath(env.calendarFeedToken(http.MethodPost)))
+	var away store.AwayPeriod
+	env.do(http.MethodPost, "/api/away-periods", store.AwayPeriodInput{StartsOn: "2026-11-20", EndsOn: "2027-01-10"}, http.StatusCreated, &away)
+	paths = append(paths, "/api/away-periods", fmt.Sprintf("/api/away-periods/%d", away.ID))
 	for _, kind := range []string{"schedule", "statement"} {
 		var link shareLinkResponse
 		env.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/%s-link", contact.ID, kind), nil, http.StatusOK, &link)
@@ -116,7 +119,7 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 	for _, path := range paths {
 		before[path] = env.read(path)
 	}
-	for path, want := range map[string]string{"/api/receivables": "信義區老屋翻新", "/api/crews": "阿昌師傅", "/api/activity": "信義區老屋翻新", paths[len(paths)-3]: "信義區老屋翻新"} {
+	for path, want := range map[string]string{fmt.Sprintf("/api/away-periods/%d", away.ID): "信義區老屋翻新", "/api/receivables": "信義區老屋翻新", "/api/crews": "阿昌師傅", "/api/activity": "信義區老屋翻新", paths[len(paths)-3]: "信義區老屋翻新"} {
 		if !strings.Contains(before[path], want) {
 			t.Fatalf("%s does not show the real case: %s", path, before[path])
 		}
@@ -134,15 +137,16 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 
 func studioWidePaths(realCase, newCase, contact int64) []string {
 	paths := []string{
-		"/api/activity", "/api/day-wrap-up", "/api/todos/due", "/api/client-intakes", "/api/backup-status", "/api/studio", "/api/studio/next-quote", "/api/receivables", "/api/leads", "/api/crews",
+		"/api/activity", "/api/day-wrap-up", "/api/todos/due", "/api/client-intakes", "/api/backup-status", "/api/studio", "/api/studio/next-quote", "/api/receivables", "/api/leads", "/api/design-board", "/api/crews",
 		"/api/crew-contacts", "/api/crew-book", "/api/crew-name-dismissals", "/api/stop-notices", "/api/payables/due", "/api/payouts", "/api/overpayments", "/api/material-orders", "/api/site-materials", "/api/materials",
 		"/api/borrowed-samples", "/api/borrowed-samples/due", "/api/inspirations", "/api/portfolio", "/api/task-snoozes", "/api/shift-notices", "/api/work-standards", "/api/catalog", "/api/expense-payees", "/api/feedback", "/api/holiday-coverage",
 		"/api/vendor-checks?month=2026-11", "/api/vendor-checks?month=2026-12",
 		"/api/photo-lists", "/api/quote-bundles", "/api/site-log-phrases", "/api/todo-templates", "/api/care-guides", "/api/ledger.csv?month=2026-11", "/api/ledger.csv?month=2026-12",
-		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/cash-flow?days=182", "/api/workload", "/api/studio-costs", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
+		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/cash-flow?days=182", "/api/workload", "/api/year-goal", "/api/studio-costs", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
 		"/api/reports/payees.csv?year=2026", "/api/reports/year-end?year=2026", "/api/reports/tax-period?period=2026-11", "/api/reports/tax-period.csv?period=2026-11",
 		"/api/reports/accepted-margins.csv?month=2026-11", "/api/cases?archived=true", "/api/crew-week?from=2026-11-30", "/api/crew-week?from=2026-12-07",
 		"/api/search/answers?q=" + url.QueryEscape("主臥"), "/api/search/answers?q=" + url.QueryEscape("老屋 水電"), "/api/search/answers?q=" + url.QueryEscape("老屋 請款"),
+		"/api/search/answers?q=" + url.QueryEscape("冰箱"), "/api/search/answers?q=" + url.QueryEscape("老屋 搬家"),
 		"/api/schedule?from=2026-11-20&to=2027-01-10", "/api/schedule/sites?from=2026-11-20&to=2027-01-10", "/api/appointments?from=2026-11-20&to=2027-01-10",
 		fmt.Sprintf("/api/cases/%d/crew-last-pay?trade=%s&crewName=%s", newCase, url.QueryEscape("木作"), url.QueryEscape("阿昌師傅（範例）")),
 		fmt.Sprintf("/api/crew-contacts/%d", contact),
@@ -153,7 +157,7 @@ func studioWidePaths(realCase, newCase, contact int64) []string {
 	for _, day := range []string{"2026-12-01", "2026-12-02", "2026-12-09"} {
 		paths = append(paths, "/api/day-reminders?day="+day)
 	}
-	for _, part := range []string{"/schedule-draft", "/quote-sources", "/outlets/sources", "/cabinets/sources", "/lights/sources"} {
+	for _, part := range []string{"/schedule-draft", "/quote-sources", "/outlets/sources", "/cabinets/sources", "/lights/sources", "/doors/sources", "/aircons/sources"} {
 		paths = append(paths, fmt.Sprintf("/api/cases/%d%s", newCase, part))
 	}
 	for _, part := range []string{"", "/payments", "/export", "/lookback"} {

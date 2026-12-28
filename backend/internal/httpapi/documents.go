@@ -28,8 +28,8 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	mux.HandleFunc("POST /api/share/{token}/drawing-views", a.limitShareWrite(a.confirmDrawingView))
-	mux.HandleFunc("GET /api/share/{token}/document", a.getShareDocumentFile)
-	mux.HandleFunc("GET /api/share/{token}/documents/{id}", a.getShareProgressDocument)
+	mux.HandleFunc("GET /api/share/{token}/document", a.limitShareFile(a.getShareDocumentFile))
+	mux.HandleFunc("GET /api/share/{token}/documents/{id}", a.limitShareFile(a.getShareProgressDocument))
 }
 
 func (a *api) listDocuments(w http.ResponseWriter, r *http.Request) {

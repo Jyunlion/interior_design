@@ -1,18 +1,19 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Need, NeedInput } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
+import { needsApi } from '../api/clientLists.ts'
 import NeedsPage from './NeedsPage.tsx'
 
 let shares = 0
 
 const listed = (text: string): Need => ({ id: 90, space: '客廳', text, priority: 'want', sourceKey: '', clientNote: '', addedByClient: false, status: 'open', skipReason: '', needsReview: false, createdAt: '' })
 
-function showPage(needs: Need[] = []) {
+function showPage(needs: Need[] = [], caseNotes = '') {
   const added: NeedInput[] = []
   shares = 0
-  const list = () => ({ needs, awaiting: true, confirmations: [], shareToken: shares > 0 ? 'tok' : '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: { ...emptyLifestyle, children: 1, pets: ['cat'] } } })
+  const list = () => ({ needs, awaiting: true, confirmations: [], shareToken: shares > 0 ? 'tok' : '', sentAt: null, rooms: ['主臥'], caseNotes, intake: { spaces: '', lifestyle: { ...emptyLifestyle, children: 1, pets: ['cat'] } } })
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -141,5 +142,55 @@ describe('NeedsPage', () => {
     expect(screen.queryByRole('group', { name: /處理狀態/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '修改內容' }))
     expect(home.getByRole('button', { name: '家裡狀況', pressed: true })).toBeInTheDocument()
+  })
+
+  it('makes needs of what was written with the new case, after she looked them over, and only once', async () => {
+    const added = showPage([], '主臥要更衣室，想要大餐桌、很多收納\n預算 200 萬')
+    fireEvent.click(await screen.findByRole('button', { name: '新增案件時寫的，整理成需求（4 項）' }))
+    const form = within(screen.getByRole('form', { name: '新增案件時寫的需求' }))
+    expect(form.getByRole('checkbox', { name: '加入：預算 200 萬' })).not.toBeChecked()
+    expect(form.getByLabelText('空間：主臥要更衣室')).toHaveValue('主臥')
+    fireEvent.change(form.getByLabelText('需求：想要大餐桌'), { target: { value: '六人大餐桌' } })
+    fireEvent.change(form.getByLabelText('空間：想要大餐桌'), { target: { value: '餐廳' } })
+    fireEvent.change(form.getByLabelText('重要程度：想要大餐桌'), { target: { value: 'must' } })
+    const send = form.getByRole('button', { name: '加入 3 項' })
+    fireEvent.click(send)
+    fireEvent.click(send)
+    await waitFor(() => expect(screen.queryByRole('form', { name: '新增案件時寫的需求' })).toBeNull())
+    expect(added).toEqual([
+      { space: '主臥', text: '要更衣室', priority: 'want', sourceKey: 'case:主臥要更衣室' },
+      { space: '餐廳', text: '六人大餐桌', priority: 'must', sourceKey: 'case:想要大餐桌' },
+      { space: '全室', text: '很多收納', priority: 'want', sourceKey: 'case:很多收納' },
+    ])
+    expect(screen.queryByRole('button', { name: /^新增案件時寫的/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '更多：需求清單' }))
+    expect(screen.getByRole('menuitem', { name: '新增案件時寫的，整理成需求（1 項）' })).toBeInTheDocument()
+  })
+
+  it('links a need to what settles it with one tap and keeps the row open for the next', async () => {
+    const need = { ...listed('衣服要掛得下'), space: '主臥' }
+    const wardrobe = { kind: 'cabinet' as const, id: 3, space: '主臥', name: '衣櫃', facts: ['寬 180 cm'] }
+    showPage([need])
+    const link = vi.spyOn(needsApi, 'link').mockResolvedValue({ needs: [{ ...need, status: 'planned', landings: [{ ...wardrobe, id: 8, needId: 90, targetId: 3 }] }], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    vi.spyOn(needsApi, 'list').mockResolvedValue({ needs: [need], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    cleanup()
+    render(
+      <MemoryRouter initialEntries={['/cases/7/needs?item=90']}>
+        <Routes>
+          <Route path="/cases/:caseId/needs" element={<NeedsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const landing = within(await screen.findByRole('region', { name: '做在哪裡：主臥：衣服要掛得下' }))
+    fireEvent.click(landing.getByRole('button', { name: /主臥 衣櫃/ }))
+    await waitFor(() => expect(link).toHaveBeenCalledWith(90, wardrobe))
+    expect(await landing.findByRole('button', { name: '不接主臥 衣櫃' })).toBeInTheDocument()
+    expect(screen.getByText('做在：主臥 衣櫃')).toBeInTheDocument()
+    vi.spyOn(needsApi, 'unlink').mockResolvedValue({ needs: [need], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    fireEvent.click(landing.getByRole('button', { name: '不接主臥 衣櫃' }))
+    fireEvent.click(await landing.findByRole('button', { name: '復原「主臥 衣櫃」' }))
+    await waitFor(() => expect(link).toHaveBeenLastCalledWith(90, { kind: 'cabinet', id: 3, space: '主臥', name: '衣櫃' }))
+    expect(await landing.findByRole('button', { name: '不接主臥 衣櫃' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })

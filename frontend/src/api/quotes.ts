@@ -1,13 +1,13 @@
-import type { ChangeOrder, ChangeOrderBilling, ChangeOrderInput, LineItem, Quote, QuoteSource, ClientRequest, PastQuote, QuoteUsualItems, UnneededItemsInput } from './types.ts'
+import type { ChangeOrder, ChangeOrderBilling, ChangeOrderInput, LineItem, Quote, QuoteSource, ClientRequest, LeftOutItem, PastQuote, QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import { request } from './request.ts'
-import { clientRequestReplyInput, unneededItemsInput } from './pageInputs.ts'
+import { clientRequestReplyInput, leftOutItemInput, unneededItemsInput } from './pageInputs.ts'
 
 export const quotesApi = {
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getPastQuote: (caseId: number, quoteId: number, changes: boolean) => request<PastQuote>('GET', `/cases/${caseId}/quote-sources/${quoteId}${changes ? '?changes=true' : ''}`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
-  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean, exclusions: string[]) =>
-    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit, exclusions }),
+  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean, exclusions: string[], leftOut: LeftOutItem[]) =>
+    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit, exclusions, leftOut: leftOut.map(leftOutItemInput) }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   reviseQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/next-version`),

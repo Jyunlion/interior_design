@@ -116,10 +116,14 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '廚房', kind: '專用迴路', quantity: 1, heightCm: 110, purpose: '電鍋', note: '靠窗側' }, { space: '主臥', kind: '雙插', quantity: 2, heightCm: null, purpose: '床頭', note: '' }] })
   const { shareToken: outletsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/outlets/share`)
 
-  await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '平光白', board: 'E1 塑合板', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關' }] })
+  await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '平光白', board: 'E1 塑合板', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關', holds: 'shoes' }] })
   const { shareToken: cabinetsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/cabinets/share`)
   await apiCall(page, 'POST', `/cases/${caseId}/lights`, { lights: [{ space: '主臥', kind: '嵌燈', quantity: 4, lengthCm: null, watts: 9, kelvin: 3000, purpose: '天花', model: '', hole: '9.5 公分', note: '' }, { space: '客廳', kind: '燈條', quantity: 1, lengthCm: 320, watts: 10, kelvin: 3000, purpose: '間接光', model: '', hole: '', note: '可調光' }] })
   const { shareToken: lightsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/lights/share`)
+  await apiCall(page, 'POST', `/cases/${caseId}/doors`, { doors: [{ space: '主臥', kind: '房間門', place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing: '往內推，鉸鏈在左', finish: '木紋美耐板', lock: '水平鎖', stopper: '地上門止', note: '' }, { space: '廚房', kind: '推拉門', place: '', quantity: 1, widthCm: 160, heightCm: 210, opening: '推拉', swing: '', finish: '', lock: '', stopper: '', note: '' }] })
+  const { shareToken: doorsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/doors/share`)
+  await apiCall(page, 'POST', `/cases/${caseId}/aircons`, { aircons: [{ space: '主臥', kind: '壁掛式', place: '床尾上方', quantity: 1, coolingW: 3600, outdoor: '後陽台', drain: '自然排水', power: '220V 專用迴路', alsoCools: '', westSun: true, topFloor: false, note: '' }, { space: '廚房', kind: '吊隱式', place: '', quantity: 1, coolingW: null, outdoor: '', drain: '', power: '', alsoCools: '餐廳', westSun: false, topFloor: false, note: '' }] })
+  const { shareToken: airconsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/aircons/share`)
   await apiCall(page, 'POST', `/cases/${caseId}/client-items/ask-sizes`, { names: ['冰箱', '床'] })
 
   await test.step('outlet list', async () => {
@@ -132,18 +136,42 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('燈具表展開一項')
   })
 
+  await test.step('door schedule', async () => {
+    await designer.open('室內門表', `/cases/${caseId}/doors`)
+    await page.getByRole('button', { name: /^推拉門/ }).click()
+    await designer.check('室內門表展開一項')
+  })
+
+  await test.step('air conditioning plan', async () => {
+    await designer.open('冷氣配置表', `/cases/${caseId}/aircons`)
+    await page.getByRole('button', { name: /^吊隱式/ }).click()
+    await designer.check('冷氣配置表展開一項')
+  })
+
   await test.step('cabinet table', async () => {
     await designer.open('櫃體表', `/cases/${caseId}/cabinets`)
     await page.getByRole('button', { name: /鞋櫃/ }).click()
     await designer.check('櫃體表展開一座')
     await page.getByRole('button', { name: '更多：櫃體表' }).click()
     await designer.check('櫃體表的更多選單')
+    await designer.open('收納夠不夠', `/cases/${caseId}/storage`)
+    await page.getByRole('button', { name: '大人多一位' }).click()
+    await designer.check('收納夠不夠算出結果')
   })
 
   await test.step('finish schedule', async () => {
     await designer.open('面材表', `/cases/${caseId}/surfaces`)
     await page.getByRole('button', { name: /^牆面/ }).click()
     await designer.check('面材表展開一面')
+  })
+
+  await apiCall(page, 'POST', `/cases/${caseId}/furnishings`, { space: '客廳', names: ['沙發', '地毯'], clientBuys: false })
+  await test.step('soft furnishings', async () => {
+    await designer.open('軟裝採購', `/cases/${caseId}/furnishings`)
+    await page.getByRole('button', { name: /^沙發/ }).click()
+    await designer.check('軟裝採購展開一件')
+    await page.getByRole('button', { name: '＋ 列要買的' }).click()
+    await designer.check('軟裝採購列要買的')
   })
 
   await test.step('needs list', async () => {
@@ -213,8 +241,6 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: /^客廳造型天花板/ }).click()
     await page.getByRole('button', { name: /^改便宜/ }).click()
     await page.getByRole('button', { name: '9 折' }).click()
-    await page.getByRole('button', { name: '試算的其他動作' }).click()
-    await page.getByRole('menuitem', { name: /看毛利/ }).click()
     await designer.check('試算到預算內展開一項和毛利')
     await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
     await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
@@ -235,6 +261,12 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('今天去挑', `/cases/${caseId}/showroom`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('報價項目庫', '/catalog')
+    await page.getByRole('button', { name: '批次調價' }).click()
+    await page.getByRole('button', { name: '廠商漲價（調成本）' }).click()
+    await page.getByLabel(/調整幅度/).fill('8')
+    await expect(page.getByRole('list', { name: '要調的項目' }).getByRole('checkbox').first()).toBeChecked()
+    await designer.check('項目庫批次調價')
+    await page.getByRole('region', { name: '批次調價' }).getByRole('button', { name: '取消' }).click()
     await raiseAQuotedPrice(page, suffix)
     await designer.open('調價後的報價', '/catalog/price-check')
     await expect(page.getByText(`調價的案子${suffix}`)).toBeVisible()
@@ -257,6 +289,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('新作品', '/catalog/portfolio/new')
     await designer.open('搜尋', `/search?q=${suffix}`)
     await designer.open('洽談中的客人', '/intakes')
+    await designer.open('設計中的案件', '/design-board')
   })
 
   await test.step('share pages', async () => {
@@ -270,6 +303,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await clientPage.getByRole('button', { name: '寫備註：廚房：專用迴路（電鍋）' }).click()
     await shared.check('開關插座表寫備註')
     await openShared('燈具表分享頁', lightsToken)
+    await openShared('室內門表分享頁', doorsToken)
+    await openShared('冷氣配置表分享頁', airconsToken)
     await openShared('櫃體表分享頁', cabinetsToken)
     await openShared('師傅詢價分享頁', crewPriceToken)
     await openShared('請款分享頁', paymentToken)
@@ -337,6 +372,7 @@ test('money, crew and studio pages have no serious or critical WCAG 2.2 AA viola
     await page.getByRole('button', { name: `編輯：房租${suffix}` }).click()
     await designer.check('編輯工作室開銷')
     await apiCall(page, 'DELETE', `/studio-costs/${rentId}`)
+    await designer.open('今年賺到哪了', '/money/goal')
     await designer.open('師傅通訊錄', '/crews')
     await designer.open('一位師傅', `/crews/${contact.id}`)
   })

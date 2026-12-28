@@ -1,7 +1,8 @@
 import type { SiteWallDesk } from '../../api/types.ts'
 import { barsOf, comingVisits, scanUrl } from '../../lib/siteWall.ts'
 import FittedSheet from './FittedSheet.tsx'
-import { SheetFoot, SheetHead, VisitDays, WorkTimes } from './SheetParts.tsx'
+import SheetHead from './SheetHead.tsx'
+import { SheetFoot, VisitDays, WorkTimes } from './SheetParts.tsx'
 
 type Props = { desk: SiteWallDesk; place: string; notes: string[]; today: string }
 

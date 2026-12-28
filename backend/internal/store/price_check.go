@@ -227,7 +227,7 @@ func (s *Store) repriceQuote(ctx context.Context, tx *Tx, quote RepriceQuote) er
 	if err != nil {
 		return err
 	}
-	_, err = s.writeQuoteItems(ctx, tx, quote.QuoteID, caseID, discount, QuoteUpdate{Items: repriced})
+	_, err = s.writeQuoteItems(ctx, tx, quote.QuoteID, caseID, discount, QuoteUpdate{Items: repriced, repriced: quote.Lines})
 	return err
 }
 
@@ -240,6 +240,9 @@ func withRepricedLines(items []domain.LineItem, lines []RepriceLine) ([]domain.L
 		item := &repriced[line.Position]
 		if item.Name != line.Name || item.UnitPrice != line.Price || item.UnitCost != line.Cost {
 			return nil, errQuoteMoved
+		}
+		if line.NewCost != line.Cost {
+			item.UsualCost = 0
 		}
 		item.UnitPrice, item.UnitCost = line.NewPrice, line.NewCost
 	}

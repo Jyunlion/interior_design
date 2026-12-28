@@ -75,20 +75,24 @@ func (s *Store) QuoteUsualItems(ctx context.Context, quoteID int64) (QuoteUsualI
 func quotedCases(ctx context.Context, q queryer, exceptCaseID int64) ([]domain.QuotedCase, error) {
 	quotes := []domain.QuotedCase{}
 	err := eachRow(ctx, q, "quoted cases",
-		`SELECT q.id, `+caseHouseType+`, q.exclusions
-		 FROM (SELECT DISTINCT ON (case_id) id, case_id, exclusions, COALESCE(confirmed_at, sent_at, created_at) AS quoted_at FROM quotes
+		`SELECT q.id, `+caseHouseType+`, q.exclusions, q.left_out
+		 FROM (SELECT DISTINCT ON (case_id) id, case_id, exclusions, left_out, COALESCE(confirmed_at, sent_at, created_at) AS quoted_at FROM quotes
 		       WHERE status IN (?, ?, ?) AND case_id <> ? ORDER BY case_id, version DESC) q
 		 JOIN `+realCases+` c ON c.id = q.case_id
 		 `+caseHouseJoins+`
 		 ORDER BY q.quoted_at DESC, q.id DESC LIMIT ?`, []any{QuoteSent, QuoteConfirmed, QuoteSuperseded, exceptCaseID, maxComparedQuotes},
 		func(row rowScanner) error {
 			var quote domain.QuotedCase
-			var exclusions string
-			if err := row.Scan(&quote.QuoteID, &quote.HouseType, &exclusions); err != nil {
+			var encodedExclusions, encodedLeftOut string
+			if err := row.Scan(&quote.QuoteID, &quote.HouseType, &encodedExclusions, &encodedLeftOut); err != nil {
 				return err
 			}
-			var err error
-			quote.Exclusions, err = parseExclusions(exclusions)
+			exclusions, err := parseExclusions(encodedExclusions)
+			if err != nil {
+				return err
+			}
+			leftOut, err := parseLeftOut(encodedLeftOut)
+			quote.Exclusions = domain.ExclusionsWithoutLeftOut(exclusions, leftOut)
 			quotes = append(quotes, quote)
 			return err
 		})
@@ -103,7 +107,7 @@ func linesOfQuotes(ctx context.Context, q queryer, quotes []domain.QuotedCase) (
 	}
 	lines := make([][]domain.LineItem, len(quotes))
 	err := eachRow(ctx, q, "usual quote items",
-		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price FROM line_items WHERE owner_kind = ? AND owner_id = ANY(?) AND (selection_delta = 0 OR selection_unit_delta <> 0) ORDER BY owner_id, position`,
+		`SELECT owner_id, trade, name, unit, quantity_milli, GREATEST(unit_price, usual_price) FROM line_items WHERE owner_kind = ? AND owner_id = ANY(?) AND (selection_delta = 0 OR selection_unit_delta <> 0) ORDER BY owner_id, position`,
 		[]any{ownerQuote, ids},
 		func(row rowScanner) error {
 			var quoteID int64

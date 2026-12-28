@@ -1,33 +1,9 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment } from 'react'
 import type { SiteWallDesk, SiteWallVisit } from '../../api/types.ts'
 import { slashDate } from '../../lib/dateText.ts'
-import { closedDays, comingVisits, offDaysAhead, openDays, shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { comingVisits, offDaysAhead, shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { workTimes } from '../../lib/workTimes.ts'
 import WallQr from './WallQr.tsx'
-
-const stripes = Array.from({ length: 27 }, (_, index) => `M${index * 40} 0h20l-20 20h-20z`).join('')
-
-function WarningTape() {
-  return (
-    <svg className="wall-tape" viewBox="0 0 1040 20" aria-hidden="true" focusable="false">
-      <path d={stripes} />
-    </svg>
-  )
-}
-
-export function SheetHead({ title, place, aside }: { title: string; place: string; aside?: ReactNode }) {
-  return (
-    <header className="wall-head">
-      <WarningTape />
-      <div className="wall-head__names">
-        <h2>{title}</h2>
-        <div className="wall-head__aside">
-          {place && <strong>{place}</strong>}
-          {aside}
-        </div>
-      </div>
-    </header>
-  )
-}
 
 export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' | 'endsOn'>) {
   return (
@@ -45,15 +21,15 @@ export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' |
 
 export function WorkTimes({ desk, today }: { desk: SiteWallDesk; today: string }) {
   const { workCalendar, workHours } = desk
-  const closed = closedDays(workCalendar)
+  const { days, hours, closed } = workTimes(workCalendar, workHours)
   const ahead = offDaysAhead(workCalendar, comingVisits(desk.trades), today)
   return (
     <dl className="wall-times">
       <div>
         <dt>可以施工</dt>
         <dd>
-          <strong>{openDays(workCalendar) || '先問設計師'}</strong>
-          {workHours && <strong>{workHours}</strong>}
+          {(days || !hours) && <strong>{days || '先問設計師'}</strong>}
+          {hours && <strong>{hours}</strong>}
         </dd>
       </div>
       {(closed || ahead.days.length > 0) && (

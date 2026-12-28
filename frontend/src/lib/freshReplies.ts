@@ -1,6 +1,7 @@
 import type { Activity, ActivityKind, Case, TaskSnoozeClearInput } from '../api/types.ts'
 import { taipeiDay } from './dateText.ts'
 import type { HomeTask } from './homeTasks.ts'
+import { answersSelections } from './recentActivity.ts'
 import type { TaskGroup } from './taskOrder.ts'
 
 export type ReplyFeed = { waiting: Activity[]; since: string }
@@ -13,7 +14,7 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   crew_issue: ['crewIssuesWaiting', 'crewIssues'],
   crew_done: ['crewDone'],
   crew_leftover_done: ['crewDone'],
-  crew_rework_done: ['crewDone'],
+  crew_rework_done: ['crewDone', 'crewFixes'],
   crew_reschedule: ['crewReschedules'],
   visit_answered: ['standInAnswers'],
   client_request: ['clientReplies'],
@@ -22,6 +23,8 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   outlets_change_asked: ['clientReplies'],
   cabinets_change_asked: ['clientReplies'],
   lights_change_asked: ['clientReplies'],
+  doors_change_asked: ['clientReplies'],
+  aircons_change_asked: ['clientReplies'],
   proposal_change_asked: ['clientReplies'],
   transfer_reported: ['transferReports'],
   defect_reported: ['defectReports'],
@@ -32,6 +35,13 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
 }
 
 const reportsOnly: readonly ActivityKind[] = ['crew_claim', 'crew_done', 'crew_leftover_done', 'crew_rework_done', 'transfer_reported', 'repair_reported']
+
+function turnOf(activity: Activity): number {
+  if (reportsOnly.includes(activity.kind)) {
+    return 2
+  }
+  return answersSelections(activity) ? 1 : 0
+}
 
 const oneAnswerAtATime: readonly ActivityKind[] = ['transfer_reported', 'visit_answered', 'repair_reported', 'selections_rejected']
 
@@ -61,6 +71,5 @@ export function freshReplies(sources: Sources): Activity[] {
     const sameKind = waiting.filter(({ kind, caseId }) => kind === activity.kind && caseId === activity.caseId)
     return !olderOnesWait(activity, groups, sources) || sameKind.at(-1) !== activity
   })
-  const isReport = ({ kind }: Activity) => Number(reportsOnly.includes(kind))
-  return fresh.sort((a, b) => isReport(a) - isReport(b))
+  return fresh.sort((a, b) => turnOf(a) - turnOf(b))
 }

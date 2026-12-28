@@ -33,7 +33,7 @@ func (s *Store) SetIntakeMeeting(ctx context.Context, id int64, input IntakeMeet
 		return ClientIntake{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE client_intakes SET meeting_on = ?, meeting_at = ? WHERE id = ? AND submitted_at IS NOT NULL AND converted_at IS NULL`, input.MeetingOn, input.MeetingAt, id)
+		`UPDATE client_intakes SET meeting_on = ?, meeting_at = ?, meeting_move_told_at = NULL WHERE id = ? AND submitted_at IS NOT NULL AND converted_at IS NULL`, input.MeetingOn, input.MeetingAt, id)
 	if err != nil {
 		return ClientIntake{}, fmt.Errorf("set intake meeting: %w", err)
 	}
@@ -45,8 +45,8 @@ func (s *Store) SetIntakeMeeting(ctx context.Context, id int64, input IntakeMeet
 
 func carryIntakeMeeting(ctx context.Context, tx *Tx, intakeID, caseID int64, now string) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, agreed, created_at)
-		 SELECT c.id, i.meeting_on, i.meeting_at, ?, CASE WHEN c.address = '' THEN i.address ELSE '' END, '', TRUE, ?
+		`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, agreed, created_at, move_told_at)
+		 SELECT c.id, i.meeting_on, i.meeting_at, ?, CASE WHEN c.address = '' THEN i.address ELSE '' END, '', TRUE, ?, i.meeting_move_told_at
 		 FROM client_intakes i JOIN cases c ON c.id = i.case_id WHERE i.id = ? AND c.id = ? AND i.meeting_on <> ''`, carriedMeetingTitle, now, intakeID, caseID)
 	if err != nil {
 		return fmt.Errorf("carry intake meeting: %w", err)
@@ -78,12 +78,12 @@ func (s *Store) ListVisitsBetween(ctx context.Context, from, to string) ([]Appoi
 func (s *Store) intakeMeetingsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
 	meetings := []Appointment{}
 	err := eachRow(ctx, s.db, "intake meetings",
-		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), phone, address, meeting_on, meeting_at, updated_at FROM client_intakes
+		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), phone, address, meeting_on, meeting_at, meeting_move_told_at IS NOT NULL, updated_at FROM client_intakes
 		 WHERE `+openIntakeLead+` AND meeting_on >= ? AND meeting_on <= ? ORDER BY meeting_on, meeting_at, id`, []any{from, to},
 		func(row rowScanner) error {
 			visit := Appointment{Title: intakeMeetingTitle, Agreed: true}
 			var answeredAt string
-			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.IntakePhone, &visit.Place, &visit.StartsOn, &visit.StartsAt, &answeredAt)
+			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.IntakePhone, &visit.Place, &visit.StartsOn, &visit.StartsAt, &visit.Moving, &answeredAt)
 			visit.CaseAddress = visit.Place
 			visit.CreatedAt = mustParseTime(answeredAt)
 			meetings = append(meetings, visit)

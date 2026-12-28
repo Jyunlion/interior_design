@@ -3,7 +3,7 @@ import type { CatalogItem, Measurement } from '../api/types.ts'
 import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { fieldIssue } from '../lib/itemIssues.ts'
-import { draftMargin, type DraftItem, type ItemField } from '../lib/items.ts'
+import { draftMargin, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
@@ -144,6 +144,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
       {fieldErrorText('unit')}
       {fieldErrorText('unitPrice')}
       <MoneyReading text={item.unitPrice} explained={fieldError('unitPrice') !== ''} />
+      {usualPriceOf(item) > 0 && <p className="hint">只降給這位客人，平常 {formatMoney(usualPriceOf(item))}，項目庫不變。</p>}
       <ItemMargin item={item} />
       <div className="item-row__units">
         {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => onUpdate({ ...patch, space: measuredSpace(item.space, measured, spaces.map(({ name }) => name)) })} />}

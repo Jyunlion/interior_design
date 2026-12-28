@@ -9,6 +9,7 @@ type Props = {
   saved: string
   typed: string | undefined
   mark: LineMark | undefined
+  undecided: boolean
   onNote?: (note: string) => void
   children: ReactNode
 }
@@ -26,13 +27,18 @@ function NoteText({ saved, typed }: { saved: string; typed: string | undefined }
   )
 }
 
-function ClientListRow({ title, label, example, saved, typed, mark, onNote, children }: Props) {
+function ClientListRow({ title, label, example, saved, typed, mark, undecided, onNote, children }: Props) {
   const [open, setOpen] = useState(false)
   const writing = open && Boolean(onNote)
   return (
     <li className="client-row">
       <div className="client-row__body">
-        {mark && <span className="badge badge--warning client-row__mark">{mark === 'new' ? '新加的' : '改過'}</span>}
+        {(mark || undecided) && (
+          <span className="client-row__marks">
+            {mark && <span className="badge badge--warning">{mark === 'new' ? '新加的' : '改過'}</span>}
+            {undecided && <span className="badge badge--warning">還沒定</span>}
+          </span>
+        )}
         {children}
         {!writing && <NoteText saved={saved} typed={onNote && typed} />}
         {onNote && <button type="button" className="client-row__tap" aria-expanded={open} aria-label={`${saved || typed ? '修改備註' : '寫備註'}：${title}`} onClick={() => setOpen(!open)} />}

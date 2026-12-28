@@ -1,47 +1,47 @@
 import { useEffect, useState } from 'react'
-import type { CatalogPriceAdjustResult, CatalogPriceChange } from '../api/types.ts'
-import { defaultPriceAdjustSettings, parseRule, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
-import { useLatestRequest } from '../lib/useLatestRequest.ts'
-import ErrorText from './ErrorText.tsx'
-import { PriceAdjustForm, PriceAdjustPreview } from './PriceAdjustForm.tsx'
 import { catalogApi } from '../api/catalog.ts'
 import { errorMessage } from '../api/request.ts'
+import type { CatalogAdjustment, CatalogPriceAdjustResult, CatalogPriceChange } from '../api/types.ts'
+import { adjustEffect, adjustInput, adjustmentText, purposes, undoneText, type AdjustPurpose } from '../lib/catalogAdjust.ts'
+import { formatDateTime } from '../lib/format.ts'
+import { defaultPriceAdjustSettings, parseRule, type PriceAdjustSettings } from '../lib/priceAdjust.ts'
+import { useLatestRequest } from '../lib/useLatestRequest.ts'
+import CatalogAdjustPicker from './CatalogAdjustPicker.tsx'
+import ErrorText from './ErrorText.tsx'
+import { PriceAdjustForm } from './PriceAdjustForm.tsx'
+import Segmented from './Segmented.tsx'
+import '../styles/catalog-adjust.css'
 
-type Props = {
-  onAdjusted: (message: string, changes: CatalogPriceChange[]) => void
-}
+type Props = { onAdjusted: (changes: CatalogPriceChange[]) => void }
 
-function previewChanges(result: CatalogPriceAdjustResult): PriceChange[] {
-  return result.changes.map((change) => ({
-    key: String(change.id),
-    label: [change.name, change.trade, change.brandModel].filter(Boolean).join('，'),
-    oldPrice: change.oldPrice,
-    newPrice: change.newPrice,
-    oldCost: change.oldCost,
-    newCost: change.newCost,
-    clamped: change.clamped,
-  }))
-}
+const nothingLeft: ReadonlySet<number> = new Set()
 
-function adjustedMessage(result: CatalogPriceAdjustResult): string {
-  const clamped = result.clamped > 0 ? `，其中 ${result.clamped} 項變成 0 元，記得檢查` : ''
-  const what = result.changes.some((change) => change.newPrice !== change.oldPrice) ? '單價' : '成本'
-  return `已調整 ${result.changes.length} 項${what}${clamped}。`
-}
+const priceChoices = [
+  { value: false, label: '售價先不動' },
+  { value: true, label: '一起調，毛利不變' },
+]
 
 function CatalogPriceAdjust({ onAdjusted }: Props) {
   const [open, setOpen] = useState(false)
+  const [purpose, setPurpose] = useState<AdjustPurpose | null>(null)
+  const [keepMargin, setKeepMargin] = useState(false)
   const [settings, setSettings] = useState<PriceAdjustSettings>(defaultPriceAdjustSettings)
+  const [left, setLeft] = useState(nothingLeft)
   const [preview, setPreview] = useState<{ key: string; result: CatalogPriceAdjustResult } | null>(null)
+  const [last, setLast] = useState<CatalogAdjustment | null>(null)
+  const [undone, setUndone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const startRequest = useLatestRequest()
   const { rule, problem } = parseRule(settings)
-  const request = { trades: settings.trades, mode: settings.mode, value: rule?.value ?? 0, includeCost: settings.includeCost, keepPrice: settings.includeCost && settings.keepPrice === true }
-  const requestKey = JSON.stringify(request)
+  const requestKey = purpose ? JSON.stringify(adjustInput(purpose, settings.trades, rule, settings.mode, keepMargin)) : ''
 
   useEffect(() => {
-    if (!open) {
+    catalogApi.lastCatalogAdjustment().then((loaded) => setLast(loaded?.last ?? null), () => undefined)
+  }, [])
+
+  useEffect(() => {
+    if (!open || !requestKey) {
       return
     }
     const timer = setTimeout(() => {
@@ -59,22 +59,46 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     return () => clearTimeout(timer)
   }, [open, requestKey, startRequest])
 
+  function start() {
+    setOpen(true)
+    setUndone('')
+    setError('')
+  }
+
   function close() {
     setOpen(false)
+    setPurpose(null)
+    setKeepMargin(false)
     setSettings(defaultPriceAdjustSettings)
+    setLeft(nothingLeft)
     setPreview(null)
     setError('')
   }
 
-  async function confirm() {
-    if (!rule || busy) {
+  function choosePurpose(next: AdjustPurpose) {
+    setPurpose(next)
+    setKeepMargin(false)
+    setLeft(nothingLeft)
+  }
+
+  function changeSettings(next: PriceAdjustSettings) {
+    if (next.trades !== settings.trades) {
+      setLeft(nothingLeft)
+    }
+    setSettings(next)
+  }
+
+  async function run(act: () => Promise<CatalogPriceChange[]>) {
+    if (busy) {
       return
     }
     setBusy(true)
     try {
-      const result = await catalogApi.adjustCatalogPrices(request)
+      const changes = await act()
       close()
-      onAdjusted(adjustedMessage(result), result.changes)
+      const { last: latest } = await catalogApi.lastCatalogAdjustment().catch(() => ({ last: null }))
+      setLast(latest)
+      onAdjusted(changes)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -82,29 +106,69 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     }
   }
 
+  const current = preview?.key === requestKey ? preview.result : null
+  const changes = current && rule ? current.changes : []
+  const picked = changes.filter(({ id }) => !left.has(id))
+  const effect = purpose && adjustEffect(purpose, picked)
+
+  const confirm = () => run(async () => (purpose ? (await catalogApi.adjustCatalogPrices(adjustInput(purpose, settings.trades, rule, settings.mode, keepMargin, picked.map(({ id }) => id)))).changes : []))
+
+  const undo = ({ id }: CatalogAdjustment) =>
+    run(async () => {
+      const result = await catalogApi.undoCatalogAdjustment(id)
+      setUndone(undoneText(result))
+      return result.restored
+    })
+
   if (!open) {
     return (
-      <button type="button" className="button button--secondary button--block" onClick={() => setOpen(true)}>
-        批次調價
-      </button>
+      <div className="stack">
+        <button type="button" className="button button--secondary button--block" onClick={start}>
+          批次調價
+        </button>
+        {undone && (
+          <p className="notice" role="status">
+            {undone}
+          </p>
+        )}
+        {last && (
+          <div className="notice notice--action" role="status">
+            <span>
+              {formatDateTime(last.adjustedAt)} {adjustmentText(last)}
+            </span>
+            <button type="button" className="button button--secondary button--small" aria-label="復原這次批次調價" disabled={busy} onClick={() => void undo(last)}>
+              復原
+            </button>
+          </div>
+        )}
+        <ErrorText message={error} />
+      </div>
     )
   }
 
-  const current = preview?.key === requestKey ? preview.result : null
-  const changes = current && rule ? previewChanges(current) : []
   return (
     <section className="card stack" aria-label="批次調價">
       <h2 className="section-title">批次調價</h2>
-      <p className="hint">已送出或已確認的報價、已簽的變更單都不會變。</p>
-      <PriceAdjustForm trades={preview?.result.trades ?? []} settings={settings} problem={problem} costOnly onChange={setSettings} />
-      {rule && current && <PriceAdjustPreview changes={changes} />}
+      <p className="hint">已送出或已確認的報價、已簽的變更單都不會變。調完可以復原。</p>
+      <div className="catalog-adjust__purpose">
+        <Segmented label="這次要調什麼" choices={purposes} value={purpose} onChoose={choosePurpose} />
+      </div>
+      {purpose && (
+        <>
+          <PriceAdjustForm trades={preview?.result.trades ?? []} settings={settings} problem={problem} forLibrary onChange={changeSettings} />
+          {purpose === 'cost' && <Segmented label="售價要不要跟著調" choices={priceChoices} value={keepMargin} onChoose={setKeepMargin} />}
+          {effect && <p className={effect.warning ? 'notice notice--warning' : 'notice'}>{effect.text}</p>}
+          {purpose === 'cost' && rule && current && current.noCost > 0 && <p className="hint">另外 {current.noCost} 項沒填成本，這次調不到。</p>}
+          {rule && current && (changes.length > 0 ? <CatalogAdjustPicker changes={changes} left={left} onChange={setLeft} /> : <p role="status">沒有要調整的項目。</p>)}
+        </>
+      )}
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={close}>
           取消
         </button>
-        <button type="button" className="button button--primary" disabled={!rule || changes.length === 0 || busy} onClick={() => void confirm()}>
-          {changes.length > 0 ? `確定調整 ${changes.length} 項` : '確定調整'}
+        <button type="button" className="button button--primary" disabled={picked.length === 0 || busy} onClick={() => void confirm()}>
+          {!purpose ? '先選要調什麼' : picked.length > 0 ? `確定調整 ${picked.length} 項` : '確定調整'}
         </button>
       </div>
     </section>

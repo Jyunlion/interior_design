@@ -118,15 +118,11 @@ func (input StopNoticeInput) normalized() (StopNoticeInput, error) {
 	if utf8.RuneCountInString(input.Message) > maxStopNoticeMessage {
 		return input, fmt.Errorf("%w: message must be at most %d characters", ErrInvalid, maxStopNoticeMessage)
 	}
-	start, errStart := time.Parse(time.DateOnly, input.StartsOn)
-	end, errEnd := time.Parse(time.DateOnly, input.EndsOn)
-	if errStart != nil || errEnd != nil {
-		return input, fmt.Errorf("%w: start and end must be YYYY-MM-DD", ErrInvalid)
+	days, err := daysInRange(input.StartsOn, input.EndsOn)
+	if err != nil {
+		return input, err
 	}
-	if end.Before(start) {
-		return input, fmt.Errorf("%w: end must not be before start", ErrInvalid)
-	}
-	if end.Sub(start) >= maxStopNoticeDays*24*time.Hour {
+	if days > maxStopNoticeDays {
 		return input, fmt.Errorf("%w: a notice covers at most %d days", ErrInvalid, maxStopNoticeDays)
 	}
 	ids := []int64{}

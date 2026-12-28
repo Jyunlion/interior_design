@@ -93,6 +93,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.uploadLogo("image/png", logoPNG(tc.t, 40, 20, true), http.StatusOK)
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "大樓案", "offWeekdays": []int{0, 6}, "workOnHolidays": true, "extraOffDates": []string{"2027-01-05"}, "workHours": "平日 08:30–17:30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", store.CatalogPriceAdjustInput{Trades: []string{"油漆"}, Mode: "amount", Value: 50, IncludeCost: true, KeepPrice: true}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/materials", store.MaterialInput{Trade: "泥作", Name: "地磚", Spec: "霧面灰 60x60", Vendor: "大同建材", VendorContact: "02-2222-3333", Price: 1800, Unit: "坪", Note: "交期兩週", PhotoIDs: []int64{uploadedPhotoID(tc, "/api/material-photos")}}, http.StatusCreated, nil)
 	tc.addInspirations(store.InspirationBatchInput{PhotoIDs: []int64{tc.uploadInspiration("backup")}, Room: "living", Styles: []string{"japanese", "cream"}, Note: "電視牆收邊", Source: "設計雜誌"})
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
@@ -101,6 +102,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "驗收前", "forClient": true, "items": []string{"確認驗收時間"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/cash-balance", map[string]any{"amount": 200000}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/year-goal", map[string]any{"amount": 1200000}, http.StatusOK, nil)
 	rent := tc.addStudioCost(store.StudioCostInput{Name: "房租", Amount: 35000, Day: 5, EveryMonths: 1, FromMonth: "2026-11"})
 	tc.payStudioCost(rent, "2026-11", 30000)
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
@@ -140,6 +142,9 @@ func seedEveryBackupTable(tc *testClient) {
 	var springNotice store.StopNotice
 	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: "春節停工公告", StartsOn: "2027-02-05", EndsOn: "2027-02-14", Message: "期間暫停施工", CaseIDs: []int64{caseID}}, http.StatusCreated, &springNotice)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/stop-notices/%d/sent", springNotice.ID), store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	var away store.AwayPeriod
+	tc.do(http.MethodPost, "/api/away-periods", store.AwayPeriodInput{StartsOn: "2027-03-02", EndsOn: "2027-03-04", Note: "回老家"}, http.StatusCreated, &away)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/away-periods/%d/sent", away.ID), store.AwaySentInput{Person: fmt.Sprintf("case:%d", caseID)}, http.StatusOK, nil)
 	tc.confirmedQuoteVersion(caseID,
 		costedItem("水電", "總開關箱", "組", 1000, "", ""),
 		costedItem("水電", "浴室插座", "組", 2000, "", ""),
@@ -193,6 +198,14 @@ func seedEveryBackupTable(tc *testClient) {
 	for _, action := range []string{"todo", "change-order", "line-sent"} {
 		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/%s", issueView.Crew.Issues[0].ID, action), nil, http.StatusOK, nil)
 	}
+	tc.do(http.MethodPut, "/api/take-over-checks", workStandardsRequest{Lists: []store.WorkStandardListInput{{Trade: "油漆", Lines: []string{"板縫"}}}}, http.StatusOK, nil)
+	taken := tc.siteToTakeOver()
+	client.do(http.MethodPost, "/api/share/"+taken.token+"/take-over", taken.problem("轉角撞凹"), http.StatusOK, nil)
+	taken.askForFix(tc, taken.before)
+	tc.do(http.MethodPut, "/api/leave-checks", workStandardsRequest{Lists: store.DefaultLeaveChecks}, http.StatusOK, nil)
+	leaving := tc.siteToLeave()
+	client.do(http.MethodPost, "/api/share/"+leaving.token+"/leave", leaving.left(true), http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/leave-check", leaving.caseID), nil, http.StatusNoContent, nil)
 	claimPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-claim-photos")
 	var claimView shareView
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 36000, Description: "配管第一期", PhotoIDs: []int64{claimPhoto}}, http.StatusCreated, &claimView)
@@ -228,6 +241,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/labor-receipts/%d/returned", receipt.Receipt.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/crew-contacts/%d/bank-account", contact.ID), store.CrewBankAccount{BankCode: "822", BankName: "中國信託", AccountNo: "123456789012", Holder: "王小明"}, http.StatusOK, nil)
 	tc.startPayouts(tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "這次要付的師傅", Trade: "木作", Amount: 7000}))
+	untold := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "付了還沒通知的師傅", Trade: "木作", Amount: 3000})
+	tc.do(http.MethodPost, "/api/expenses/paid", store.MarkExpensesPaidInput{IDs: []int64{untold.ID}}, http.StatusOK, nil)
 	tiles := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "大同磁磚", Amount: 12000})
 	tilesBilled := int64(13500)
 	tc.saveVendorCheck(store.VendorCheckInput{Vendor: "大同磁磚", Month: "2026-12", Total: &tilesBilled, Lines: []store.VendorCheckLineInput{{ExpenseID: tiles.ID, Ticked: true, VendorAmount: &tilesBilled}}})
@@ -292,6 +307,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.selectionInPerson(tc.addSelection(caseID, store.SelectionInput{Location: "玄關", Item: "地磚", Spec: "六角磚"}).ID, true, http.StatusOK)
 	tc.addFirstMeetingQuestion("有沒有神明桌")
 	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "household", Picked: []string{"adults:2"}, Note: "老大國小"})
+	tc.saveBelongings(caseID, store.Belongings{"shoes": 26}, http.StatusOK)
 	tc.applyFirstMeeting(caseID, store.FirstMeetingApplyInput{})
 	agreement := tc.sentAgreement(caseID, agreementInput())
 	tc.anonymous().do(http.MethodPost, "/api/share/"+agreement.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "王太太"}, http.StatusCreated, nil)
@@ -319,6 +335,13 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.seedConfirmedLights(caseID)
 	tc.addLights(caseID, lightSpec("陽台", "壁燈", 1, 8))
 	tc.editQuote(tc.newQuote(tc.newCase("燈具報價")).ID, 0, map[string]any{"items": []map[string]any{lightItem("嵌燈 9W", 12)}})
+	tc.seedConfirmedDoors(caseID)
+	tc.linkNeed(tc.needNamed(caseID, "洗碗機").ID, tc.thingNamed(caseID, store.LandingCabinet, tc.cabinets(caseID).Cabinets[0].Name), http.StatusOK)
+	tc.addDoors(caseID, doorSpec("儲藏室", "隱藏門", 75))
+	tc.editQuote(tc.newQuote(tc.newCase("門片報價")).ID, 0, map[string]any{"items": []map[string]any{doorItem("房間門", 4)}})
+	tc.seedConfirmedAircons(caseID)
+	tc.addAircons(caseID, airconSpec("書房", 2800))
+	tc.editQuote(tc.newQuote(tc.newCase("冷氣報價")).ID, 0, map[string]any{"items": []map[string]any{airconItem("壁掛式 3.6 kW", 4)}})
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
@@ -389,6 +412,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	ceiling := item("木作", "平釘天花板", "坪", 30000, 3800)
 	ceiling["space"] = "主臥"
+	ceiling["usualPrice"], ceiling["unitCost"], ceiling["usualCost"] = 9999, 2345, 2600
 	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), ceiling)
 	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
 		tc.t.Fatal("seed needs a quote with an area check")
@@ -413,7 +437,8 @@ func seedEveryBackupTable(tc *testClient) {
 
 	cleaning := tc.assign(caseID, store.CrewAssignmentInput{Trade: "清潔", CrewName: "阿潔", StartsOn: "2027-03-01"})
 	tc.do(http.MethodPost, "/api/phone-agreements", store.PhoneAgreementInput{PhoneAgreementPlace: store.PhoneAgreementPlace{VisitID: cleaning}, Kind: store.AgreedPrice, Text: "窗戶外側加 1500"}, http.StatusCreated, nil)
-	tc.registerKey(caseID, domain.KeyDoor, 2, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "阿潔"})
+	cleaningKey := tc.registerKey(caseID, domain.KeyDoor, 2, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "阿潔"})
+	tc.prepareKeys(caseID, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "阿潔"}, keyWithLee, http.StatusCreated, cleaningKey.ID)
 	tc.do(http.MethodPost, "/api/crew-dates-told", store.CrewDatesToldInput{Visits: []store.CrewDatesTold{{ID: cleaning, StartsOn: "2027-03-01"}}}, http.StatusOK, nil)
 	var plan store.CrewShiftPlan
 	shift := fmt.Sprintf("/api/schedule/%d/shift", cleaning)
@@ -473,6 +498,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["first_meeting_answers"], "note", "老大國小") || !anyRowContains(t, tables["first_meeting_questions"], "text", "有沒有神明桌") || !anyRowHas(t, tables["cases"], "first_meeting_done_at") {
 		t.Fatal("seed data must include an answer and an own question of a first meeting")
 	}
+	if !anyRowContains(t, tables["case_belongings"], "amounts", `{"shoes":26}`) || !anyRowContains(t, tables["case_cabinets"], "holds", "shoes") {
+		t.Fatal("seed data must include what a family owns and a cabinet with its use")
+	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
 		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")
 	}
@@ -501,11 +529,20 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["studio_profile"], "brand_color", "#27415e") {
 		t.Fatalf("seed data must include a studio colour, got %s", tables["studio_profile"])
 	}
+	if !strings.Contains(string(tables["studio_profile"]), `"year_goal":1200000`) {
+		t.Fatalf("seed data must include what the designer wants to earn, got %s", tables["studio_profile"])
+	}
 	if wording, err := json.Marshal(seededMessageStyle); err != nil || !anyRowContains(t, tables["studio_profile"], "message_style", string(wording)) {
 		t.Fatal("seed data must include the designer's own message wording")
 	}
 	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "pins": [], "outlets": [], "standards": ["防水做兩底三度"]}`) {
 		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")
+	}
+	if !anyRowHas(t, tables["studio_take_over_checks"], "lists") || !anyRowHas(t, tables["crew_take_overs"], "crew_issue_id") {
+		t.Fatal("seed data must include the studio take-over checks and a crew that took over with a problem")
+	}
+	if !anyRowHas(t, tables["studio_leave_checks"], "lists") || !anyRowHas(t, tables["site_leave_checks"], "crew_assignment_id") {
+		t.Fatal("seed data must include the studio leave checks and a crew that checked the site before leaving")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
@@ -593,6 +630,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["crew_bank_accounts"], "account_no", "123456789012") || !anyRowHas(t, tables["crew_payouts"], "payee") || !anyRowHas(t, tables["crew_payout_expenses"], "payout_id") {
 		t.Fatal("seed data must include a crew bank account and a crew waiting to be paid")
 	}
+	if !anyRowHas(t, tables["crew_pay_notices"], "expense_id") {
+		t.Fatal("seed data must include a payment the crew was not told about")
+	}
 	if !anyRowHas(t, tables["labor_receipts"], "returned_at") || !anyRowContains(t, tables["labor_receipt_expenses"], "work", "林宅 水電") {
 		t.Fatal("seed data must include a labor receipt that came back signed")
 	}
@@ -624,6 +664,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["line_items"], "space", "主臥") {
 		t.Fatal("seed data must include a quote line that belongs to a room")
 	}
+	if !anyRowMatches(t, tables["line_items"], "usual_price", func(usual any) bool { return usual == float64(9999) }) || !anyRowMatches(t, tables["line_items"], "usual_cost", func(cost any) bool { return cost == float64(2600) }) {
+		t.Fatal("seed data must include a line lowered for one client with a guessed cost")
+	}
 	if !anyRowHas(t, tables["line_items"], "selection_id") || !anyRowHas(t, tables["selection_take_backs"], "change_order_id") {
 		t.Fatal("seed data must include a change order line made from a selection and one the client took back")
 	}
@@ -632,6 +675,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["client_needs"], "skip_reason", "預算先留給廚房") || !anyRowIsTrue(t, tables["client_needs"], "added_by_client") || !anyRowContains(t, tables["client_need_confirmations"], "confirmed_by", "王太太") {
 		t.Fatal("seed data must include a needs list the client added to and confirmed, with one need left out")
+	}
+	if !anyRowContains(t, tables["need_landings"], "kind", "cabinet") {
+		t.Fatal("seed data must include a need that landed in a cabinet")
 	}
 	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_content_views"], "changes_seen_at") {
 		t.Fatal("seed data must include outlets with a height, one the client asked for, and a list the electrician reopened after a change")
@@ -650,6 +696,14 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["case_lights"], "added_by_client") || !anyRowHas(t, tables["case_lights"], "length_cm") || !anyRowHas(t, tables["case_lights"], "watts") ||
 		!anyRowIsTrue(t, tables["case_light_lists"], "unsent") || !anyRowMatches(t, tables["case_light_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "light_kind", "嵌燈 9W") {
 		t.Fatal("seed data must include a light strip with a length, a light the client asked for, an unsent edit and a quote line counted from the list")
+	}
+	if !anyRowIsTrue(t, tables["case_doors"], "added_by_client") || !anyRowHas(t, tables["case_doors"], "width_cm") || !anyRowIsTrue(t, tables["case_door_lists"], "unsent") ||
+		!anyRowMatches(t, tables["case_door_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "door_kind", "房間門") {
+		t.Fatal("seed data must include a door with a size, a door the client asked for, an unsent edit and a quote line counted from the list")
+	}
+	if !anyRowIsTrue(t, tables["case_aircons"], "added_by_client") || !anyRowHas(t, tables["case_aircons"], "cooling_w") || !anyRowIsTrue(t, tables["case_aircon_lists"], "unsent") ||
+		!anyRowMatches(t, tables["case_aircon_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "aircon_kind", "壁掛式 3.6 kW") {
+		t.Fatal("seed data must include an aircon with a capacity, an aircon the client asked for, an unsent edit and a quote line counted from the list")
 	}
 	if !anyRowHas(t, tables["case_surfaces"], "selection_id") || !anyRowIsTrue(t, tables["case_surfaces"], "skipped") || !anyRowContains(t, tables["case_surfaces"], "part", "衣櫃後面") || !anyRowContains(t, tables["line_items"], "surface_kind", "主臥 牆面漆（牆面）") {
 		t.Fatal("seed data must include a surface with a selection, a part that is not covered and a quote line measured from the surfaces")

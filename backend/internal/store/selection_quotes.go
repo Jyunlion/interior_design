@@ -38,27 +38,47 @@ func askAllSelections(ctx context.Context, tx *Tx, caseID int64, now string) err
 	return nil
 }
 
+type SelectionsAskedInput struct {
+	SelectionIDs []int64 `json:"selectionIds"`
+}
+
 func (s *Store) RecordSelectionAsked(ctx context.Context, id int64) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		caseID, err := unansweredSelectionCase(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		now := s.timestamp()
-		for _, step := range []struct {
-			statement string
-			args      []any
-		}{
-			{`UPDATE material_selections SET asked_at = '' WHERE case_id = ? AND asked_at IS NULL AND ` + selectionUnaskedOf("material_selections"), []any{caseID}},
-			{`UPDATE material_selections s SET asked_at = ? WHERE s.status = ? AND EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.id = ?)`, []any{now, SelectionDraft, id}},
-			{`UPDATE share_links SET sent_at = COALESCE(sent_at, ?) WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, []any{now, ShareSelections, caseID}},
-		} {
-			if _, err := tx.ExecContext(ctx, step.statement, step.args...); err != nil {
-				return fmt.Errorf("record that the client was asked about one selection: %w", err)
-			}
-		}
-		return touchCase(ctx, tx, caseID, now)
+		return s.askSelections(ctx, tx, caseID, []int64{id})
 	})
+}
+
+func (s *Store) RecordSelectionsAsked(ctx context.Context, caseID int64, input SelectionsAskedInput) error {
+	if len(input.SelectionIDs) == 0 || len(input.SelectionIDs) > maxSelectionOrders {
+		return fmt.Errorf("%w: say which selections the client was asked about", ErrInvalid)
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		if err := lockCase(ctx, tx, caseID); err != nil {
+			return err
+		}
+		return s.askSelections(ctx, tx, caseID, input.SelectionIDs)
+	})
+}
+
+func (s *Store) askSelections(ctx context.Context, tx *Tx, caseID int64, ids []int64) error {
+	now := s.timestamp()
+	for _, step := range []struct {
+		statement string
+		args      []any
+	}{
+		{`UPDATE material_selections SET asked_at = '' WHERE case_id = ? AND asked_at IS NULL AND ` + selectionUnaskedOf("material_selections"), []any{caseID}},
+		{`UPDATE material_selections s SET asked_at = ? WHERE s.case_id = ? AND s.status = ? AND EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.id = ANY(?))`, []any{now, caseID, SelectionDraft, ids}},
+		{`UPDATE share_links SET sent_at = COALESCE(sent_at, ?) WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, []any{now, ShareSelections, caseID}},
+	} {
+		if _, err := tx.ExecContext(ctx, step.statement, step.args...); err != nil {
+			return fmt.Errorf("record which selections the client was asked about: %w", err)
+		}
+	}
+	return touchCase(ctx, tx, caseID, now)
 }
 
 func quotedSelectionIDs(items []domain.LineItem) []int64 {
@@ -75,11 +95,7 @@ func without(ids, removed []int64) []int64 {
 	return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return slices.Contains(removed, id) })
 }
 
-func (s *Store) placeSelectionPrices(ctx context.Context, tx *Tx, caseID, quoteID int64, items []domain.LineItem) ([]domain.LineItem, error) {
-	saved, err := loadItems(ctx, tx, ownerQuote, quoteID)
-	if err != nil {
-		return nil, err
-	}
+func (s *Store) placeSelectionPrices(ctx context.Context, tx *Tx, caseID int64, saved, items []domain.LineItem) ([]domain.LineItem, error) {
 	before, after := quotedSelectionIDs(saved), quotedSelectionIDs(items)
 	if len(before)+len(after) == 0 {
 		return items, nil
@@ -121,7 +137,7 @@ func ensureQuotable(ctx context.Context, tx *Tx, caseID int64, selections []Sele
 		}
 		progress := places[selection.place()]
 		current := progress.confirmed != nil && progress.confirmed.ID == selection.ID && !progress.undecided()
-		if signed || !current || selection.ChangeOrderID != nil {
+		if signed || !current || selection.ClientBuys || selection.ChangeOrderID != nil {
 			return fmt.Errorf("%w: only the client's current choice can go into an unsigned quote", ErrWrongState)
 		}
 	}

@@ -42,6 +42,11 @@ describe('firstView', () => {
     expect(firstView([item('a', { space: '客廳' }), item('b')])).toBe('trade')
     expect(firstView([item('a')])).toBe('trade')
   })
+
+  it('keeps the arrangement of the first version, unless there is no space to show', () => {
+    const placed = [item('a', { space: '客廳' }), item('b')]
+    expect([firstView(placed, true), firstView(placed.slice(0, 1), false), firstView([item('a')], true)]).toEqual(['space', 'trade', 'trade'])
+  })
 })
 
 describe('quote photos', () => {

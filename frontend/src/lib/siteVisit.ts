@@ -1,4 +1,4 @@
-import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure } from '../api/types.ts'
+import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure, SiteVisitQuestion } from '../api/types.ts'
 import { gapsText } from './itemSizes.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 import { photoCount } from './quickDrafts.ts'
@@ -6,6 +6,7 @@ import { spotIdOf } from './photoSpots.ts'
 import { todoKey, type Ticks } from './siteVisitTicks.ts'
 import { daysBetween, dueLabel } from './todos.ts'
 import { formatDay } from './dateText.ts'
+import { firstMeetingPath } from './agendaPath.ts'
 import { schedulePath, itemSizesPath, crewIssuesAnchor } from './casePlaces.ts'
 import { standardsPerTrade, whatToCheck, whatWasSeen } from './visitStandards.ts'
 
@@ -26,7 +27,7 @@ export type VisitGroup = { kind: VisitGroupKind; sections: VisitSection[] }
 export const groupWords: Record<VisitGroupKind, { mark: string; name: string }> = {
   shoot: { mark: '拍', name: '要拍的' },
   look: { mark: '看', name: '要看的' },
-  ask: { mark: '問', name: '師傅在問' },
+  ask: { mark: '問', name: '要問的' },
   measure: { mark: '量', name: '要量的' },
   do: { mark: '辦', name: '自己的待辦' },
 }
@@ -182,6 +183,30 @@ function lookGroup({ caseId, visit, ticks, drafts }: Sources): VisitGroup {
   }
 }
 
+const firstMeetingKey = 'first-meeting'
+
+function firstMeetingLine(caseId: number, { met, questionsLeft }: NonNullable<SiteVisit['newCase']>): VisitLine {
+  const done = met || questionsLeft === 0
+  return {
+    key: firstMeetingKey,
+    title: '第一次見面要問的',
+    detail: done ? '問過了' : `還有 ${questionsLeft} 題：預算、幾個人住、何時搬…`,
+    byHand: false,
+    done,
+    action: { kind: 'link', to: `${firstMeetingPath(caseId)}?from=visit`, label: done ? '看' : '問' },
+  }
+}
+
+function answeredText({ answered, fixState, fixTrade }: SiteVisitQuestion): string {
+  if (fixState === 'reported') {
+    return `，${fixTrade}說改好了，看過再確認`
+  }
+  if (fixState) {
+    return `，等${fixTrade}回來改`
+  }
+  return answered ? '，回覆過了' : ''
+}
+
 function askGroup({ caseId, visit, ticks }: Sources): VisitGroup {
   const lines = (waiting: boolean) =>
     visit.issues
@@ -191,15 +216,16 @@ function askGroup({ caseId, visit, ticks }: Sources): VisitGroup {
         return {
           key,
           title: issue.description,
-          detail: `${crewName(issue)}${issue.answered ? '，回覆過了' : ''}`,
+          detail: `${crewName(issue)}${answeredText(issue)}`,
           byHand: !issue.answered,
-          done: issue.answered === true || ticks[key] === true,
+          done: (issue.answered === true && issue.fixState !== 'reported') || ticks[key] === true,
           action: { kind: 'link', to: `/cases/${caseId}?tab=schedule#${crewIssuesAnchor}`, label: issue.answered ? '看' : '回覆' },
         }
       })
   return {
     kind: 'ask',
     sections: [
+      { key: firstMeetingKey, urgent: false, atFirst: allLines, lines: visit.newCase ? [firstMeetingLine(caseId, visit.newCase)] : [] },
       { key: 'waiting', head: '停下來等你決定', urgent: true, atFirst: allLines, lines: lines(true) },
       { key: 'issues', urgent: false, atFirst: linesAtFirst, lines: lines(false) },
     ],
@@ -216,8 +242,17 @@ function measureText({ space, gaps }: SiteVisitMeasure): string {
 function measureGroup({ caseId, visit }: Sources): VisitGroup {
   const line = (key: string, title: string, to: string, label: string): VisitLine => ({ key, title, byHand: false, done: false, action: { kind: 'link', to, label } })
   const rooms = visit.measures.map((measure) => line(`measure:${measure.space}`, measureText(measure), `/cases/${caseId}/measurements`, '填'))
+  const site: VisitLine[] = visit.newCase
+    ? [
+        {
+          ...line('measure', '丈量現場', `/cases/${caseId}/measurements`, visit.newCase.measuredSpaces > 0 ? '看' : '量'),
+          detail: visit.newCase.measuredSpaces > 0 ? `量了 ${visit.newCase.measuredSpaces} 個空間` : '每個空間的長、寬、高，還有門窗',
+          done: visit.newCase.measuredSpaces > 0,
+        },
+      ]
+    : []
   const items = visit.items.map(({ id, name, gaps }) => line(`item:${id}`, `${name}：${gapsText(gaps, { plan: 'keep' })}`, itemSizesPath(caseId), '填'))
-  return { kind: 'measure', sections: [{ key: 'measures', urgent: false, atFirst: linesAtFirst, lines: [...rooms, ...items] }] }
+  return { kind: 'measure', sections: [{ key: 'measures', urgent: false, atFirst: linesAtFirst, lines: [...site, ...rooms, ...items] }] }
 }
 
 function doGroup({ visit, ticks, drafts }: Sources): VisitGroup {
@@ -287,7 +322,7 @@ export function visitLog(sources: Sources): SiteVisitLog {
     return concealed ? [`拍了${concealed.trade}封起來前的照片：${names}`] : idea ? [`拍了${idea.trade}的照片：${names}`] : [`從同一個角度拍了${names}`]
   })
   const said = [...new Set([...looked, ...shot])]
-  return { lines: said.map((line, index) => `${index === 0 ? '今天到工地' : '也'}${line}。`), leftOut: doneIn('ask').length + doneIn('do').length > 0 }
+  return { lines: said.map((line, index) => `${index === 0 ? '今天到工地' : '也'}${line}。`), leftOut: [...doneIn('ask').filter(({ key }) => key !== firstMeetingKey), ...doneIn('do')].length > 0 }
 }
 
 export function readVisitLog(state: unknown): SiteVisitLog | null {

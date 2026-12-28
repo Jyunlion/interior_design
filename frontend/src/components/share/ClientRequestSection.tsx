@@ -4,6 +4,7 @@ import { clientRequestOutcome } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { revealHeading } from '../../lib/reveal.ts'
+import type { QuestionWords } from '../../lib/questionWords.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
@@ -31,13 +32,13 @@ type ClientRequestSectionProps = {
   requests: ClientRequest[]
   changeOrders: ChangeOrder[]
   canRequest: boolean
-  beforeSigning?: boolean
+  question?: QuestionWords
   onUpdated: (view: ShareView) => void
 }
 
-type RequestFormProps = { token: string; beforeSigning: boolean; onUpdated: (view: ShareView) => void; onCancel: () => void }
+type RequestFormProps = { token: string; question?: QuestionWords; onUpdated: (view: ShareView) => void; onCancel: () => void }
 
-function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormProps) {
+function RequestForm({ token, question, onUpdated, onCancel }: RequestFormProps) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
   const signer = useSignerField()
@@ -50,7 +51,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!description.trim()) {
-      setError(beforeSigning ? '請寫下想問的問題' : '請寫下想問或想調整的地方')
+      setError(question ? question.missing : '請寫下想問或想調整的地方')
       return
     }
     if (!name.trim()) {
@@ -69,28 +70,28 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
   }
 
   return (
-    <form className="stack card no-print" onSubmit={handleSubmit}>
-      {!beforeSigning && (
+    <form className="stack card no-print" aria-label={question?.heading} onSubmit={handleSubmit}>
+      {!question && (
         <label className="field">
           <span>位置（選填）</span>
           <input className="input" value={location} maxLength={50} onChange={(e) => setLocation(e.target.value)} placeholder="例如：主臥" />
         </label>
       )}
       <label className="field">
-        <span>{beforeSigning ? '想問什麼' : '想問或想調整什麼'}</span>
+        <span>{question ? '想問什麼' : '想問或想調整什麼'}</span>
         <textarea
           className="input"
           rows={4}
           value={description}
           maxLength={maxDescription}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={beforeSigning ? '例如：付款可以分四期嗎？' : '例如：床頭兩側想各加一組插座\n或：浴室磁磚大概什麼時候貼？有問題都可以問'}
+          placeholder={question ? question.example : '例如：床頭兩側想各加一組插座\n或：浴室磁磚大概什麼時候貼？有問題都可以問'}
         />
       </label>
       <span className="hint">
         {description.length}/{maxDescription} 字
       </span>
-      {!beforeSigning && (
+      {!question && (
         <PhotoUploader
           onPendingChange={setPhotosPending}
           upload={(file) => shareApi.uploadSharePhoto(token, file)}
@@ -138,9 +139,9 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
   return <p className="muted">設計師已收到，會再跟您確認。</p>
 }
 
-function ClientRequestSection({ token, requests, changeOrders, canRequest, beforeSigning = false, onUpdated }: ClientRequestSectionProps) {
+function ClientRequestSection({ token, requests, changeOrders, canRequest, question, onUpdated }: ClientRequestSectionProps) {
   const { asking } = useProgressVisit()
-  const [askedFor] = useState(asking && beforeSigning && canRequest && requests.length === 0)
+  const [askedFor] = useState(asking && question !== undefined && canRequest && requests.length === 0)
   const [writing, setWriting] = useState(askedFor)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -158,7 +159,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
       {canRequest && writing && (
         <RequestForm
           token={token}
-          beforeSigning={beforeSigning}
+          question={question}
           onCancel={() => setWriting(false)}
           onUpdated={(view) => {
             setWriting(false)
@@ -169,10 +170,10 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
       {canRequest && !writing && (
         <div className="stack no-print">
           <p className="hint">
-            {beforeSigning ? '看完有疑問可以先問，設計師的回覆會顯示在這個連結。' : '有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。'}
+            {question ? question.hint : '有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。'}
           </p>
           <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
-            {beforeSigning ? '先問設計師' : '提問或調整'}
+            {question ? '先問設計師' : '提問或調整'}
           </button>
         </div>
       )}
@@ -181,7 +182,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
           {requests.map((request) => (
             <li key={request.id} className="group__item">
               <div className="row">
-                <span className="group__title">{beforeSigning ? '您的問題' : clientRequestTitle(request) || '提問或調整'}</span>
+                <span className="group__title">{question ? '您的問題' : clientRequestTitle(request) || '提問或調整'}</span>
                 <StatusBadge status={request.status === 'declined' ? 'replied' : request.status} />
               </div>
               <p className="pre-wrap">{request.description}</p>
@@ -196,11 +197,11 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
       )}
     </>
   )
-  if (beforeSigning) {
+  if (question) {
     return (
       <>
         <h2 ref={title} tabIndex={-1} className={requests.length === 0 ? 'no-print' : undefined}>
-          簽名前想問的
+          {question.heading}
         </h2>
         {body}
       </>

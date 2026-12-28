@@ -287,6 +287,14 @@ describe('LineItemsEditor', () => {
     })
   })
 
+  it('shows the usual price of a line lowered for this client', () => {
+    render(<Harness initial={[{ ...blankItem('木作'), name: '衣櫃', unitPrice: '4500', usual: { price: 5000, of: '衣櫃|式|' } }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /衣櫃.*（平常 5,000）/ }))
+    expect(screen.getByText('只降給這位客人，平常 NT$ 5,000，項目庫不變。')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '5000' } })
+    expect(screen.queryByText(/只降給這位客人/)).toBeNull()
+  })
+
   it('keeps named items collapsed until tapped and can duplicate one', () => {
     const named = { ...blankItem('油漆'), name: '全室乳膠漆', quantity: '32', unit: '坪', unitPrice: '2200' }
     render(<Harness initial={[named]} />)

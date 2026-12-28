@@ -3,6 +3,7 @@ import type { Cabinet, CabinetInput } from '../api/types.ts'
 import { cabinetPresetsFor } from '../lib/cabinetPresets.ts'
 import { blankCabinet, cabinetListed, cabinetsNotListed, cabinetTitle } from '../lib/cabinets.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useListDraft } from '../lib/useListDraft.ts'
 import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import CabinetFields from './CabinetFields.tsx'
 import CabinetSpec from './CabinetSpec.tsx'
@@ -13,7 +14,7 @@ import SpacePicker from './SpacePicker.tsx'
 type Props = { cabinets: Cabinet[]; spaces: string[]; space?: string; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
 
 function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
-  const [draft, setDraft] = useState<CabinetInput>(blankCabinet(''))
+  const { draft, change: setDraft, startNext } = useListDraft<CabinetInput>(blankCabinet(''))
   const { space, pick, keep } = useListSpace(draft.name, spaces, opened)
   const cabinet = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
@@ -54,8 +55,9 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     if (saved) {
       keep()
       setAdded(`已加入：${cabinetTitle(cabinet)}`)
-      setDraft({ ...draft, name: '', widthCm: null, interior: '', note: '' })
-      name.current?.focus()
+      if (startNext(draft, { ...draft, name: '', widthCm: null, interior: '', note: '', holds: undefined })) {
+        name.current?.focus()
+      }
     }
     setBusy(false)
     return saved

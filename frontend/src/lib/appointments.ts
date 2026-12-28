@@ -11,7 +11,12 @@ export function appointmentWhen(appointment: When): string {
 
 export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' }
 
-export function appointmentReplyState({ reply, agreed }: { reply: Pick<AppointmentReply, 'status'> | null; agreed: boolean }): ReplyState {
+export const movingText = '已告訴對方要改時間'
+
+export function appointmentReplyState({ reply, agreed, moving }: { reply: Pick<AppointmentReply, 'status'> | null; agreed: boolean; moving?: boolean }): ReplyState {
+  if (moving && reply?.status !== 'reschedule') {
+    return { label: movingText, tone: 'none' }
+  }
   if (!reply && agreed) {
     return { label: '已約好', tone: 'ok' }
   }

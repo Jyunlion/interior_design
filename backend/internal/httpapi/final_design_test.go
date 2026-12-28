@@ -104,7 +104,7 @@ func TestFinalDesignSortsWhatIsOpenByTheFirstCrewThatNeedsIt(t *testing.T) {
 	if got := openLines(design); got != want {
 		t.Fatalf("open =\n%s\nwant\n%s", got, want)
 	}
-	if len(design.Settled) != 0 || !slices.Equal(design.Absent, []store.FinalKind{store.FinalNeeds, store.FinalProposal, store.FinalDrawings, store.FinalLights}) {
+	if len(design.Settled) != 0 || !slices.Equal(design.Absent, []store.FinalKind{store.FinalNeeds, store.FinalProposal, store.FinalDrawings, store.FinalLights, store.FinalDoors, store.FinalAircons}) {
 		t.Fatalf("settled = %+v, absent = %v", design.Settled, design.Absent)
 	}
 }
@@ -175,7 +175,7 @@ func TestFinalDesignTellsWhatWasSettledByWhomAndWhen(t *testing.T) {
 	if fmt.Sprint(titles) != fmt.Sprint(want) || quote[0].By == "" {
 		t.Fatalf("settled = %v\nwant %v", titles, want)
 	}
-	if len(design.Unsigned) != 1 || design.Unsigned[0].Title != "立面圖 第 1 版" || !slices.Equal(design.Absent, []store.FinalKind{store.FinalNeeds, store.FinalProposal, store.FinalLights, store.FinalCabinets}) {
+	if len(design.Unsigned) != 1 || design.Unsigned[0].Title != "立面圖 第 1 版" || !slices.Equal(design.Absent, []store.FinalKind{store.FinalNeeds, store.FinalProposal, store.FinalLights, store.FinalCabinets, store.FinalDoors, store.FinalAircons}) {
 		t.Fatalf("unsigned = %+v, absent = %v", design.Unsigned, design.Absent)
 	}
 

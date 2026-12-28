@@ -4,6 +4,7 @@ import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import { sameTrade } from './tradeKey.ts'
 import type { MessageCase } from './myWords.ts'
+import { type OpenRow, openRowsOf, wholeSpec } from './openRows.ts'
 import { toCaseClient } from './myWords.ts'
 
 export const maxCabinetName = 30
@@ -39,8 +40,8 @@ export function formByHeight({ form, heightCm, toCeiling }: Pick<CabinetInput, '
   return (heightCm ?? 0) >= midFrom ? '半高櫃' : '矮櫃'
 }
 
-export function cabinetInputOf({ space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }: CabinetInput): CabinetInput {
-  return { space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }
+export function cabinetInputOf({ space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note, holds }: CabinetInput): CabinetInput {
+  return { space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note, ...(holds && { holds }) }
 }
 
 export function cabinetTitle({ space, name }: Pick<CabinetInput, 'space' | 'name'>): string {
@@ -77,6 +78,17 @@ export function sizeMissing({ widthCm, depthCm, heightCm, toCeiling }: Pick<Cabi
 
 export function isRequested({ kind }: Pick<CabinetInput, 'kind'>): boolean {
   return kind === requestedCabinet
+}
+
+export function cabinetMissing(cabinet: Pick<CabinetInput, 'kind' | 'widthCm' | 'depthCm' | 'heightCm' | 'toCeiling'>): string[] {
+  if (isRequested(cabinet)) {
+    return [wholeSpec]
+  }
+  return sizeMissing(cabinet) ? ['尺寸'] : []
+}
+
+export function openCabinets(cabinets: CabinetInput[]): OpenRow[] {
+  return openRowsOf(cabinets, cabinetTitle, cabinetMissing)
 }
 
 export function cabinetPending(cabinet: CabinetInput & { checking?: boolean }): boolean {

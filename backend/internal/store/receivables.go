@@ -94,12 +94,23 @@ type Payable struct {
 	PaidOn    string `json:"paidOn"`
 	Note      string `json:"note"`
 
+	CaseArchived bool `json:"caseArchived,omitempty"`
+
 	ExpectedPayOn string `json:"expectedPayOn"`
 
 	ClaimRecordedOn string `json:"claimRecordedOn,omitempty"`
 	DueOn           string `json:"dueOn,omitempty"`
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
+	MayWithhold  bool              `json:"mayWithhold,omitempty"`
+	SameDay      *SameDayPayments  `json:"sameDay,omitempty"`
+	Person       *PayablePerson    `json:"person,omitempty"`
+}
+
+type PayablePerson struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	PayeeDoubts
 }
 
 const recentPaidDays = 30
@@ -170,6 +181,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	var active []activeCaseMoney
 	var billed map[int64]int64
 	var profits map[int64]*CaseProfitReport
+	var uninvoiced []domain.UninvoicedPayment
+	var book domain.PayeeBook
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
 			if overview.Receivables, err = s.listReceivables(ctx, everyRealCase, now); err != nil {
@@ -192,6 +205,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			return s.caseProfits(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
 		}),
 		readInto(&overview.Payables, s.listPayables),
+		readInto(&uninvoiced, s.uninvoicedPayments),
+		readInto(&book, s.crewPayeeBook),
 		readInto(&overview.PayoutsLeft, s.countPayoutsLeft),
 		readInto(&overview.RecentlyPaid, func(ctx context.Context) ([]Payable, error) {
 			return s.listRecentlyPaid(ctx, now, nil)
@@ -205,6 +220,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
+	markSameDay(overview.Payables, reachedSameDay(uninvoiced, book, s.today()))
+	namePersons(overview.Payables, book)
+	namePersons(overview.RecentlyPaid, book)
 	overview.UnbilledCases = unbilledCases(active, billed)
 	overview.Margins = caseMargins(active, profits)
 	overview.summarize()
@@ -418,12 +436,16 @@ func (s *Store) moneyByMonth(ctx context.Context, first time.Time, count int) ([
 }
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
+	return s.unpaidExpenses(ctx, `NOT c.is_sample`)
+}
+
+func (s *Store) unpaidExpenses(ctx context.Context, where string, args ...any) ([]Payable, error) {
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, ''), e.invoice_no, 0, FALSE
-		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
+		`SELECT e.id, c.id, c.name, c.archived_at IS NOT NULL, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, ''), e.invoice_no, 0, FALSE
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 LEFT JOIN crew_claims k ON k.expense_id = e.id
-		 WHERE e.paid = 0
-		 ORDER BY e.spent_on, e.id`)
+		 WHERE e.paid = 0 AND `+where+`
+		 ORDER BY e.spent_on, e.id`, args...)
 }
 
 func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
@@ -445,7 +467,7 @@ func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
 func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', '', e.invoice_no, `+laborReceiptColumns("e.id")+`
+		`SELECT e.id, c.id, c.name, c.archived_at IS NOT NULL, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', '', e.invoice_no, `+laborReceiptColumns("e.id")+`
 		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
@@ -462,17 +484,34 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 		var p Payable
 		var claimRecordedAt, invoiceNo string
 		var receipt LaborReceiptMark
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.CaseArchived, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
 		p.setDueOn(claimRecordedAt)
 		p.LaborReceipt = receipt.of(p.Payee, invoiceNo, p.PaidOn != "")
+		p.MayWithhold = p.PaidOn == "" && paidWithoutInvoice(p.Payee, invoiceNo)
 		payables = append(payables, p)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate payables: %w", err)
 	}
 	return payables, nil
+}
+
+func namePersons(payables []Payable, book domain.PayeeBook) {
+	items := map[string][]Payable{}
+	for _, payable := range payables {
+		key := payable.personKey(book)
+		items[key] = append(items[key], payable)
+	}
+	persons := map[string]*PayablePerson{}
+	for key, own := range items {
+		name, _ := personOf(book, own[0].Payee)
+		persons[key] = &PayablePerson{Key: key, Name: name, PayeeDoubts: payeeDoubts(book, own[0].Payee, own)}
+	}
+	for i := range payables {
+		payables[i].Person = persons[payables[i].personKey(book)]
+	}
 }
 
 func (p *Payable) setDueOn(claimRecordedAt string) {

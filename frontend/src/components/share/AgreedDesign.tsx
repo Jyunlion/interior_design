@@ -2,10 +2,13 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace } from '../../api/types.ts'
 import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
+import { leftOpenText } from '../../lib/leftOpen.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
+import DoorLineText from './DoorLineText.tsx'
+import AirconLineText from './AirconLineText.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
@@ -74,6 +77,22 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
           </>
         )}
       </Lines>
+      <Lines title="室內門" lines={space.doors}>
+        {(door) => (
+          <>
+            <DoorLineText line={door} />
+            <ClientNote text={door.clientNote} />
+          </>
+        )}
+      </Lines>
+      <Lines title="冷氣" lines={space.aircons}>
+        {(aircon) => (
+          <>
+            <AirconLineText line={aircon} />
+            <ClientNote text={aircon.clientNote} />
+          </>
+        )}
+      </Lines>
       <Lines title="燈具" lines={space.lights}>
         {(light) => (
           <>
@@ -120,6 +139,7 @@ function DocumentLine({ token, document }: { token: string; document: AgreedDocu
       <span className="muted">
         {document.by} {formatDate(document.at)} {agreedWord(document)}
       </span>
+      {document.undecided && <span className="text-warning">{leftOpenText(document.undecided)}，列在上面「還沒定案」</span>}
     </>
   )
 }

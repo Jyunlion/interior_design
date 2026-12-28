@@ -91,6 +91,11 @@ export function tradesNote(templates: { example: boolean }[]): string {
   return templates.length === 0 ? '還沒有內容' : `${templates.length} 個工種${templates.every(({ example }) => example) ? '・都是範例' : ''}`
 }
 
+export function checksNote(templates: { example: boolean; lines: string[] }[]): string {
+  const checks = templates.reduce((sum, { lines }) => sum + lines.length, 0)
+  return checks === 0 ? '還沒有內容' : `${checks} 項${templates.every(({ example }) => example) ? '・都是範例' : ''}`
+}
+
 export function costsNote(monthlyTotal: number): string {
   return monthlyTotal > 0 ? `平均每月 ${formatMoney(monthlyTotal)}` : '還沒填'
 }

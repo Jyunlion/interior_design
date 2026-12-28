@@ -150,6 +150,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	disliked := tc.sentProposal(caseID, proposalInput(proposalOption("純白", tc.uploadPhoto(caseID).ID)))
 	progress := tc.progressToken(caseID)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/move-in", caseID), store.MoveInShownInput{Shown: true}, http.StatusOK, nil)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &appointment)
 	var todo store.Todo
@@ -174,6 +175,10 @@ func (tc *testClient) clientForms() []shareTextForm {
 	cabinets := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120))
 	lights := tc.sentLights(caseID, lightSpec("客廳", "嵌燈", 6, 9))
 	changeCaseID := tc.newCase("要改的宅")
+	doors := tc.sentDoors(caseID, doorSpec("主臥", "房間門", 90))
+	doorsToChange := tc.sentDoors(changeCaseID, doorSpec("書房", "推拉門", 120))
+	aircons := tc.sentAircons(caseID, airconSpec("主臥", 3600))
+	airconsToChange := tc.sentAircons(changeCaseID, airconSpec("書房", 2800))
 	lightsToChange := tc.sentLights(changeCaseID, lightSpec("書房", "嵌燈", 2, 12))
 	cabinetsToChange := tc.sentCabinets(changeCaseID, cabinetSpec("書房", "書櫃", 180))
 	outletsToChange := tc.sentOutlets(changeCaseID, outletSpec("書房", "雙插", 1, 30, "桌燈"))
@@ -183,6 +188,14 @@ func (tc *testClient) clientForms() []shareTextForm {
 			input: askLightsChangeRequest{Message: "太暗了", confirmLightsRequest: confirmLightsRequest{Name: "王小明", LightsReply: store.LightsReply{Seen: tc.shareView(lightsToChange).Lights.Seen}}}},
 		{route: "POST /api/share/{token}/lights-confirm", token: lights, ignored: []string{"seen"},
 			input: confirmLightsRequest{Name: "王小明", LightsReply: store.LightsReply{Seen: tc.shareView(lights).Lights.Seen}}},
+		{route: "POST /api/share/{token}/doors-ask-change", token: doorsToChange, ignored: []string{"seen"},
+			input: askDoorsChangeRequest{Message: "想往外開", confirmDoorsRequest: confirmDoorsRequest{Name: "王小明", DoorsReply: store.DoorsReply{Seen: tc.shareView(doorsToChange).Doors.Seen}}}},
+		{route: "POST /api/share/{token}/doors-confirm", token: doors, ignored: []string{"seen"},
+			input: confirmDoorsRequest{Name: "王小明", DoorsReply: store.DoorsReply{Seen: tc.shareView(doors).Doors.Seen}}},
+		{route: "POST /api/share/{token}/aircons-ask-change", token: airconsToChange, ignored: []string{"seen"},
+			input: askAirconsChangeRequest{Message: "不要對著床吹", confirmAirconsRequest: confirmAirconsRequest{Name: "王小明", AirconsReply: store.AirconsReply{Seen: tc.shareView(airconsToChange).Aircons.Seen}}}},
+		{route: "POST /api/share/{token}/aircons-confirm", token: aircons, ignored: []string{"seen"},
+			input: confirmAirconsRequest{Name: "王小明", AirconsReply: store.AirconsReply{Seen: tc.shareView(aircons).Aircons.Seen}}},
 		{route: "POST /api/share/{token}/cabinets-ask-change", token: cabinetsToChange, ignored: []string{"seen"},
 			input: askCabinetsChangeRequest{Message: "太寬了", confirmCabinetsRequest: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinetsToChange).Cabinets.Seen}}}},
 		{route: "POST /api/share/{token}/outlets-ask-change", token: outletsToChange, ignored: []string{"seen"},
@@ -205,7 +218,9 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/appointments/{id}/reply", token: progress, id: appointment.ID,
 			input: store.AppointmentReplyInput{Name: "王小明", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: "14:00", Message: "下午比較方便"}},
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
+		{route: "POST /api/share/{token}/requests", token: selectionsLink.Token, input: store.ClientRequestInput{Name: "王小明", Description: "會不會滑", SelectionID: undecided.ID}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},
+		{route: "POST /api/share/{token}/move-in-arrangements", token: progress, input: store.ArrangementDoneInput{Key: "gas", Done: true, MovingOn: "2027-03-17"}},
 		{route: "POST /api/share/{token}/client-items/{id}/status", token: progress, id: clientItem.ID, input: store.ClientItemStatusInput{Status: store.ClientItemBought}},
 		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},
 			input: store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemKeep, BrandModel: "國際牌 NR-D611", WidthMm: 685, Voltage: store.ClientItemVoltage110}}},
@@ -268,6 +283,8 @@ func (tc *testClient) crewForms() []shareTextForm {
 	toConfirm, confirmedID := ordered("防水")
 	toQuestion, questionedID := ordered("泥作打底")
 	standIn := standInFixture{tc: tc, caseID: caseID, visitID: tc.newVisit(caseID, store.CrewAssignmentInput{Trade: "門窗", StartsOn: "2026-12-09"})}
+	takenOver := tc.siteToTakeOver()
+	leaving := tc.siteToLeave()
 	return []shareTextForm{
 		{route: "POST /api/share/{token}/crew-ask", token: standIn.ask(contact)[0].ShareToken, input: store.VisitAnswerInput{Answer: store.VisitAskOtherDates, StartsOn: "2026-12-14", Note: "早上九點到"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/confirm", token: toConfirm, id: confirmedID, input: workOrderConfirmRequest{Name: "阿明"}},
@@ -276,6 +293,8 @@ func (tc *testClient) crewForms() []shareTextForm {
 		{route: "POST /api/share/{token}/crew-price", token: priced, input: price},
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
 		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
+		{route: "POST /api/share/{token}/take-over", token: takenOver.token, ignored: []string{"seen"}, input: takenOver.problem("板縫裂開")},
+		{route: "POST /api/share/{token}/leave", token: leaving.token, ignored: []string{"seen"}, input: leaving.left(false)},
 		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},
 		{route: "POST /api/share/{token}/done", token: tc.assignmentLink(covered.ID), input: store.CrewDoneInput{Name: "阿明", Note: "已試機", HandoffNote: "排水在左側", PhotosMissingReason: "已經封板"}},
 		{route: "POST /api/share/{token}/reschedule", token: crew("鐵件"), input: store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-10", EndsOn: "2026-12-12", Reason: "料還沒到"}},
@@ -287,6 +306,7 @@ func (tc *testClient) crewForms() []shareTextForm {
 		{route: "POST /api/share/{token}/insurance", token: schedule, input: store.CrewInsuranceInput{ExpiresOn: "2027-05-01", Note: "富邦產險"}},
 		{route: "POST /api/share/{token}/visits/{id}/confirm", token: schedule, id: visit, input: confirmRequest{Name: "阿明"}, ignored: []string{"signature"}},
 		{route: "POST /api/share/{token}/visits/{id}/labor", token: schedule, id: visit, input: store.CrewScheduleLaborInput{Name: "阿明", Workers: 1}},
+		{route: "POST /api/share/{token}/visits/{id}/leave", token: schedule, id: visit, ignored: []string{"seen"}, input: leaving.left(true)},
 		{route: "POST /api/share/{token}/statement-reply", token: statement.Token, input: statementReply(store.CrewStatementQuestion, "少一筆", "阿明")},
 	}
 }

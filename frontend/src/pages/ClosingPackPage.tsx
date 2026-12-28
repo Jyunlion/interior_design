@@ -1,19 +1,18 @@
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ShareClosing, ShareView } from '../api/types.ts'
-import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import DocumentList from '../components/share/DocumentList.tsx'
+import ShareLoading from '../components/share/ShareLoading.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { slashDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
 import { longestWarranty } from '../lib/warranty.ts'
+import { useProgressExtra } from '../lib/useProgressExtra.ts'
 import { useStudioLook } from '../lib/useStudioLook.ts'
 import { shareApi } from '../api/share.ts'
-import { errorMessage } from '../api/request.ts'
 
 type Progress = NonNullable<ShareView['progress']>
 
@@ -154,28 +153,14 @@ function Payments({ progress }: { progress: Progress }) {
 
 function ClosingPackPage() {
   const token = useParams().token ?? ''
-  const [view, setView] = useState<ShareView | null>(null)
-  const [closing, setClosing] = useState<ShareClosing | null>(null)
-  const [error, setError] = useState('')
+  const { loaded, failure, retry } = useProgressExtra(token, shareApi.getShareClosing, '這個連結沒有結案資料')
 
-  useStudioLook(view?.color)
+  useStudioLook(loaded?.view.color)
 
-  useEffect(() => {
-    Promise.all([shareApi.getShare(token), shareApi.getShareClosing(token)])
-      .then(([shared, extra]) => {
-        if (shared.kind !== 'progress') {
-          throw new Error('這個連結沒有結案資料')
-        }
-        setView(shared)
-        setClosing(extra)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [token])
-
-  if (!view?.progress || !closing) {
-    return <main className="page page--narrow">{error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}</main>
+  if (!loaded) {
+    return <ShareLoading failure={failure} onRetry={retry} />
   }
-  const progress = view.progress
+  const { view, progress, extra: closing } = loaded
   const careGuides = progress.careGuides ?? []
   return (
     <main className="page share-page closing-pack">

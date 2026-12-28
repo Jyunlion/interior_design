@@ -4,6 +4,7 @@ import type { ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import BackToProgress from '../components/share/BackToProgress.tsx'
+import BusyPhotos from '../components/share/BusyPhotos.tsx'
 import ContentChangedNotice from '../components/share/ContentChangedNotice.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
 import StopNoticeBanners from '../components/share/StopNoticeBanners.tsx'
@@ -27,6 +28,8 @@ import {
   HandoverView,
   MeetingView,
   NeedsView,
+  DoorsView,
+  AirconsView,
   LightsView,
   OutletsView,
   PaymentView,
@@ -85,6 +88,8 @@ const kindLabels: Record<ShareView['kind'], string> = {
   outlets: '開關插座表',
   cabinets: '櫃體表',
   lights: '燈具表',
+  doors: '室內門表',
+  aircons: '冷氣配置表',
   crew_price: '請師傅報價',
   crew_ask: '這幾天能不能來',
   site_wall: '工地施工單',
@@ -381,16 +386,18 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}
-          {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} onUpdated={setView} />}
-          {view.kind === 'lights' && view.lights && <LightsView token={token} lights={view.lights} onUpdated={setView} />}
-          {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} onUpdated={setView} />}
-          {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} onUpdated={setView} />}
+          {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'lights' && view.lights && <LightsView token={token} lights={view.lights} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'doors' && view.doors && <DoorsView token={token} doors={view.doors} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'aircons' && view.aircons && <AirconsView token={token} aircons={view.aircons} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
           {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
           {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}
           {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
-          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} signed={view.quoteSigned} family={view.family} onUpdated={setView} />}
+          {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} signed={view.quoteSigned} family={view.family} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'settlement' && view.settlement && (
             <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
           )}
@@ -404,7 +411,12 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
 
 function SharePage() {
   const token = useParams().token ?? ''
-  return <SharedDocument key={token} token={token} />
+  return (
+    <>
+      <SharedDocument key={token} token={token} />
+      <BusyPhotos />
+    </>
+  )
 }
 
 export default SharePage

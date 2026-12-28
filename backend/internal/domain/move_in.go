@@ -41,7 +41,7 @@ var (
 	floorWords     = []string{"地板"}
 	powerWords     = []string{"水電", "弱電", "配電", "燈"}
 	curtainWords   = []string{"窗簾"}
-	furnitureWords = []string{"家具", "傢俱", "軟裝"}
+	furnitureWords = []string{"家具", "傢俱", "軟裝", "擺場"}
 	applianceWords = []string{"家電", "電器"}
 	cleaningWords  = []string{"清潔", "細清"}
 	finishingWords = slices.Concat(paintWords, cabinetWords, floorWords)
@@ -60,6 +60,25 @@ var moveInRules = []moveInRule{
 	{kind: MoveInCleaning, name: "細清", arranged: cleaningWords, why: "工班都離場再打掃，才不用掃兩次。"},
 	{kind: MoveInFurniture, name: "家具進場", arranged: furnitureWords, anyDay: true, why: "打掃乾淨再進，布面和木頭才不會吃到灰。訂做的家具常要一個月以上，先問好交期。"},
 	{kind: MoveInMoving, name: "搬家", anyDay: true, why: "打掃和驗收後再搬，有要修的比較好處理。", bookAhead: 21, bookWhy: "月底、假日和過年前常常約滿，大樓也要先登記電梯。"},
+}
+
+var moveInWords = map[MoveInKind][]string{
+	MoveInCurtainMeasure: {"窗簾丈量"},
+	MoveInCurtainInstall: {"窗簾安裝"},
+	MoveInInternet:       {"網路裝機"},
+	MoveInAppliances:     {"冰箱", "洗衣機", "烘衣機", "大型家電", "家電"},
+	MoveInCleaning:       {"細清"},
+	MoveInFurniture:      {"家具進場"},
+	MoveInMoving:         {"搬家", "搬進來", "搬進去", "哪天可以搬進來", "入住"},
+}
+
+func MoveInAskedBy(word string) MoveInKind {
+	for kind, words := range moveInWords {
+		if slices.Contains(words, word) {
+			return kind
+		}
+	}
+	return ""
 }
 
 func MoveInKinds() []MoveInKind {

@@ -1,11 +1,13 @@
 import { caseLookbackPath } from './caseLookbackPath.ts'
 import type { Case } from '../api/types.ts'
 
-export type ListKind = 'needs' | 'outlets' | 'lights' | 'cabinets'
+export type ListKind = 'needs' | 'outlets' | 'lights' | 'doors' | 'aircons' | 'cabinets'
 
 export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`
 }
+
+export const furnishingsPath = (caseId: number, from?: 'selections') => `/cases/${caseId}/furnishings${from ? `?from=${from}` : ''}`
 
 export const drawingSetPath = (caseId: number) => `/cases/${caseId}?tab=documents`
 
@@ -83,3 +85,6 @@ export const caseFeedbackAnchor = 'case-feedback'
 export function estimatePath(caseId: number): string {
   return `/cases/${caseId}/estimate`
 }
+
+export const moveInAnchor = 'move-in'
+export const moveInPath = (caseId: number) => `/cases/${caseId}?tab=schedule#${moveInAnchor}`

@@ -34,7 +34,14 @@ func (request CrewRescheduleRequest) shownBy(calendar domain.WorkCalendar, sunda
 	return &request
 }
 
-const maxRescheduleReasonRunes = 300
+const (
+	maxRescheduleReasonRunes = 300
+	maxRescheduleDays        = 365
+)
+
+func (s *Store) latestReschedule(current CrewAssignment) string {
+	return shiftDate(max(s.taipeiToday(), current.EndsOn), maxRescheduleDays)
+}
 
 func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment, input CrewRescheduleInput) (CrewRescheduleInput, error) {
 	input.Reason = strings.TrimSpace(input.Reason)
@@ -57,6 +64,10 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	if input.StartsOn < today && input.StartsOn != current.StartsOn {
 		return input, fmt.Errorf("%w: proposed start date is in the past", ErrInvalid)
 	}
+	latest := s.latestReschedule(current)
+	if input.StartsOn > latest {
+		return input, fmt.Errorf("%w: proposed date is too far away", ErrInvalid)
+	}
 	calendar, err := s.caseCalendar(ctx, s.db, current.CaseID)
 	if err != nil {
 		return input, err
@@ -70,6 +81,9 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	ends, err := time.Parse(time.DateOnly, input.EndsOn)
 	if err != nil || ends.Before(starts) {
 		return input, fmt.Errorf("%w: end date must not be before start date", ErrInvalid)
+	}
+	if input.EndsOn > latest {
+		return input, fmt.Errorf("%w: proposed date is too far away", ErrInvalid)
 	}
 	if calendar.NobodyWorksBetween(input.StartsOn, input.EndsOn) {
 		return input, fmt.Errorf("%w: no working day in the proposed dates", ErrInvalid)

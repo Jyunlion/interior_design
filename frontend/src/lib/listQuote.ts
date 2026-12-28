@@ -1,4 +1,4 @@
-import type { CatalogItem } from '../api/types.ts'
+import type { Aircon, Cabinet, CatalogItem, Door, Light, Outlet, SurfaceSchedule } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
 import type { ChangeOrderDraft } from './drafts.ts'
@@ -7,7 +7,9 @@ import { insertInSiteOrder, blankItem, fromCatalog, type DraftItem, type ListQuo
 
 export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; count: number; wastePercent?: number }[]; trade?: string }
 
-export type ListedForQuote = { counts: ListCount[]; note: string }
+export type ListRows = { aircons?: Aircon[]; doors?: Door[]; lights?: Light[]; outlets?: Outlet[]; cabinets?: Cabinet[]; surfaces?: SurfaceSchedule }
+
+export type ListedForQuote = { counts: ListCount[]; note: string; rows?: ListRows }
 
 export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string; detail: string; detailOnly: boolean }
 
@@ -30,7 +32,7 @@ export type QuotePlan = {
 export type Rounding = { label: string; round: (count: number, kind?: string) => string }
 
 export type QuoteList = {
-  field: 'outlet' | 'cabinet' | 'light' | 'surface'
+  field: 'outlet' | 'cabinet' | 'light' | 'door' | 'aircon' | 'surface'
   name: string
   changeTitle: string
   sheetParam: string
@@ -60,7 +62,7 @@ function withSource(list: QuoteList, item: DraftItem, source: ListQuoteSource): 
 }
 
 function listedIn(detail: string): number {
-  return [...detail.matchAll(/(\d+) (?:cm|處|迴|盞)(?=、|$)/g)].reduce((sum, [, count]) => sum + Number(count), 0)
+  return [...detail.matchAll(/(\d+) (?:cm|處|迴|盞|樘|台)(?=、|$)/g)].reduce((sum, [, count]) => sum + Number(count), 0)
 }
 
 function hasOldDetail({ detailFits }: QuoteList, { kind, count, detail }: ListQuoteSource, current: string): boolean {
@@ -127,7 +129,7 @@ export function hasLinesFrom(list: QuoteList, items: DraftItem[]): boolean {
 }
 
 function sameWork(list: QuoteList, item: DraftItem, count: ListCount, name: string): boolean {
-  return !item.deduction && !item.outlet && !item.cabinet && !item.light && !item.surface && list.sameWorkTrade(item.trade, count) && normalizedName(item.name) === normalizedName(name)
+  return !item.deduction && !item.outlet && !item.cabinet && !item.light && !item.door && !item.aircon && !item.surface && list.sameWorkTrade(item.trade, count) && normalizedName(item.name) === normalizedName(name)
 }
 
 export function planFor(list: QuoteList, count: ListCount, setting: QuoteSetting, catalog: CatalogItem[], items: DraftItem[], rounding: Rounding = list.roundings[0]): QuotePlan {

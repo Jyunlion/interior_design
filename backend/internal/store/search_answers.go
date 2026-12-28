@@ -79,6 +79,9 @@ type SearchAnswer struct {
 
 type SearchAnswers struct {
 	Answers []SearchAnswer `json:"answers"`
+
+	MoveInWord string `json:"-"`
+	NamesCase  bool   `json:"-"`
 }
 
 type searchedCase struct {
@@ -162,7 +165,7 @@ func (s *Store) SearchAnswers(ctx context.Context, query string) (SearchAnswers,
 		for i, term := range terms {
 			ask, known := domain.AskOf(term)
 			asked := matchingAll(cases, slices.Delete(slices.Clone(terms), i, i+1))
-			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && !slices.Contains([]domain.AskKind{domain.AskSpace, domain.AskHistory, domain.AskLookback}, ask.Kind)) {
+			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && !slices.Contains([]domain.AskKind{domain.AskSpace, domain.AskHistory, domain.AskLookback, domain.AskMoveIn}, ask.Kind)) {
 				continue
 			}
 			asks := []domain.SearchAsk{ask}
@@ -175,7 +178,10 @@ func (s *Store) SearchAnswers(ctx context.Context, query string) (SearchAnswers,
 					return found, err
 				}
 				if len(answers) > 0 {
-					found.Answers = answers
+					found.Answers, found.NamesCase = answers, len(terms) > 1
+					if ask.Kind == domain.AskMoveIn {
+						found.MoveInWord = ask.Word
+					}
 					return found, nil
 				}
 			}
@@ -204,16 +210,12 @@ func (s *Store) answersTo(ctx context.Context, ask domain.SearchAsk, known bool,
 	case domain.AskPayment:
 		return s.paymentAnswers(ctx, scope, cases)
 	case domain.AskHistory:
-		answers := make([]SearchAnswer, len(cases))
-		for i, c := range cases {
-			answers[i] = c.answer(domain.AskHistory)
-		}
-		return answers, nil
-	case domain.AskLookback:
+		return answersOf(domain.AskHistory, cases, func(*SearchAnswer) {}), nil
+	case domain.AskLookback, domain.AskMoveIn:
 		answers := []SearchAnswer{}
 		for _, c := range cases {
-			if c.state != CaseRunning {
-				answers = append(answers, c.answer(domain.AskLookback))
+			if (c.state == CaseRunning) == (ask.Kind == domain.AskMoveIn) {
+				answers = append(answers, c.answer(ask.Kind))
 			}
 		}
 		return answers, nil
@@ -323,6 +325,7 @@ func (s *Store) readDecidedInSpaces(ctx context.Context, scope caseScope) (*spac
 		func(ctx context.Context) (err error) { found.outlets, err = s.listOutlets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.cabinets, err = s.listCabinets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.lights, err = s.listLights(ctx, scope); return err },
+		func(ctx context.Context) error { return s.readDoorsAndAircons(ctx, scope, found) },
 		func(ctx context.Context) (err error) {
 			found.surfaces, err = s.listSurfaceFinishes(ctx, scope)
 			return err

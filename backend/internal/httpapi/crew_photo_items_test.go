@@ -243,6 +243,7 @@ func TestReadinessWarnsBeforeUnphotographedWorkIsCovered(t *testing.T) {
 	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
 	tc.login()
 	caseID := tc.newCase("林宅")
+	tc.sendsDrawingsOnLine(caseID)
 	waterproof := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "防水", StartsOn: "2026-12-18", EndsOn: "2026-12-20"}, "防水層與轉角", "試水水位")
 	tiling := tc.assign(caseID, store.CrewAssignmentInput{Trade: "磁磚", StartsOn: "2026-12-24", EndsOn: "2026-12-26"})
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", StartsOn: "2026-12-27", EndsOn: "2026-12-28"})

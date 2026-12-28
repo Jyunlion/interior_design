@@ -1,0 +1,44 @@
+.leave-check h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.leave-check p {
+  margin: 0;
+}
+
+.leave-check__lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.125rem;
+}
+
+.leave-check__lines li {
+  position: relative;
+  padding-left: 1.25em;
+  overflow-wrap: anywhere;
+}
+
+.leave-check__lines li::before {
+  content: '・';
+  position: absolute;
+  left: 0;
+}
+
+.leave-check__answer {
+  display: grid;
+  gap: 8px;
+}
+
+.leave-check__answer .notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.leave-check__later {
+  padding-block: 10px;
+  white-space: normal;
+}

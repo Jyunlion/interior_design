@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import FirstWordsDraft from '../components/FirstWordsDraft.tsx'
 import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
 import ListImport from '../components/ListImport.tsx'
 import NeedComposer from '../components/NeedComposer.tsx'
@@ -16,6 +17,7 @@ import { listBackPath } from '../lib/listEntry.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
 import { needChanges, needLineOf, needsMessage, needsProgressText, needTitle } from '../lib/needs.ts'
 import { needGaps, needsCount } from '../lib/sheetSummaries.ts'
+import { firstWordNeeds } from '../lib/firstWords.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 import { needsApi } from '../api/clientLists.ts'
 import { needsReminderMessage } from '../lib/clientReminders.ts'
@@ -32,6 +34,17 @@ function NeedsPage() {
     setDeclined(next)
   }
   const undecided = (list: NeedList) => needSuggestions(list).filter((need) => !declined.includes(need.sourceKey))
+  const keepAdding = (run: RunChange<NeedList>) => async (picked: NeedInput[], left: NeedInput[]) => {
+    const added = await add(run)(picked)
+    if (added) {
+      decline(left)
+    }
+    return added
+  }
+  const firstWords = (list: NeedList) => {
+    const drafts = firstWordNeeds(list)
+    return { drafts, offeredIn: drafts.some((need) => !declined.includes(need.sourceKey)) ? ('page' as const) : ('menu' as const) }
+  }
   const add = (run: RunChange<NeedList>) => (needs: NeedInput[]) => run(() => needsApi.add(caseId, needs))
 
   return (
@@ -51,6 +64,7 @@ function NeedsPage() {
       reminder={needsReminderMessage}
       imports={(list, run) => (
         <>
+          <FirstWordsDraft {...firstWords(list)} spaces={spacesOf(list)} onAdd={keepAdding(run)} />
           {list.needs.length === 0 ? (
             <FirstMeetingQuestionsLink caseId={caseId} from="needs" />
           ) : (
@@ -69,13 +83,7 @@ function NeedsPage() {
                 {need.text} <NeedPriorityBadge need={need} />
               </>
             )}
-            onAdd={async (picked, left) => {
-              const added = await add(run)(picked)
-              if (added) {
-                decline(left)
-              }
-              return added
-            }}
+            onAdd={keepAdding(run)}
           />
         </>
       )}
@@ -104,6 +112,12 @@ function NeedsPage() {
           {...controls}
           need={need}
           spaces={spacesOf(list)}
+          things={list.things ?? []}
+          landing={{
+            onLink: (thing) => run(() => needsApi.link(need.id, thing)),
+            onUnlink: (id) => run(() => needsApi.unlink(id)),
+            onChecked: (id) => run(() => needsApi.markChecked(id)),
+          }}
           onStatus={(input) => run(() => needsApi.setStatus(need.id, input))}
           onSave={(input) => run(() => needsApi.update(need.id, input))}
           onRemove={() => run(() => needsApi.remove(need.id))}

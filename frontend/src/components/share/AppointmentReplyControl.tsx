@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
 import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText } from '../../lib/appointments.ts'
+import { awayOn } from '../../lib/awayDays.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 import { missingNameError, useSignerField, type SignerField } from '../../lib/signerName.ts'
 import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -24,8 +26,9 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
   const [signing, setSigning] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const reply = appointment.reply
-  const agreed = appointment.agreed && !reply
+  const moving = Boolean(appointment.moving)
+  const reply = moving && appointment.reply?.status === 'ok' ? null : appointment.reply
+  const agreed = appointment.agreed && !reply && !moving
 
   async function send(status: AppointmentReplyStatus, startsOn = '', startsAt = '', message = ''): Promise<boolean> {
     if (!name.trim()) {
@@ -112,19 +115,24 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
           {reply.status === 'reschedule' && !sent && <span className="muted">設計師確認後會跟您說</span>}
         </p>
       )}
+      {moving && !reply && (
+        <p className="onsite__status onsite__status--reschedule" role="status">
+          這個時間要改，設計師會再跟您約
+        </p>
+      )}
       {agreed && (
         <p className="onsite__status onsite__status--ok" role="status">
           已經約好這個時間
         </p>
       )}
       <div className="button-row button-row--split">
-        {reply?.status !== 'ok' && !agreed && (
+        {reply?.status !== 'ok' && !agreed && !moving && (
           <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => (signer.editing ? setSigning(true) : void send('ok'))}>
             可以到
           </button>
         )}
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => setChanging(true)}>
-          {reply?.status === 'reschedule' ? '改提其他時間' : '想改時間'}
+          {reply?.status === 'reschedule' ? '改提其他時間' : moving ? '告訴設計師哪天方便' : '想改時間'}
         </button>
       </div>
       <ErrorText message={error} />
@@ -148,6 +156,7 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
   const [startsAt, setStartsAt] = useState(previous?.startsAt ?? '')
   const [message, setMessage] = useState(previous?.message ?? '')
   const [missing, setMissing] = useState('')
+  const away = awayOn(appointment.daysAway, startsOn)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -163,7 +172,7 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label={`想改時間：${appointment.title}`}>
       <p className="hint">設計師確認後會再跟您說。</p>
       <div className="chip-row" role="group" aria-label="快速選日期">
-        {replyDateChips(appointment, today).map((chip) => (
+        {replyDateChips(appointment, today).filter(({ value }) => !awayOn(appointment.daysAway, value)).map((chip) => (
           <button
             key={chip.label}
             type="button"
@@ -185,6 +194,11 @@ function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onS
           <input className="input" type="time" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
         </label>
       </div>
+      {away && (
+        <p className="notice notice--warning" role="status">
+          設計師 {formatDayRange(away.startsOn, away.endsOn)}不在，請改選別天。只有這天方便也可以送出，設計師會再跟您說。
+        </p>
+      )}
       <label className="field">
         <span>想說的話（選填）</span>
         <input

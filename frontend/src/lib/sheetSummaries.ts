@@ -1,7 +1,11 @@
-import type { CabinetInput, LightInput, Need, Outlet, OutletInput } from '../api/types.ts'
+import type { CabinetInput, DoorInput, AirconInput, LightInput, Need, Outlet, OutletInput } from '../api/types.ts'
 import { cabinetDetails, isRequested, sizeMissing } from './cabinets.ts'
+import { doorDetails, doorSizeMissing, isRequestedDoor, swingMissing } from './doors.ts'
+import { airconDetails, airconMissing } from './aircons.ts'
+import { isRequestedAircon } from './airconUnits.ts'
 import { isRequestedLight, lengthMissing, lightDetails } from './lights.ts'
 import { mustsText, unsettledMusts } from './needs.ts'
+import { landingsToCheck } from './needLandings.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
 
@@ -46,6 +50,7 @@ export function lightGaps(lights: (LightInput & { id: number })[]): SheetGap[] {
   return [
     ...sheetGap(idsOf(lights.filter(isRequestedLight)), (count) => `${count} 項業主想加的還沒填規格`),
     ...sheetGap(idsOf(planned.filter(lengthMissing)), (count) => `${count} 條燈條還沒填長度`),
+    ...sheetGap(idsOf(planned.filter(({ watts }) => watts === null)), (count) => `${count} 項瓦數未定`),
     ...sheetGap(idsOf(planned.filter(({ kelvin }) => kelvin === null)), (count) => `${count} 項色溫未定`),
   ]
 }
@@ -54,9 +59,39 @@ export function sharedLightSpecs(lights: LightInput[]): SharedSpecs {
   return sharedSpecs(lights.filter((light) => !isRequestedLight(light)).map(lightDetails))
 }
 
+export function doorGaps(doors: (DoorInput & { id: number })[]): SheetGap[] {
+  const planned = doors.filter((door) => !isRequestedDoor(door))
+  return [
+    ...sheetGap(idsOf(doors.filter(isRequestedDoor)), (count) => `${count} 項業主想加的還沒填規格`),
+    ...sheetGap(idsOf(planned.filter(doorSizeMissing)), (count) => `${count} 項門洞尺寸未定`),
+    ...sheetGap(idsOf(planned.filter(swingMissing)), (count) => `${count} 項開向未定`),
+    ...sheetGap(idsOf(planned.filter(({ finish }) => !finish)), (count) => `${count} 項材質未定`),
+    ...sheetGap(idsOf(planned.filter(({ lock }) => !lock)), (count) => `${count} 項門鎖未定`),
+  ]
+}
+
+export function sharedDoorSpecs(doors: DoorInput[]): SharedSpecs {
+  return sharedSpecs(doors.filter((door) => !isRequestedDoor(door)).map(doorDetails))
+}
+
+export function airconGaps(aircons: (AirconInput & { id: number })[]): SheetGap[] {
+  const planned = aircons.filter((aircon) => !isRequestedAircon(aircon))
+  return [
+    ...sheetGap(idsOf(aircons.filter(isRequestedAircon)), (count) => `${count} 項業主想加的還沒填規格`),
+    ...['大小', '室內機位置', '室外機位置', '排水', '電源'].flatMap((part) => sheetGap(idsOf(planned.filter((aircon) => airconMissing(aircon).includes(part))), (count) => `${count} 項${part}未定`)),
+  ]
+}
+
+export function sharedAirconSpecs(aircons: AirconInput[]): SharedSpecs {
+  return sharedSpecs(aircons.filter((aircon) => !isRequestedAircon(aircon)).map(airconDetails))
+}
+
 export function needGaps(needs: Need[]): SheetGap[] {
   const musts = unsettledMusts(needs)
-  return sheetGap(idsOf(musts), (count) => `${mustsText(musts)}還有 ${count} 項沒處理`)
+  return [
+    ...sheetGap(idsOf(musts), (count) => `${mustsText(musts)}還有 ${count} 項沒處理`),
+    ...sheetGap(idsOf(landingsToCheck(needs.filter((need) => !musts.includes(need)))), (count) => `${count} 項需求接的東西改過或刪掉了`),
+  ]
 }
 
 export function needsCount(needs: Need[]): string {

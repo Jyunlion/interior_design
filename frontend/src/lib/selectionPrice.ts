@@ -8,6 +8,11 @@ export const priceChoices = [
   { key: 'deduct', label: '減價' },
 ] as const
 
+export const ownPriceChoices = [
+  { key: 'unstated', label: '不寫' },
+  { key: 'extra', label: '大約多少' },
+] as const
+
 export type PriceChoice = (typeof priceChoices)[number]['key']
 
 export type PriceForm = { choice: PriceChoice; amount: string }
@@ -30,6 +35,15 @@ export function needsAmount(choice: PriceChoice): boolean {
   return choice === 'extra' || choice === 'deduct'
 }
 
+export function ownPriceForm(form: PriceForm): PriceForm {
+  return form.choice === 'extra' ? form : { choice: 'unstated', amount: '' }
+}
+
+export function readOwnPriceForm(form: PriceForm): ReturnType<typeof readPriceForm> {
+  const read = readPriceForm(ownPriceForm(form))
+  return 'error' in read ? { ...read, error: '請填大約多少錢，只填大於 0 的整數' } : read
+}
+
 export function readPriceForm(form: PriceForm): { delta: number | null } | { field: 'amount'; error: string } {
   if (!needsAmount(form.choice)) {
     return { delta: form.choice === 'included' ? 0 : null }
@@ -50,6 +64,17 @@ export function priceDeltaText(delta: PriceDelta): string {
     return ''
   }
   return delta === 0 ? '已含在報價' : signedMoney(delta)
+}
+
+export function offeredPriceText(delta: PriceDelta): string {
+  return delta && delta > 0 ? `報價外另加 ${unbrokenMoney(delta)}` : priceDeltaText(delta)
+}
+
+export function ownPurchaseText({ priceDelta, clientBuys }: Pick<Selection, 'priceDelta' | 'clientBuys'>, buyer: '您' | '業主'): string {
+  if (!clientBuys) {
+    return ''
+  }
+  return priceDelta && priceDelta > 0 ? `約 ${unbrokenMoney(priceDelta)}，${buyer}自己買` : `${buyer}自己買`
 }
 
 export function hasPrice(selection: Pick<Selection, 'priceDelta'>): boolean {

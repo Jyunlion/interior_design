@@ -85,7 +85,7 @@ func (s *Store) ReplyAppointment(ctx context.Context, caseID, id int64, input Ap
 	if err != nil {
 		return Appointment{}, err
 	}
-	if input.Status == AppointmentReplyOK && !current.shownAs(input.Seen) {
+	if input.Status == AppointmentReplyOK && (current.Moving || !current.shownAs(input.Seen)) {
 		return Appointment{}, fmt.Errorf("%w: shared content differs from the page", ErrContentChanged)
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
@@ -122,7 +122,7 @@ func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, acce
 		args = append([]any{s.timestamp()}, args...)
 		query = `UPDATE case_appointments SET starts_on = reply_starts_on,
 		 starts_at = CASE WHEN reply_starts_at = '' THEN starts_at ELSE reply_starts_at END,
-		 reply_status = '', reply_at = NULL, content_changed_at = ? WHERE id = ? AND reply_status = ?`
+		 reply_status = '', reply_at = NULL, move_told_at = NULL, content_changed_at = ? WHERE id = ? AND reply_status = ?`
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if _, err := tx.ExecContext(ctx, query, args...); err != nil {

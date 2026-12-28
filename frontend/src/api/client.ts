@@ -1,8 +1,8 @@
-import type { BackupStatus, Activity, Case, ChangeOrder, SettlementRecord, CaseDocument, MeetingNote, DesignAgreement, Proposal, Quote, Payable, Todo, CaseClientTodo, Studio } from './types.ts'
+import type { DoorList, AirconList, BackupStatus, Activity, Case, ChangeOrder, SettlementRecord, CaseDocument, MeetingNote, DesignAgreement, Proposal, Quote, Payable, Todo, CaseClientTodo, Studio } from './types.ts'
 import { request, sessionApi } from './request.ts'
 import type { LightList } from './types.ts'
 import type { CabinetList, NeedList, OutletList } from './types.ts'
-import type { StopNotice } from './types.ts'
+import type { AwayPeriod, StopNotice } from './types.ts'
 import type { ScheduledCrew } from './types.ts'
 import type { TaskSnooze, TaskSnoozeClearInput, TaskSnoozeInput } from './types.ts'
 import type { OpenOverpayments } from './types.ts'
@@ -28,6 +28,7 @@ export const api = {
   recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),
 
   listStopNotices: () => request<StopNotice[]>('GET', '/stop-notices'),
+  listAwayPeriods: () => request<AwayPeriod[]>('GET', '/away-periods'),
 
   recordAcceptanceReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/acceptance-reminded`),
   recordMeetingReminder: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/reminded`),
@@ -55,6 +56,8 @@ export const api = {
   recordOutletsReminder: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/reminded`),
   recordCabinetsReminder: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reminded`),
   recordLightsReminder: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reminded`),
+  recordDoorsReminder: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/reminded`),
+  recordAirconsReminder: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/reminded`),
   leadBoard: () => request<LeadBoard>('GET', '/leads'),
   recordSizesAsked: (caseId: number) => request<{ lastRemindedAt: string | null; remindCount: number }>('POST', `/cases/${caseId}/client-items/sizes-asked`),
 }

@@ -70,7 +70,7 @@ type CaseLead struct {
 	BudgetText       string
 	MovedAt          time.Time
 	MovedOn          string
-	OpenRequests     int
+	Replies          CaseSummary
 	OpenQuote        *Quote
 	Estimate         *EstimateBrief
 	DesignStage      DesignStageFacts
@@ -134,7 +134,7 @@ const selectionStatusBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id
 	FROM material_selections ms WHERE ms.case_id = c.id)`
 
 var clientLeadLinks = []string{
-	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareLights), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
+	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareLights), string(ShareDoors), string(ShareAircons), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
 }
 
 func (s *Store) LeadBoard(ctx context.Context) (LeadBoard, error) {
@@ -169,7 +169,7 @@ func (s *Store) intakeLeads(ctx context.Context) ([]IntakeLead, error) {
 	leads := []IntakeLead{}
 	err := eachRow(ctx, s.db, "intake leads",
 		`SELECT id, token, label, contact_name, budget, budget_text, created_at, submitted_at,
-		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count, meeting_on, meeting_at
+		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count, CASE WHEN meeting_move_told_at IS NULL THEN meeting_on ELSE '' END, meeting_at
 		 FROM client_intakes WHERE `+openIntakeLead+` ORDER BY id DESC`, nil,
 		func(row rowScanner) error {
 			var lead IntakeLead
@@ -203,23 +203,24 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		     (SELECT MAX(l.last_opened_at) FROM share_links l WHERE l.case_id = c.id AND l.kind = ANY(?)),
 		     (SELECT MAX(GREATEST(ap.created_at, ap.reply_at)) FROM case_appointments ap WHERE ap.case_id = c.id)),
 		   COALESCE(GREATEST(
-		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
+		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ? AND `+visitStillOn+`),
 		     (SELECT MAX(lm.sent_date) FROM line_messages lm WHERE lm.case_id = c.id AND lm.sent_date <= ?)), ''),
 		   EXISTS (SELECT 1 FROM `+siteVisits+` ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
 		   (SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = c.id AND cr.status = ?),
+		   `+leadAppointmentRequests+`, `+leadReplies+`,
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
 		   `+quoteStatusBriefs+`, `+selectionStatusBriefs+`, `+givenEstimateBrief+`,
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
-		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
+		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND `+visitStillOn+` ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
 		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), ''),
 		   `+designStepsDueColumn("c")+`, `+designStageColumns+`, sel.token, sel.sent_at,
-		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`, `+lightList.shareColumns("light")+`
+		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`, `+lightList.shareColumns("light")+`, `+doorList.shareColumns("door")+`, `+airconList.shareColumns("aircon")+`
 		 FROM `+realCases+` c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
-		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+lightList.shareJoins("light")+`
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+lightList.shareJoins("light")+doorList.shareJoins("door")+airconList.shareJoins("aircon")+`
 		 WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
 		slices.Concat([]any{clientLeadLinks, today, today, today, ClientRequestReceived, today}, s.designStepsDueArgs(), s.designStageArgs(),
-			[]any{ShareSelections, ShareNeeds, ShareOutlets, ShareCabinets, ShareLights}),
+			[]any{ShareSelections, ShareNeeds, ShareOutlets, ShareCabinets, ShareLights, ShareDoors, ShareAircons}),
 		func(row rowScanner) error {
 			lead, err := scanCaseLead(row)
 			leads = append(leads, lead)
@@ -231,18 +232,24 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var lead CaseLead
 	var movedAt string
-	var openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
+	var openRequests, appointmentRequests int
+	var replies, openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
 	var stage designStageScan
-	var needs, outlets, cabinets, lights listShareScan
-	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
+	var needs, outlets, cabinets, lights, doors, aircons listShareScan
+	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &openRequests, &appointmentRequests, &replies,
 		&openQuote, &proposals, &agreements, &quotes, &selections, &estimate, &appointment, &lead.NextDesignStepOn, &stepsDue}
-	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets(), lights.targets())...)
+	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets(), lights.targets(), doors.targets(), aircons.targets())...)
 	if err != nil {
 		return CaseLead{}, err
 	}
 	lead.MovedAt = mustParseTime(movedAt)
+	if lead.Replies, err = repliesOf(replies, openRequests, appointmentRequests); err != nil {
+		return CaseLead{}, err
+	}
 	lead.Sources.NeedsShare, lead.Sources.OutletsShare, lead.Sources.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
 	lead.Sources.LightsShare = lights.share()
+	lead.Sources.DoorsShare = doors.share()
+	lead.Sources.AirconsShare = aircons.share()
 	lead.Sources.SelectionsShare = SelectionsShare{Token: selectionsToken.String, SharedAt: parseTime(selectionsSentAt)}
 	if lead.DesignStage, err = stage.facts(); err != nil {
 		return CaseLead{}, err

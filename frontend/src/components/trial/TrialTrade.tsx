@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatAmount, formatMoney, parseWholeNumber } from '../../lib/format.ts'
-import { maxTradeCut, withTax, type TrialEdit, type TrialSection } from '../../lib/quoteTrial.ts'
+import { withTax, type CutCostAnswer, type TrialEdit, type TrialSection } from '../../lib/quoteTrial.ts'
+import { maxTradeCut } from '../../lib/quoteTrialDraft.ts'
 import TrialItem from './TrialItem.tsx'
 
 type Props = {
@@ -12,8 +13,16 @@ type Props = {
   onToggle: () => void
   onOpenItem: (key: string | null) => void
   onEdit: (key: string, edit: TrialEdit | null, done: boolean) => void
+  cutCost: CutCostAnswer | null
   onCut: (percent: number) => void
+  onCutCost: (answer: CutCostAnswer | null) => void
 }
+
+const cutCostAnswers: { answer: CutCostAnswer | null; label: string }[] = [
+  { answer: null, label: '不變' },
+  { answer: 'same-rate', label: '照原本毛利率估' },
+  { answer: 'unknown', label: '還不知道' },
+]
 
 const usualCuts = [3, 5, 10]
 
@@ -22,9 +31,10 @@ function cutOf(text: string): number | null {
   return percent !== null && percent >= 0 && percent <= maxTradeCut ? percent : null
 }
 
-function TrialTrade({ section: { section, lines, before, after, cut }, open, openKey, taxRate, showMargin, onToggle, onOpenItem, onEdit, onCut }: Props) {
+function TrialTrade({ section: { section, lines, before, after, cut }, open, openKey, taxRate, showMargin, cutCost, onToggle, onOpenItem, onEdit, onCut, onCutCost }: Props) {
   const [own, setOwn] = useState(cut > 0 && !usualCuts.includes(cut) ? String(cut) : '')
   const saved = lines.filter(({ edit }) => !edit).reduce((sum, line) => sum + line.before - line.after, 0)
+  const cutsCost = showMargin && cut > 0 && lines.some(({ item, edit }) => !edit && item.unitCost?.trim())
   return (
     <section className="trial-trade" aria-label={section} data-trade={section}>
       <h2 className="trial-trade__head">
@@ -88,6 +98,18 @@ function TrialTrade({ section: { section, lines, before, after, cut }, open, ope
                 %
               </span>
             </span>
+            {cutsCost && (
+              <div className="trial-cost" role="group" aria-label={`${section}降價後的成本`}>
+                <span className="trial-cut__label">成本</span>
+                {cutCostAnswers.map(({ answer, label }) => (
+                  <button key={label} type="button" className={cutCost === answer ? 'chip-link chip-link--active' : 'chip-link'} aria-pressed={cutCost === answer} onClick={() => onCutCost(answer)}>
+                    {label}
+                  </button>
+                ))}
+                {cutCost === null && <p className="hint">降的都從毛利扣</p>}
+              </div>
+            )}
+            {showMargin && cut > 0 && <p className="hint">只降給這位客人，項目庫的單價不變。</p>}
             {cutOf(own) === null && <p className="error">填 1 到 {maxTradeCut} 的整數</p>}
           </div>
         </>

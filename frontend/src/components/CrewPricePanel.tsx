@@ -9,6 +9,7 @@ import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import CrewPriceAsk from './CrewPriceAsk.tsx'
 import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
+import PasteBox from './crewPaste/PasteBox.tsx'
 import PasteNotLoaded from './crewPaste/PasteNotLoaded.tsx'
 import ErrorText from './ErrorText.tsx'
 import '../styles/crew-price.css'
@@ -27,6 +28,8 @@ type Props = {
   asking: boolean
   onAskingChange: (asking: boolean) => void
   onChange: (drafts: DraftItem[]) => void
+  onMarkUp?: () => void
+  onExclude: (texts: string[]) => void
 }
 
 function answeredText(prices: CaseCrewPrices): string {
@@ -43,7 +46,7 @@ function AskRow({ uncosted, buttons }: { uncosted: number; buttons: ReactNode })
   )
 }
 
-function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange }: Props) {
+function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange, onMarkUp, onExclude }: Props) {
   const arrived = useLocation().hash === `#${crewPricesAnchor}`
   const [prices, setPrices] = useState<CaseCrewPrices | null>(null)
   const [contacts, setContacts] = useState<CrewContact[]>([])
@@ -114,7 +117,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
     </button>
   )
   const pasteForm = pasting && (
-    <section className="card stack" aria-label="貼上師傅傳的報價">
+    <PasteBox className="card stack">
       <h2 className="section-title">貼上師傅傳的報價</h2>
       <Suspense fallback={<p className="hint">載入中…</p>}>
         <PasteIntoQuote
@@ -125,7 +128,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
           trade={pasting.trade}
           onContactAdded={contactAdded}
           onClose={() => setPasting(null)}
-          onSaved={(next, changedDrafts, cost) => {
+          onSaved={(next, changedDrafts, cost, clientExclusions) => {
             showChanged(next)
             setUsed(cost)
             setPasting(null)
@@ -133,10 +136,13 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
             if (changedDrafts !== drafts) {
               onChange(changedDrafts)
             }
+            if (clientExclusions.length > 0) {
+              onExclude(clientExclusions)
+            }
           }}
         />
       </Suspense>
-    </section>
+    </PasteBox>
   )
   const form = asking && (
     <section className="card stack" aria-label="向師傅詢價">
@@ -192,7 +198,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} onMarkUp={onMarkUp} />
       ))}
       {pasteForm || form || (
         <div className="crew-prices__more">

@@ -1,6 +1,7 @@
 import { uncostedItemsText } from '../lib/caseProfit.ts'
-import { expectedMargin, marginTitle, quotedMarginName } from '../lib/expenses.ts'
-import { type DraftItem, draftMargin } from '../lib/items.ts'
+import { marginTitle, quotedMarginName } from '../lib/expenses.ts'
+import type { DraftItem } from '../lib/items.ts'
+import { knownMarginText, lowestPercent, quoteMargin } from '../lib/knownMargin.ts'
 import { useTargetMargin } from '../lib/targetMargin.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import Money from './Money.tsx'
@@ -8,13 +9,21 @@ import Money from './Money.tsx'
 type Props = { name?: string; drafts: DraftItem[]; discount: number; editable: boolean }
 
 function QuoteMargin({ name = quotedMarginName, drafts, discount, editable }: Props) {
-  const { revenue, cost, missingCost, missingTrades } = draftMargin(drafts, discount)
+  const figures = quoteMargin(drafts, discount)
+  const { cost, missingCost, missingTrades, unpriced, margin, known } = figures
   const target = useTargetMargin()
   const wide = useWideScreen()
+  const unpricedText = unpriced > 0 ? `還有 ${unpriced} 項沒填單價，填了才算進毛利` : ''
+  if (cost === 0 && unpriced > 0 && drafts.some(({ unitCost }) => unitCost?.trim())) {
+    return (
+      <section className="stack" aria-label={name}>
+        <p className="hint">{unpricedText}</p>
+      </section>
+    )
+  }
   if (cost === 0) {
     return editable ? <p className="hint">{wide ? '打開「成本與毛利」填成本單價' : '點項目填「成本單價」'}，算出{name}（只有你看得到）。</p> : null
   }
-  const margin = expectedMargin(revenue, cost, missingCost > 0)
   return (
     <section className="stack" aria-label={name}>
       <dl className="figure-list">
@@ -30,9 +39,11 @@ function QuoteMargin({ name = quotedMarginName, drafts, discount, editable }: Pr
         </div>
       </dl>
       {missingCost > 0 && <p className="text-warning">{uncostedItemsText(missingCost, missingTrades)}</p>}
-      {margin && margin.percent !== null && margin.percent < target && (
+      {unpricedText && <p className="hint">{unpricedText}</p>}
+      {known && <p>{knownMarginText(figures)}</p>}
+      {lowestPercent(figures) < target && (
         <p className="notice notice--warning" role="status">
-          {name}低於 {target}%，送出前再確認一次單價。
+          {(margin?.percent ?? target) < target ? name : '填了成本的項目，毛利'}低於 {target}%，送出前再確認一次單價。
         </p>
       )}
     </section>

@@ -31,7 +31,7 @@ const byTime = (a: Appointment, b: Appointment) => (a.startsAt || '99').localeCo
 export function quickCases(cases: Pick<Case, 'id' | 'name'>[], visits: Appointment[], crews: CrewAssignment[], day: string): QuickCase[] {
   const reasons = new Map<number, string>()
   const add = (caseId: number, reason: string) => reasons.has(caseId) || reasons.set(caseId, reason)
-  visits.filter((visit) => !visit.intakeId).sort(byTime).forEach((visit) => add(visit.caseId, ['今天', visit.startsAt, visit.title || '見業主'].filter(Boolean).join(' ')))
+  visits.filter((visit) => !visit.intakeId && !visit.moving).sort(byTime).forEach((visit) => add(visit.caseId, ['今天', visit.startsAt, visit.title || '見業主'].filter(Boolean).join(' ')))
   scheduledCrewsOnDay(crews, day).forEach((crew) => add(crew.caseId, `今天有${crew.trade}`))
   const named = (id: number) => cases.find((c) => c.id === id)
   const today = [...reasons].flatMap(([id, reason]) => {

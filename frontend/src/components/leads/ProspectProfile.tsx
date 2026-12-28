@@ -20,6 +20,7 @@ import ProspectFacts from './ProspectFacts.tsx'
 import ProspectPhotos from './ProspectPhotos.tsx'
 import { useProspectActions } from './useProspectActions.tsx'
 import { errorMessage } from '../../api/request.ts'
+import { movingText } from '../../lib/appointments.ts'
 import { formatDay } from '../../lib/dateText.ts'
 
 function StepTape({ lead }: { lead: Lead }) {
@@ -186,7 +187,7 @@ function ProspectProfile({ prospect, headed, onChanged }: Props) {
           <h3 className="section-title">見面與筆記</h3>
           {(meeting || canArrange) && (
             <div className="prospect-meeting__when">
-              <span>{meeting ? `${[formatDay(meeting.startsOn), meeting.startsAt].filter(Boolean).join(' ')} ${meeting.title}` : lead?.metOn ? `${formatDay(lead.metOn)}見過` : '還沒約'}</span>
+              <span>{meeting ? `${[formatDay(meeting.startsOn), meeting.startsAt].filter(Boolean).join(' ')} ${meeting.title}` : lead?.metOn ? `${formatDay(lead.metOn)}見過` : intake?.meetingMoving ? `${formatDay(intake.meetingOn ?? '')}的見面，${movingText}` : '還沒約'}</span>
               {canArrange && !form && (
                 <button type="button" className="button button--secondary button--small" onClick={openMeeting}>
                   {meeting || lead?.metOn ? '改見面時間' : '約好了，記時間'}

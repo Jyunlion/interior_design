@@ -3,7 +3,7 @@ import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
 import { spaceLabel } from '../lib/itemSpaces.ts'
 import InstallmentChanges from './InstallmentChanges.tsx'
 import WordingChanges from './WordingChanges.tsx'
-import { designCreditChanged, nothingChanged, signedMoney, totalDeltaText } from '../lib/quoteDiff.ts'
+import { designCreditChanged, nothingChanged, removedItems, signedMoney, totalDeltaText } from '../lib/quoteDiff.ts'
 import '../styles/quote-diff.css'
 
 function itemLabel(item: QuoteDiffItem): string {
@@ -82,6 +82,7 @@ function PriceRow({ label, before, after, sign = 1 }: { label: string; before: n
 
 function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }) {
   const { designCreditBefore = 0, designCreditAfter = 0, taxBefore = 0, taxAfter = 0 } = diff
+  const { later, gone } = removedItems(diff)
   return (
     <details className="quote-diff" open={open}>
       <summary className="quote-diff__summary">
@@ -91,7 +92,8 @@ function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }
       <div className="stack quote-diff__body">
         {nothingChanged(diff) && <p className="muted">項目、金額、條款與付款分期都和上一版相同。</p>}
         <DiffList title={`新增 ${diff.added.length} 項`} items={diff.added} sign={1} />
-        <DiffList title={`移除 ${diff.removed.length} 項`} items={diff.removed} sign={-1} />
+        <DiffList title={`之後再做 ${later.length} 項`} items={later} sign={-1} />
+        <DiffList title={`移除 ${gone.length} 項`} items={gone} sign={-1} />
         {diff.changed.length > 0 && (
           <div className="quote-diff__group">
             <h3 className="quote-diff__heading">調整 {diff.changed.length} 項</h3>
@@ -120,7 +122,7 @@ function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }
             {unbrokenMoney(diff.totalBefore)} → {unbrokenMoney(diff.totalAfter)}
           </span>
         </p>
-        {diff.exclusions && <WordingChanges title="不含的項目" changes={diff.exclusions} />}
+        {diff.exclusions && <WordingChanges title="不含的項目" changes={diff.exclusions} addedLabel="這版不含" removedLabel="不再列不含" />}
         {diff.terms && <WordingChanges title="備註與條款" changes={diff.terms} />}
         {diff.termsChanged && !diff.terms && !diff.exclusions?.moved && <p>備註與條款只改了順序或編號</p>}
         {diff.installments && <InstallmentChanges changes={diff.installments} />}

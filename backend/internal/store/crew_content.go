@@ -21,6 +21,8 @@ const (
 	CrewSectionOutlets   CrewContentSection = "outlets"
 	CrewSectionCabinets  CrewContentSection = "cabinets"
 	CrewSectionLights    CrewContentSection = "lights"
+	CrewSectionDoors     CrewContentSection = "doors"
+	CrewSectionAircons   CrewContentSection = "aircons"
 	CrewSectionPins      CrewContentSection = "pins"
 	CrewSectionDrawings  CrewContentSection = "drawings"
 )
@@ -32,6 +34,8 @@ type CrewContent struct {
 
 	Cabinets []CrewCabinetLine `json:"cabinets"`
 	Lights   []CrewLightLine   `json:"lights"`
+	Doors    []CrewDoorLine    `json:"doors"`
+	Aircons  []CrewAirconLine  `json:"aircons"`
 	Pins     []CrewPinMark     `json:"pins"`
 
 	pinnables []crewPinnable
@@ -49,6 +53,8 @@ type CrewContentChange struct {
 
 	Cabinets *BeforeAfter[[]CrewCabinetLine] `json:"cabinets,omitempty"`
 	Lights   *BeforeAfter[[]CrewLightLine]   `json:"lights,omitempty"`
+	Doors    *BeforeAfter[[]CrewDoorLine]    `json:"doors,omitempty"`
+	Aircons  *BeforeAfter[[]CrewAirconLine]  `json:"aircons,omitempty"`
 	Pins     []CrewPinChange                 `json:"pins,omitempty"`
 }
 
@@ -71,6 +77,8 @@ type CrewDoneChange struct {
 	OutletsWaiting  ListWaitingFor `json:"outletsWaiting,omitempty"`
 	CabinetsWaiting ListWaitingFor `json:"cabinetsWaiting,omitempty"`
 	LightsWaiting   ListWaitingFor `json:"lightsWaiting,omitempty"`
+	DoorsWaiting    ListWaitingFor `json:"doorsWaiting,omitempty"`
+	AirconsWaiting  ListWaitingFor `json:"airconsWaiting,omitempty"`
 }
 
 type UnseenCrewChange struct {
@@ -95,6 +103,8 @@ type crewContentScan struct {
 	OutletsWaiting  ListWaitingFor `json:"outletsWaiting"`
 	CabinetsWaiting ListWaitingFor `json:"cabinetsWaiting"`
 	LightsWaiting   ListWaitingFor `json:"lightsWaiting"`
+	DoorsWaiting    ListWaitingFor `json:"doorsWaiting"`
+	AirconsWaiting  ListWaitingFor `json:"airconsWaiting"`
 }
 
 type crewWithUnseenContent struct {
@@ -112,6 +122,10 @@ var (
 	electricalCrew = `a.trade LIKE '%` + electricalTrade + `%'`
 	cabinetCrew    = `a.trade ~ '木|系統|廚'`
 	lightingCrew   = `a.trade ~ '` + electricalTrade + `|` + lightingTradeWord + `'`
+
+	doorCrew = `a.trade ~ '木|` + doorTradeWord + `'`
+
+	airconCrew = `a.trade ~ '` + electricalTrade + `|` + airconTradeWords + `'`
 
 	draftOutlets = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity,
 			'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id) FROM case_outlets o WHERE o.case_id = a.case_id), '[]')`
@@ -135,12 +149,20 @@ var (
 	draftLights = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', g.id, 'space', g.space, 'kind', g.kind, 'quantity', g.quantity, 'lengthCm', g.length_cm, 'watts', g.watts, 'kelvin', g.kelvin,
 			'purpose', g.purpose, 'model', g.model, 'hole', g.hole, 'note', g.note) ORDER BY g.id) FROM case_lights g WHERE g.case_id = a.case_id), '[]')`
 
-	crewContentUntilPins = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentCabined + crewContentLights(confirmedLights) + ` || jsonb_build_object('pins', `
+	confirmedDoors = `CASE WHEN rl.sent_lines = '[]' THEN '[]' ELSE (SELECT jsonb_agg(line - 'clientNote' - 'addedByClient' ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(rc.lines::jsonb) line) END`
+
+	draftDoors = `COALESCE((SELECT jsonb_agg(jsonb_build_object(` + doorJSON + `) ORDER BY r.id) FROM case_doors r WHERE r.case_id = a.case_id), '[]')`
+
+	confirmedAircons = `CASE WHEN rl.sent_lines = '[]' THEN '[]' ELSE (SELECT jsonb_agg(line - 'clientNote' - 'addedByClient' ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(rc.lines::jsonb) line) END`
+
+	draftAircons = `COALESCE((SELECT jsonb_agg(jsonb_build_object(` + airconJSON + `) ORDER BY r.id) FROM case_aircons r WHERE r.case_id = a.case_id), '[]')`
+
+	crewContentUntilPins = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentCabined + crewContentLights(confirmedLights) + crewContentDoors(confirmedDoors) + crewContentAircons(confirmedAircons) + ` || jsonb_build_object('pins', `
 
 	crewContentNow         = crewContentUntilPins + crewPinMarks + `)` + crewContentEnd
 	crewContentOnce        = `(SELECT ` + crewContentNow + ` AS now OFFSET 0)`
 	crewContentOncePerCase = strings.ReplaceAll(crewContentOnce, `a.case_id`, `cases.id`)
-	crewContentPlanned     = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentCabined + crewContentLights(draftLights) + crewContentEnd
+	crewContentPlanned     = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentCabined + crewContentLights(draftLights) + crewContentDoors(draftDoors) + crewContentAircons(draftAircons) + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
 
@@ -159,7 +181,7 @@ var (
 var (
 	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `, 'pinnables', ` + crewPinnablesOf("a.case_id") + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
-				` + listWaitingOf("case_outlet_lists", ShareOutlets) + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists", ShareCabinets) + `, 'lightsWaiting', ` + listWaitingOf("case_light_lists", ShareLights) + `) END
+				` + listWaitingOf("case_outlet_lists", ShareOutlets) + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists", ShareCabinets) + `, 'lightsWaiting', ` + listWaitingOf("case_light_lists", ShareLights) + `, 'doorsWaiting', ` + listWaitingOf("case_door_lists", ShareDoors) + `, 'airconsWaiting', ` + listWaitingOf("case_aircon_lists", ShareAircons) + `) END
 		FROM crew_content_views v CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.crew_assignment_id = a.id AND CASE WHEN ` + crewWorkOpen + ` THEN v.shown ELSE v.done END <> '' AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
 
@@ -168,13 +190,36 @@ var (
 		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayIn("cases", "a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
 			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnablesOf("cases.id") + `) ORDER BY a.starts_on, a.id)
 		FROM crew_content_views v JOIN ` + siteVisits + ` a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOncePerCase + ` content
-		WHERE v.case_id = cases.id AND a.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
+		WHERE v.case_id = cases.id AND a.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `
+			AND a.starts_on <= ? AND (a.done_at IS NOT NULL OR a.ends_on >= ?))
 	END`
 )
+
+func unseenCrewContentArgs(today string) []any {
+	return []any{lastDayToRemindCrew(today), firstDayToRemindCrew(today)}
+}
+
+func lastDayToRemindCrew(today string) string {
+	return shiftDate(today, CrewReadinessWithinDays)
+}
+
+func firstDayToRemindCrew(today string) string {
+	return shiftDate(today, -overdueCrewReportDays)
+}
 
 func crewContentLights(lines string) string {
 	return ` || CASE WHEN ` + lightingCrew + ` THEN COALESCE((SELECT jsonb_build_object('lights', ` + lines + `) FROM case_light_confirmations lc JOIN case_light_lists ll ON ll.case_id = lc.case_id
 		WHERE lc.case_id = a.case_id ORDER BY lc.version DESC LIMIT 1), '{}') ELSE '{}' END`
+}
+
+func crewContentDoors(lines string) string {
+	return ` || CASE WHEN ` + doorCrew + ` THEN COALESCE((SELECT jsonb_build_object('doors', ` + lines + `) FROM case_door_confirmations rc JOIN case_door_lists rl ON rl.case_id = rc.case_id
+		WHERE rc.case_id = a.case_id ORDER BY rc.version DESC LIMIT 1), '{}') ELSE '{}' END`
+}
+
+func crewContentAircons(lines string) string {
+	return ` || CASE WHEN ` + airconCrew + ` THEN COALESCE((SELECT jsonb_build_object('aircons', ` + lines + `) FROM case_aircon_confirmations rc JOIN case_aircon_lists rl ON rl.case_id = rc.case_id
+		WHERE rc.case_id = a.case_id ORDER BY rc.version DESC LIMIT 1), '{}') ELSE '{}' END`
 }
 
 func listWaitingOf(states string, kind ShareKind) string {
@@ -204,6 +249,12 @@ func (before *CrewContent) changeTo(after CrewContent, trade string) *CrewConten
 	if installsLights(trade) {
 		change.Lights = changeBetween(append([]CrewLightLine{}, before.Lights...), append([]CrewLightLine{}, after.Lights...))
 	}
+	if hangsDoors(trade) {
+		change.Doors = changeBetween(append([]CrewDoorLine{}, before.Doors...), append([]CrewDoorLine{}, after.Doors...))
+	}
+	if installsAircons(trade) {
+		change.Aircons = changeBetween(append([]CrewAirconLine{}, before.Aircons...), append([]CrewAirconLine{}, after.Aircons...))
+	}
 	if buildsCabinets(trade) {
 		change.Cabinets = cabinetsBetween(before.Cabinets, after.Cabinets, trade)
 	}
@@ -231,6 +282,12 @@ func (change CrewContentChange) sections() []CrewContentSection {
 	}
 	if change.Lights != nil {
 		sections = append(sections, CrewSectionLights)
+	}
+	if change.Doors != nil {
+		sections = append(sections, CrewSectionDoors)
+	}
+	if change.Aircons != nil {
+		sections = append(sections, CrewSectionAircons)
 	}
 	if change.Cabinets != nil {
 		sections = append(sections, CrewSectionCabinets)
@@ -270,6 +327,12 @@ func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
 	if scan.Done.Lights == nil {
 		scan.Planned.Lights, scan.Now.Lights = nil, nil
 	}
+	if scan.Done.Doors == nil {
+		scan.Planned.Doors, scan.Now.Doors = nil, nil
+	}
+	if scan.Done.Aircons == nil {
+		scan.Planned.Aircons, scan.Now.Aircons = nil, nil
+	}
 	if change := scan.Done.changeTo(scan.Planned, a.Trade); change != nil {
 		a.DoneChange = &CrewDoneChange{CrewContentChange: *change}
 		if change.Outlets != nil {
@@ -281,6 +344,12 @@ func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
 		if change.Lights != nil {
 			a.DoneChange.LightsWaiting = scan.LightsWaiting
 		}
+		if change.Doors != nil {
+			a.DoneChange.DoorsWaiting = scan.DoorsWaiting
+		}
+		if change.Aircons != nil {
+			a.DoneChange.AirconsWaiting = scan.AirconsWaiting
+		}
 	}
 	if scan.OutletsWaiting == ListNotSent {
 		scan.Now.Outlets = scan.Done.Outlets
@@ -290,6 +359,12 @@ func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
 	}
 	if scan.LightsWaiting != "" {
 		scan.Now.Lights = scan.Done.Lights
+	}
+	if scan.DoorsWaiting != "" {
+		scan.Now.Doors = scan.Done.Doors
+	}
+	if scan.AirconsWaiting != "" {
+		scan.Now.Aircons = scan.Done.Aircons
 	}
 	change := scan.Done.changeTo(scan.Now, a.Trade)
 	if change == nil {
@@ -411,5 +486,5 @@ func unseenCrewChanges(raw sql.NullString, today string) ([]UnseenCrewChange, er
 }
 
 func crewNeedsReminder(startsOn, endsOn string, rework bool, today string) bool {
-	return startsOn <= shiftDate(today, CrewReadinessWithinDays) && (rework || endsOn >= shiftDate(today, -overdueCrewReportDays))
+	return startsOn <= lastDayToRemindCrew(today) && (rework || endsOn >= firstDayToRemindCrew(today))
 }

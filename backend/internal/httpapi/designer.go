@@ -22,6 +22,8 @@ type quoteItemsRequest struct {
 
 	ApplyDesignCredit *bool    `json:"applyDesignCredit"`
 	Exclusions        []string `json:"exclusions"`
+
+	LeftOut []domain.LeftOutItem `json:"leftOut"`
 }
 
 type paymentsRequest struct {
@@ -85,6 +87,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/reports/accepted-margins.csv":            a.exportAcceptedMargins,
 		"GET /api/cash-flow":                               a.cashFlow,
 		"GET /api/workload":                                a.workload,
+		"GET /api/year-goal":                               a.yearGoal,
+		"PUT /api/year-goal":                               a.saveYearGoal,
 		"PUT /api/cash-balance":                            a.saveCashBalance,
 		"GET /api/studio-costs":                            a.listStudioCosts,
 		"POST /api/studio-costs":                           a.createStudioCost,
@@ -100,6 +104,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}":                              a.getCase,
 		"PUT /api/cases/{id}":                              a.updateCase,
 		"GET /api/cases/{id}/final-design":                 listAction(a.store.CaseFinalDesign),
+		"GET /api/cases/{id}/handbook":                     listAction(a.store.Handbook),
+		"PUT /api/cases/{id}/handbook":                     listInput(a.store.ChooseHandbook),
+		"POST /api/cases/{id}/handbook/issue":              listInput(a.store.IssueHandbook),
 		"GET /api/cases/{id}/link-opens":                   a.listLinkOpens,
 		"DELETE /api/cases/{id}":                           a.deleteCase,
 		"GET /api/cases/{id}/export":                       a.exportCase,
@@ -126,6 +133,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
 		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
 		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
+		"GET /api/catalog/price-adjust":                    a.lastCatalogAdjustment,
+		"POST /api/catalog/price-adjust/{id}/undo":         listAction(a.store.UndoCatalogAdjustment),
 		"POST /api/catalog/price-check":                    inputAction(a.store.CheckCatalogPrices),
 		"POST /api/catalog/price-check/quotes":             inputAction(a.store.RepriceQuotes),
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
@@ -164,6 +173,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
 		"PUT /api/cases/{id}/payment-outlook":              a.setPaymentOutlook,
+		"GET /api/cases/{id}/cash-gap":                     a.caseCashGap,
+		"PUT /api/cases/{id}/installment-terms":            a.changeInstallmentTerms,
 		"POST /api/payments/{id}/request":                  a.requestPayment,
 		"PUT /api/payments/{id}/due-on":                    a.setPaymentDue,
 		"POST /api/payments/{id}/withdraw":                 a.withdrawPaymentRequest,
@@ -200,6 +211,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerLeftoverVisits(mux)
 	a.registerPeerShare(mux)
 	a.registerSiteWall(mux)
+	a.registerNeighborNotice(mux)
 	a.registerRepairs(mux)
 	a.registerDefectReports(mux)
 	a.registerClientRequests(mux)
@@ -208,12 +220,16 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerDesignSteps(mux)
 	a.registerCrewPhotoItems(mux)
 	a.registerWorkStandards(mux)
+	a.registerTakeOver(mux)
+	a.registerLeaveSite(mux)
 	a.registerCrewClaims(mux)
 	a.registerCrewPrices(mux)
 	a.registerCrewStandIns(mux)
 	a.registerPhoneAgreements(mux)
 	a.registerCaseKeys(mux)
 	a.registerMoveIn(mux)
+	a.registerArrangements(mux)
+	a.registerFurnishings(mux)
 	a.registerDrawingSet(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
@@ -232,6 +248,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerOutlets(mux)
 	a.registerCabinets(mux)
 	a.registerLights(mux)
+	a.registerDoors(mux)
+	a.registerAircons(mux)
 	mux.HandleFunc("GET /api/cases/{id}/spaces", a.requireDesigner(listAction(a.store.CaseSpaces)))
 	mux.HandleFunc("GET /api/cases/{id}/rooms", a.requireDesigner(listAction(a.store.CaseRooms)))
 	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))
@@ -276,7 +294,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)
 	a.registerLeads(mux)
+	a.registerDesignBoard(mux)
 	a.registerStopNotices(mux)
+	a.registerAwayPeriods(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {
@@ -415,6 +435,11 @@ func (a *api) adjustCatalogPrices(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, result, err)
 }
 
+func (a *api) lastCatalogAdjustment(w http.ResponseWriter, r *http.Request) {
+	last, err := a.store.LastCatalogAdjustment(r.Context())
+	respond(w, http.StatusOK, last, err)
+}
+
 func (a *api) updateCatalogItem(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -512,7 +537,7 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{
-		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit, Exclusions: request.Exclusions,
+		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit, Exclusions: request.Exclusions, LeftOut: request.LeftOut,
 	})
 	respond(w, http.StatusOK, quote, err)
 }

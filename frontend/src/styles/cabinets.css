@@ -70,3 +70,7 @@
 .checkbox .cabinet-line {
   padding-block: 6px;
 }
+
+.text-picks {
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+}

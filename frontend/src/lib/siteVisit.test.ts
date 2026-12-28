@@ -17,6 +17,17 @@ describe('到場清單', () => {
     expect(visitGroups(from({}))).toEqual([])
   })
 
+  it('還沒開工的新客人先問第一次見面要問的、量現場，做過的打勾，不算進日誌沒帶的', () => {
+    const fresh = visitGroups(from({ newCase: { measuredSpaces: 0, questionsLeft: 17, met: false } }))
+    expect(fresh.map(({ kind, sections }) => [kind, ...sections.flatMap(({ lines }) => lines.map(({ title, done, action }) => [title, done, action]))])).toEqual([
+      ['ask', ['第一次見面要問的', false, { kind: 'link', to: '/cases/7/first-meeting?from=visit', label: '問' }]],
+      ['measure', ['丈量現場', false, { kind: 'link', to: '/cases/7/measurements', label: '量' }]],
+    ])
+    const after = from({ newCase: { measuredSpaces: 3, questionsLeft: 5, met: true }, measures: [{ space: '主臥', gaps: [{ of: 'window', side: 'height' }] }] })
+    expect(openLines(visitGroups(after)).map(({ title }) => title)).toEqual(['主臥：窗高'])
+    expect(visitLog(after).leftOut).toBe(false)
+  })
+
   it('明天就蓋住的先拍，不急的排在要看的後面', () => {
     expect(kinds(from({ crews: [plumber], photos: [pipes] }))).toEqual(['shoot', 'look'])
     expect(kinds(from({ crews: [plumber], photos: [{ ...pipes, coveredBy: { trade: '木作', entersOn: '2026-12-26' } }] }))).toEqual(['look', 'shoot'])
@@ -53,6 +64,13 @@ describe('到場清單', () => {
     expect(log).toEqual({ lines: ['今天到工地看了水電：水平一致。', '也拍了水電封起來前的照片：冷熱水管。'], leftOut: true })
     expect(readVisitLog({ siteVisit: log })).toEqual(log)
     expect(readVisitLog({ siteVisit: { lines: [1] } })).toBeNull()
+  })
+
+  it('請前面師傅回來改的寫出在等誰，說改好了的要到現場看', () => {
+    const issue = { id: 5, trade: '木作', crewName: '老林', description: '出線盒歪了', waiting: false, answered: true, fixTrade: '水電' }
+    const lines = (fixState: 'waiting' | 'reported') => visitGroups(from({ issues: [{ ...issue, fixState }] })).flatMap(({ sections }) => sections.flatMap((section) => section.lines.map(({ detail, done }) => [detail, done])))
+    expect(lines('waiting')).toEqual([['木作 老林，等水電回來改', true]])
+    expect(lines('reported')).toEqual([['木作 老林，水電說改好了，看過再確認', false]])
   })
 
   it('內建的拍照清單先問要不要用，用了才算進還差幾件，工作室自己的直接列', () => {

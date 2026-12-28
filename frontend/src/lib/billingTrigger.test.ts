@@ -69,6 +69,7 @@ describe('billing trigger labels', () => {
     const ready = { ...milestone, name: '木作進場', trigger: { kind: 'trade_start' as const, trade: '木作', metOn: '2026-12-08', ready: true } }
     expect(metConditionText(ready)).toBe('木作進場 12/8')
     expect(triggerSettingLabel({ kind: 'trade_start', trade: '油漆', ready: false })).toBe('請款時機：油漆進場')
+    expect(triggerSettingLabel({ kind: 'trade_start', trade: '油漆', ready: false, implied: true })).toBe('請款時機：油漆進場（照期名）')
   })
 
   it('names the quote confirmation for the first milestone', () => {

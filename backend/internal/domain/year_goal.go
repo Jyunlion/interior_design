@@ -1,0 +1,158 @@
+package domain
+
+import (
+	"cmp"
+	"slices"
+	"time"
+)
+
+type YearCaseUnsure string
+
+const (
+	YearCaseCounted      YearCaseUnsure = ""
+	YearCaseFewExpenses  YearCaseUnsure = "few_expenses"
+	YearCaseNoCosts      YearCaseUnsure = "no_costs"
+	YearCaseNoFinish     YearCaseUnsure = "no_finish"
+	YearCaseNoAcceptance YearCaseUnsure = "no_acceptance"
+	YearCaseNoQuote      YearCaseUnsure = "no_quote"
+)
+
+type YearCaseInput struct {
+	ID         int64
+	Name       string
+	AcceptedOn string
+	Archived   bool
+	Finished   bool
+	FinishOn   string
+	Recent     bool
+	HasQuote   bool
+	DesignFees int64
+	Money      CaseProfitInput
+}
+
+type YearCase struct {
+	CaseID    int64          `json:"caseId"`
+	CaseName  string         `json:"caseName"`
+	Completed bool           `json:"completed"`
+	On        string         `json:"on"`
+	Profit    int64          `json:"profit"`
+	AtMost    bool           `json:"atMost"`
+	Unsure    YearCaseUnsure `json:"unsure,omitempty"`
+}
+
+type UsualCase struct {
+	Profit   int64 `json:"profit"`
+	Cases    int   `json:"cases"`
+	Finished bool  `json:"finished"`
+}
+
+type YearCases struct {
+	Done     []YearCase `json:"done"`
+	InHand   []YearCase `json:"inHand"`
+	NextYear []YearCase `json:"nextYear"`
+	Unsure   []YearCase `json:"unsure"`
+	Usual    UsualCase  `json:"usual"`
+}
+
+func YearCasesOf(cases []YearCaseInput, today string) YearCases {
+	year := YearCases{Done: []YearCase{}, InHand: []YearCase{}, NextYear: []YearCase{}, Unsure: []YearCase{}}
+	finished, open := []int64{}, []int64{}
+	thisYear := today[:4]
+	for _, input := range cases {
+		found := input.read(today)
+		sized := found.Unsure == YearCaseCounted || found.Unsure == YearCaseNoFinish
+		if sized && input.Recent {
+			finished = append(finished, found.Profit+input.DesignFees)
+		}
+		if sized && !found.Completed && !found.AtMost {
+			open = append(open, found.Profit+input.DesignFees)
+		}
+		switch {
+		case input.AcceptedOn != "" && input.AcceptedOn[:4] != thisYear, !input.HasQuote && !input.missesQuote():
+		case found.Unsure != YearCaseCounted:
+			year.Unsure = append(year.Unsure, found)
+		case found.Completed:
+			year.Done = append(year.Done, found)
+		case found.On[:4] > thisYear:
+			year.NextYear = append(year.NextYear, found)
+		default:
+			year.InHand = append(year.InHand, found)
+		}
+	}
+	for _, listed := range [][]YearCase{year.Done, year.InHand, year.NextYear, year.Unsure} {
+		slices.SortStableFunc(listed, func(a, b YearCase) int {
+			return cmp.Or(cmp.Compare(a.On, b.On), cmp.Compare(a.CaseID, b.CaseID))
+		})
+	}
+	year.Usual = usualCaseOf(finished, open)
+	return year
+}
+
+func (input YearCaseInput) missesQuote() bool {
+	return input.AcceptedOn != "" && input.DesignFees == 0
+}
+
+func (input YearCaseInput) read(today string) YearCase {
+	found := YearCase{CaseID: input.ID, CaseName: input.Name, Completed: input.AcceptedOn != "" || input.Archived}
+	if !input.HasQuote {
+		found.On, found.Unsure = input.AcceptedOn, YearCaseNoQuote
+		return found
+	}
+	profit := CaseProfitOf(input.Money)
+	found.Profit = profit.Profit
+	if found.Completed {
+		found.On = input.AcceptedOn
+		found.AtMost = profit.stillOwes()
+		switch {
+		case input.AcceptedOn == "":
+			found.Unsure = YearCaseNoAcceptance
+		case !input.recordedEnough(profit):
+			found.Unsure = YearCaseFewExpenses
+		}
+		return found
+	}
+	found.On, found.AtMost = max(input.FinishOn, today), profit.AtMost
+	if input.Finished {
+		found.On = today
+	}
+	switch {
+	case profit.Cost <= 0:
+		found.Unsure = YearCaseNoCosts
+	case !input.Finished && input.FinishOn == "":
+		found.On, found.Unsure = "", YearCaseNoFinish
+	}
+	return found
+}
+
+func (input YearCaseInput) recordedEnough(profit CaseProfit) bool {
+	switch CaseLookbackOf(input.Money).Reading {
+	case LookbackReadable:
+		return true
+	case LookbackNothingCost:
+		return profit.Cost*100 >= profit.Revenue*leastRecordedPercent
+	case LookbackNothingYet, LookbackTooFew:
+	}
+	return false
+}
+
+func (p CaseProfit) stillOwes() bool {
+	return slices.ContainsFunc(p.Trades, func(trade TradeProfit) bool {
+		return trade.PendingClaims+trade.AgreedLeft > 0 || trade.OpenOrders > 0 || trade.MaterialsMissing
+	})
+}
+
+func usualCaseOf(finished, open []int64) UsualCase {
+	from, usual := finished, UsualCase{Finished: true}
+	if len(finished) < habitCasesNeeded {
+		from, usual.Finished = append(finished, open...), false
+	}
+	if len(from) < habitCasesNeeded {
+		return UsualCase{}
+	}
+	usual.Cases, usual.Profit = len(from), middleOf(from)
+	return usual
+}
+
+func FinishOfNewCase(today time.Time, weeks int) time.Time {
+	return today.AddDate(0, 0, weeks*7-1)
+}

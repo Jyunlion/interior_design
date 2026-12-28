@@ -2,6 +2,10 @@ import type { Case } from '../api/types.ts'
 import { fullDate, taipeiDay } from './dateText.ts'
 import { daysBetween } from './todos.ts'
 
+export function daysPastFinish(c: Case, today: string): number {
+  return c.summary.delayRisks?.length ? 0 : finishOverdueDays(c, today)
+}
+
 export type PlannedDates = Pick<Case, 'startOn' | 'finishOn'> & { acceptedAt?: string | null }
 
 export type PlanStatus = { text: string; late: boolean }

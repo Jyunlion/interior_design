@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type SelectionStatus string
@@ -37,6 +39,8 @@ type NewSelectionInput struct {
 	SelectionInput
 	DecideBy *string `json:"decideBy"`
 	LeadDays *int    `json:"leadDays"`
+
+	ClientItemID int64 `json:"clientItemId"`
 }
 
 type SelectionTradeInput struct {
@@ -87,6 +91,9 @@ type Selection struct {
 
 	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
 
+	ClientBuys bool `json:"clientBuys,omitempty"`
+	Furnishing bool `json:"furnishing,omitempty"`
+
 	Decision     *SelectionDecision `json:"decision,omitempty"`
 	LeadDays     *int               `json:"leadDays,omitempty"`
 	decideSeenOn string
@@ -117,6 +124,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		selection.Seen = nil
 		selection.Decision = selection.Decision.forClient()
 		selection.LeadDays = nil
+		selection.Furnishing = domain.FurnishingFitOf(selection.Trade, selection.Item) == domain.FurnishingYes
 		shown[i] = selection
 	}
 	return shown
@@ -181,7 +189,7 @@ var selectionColumns = `id, case_id, location, item, spec, note, status, confirm
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
 	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit,
 	` + quotedLineOf("material_selections") + `, quoted_at IS NOT NULL, ` + selectionUnaskedOf("material_selections") + ` AS unasked,
-	seen_vendor, seen_price, seen_unit`
+	seen_vendor, seen_price, seen_unit, ` + clientBuysOf("material_selections")
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
@@ -195,7 +203,7 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
 		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit,
-		&quoted, &quotedBefore, &selection.Unasked, &seen.Vendor, &seen.Price, &seen.Unit}
+		&quoted, &quotedBefore, &selection.Unasked, &seen.Vendor, &seen.Price, &seen.Unit, &selection.ClientBuys}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
@@ -269,6 +277,11 @@ func (s *Store) CreateSelections(ctx context.Context, caseID int64, inputs []New
 			return err
 		}
 		for i, selection := range selections {
+			if selection.ClientItemID != 0 {
+				if err := letClientItemHaveOptions(ctx, tx, caseID, selection.ClientItemID, ids[i]); err != nil {
+					return err
+				}
+			}
 			if selection.DecideBy == nil {
 				continue
 			}
@@ -326,11 +339,18 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 		if err != nil {
 			return err
 		}
+		var before FurnishingRef
+		if err := tx.QueryRowContext(ctx, `SELECT location, item FROM material_selections WHERE id = ?`, id).Scan(&before.Space, &before.Name); err != nil {
+			return fmt.Errorf("read the name of a selection: %w", err)
+		}
 		dropLikesOfOtherSpec(tx, id, input.Spec)
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ?, quantity_milli = ?, unit = ? WHERE id = ?`,
 			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, input.QuantityMilli, input.Unit, id); err != nil {
 			return fmt.Errorf("update selection: %w", err)
+		}
+		if err := renameWish(ctx, tx, caseID, before, FurnishingRef{Space: input.Location, Name: input.Item}); err != nil {
+			return err
 		}
 		if err := detachSelectionPhotos(ctx, tx, id); err != nil {
 			return err
@@ -374,6 +394,9 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 			return err
 		}
 		if err := keepPinsOfPlace(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := keepClientItemOfPlace(ctx, tx, id); err != nil {
 			return err
 		}
 		keepFamilyCommentsOfPlace(tx, id)

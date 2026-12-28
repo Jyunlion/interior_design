@@ -29,6 +29,7 @@ describe('crewFocus', () => {
     ['past the last day without ever confirming', { ...crew, confirmedAt: null, endsOn: '2026-12-14' }, 'finish'],
     ['the last day itself, not confirmed', { ...crew, confirmedAt: null, endsOn: today }, 'confirm'],
     ['rework asked', { ...done, rework, punchItems: [punch] }, 'rework'],
+    ['rework asked of a crew that never reported done', { ...crew, endsOn: '2026-12-14', rework }, 'rework'],
     ['items left', { ...done, unfinished: [{ key: 'a', name: '插座', changeOrderNumber: 0 }] }, 'leftover'],
     ['defects waiting', { ...done, punchItems: [punch] }, 'punch'],
     ['photos still missing', { ...done, photoItems: [{ id: 1, name: '水管', photoIds: [] }] }, 'photos'],
@@ -64,7 +65,7 @@ describe('crewLayout', () => {
     expect(crewLayout('finish', { ...options, started: true, contentChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'contentUpdate'])
     const usual = crewLayout('go', options)
     expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
-    expect(usual.slice(usual.indexOf('drawings') + 2, usual.indexOf('drawings') + 4)).toEqual(['lights', 'cabinets'])
+    expect(usual.slice(usual.indexOf('drawings') + 2, usual.indexOf('drawings') + 6)).toEqual(['lights', 'doors', 'aircons', 'cabinets'])
   })
 
   it('offers more days right after reporting done once the last day is past', () => {

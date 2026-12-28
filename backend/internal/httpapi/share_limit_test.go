@@ -54,6 +54,20 @@ func TestWriteLimiterDoesNotSpendWhenAnyKeyIsFull(t *testing.T) {
 	}
 }
 
+func TestWriteLimiterStartsAgainWhenTheClockGoesBack(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	limiter := newWriteLimiter(func() time.Time { return now })
+	key := limitKey{name: "link:a", rule: limitRule{burst: 2, every: time.Minute}}
+	limiter.allow(key)
+	now = now.AddDate(0, 0, -20)
+	for i, want := range []bool{true, true, false} {
+		if allowed, _ := limiter.allow(key); allowed != want {
+			t.Errorf("request %d after the clock went back: allowed %v", i+1, allowed)
+		}
+	}
+}
+
 func TestWriteLimiterSweepsIdleKeys(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)

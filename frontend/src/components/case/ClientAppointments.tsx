@@ -5,6 +5,7 @@ import { appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import AwayWarning from '../AwayWarning.tsx'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -26,13 +27,13 @@ function emptyInput(today: string, title: string): AppointmentInput {
 
 function toInput(appointment: Appointment): AppointmentInput {
   const { startsOn, startsAt, title, place, note, agreed } = appointment
-  return { startsOn, startsAt, title, place, note, agreed }
+  return { startsOn, startsAt, title, place, note, agreed: agreed && !appointment.moving }
 }
 
-function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { caseData: Case; bookMeeting?: boolean; onChanged?: () => void }) {
+function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChanged }: { caseData: Case; bookMeeting?: boolean; moveVisit?: number; onChanged?: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
-  const rows = useRowEditors(bookMeeting ? 'new' : undefined)
+  const rows = useRowEditors(bookMeeting ? 'new' : moveVisit)
   const [firstTitle, setFirstTitle] = useState(bookMeeting ? '見面' : '')
   const isEditing = useLatestCallback(() => rows.anyOpen)
   const [showPast, setShowPast] = useState(false)
@@ -53,7 +54,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
     (failure) => setError(errorMessage(failure)),
   )
 
-  useEffect(() => (bookMeeting && section.current ? revealWhenSettled(section.current) : undefined), [bookMeeting])
+  useEffect(() => ((bookMeeting || moveVisit) && section.current ? revealWhenSettled(section.current) : undefined), [bookMeeting, moveVisit])
 
   function reload() {
     void load()
@@ -137,6 +138,7 @@ function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { case
                     initial={toInput(appointment)}
                     submitLabel="儲存"
                     replyNotice={appointment.reply !== null}
+                    moving={appointment.moving}
                     onSubmit={(input) => save(appointment.id, '已儲存', () => visitsApi.updateAppointment(appointment.id, input))}
                     onCancel={() => rows.close(appointment.id)}
                   />
@@ -195,7 +197,11 @@ function AppointmentRow({ caseData, appointment, today, link, leads, run, onNeed
       <AppointmentSummary appointment={appointment} today={today} casePlace={caseData.address} />
       <AppointmentReplyActions appointment={appointment} onResolved={onResolved} />
       <div className="card-foot">
-        {link || appointment.agreed ? (
+        {appointment.moving ? (
+          <button type="button" className={`button ${appointment.reply?.status === 'reschedule' ? 'button--secondary' : 'button--primary'} button--small`} onClick={onEdit}>
+            約新時間
+          </button>
+        ) : link || appointment.agreed ? (
           <a className={tone} href={lineShareUrl(appointmentMessage(caseData, appointment, link))} target="_blank" rel="noreferrer">
             傳 LINE 提醒
           </a>
@@ -224,7 +230,7 @@ function PastAppointment({ appointment, today, run, onResolved }: { appointment:
 }
 
 function AppointmentSummary({ appointment, today, casePlace = '' }: { appointment: Appointment; today: string; casePlace?: string }) {
-  const dayLabel = appointmentDayLabel(appointment.startsOn, today)
+  const dayLabel = !appointment.moving && appointmentDayLabel(appointment.startsOn, today)
   return (
     <>
       <div className="row">
@@ -256,11 +262,12 @@ type FormProps = {
   initial: AppointmentInput
   submitLabel: string
   replyNotice?: boolean
+  moving?: boolean
   onSubmit: (input: AppointmentInput) => Promise<boolean>
   onCancel: () => void
 }
 
-function AppointmentForm({ today, initial: current, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
+function AppointmentForm({ today, initial: current, submitLabel, replyNotice = false, moving = false, onSubmit, onCancel }: FormProps) {
   const [initial] = useState(current)
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -328,8 +335,10 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
           <input className="input" type="time" value={input.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
         </label>
       </div>
+      <AwayWarning day={input.startsOn} />
       {replyNotice && <p className="hint">改日期或時間會清掉業主的回覆，記得再傳 LINE 提醒。</p>}
-      {!(replyNotice && sameTime) && (
+      {moving && sameTime && <p className="hint">已經告訴業主這個時間要改。談好新的日期就改在上面；還是照原本的時間，就勾「已經跟業主約好了」。</p>}
+      {(moving || !(replyNotice && sameTime)) && (
         <label className="checkbox">
           <input type="checkbox" checked={agreed} onChange={(e) => setTicked(e.target.checked)} />
           已經跟業主約好了

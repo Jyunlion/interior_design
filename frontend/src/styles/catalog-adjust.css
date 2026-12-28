@@ -1,0 +1,62 @@
+.catalog-adjust__purpose .segmented__option {
+  padding-inline: 4px;
+}
+
+.catalog-adjust__count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.catalog-adjust__count p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.catalog-adjust__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+  border-block: 1px solid var(--rule);
+}
+
+.catalog-adjust__list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.catalog-adjust__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 0;
+}
+
+.catalog-adjust__row input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.catalog-adjust__row > span,
+.catalog-adjust__row .muted {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-adjust__row--clamped .muted {
+  color: var(--danger);
+}
+
+.catalog-adjust__trade {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

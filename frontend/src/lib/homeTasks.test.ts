@@ -30,6 +30,8 @@ const oneCase: Expected[] = [
   ['crewResults', 'now', '業主已回覆，還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
   ['crewReschedules', 'now', '水電 阿明 要改期：12/26（六）想改到 1/4（一）', lin({ crewReschedules: [asked('2026-12-26', '2027-01-04')] })],
   ['standInAnswers', 'now', '水電 12/26（六）：阿土可以，要改到 1/4（一）', lin({ standInAnswers: [{ assignmentId: 3, trade: '水電', crewName: '阿土', startsOn: '2026-12-26', endsOn: '2026-12-26', answer: 'other_dates', answerStartsOn: '2027-01-04' }] })],
+  ['crewFixes', 'now', '水電師傅說改好了，等你看過', lin({ crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'reported' }] })],
+  ['crewFixes', 'prepare', '等水電 老陳回來改', lin({ crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', crewName: '老陳', forTrade: '木作', state: 'waiting', sentOn: '2026-12-24' }] })],
   ['crewDatesUntold', 'prepare', '還沒告訴水電 阿明：12/25（五）改到 1/4（一）', lin({ crewDatesUntold: [untold('2027-01-04', '2026-12-25')] })],
   ['overduePayments', 'now', '請款逾期 12 天（2 筆）', lin({ overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2 })],
   ['transferReports', 'now', '業主已回報匯款，待確認 1 筆', lin({ pendingTransferReports: 1 })],
@@ -71,6 +73,7 @@ const oneCase: Expected[] = [
   ['warrantyCheckin', 'other', '保固 10 天後到期：林宅', lin({ warrantyCheckinDue: 1 }, { warranty: { startsOn: '2026-01-01', endsOn: '2027-01-01', daysLeft: 10, status: 'expiring' } })],
   ['crewInsurance', 'other', '師傅意外險快到期 1 位', lin({ crewInsuranceDue: 1 })],
   ['keysToCollect', 'other', '該收回的鑰匙：王師傅的大門鑰匙', lin({ keysToCollect: [{ holder: { kind: 'crew', name: '王師傅' }, names: ['大門鑰匙'], quantity: 1 }] })],
+  ['noticeOutdated', 'prepare', '日期改了，給鄰居的公告是舊的 1 份', lin({ noticeOutdated: true })],
   ['weeklyReport', 'send', '本週進度還沒傳 1 案', lin({ weeklyReport: { due: true } })],
   ['feedback', 'other', '驗收滿 7 天還沒留回饋 1 案', lin({ feedbackDue: 1 })],
   ['invoiceReady', 'other', '可以開發票了：1 筆收款已有業主發票資訊', lin({ invoiceReady: 1 })],
@@ -273,7 +276,7 @@ describe('counts agree', () => {
   const tasks = homeTasks({ cases }, today)
 
   it('the group waiting on clients is the sum of what each card says', () => {
-    const cards = cases.map((c) => caseCounts(tasks, c))
+    const cards = cases.map((c) => caseCounts(c, today))
     expect(cards.map(({ waiting }) => waiting)).toEqual([12, 3, 2])
     expect(laterGroups(tasks, cases).find(({ place }) => place === 'client')?.count).toBe(17)
   })
@@ -286,8 +289,8 @@ describe('counts agree', () => {
       ['其他提醒', 5],
     ])
     expect(urgentTasks(tasks).map(({ group }) => group)).toEqual(['billing'])
-    expect(caseCounts(tasks, cases[0])).toEqual({ urgent: 1, waiting: 12, later: 2 })
-    expect(caseCounts(tasks, cases[1])).toEqual({ urgent: 0, waiting: 3, later: 3 })
+    expect(caseCounts(cases[0], today)).toEqual({ urgent: 1, waiting: 12, later: 2 })
+    expect(caseCounts(cases[1], today)).toEqual({ urgent: 0, waiting: 3, later: 3 })
   })
 
   it('puts every task in exactly one place', () => {

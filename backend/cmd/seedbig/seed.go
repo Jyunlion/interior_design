@@ -181,6 +181,14 @@ var seedStatements = []string{
 	        CASE WHEN a.done_at IS NULL THEN 'open' ELSE 'handled' END, CASE WHEN a.done_at IS NULL THEN '' ELSE '往左移 10 公分' END, a.created_at, a.done_at
 	 FROM crew_assignments a WHERE a.id % 3 = 0`,
 
+	`INSERT INTO crew_take_overs (crew_assignment_id, after_trade, lines, taken_by, taken_at, fine, crew_issue_id)
+	 SELECT a.id, '木作', '["板子接縫有留縫，沒有翹起來","釘頭沒有凸出來","轉角平直，沒有撞凹"]', a.crew_name, a.created_at, i.id IS NULL, i.id
+	 FROM crew_assignments a LEFT JOIN crew_issues i ON i.crew_assignment_id = a.id WHERE a.done_at IS NOT NULL AND a.crew_name <> ''`,
+
+	`INSERT INTO site_leave_checks (case_id, crew_assignment_id, work_on, lines, was_last, checked_by, checked_at)
+	 SELECT a.case_id, a.id, a.ends_on, '["水龍頭關緊，沒有滴水","用完的電都關了，延長線拔掉","垃圾帶走或集中好"]', a.id % 2 = 0, a.crew_name, a.done_at
+	 FROM crew_assignments a WHERE a.done_at IS NOT NULL AND a.crew_name <> ''`,
+
 	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
@@ -443,6 +451,10 @@ var seedStatements = []string{
 	        '霧面白門板', 'E1 V313 塑合板', '緩衝鉸鏈', '活動層板', '', CASE WHEN i % 10 = 0 THEN '想再淺一點' ELSE '' END, FALSE, i > 14 AND c.archived_at IS NULL, c.created_at
 	 FROM cases c CROSS JOIN generate_series(1, 15) i ORDER BY c.id, i`,
 
+	`UPDATE case_cabinets SET holds = (ARRAY['shoes','clothes','books','other',''])[id % 5 + 1]`,
+
+	`INSERT INTO case_belongings (case_id, amounts, updated_at) SELECT id, '{"adultHanging":100,"adultFolded":80,"shoes":26,"books":100}', created_at FROM cases WHERE id % 2 = 0`,
+
 	`INSERT INTO case_cabinet_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
 	 SELECT k.case_id, v, json_agg(json_build_object('id', k.id, 'space', k.space, 'name', k.name, 'kind', k.kind, 'form', k.form, 'widthCm', k.width_cm, 'depthCm', k.depth_cm, 'heightCm', k.height_cm, 'toCeiling', k.to_ceiling,
 	        'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note, 'clientNote', k.client_note, 'addedByClient', k.added_by_client) ORDER BY k.id)::text, c.created_at, c.client_name
@@ -462,6 +474,37 @@ var seedStatements = []string{
 
 	`INSERT INTO case_light_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
+	`INSERT INTO case_doors (case_id, space, kind, place, quantity, width_cm, height_cm, opening, swing, finish, lock, stopper, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['主臥','次臥','浴室','書房'])[i % 4 + 1], (ARRAY['房間門','浴室門','推拉門'])[i % 3 + 1], '位置 ' || i, 1, 90, 210, (ARRAY['單開','單開','推拉'])[i % 3 + 1], '往內開，鉸鏈在左', '橡木皮染色', '水平把手鎖', '地面門擋',
+	        CASE WHEN i % 5 = 0 THEN '想要靜音' ELSE '' END, FALSE, i > 6 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 8) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_door_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT d.case_id, v, json_agg(json_build_object('id', d.id, 'space', d.space, 'kind', d.kind, 'place', d.place, 'quantity', d.quantity, 'widthCm', d.width_cm, 'heightCm', d.height_cm, 'opening', d.opening, 'swing', d.swing,
+	        'finish', d.finish, 'lock', d.lock, 'stopper', d.stopper, 'note', d.note, 'clientNote', d.client_note, 'addedByClient', d.added_by_client) ORDER BY d.id)::text, c.created_at, c.client_name
+	 FROM case_doors d JOIN cases c ON c.id = d.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR d.id % 8 < 6
+	 GROUP BY d.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_door_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO case_aircons (case_id, space, kind, place, quantity, cooling_w, outdoor, drain, power, also_cools, west_sun, top_floor, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['主臥','次臥','客廳','書房'])[i], '壁掛式', '位置 ' || i, 1, 3600, '後陽台', '自然排水', '220V 專用迴路', '', i = 1, FALSE,
+	        CASE WHEN i = 2 THEN '不要對著床吹' ELSE '' END, FALSE, i = 4 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 4) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_aircon_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT d.case_id, v, json_agg(json_build_object('id', d.id, 'space', d.space, 'kind', d.kind, 'place', d.place, 'quantity', d.quantity, 'coolingW', d.cooling_w, 'outdoor', d.outdoor, 'drain', d.drain,
+	        'power', d.power, 'alsoCools', d.also_cools, 'westSun', d.west_sun, 'topFloor', d.top_floor, 'note', d.note, 'clientNote', d.client_note, 'addedByClient', d.added_by_client) ORDER BY d.id)::text, c.created_at, c.client_name
+	 FROM case_aircons d JOIN cases c ON c.id = d.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR d.id % 4 < 3
+	 GROUP BY d.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_aircon_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO need_landings (need_id, case_id, kind, target_id, space, name, seen, created_at)
+	 SELECT n.id, n.case_id, 'cabinet', b.id, b.space, b.name, json_build_array(b.space, b.name, CASE WHEN n.number % 4 = 0 THEN '寬 999 cm' ELSE b.kind END)::text, n.created_at
+	 FROM (SELECT id, case_id, created_at, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM client_needs WHERE status = 'planned') n
+	 JOIN (SELECT id, case_id, space, name, kind, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM case_cabinets) b ON b.case_id = n.case_id AND b.number = n.number`,
+
 	`UPDATE case_documents SET plan_file = 'plan-' || id || '.jpg', plan_page = 1 WHERE category = 'drawing' AND version = 2`,
 
 	`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, outlet_id, x, y, created_at, updated_at)
@@ -479,7 +522,7 @@ var seedStatements = []string{
 	        FROM crew_assignments a) seen`,
 
 	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
-	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets','cabinets','lights']) kind`,
+	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets','cabinets','lights','doors','aircons']) kind`,
 
 	`UPDATE share_links SET sent_at = created_at WHERE target_id % 10 <> 0`,
 

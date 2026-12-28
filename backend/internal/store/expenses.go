@@ -34,6 +34,8 @@ type Expense struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
+	MayWithhold  bool              `json:"mayWithhold,omitempty"`
+	SameDay      *SameDayPayments  `json:"sameDay,omitempty"`
 }
 
 func (input ExpenseInput) normalized() (ExpenseInput, error) {
@@ -116,6 +118,7 @@ func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	}
 	expense.Paid = paid == 1
 	expense.LaborReceipt = receipt.of(expense.Payee, expense.InvoiceNo, expense.Paid)
+	expense.MayWithhold = !expense.Paid && paidWithoutInvoice(expense.Payee, expense.InvoiceNo)
 	if advanceID.Valid {
 		expense.AdvanceID = &advanceID.Int64
 	}
@@ -242,6 +245,9 @@ func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput)
 		if err := checkBilledAdvanceUnchanged(ctx, tx, id, input); err != nil {
 			return err
 		}
+		if input.Paid {
+			tx.later(`INSERT INTO crew_pay_notices (expense_id) SELECT id FROM case_expenses WHERE id = ? AND paid = 0 ON CONFLICT (expense_id) DO UPDATE SET by_cash = FALSE, settled_at = NULL`, id)
+		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ?, paid = ?,
 			 paid_on = CASE WHEN ? = 1 THEN COALESCE(CAST(? AS TEXT), paid_on, CAST(? AS TEXT)) END,
@@ -351,19 +357,19 @@ func (s *Store) MarkExpensesPaid(ctx context.Context, input MarkExpensesPaidInpu
 	if err != nil {
 		return 0, err
 	}
-	var updated int64
+	marked := []int64{}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
 		touched := map[int64]bool{}
 		for _, id := range input.IDs {
-			caseID, marked, err := markExpensePaid(ctx, tx, id, paidOn)
+			caseID, changed, err := markExpensePaid(ctx, tx, id, paidOn)
 			if err != nil {
 				return err
 			}
-			if !marked {
+			if !changed {
 				continue
 			}
-			updated++
+			marked = append(marked, id)
 			if !touched[caseID] {
 				touched[caseID] = true
 				if err := touchCase(ctx, tx, caseID, now); err != nil {
@@ -371,9 +377,10 @@ func (s *Store) MarkExpensesPaid(ctx context.Context, input MarkExpensesPaidInpu
 				}
 			}
 		}
+		expectPayNotices(tx, marked, false)
 		return nil
 	})
-	return updated, err
+	return int64(len(marked)), err
 }
 
 func markExpensePaid(ctx context.Context, tx *Tx, id int64, paidOn string) (caseID int64, marked bool, err error) {

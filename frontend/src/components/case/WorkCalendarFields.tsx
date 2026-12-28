@@ -94,10 +94,10 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
           className="input"
           maxLength={100}
           value={value.workHours}
-          placeholder="例：平日 08:30–17:30，12:00–13:30 禁止敲打"
+          placeholder="例：08:30–17:30，12:00–13:30 禁止敲打"
           onChange={(e) => onChange({ workHours: e.target.value })}
         />
-        <span className="hint">師傅的進場連結看得到。</span>
+        <span className="hint">只寫幾點到幾點，哪幾天施工在上面選。師傅的進場連結看得到。</span>
       </label>
     </fieldset>
   )

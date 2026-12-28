@@ -212,7 +212,7 @@ describe('photos from the same angle', () => {
     const video = screen.getByLabelText<HTMLVideoElement>('相機畫面')
     await waitFor(() => expect(video.srcObject).not.toBeNull())
     fireEvent(video, new Event('loadedmetadata'))
-    expect(shutter.disabled).toBe(false)
+    await waitFor(() => expect(shutter.disabled).toBe(false))
 
     const reference = screen.getByRole('img', { name: '客廳上一張' })
     fireEvent.change(screen.getByRole('slider', { name: '疊圖深淺' }), { target: { value: '20' } })

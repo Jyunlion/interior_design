@@ -83,6 +83,10 @@ func TestClientSuppliedItemsFlowThroughTheProgressLink(t *testing.T) {
 		t.Fatal("progress link shows another case's client item")
 	}
 
+	if view := client.shareView(link.Token); !slices.Equal(progressTodoKinds(view), []string{"client_item:冰箱", "client_item:嵌燈", "client_item:窗簾 ×3"}) {
+		t.Fatalf("everything the client still has to buy belongs in the todos: %v", progressTodoKinds(view))
+	}
+
 	mark := func(id int64, status store.ClientItemStatus, want int) shareView {
 		var view shareView
 		client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/status", link.Token, id), store.ClientItemStatusInput{Status: status}, want, &view)
@@ -99,6 +103,9 @@ func TestClientSuppliedItemsFlowThroughTheProgressLink(t *testing.T) {
 		t.Fatalf("delivered item must leave todos: %v", kinds)
 	}
 	mark(lights.ID, store.ClientItemBought, http.StatusConflict)
+	if kinds := progressTodoKinds(mark(curtain.ID, store.ClientItemBought, http.StatusOK)); slices.Contains(kinds, "client_item:窗簾 ×3") {
+		t.Fatalf("bought long before the deadline is handled: %v", kinds)
+	}
 
 	tc.do(http.MethodGet, items, nil, http.StatusOK, &listed)
 	delivered := listed.Items[len(listed.Items)-1]
@@ -133,5 +140,35 @@ func TestFirstTradeStartsMergesTradeWrittenDifferently(t *testing.T) {
 	want := []tradeStart{{Trade: "水電工程", StartsOn: "2026-12-18"}, {Trade: "木作", StartsOn: "2026-12-22"}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("trade starts = %+v, want %+v", got, want)
+	}
+}
+
+func TestWhatTheClientBuysWaitsInTheTodosOnlyWhenThereIsSomethingToBuy(t *testing.T) {
+	t.Parallel()
+	pending := func(id int64, name string) store.ClientItem {
+		return store.ClientItem{ID: id, Name: name, Quantity: 1, Status: store.ClientItemPending}
+	}
+	kept, sizeOnly, bought, chosen, choosing := pending(2, "舊冰箱"), pending(3, "洗衣機"), pending(4, "電視"), pending(5, "沙發"), pending(6, "地毯")
+	kept.Trade, kept.Size.Plan = "水電", store.ClientItemKeep
+	sizeOnly.NeedsSize = true
+	bought.Status, bought.NeededBy = store.ClientItemBought, "2027-01-31"
+	chosen.SelectionID, choosing.SelectionID = 11, 12
+	sources := clientTodoSources{
+		ClientItems: []store.ClientItem{pending(1, "窗簾"), kept, sizeOnly, bought, chosen, choosing},
+		Selections:  []store.Selection{{ID: 11, Status: store.SelectionConfirmed}, {ID: 12, Status: store.SelectionDraft}},
+	}
+	todos := clientItemTodos("2026-12-13", sources)
+	if len(todos) != 1 || !todos[0].ToBuy || todos[0].Title != "窗簾、沙發" || todos[0].DueOn != "" {
+		t.Fatalf("todos = %+v", todos)
+	}
+	if waiting := waitingForClient(todos); len(waiting) != 0 {
+		t.Errorf("the designer is told only near the deadline: %+v", waiting)
+	}
+	rug, lamp, mirror := pending(7, "地毯"), pending(8, "吊燈"), pending(9, "立鏡")
+	rug.NeededBy, lamp.NeededBy, mirror.NeededBy = "2027-01-20", "2027-01-10", "2026-12-14"
+	sources.ClientItems = append(sources.ClientItems, rug, lamp, mirror)
+	todos = clientItemTodos("2026-12-13", sources)
+	if len(todos) != 2 || todos[0].Title != "立鏡" || todos[0].ToBuy || todos[1].Title != "窗簾、沙發、地毯 等 4 樣" || todos[1].DueOn != "2027-01-10" {
+		t.Fatalf("todos with deadlines = %+v", todos)
 	}
 }

@@ -3,6 +3,7 @@ import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import { nearChoices } from '../lib/surfaceSuggestions.ts'
 import { basisText, finishDraft, type FinishDraft, maxSurfacePart, maxSurfaceParts, partRaw, partsProblem, quoteText, readDraft, scheduleRooms, sizeText, surfaceInputs, surfaceLabels, type SurfaceView, undeductedText, withWaste } from '../lib/surfaces.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useListDraft } from '../lib/useListDraft.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import ErrorText from './ErrorText.tsx'
 import SurfaceMaterialFields from './SurfaceMaterialFields.tsx'
@@ -16,7 +17,7 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
   const { space, surface, gross } = view
   const label = surfaceLabels[surface]
   const [opened] = useState<Draft>(() => ({ main: finishDraft(view.main.finish), parts: view.parts.map(({ finish }) => finishDraft(finish)), alsoIn: [] }))
-  const [draft, setDraft] = useState(opened)
+  const { draft, change: setDraft, isLatest } = useListDraft(opened)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
@@ -54,7 +55,7 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
     setBusy(true)
     const saved = await onSave(surfaceInputs(schedule, space, surface, readDraft(draft.main), draft.parts.map(readDraft), draft.alsoIn))
     setBusy(false)
-    if (saved) {
+    if (saved && isLatest(draft)) {
       onDone()
     }
     return saved

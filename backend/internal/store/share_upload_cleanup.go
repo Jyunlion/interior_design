@@ -136,3 +136,16 @@ func (s *Store) pruneShareUpload(ctx context.Context, kind shareUploadKind, cuto
 	})
 	return removed, err
 }
+
+func (s *Store) deleteUnattachedUpload(ctx context.Context, photoID int64) error {
+	_, err := s.pruneShareUpload(ctx, shareUploadKind{table: "photos", where: unattachedLinkPhoto}, formatTime(s.Now().Add(time.Minute)), photoID)
+	return err
+}
+
+func (s *Store) deleteUploadsLeftOut(ctx context.Context, photoIDs []int64) {
+	for _, photoID := range photoIDs {
+		if err := s.deleteUnattachedUpload(ctx, photoID); err != nil {
+			slog.Warn("delete upload left out of a report", "photo", photoID, "error", err)
+		}
+	}
+}

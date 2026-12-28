@@ -10,10 +10,11 @@ export type PastLine = {
   item: DraftItem
   convertedBy: ConvertedBy | null
   oldUnitPrice: number
+  loweredPrice: number
   fromChange: boolean
 }
 
-export type LoadedPast = { areaPing: number; quotedAt: string; rows: { old: DraftItem; oldUnitPrice: number; oneSpace: boolean; fromChange: boolean }[] }
+export type LoadedPast = { areaPing: number; quotedAt: string; rows: { old: DraftItem; oldUnitPrice: number; loweredPrice: number; oneSpace: boolean; fromChange: boolean }[] }
 
 const unitsThatGrowWithArea = new Set(['坪', 'm²', 'm2', '㎡', '平方公尺', '平方米', '才', '才數', '尺', '台尺', '呎', '公尺', '米', 'm'])
 
@@ -25,7 +26,7 @@ export function growsWithArea(unit: string): boolean {
 
 export function loadedPast({ areaPing, quotedAt, items }: PastQuote): LoadedPast {
   const drafts = toDraftItems(items)
-  return { areaPing, quotedAt, rows: items.map((item, index) => ({ old: drafts[index], oldUnitPrice: item.oldUnitPrice ?? 0, oneSpace: item.oneSpace ?? false, fromChange: item.fromChange ?? false })) }
+  return { areaPing, quotedAt, rows: items.map((item, index) => ({ old: drafts[index], oldUnitPrice: item.oldUnitPrice ?? 0, loweredPrice: item.loweredPrice ?? 0, oneSpace: item.oneSpace ?? false, fromChange: item.fromChange ?? false })) }
 }
 
 function toTenths(milli: number): number {
@@ -38,9 +39,9 @@ function isPlausible(measured: number, expected: number): boolean {
 
 export function convertPast({ areaPing: oldPing, rows }: LoadedPast, newPing: number, spaces: Measurement[]): PastLine[] {
   const ratio = oldPing > 0 && newPing > 0 ? newPing / oldPing : 1
-  return rows.map(({ old, oldUnitPrice, oneSpace, fromChange }) => {
+  return rows.map(({ old, oldUnitPrice, loweredPrice, oneSpace, fromChange }) => {
     const milli = parseQuantity(old.quantity) ?? 0
-    const kept: PastLine = { old, item: old, convertedBy: null, oldUnitPrice, fromChange }
+    const kept: PastLine = { old, item: old, convertedBy: null, oldUnitPrice, loweredPrice, fromChange }
     if (!growsWithArea(old.unit)) {
       return kept
     }
@@ -56,11 +57,13 @@ export function pastSummary(lines: PastLine[], reverted: string[]): string {
   const converted = (by: ConvertedBy) => lines.filter(({ old, convertedBy }) => convertedBy === by && !reverted.includes(old.key)).length
   const [byArea, byMeasured] = [converted('area'), converted('measured')]
   const repriced = lines.filter(({ oldUnitPrice }) => oldUnitPrice > 0).length
+  const lowered = lines.filter(({ loweredPrice }) => loweredPrice > 0).length
   const kept = lines.length - byArea - byMeasured
   return [
     byArea > 0 ? `${byArea} 項照坪數換算` : '',
     byMeasured > 0 ? `${byMeasured} 項用這次的丈量` : '',
     kept > 0 ? `${kept} 項照舊案數量` : '',
+    lowered > 0 ? `${lowered} 項降過價的帶平常價` : '',
     repriced > 0 ? `${repriced} 項換成項目庫較新的單價` : '',
   ]
     .filter(Boolean)

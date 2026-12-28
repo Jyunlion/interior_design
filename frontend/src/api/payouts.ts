@@ -10,7 +10,7 @@ export const payoutsApi = {
   refresh: (id: number) => request<PayoutBoard>('POST', `/payouts/${id}/refresh`),
   told: (id: number) => request<PayoutBoard>('POST', `/payouts/${id}/told`),
   drop: (id: number) => request<PayoutBoard>('DELETE', `/payouts/${id}`),
-  finish: (ids: number[]) => request<PayoutBoard>('POST', '/payouts/finish', payoutsFinishInput({ ids })),
+  finish: (ids: number[], noNotice: boolean) => request<PayoutBoard>('POST', '/payouts/finish', payoutsFinishInput({ ids, noNotice })),
   saveAccount: (contactId: number, account: CrewBankAccount) => request<CrewBankAccount>('PUT', `/crew-contacts/${contactId}/bank-account`, crewBankAccount(account)),
   deleteAccount: (contactId: number) => request<void>('DELETE', `/crew-contacts/${contactId}/bank-account`),
 }

@@ -24,6 +24,12 @@ describe('CrewOutlets', () => {
     expect(screen.getByText('業主想加，設計師還沒定規格，先不要做這一項')).toBeTruthy()
   })
 
+  it('does not call a socket without a height settled', () => {
+    render(<CrewOutlets outlets={{ ...list, lines: [{ ...line, heightCm: null }] }} changed={false} />)
+    expect(screen.getByText('業主已確認，1 項待定')).toBeInTheDocument()
+    expect(screen.getByText('高度還沒定，先不要開槽')).toBeInTheDocument()
+  })
+
   it('asks the crew to hold while the designer edits a list already sent', () => {
     render(<CrewOutlets outlets={{ ...list, confirmedAt: null, revising: true }} changed={false} />)
     expect(screen.getByText('設計師正在修改')).toBeTruthy()

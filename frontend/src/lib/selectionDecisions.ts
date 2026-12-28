@@ -39,17 +39,26 @@ export function firstToDecide(groups: SelectionGroup[]): SelectionGroup[] {
   return [...groups].sort((a, b) => day(a).localeCompare(day(b)))
 }
 
-export function whyNoDecideDay({ source, crewSupplied, trade, crewStartsOn }: SelectionDecision): string {
+type Entry = Pick<SelectionDecision, 'trade' | 'placement'>
+
+const placementNames = { furniture: '擺場', curtain_install: '窗簾安裝' }
+
+export function entryText({ trade, placement }: Entry, day: string): string {
+  return placement ? `${placementNames[placement]} ${formatDay(day)}` : `${trade} ${formatDay(day)}進場`
+}
+
+export function noEntryDay({ trade, placement }: Entry): string {
+  return placement ? '還沒訂擺場日' : trade ? `還沒排${trade}進場` : ''
+}
+
+export function whyNoDecideDay({ source, crewSupplied, trade, crewStartsOn, placement }: SelectionDecision): string {
   if (source === 'cleared') {
     return '您取消了期限'
   }
   if (crewSupplied) {
     return '師傅自備'
   }
-  if (!trade) {
-    return '沒設工種'
-  }
-  return crewStartsOn ? '還沒填交期' : `還沒排${trade}進場`
+  return crewStartsOn ? '還沒填交期' : noEntryDay({ trade, placement }) || '沒設工種'
 }
 
 export const leadTimeChoices = [
@@ -57,6 +66,9 @@ export const leadTimeChoices = [
   { days: 7, label: '1 週' },
   { days: 14, label: '2 週' },
   { days: 28, label: '4 週' },
+  { days: 42, label: '6 週' },
+  { days: 56, label: '8 週' },
+  { days: 84, label: '12 週' },
 ] as const
 
 const usualDaysToDecide = 7
@@ -91,7 +103,7 @@ export const soonDays = 3
 
 export function dueSelectionTiming([first]: DueSelectionOrder[], today: string): string {
   if (!first.orderBy) {
-    return `${first.trade} ${formatDay(first.crewStartsOn)}進場，還沒填交期`
+    return `${entryText(first, first.crewStartsOn)}，還沒填交期`
   }
   return first.orderBy < today ? `${formatDay(first.orderBy)}就該訂了` : `最晚 ${formatDay(first.orderBy)}訂`
 }

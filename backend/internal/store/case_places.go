@@ -18,6 +18,8 @@ const (
 	placeOutlet    placeSource = "outlet"
 	placeCabinet   placeSource = "cabinet"
 	placeLight     placeSource = "light"
+	placeDoor      placeSource = "door"
+	placeAircon    placeSource = "aircon"
 	placeSurface   placeSource = "surface"
 	placeSelection placeSource = "selection"
 	placeBoard     placeSource = "board"
@@ -52,6 +54,8 @@ func placesQuery(scope caseScope) (string, []any) {
 		placesFrom(placeOutlet, "case_outlets", "0", "space", "purpose"),
 		placesFrom(placeCabinet, "case_cabinets", "0", "space", "name"),
 		placesFrom(placeLight, "case_lights", "0", "space", "purpose"),
+		placesFrom(placeDoor, "case_doors", "0", "space", "place"),
+		placesFrom(placeAircon, "case_aircons", "0", "space", "place"),
 		placesFrom(placeSurface, "case_surfaces", "0", "space", "''"),
 		fmt.Sprintf(placeColumns, placeSelection, "case_id", "id", "location", "item", "status", "COALESCE(confirmed_at, rejected_at)", `CASE WHEN status = 'draft' THEN 0 ELSE 1 END`, "id") +
 			`FROM material_selections WHERE `,
@@ -96,7 +100,7 @@ func (s *Store) roomsNamedInCase(ctx context.Context, caseID int64) ([]string, e
 }
 
 func newSpaceSources() *spaceSources {
-	return &spaceSources{rooms: byCase[Measurement]{}, needs: byCase[Need]{}, outlets: byCase[Outlet]{}, cabinets: byCase[Cabinet]{}, lights: byCase[Light]{}, surfaces: byCase[SurfaceFinish]{}, selections: byCase[Selection]{},
+	return &spaceSources{rooms: byCase[Measurement]{}, needs: byCase[Need]{}, outlets: byCase[Outlet]{}, cabinets: byCase[Cabinet]{}, lights: byCase[Light]{}, doors: byCase[Door]{}, aircons: byCase[Aircon]{}, surfaces: byCase[SurfaceFinish]{}, selections: byCase[Selection]{},
 		items: byCase[ClientItem]{}, punches: byCase[PunchItem]{}, spots: byCase[PhotoSpot]{}, boards: byCase[SpaceBoard]{}, lines: byCase[domain.LineItem]{}}
 }
 
@@ -136,6 +140,10 @@ func (found *spaceSources) addPlace(named placeRow) {
 		found.cabinets.add(caseID, Cabinet{CabinetSpec: CabinetSpec{Space: place, Name: detail}})
 	case placeLight:
 		found.lights.add(caseID, Light{LightSpec: LightSpec{Space: place, Purpose: detail}})
+	case placeDoor:
+		found.doors.add(caseID, Door{DoorSpec: DoorSpec{Space: place, Place: detail}})
+	case placeAircon:
+		found.aircons.add(caseID, Aircon{AirconSpec: AirconSpec{Space: place, Place: detail}})
 	case placeSurface:
 		found.surfaces.add(caseID, SurfaceFinish{Space: place})
 	case placeSelection:

@@ -92,3 +92,39 @@ func TestReceivablesRequiresLogin(t *testing.T) {
 	tc := newTestClient(t)
 	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusUnauthorized, nil)
 }
+
+func TestPayablesSayWhoIsPaid(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	lin, wang := tc.newCase("林宅"), tc.newCase("王宅")
+	tc.newContact(store.CrewContactInput{Name: "陳大明", Aliases: []string{"阿明"}})
+	tc.unpaidExpense(lin, "陳師傅", 12000, "")
+	tc.unpaidExpense(wang, "陳師傅", 9000, "")
+	tc.unpaidExpense(lin, "阿明", 1000, "")
+	tc.unpaidExpense(wang, "陳大明", 2000, "")
+	today := tc.receivables().Payables[0].SpentOn
+	tc.paidExpense(lin, "陳師傅", 300, today)
+	tc.paidExpense(wang, "陳師傅", 400, today)
+
+	persons := func(payables []store.Payable) map[string][]int64 {
+		amounts := map[string][]int64{}
+		for _, payable := range payables {
+			amounts[payable.Person.Key] = append(amounts[payable.Person.Key], payable.Amount)
+		}
+		return amounts
+	}
+	overview := tc.receivables()
+	if who := overview.Payables[0].Person; len(persons(overview.Payables)) != 2 || !who.NameOnly || who.Namesakes || who.Name != "陳師傅" || overview.Payables[2].Person.Name != "陳大明" {
+		t.Fatalf("only the name is known = %+v", persons(overview.Payables))
+	}
+	tc.visitWithPhone(lin, "水電", "陳師傅", "0911-111-111")
+	tc.visitWithPhone(wang, "水電", "陳師傅", "0922-222-222")
+	overview = tc.receivables()
+	if who := overview.Payables[0].Person; len(persons(overview.Payables)) != 3 || who.NameOnly || !who.Namesakes {
+		t.Fatalf("two phones = %+v", persons(overview.Payables))
+	}
+	if len(overview.RecentlyPaid) != 2 || len(persons(overview.RecentlyPaid)) != 2 {
+		t.Fatalf("already paid = %+v", persons(overview.RecentlyPaid))
+	}
+}

@@ -29,7 +29,11 @@ import CrewPhotoList from './CrewPhotoList.tsx'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import CrewCabinets from './CrewCabinets.tsx'
 import CrewLights from './CrewLights.tsx'
+import CrewDoors from './CrewDoors.tsx'
+import CrewAircons from './CrewAircons.tsx'
 import CrewOutlets from './CrewOutlets.tsx'
+import CrewLeave from './CrewLeave.tsx'
+import CrewTakeOver from './CrewTakeOver.tsx'
 import CrewStandards from './CrewStandards.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewWorkOrders from './CrewWorkOrders.tsx'
@@ -72,12 +76,12 @@ const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
 }
 
 function crewBadge(crew: ShareCrew, today: string): CrewBadge {
-  if (pastLastDay(crew, today)) {
-    return 'late'
-  }
   const review = crewReviewState(crew)
   if (review === 'rework') {
     return 'rework'
+  }
+  if (pastLastDay(crew, today)) {
+    return 'late'
   }
   return review === 'confirmed' ? 'accepted' : crew.confirmedByPhone && !crew.confirmedAt && !crew.doneAt ? 'phoned' : crewStage(crew)
 }
@@ -290,10 +294,12 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }:
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={main === 'drawing'} />,
     contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} plans={crew.plans} drawings={crew.drawings} onUpdated={onUpdated} />,
+    takeOver: <CrewTakeOver {...page} today={today} main={main === 'takeOver'} />,
     pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={main === 'pay'} answered={answeredOrders} onAnswered={(id) => setAnsweredOrders((before) => [...before, id])} /> : <CrewPayAck {...page} main={main === 'pay'} />,
     go: going && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={main === 'labor'} />,
     laborToday: !done && <LaborToday labor={crew.labor} today={today} />,
+    leave: <CrewLeave {...page} main={main === 'leave'} />,
     finish: !done && (
       <CrewDone {...page} tone={finishTone(main, started)} onFinished={() => setClaimOffered(true)} missingPhotos={missingPhotoItems(photos.items)} photosUploading={photos.uploading} />
     ),
@@ -319,6 +325,8 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }:
     ),
     cabinets: <CrewCabinets trade={crew.trade} cabinets={crew.cabinets} changed={crew.contentUpdate?.cabinets !== undefined} />,
     lights: <CrewLights lights={crew.lights} changed={crew.contentUpdate?.lights !== undefined} />,
+    doors: <CrewDoors doors={crew.doors} changed={crew.contentUpdate?.doors !== undefined} />,
+    aircons: <CrewAircons aircons={crew.aircons} changed={crew.contentUpdate?.aircons !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
     punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
@@ -343,7 +351,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated }:
     <section className="stack crew-share" ref={defectsFirst ? undefined : result} tabIndex={-1}>
       {first.map(show)}
       <CrewSummary ref={defectsFirst ? result : undefined} crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).filter((block) => !first.includes(block)).map(show)}
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today), leaves: crew.leave !== undefined, takesOver: crew.takeOver !== undefined && crew.startsOn === today }).filter((block) => !first.includes(block)).map(show)}
     </section>
   )
 }

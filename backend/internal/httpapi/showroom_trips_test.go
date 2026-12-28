@@ -126,3 +126,19 @@ func TestAPhotoTakenInAShopBecomesAnOption(t *testing.T) {
 		})
 	}
 }
+
+func TestATripShowsWhatTheClientChoseAndIsAlreadyOrdered(t *testing.T) {
+	t.Parallel()
+	sc := newOrderingCase(t)
+	white, _ := tilePair(sc)
+	if ordered := sc.showroom(sc.caseID).Ordered; ordered == nil || len(ordered) != 0 {
+		t.Fatalf("before ordering = %#v", ordered)
+	}
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{white.ID}})
+	order := orderOf(white.ID)
+	order.Orders[0].Vendor = "冠軍建材"
+	sc.order(http.StatusCreated, order)
+	if ordered := sc.showroom(sc.caseID).Ordered; len(ordered) != 1 || ordered[0] != (store.OrderedSelection{SelectionID: white.ID, Vendor: "冠軍建材"}) {
+		t.Fatalf("ordered = %+v", ordered)
+	}
+}

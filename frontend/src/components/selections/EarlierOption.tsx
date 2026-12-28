@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { FamilyOpinion, Selection } from '../../api/types.ts'
 import { familyComments, likedBy, whoSaid } from '../../lib/family.ts'
-import { priceDeltaText } from '../../lib/selectionPrice.ts'
+import { ownPurchaseText, priceDeltaText } from '../../lib/selectionPrice.ts'
 import { selectionAnchor } from '../../lib/selections.ts'
 import { answerText, changeOrderText } from '../../lib/selectionHistory.ts'
 import FamilyNames from '../FamilyNames.tsx'
@@ -29,7 +29,7 @@ function EarlierOption({ selection, family, run, onDeleted, onView }: Props) {
         )}
         <div className="earlier__text">
           <span>{spec}</span>
-          <span className="muted">{[outcomes[status], priceDeltaText(selection.priceDelta)].filter(Boolean).join('・')}</span>
+          <span className="muted">{[outcomes[status], ownPurchaseText(selection, '業主') || priceDeltaText(selection.priceDelta)].filter(Boolean).join('・')}</span>
           {answerText(selection) && <span className="muted">{answerText(selection)}</span>}
           <FamilyNames text={likedBy(whoSaid(family, { selectionId: id }))} />
           <FamilyWords comments={familyComments(family, [id])} />

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
+import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -38,6 +39,7 @@ function serve(current: Quote, saved: Quote = credited) {
     ]
     return new Response(JSON.stringify(answers.find(([matches]) => matches)?.[1] ?? []), { status: 200 })
   }))
+  serveEmptyLists()
 }
 
 function renderPage() {

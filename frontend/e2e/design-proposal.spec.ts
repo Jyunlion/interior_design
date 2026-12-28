@@ -1,10 +1,27 @@
 import { readFile } from 'node:fs/promises'
+import type { Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
 import { apiCall, drawnPhotos, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+type Proposal = { id: number; shareToken: string; options: { id: number; name: string; sections: { items: { id: number; title: string }[] }[] }[] }
+
+async function sentProposal(page: Page, caseName: string): Promise<{ caseId: number; proposal: Proposal }> {
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '何小姐', clientPhone: '', address: '', startOn: '' })
+  const items = await Promise.all(
+    ['', '布沙發', '木地板'].map(async (title) => {
+      const uploaded = await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name: 'photo.png', mimeType: 'image/png', buffer: png } } })
+      const { id: photoId } = (await uploaded.json()) as { id: number }
+      return { photoId, title, spec: '', reaction: '' }
+    }),
+  )
+  const options = ['方案 A', '方案 B 深色'].map((name) => ({ name, description: '', sections: [{ name: '整體風格', description: '', colors: [], items }] }))
+  const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/proposals`, { title: '設計提案', designerNote: '', options })
+  return { caseId, proposal: await apiCall<Proposal>(page, 'POST', `/proposals/${id}/send`) }
+}
 
 test('designer sends a design proposal, the client picks an option, and that version is locked', async ({ page, browser }) => {
   const caseName = `E2E 何宅提案 ${uniqueSuffix()}`
@@ -77,6 +94,20 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await clientPage.getByRole('radio', { name: '方案 B 深色' }).check()
     await clientPage.getByLabel('想跟設計師說的話（選填）').fill('窗簾想要亞麻')
     await clientPage.getByLabel('您的姓名').fill('何小姐')
+
+    await clientPage.route('**/api/share/*/photos/**', (route) => route.fulfill({ status: 429, headers: { 'Retry-After': '60' }, json: { error: 'too_many_requests', message: '短時間內開啟太多次，請等一分鐘再試' } }))
+    await opener.click()
+    const refused = viewer.getByRole('alert')
+    await expect(refused).toContainText('請等一分鐘再試')
+    await accessibilityChecker(clientPage).check('照片開太多次要等一下')
+    await clientPage.unroute('**/api/share/*/photos/**')
+    await refused.getByRole('button', { name: '重新載入照片' }).click()
+    await expect.poll(() => viewer.getByRole('img', { name: '布沙發' }).evaluate((photo: HTMLImageElement) => photo.naturalWidth)).toBeGreaterThan(0)
+    await expect(refused).toHaveCount(0)
+    await clientPage.goBack()
+    await expect(clientPage.getByLabel('想跟設計師說的話（選填）')).toHaveValue('窗簾想要亞麻')
+    expect(clientFailures.splice(0).filter((failure) => !failure.startsWith('429 '))).toEqual([])
+
     await clientPage.getByRole('button', { name: '送出我的選擇' }).click()
     await expect(clientPage.getByText(/何小姐 已於 .+選了「方案 B 深色」/)).toBeInViewport()
     await clientPage.reload()
@@ -114,10 +145,25 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await page.goBack()
   })
 
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
+
+test('designer adds library photos in a new version, and the old link waits until it is sent', async ({ page, browser }) => {
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { proposal } = await sentProposal(page, `E2E 改版 ${uniqueSuffix()}`)
+  const chosen = proposal.options[1]
+  const [plain, sofa] = chosen.sections[0].items
+  await apiCall(page, 'POST', `/share/${proposal.shareToken}/proposal-reply`, {
+    name: '何小姐', optionId: chosen.id, asksChange: false, comment: '窗簾想要亞麻', reactions: [{ itemId: sofa.id, reaction: 'like' }, { itemId: plain.id, reaction: 'dislike' }],
+  })
+  const { client, clientPage, clientFailures } = await openClient(browser)
+
   const credit = `設計雜誌 ${uniqueSuffix()}`
 
   await test.step('designer keeps reference photos in the inspiration library, tagged together', async () => {
-    const proposalUrl = page.url()
     await page.goto('/catalog/materials')
     await page.getByRole('link', { name: '靈感', exact: true }).click()
     await page.getByLabel('＋ 加照片').setInputFiles(await drawnPhotos(page, 2))
@@ -127,7 +173,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await page.getByLabel('出處（選填）').fill(credit)
     await page.getByRole('button', { name: '存 2 張到圖庫' }).click()
     await expect(page.getByText('✓ 已加 2 張')).toBeVisible()
-    await page.goto(proposalUrl)
+    await page.goto(`/proposals/${proposal.id}`)
   })
 
   await test.step('a new draft leaves the old link alone until it is sent', async () => {
@@ -136,7 +182,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(page.getByText('留言：窗簾想要亞麻')).toBeVisible()
     await expect(page.getByRole('list', { name: '不要' }).getByRole('img')).toHaveCount(1)
     await expect(page.getByRole('list', { name: '喜歡' }).getByRole('img', { name: '布沙發' })).toBeVisible()
-    await clientPage.goto(oldPath)
+    await clientPage.goto(`/s/${proposal.shareToken}`)
     await expect(clientPage.getByText(/選了「方案 B 深色」/)).toBeVisible()
     await expect(clientPage.getByText(/這是舊版/)).toHaveCount(0)
     await page.getByRole('button', { name: '從靈感圖庫挑' }).click()
@@ -177,9 +223,19 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect.poll(() => kept.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   })
 
-  const secondPath = new URL(clientPage.url()).pathname
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
+
+test('client wants none of the options, and the choice from the next version is final on both sides', async ({ page, browser }) => {
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { caseId, proposal } = await sentProposal(page, `E2E 都不要 ${uniqueSuffix()}`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
 
   await test.step('client wants none of the options and taps what to change', async () => {
+    await clientPage.goto(`/s/${proposal.shareToken}`)
     await clientPage.getByRole('group', { name: '布沙發' }).first().getByRole('button', { name: '不要' }).click()
     await clientPage.getByRole('radio', { name: '都不要，想再調整' }).check()
     await clientPage.getByRole('button', { name: '顏色' }).click()
@@ -191,13 +247,13 @@ test('designer sends a design proposal, the client picks an option, and that ver
 
   await test.step('designer sees it as unfinished and starts from the reply', async () => {
     await page.goto(`/cases/${caseId}/final`)
-    await expect(page.getByRole('region', { name: /^換你/ })).toContainText(/設計提案 第 2 版\s*業主請你修改/)
+    await expect(page.getByRole('region', { name: /^換你/ })).toContainText(/設計提案 第 1 版\s*業主請你修改/)
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('link', { name: /業主請你修改設計提案/ }).click()
     await expect(page.getByText('業主都不要，想再調整')).toBeVisible()
     await expect(page.getByRole('region', { name: '轉成選材' })).toHaveCount(0)
-    await page.getByRole('button', { name: '改成第 3 版' }).click()
-    await expect(page.getByText('業主對第 2 版的回覆')).toBeVisible()
+    await page.getByRole('button', { name: '改成第 2 版' }).click()
+    await expect(page.getByText('業主對第 1 版的回覆')).toBeVisible()
     await expect(page.getByText('留言：想調整：顏色')).toBeVisible()
     await expect(page.getByRole('list', { name: '不要' }).getByRole('img', { name: '布沙發' })).toBeVisible()
     await page.getByRole('button', { name: '傳給業主' }).click()
@@ -205,18 +261,18 @@ test('designer sends a design proposal, the client picks an option, and that ver
   })
 
   await test.step('client picks from the new version and both sides list the choice as final', async () => {
-    await clientPage.goto(secondPath)
-    await clientPage.getByRole('link', { name: '看第 3 版' }).click()
+    await clientPage.goto(`/s/${proposal.shareToken}`)
+    await clientPage.getByRole('link', { name: '看第 2 版' }).click()
     await clientPage.getByRole('radio', { name: '方案 A', exact: true }).check()
     await clientPage.getByRole('button', { name: '送出我的選擇' }).click()
     await expect(clientPage.getByText(/何小姐 已於 .+選了「方案 A」/)).toBeInViewport()
     await page.goto(`/cases/${caseId}/final`)
-    const settled = page.getByRole('link').filter({ hasText: '設計提案 第 3 版' })
+    const settled = page.getByRole('link').filter({ hasText: '設計提案 第 2 版' })
     await expect(settled).toContainText(/方案 A・何小姐 選定\s*\d+\/\d+/)
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}/final`)
     await clientPage.getByText('確認過的文件').click()
-    await expect(clientPage.getByText('設計提案 第 3 版')).toBeVisible()
+    await expect(clientPage.getByText('設計提案 第 2 版')).toBeVisible()
     await expect(clientPage.getByText(/何小姐 .+ 選定/)).toBeVisible()
     await clientPage.goto(`/s/${token}`)
     const home = clientPage.getByRole('button', { name: '看大圖：您選的「方案 A」' })

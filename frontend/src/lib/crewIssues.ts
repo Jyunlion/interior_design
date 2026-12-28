@@ -1,5 +1,8 @@
-import type { CrewIssue, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
+import type { CrewAssignment, CrewFixState, CrewIssue, CrewIssueFix, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
 import { toCrew } from './myWords.ts'
+import { crewReworkMessage } from './crewDoneReview.ts'
+import { holdsUpNextCrew } from './crewFixes.ts'
+import { taipeiDay } from './dateText.ts'
 
 export const maxCrewIssuePhotos = 5
 export const maxCrewIssueText = 500
@@ -18,6 +21,26 @@ export const crewIssueProgressLabels: Record<CrewIssueProgress, CrewIssueLabel> 
   client_pending: { text: '等業主決定', badge: 'open' },
   client_approved: { text: '業主同意變更', badge: 'handled' },
   client_rejected: { text: '業主沒同意變更', badge: 'overdue' },
+  fixing: { text: '已請前面的師傅回來改', badge: 'open' },
+  fix_reported: { text: '說改好了，等設計師看過', badge: 'open' },
+  fixed: { text: '改好了', badge: 'handled' },
+}
+
+export function crewIssueProgressLabel({ progress, fixTrade }: Pick<ShareCrewIssue, 'progress' | 'fixTrade'>): CrewIssueLabel {
+  const { text, badge } = crewIssueProgressLabels[progress]
+  switch (progress) {
+    case 'fixing':
+      return { text: `已請${fixTrade}師傅回來改`, badge }
+    case 'fix_reported':
+    case 'fixed':
+      return { text: `${fixTrade}師傅${text}`, badge }
+    default:
+      return { text, badge }
+  }
+}
+
+export function beingFixed({ progress }: Pick<ShareCrewIssue, 'progress'>): boolean {
+  return progress === 'fixing' || progress === 'fix_reported'
 }
 
 export const crewIssueProgressHints: Partial<Record<CrewIssueProgress, string>> = {
@@ -25,6 +48,9 @@ export const crewIssueProgressHints: Partial<Record<CrewIssueProgress, string>> 
   client_pending: '變更單已經給業主，業主同意前先不要做這一項。',
   client_approved: '可以照變更後的內容做。',
   client_rejected: '怎麼做請先問設計師。',
+  fixing: '改好前，這一處先不要蓋住或接著做。',
+  fix_reported: '設計師看過後會再告訴您。',
+  fixed: '可以繼續做了。',
 }
 
 export const crewIssuePayTexts: Record<CrewIssuePay, { text: string; settled: boolean }> = {
@@ -40,24 +66,52 @@ export const crewIssueStatusLabels: Record<CrewIssueStatus, string> = {
   withdrawn: '師傅已撤回',
 }
 
-type FollowUpState = Pick<CrewIssue, 'status' | 'changeOrderStatus' | 'changeOrderParked' | 'resultUntold'>
+type FollowUpState = Pick<CrewIssue, 'status' | 'changeOrderStatus' | 'changeOrderParked' | 'resultUntold' | 'fix'>
 
 export function draftUnsent(issue: FollowUpState): boolean {
   return issue.status === 'handled' && issue.changeOrderStatus === 'draft' && !issue.changeOrderParked
 }
 
+export function waitsForFix({ fix }: Pick<CrewIssue, 'fix'>): boolean {
+  return fix?.state === 'waiting'
+}
+
+export function fixOpen({ fix }: Pick<CrewIssue, 'fix'>): boolean {
+  return fix !== undefined && fix.state !== 'done'
+}
+
+export function fixHoldsUp({ fix }: Pick<CrewIssue, 'fix'>, today: string): boolean {
+  return fix !== undefined && holdsUpNextCrew({ state: fix.state, sentOn: fix.sentAt ? taipeiDay(fix.sentAt) : '', neededOn: fix.neededOn }, today)
+}
+
 export function needsFollowUp(issue: FollowUpState): boolean {
-  return issue.status === 'open' || draftUnsent(issue) || Boolean(issue.resultUntold)
+  return issue.status === 'open' || fixOpen(issue) || draftUnsent(issue) || Boolean(issue.resultUntold)
 }
 
 export function answerOrder(issue: FollowUpState & Pick<CrewIssue, 'waiting'>): number {
   if (issue.status === 'open') {
     return issue.waiting ? 0 : 1
   }
+  if (fixOpen(issue)) {
+    return waitsForFix(issue) ? 3 : 1
+  }
   return draftUnsent(issue) ? 2 : 3
 }
 
+function fixBadge({ state, trade }: CrewIssueFix): CrewIssueLabel {
+  const labels: Record<CrewFixState, CrewIssueLabel> = {
+    unsent: { text: `還沒傳給${trade}`, badge: 'open' },
+    waiting: { text: `等${trade}回來改`, badge: 'open' },
+    reported: { text: '等你看改好沒', badge: 'open' },
+    done: { text: `${trade}改好了`, badge: 'handled' },
+  }
+  return labels[state]
+}
+
 export function crewIssueBadge(issue: FollowUpState & Pick<CrewIssue, 'waiting'>): CrewIssueLabel {
+  if (issue.fix && issue.status !== 'open') {
+    return fixBadge(issue.fix)
+  }
   if (draftUnsent(issue)) {
     return { text: '草稿還沒傳', badge: 'open' }
   }
@@ -72,9 +126,13 @@ export function crewIssueBadge(issue: FollowUpState & Pick<CrewIssue, 'waiting'>
 
 export function crewIssuesMeta(issues: Pick<ShareCrewIssue, 'progress'>[]): string {
   const waiting = issues.filter((issue) => issue.progress === 'waiting').length
-  const arranging = issues.filter((issue) => issue.progress === 'preparing' || issue.progress === 'client_pending').length
+  const arranging = issues.filter((issue) => issue.progress === 'preparing' || issue.progress === 'client_pending' || beingFixed(issue)).length
   const answered = issues.length - waiting - arranging
   return [waiting > 0 && `${waiting} 件等回覆`, arranging > 0 && `${arranging} 件處理中`, answered > 0 && `${answered} 件有回覆`].filter(Boolean).join('・')
+}
+
+export function reworksAsOf(visits: Pick<CrewAssignment, 'id' | 'rework' | 'doneConfirmedAt'>[]): string {
+  return visits.map(({ id, rework, doneConfirmedAt }) => (rework ? `|${id} ${rework.requestedAt} ${rework.doneAt ?? ''} ${doneConfirmedAt ?? ''}` : '')).join('')
 }
 
 export function changeOrderOutcome(issue: Pick<CrewIssue, 'changeOrderNumber' | 'changeOrderStatus'>): string {
@@ -87,7 +145,31 @@ export function issueLabel(description: string): string {
   return runes.length > labelRunes ? `${runes.slice(0, labelRunes).join('')}…` : runes.join('')
 }
 
+export function fixNote(trade: string, description: string): string {
+  return `${trade.trim()}進場時看到：${description}`
+}
+
+type FixRequest = { crewName?: string; trade: string; note: string }
+
+export function crewFixMessage({ crewName = '', trade, note }: FixRequest, caseName: string, hasPhotos: boolean, link: string): string {
+  return crewReworkMessage({ crewName, caseName, trade }, note, link, hasPhotos)
+}
+
+function fixAnswer({ state, trade }: CrewIssueFix): string {
+  switch (state) {
+    case 'done':
+      return `${trade}師傅改好了，可以繼續做。`
+    case 'reported':
+      return `${trade}師傅說改好了，我看過再跟您說。`
+    default:
+      return `我請${trade}師傅回來改，改好前這一處先不要蓋住或接著做。`
+  }
+}
+
 function answer(issue: CrewIssue): string {
+  if (issue.fix) {
+    return [fixAnswer(issue.fix), issue.reply].filter(Boolean).join('\n')
+  }
   if (issue.changeOrderStatus === 'approved') {
     return '業主同意變更了，可以照變更後的內容做。'
   }

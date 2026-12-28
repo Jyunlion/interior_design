@@ -27,6 +27,7 @@ function designRequests(caseId: number, view: DesignView): void {
     casePageApi.listCaseAppointments(caseId)
   } else if (view === 'selections') {
     casePageApi.listSelections(caseId)
+    casePageApi.listClientRequests(caseId)
     casePageApi.getSurfaces(caseId)
     casePageApi.listSelectionTakeBacks(caseId)
     casePageApi.listFamilyOpinions(caseId)
@@ -136,6 +137,8 @@ export function prefetchQuoteCase(caseId: number): void {
     casePageApi.listOutlets(caseId)
     casePageApi.listCabinets(caseId)
     casePageApi.listLights(caseId)
+    casePageApi.listDoors(caseId)
+    casePageApi.listAircons(caseId)
     casePageApi.getSurfaces(caseId)
   })
 }

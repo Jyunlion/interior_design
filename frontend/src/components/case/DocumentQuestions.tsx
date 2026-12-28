@@ -6,7 +6,7 @@ import { RequestItem } from './lazyTabs.ts'
 import { casePageApi } from '../../api/casePage.ts'
 import { errorMessage } from '../../api/request.ts'
 import type { DocumentKind } from '../../lib/clientRequestNames.ts'
-import { questionTitle } from '../../lib/clientRequestNames.ts'
+import { isListQuestion, questionTitle } from '../../lib/clientRequestNames.ts'
 
 type Props = {
   caseId: number
@@ -47,11 +47,12 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
   if (shown.length === 0) {
     return <ErrorText message={error} />
   }
+  const heading = isListQuestion({ sourceKind: kind }) ? '業主的提問' : kind === 'selections' ? '業主選之前的提問' : '業主簽名前的提問'
   const answered = shown.every((question) => question.status !== 'received')
   return (
-    <section id={questionsAnchor} className="stack" aria-label="業主簽名前的提問">
+    <section id={questionsAnchor} className="stack" aria-label={heading}>
       <h2>
-        業主簽名前的提問{answered && <span className="muted">（已回覆）</span>}
+        {heading}{answered && <span className="muted">（已回覆）</span>}
       </h2>
       <ErrorText message={error} />
       <ul className="group">

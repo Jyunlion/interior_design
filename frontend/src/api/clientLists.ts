@@ -1,8 +1,8 @@
 import { request } from './request.ts'
-import type { LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
+import type { AirconInput, AirconList, NeedLandingInput, DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
 import { casePageApi } from './casePage.ts'
 import { api } from './client.ts'
-import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput } from './pageInputs.ts'
+import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needLandingInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, airconInput, airconsInput, doorInput, doorsInput } from './pageInputs.ts'
 
 export const needsApi = {
   list: (caseId: number) => request<NeedList>('GET', `/cases/${caseId}/needs`),
@@ -10,6 +10,9 @@ export const needsApi = {
   update: (id: number, input: NeedInput) => request<NeedList>('PUT', `/needs/${id}`, needInput(input)),
   setStatus: (id: number, input: NeedStatusInput) => request<NeedList>('PUT', `/needs/${id}/status`, needStatusInput(input)),
   remove: (id: number) => request<NeedList>('DELETE', `/needs/${id}`),
+  link: (id: number, thing: NeedLandingInput) => request<NeedList>('POST', `/needs/${id}/landings`, needLandingInput(thing)),
+  unlink: (landingId: number) => request<NeedList>('DELETE', `/need-landings/${landingId}`),
+  markChecked: (landingId: number) => request<NeedList>('POST', `/need-landings/${landingId}/checked`),
   share: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/share`),
   markReviewed: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reviewed`),
   recordReminder: api.recordNeedsReminder,
@@ -52,6 +55,28 @@ export const lightsApi = {
   share: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/share`),
   markReviewed: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reviewed`),
   recordReminder: api.recordLightsReminder,
+}
+
+export const doorsApi = {
+  list: casePageApi.listDoors,
+  add: (caseId: number, doors: DoorInput[]) => request<DoorList>('POST', `/cases/${caseId}/doors`, doorsInput({ doors })),
+  update: (id: number, input: DoorInput) => request<DoorList>('PUT', `/doors/${id}`, doorInput(input)),
+  remove: (id: number) => request<DoorList>('DELETE', `/doors/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/doors/sources`),
+  share: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/share`),
+  markReviewed: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/reviewed`),
+  recordReminder: api.recordDoorsReminder,
+}
+
+export const airconsApi = {
+  list: casePageApi.listAircons,
+  add: (caseId: number, aircons: AirconInput[]) => request<AirconList>('POST', `/cases/${caseId}/aircons`, airconsInput({ aircons })),
+  update: (id: number, input: AirconInput) => request<AirconList>('PUT', `/aircons/${id}`, airconInput(input)),
+  remove: (id: number) => request<AirconList>('DELETE', `/aircons/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/aircons/sources`),
+  share: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/share`),
+  markReviewed: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/reviewed`),
+  recordReminder: api.recordAirconsReminder,
 }
 
 export const surfacesApi = {

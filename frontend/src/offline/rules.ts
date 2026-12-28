@@ -3,7 +3,7 @@ export const shellPage = '/index.html'
 export const limits = { days: 7, cases: 8, photos: 120 }
 
 const day = '\\d{4}-\\d{2}-\\d{2}'
-const shared = `cases|todos/due|task-snoozes|stop-notices|crew-contacts|site-log-phrases|(?:appointments|schedule)\\?from=${day}&to=${day}`
+const shared = `cases|todos/due|task-snoozes|stop-notices|away-periods|crew-contacts|site-log-phrases|(?:appointments|schedule)\\?from=${day}&to=${day}`
 
 export const caseParts = [
   'schedule',
@@ -29,6 +29,8 @@ export const caseParts = [
   'outlets',
   'cabinets',
   'lights',
+  'doors',
+  'aircons',
   'surfaces',
   'measurements',
   'photo-dimensions',
@@ -56,7 +58,7 @@ export function endsLogin(pathname: string): boolean {
   return pathname.startsWith('/api/auth/log')
 }
 
-const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo', 'seenAtShop'])
+const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo', 'seenAtShop', 'orderedFrom'])
 
 export function withoutCosts(json: string): string {
   return JSON.stringify(JSON.parse(json, (key, value: unknown) => (costs.has(key) ? undefined : value)))

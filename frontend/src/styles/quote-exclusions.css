@@ -181,3 +181,8 @@
     break-inside: avoid;
   }
 }
+
+.exclusions__conflict.exclusions__proposal {
+  border-left-color: var(--muted);
+  background: none;
+}

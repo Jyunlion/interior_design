@@ -180,7 +180,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 }
 
 func (s *Store) readOpenMusts(ctx context.Context, caseID int64, needs *[]Need) error {
-	return eachRow(ctx, s.db, "open must-have needs", `SELECT `+needList.columns+` FROM client_needs WHERE case_id = ? AND priority = ? AND status = ? ORDER BY id`,
+	return eachRow(ctx, s.db, "open must-have needs", `SELECT `+needList.columns+` FROM client_needs WHERE case_id = ? AND priority = ? AND `+needStatusNow+` = ? ORDER BY id`,
 		[]any{caseID, NeedMust, NeedOpen}, func(row rowScanner) error {
 			need, err := scanNeed(row)
 			*needs = append(*needs, need)
@@ -204,7 +204,7 @@ func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*Ag
 	var asked bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE((SELECT jsonb_build_object('title', ap.title, 'startsOn', ap.starts_on, 'startsAt', ap.starts_at)
-		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
+		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND `+visitStillOn+` ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
 		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
 		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null'),
 		   c.first_meeting_done_at IS NOT NULL
@@ -490,6 +490,10 @@ func (thing openThing) agendaLine() AgendaLine {
 		line.Title = "櫃體表"
 	case FinalLights:
 		line.Title = "燈具表"
+	case FinalDoors:
+		line.Title = "室內門表"
+	case FinalAircons:
+		line.Title = "冷氣配置表"
 	case FinalSizes:
 		line.Title = "家電家具尺寸"
 	}

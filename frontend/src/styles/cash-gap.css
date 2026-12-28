@@ -1,0 +1,41 @@
+.cash-gap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.cash-gap > p,
+.cash-gap__suggestions > p {
+  margin: 0;
+}
+
+.cash-gap__answer {
+  display: grid;
+  gap: 4px;
+}
+
+.cash-gap__answer > strong {
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.cash-gap__suggestions {
+  display: grid;
+  gap: 8px;
+}
+
+.cash-gap__suggestions > .section-title {
+  margin: 0;
+}
+
+.cash-gap__suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.cash-gap__suggestion > .button {
+  flex-shrink: 0;
+}

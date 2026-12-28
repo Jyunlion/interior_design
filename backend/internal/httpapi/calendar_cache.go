@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
 const calendarCacheTTL = 15 * time.Minute
@@ -22,23 +24,35 @@ func (v *dataVersion) bump() { v.value.Add(1) }
 type versionBumpingWriter struct {
 	http.ResponseWriter
 	version *dataVersion
-	bumped  bool
+	public  bool
+	wrote   func() bool
+	status  int
 }
 
-func (w *versionBumpingWriter) bumpOnce() {
-	if !w.bumped {
-		w.bumped = true
+func (w *versionBumpingWriter) changedData() bool {
+	return w.status < http.StatusBadRequest || !w.public || w.wrote()
+}
+
+func (w *versionBumpingWriter) bumpIfChanged() {
+	if w.changedData() {
 		w.version.bump()
 	}
 }
 
+func (w *versionBumpingWriter) answering(status int) {
+	if w.status == 0 {
+		w.status = status
+		w.bumpIfChanged()
+	}
+}
+
 func (w *versionBumpingWriter) WriteHeader(status int) {
-	w.bumpOnce()
+	w.answering(status)
 	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w *versionBumpingWriter) Write(body []byte) (int, error) {
-	w.bumpOnce()
+	w.answering(http.StatusOK)
 	return w.ResponseWriter.Write(body)
 }
 
@@ -60,9 +74,10 @@ func withDataVersion(next http.Handler, version *dataVersion) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		writer := &versionBumpingWriter{ResponseWriter: w, version: version}
-		defer version.bump()
-		next.ServeHTTP(writer, r)
+		ctx, wrote := store.WithWriteWatch(r.Context())
+		writer := &versionBumpingWriter{ResponseWriter: w, version: version, public: strings.HasPrefix(r.URL.Path, shareAPIPrefix), wrote: wrote}
+		defer writer.bumpIfChanged()
+		next.ServeHTTP(writer, r.WithContext(ctx))
 	})
 }
 

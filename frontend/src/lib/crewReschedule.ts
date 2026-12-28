@@ -18,6 +18,12 @@ export function initialRescheduleStart(crew: CrewDates, today: string): string {
   return crew.startsOn < today ? nextWorkingDay(calendarOf(crew), today) : crew.startsOn
 }
 
+const latestRescheduleDays = 365
+
+export function latestReschedule(crew: CrewDates, today: string): string {
+  return addDays(crew.endsOn > today ? crew.endsOn : today, latestRescheduleDays)
+}
+
 export function proposedEnd(crew: CrewDates, startsOn: string, endsOn: string): string {
   if (endsOn) {
     return endsOn

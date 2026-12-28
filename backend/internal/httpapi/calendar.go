@@ -18,6 +18,7 @@ const (
 	calendarFutureDays   = 365
 	calendarUIDDomain    = "@interior-design"
 	calendarCacheControl = "private, max-age=900"
+	movingMark           = "要改時間｜"
 )
 
 var calendarReadsPerIP = limitRule{burst: 20, every: 30 * time.Second}
@@ -59,8 +60,7 @@ func (a *api) calendarFeed(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Robots-Tag", "noindex")
 	if allowed, wait := a.shareWrites.allow(limitKey{name: "calendar-ip:" + clientIP(r), rule: calendarReadsPerIP}); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", messages["too many share writes"])
+		refuseShareRead(w, r, wait)
 		return
 	}
 	token, isICS := strings.CutSuffix(r.PathValue("file"), ".ics")
@@ -193,6 +193,9 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 	for _, appointment := range entries.Appointments {
 		window.add(appointmentEvent(appointment))
 	}
+	for _, period := range entries.Away {
+		window.add(ical.Event{UID: fmt.Sprintf("away-%d", period.ID), Summary: "我不在", StartsOn: parseDay(period.StartsOn), EndsOn: parseDay(period.EndsOn)})
+	}
 	return window.events
 }
 
@@ -219,6 +222,9 @@ func appointmentEvent(appointment store.Appointment) ical.Event {
 	}
 	if appointment.IntakeID != 0 {
 		event.UID, event.Summary = fmt.Sprintf("intake-%d-meeting", appointment.IntakeID), "新客見面｜"+cmp.Or(appointment.CaseName, "未命名的新客")
+	}
+	if appointment.Moving {
+		event.Summary = movingMark + event.Summary
 	}
 	if at, err := time.ParseInLocation("2006-01-02 15:04", appointment.StartsOn+" "+appointment.StartsAt, domain.Taipei); err == nil {
 		event.StartsAt, event.Duration = at, time.Hour

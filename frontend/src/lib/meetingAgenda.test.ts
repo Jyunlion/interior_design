@@ -16,6 +16,7 @@ describe('meeting agenda', () => {
     expect(lineDetail(line({ kind: 'request', source: 'quote' }), today)).toBe('業主問報價單')
     expect(lineDetail(line({ kind: 'need', title: '廚房 洗碗機' }), today)).toBe('「一定要」，還沒安排')
     expect(lineDetail(line({ kind: 'need', title: '廚房 不要開放式' }), today)).toBe('業主不要，還沒避開')
+    expect(lineDetail(line({ kind: 'need', title: '客廳 不要電視牆，放大餐桌' }), today)).toBe('「一定要」，還沒安排')
     expect(lineDetail(line({}), today)).toBe('')
   })
 

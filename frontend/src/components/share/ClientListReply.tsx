@@ -11,6 +11,7 @@ type Props = {
   listName: string
   hint: string
   first: boolean
+  settled?: number
   notes: number
   additions: number
   unopened: string[]
@@ -22,7 +23,7 @@ type Props = {
   onUpdated: (view: ShareView) => void
 }
 
-function ClientListReply({ listName, hint, first, notes, additions, unopened, onOpenRooms, message, onMessage, onConfirm, onAskChange, onUpdated }: Props) {
+function ClientListReply({ listName, hint, first, settled, notes, additions, unopened, onOpenRooms, message, onMessage, onConfirm, onAskChange, onUpdated }: Props) {
   const reloadWhenChanged = useReloadWhenChanged()
   const unopenedId = useId()
   const [name, setName, rememberName] = useSignerName()
@@ -76,12 +77,16 @@ function ClientListReply({ listName, hint, first, notes, additions, unopened, on
     void send((signer) => onAskChange(signer, message.trim()))
   }
 
-  const confirmChoice = { label: confirmLabel(listName, first, additions, notes), choose: () => void send(onConfirm), disabled: nothingToSend }
+  const nothingDecided = settled === 0
+  const confirmChoice = { label: confirmLabel(listName, first, additions, notes, settled), choose: () => void send(onConfirm), disabled: nothingToSend }
   const askChoice = { label: askChangeLabel, choose: askChange, disabled: false }
+
+  const hasMainChoice = !nothingDecided || notes + additions > 0
+  const choices = notes > 0 ? [askChoice, confirmChoice] : [confirmChoice, askChoice]
 
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label={`回覆${listName}`}>
-      {!writesMessage && <p className="hint">{hint}</p>}
+      {!writesMessage && !nothingDecided && <p className="hint">{hint}</p>}
       <div className="stack">
         <label className="field">
           <span>您的姓名</span>
@@ -148,10 +153,10 @@ function ClientListReply({ listName, hint, first, notes, additions, unopened, on
               </button>
             </div>
           )}
-          {notes > 0 && <p>您寫了 {notes} 項備註，請選一個：</p>}
-          {nothingToSend && <p className="text-warning">還沒寫要補充的內容。</p>}
-          {(notes > 0 ? [askChoice, confirmChoice] : [confirmChoice, askChoice]).map(({ label, choose, disabled }, position) => (
-            <button key={label} type="button" className={`button ${position === 0 ? 'button--primary' : 'button--secondary'}`} disabled={busy || disabled} aria-describedby={unopened.length > 0 ? unopenedId : undefined} onClick={choose}>
+          {notes > 0 && <p>您寫了 {notes} 項備註{!nothingDecided && '，請選一個'}：</p>}
+          {nothingToSend && !nothingDecided && <p className="text-warning">還沒寫要補充的內容。</p>}
+          {(nothingDecided ? [askChoice] : choices).map(({ label, choose, disabled }, position) => (
+            <button key={label} type="button" className={`button ${position === 0 && hasMainChoice ? 'button--primary' : 'button--secondary'}`} disabled={busy || disabled} aria-describedby={unopened.length > 0 ? unopenedId : undefined} onClick={choose}>
               {label}
             </button>
           ))}

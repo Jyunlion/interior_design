@@ -58,18 +58,26 @@ export function sortCaseAlerts(alerts: CaseAlert[], today: string): CaseAlert[] 
   return [...alerts].sort((a, b) => compareRank(ranked(a), ranked(b), today))
 }
 
-export function urgentAlerts(alerts: CaseAlert[], today: string): CaseAlert[] {
-  return sortCaseAlerts(alerts, today).filter((alert) => urgencyOf(ranked(alert), today) !== 'later')
+function kindOf({ like }: CaseAlert): TaskGroup | undefined {
+  return like === 'remind' ? 'clientLate' : like
 }
 
-export function leadingAlerts(alerts: CaseAlert[], today: string): CaseAlert[] {
-  return urgentAlerts(alerts, today).slice(0, shownAlerts)
+function isUrgent(alert: CaseAlert, urgent: readonly TaskGroup[], today: string): boolean {
+  const kind = kindOf(alert)
+  return kind !== undefined && urgent.includes(kind) && urgencyOf(ranked(alert), today) !== 'later'
+}
+
+export function leadingAlerts(alerts: CaseAlert[], urgent: readonly TaskGroup[], today: string): CaseAlert[] {
+  return sortCaseAlerts(alerts, today).filter((alert) => isUrgent(alert, urgent, today)).slice(0, shownAlerts)
 }
 
 type SplitAlerts = { all: CaseAlert[]; shown: CaseAlert[]; folded: CaseAlert[]; foldedUrgent: number }
 
-export function splitCaseAlerts(alerts: CaseAlert[], today: string): SplitAlerts {
+export function splitCaseAlerts(alerts: CaseAlert[], urgent: readonly TaskGroup[], today: string): SplitAlerts {
   const all = sortCaseAlerts(alerts, today)
+  const shown = all.slice(0, shownAlerts)
   const folded = all.slice(shownAlerts)
-  return { all, shown: all.slice(0, shownAlerts), folded, foldedUrgent: folded.filter((alert) => urgencyOf(ranked(alert), today) !== 'later').length }
+  const urgentIn = (rows: CaseAlert[]) => new Set(rows.filter((alert) => isUrgent(alert, urgent, today)).map(kindOf))
+  const shownKinds = urgentIn(shown)
+  return { all, shown, folded, foldedUrgent: [...urgentIn(folded)].filter((kind) => !shownKinds.has(kind)).length }
 }

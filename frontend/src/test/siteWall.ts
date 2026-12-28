@@ -1,7 +1,7 @@
 import type { Case, SiteWallDesk, SiteWallTrade } from '../api/types.ts'
 
 export function wallTrade(trade: string, id: number, startsOn: string, endsOn: string, more: Partial<SiteWallTrade> = {}): SiteWallTrade {
-  return { trade, visits: [{ id, startsOn, endsOn, done: false }], standards: [], outlets: [], cabinets: [], lights: [], outletsOpen: false, cabinetsOpen: false, lightsOpen: false, ...more }
+  return { trade, visits: [{ id, startsOn, endsOn, done: false }], standards: [], outlets: [], cabinets: [], lights: [], doors: [], aircons: [], outletsOpen: false, cabinetsOpen: false, lightsOpen: false, doorsOpen: false, airconsOpen: false, ...more }
 }
 
 export const wallDesk: SiteWallDesk = {

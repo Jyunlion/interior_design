@@ -4422,6 +4422,12 @@ button.before-after-pick__slot {
   font-variant-numeric: tabular-nums;
 }
 
+.week-ahead__plans {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .week-ahead__trades {
   font-weight: 700;
   min-width: 0;
@@ -5210,4 +5216,34 @@ html.share-large .items-table tfoot tr {
 
 .cost-variance .report-table :is(th, td):first-child {
   min-width: 5em;
+}
+
+.cost-markup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cost-markup__line {
+  width: 100%;
+  min-height: 48px;
+}
+
+.cost-markup__line .muted {
+  display: block;
+}
+
+.cost-markup__line b {
+  color: var(--ink);
+}
+
+.share-page .grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.75rem), 1fr));
+}
+
+.week-ahead__noisy {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
 }

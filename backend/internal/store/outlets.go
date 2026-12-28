@@ -25,10 +25,11 @@ var _ clientListItem[OutletLine] = Outlet{}
 
 var outletList = clientList[Outlet, OutletLine]{
 	items: "case_outlets", states: "case_outlet_lists", confirmations: "case_outlet_confirmations", share: ShareOutlets,
-	columns: `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanOutlet,
-	restore: restoreOutlet,
-	insert:  insertOutlets,
+	columns:   `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR (height_cm IS NULL AND kind <> '燈具出線')`,
+	scan:      scanOutlet,
+	restore:   restoreOutlet,
+	insert:    insertOutlets,
 }
 
 type OutletSpec struct {
@@ -70,6 +71,8 @@ type OutletList struct {
 	Rooms         []string             `json:"rooms"`
 	SentLines     []OutletLine         `json:"sentLines,omitempty"`
 	Ask           *ListAsk[OutletLine] `json:"ask,omitempty"`
+
+	AirconCircuits []AirconCircuit `json:"airconCircuits,omitempty"`
 	ListLink
 }
 
@@ -167,8 +170,15 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 }
 
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
-	list, err := outletList.detail(ctx, s, caseID)
-	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, ListLink: list.link}, err
+	var list clientListDetail[Outlet, OutletLine]
+	var circuits []AirconCircuit
+	err := s.Together(ctx,
+		func(ctx context.Context) (err error) { list, err = outletList.detail(ctx, s, caseID); return err },
+		func(ctx context.Context) (err error) { circuits, err = s.circuitsForAircons(ctx, caseID); return err })
+	if err != nil {
+		return OutletList{}, err
+	}
+	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, AirconCircuits: circuits, ListLink: list.link}, nil
 }
 
 func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]ListSource, error) {

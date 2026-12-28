@@ -29,8 +29,7 @@ function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
   return (
     <li className="directory-hint">
       <p className="directory-hint__text">
-        <strong>{contact.name}</strong> 還沒在師傅通訊錄
-        {detail && <span className="muted">（{detail}）</span>}
+        <strong>{contact.name}</strong> {detail && <span className="muted">{detail}</span>}
       </p>
       <div className="button-row">
         <button

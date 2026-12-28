@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
-import { cabinetOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
+import type { CaseSpaces, SpaceChoice, Light } from '../api/types.ts'
+import { cabinetOf, caseSpacesOf, doorOf, airconOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { coverOf, missingInShort, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
 const wood: SpaceChoice = { id: 1, location: '全室', item: '木地板', spec: '橡木', trade: '木作', options: 1, status: 'confirmed', photoIds: [91] }
@@ -37,8 +37,39 @@ describe('space sheet', () => {
     ])
     expect(settledText(view)).toBe('定了 6／13')
     expect(missingText(view)).toBe('牆面、壁燈、床頭櫃尺寸等 7 項')
-    expect(view.absent).toEqual(['light', 'photo'])
+    expect(view.absent).toEqual(['light', 'door', 'aircon', 'photo'])
     expect(view.surfaces[0].photo).toBe(91)
+  })
+
+  it('counts a door as settled once its doorway and its swing are known', () => {
+    const doors = [doorOf(71, '房間門', '往內推，鉸鏈在左'), doorOf(72, '穀倉門', ''), doorOf(73, '房間門', '', { widthCm: null }), doorOf(74, '業主想加', '', { place: '想要拉門', opening: '' })]
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { doors })]))
+    expect(settledText(view)).toBe('定了 1／4')
+    expect(view.gaps.map(({ label, names, to }) => [label, names.join('、'), to])).toEqual([
+      ['門沒定開向', '穀倉門', '/cases/7/doors?item=72'],
+      ['門沒定尺寸', '房間門', '/cases/7/doors?item=73'],
+      ['業主想加門', '想要拉門', '/cases/7/doors?item=74'],
+    ])
+    expect(missingText(view)).toBe('穀倉門開向、房間門尺寸和開向、想要拉門')
+  })
+
+  it('keeps a door without a lock and a light without a colour open', () => {
+    const light = { id: 81, space: '主臥', kind: '嵌燈', quantity: 1, lengthCm: null, watts: 9, kelvin: null, purpose: '床頭', model: '', hole: '', note: '' } as Light
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { doors: [doorOf(71, '房間門', '往內推，鉸鏈在左', { lock: '' })], lights: [light] })]))
+    expect(settledText(view)).toBe('定了 0／2')
+    expect(view.gaps.map(({ label }) => label)).toEqual(['燈沒定瓦數或色溫', '門沒定材質或鎖'])
+    expect(missingText(view)).toBe('床頭色溫、房間門鎖')
+  })
+
+  it('counts an air conditioner as settled once nothing about it is missing', () => {
+    const aircons = [airconOf(71, '壁掛式', 3600), airconOf(72, '吊隱式', null, { place: '走道天花' }), airconOf(73, '窗型', 2200, { place: '窗戶', outdoor: '', drain: '' }), airconOf(74, '業主想加', null, { place: '書桌很熱' })]
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { aircons })]))
+    expect(settledText(view)).toBe('定了 2／4')
+    expect(view.gaps.map(({ label, names, to }) => [label, names.join('、'), to])).toEqual([
+      ['冷氣還沒定完', '吊隱式冷氣', '/cases/7/aircons?item=72'],
+      ['業主想加冷氣', '書桌很熱', '/cases/7/aircons?item=74'],
+    ])
+    expect(missingText(view)).toBe('吊隱式冷氣大小、書桌很熱')
   })
 
   it('keeps a number in a name apart and sums up several of one kind in short', () => {

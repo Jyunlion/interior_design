@@ -3,7 +3,7 @@ import type { CaseClientTodo } from '../api/types.ts'
 import { alertTiming } from './caseAlerts.ts'
 import { clientTodoAlerts } from './caseAlertSources.ts'
 import { canRemindTodo, remindersDue } from './clientTodoReminders.ts'
-import { groupsWithoutDay, missesOnlyLeadTime, sharedDecideDay, suggestedDecideDay } from './selectionDecisions.ts'
+import { dueSelectionTiming, entryText, groupsWithoutDay, missesOnlyLeadTime, sharedDecideDay, suggestedDecideDay, whyNoDecideDay } from './selectionDecisions.ts'
 import type { Selection, SelectionDecision } from '../api/types.ts'
 
 const todo: CaseClientTodo = {
@@ -71,5 +71,22 @@ describe('the day the picker starts from', () => {
     expect(missesOnlyLeadTime({ ...waiting, ruleDay: '2027-01-01' })).toBe(false)
     expect(missesOnlyLeadTime({ ...waiting, source: 'cleared' })).toBe(false)
     expect(missesOnlyLeadTime({ ...waiting, crewSupplied: true })).toBe(false)
+  })
+})
+
+describe('soft furnishing without a crew', () => {
+  it('waits for the placement day, not for a crew', () => {
+    expect(entryText({ trade: '軟裝', placement: 'furniture' }, '2027-02-20')).toBe('擺場 2/20（六）')
+    expect(entryText({ trade: '窗簾', placement: 'curtain_install' }, '2027-02-20')).toBe('窗簾安裝 2/20（六）')
+    expect(entryText({ trade: '窗簾' }, '2027-02-20')).toBe('窗簾 2/20（六）進場')
+    expect(dueSelectionTiming([{ name: '沙發', trade: '', placement: 'furniture', crewStartsOn: '2027-02-20', orderBy: '' }], '2027-02-15')).toBe('擺場 2/20（六），還沒填交期')
+  })
+
+  it('says the placement day is missing instead of a trade or a crew', () => {
+    const missing: SelectionDecision = { by: '', source: 'rule' }
+    expect(whyNoDecideDay({ ...missing, placement: 'furniture' })).toBe('還沒訂擺場日')
+    expect(whyNoDecideDay({ ...missing, placement: 'furniture', crewStartsOn: '2027-02-20' })).toBe('還沒填交期')
+    expect(whyNoDecideDay({ ...missing, trade: '泥作' })).toBe('還沒排泥作進場')
+    expect(whyNoDecideDay(missing)).toBe('沒設工種')
   })
 })

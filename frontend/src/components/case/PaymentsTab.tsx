@@ -19,7 +19,7 @@ import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMe
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
-import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
+import { revealField, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useInvoiceSetting, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
@@ -27,6 +27,7 @@ import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
 import { CombinedPaymentForm } from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
+import CashGapAsk from '../cash/CashGapAsk.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
@@ -273,6 +274,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
+  function showInstallments(latest: Payments) {
+    setPayments(latest)
+    setDrafts(toDrafts(latest.milestones))
+    setSavedDrafts(null)
+    changed()
+    onChanged()
+  }
+
   const nothingUnsaved = useNothingUnsaved()
   useUnsavedEdit({ dirty: !billingStarted && splitTyped, what: '付款節點', save: saveMilestones, element: splitForm, notSent: milestones.length === 0 })
   const { form: plannedDues } = useKeepTyping<HTMLDivElement>({ value: allPayments.some(({ id, status }) => status === 'pending' && requestDues[id]), saved: false, what: '還沒請款的付款期限' })
@@ -339,7 +348,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       return
     }
     flushSync(() => setCombinedOpen(true))
-    dueSection.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    glideTo(dueSection.current, { block: 'start' })
   }
 
   function markSent(...ids: number[]) {
@@ -575,6 +584,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
+      )}
+      {payments && !caseData.acceptedAt && milestones.some(({ status }) => status === 'pending') && (
+        <CashGapAsk caseId={caseData.id} basis={payments} terms={quoteTerms} unsaved={!billingStarted && splitTyped} framed onChanged={showInstallments} />
       )}
       {payments && !billingStarted && (milestones.length > 0 || contractTotal > 0) && (
         <details ref={splitForm} id={milestoneSplitAnchor} className="card stack" open={milestones.length === 0}>
@@ -1285,7 +1297,7 @@ function triggerInput(choice: string): MilestoneTriggerInput {
 
 function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onChanged, onError }: TriggerProps) {
   const [choice, setChoice] = useState(triggerChoice(trigger))
-  const savedTrade = trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done' ? trigger.trade : undefined
+  const savedTrade = !trigger?.implied && (trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done') ? trigger.trade : undefined
   const tradeOptions = savedTrade && !trades.includes(savedTrade) ? [...trades, savedTrade] : trades
 
   async function save(): Promise<boolean> {

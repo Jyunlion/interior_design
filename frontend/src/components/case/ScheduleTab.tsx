@@ -36,11 +36,11 @@ import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { crewOptionText } from '../../lib/crewRecord.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
-import { crewFold } from '../../lib/crewFold.ts'
+import { crewFold, saysAsked } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
-import { crewPayExpense } from '../../lib/expensePrefill.ts'
+import { crewPayExpense } from '../../lib/crewPayExpense.ts'
 import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
@@ -53,6 +53,7 @@ import { shareUrl } from '../../lib/share.ts'
 import { waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
 import { standInPath } from '../../lib/standInPath.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
+import { cardsStayOpen, sharedNotesOf, withoutSharedAsk, type SharedNotes } from '../../lib/sharedNotes.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
 import { dayOfVisit, emptyDaysBefore, restReason, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
@@ -70,6 +71,7 @@ import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
+import { reworksAsOf } from '../../lib/crewIssues.ts'
 import CalledOffVisits from './CalledOffVisits.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
@@ -89,9 +91,10 @@ import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
 import { MoveInCard } from './lazyMoveIn.ts'
+import { TakeOverLine } from './lazyTakeOver.ts'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
-import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
+import { assignmentInsuranceWarning, uninsuredCrewNames } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
@@ -107,7 +110,7 @@ import { photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 import { scheduleAnchor } from '../../lib/casePlaces.ts'
-import { withoutDrawingUpdates, withoutRepeatedIssues, nothingMissingText } from '../../lib/readinessGaps.ts'
+import { withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
@@ -206,16 +209,17 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
   const { hash, key: arrival } = useLocation()
-  const asksToBook = params.get('visit') === 'meet'
+  const askedVisit = params.get('visit')
+  const asksToBook = askedVisit !== null
   const asksToAdd = params.get('add') === 'crew'
   const [adding, setAdding] = useState(false)
   const [addArrival, setAddArrival] = useState('')
   const [addingOn, setAddingOn] = useState('')
   const [addingUntil, setAddingUntil] = useState('')
   const [dismissedStart, setDismissedStart] = useState('')
-  const [booking, setBooking] = useState('')
-  if (asksToBook && booking !== arrival) {
-    setBooking(arrival)
+  const [booking, setBooking] = useState({ arrival: '', visit: '' })
+  if (asksToBook && booking.arrival !== arrival) {
+    setBooking({ arrival, visit: askedVisit })
   }
   if (asksToAdd && addArrival !== arrival) {
     setAddArrival(arrival)
@@ -281,7 +285,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
   const clashes = useVisitClashes(assignments ?? [], today)
-  const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
+  const readiness = withoutRepeatedGaps(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
   const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
@@ -302,6 +306,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const linkedFinished = finished.some(({ id }) => linksToVisit(hash, id) || id === orderVisitId)
   const showsFinished = linkedFinished && finishedChoice?.visit !== arrivedAt ? true : (finishedChoice?.open ?? false)
   const reminders = siteReminders({ caseData, visits: assignments ?? [], notices: unfinishedNotices(untold.value), unlisted, today })
+  const othersUninsured = uninsuredCrewNames(assignments ?? [], today).length > 1
   const showsForm = adding || startWith !== undefined
   const canDraft = assignments !== null && !caseData.acceptedAt && Boolean(caseData.unscheduledTrades?.length)
   const draftFirst = canDraft && assignments.length === 0
@@ -396,14 +401,22 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ul className="visits">
         {visitGroups.flatMap((group) => {
           const visits = grouped.filter((visit) => visit.group === group)
+          const { shared, lines } = sharedNotesOf(visits.map((visit) => ({ ...visit, unseen: unseenOf(visit.assignment, visit.waits) })), today, cardsStayOpen(assignments ?? []))
           const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} restReason={visits.length > 0 ? restReason(visits[0].assignment, caseData.workCalendar, today) : ''} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length && inGroup('resting').length === 0} />
           const issues = group === 'resting' && (
             <li key="issues" className="visits__issues">
-              <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
+              <CaseCrewIssues caseId={caseData.id} caseName={caseData.name} visitsAsOf={reworksAsOf(assignments ?? [])} onFixChanged={load} onChanged={onChanged} onTodosAdded={onTodosAdded} />
             </li>
           )
           return [
             head,
+            lines.length > 0 && (group !== 'finished' || showsFinished) && (
+              <li key={`shared-${group}`} className="visits__shared">
+                {lines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </li>
+            ),
             ...visits.flatMap(({ assignment, waits }, index) => {
               const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('resting'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
               return [
@@ -428,7 +441,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                     findOpen={findOpen}
                     calendar={caseData.workCalendar}
                     caseData={caseData}
-                    readiness={waits}
+                    readiness={withoutSharedAsk(waits, shared)}
+                    shared={shared}
+                    othersUninsured={othersUninsured}
                     crews={assignments ?? []}
                     today={today}
                     clashes={clashesOf(clashes, assignment.id)}
@@ -451,7 +466,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
-      <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
+      <ClientAppointments key={booking.arrival} caseData={caseData} bookMeeting={booking.visit === 'meet'} moveVisit={Number(booking.visit) || undefined} onChanged={onChanged} />
       {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
         <Suspense fallback={null}>
           <MoveInCard caseData={caseData} assignments={assignments} />
@@ -508,6 +523,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 function leadingCrew(assignments: CaseCrewAssignment[], today: string): number | undefined {
   const coming = assignments.filter((assignment) => assignment.doneAt === null && assignment.endsOn >= today)
   return (coming.find((assignment) => unseenChangeText(assignment) !== '') ?? coming[0])?.id
+}
+
+function unseenOf(assignment: CaseCrewAssignment, readiness?: CrewReadiness): string {
+  return unseenChangeText(assignment, readiness?.gaps.some((gap) => gap.kind === 'drawing_update'))
 }
 
 type FormProps = {
@@ -804,7 +823,7 @@ function payAmountOf(text: string, max: number): number | null | undefined {
   return amount !== null && amount > 0 && amount <= max ? amount : undefined
 }
 
-function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
+function AgreedPay({ assignment, shared }: { assignment: CrewAssignment; shared: SharedNotes }) {
   const terms = payTermsOf(assignment)
   if (!terms) {
     return null
@@ -815,7 +834,7 @@ function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
   return (
     <div className="crew-row__pay-line">
       {line && <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>}
-      {!ordered && (
+      {!ordered && (ack || !shared.has('payNotAgreed')) && (
         <div className="crew-row__pay-ack">
           {ack ? <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span> : <span className="muted">師傅還沒在連結同意工錢</span>}
         </div>
@@ -848,6 +867,8 @@ type RowProps = {
   calendar?: WorkCalendar
   caseData: Case
   readiness?: CrewReadiness
+  shared: SharedNotes
+  othersUninsured: boolean
   onReminded?: () => void
   onShift: (start: ShiftStart, opener: HTMLElement) => void
   onCallOff: (visitId: number) => void
@@ -914,7 +935,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift, onCallOff }: RowProps) {
+function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, shared, othersUninsured, onReminded, onShift, onCallOff }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -930,10 +951,10 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
-  const unseen = unseenChangeText(assignment, readiness?.gaps.some((gap) => gap.kind === 'drawing_update'))
+  const unseen = unseenOf(assignment, readiness)
   const tellsChanges = unseen !== '' || Boolean(assignment.dateChange && !past)
   const missing = unseen ? withoutDrawingUpdates(readiness) : readiness
-  const status = crewStatus(assignment, findOpen, past, unseen !== '')
+  const status = past && !assignment.doneAt && shared.has('overdue') ? '' : crewStatus(assignment, findOpen, past, unseen !== '')
   const changesSeen = changesSeenText(assignment)
   const waitsForPhone = waitsForPhoneConfirm(assignment, today)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
@@ -963,7 +984,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     setEditing(true)
   })
 
-  const fold = crewFold(assignment, crews, today, unseen, missing)
+  const fold = crewFold(assignment, crews, today, unseen, missing, shared)
   const [startsOpen] = useState(fold === null || justAdded || startOrder)
   const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
   const folded = fold !== null && !open
@@ -1181,10 +1202,15 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       <ClashLines clashes={clashes} caseId={assignment.caseId} />
       {!askedInReadiness && (waitsForPhone || assignment.confirmedByPhone) && assignment.doneAt === null ? (
         <PhoneConfirm visitId={assignment.id} who={who} byPhone={assignment.confirmedByPhone === true} onChanged={() => void run(() => Promise.resolve())}>
-          <p className={statusClass(assignment, past)}>{status || '師傅還沒確認進場'}</p>
+          <p className={statusClass(assignment, past)}>{status || (saysAsked(shared) ? '進場確認' : '師傅還沒確認進場')}</p>
         </PhoneConfirm>
       ) : (
         status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>
+      )}
+      {assignment.takeOver && (
+        <Suspense fallback={null}>
+          <TakeOverLine taken={assignment.takeOver} />
+        </Suspense>
       )}
       {unseen && <p className="visit__news">{unseen}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}
@@ -1199,10 +1225,10 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {foot}
       {confirm}
-      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />}
-      <InsuranceWarningLine assignment={assignment} />
+      <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} others={saysAsked(shared)} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />
+      <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      <AgreedPay assignment={assignment} />
+      <AgreedPay assignment={assignment} shared={shared} />
       <PhoneAgreements
         place={{ visitId: assignment.id, contactId: 0 }}
         crewName={assignment.crewName}
@@ -1249,15 +1275,20 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   )
 }
 
-function InsuranceWarningLine({ assignment }: { assignment: CaseCrewAssignment }) {
+function InsuranceWarningLine({ assignment, listedBelow }: { assignment: CaseCrewAssignment; listedBelow: boolean }) {
   const warning = assignmentInsuranceWarning(assignment, todayInTaipei())
   if (!warning) {
     return null
   }
+  const listed = listedBelow && warning.level === 'hint'
+  if (listed && !warning.contactId) {
+    return null
+  }
+  const text = listed ? '記意外險' : warning.text
   const className = warning.level === 'danger' ? 'text-danger' : 'muted'
   return (
     <p className={`crew-insurance-warning ${className}`}>
-      {warning.contactId ? <Link to={`/crews/${warning.contactId}`}>{warning.text} ›</Link> : warning.text}
+      {warning.contactId ? <Link to={`/crews/${warning.contactId}`}>{text} ›</Link> : text}
     </p>
   )
 }

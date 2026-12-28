@@ -69,7 +69,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '客廳', text: '靠窗要放得下 240 公分三人沙發', priority: 'must', sourceKey: '' }, { space: '主臥', text: '更衣室', priority: 'budget', sourceKey: '' }] })
   await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '客廳', kind: '雙插', quantity: 12, heightCm: 110, purpose: '電視櫃後面與沙發兩側各留一組', note: '面板用黑色' }] })
   const outletsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/outlets/share`)
-  await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '進口木紋對花鋼刷面板含溝縫把手', board: 'F1 低甲醛木心板貼波麗', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關與對講機，留雨傘瀝水盤' }] })
+  await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '進口木紋對花鋼刷面板含溝縫把手', board: 'F1 低甲醛木心板貼波麗', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關與對講機，留雨傘瀝水盤', holds: 'shoes' }] })
   const cabinetsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/cabinets/share`)
   const needsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/needs/share`)
 

@@ -4,13 +4,25 @@ import { formatMoney, formatNearDate } from '../../lib/format.ts'
 import { itemText, sumOfItems } from '../../lib/payouts.ts'
 import BankAccountForm from '../BankAccountForm.tsx'
 import Money from '../Money.tsx'
+import WithholdingHint from '../labor/WithholdingHint.tsx'
 import CopyRows from './CopyRows.tsx'
 
 type Props = { payout: Payout; byCash: boolean; onByCash: (byCash: boolean) => void; onAccount: (account: CrewBankAccount) => Promise<void> }
 
 function Account({ payout, onAccount }: Pick<Props, 'payout' | 'onAccount'>) {
   const [editing, setEditing] = useState(false)
-  const { name, bankAccount, contactId, total } = payout
+  const { name, bankAccount, contactId, total, namesakes } = payout
+  if (namesakes && !contactId) {
+    return (
+      <>
+        <CopyRows account={null} total={total} />
+        <div className="transfer__account">
+          <p className="transfer__missing">不只一位叫{name}</p>
+          <p className="hint">看下面是哪一案，再照他本人給的帳號轉。要記住帳號，先在通訊錄幫兩位取不同的名稱，再把支出的付款對象改成那個名稱。</p>
+        </div>
+      </>
+    )
+  }
   if (!bankAccount || editing) {
     return (
       <>
@@ -45,7 +57,7 @@ function Account({ payout, onAccount }: Pick<Props, 'payout' | 'onAccount'>) {
 }
 
 function TransferCard({ payout, byCash, onByCash, onAccount }: Props) {
-  const { name, items, total, changed } = payout
+  const { name, items, total, changed, nameOnly } = payout
   return (
     <section className="card transfer" aria-label={`付給${name}`}>
       <div className="transfer__head">
@@ -58,6 +70,12 @@ function TransferCard({ payout, byCash, onByCash, onAccount }: Props) {
           ))}
         </div>
       </div>
+      {!changed && nameOnly && (
+        <p className="notice notice--warning">
+          {name}不在通訊錄，這 {items.length} 筆只看名字算成同一位。不是同一位就先別轉，按「改名單」分次付。
+        </p>
+      )}
+      {!changed && <WithholdingHint items={items} />}
       {changed ? (
         <div className="notice notice--warning stack" role="alert">
           <p>

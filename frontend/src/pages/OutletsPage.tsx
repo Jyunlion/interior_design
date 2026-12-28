@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
+import { circuitNotice } from '../components/airconCircuitNotice.tsx'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
 import ListCopy from '../components/ListCopy.tsx'
@@ -11,12 +12,14 @@ import OutletRow from '../components/OutletRow.tsx'
 import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
+import { circuitGaps, circuitsListed } from '../lib/airconCircuits.ts'
+import { listPath } from '../lib/casePlaces.ts'
 import { waitsForChange } from '../lib/clientList.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { outletsReminderMessage } from '../lib/listReminders.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
-import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsTotalText, outletTitle, requestedKind } from '../lib/outlets.ts'
+import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsTotalText, outletTitle, requestedKind, openOutlets } from '../lib/outlets.ts'
 import { outletGaps, sharedOutletSpecs } from '../lib/sheetSummaries.ts'
 import '../styles/outlets.css'
 import { casePageApi } from '../api/casePage.ts'
@@ -51,6 +54,7 @@ function OutletsPage() {
         shared={sharedOutletSpecs}
         wording={{ title: outletTitle, noteOf: (line) => line.clientNote }}
         changesSince={outletChanges}
+        openRows={openOutlets}
         message={outletsMessage}
         reminder={outletsReminderMessage}
         imports={(list, run) => (
@@ -87,6 +91,9 @@ function OutletsPage() {
         onListed={setListed}
         crew={{ news: crewNews, redo: '封牆前要請他回來補做。', held }}
         quote={(list) => <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />}
+        extraNotices={(list, run) =>
+          circuitNotice(list.airconCircuits?.length ? circuitGaps(list.airconCircuits, circuitsListed(list.outlets)) : [], { name: '冷氣配置表', to: listPath('aircons', caseId) }, (outlets) => void add(run)(outlets))
+        }
       />
     </PlanSpots>
   )

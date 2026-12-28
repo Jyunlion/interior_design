@@ -7,7 +7,7 @@ function monthDay(isoDate: string): string {
   return `${month}/${day}`
 }
 
-test('a home task snoozed to tomorrow leaves the list, shows under 已延後 with the case name, can be undone, and returns when its day arrives', async ({ page }) => {
+test('a home task snoozed to tomorrow says so where it was, shows under 已延後 with the case name, can be undone, and returns when its day arrives', async ({ page }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 延後待辦 ${suffix}`
   const title = `延後測試公告 ${suffix}`
@@ -29,13 +29,22 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
   const snoozedToggle = today.getByRole('button', { name: /^已延後 \d+ 項/ })
   const snoozedRow = today.getByRole('listitem').filter({ hasText: title }).filter({ hasText: '再提醒' })
 
-  await test.step('the task is on the list and snoozing to tomorrow removes it', async () => {
+  await test.step('snoozing to tomorrow leaves 已延後 in its place, and 復原 brings it back', async () => {
     await openHome(page)
     await expect(row).toBeVisible()
     await expect(row).toContainText(caseName)
     await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
+    const place = await row.boundingBox()
     await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
-    await expect(row).toHaveCount(0)
+    await expect(row).toContainText(`已延後，${monthDay(tomorrow)} 再提醒`)
+    expect((await row.boundingBox())?.y).toBe(place?.y)
+    const undo = row.getByRole('button', { name: `復原：${taskLabel}`, exact: true })
+    expect((await undo.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await undo.click()
+    await expect(row.getByRole('link')).toContainText(caseName)
+    await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
+    await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
+    await expect(row).toContainText(`已延後，${monthDay(tomorrow)} 再提醒`)
   })
 
   await test.step('it sits under 已延後 with the case name and the reminder date, and stays there after a reload', async () => {
@@ -59,7 +68,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
   await test.step('a snoozed task returns once the reminder day arrives', async () => {
     await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
     await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
-    await expect(row).toHaveCount(0)
+    await expect(row).toContainText(`已延後，${monthDay(tomorrow)} 再提醒`)
     await page.clock.setFixedTime(new Date(`${taipeiDaysFromToday(3)}T12:00:00+08:00`))
     await openHome(page)
     await expect(row).toBeVisible()

@@ -1,6 +1,7 @@
+import { fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubScreenWidth } from '../test/wideScreen.ts'
-import { bringIntoView, revealField, revealTabs, revealWhenSettled, tabsOutOfView } from './reveal.ts'
+import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -40,6 +41,108 @@ describe('bringIntoView', () => {
   })
 })
 
+describe('scrollBehavior', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('jumps on a page that just opened, so going back at once is not dragged along, and glides once the page is touched', () => {
+    stubReducedMotion(false)
+    const link = document.createElement('button')
+    document.body.append(link)
+    link.addEventListener('click', () => window.history.pushState(null, '', '/cases/1?tab=schedule&visit=meet'))
+    fireEvent.pointerDown(link)
+    expect(scrollBehavior()).toBe('smooth')
+
+    fireEvent.click(link)
+    expect(scrollBehavior()).toBe('auto')
+    window.history.replaceState(null, '', '/cases/1?tab=schedule')
+    expect(scrollBehavior()).toBe('auto')
+
+    fireEvent.pointerDown(document.body)
+    expect(scrollBehavior()).toBe('smooth')
+    link.remove()
+  })
+
+  it('never glides for people who asked for less motion', () => {
+    stubReducedMotion(true)
+    fireEvent.pointerDown(document.body)
+    expect(scrollBehavior()).toBe('auto')
+  })
+})
+
+describe('glideTo', () => {
+  let top = 0
+  const target = document.createElement('section')
+  target.scrollIntoView = () => {
+    top = 2000
+  }
+
+  function startGlide() {
+    top = 100
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] })
+    stubReducedMotion(false)
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top)
+    vi.stubGlobal('scrollTo', (options: ScrollToOptions) => {
+      expect(options.behavior).toBe('instant')
+      top = options.top ?? 0
+    })
+    fireEvent.pointerDown(document.body)
+    glideTo(target, { block: 'start' })
+    expect(top).toBe(100)
+    vi.advanceTimersByTime(150)
+    expect(top).toBeGreaterThan(100)
+    expect(top).toBeLessThan(2000)
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('moves there step by step', () => {
+    startGlide()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(2000)
+  })
+
+  it.each(['popstate', 'wheel', 'touchstart'])('leaves the page where it is from %s on, so going back is not dragged along', (name) => {
+    startGlide()
+    window.dispatchEvent(new Event(name))
+    top = 1100
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(1100)
+  })
+
+  it('gives way to anything else that scrolls the page', () => {
+    startGlide()
+    top = 700
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(700)
+  })
+
+  it('still gets there when content that finishes loading shifts the page a little', () => {
+    const height = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000)
+    startGlide()
+    height.mockReturnValue(3024)
+    top += 24
+    vi.advanceTimersByTime(1000)
+    expect(top).toBe(2000)
+  })
+
+  it('jumps on a page that just opened', () => {
+    startGlide()
+    vi.advanceTimersByTime(500)
+    top = 100
+    window.history.pushState(null, '', '/cases/9')
+    glideTo(target, { block: 'start' })
+    expect(top).toBe(2000)
+    window.history.replaceState(null, '', '/')
+  })
+})
+
 describe('revealField', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -52,9 +155,10 @@ describe('revealField', () => {
     const scroll = vi.fn()
     input.scrollIntoView = scroll
 
+    fireEvent.pointerDown(document.body)
     revealField(input)
 
-    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
     expect(document.activeElement).toBe(input)
     input.remove()
   })
@@ -128,8 +232,9 @@ describe('revealTabs', () => {
     expect(scroll).not.toHaveBeenCalled()
 
     top = window.innerHeight - 100
+    fireEvent.pointerDown(document.body)
     revealTabs(anchor)
-    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
   })
 })
 

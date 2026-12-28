@@ -6,6 +6,7 @@ import { payMoments } from '../../lib/payStages.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useUndoableRemoval, type UndoableRemoval } from '../../lib/useUndoableRemoval.ts'
+import PasteBox from '../crewPaste/PasteBox.tsx'
 import PasteNotLoaded from '../crewPaste/PasteNotLoaded.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -173,7 +174,7 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
 
   if (pasting && pasteFor) {
     return (
-      <section className="stack work-order-form" aria-label="貼上師傅傳的報價">
+      <PasteBox className="stack work-order-form">
         <h3>貼上{who}傳的報價</h3>
         <Suspense fallback={<p className="hint">載入中…</p>}>
           <PasteIntoOrder
@@ -187,7 +188,7 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
             }}
           />
         </Suspense>
-      </section>
+      </PasteBox>
     )
   }
 

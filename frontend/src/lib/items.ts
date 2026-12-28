@@ -22,7 +22,24 @@ export type DraftItem = {
   outlet?: ListQuoteSource
   cabinet?: ListQuoteSource
   light?: ListQuoteSource
+  door?: ListQuoteSource
+  aircon?: ListQuoteSource
   surface?: ListQuoteSource
+  usual?: { price: number; of: string }
+  usualCost?: { cost: number; guess: string }
+}
+
+export function productKey({ name, unit, brandModel }: Pick<DraftItem, 'name' | 'unit' | 'brandModel'>): string {
+  return [name, unit, brandModel].map((text) => text.trim()).join('|')
+}
+
+export function usualCostOf({ usualCost, unitCost }: DraftItem): number {
+  return usualCost && usualCost.guess === unitCost ? usualCost.cost : 0
+}
+
+export function usualPriceOf(item: DraftItem): number {
+  const { usual, unitPrice } = item
+  return usual && usual.of === productKey(item) && usual.price > (parseMoney(unitPrice) ?? usual.price) ? usual.price : 0
 }
 
 let nextKey = 0
@@ -36,8 +53,8 @@ function listSource({ listDetail }: LineItem, kind: string, count = 0): ListQuot
   return { kind, count, ...(listDetail ? { detail: listDetail } : {}) }
 }
 
-export function listDetailOf({ outlet, cabinet, light, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'light' | 'surface'>): string {
-  return outlet?.detail ?? cabinet?.detail ?? light?.detail ?? surface?.detail ?? ''
+export function listDetailOf({ outlet, cabinet, light, door, aircon, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'light' | 'door' | 'aircon' | 'surface'>): string {
+  return outlet?.detail ?? cabinet?.detail ?? light?.detail ?? door?.detail ?? aircon?.detail ?? surface?.detail ?? ''
 }
 
 export function toDraftItems(items: LineItem[]): DraftItem[] {
@@ -57,8 +74,12 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
     ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
+    ...(item.doorKind ? { door: listSource(item, item.doorKind, item.doorCount) } : {}),
+    ...(item.airconKind ? { aircon: listSource(item, item.airconKind, item.airconCount) } : {}),
     ...(item.lightKind ? { light: listSource(item, item.lightKind, item.lightAmount) } : {}),
     ...(item.surfaceKind ? { surface: listSource(item, item.surfaceKind, item.surfaceAmount) } : {}),
+    ...(item.usualPrice ? { usual: { price: item.usualPrice, of: productKey(item) } } : {}),
+    ...(item.usualCost ? { usualCost: { cost: item.usualCost, guess: String(item.unitCost) } } : {}),
   }))
 }
 
@@ -152,9 +173,13 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
+      ...(draft.door ? { doorKind: draft.door.kind, doorCount: draft.door.count } : {}),
+      ...(draft.aircon ? { airconKind: draft.aircon.kind, airconCount: draft.aircon.count } : {}),
       ...(draft.light ? { lightKind: draft.light.kind, lightAmount: draft.light.count } : {}),
       ...(draft.surface ? { surfaceKind: draft.surface.kind, surfaceAmount: draft.surface.count } : {}),
       ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
+      ...(usualPriceOf(draft) ? { usualPrice: usualPriceOf(draft) } : {}),
+      ...(usualCostOf(draft) ? { usualCost: usualCostOf(draft) } : {}),
     })
   }
   return { items, error: '' }
@@ -171,7 +196,7 @@ export function isUntouchedBlank(item: DraftItem): boolean {
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined, selectionPrice: undefined, outlet: undefined, cabinet: undefined, light: undefined, surface: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, selectionPrice: undefined, outlet: undefined, cabinet: undefined, light: undefined, door: undefined, aircon: undefined, surface: undefined }
 }
 
 export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {
@@ -247,13 +272,18 @@ export function followsSiteOrder(items: { trade: string }[]): boolean {
   return sectionsOf(orderByTrade(items)).every((section, index) => section === sections[index])
 }
 
-export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[] }
+export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[]; unpriced: number }
 
 export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   let revenue = 0
   let cost = 0
+  let unpriced = 0
   const missingTrades: string[] = []
   for (const draft of drafts) {
+    if (isUnpriced(draft)) {
+      unpriced += 1
+      continue
+    }
     const quantity = parseQuantity(draft.quantity) ?? 0
     const signed = draft.deduction ? -quantity : quantity
     const amount = lineAmount(signed, parseMoney(draft.unitPrice) ?? 0)
@@ -268,7 +298,7 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
     cost += lineAmount(signed, unitCost)
   }
   revenue -= discount
-  return { revenue, cost, missingCost: missingTrades.length, missingTrades }
+  return { revenue, cost, missingCost: missingTrades.length, missingTrades, unpriced }
 }
 
 export function isUnpriced(item: DraftItem): boolean {

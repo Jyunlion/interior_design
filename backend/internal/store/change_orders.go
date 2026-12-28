@@ -56,6 +56,8 @@ type ChangeOrder struct {
 	Billing *ChangeOrderBilling `json:"billing,omitempty"`
 	Parked  bool                `json:"parked,omitempty"`
 
+	CrewStopped bool `json:"-"`
+
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
@@ -80,14 +82,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL, ` + strings.ReplaceAll(crewStoppedForOrder, "o.id", "change_orders.id")
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked, &order.CrewStopped)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -222,7 +224,7 @@ func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOr
 	if err != nil {
 		return 0, fmt.Errorf("insert change order: %w", err)
 	}
-	return id, writeChangeOrderDetails(ctx, tx, caseID, id, input)
+	return id, writeChangeOrderDetails(ctx, tx, caseID, id, input, now)
 }
 
 func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrderInput) (ChangeOrder, error) {
@@ -253,7 +255,7 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if err := applyChangeOrderAmounts(ctx, tx, caseID, id, input.Items); err != nil {
 			return err
 		}
-		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
+		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input, s.timestamp()); err != nil {
 			return err
 		}
 		unparkChangeOrder(tx, id, s.timestamp())
@@ -292,7 +294,7 @@ func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selec
 	if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
 		return err
 	}
-	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
+	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}, ""); err != nil {
 		return err
 	}
 	if err := tx.execTogether(ctx, []statement{
@@ -382,8 +384,8 @@ func applyChangeOrderAmounts(ctx context.Context, tx *Tx, caseID, id int64, item
 	return nil
 }
 
-func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput) error {
-	if err := replaceItems(ctx, tx, ownerChangeOrder, id, input.Items); err != nil {
+func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput, now string) error {
+	if err := replaceChangeOrderItems(ctx, tx, id, input.Items, now); err != nil {
 		return err
 	}
 	tx.later(`UPDATE photos SET change_order_id = NULL WHERE change_order_id = ?`, id)
@@ -413,7 +415,7 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 			if err != nil {
 				return err
 			}
-			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, ownerChangeOrder, id, items, now); err != nil {
 				return err
 			}
 			if err := applyChangeOrderAmounts(ctx, tx, caseID, id, items); err != nil {

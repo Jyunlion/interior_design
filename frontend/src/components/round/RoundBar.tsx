@@ -26,23 +26,44 @@ function startedUrgent({ tasks, openedKey }: TaskRound): boolean {
 function useFreshList(round: TaskRound): RoundList {
   const [list, setList] = useState<RoundList>(round)
   useEffect(() => {
-    let timer: number | undefined
-    let latest = 0
+    let pause: number | undefined
+    let savedAgain = false
+    let asked = 0
+    let shown = 0
+    let over = false
     const refresh = () => {
-      const mine = ++latest
+      const mine = ++asked
       loadRoundList().then(
-        (loaded) => mine === latest && setList(loaded),
+        (loaded) => {
+          if (!over && mine > shown) {
+            shown = mine
+            setList(loaded)
+          }
+        },
         () => undefined,
       )
     }
+    const refreshThenPause = () => {
+      savedAgain = false
+      refresh()
+      pause = window.setTimeout(() => {
+        pause = undefined
+        if (savedAgain) {
+          refreshThenPause()
+        }
+      }, settleMs)
+    }
     const stopFirst = whenPageReady(refresh)
     const stop = whenSaved(() => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(refresh, settleMs)
+      if (pause === undefined) {
+        refreshThenPause()
+      } else {
+        savedAgain = true
+      }
     })
     return () => {
-      latest = -1
-      window.clearTimeout(timer)
+      over = true
+      window.clearTimeout(pause)
       stopFirst()
       stop()
     }
@@ -96,6 +117,7 @@ function RoundBar({ round }: { round: TaskRound }) {
   const goingBack = useNavigationType() === 'POP'
   const navigate = useNavigate()
   const shownStep = useRef(0)
+  const placeIsHere = useRef(false)
   useBannerHeight()
 
   const arrived = (location.state as { roundStep?: number } | null)?.roundStep
@@ -109,7 +131,9 @@ function RoundBar({ round }: { round: TaskRound }) {
     }
     shownStep.current = walked.here
     if (!goingBack) {
-      window.scrollTo(0, 0)
+      if (!placeIsHere.current) {
+        window.scrollTo(0, 0)
+      }
       window.dispatchEvent(new Event('hashchange'))
     }
   }, [walked.here, goingBack])
@@ -122,7 +146,9 @@ function RoundBar({ round }: { round: TaskRound }) {
 
   function goTo({ to, keys }: RoundStop) {
     const step = Date.now()
-    const samePage = to.split('#')[0] === `${location.pathname}${location.search}`
+    const [page, place = ''] = to.split('#')
+    const samePage = page === `${location.pathname}${location.search}`
+    placeIsHere.current = samePage && document.getElementById(place) !== null
     setWalked((current) => ({ ...current, trips: [...current.trips, { step, keys }] }))
     void navigate(to, { replace: true, state: { roundStep: step, ...(!samePage && { freshPage: step }) } })
   }

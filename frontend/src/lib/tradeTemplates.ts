@@ -10,6 +10,7 @@ export type TradeTemplateRules = {
   linesName: string
   noLines: string
   duplicated: (trade: string) => string
+  groups?: Record<string, string>
   sameTrade: (listed: string, trade: string) => boolean
 }
 

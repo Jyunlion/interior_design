@@ -247,10 +247,11 @@ describe('WaitingOnClient', () => {
         return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),
     )
+    const onChanged = vi.fn()
     try {
       render(
         <MemoryRouter>
-          <WaitingOnClient caseData={{ ...caseData, name: '林宅', clientName: '林先生' }} />
+          <WaitingOnClient onChanged={onChanged} caseData={{ ...caseData, name: '林宅', clientName: '林先生' }} />
         </MemoryRouter>,
       )
       const section = await screen.findByRole('region', { name: /等業主處理/ })
@@ -264,6 +265,7 @@ describe('WaitingOnClient', () => {
       fireEvent.click(reminders[0])
       expect(await within(section).findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
       expect(posts).toEqual(['/api/change-orders/21/reminded'])
+      expect(onChanged).toHaveBeenCalledOnce()
     } finally {
       vi.useRealTimers()
     }

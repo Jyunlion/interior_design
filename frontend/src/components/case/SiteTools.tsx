@@ -4,6 +4,7 @@ import type { Case, ConcealedPhotoGroup } from '../../api/types.ts'
 import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
 import { finalPath } from '../../lib/listEntry.ts'
+import { neighborNoticePath } from '../../lib/neighborNoticePath.ts'
 import { siteVisitPath } from '../../lib/siteVisitPath.ts'
 import { siteWallPath } from '../../lib/siteWallPath.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
@@ -83,6 +84,13 @@ function SiteTools({ caseData, progressLink, concealed, hasPhotos, pendingDigest
               <li>
                 <Link className="group__link" to={siteWallPath(caseId, 'logs')}>
                   <RowText title="印施工單貼工地" />
+                </Link>
+              </li>
+            )}
+            {!caseData.archivedAt && !caseData.acceptedAt && (
+              <li>
+                <Link className="group__link" to={neighborNoticePath(caseId)}>
+                  <RowText title="給鄰居的施工公告" />
                 </Link>
               </li>
             )}

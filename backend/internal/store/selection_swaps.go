@@ -38,19 +38,19 @@ var selectionBeingChanged = `EXISTS (SELECT 1 FROM material_selections newer WHE
 	AND newer.status = '` + string(SelectionDraft) + `')`
 
 func coveringSelectionOf(selection, column string) string {
-	return `(SELECT ` + column + strings.ReplaceAll(` FROM material_selections earlier
+	return `(CASE WHEN ` + selection + `.confirmed_at IS NOT NULL THEN (SELECT ` + column + strings.ReplaceAll(` FROM material_selections earlier
 		WHERE `+samePlace("earlier", "@")+` AND earlier.status = '`+string(SelectionConfirmed)+`'
 			AND (earlier.confirmed_at, earlier.id) < (@.confirmed_at, @.id)
 			AND (earlier.price_settled_at IS NOT NULL OR EXISTS (SELECT 1 FROM change_orders billed WHERE billed.id = earlier.change_order_id AND billed.status <> '`+string(ChangeOrderRejected)+`'))
-		ORDER BY earlier.confirmed_at DESC, earlier.id DESC LIMIT 1)`, "@", selection)
+		ORDER BY earlier.confirmed_at DESC, earlier.id DESC LIMIT 1) END)`, "@", selection)
 }
 
 func coveredPriceOf(selection string) string {
-	return `COALESCE(` + coveringSelectionOf(selection, `earlier.price_delta`) + `, 0)`
+	return `(CASE WHEN ` + clientBuysOf(selection) + ` THEN COALESCE(` + selection + `.price_delta, 0) ELSE COALESCE(` + coveringSelectionOf(selection, `earlier.price_delta`) + `, 0) END)`
 }
 
 func coveredPriceUnsignedOf(selection string) string {
-	return `COALESCE(` + coveringSelectionOf(selection, `earlier.price_settled_at IS NULL AND NOT EXISTS (SELECT 1 FROM change_orders signed WHERE signed.id = earlier.change_order_id AND signed.status = '`+string(ChangeOrderApproved)+`')`) + `, FALSE)`
+	return `(COALESCE(` + coveringSelectionOf(selection, `earlier.price_settled_at IS NULL AND NOT EXISTS (SELECT 1 FROM change_orders signed WHERE signed.id = earlier.change_order_id AND signed.status = '`+string(ChangeOrderApproved)+`')`) + `, FALSE) AND NOT ` + clientBuysOf(selection) + `)`
 }
 
 func markReplacedSpecs(selections []Selection) {

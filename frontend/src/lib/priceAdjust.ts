@@ -1,4 +1,4 @@
-import type { DraftItem } from './items.ts'
+import { productKey, usualCostOf, usualPriceOf, type DraftItem } from './items.ts'
 import { parseMoney, parseWholeNumber } from './format.ts'
 
 export type PriceAdjustMode = 'percent' | 'amount'
@@ -11,7 +11,6 @@ export type PriceAdjustSettings = {
   direction: PriceAdjustDirection
   value: string
   includeCost: boolean
-  keepPrice?: boolean
 }
 
 export type PriceAdjustRule = { mode: PriceAdjustMode; value: number }
@@ -102,7 +101,9 @@ export function adjustDrafts(drafts: DraftItem[], settings: PriceAdjustSettings,
     return {
       ...item,
       unitPrice: String(price.price),
+      ...(price.price < oldPrice ? { usual: { price: usualPriceOf(item) || oldPrice, of: productKey(item) } } : {}),
       ...(cost.price !== oldCost ? { unitCost: String(cost.price) } : {}),
+      ...(cost.price < oldCost ? { usualCost: { cost: usualCostOf(item) || oldCost, guess: String(cost.price) } } : {}),
     }
   })
   return { drafts: adjusted, changes }

@@ -276,6 +276,7 @@ func (s *Store) ReportPunchFix(ctx context.Context, scope PunchScope, id int64, 
 	if _, err := s.PunchItemInScope(ctx, scope, id); err != nil {
 		return PunchItem{}, err
 	}
+	var leftOut []int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		var caseID int64
 		var status PunchStatus
@@ -285,9 +286,11 @@ func (s *Store) ReportPunchFix(ctx context.Context, scope PunchScope, id int64, 
 		if status != PunchOpen {
 			return fmt.Errorf("%w: punch item is already fixed", ErrWrongState)
 		}
-		if err := keepPunchFixPhotos(ctx, tx, id, input.PhotoIDs); err != nil {
+		dropped, err := keepPunchFixPhotos(ctx, tx, id, input.PhotoIDs)
+		if err != nil {
 			return err
 		}
+		leftOut = dropped
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE punch_items SET fix_reported_at = ?, fix_reported_by = ?, fix_note = ? WHERE id = ?`,
@@ -299,32 +302,35 @@ func (s *Store) ReportPunchFix(ctx context.Context, scope PunchScope, id int64, 
 	if err != nil {
 		return PunchItem{}, err
 	}
+	s.deleteUploadsLeftOut(ctx, leftOut)
 	return s.GetPunchItem(ctx, id)
 }
 
-func keepPunchFixPhotos(ctx context.Context, tx *Tx, id int64, photoIDs []int64) error {
+func keepPunchFixPhotos(ctx context.Context, tx *Tx, id int64, photoIDs []int64) ([]int64, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM photos WHERE punch_fix_item_id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("list punch fix photos: %w", err)
+		return nil, fmt.Errorf("list punch fix photos: %w", err)
 	}
 	uploaded, err := collectIDs(rows)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, photoID := range photoIDs {
 		if !slices.Contains(uploaded, photoID) {
-			return fmt.Errorf("%w: photo %d does not belong to this item", ErrInvalid, photoID)
+			return nil, fmt.Errorf("%w: photo %d does not belong to this item", ErrInvalid, photoID)
 		}
 	}
+	leftOut := []int64{}
 	for _, photoID := range uploaded {
 		if slices.Contains(photoIDs, photoID) {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE photos SET punch_fix_item_id = NULL WHERE id = ?`, photoID); err != nil {
-			return fmt.Errorf("detach punch fix photo: %w", err)
+			return nil, fmt.Errorf("detach punch fix photo: %w", err)
 		}
+		leftOut = append(leftOut, photoID)
 	}
-	return nil
+	return leftOut, nil
 }
 
 func clearPunchFixReport(ctx context.Context, tx *Tx, id int64) error {

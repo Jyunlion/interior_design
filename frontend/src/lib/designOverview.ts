@@ -4,11 +4,12 @@ import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { monthDay } from './dateText.ts'
 import { finalHeadline, gapKind } from './finalDesign.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
 import type { ListKind } from './casePlaces.ts'
-import { listPath } from './casePlaces.ts'
+import { furnishingsPath, listPath } from './casePlaces.ts'
 import { materialOrderAlertCount } from './summaryCounts.ts'
 import { selectionsToOrderCount } from './caseFocus.ts'
 
@@ -34,9 +35,12 @@ function done(text: string): RowState {
   return { text, mark: 'done' }
 }
 
-type SentState = Pick<OpenFinalItem, 'sent' | 'edited' | 'asked'>
+type SentState = Pick<OpenFinalItem, 'sent' | 'edited' | 'asked' | 'leftOpen' | 'undecided'>
 
-function sentState({ sent, edited, asked }: SentState, answer: string): RowState {
+function sentState({ sent, edited, asked, leftOpen, undecided = 0 }: SentState, answer: string): RowState {
+  if (leftOpen) {
+    return act(leftOpenText(undecided))
+  }
   if (asked) {
     return act('業主請你修改')
   }
@@ -54,7 +58,7 @@ function settledCount({ final }: DesignOverview, kind: FinalKind): number {
   return final.settled.find((group) => group.kind === kind)?.records.length ?? 0
 }
 
-const toReviewIn: Record<ListKind, (summary: CaseSummary) => number | undefined> = { needs: (s) => s.needsToReview, outlets: (s) => s.outletsToReview, cabinets: (s) => s.cabinetsToReview, lights: (s) => s.lightsToReview }
+const toReviewIn: Record<ListKind, (summary: CaseSummary) => number | undefined> = { needs: (s) => s.needsToReview, outlets: (s) => s.outletsToReview, cabinets: (s) => s.cabinetsToReview, lights: (s) => s.lightsToReview, doors: (s) => s.doorsToReview, aircons: (s) => s.airconsToReview }
 
 export function listState(overview: DesignOverview, kind: ListKind, summary: CaseSummary): RowState {
   const open = openOf(overview, kind)
@@ -142,11 +146,21 @@ export function measurementState({ measuredSpaces }: DesignOverview, unsaved: bo
   return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
 }
 
-export function surfacesState({ surfaceSpaces, measuredSpaces }: DesignOverview): RowState {
+export function surfacesState({ surfaceSpaces, surfaceSpacesUnchosen: unchosen }: DesignOverview): RowState {
   if (surfaceSpaces === 0) {
-    return notStarted
+    return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none' } : notStarted
   }
-  return surfaceSpaces >= measuredSpaces ? done(`${surfaceSpaces} 個空間`) : started(`${surfaceSpaces}/${measuredSpaces} 個空間`)
+  return unchosen > 0 ? started(`${unchosen} 間還沒選完`) : done(`${surfaceSpaces} 個空間都選了`)
+}
+
+export function furnishingsState({ furnishings: { total, ready, needsStyle } }: DesignOverview): RowState {
+  if (total === 0) {
+    return { text: '還沒列', mark: 'none' }
+  }
+  if (ready === total) {
+    return done(`${total} 項都到了`)
+  }
+  return started(needsStyle > 0 ? `${total} 項，${needsStyle} 項沒定` : `${ready}/${total} 項到了`)
 }
 
 export function spacesState({ spaces }: DesignOverview): RowState {
@@ -245,8 +259,11 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
         { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read(drawingsState) },
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
         { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
+        { key: 'furnishings', title: '軟裝採購', opens: { to: furnishingsPath(id) }, ...read(furnishingsState) },
         list('outlets', '開關插座表'),
         list('lights', '燈具表'),
+        list('doors', '室內門表'),
+        list('aircons', '冷氣配置表'),
         list('cabinets', '櫃體表'),
         { key: 'final', title: '定案總覽', opens: { to: finalPath(id) }, ...read(finalState) },
       ],

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -14,7 +15,10 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const sessionCookie = "session"
+const (
+	sessionCookie     = "session"
+	householdIPv6Bits = 64
+)
 
 type loginRequest struct {
 	Password string `json:"password"`
@@ -40,26 +44,8 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "not_configured", "尚未設定登入密碼（DESIGNER_PASSWORD）")
 		return
 	}
-	ip := clientIP(r)
-	retryAt, err := a.store.LoginRetryAt(r.Context(), ip)
-	if err != nil {
-		writeStoreError(w, err)
+	if !a.passwordAccepted(w, r, clientIP(r), request.Password) {
 		return
-	}
-	if retryAt != nil {
-		writeTooManyAttempts(w, retryAt.Sub(a.store.Now()))
-		return
-	}
-	if !passwordMatches(request.Password, a.password) {
-		if err := a.store.RecordLoginFailure(r.Context(), ip); err != nil {
-			slog.Error("record login failure", "error", err)
-		}
-		time.Sleep(500 * time.Millisecond)
-		writeError(w, http.StatusUnauthorized, "wrong_password", "密碼錯誤")
-		return
-	}
-	if err := a.store.ClearLoginFailures(r.Context(), ip); err != nil {
-		slog.Error("clear login failures", "error", err)
 	}
 	token, err := a.store.CreateSession(r.Context(), a.password)
 	if err != nil {
@@ -76,6 +62,49 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	a.writeSignedIn(w, r)
+}
+
+func (a *api) passwordAccepted(w http.ResponseWriter, r *http.Request, ip, given string) bool {
+	if a.loginLocked(w, r, ip) {
+		return false
+	}
+	accepted, answered := a.checkPassword(w, r, ip, given)
+	if !accepted && !answered {
+		time.Sleep(500 * time.Millisecond)
+		writeError(w, http.StatusUnauthorized, "wrong_password", "密碼錯誤")
+	}
+	return accepted
+}
+
+func (a *api) checkPassword(w http.ResponseWriter, r *http.Request, ip, given string) (accepted, answered bool) {
+	a.logins.Lock()
+	defer a.logins.Unlock()
+	if a.loginLocked(w, r, ip) {
+		return false, true
+	}
+	if !passwordMatches(given, a.password) {
+		if err := a.store.RecordLoginFailure(r.Context(), ip); err != nil {
+			slog.Error("record login failure", "error", err)
+		}
+		return false, false
+	}
+	if err := a.store.ClearLoginFailures(r.Context(), ip); err != nil {
+		slog.Error("clear login failures", "error", err)
+	}
+	return true, false
+}
+
+func (a *api) loginLocked(w http.ResponseWriter, r *http.Request, ip string) bool {
+	retryAt, err := a.store.LoginRetryAt(r.Context(), ip)
+	if err != nil {
+		writeStoreError(w, err)
+		return true
+	}
+	if retryAt != nil {
+		writeTooManyAttempts(w, retryAt.Sub(a.store.Now()))
+		return true
+	}
+	return false
 }
 
 func (a *api) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -147,6 +176,19 @@ func writeTooManyAttempts(w http.ResponseWriter, wait time.Duration) {
 }
 
 func clientIP(r *http.Request) string {
+	address := clientAddress(r)
+	parsed, err := netip.ParseAddr(address)
+	if err != nil {
+		return address
+	}
+	parsed = parsed.Unmap().WithZone("")
+	if parsed.Is4() {
+		return parsed.String()
+	}
+	return netip.PrefixFrom(parsed, householdIPv6Bits).Masked().String()
+}
+
+func clientAddress(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
 		entries := strings.Split(forwarded, ",")
 		if last := strings.TrimSpace(entries[len(entries)-1]); last != "" {

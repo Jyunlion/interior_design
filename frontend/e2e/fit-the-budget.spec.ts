@@ -24,6 +24,7 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await page.evaluate(() => localStorage.clear())
     await page.reload()
     await expect(gap).toContainText('超出 NT$ 82,000')
+    await page.getByRole('button', { name: '業主在旁邊' }).click()
     await page.getByRole('button', { name: /^主臥衣櫃/ }).click()
     await page.getByRole('button', { name: /^之後再做/ }).click()
     await expect(gap).toContainText('放得下，還剩 NT$ 10,000')
@@ -41,10 +42,9 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await page.getByRole('button', { name: '送給業主確認' }).click()
     const card = page.getByRole('region', { name: '業主連結' })
     const anyway = page.getByRole('button', { name: '照樣傳' })
-    await skipStudioGateIfShown(page, card.or(anyway))
-    if (await anyway.isVisible()) {
-      await anyway.click()
-    }
+    await skipStudioGateIfShown(page, anyway)
+    await expect(page.getByRole('alert')).toContainText('主臥衣櫃（之後再做）')
+    await anyway.click()
     await expect(card).toBeVisible()
   })
 
@@ -52,6 +52,11 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await clientPage.goto(`/s/${shareToken}`)
     await clientPage.getByRole('link', { name: '看第 2 版' }).click()
     await expect(clientPage.getByText('比上一版少 NT$ 92,000').first()).toBeVisible()
+    await expect(clientPage.getByRole('heading', { name: '之後再做 1 項' }).locator('..').getByRole('listitem')).toContainText('主臥衣櫃')
+    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['這版不含主臥衣櫃（之後再做）'])
+    await clientPage.emulateMedia({ media: 'print' })
+    await expect(clientPage.getByRole('region', { name: '不含這些' })).toContainText('主臥衣櫃（之後再做）')
+    await clientPage.emulateMedia({ media: null })
     await expect(clientPage.getByRole('region', { name: '付款分期' }).getByText('共 3 期，合計 NT$ 140,000')).toBeVisible()
     await clientPage.getByLabel('您的姓名').last().fill('林小姐')
     await signOnPad(clientPage)

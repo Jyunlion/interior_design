@@ -3,6 +3,7 @@ import type { Light, LightInput } from '../api/types.ts'
 import { lightPresetsFor } from '../lib/lightPresets.ts'
 import { amountText, blankLight, isStripKind, kelvinText, lightListed, lightSpecText, lightsNotListed, lightTitle, usualKelvin } from '../lib/lights.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useListDraft } from '../lib/useListDraft.ts'
 import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import ErrorText from './ErrorText.tsx'
 import LightFields from './LightFields.tsx'
@@ -13,7 +14,7 @@ import SpacePicker from './SpacePicker.tsx'
 type Props = { lights: Light[]; spaces: string[]; space?: string; areaOf: (space: string) => number; onAdd: (lights: LightInput[]) => Promise<boolean> }
 
 function LightComposer({ lights, spaces, space: opened, areaOf, onAdd }: Props) {
-  const [draft, setDraft] = useState<LightInput>(() => blankLight('', lights.findLast(({ kelvin }) => kelvin !== null)?.kelvin ?? usualKelvin))
+  const { draft, change: setDraft, startNext } = useListDraft<LightInput>(() => blankLight('', lights.findLast(({ kelvin }) => kelvin !== null)?.kelvin ?? usualKelvin))
   const { space, pick, keep } = useListSpace(draft.purpose, spaces, opened)
   const light = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
@@ -56,8 +57,9 @@ function LightComposer({ lights, spaces, space: opened, areaOf, onAdd }: Props) 
     if (saved) {
       keep()
       setAdded(`已加入：${lightTitle(light)} ${amountText(light)}`)
-      setDraft({ ...draft, quantity: 1, lengthCm: null, purpose: '', note: '' })
-      purpose.current?.focus()
+      if (startNext(draft, { ...draft, quantity: 1, lengthCm: null, purpose: '', note: '' })) {
+        purpose.current?.focus()
+      }
     }
     setBusy(false)
     return saved

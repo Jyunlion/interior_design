@@ -35,6 +35,14 @@ type SiteVisit struct {
 
 	PhotoIdeas []SiteVisitPhotoIdeas `json:"photoIdeas"`
 	Progress   *SiteVisitProgress    `json:"progress,omitempty"`
+
+	NewCase *SiteVisitNewCase `json:"newCase,omitempty"`
+}
+
+type SiteVisitNewCase struct {
+	MeasuredSpaces int  `json:"measuredSpaces"`
+	QuestionsLeft  int  `json:"questionsLeft"`
+	Met            bool `json:"met"`
 }
 
 type SiteVisitCrew struct {
@@ -84,6 +92,9 @@ type SiteVisitQuestion struct {
 	Description string `json:"description"`
 	Waiting     bool   `json:"waiting"`
 	Answered    bool   `json:"answered,omitempty"`
+
+	FixTrade string       `json:"fixTrade,omitempty"`
+	FixState CrewFixState `json:"fixState,omitempty"`
 }
 
 type SiteVisitGap struct {
@@ -117,10 +128,17 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	var ownLists []PhotoList
 	var shots []looseShot
 	var loggedToday bool
+	var signed bool
+	var newCase SiteVisitNewCase
 	var measured, items = byCase[Measurement]{}, byCase[ClientItem]{}
 	err := s.TogetherWithMain(ctx,
 		func(ctx context.Context) error {
-			err := s.db.QueryRowContext(ctx, `SELECT name, archived_at IS NOT NULL, is_sample FROM cases WHERE id = ?`, caseID).Scan(&visit.CaseName, &visit.Archived, &visit.Sample)
+			err := s.db.QueryRowContext(ctx, `SELECT c.name, c.archived_at IS NOT NULL, c.is_sample,
+				c.accepted_at IS NOT NULL OR EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = c.id AND q.status = ?),
+				GREATEST(`+firstMeetingAskedColumn+` - asked.settled, 0),
+				c.first_meeting_done_at IS NOT NULL OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id)
+				FROM cases c LEFT JOIN LATERAL (`+firstMeetingAnswerCounts+`) asked ON true WHERE c.id = ?`, QuoteConfirmed, caseID).
+				Scan(&visit.CaseName, &visit.Archived, &visit.Sample, &signed, &newCase.QuestionsLeft, &newCase.Met)
 			return notFoundIfNoRows(err)
 		},
 		readInto(&schedule, func(ctx context.Context) ([]CrewAssignment, error) {
@@ -151,6 +169,10 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	visit.Spots = withSpotsDue(visit.Spots, schedule, today)
 	visit.Measures = missingMeasures(measured.of(caseID))
 	visit.Items = itemsToMeasure(items.of(caseID))
+	if !signed && len(schedule) == 0 {
+		newCase.MeasuredSpaces = len(measured.of(caseID))
+		visit.NewCase = &newCase
+	}
 	return visit, nil
 }
 
@@ -325,12 +347,14 @@ func (s *Store) defectsToRecheck(ctx context.Context, caseID int64) ([]SiteVisit
 func (s *Store) siteVisitQuestions(ctx context.Context, caseID int64) ([]SiteVisitQuestion, error) {
 	questions := []SiteVisitQuestion{}
 	err := eachRow(ctx, s.db, "site visit questions",
-		`SELECT i.id, a.trade, a.crew_name, LEFT(i.description, ?), i.waiting, i.status <> ? FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
-		 WHERE i.case_id = ? AND (i.status = ? OR (i.status = ? AND i.handled_at >= ?)) ORDER BY i.waiting DESC, i.id`,
+		`SELECT i.id, a.trade, a.crew_name, LEFT(i.description, ?), i.waiting, i.status <> ?,
+			CASE WHEN `+crewFixOpen+` THEN i.fix_trade ELSE '' END, CASE WHEN NOT `+crewFixOpen+` THEN '' WHEN i.fix_reported_at IS NOT NULL THEN '`+string(CrewFixReported)+`' WHEN i.fix_sent_at IS NOT NULL THEN '`+string(CrewFixWaiting)+`' ELSE '`+string(CrewFixUnsent)+`' END
+		 FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
+		 WHERE i.case_id = ? AND (i.status = ? OR (i.status = ? AND i.handled_at >= ?) OR (`+crewFixOpen+` AND i.fix_reported_at IS NOT NULL)) ORDER BY i.waiting DESC, i.id`,
 		[]any{siteVisitQuestionMaxRunes, CrewIssueOpen, caseID, CrewIssueOpen, CrewIssueHandled, startOfDay(s.today())},
 		func(row rowScanner) error {
 			var question SiteVisitQuestion
-			if err := row.Scan(&question.ID, &question.Trade, &question.CrewName, &question.Description, &question.Waiting, &question.Answered); err != nil {
+			if err := row.Scan(&question.ID, &question.Trade, &question.CrewName, &question.Description, &question.Waiting, &question.Answered, &question.FixTrade, &question.FixState); err != nil {
 				return err
 			}
 			questions = append(questions, question)

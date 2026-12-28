@@ -2,7 +2,7 @@ import type { MaterialOrder, SelectionToOrder } from '../api/types.ts'
 import { toVendor } from './myWords.ts'
 import { daysBetween } from './todos.ts'
 import { formatDay, addDays } from './dateText.ts'
-import { soonDays } from './selectionDecisions.ts'
+import { entryText, noEntryDay, soonDays } from './selectionDecisions.ts'
 
 export const maxLeadDays = 365
 
@@ -27,15 +27,12 @@ export function groupByVendor<T extends { vendor: string }>(orders: T[]): Vendor
 
 export type OrderDay = { text: string; urgent: boolean }
 
-export function orderDay(selection: Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy' | 'leadDays' | 'inStock'>, today: string): OrderDay {
-  const { trade, crewStartsOn, orderBy, leadDays, inStock } = selection
-  if (!trade) {
-    return { text: '沒設工種，算不出哪天要訂', urgent: false }
-  }
+export function orderDay(selection: Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy' | 'leadDays' | 'inStock' | 'placement'>, today: string): OrderDay {
+  const { crewStartsOn, orderBy, leadDays, inStock } = selection
   if (!crewStartsOn) {
-    return { text: `還沒排${trade}進場`, urgent: false }
+    return { text: noEntryDay(selection) || '沒設工種，算不出哪天要訂', urgent: false }
   }
-  const starts = `${trade} ${formatDay(crewStartsOn)}進場`
+  const starts = entryText(selection, crewStartsOn)
   if (!orderBy) {
     return { text: starts, urgent: false }
   }

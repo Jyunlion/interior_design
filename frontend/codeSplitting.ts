@@ -2,17 +2,21 @@ import { resolve } from 'node:path'
 
 type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
-type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner' | 'commonTools', Set<string>>
+type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner' | 'commonTools' | 'laterScreens', Set<string>>
 
-const chunkNames = ['core', 'routes', 'shared', 'designer', 'home-tools', 'case-tools', 'home', 'case', 'share', 'anywhere'] as const
+const chunkNames = ['core', 'routes', 'shared', 'designer', 'home-tools', 'case-tools', 'case-tabs', 'case-parts', 'home', 'case', 'share', 'anywhere'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
+
+const dialogKeys = 'lib/useDialogKeys.ts'
 
 const homePage = 'pages/CaseListPage.tsx'
 const casePage = 'pages/CaseDetailPage.tsx'
 const sharePage = 'pages/SharePage.tsx'
 const manyScreens = 5
+const quickSheet = 'components/quick/lazySheet.ts'
+const caseTabList = 'components/case/lazyTabs.ts'
 const sharePageOwn = [sharePage, 'components/share/shareViews.ts']
 
 function sourceId(path: string): string {
@@ -41,7 +45,7 @@ function modulesFrom(graph: ModuleGraph, root: string, followLazyImports = false
   return reached
 }
 
-function toolsOfManyScreens(graph: ModuleGraph, designer: Set<string>): Set<string> {
+function modulesOfScreens(graph: ModuleGraph, designer: Set<string>, atLeast: number): Set<string> {
   const firstScreens = [homePage, casePage].map(sourceId)
   const laterScreens = new Set([...designer].flatMap((id) => graph.getModuleInfo(id)?.dynamicallyImportedIds ?? []).filter((id) => !firstScreens.includes(id)))
   const screensUsing = new Map<string, number>()
@@ -50,7 +54,7 @@ function toolsOfManyScreens(graph: ModuleGraph, designer: Set<string>): Set<stri
       screensUsing.set(id, (screensUsing.get(id) ?? 0) + 1)
     }
   }
-  return new Set([...screensUsing].filter(([, screens]) => screens >= manyScreens).map(([id]) => id))
+  return new Set([...screensUsing].filter(([, screens]) => screens >= atLeast).map(([id]) => id))
 }
 
 function laterChunkOf(id: string, reach: Reach): ChunkName | null {
@@ -67,6 +71,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (reach.routes.has(id)) {
     return reach.share.has(id) ? 'core' : 'routes'
   }
+  if (id === sourceId(caseTabList)) {
+    return 'case-tabs'
+  }
   const onHome = reach.home.has(id)
   const onCase = reach.case.has(id)
   if (!onHome && !onCase) {
@@ -81,20 +88,24 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (reach.commonTools.has(id)) {
     return onHome ? 'home-tools' : 'case-tools'
   }
-  return onHome ? 'home' : 'case'
+  if (onHome) {
+    return 'home'
+  }
+  return reach.laterScreens.has(id) ? 'case-parts' : 'case'
 }
 
 function reachOf(graph: ModuleGraph): Reach {
-  const laterDesigner = reachableFrom(graph, 'DesignerApp.tsx', true)
+  const laterDesigner = reachableFrom(graph, 'DesignerShell.tsx', true)
   return {
     entry: reachableFrom(graph, 'main.tsx'),
-    routes: reachableFrom(graph, 'DesignerApp.tsx'),
+    routes: new Set(['DesignerShell.tsx', quickSheet].flatMap((source) => [...reachableFrom(graph, source)])),
     share: reachableFrom(graph, 'sharePage.ts', true),
     home: reachableFrom(graph, homePage),
     case: reachableFrom(graph, casePage),
     sharePage: reachableFrom(graph, sharePage),
     laterDesigner,
-    commonTools: toolsOfManyScreens(graph, laterDesigner),
+    commonTools: modulesOfScreens(graph, laterDesigner, manyScreens),
+    laterScreens: modulesOfScreens(graph, laterDesigner, 1),
   }
 }
 
@@ -109,5 +120,6 @@ export function firstLoadGroups() {
     priority: chunkNames.length - index + 1,
   }))
   const firstReads = { name: (id: string) => (id === sourceId('api/firstReads.ts') ? 'first-reads' : null), debugName: 'first-reads', priority: chunkNames.length + 2 }
-  return [firstReads, ...firstLoads, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
+  const everyDialog = { name: (id: string) => (id === sourceId(dialogKeys) ? 'dialog-keys' : null), debugName: 'dialog-keys', priority: 1.5 }
+  return [firstReads, ...firstLoads, everyDialog, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
 }

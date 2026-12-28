@@ -1,7 +1,7 @@
-import type { AgreedDesign, CrewStatementShare, CrewScheduleShare, ProposalReplyInput, RepairInput, ShareView, ShareClosing, ShareTodosLeft, ClientRequestInput, DrawingViewInput, InvoiceInfoInput, ClientIntakeShare, TransferReportInput, AppointmentReplyInput, ClientTodoDoneInput, ClientItemStatus, ClientFeedbackInput, SelectionAnswers, SelectionTakeBackInput, ProposalOpinionInput, SelectionOpinionInput, SharedFamily, AskNeedsChangeInput, ConfirmNeedsInput, AskOutletsChangeInput, ConfirmOutletsInput, AskCabinetsChangeInput, ConfirmCabinetsInput, AskLightsChangeInput, ConfirmLightsInput, ClientItemSizeReplyInput, SeenDesignDate } from './types.ts'
+import type { ArrangementDoneInput, AskDoorsChangeInput, ConfirmDoorsInput, AskAirconsChangeInput, ConfirmAirconsInput, AgreedDesign, CrewStatementShare, CrewScheduleShare, ProposalReplyInput, RepairInput, ShareView, ShareClosing, ShareTodosLeft, ClientRequestInput, DrawingViewInput, InvoiceInfoInput, ClientIntakeShare, TransferReportInput, AppointmentReplyInput, ClientTodoDoneInput, ClientItemStatus, ClientFeedbackInput, SelectionAnswers, SelectionTakeBackInput, ProposalOpinionInput, SelectionOpinionInput, SharedFamily, AskNeedsChangeInput, ConfirmNeedsInput, AskOutletsChangeInput, ConfirmOutletsInput, AskCabinetsChangeInput, ConfirmCabinetsInput, AskLightsChangeInput, ConfirmLightsInput, ClientItemSizeReplyInput, SeenDesignDate } from './types.ts'
 import { request } from './request.ts'
 import { invoiceInfoInput } from './inputs.ts'
-import { repairInput, clientRequestInput, transferReportInput, appointmentReplyInput, clientTodoDoneInput, clientItemStatusInput, clientItemSizeReplyInput, clientFeedbackInput, proposalReplyInput, selectionReplyInput, selectionTakeBackInput, designDatesSeenInput, drawingViewInput, confirmNeedsInput, askNeedsChangeInput, confirmOutletsInput, askOutletsChangeInput, confirmCabinetsInput, askCabinetsChangeInput, selectionOpinionInput, proposalOpinionInput, confirmLightsInput, askLightsChangeInput } from './shareInputs.ts'
+import { arrangementDoneInput, repairInput, clientRequestInput, transferReportInput, appointmentReplyInput, clientTodoDoneInput, clientItemStatusInput, clientItemSizeReplyInput, clientFeedbackInput, proposalReplyInput, selectionReplyInput, selectionTakeBackInput, designDatesSeenInput, drawingViewInput, confirmDoorsInput, askDoorsChangeInput, confirmAirconsInput, askAirconsChangeInput, confirmNeedsInput, askNeedsChangeInput, confirmOutletsInput, askOutletsChangeInput, confirmCabinetsInput, askCabinetsChangeInput, selectionOpinionInput, proposalOpinionInput, confirmLightsInput, askLightsChangeInput } from './shareInputs.ts'
 
 export const shareApi = {
   submitInvoiceInfo: (token: string, input: InvoiceInfoInput) =>
@@ -14,6 +14,7 @@ export const shareApi = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/todos/${id}/done`, clientTodoDoneInput(input)),
   markClientItem: (token: string, id: number, status: ClientItemStatus) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/status`, clientItemStatusInput({ status })),
+  markArrangement: (token: string, input: ArrangementDoneInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/move-in-arrangements`, arrangementDoneInput(input)),
   submitFeedback: (token: string, input: ClientFeedbackInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/feedback`, clientFeedbackInput(input)),
   markHandoverReceived: (token: string, id: number, received: boolean, seen: string[] = []) =>
@@ -58,7 +59,11 @@ export const shareApi = {
   confirmCabinets: (token: string, input: ConfirmCabinetsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-confirm`, confirmCabinetsInput(input)),
   askCabinetsChange: (token: string, input: AskCabinetsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-ask-change`, askCabinetsChangeInput(input)),
   confirmLights: (token: string, input: ConfirmLightsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/lights-confirm`, confirmLightsInput(input)),
+  confirmDoors: (token: string, input: ConfirmDoorsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/doors-confirm`, confirmDoorsInput(input)),
+  confirmAircons: (token: string, input: ConfirmAirconsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/aircons-confirm`, confirmAirconsInput(input)),
   askLightsChange: (token: string, input: AskLightsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/lights-ask-change`, askLightsChangeInput(input)),
+  askDoorsChange: (token: string, input: AskDoorsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/doors-ask-change`, askDoorsChangeInput(input)),
+  askAirconsChange: (token: string, input: AskAirconsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/aircons-ask-change`, askAirconsChangeInput(input)),
   replyItemSize: (token: string, id: number, input: ClientItemSizeReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/size`, clientItemSizeReplyInput(input)),
   acknowledgeDesignDates: (token: string, dates: SeenDesignDate[]) =>

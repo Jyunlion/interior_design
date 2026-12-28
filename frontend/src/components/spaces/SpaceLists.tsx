@@ -4,7 +4,7 @@ import { isRequested, makingText, sizeText } from '../../lib/cabinets.ts'
 import { clientItemStatusLabels } from '../../lib/clientItems.ts'
 import { formatMoney, formatQuantity, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { gapsText, specText } from '../../lib/itemSizes.ts'
-import { isAvoided, needBadge, needStatusLabel } from '../../lib/needs.ts'
+import { needBadge, needStatusLabel } from '../../lib/needs.ts'
 import { heightText, heightUndecided, outletCount, requestedKind } from '../../lib/outlets.ts'
 import { photoDay } from '../../lib/photoSpots.ts'
 import { itemPath } from '../../lib/planPins.ts'
@@ -13,7 +13,10 @@ import { quotePath } from '../../lib/quoteLinks.ts'
 import { quoteStatusLabels } from '../../lib/search.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
-import { amountText, isRequestedLight, lengthMissing, lightAmountText, powerText } from '../../lib/lights.ts'
+import { doorAmountText, doorMissing, doorNameText, doorSizeMissing, doorSizeText, isRequestedDoor, swingMissing, swingText } from '../../lib/doors.ts'
+import { airconAmountText, airconMissing, airconNameText, coolingText } from '../../lib/aircons.ts'
+import { isRequestedAircon } from '../../lib/airconUnits.ts'
+import { amountText, isRequestedLight, lightAmountText, lightMissing, powerText } from '../../lib/lights.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
 import DimensionedImage from '../DimensionedImage.tsx'
@@ -67,7 +70,7 @@ function Needs({ caseId, view: { sheet } }: Props) {
         <SpaceRow
           key={need.id}
           to={fromSpace(`${listPath('needs', caseId)}?item=${need.id}`, sheet.name)}
-          label={need.priority === 'want' || isAvoided(need) ? '' : needBadge(need).label}
+          label={need.priority === 'want' ? '' : needBadge(need).label}
           title={need.text}
           detail={[need.clientNote]}
           state={isDecision(need) && need.status === 'open' ? needStatusLabel(need, 'open') : ''}
@@ -120,7 +123,39 @@ function Lights({ caseId, view: { sheet } }: Props) {
           to={fromSpace(`${listPath('lights', caseId)}?item=${light.id}`, sheet.name)}
           title={isRequestedLight(light) ? light.purpose : light.kind}
           detail={isRequestedLight(light) ? [] : [light.purpose, amountText(light), powerText(light)]}
-          state={isRequestedLight(light) ? '業主想加' : lengthMissing(light) ? '長度沒定' : ''}
+          state={isRequestedLight(light) ? '業主想加' : lightMissing(light).length > 0 ? `${lightMissing(light).join('、')}沒定` : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
+function Doors({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="室內門" aside={doorAmountText(sheet.doors)}>
+      {sheet.doors.map((door) => (
+        <SpaceRow
+          key={door.id}
+          to={fromSpace(`${listPath('doors', caseId)}?item=${door.id}`, sheet.name)}
+          title={isRequestedDoor(door) ? door.place : doorNameText(door)}
+          detail={isRequestedDoor(door) ? [] : [door.place, !doorSizeMissing(door) && doorSizeText(door), !swingMissing(door) && swingText(door), door.finish]}
+          state={isRequestedDoor(door) ? '業主想加' : doorMissing(door).length > 0 ? `${doorMissing(door).join('、')}沒定` : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
+function Aircons({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="冷氣" aside={airconAmountText(sheet.aircons)}>
+      {sheet.aircons.map((aircon) => (
+        <SpaceRow
+          key={aircon.id}
+          to={fromSpace(`${listPath('aircons', caseId)}?item=${aircon.id}`, sheet.name)}
+          title={isRequestedAircon(aircon) ? aircon.place : airconNameText(aircon)}
+          detail={isRequestedAircon(aircon) ? [] : [aircon.place, aircon.coolingW !== null && coolingText(aircon.coolingW), aircon.outdoor && `室外機在${aircon.outdoor}`, aircon.drain]}
+          state={isRequestedAircon(aircon) ? '業主想加' : airconMissing(aircon).length > 0 ? `${airconMissing(aircon).join('、')}沒定` : ''}
         />
       ))}
     </SpaceSection>
@@ -251,6 +286,8 @@ function SpaceLists({ quote, ...props }: PhotosProps & Pick<CaseSpaces, 'quote'>
       <Cabinets {...props} />
       <Outlets {...props} />
       <Lights {...props} />
+      <Doors {...props} />
+      <Aircons {...props} />
       <Items {...props} />
       <QuoteLines {...props} quote={quote} />
       <Punches {...props} />

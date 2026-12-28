@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, unbrokenMoney } from '../../lib/format.ts'
+import { beforeSigning } from '../../lib/questionWords.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import DesignAgreementSheet from '../DesignAgreementSheet.tsx'
@@ -79,7 +80,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
       {status === 'confirmed' && <NextStep />}
       <DesignAgreementSheet agreement={agreement} />
       {billedBefore > 0 && <p className="notice">前一版已請款 {unbrokenMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
-      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
+      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
       {awaiting && expired && questions && questions.items.length > 0 && <NextStep />}
       {awaiting && !expired && <PrintSignatures />}
       {awaiting && !expired && (

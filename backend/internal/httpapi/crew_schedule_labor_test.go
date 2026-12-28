@@ -124,7 +124,7 @@ func TestCrewScheduleReportsTodayLaborOnlyForThisCrew(t *testing.T) {
 
 	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/labor-days/2026-12-01", fixture.activeID), store.CrewLaborDayInput{Workers: 4}, http.StatusOK, nil)
 	crew.do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
-	if labor := scheduleVisit(t, view, fixture.activeID).Labor; labor == nil || *labor != (store.CrewScheduleLabor{TodayWorkers: 4, DesignerSet: true}) {
+	if labor := scheduleVisit(t, view, fixture.activeID).Labor; labor == nil || labor.TodayWorkers != 4 || !labor.DesignerSet {
 		t.Fatalf("designer-set labor = %+v", labor)
 	}
 	crew.do(http.MethodPost, visitLaborPath(link.Token, fixture.activeID), report, http.StatusConflict, nil)

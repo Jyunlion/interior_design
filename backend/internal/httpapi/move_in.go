@@ -5,7 +5,6 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -38,42 +37,27 @@ type moveInItem struct {
 }
 
 type caseMoveIn struct {
-	Shown         bool         `json:"shown"`
-	Items         []moveInItem `json:"items"`
-	ProgressToken string       `json:"progressToken"`
+	Shown         bool                `json:"shown"`
+	Items         []moveInItem        `json:"items"`
+	Arrangements  []moveInArrangement `json:"arrangements"`
+	ProgressToken string              `json:"progressToken"`
 }
 
 type moveInSources struct {
-	Case        store.Case
-	Schedule    []store.CrewAssignment
-	Scope       store.ConstructionScope
-	ClientItems []store.ClientItem
-	Plan        store.MoveInPlan
-	Today       string
+	store.MoveInRecord
+	Today string
 }
 
 func (sources moveInSources) facts() domain.MoveInFacts {
-	calendar := caseWorkCalendar(sources.Case)
-	facts := domain.MoveInFacts{Today: sources.Today, FinishOn: sources.Case.FinishOn, Calendar: calendar, ScopeKnown: sources.Scope.Signed, TradesLeft: sources.Scope.UnscheduledTrades, Fixed: sources.Plan.Fixed()}
-	for _, visit := range sources.Schedule {
-		if visit.CalledOffAt != nil {
-			continue
-		}
-		done, declared := visit.DoneAt != nil, sources.Scope.DeclaredDone(visit)
-		endsOn := calendar.CrewLeavesOn(visit.StartsOn, visit.EndsOn, visit.SundayWork)
-		switch {
-		case done:
-			endsOn = taipeiDay(*visit.DoneAt)
-		case declared:
-			endsOn = min(endsOn, taipeiDay(*sources.Scope.FinishedAt))
-		}
-		facts.Visits = append(facts.Visits, domain.MoveInVisit{Trade: visit.Trade, StartsOn: calendar.CrewEntersOn(visit.StartsOn, visit.EndsOn, visit.SundayWork), EndsOn: endsOn,
-			Confirmed: declared || (done && visit.DoneConfirmedAt != nil), OnHold: !done && !declared && !visit.HasWorkingDay()})
-	}
-	return facts
+	return store.MoveInSources{Today: sources.Today, FinishOn: sources.Case.FinishOn, Calendar: caseWorkCalendar(sources.Case), Scope: sources.Scope, Plan: sources.Plan, Visits: sources.Schedule}.Facts()
 }
 
 func moveInItems(sources moveInSources) []moveInItem {
+	items, _ := moveInLists(sources)
+	return items
+}
+
+func moveInLists(sources moveInSources) ([]moveInItem, []moveInArrangement) {
 	facts := sources.facts()
 	steps := domain.MoveInSteps(facts)
 	facts.Fixed = nil
@@ -95,7 +79,9 @@ func moveInItems(sources moveInSources) []moveInItem {
 		items[i].Was = sources.Plan.ToldBefore(items[i].Key, items[i].On, sources.Today)
 	}
 	slices.SortStableFunc(items, func(a, b moveInItem) int { return cmp.Compare(cmp.Or(a.On, "9999"), cmp.Or(b.On, "9999")) })
-	return items
+	arrangements := moveInArrangements(sources, items)
+	sayTheSameBookingDays(items, arrangements)
+	return items, arrangements
 }
 
 var applianceNames = []string{"冰箱", "洗衣機", "烘衣機", "洗碗機", "烘碗機", "烤箱", "微波爐", "電器", "家電", "瓦斯爐", "感應爐", "電陶爐", "油煙機", "抽油煙機", "熱水器", "電視", "冷氣"}
@@ -104,7 +90,7 @@ func neededEarlier(items []store.ClientItem, on string) []moveInEarlier {
 	earlier := []moveInEarlier{}
 	for _, item := range items {
 		waiting := item.Status != store.ClientItemDelivered && item.NeededBy != "" && (on == "" || item.NeededBy < on)
-		if waiting && slices.ContainsFunc(applianceNames, func(name string) bool { return strings.Contains(item.Name, name) }) {
+		if waiting && isAppliance(item.Name) {
 			earlier = append(earlier, moveInEarlier{Name: item.Name, By: item.NeededBy})
 		}
 	}
@@ -172,7 +158,8 @@ func (a *api) caseMoveIn(ctx context.Context, caseID int64) (caseMoveIn, error) 
 			view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, caseID)
 			return nil
 		})
-	view.Shown, view.Items = sources.Plan.Shown, moveInItems(sources)
+	view.Shown = sources.Plan.Shown
+	view.Items, view.Arrangements = moveInLists(sources)
 	return view, err
 }
 

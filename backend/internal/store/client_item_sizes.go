@@ -92,6 +92,10 @@ func (item ClientItem) SizeOnly() bool {
 	return item.NeedsSize && item.NeededBy == "" && item.Trade == "" && item.Status == ClientItemPending
 }
 
+func (item ClientItem) ToBuy() bool {
+	return item.Status == ClientItemPending && !item.SizeOnly() && item.Size.Plan != ClientItemKeep
+}
+
 func (item ClientItem) SizeMissing() bool {
 	return len(item.Size.Gaps) > 0
 }

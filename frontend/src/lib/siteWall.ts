@@ -1,6 +1,10 @@
 import type { Case, PlanPinKind, SharedPlan, SiteWallNote, SiteWallPrivacy, SiteWallTrade, SiteWallVisit, WorkCalendar } from '../api/types.ts'
 import { clientInCaseName } from './crewCaseName.ts'
+import { doorPending } from './doors.ts'
+import { airconPending } from './aircons.ts'
+import { cabinetPending } from './cabinets.ts'
 import { lightPending } from './lights.ts'
+import { outletPending } from './outlets.ts'
 import { shareUrl } from './share.ts'
 import { isWeekdayReason, offDaysBetween } from './workCalendar.ts'
 
@@ -25,7 +29,7 @@ export function shortDay(isoDate: string): string {
   return `${month}/${day}`
 }
 
-function weekdayRuns(days: number[]): string {
+export function weekdayRuns(days: number[]): string {
   const places = days.map((day) => fromMonday.indexOf(day)).sort((a, b) => a - b)
   const inARow = places.every((place, index) => place === places[0] + index)
   const names = places.map((place) => weekdays[fromMonday[place]])
@@ -115,8 +119,8 @@ export function pinLabels(plans: SharedPlan[]): (kind: PlanPinKind, id: number) 
   return (kind, id) => (labels.get(`${kind}:${id}`) ?? []).join('、')
 }
 
-export function openLists({ outletsOpen, cabinetsOpen, lightsOpen, lights }: Pick<SiteWallTrade, 'outletsOpen' | 'cabinetsOpen' | 'lightsOpen' | 'lights'>): string {
-  return [outletsOpen && '開關插座', (lightsOpen || lights.some(lightPending)) && '燈具', cabinetsOpen && '櫃體'].filter(Boolean).join('、')
+export function openLists({ outletsOpen, outlets, cabinetsOpen, cabinets, lightsOpen, lights, doorsOpen, doors, airconsOpen, aircons }: Pick<SiteWallTrade, 'outletsOpen' | 'outlets' | 'cabinetsOpen' | 'cabinets' | 'lightsOpen' | 'lights' | 'doorsOpen' | 'doors' | 'airconsOpen' | 'aircons'>): string {
+  return [(outletsOpen || outlets.some(outletPending)) && '開關插座', (lightsOpen || lights.some(lightPending)) && '燈具', (doorsOpen || doors.some(doorPending)) && '室內門', (airconsOpen || aircons.some(airconPending)) && '冷氣', (cabinetsOpen || cabinets.some(cabinetPending)) && '櫃體'].filter(Boolean).join('、')
 }
 
 export function tradesToPrint(trades: SiteWallTrade[]): SiteWallTrade[] {

@@ -52,6 +52,16 @@
   cursor: pointer;
 }
 
+.visits__shared {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.visits__shared > p {
+  margin: 0;
+}
+
 .visits__issues {
   padding-top: 16px;
 }
@@ -72,7 +82,7 @@
   background: var(--surface);
 }
 
-.visits__head + :is(.visit, .visits__empty) {
+:is(.visits__head, .visits__shared) + :is(.visit, .visits__empty) {
   border-top-left-radius: var(--radius-group);
   border-top-right-radius: var(--radius-group);
 }
@@ -112,6 +122,10 @@
 .visit > .crew-fold {
   margin-left: 0;
   padding-left: 0;
+}
+
+.visit > .row {
+  flex-wrap: wrap;
 }
 
 .visit__day {

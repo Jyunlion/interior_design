@@ -1,6 +1,7 @@
 import type { Case, CoverHold, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { monthDay, formatDay, formatDayRange } from './dateText.ts'
+import { dayRangeProblem } from './dayRange.ts'
 import { formatMoney } from './format.ts'
 import { toCrew, toCaseClient } from './myWords.ts'
 import { workCalendarLines } from './schedule.ts'
@@ -31,17 +32,9 @@ export function parseStopNotice(draft: StopNoticeDraft): { input: StopNoticeInpu
   if (draft.title.trim().length > 30) {
     return { field: 'title', error: '標題最多 30 字' }
   }
-  if (!draft.startsOn) {
-    return { field: 'startsOn', error: '請填停工開始日' }
-  }
-  if (!draft.endsOn) {
-    return { field: 'endsOn', error: '請填停工結束日' }
-  }
-  if (draft.endsOn < draft.startsOn) {
-    return { field: 'endsOn', error: '結束日不能早於開始日' }
-  }
-  if (daysBetween(draft.startsOn, draft.endsOn) >= maxStopNoticeDays) {
-    return { field: 'endsOn', error: `一則公告最多 ${maxStopNoticeDays} 天` }
+  const problem = dayRangeProblem(draft, maxStopNoticeDays, { start: '請填停工開始日', end: '請填停工結束日', tooLong: `一則公告最多 ${maxStopNoticeDays} 天` })
+  if (problem) {
+    return problem
   }
   if (draft.message.trim().length > 500) {
     return { field: 'message', error: '公告內容最多 500 字' }

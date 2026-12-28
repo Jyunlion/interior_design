@@ -20,7 +20,7 @@ const site = { caseId: 1, caseName: '王宅', log: null, photoIds: [21, 22] }
 const orders = [1, 2, 3, 4].map((id) => ({ id, caseId: 1, caseName: '王宅', item: `料 ${id}`, vendor: '大同', note: '', trade: '' }))
 
 function put(wrapUp: object, reminders: object = {}) {
-  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], ...wrapUp }
+  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], leaves: null, ...wrapUp }
   answers[`/day-reminders?day=${tomorrow}`] = { crews: [], appointments: [], ...reminders }
 }
 
@@ -130,6 +130,52 @@ describe('今天收尾', () => {
     await waitFor(() => expect(sent.slice(2).map(({ body }) => body)).toEqual([{ confirmed: true }, { confirmed: false }]))
   })
 
+  it('明天進場還缺圖就不說收好了，一次關掉這案的提醒，能復原', async () => {
+    put({ missingDrawings: [{ caseId: 1, caseName: '王宅', trades: ['水電'], names: ['水電開關插座圖'] }] })
+    open()
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+    expect(screen.getByRole('link', { name: '補圖：王宅' })).toHaveAttribute('href', '/cases/1?tab=documents')
+    expect(screen.queryByRole('button', { name: /略過/ })).toBeNull()
+    await press('圖用 LINE 傳，這案不提醒：王宅')
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    await press('復原：王宅的圖用 LINE 傳，不再提醒缺圖')
+    await waitFor(() => expect(sent).toEqual([true, false].map((off) => ({ method: 'PUT', path: '/cases/1/drawing-set/reminder', body: { off } }))))
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+  })
+
+  it('師傅還沒看過的修改就地傳 LINE，略過也不說收完了', async () => {
+    put({ unseenChanges: [{ caseId: 1, caseName: '王宅', assignmentId: 5, trade: '水電', crewName: '阿明', drawings: ['配電圖 第 2 版'], sections: [] }] })
+    answers['/cases/1/schedule'] = [crew]
+    answers['/cases/1/drawing-views'] = { views: [], crews: [{ assignmentId: 5, state: 'unopened', title: '配電圖', version: 2, changes: [{ version: 2, note: '插座右移' }] }] }
+    answers['/schedule/5/link'] = { token: 'tok' }
+    open()
+    await press(/^今天先略過：水電 阿明/)
+    expect(screen.getByText('明天還有 1 組師傅沒看過修改')).toBeVisible()
+    expect(screen.queryByText(/今天收完了/)).toBeNull()
+    fireEvent.click(screen.getByText('今天略過的 1 件'))
+    await press(/^復原：水電 阿明/)
+    await press('準備訊息給阿明')
+    await screen.findByRole('link', { name: 'LINE 傳給阿明' })
+    expect(decodeURIComponent(screen.getByRole('link', { name: 'LINE 傳給阿明' }).getAttribute('href') ?? '')).toContain('圖面：配電圖 第 2 版（插座右移）')
+    await share('LINE 傳給阿明')
+    expect(screen.getByText('今天都收好了')).toBeVisible()
+    await press('復原：傳給阿明了，等對方看')
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+  })
+
+  it('請師傅回來改的傳 LINE 就收好，還不急的列在下面', async () => {
+    const fix = { issueId: 4, assignmentId: 12, trade: '水電', crewName: '老陳', forTrade: '木作', state: 'waiting', sentOn: '2026-12-25', neededOn: tomorrow, caseId: 1, caseName: '王宅', description: '出線盒歪了', hasPhotos: true }
+    answers['/schedule/12/link'] = { token: 'fixer' }
+    put({ crewFixes: [fix, { ...fix, issueId: 6, trade: '泥作', crewName: '阿土', sentOn: day }] })
+    open()
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+    expect(screen.getByRole('link', { name: '等泥作 阿土回來改' })).toHaveAttribute('href', '/cases/1?tab=schedule#crew-issues')
+    await press('準備訊息給水電 老陳')
+    await share('LINE 傳給水電 老陳')
+    expect(await screen.findByText('傳給水電 老陳了，等對方回來改')).toBeVisible()
+    expect(sent.map(({ path }) => path)).toEqual(['/schedule/12/link', '/crew-issues/4/fix/sent'])
+  })
+
   it('電話講好的傳給師傅，復原改回還沒傳', async () => {
     put({ agreements: [agreement] })
     open()
@@ -161,9 +207,92 @@ describe('今天收尾', () => {
     expect(screen.getByRole('button', { name: '記支出：料 4' })).toBeVisible()
   })
 
+  it('不用記支出算收好，不算略過，重開還在，也能復原', async () => {
+    put({ deliveries: orders.slice(0, 1) })
+    const { unmount } = open()
+    await press(/^不用記支出：料 1/)
+    expect(screen.getByText('今天都收好了')).toBeVisible()
+    expect(screen.queryByText(/略過/)).toBeNull()
+    unmount()
+    open()
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    fireEvent.click(screen.getByText('不用記支出的 1 件'))
+    await press('復原：料 1')
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+  })
+
+  it('好幾筆到貨一次標不用記支出，沒勾的留著', async () => {
+    put({ deliveries: orders })
+    open()
+    await press(/^4 筆到貨/)
+    fireEvent.click(screen.getByRole('checkbox', { name: /^料 2/ }))
+    await press('3 筆不用記支出')
+    expect(screen.getByText('還有 1 件沒收')).toBeVisible()
+    expect(screen.getByRole('img', { name: '收好 3 件，共 4 件' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '記支出：料 2' })).toBeVisible()
+    expect(screen.getByText('不用記支出的 3 件')).toBeVisible()
+    expect(sent).toEqual([])
+  })
+
+  const paidTo = (id: number, name: string) => ({ name, paidOn: day, total: 5000, items: [{ expenseId: id, caseId: 1, caseName: '王宅', payee: name, trade: '水電', amount: 5000, spentOn: day, paidOn: day, note: '' }] })
+
+  it('付了款還沒通知的，傳 LINE 就收好，復原會再列；略過不算收好', async () => {
+    put({ payNotices: [paidTo(31, '阿明')] })
+    open()
+    const line = await screen.findByRole('link', { name: 'LINE 傳付款通知：阿明' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toContain('匯出，共 NT$ 5,000')
+    expect(screen.queryByRole('button', { name: /位都不用通知/ })).toBeNull()
+    await press(/^今天先略過：阿明/)
+    expect(screen.getByRole('status')).toHaveTextContent('還有 1 位師傅沒通知付款')
+    expect(screen.queryByText(/都收好了|收完了/)).toBeNull()
+    fireEvent.click(screen.getByText('今天略過的 1 件'))
+    await press(/^復原：阿明/)
+    await share('LINE 傳付款通知：阿明')
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    await press('復原：付款通知傳給阿明了')
+    expect(await screen.findByRole('link', { name: 'LINE 傳付款通知：阿明' })).toBeVisible()
+    expect(sent).toEqual([
+      { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'told' } },
+      { method: 'PUT', path: '/pay-notices', body: { expenseIds: [31], state: 'waiting' } },
+    ])
+  })
+
+  it('離開前沒人確認，按一下我確認過了就收好，可以復原', async () => {
+    put({ leaves: [] })
+    answers[`/schedule?from=${day}&to=${tomorrow}`] = [{ ...crew, startsOn: day, endsOn: day, dayRate: 2800, laborDays: [{ workOn: day, workers: 1 }] }]
+    open()
+    const group = await screen.findByRole('region', { name: '離開工地前' })
+    expect(group).toHaveTextContent('王宅離開前沒人確認')
+    await press('我確認過了：王宅')
+    expect(await screen.findByText('王宅的水、電、門我確認過了')).toBeVisible()
+    await press('復原：王宅的水、電、門我確認過了')
+    expect(await screen.findByRole('button', { name: '我確認過了：王宅' })).toBeVisible()
+    expect(sent.map(({ method, path }) => [method, path])).toEqual([
+      ['PUT', '/cases/1/leave-check'],
+      ['DELETE', '/cases/1/leave-check'],
+    ])
+  })
+
+  it('很多位沒通知先列三位，可以一次標都不用通知', async () => {
+    put({ payNotices: [31, 32, 33, 34, 35].map((id) => paidTo(id, `師傅${id}`)) })
+    open()
+    expect(await screen.findAllByRole('link', { name: /^LINE 傳付款通知/ })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /還有 2 位還沒通知/ })).toBeVisible()
+    await press('不用通知：師傅31')
+    await screen.findByText('不用通知師傅31')
+    down = '/pay-notices'
+    await press('這 4 位都不用通知')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    down = ''
+    await press('這 4 位都不用通知')
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    expect(sent.at(-1)?.body).toEqual({ expenseIds: [32, 33, 34, 35], state: 'notNeeded' })
+  })
+
   it('寫到一半的支出接著寫', async () => {
     const draft = { id: '1700000000001', kind: 'expense', caseId: 1, caseName: '王宅', day, value: { amount: '', invoiceNo: '', input: { spentOn: day, payee: '五金行', trade: '', amount: 0, note: '', paid: true, paidOn: day, photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' } }, photosWaiting: 0, photoCases: {}, savedAt: now, key: 'k'.repeat(32), pressed: null, refused: '' }
     localStorage.setItem(`quickDraft:${draft.id}`, JSON.stringify(draft))
+    answers['/cases'] = [{ id: 1, name: '王宅' }]
     open()
     await press('繼續寫：支出還沒打金額')
     expect(await screen.findByRole('dialog')).toBeVisible()

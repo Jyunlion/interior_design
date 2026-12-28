@@ -1,10 +1,12 @@
 import { useId } from 'react'
-import { formatAmount, formatMoney, parseMoney, unbrokenMoney } from '../../lib/format.ts'
-import { signedAmount } from '../../lib/budgetGap.ts'
-import { changeOf, lineMargin, marginChange, withTax, type TrialChange, type TrialEdit, type TrialLine } from '../../lib/quoteTrial.ts'
+import { formatAmount, parseMoney, unbrokenMoney } from '../../lib/format.ts'
+import { usualPriceOf } from '../../lib/items.ts'
+import { changeOf, withTax, type TrialChange, type TrialEdit, type TrialLine } from '../../lib/quoteTrial.ts'
 import { adjustPrice } from '../../lib/priceAdjust.ts'
+import { lineMarginText } from '../../lib/trialMargin.ts'
 import MoneyField from '../MoneyField.tsx'
 import Money from '../Money.tsx'
+import TrialCost from './TrialCost.tsx'
 
 type Props = { line: TrialLine; open: boolean; taxRate: number; showMargin: boolean; onToggle: () => void; onEdit: (edit: TrialEdit | null, done: boolean) => void }
 
@@ -47,8 +49,6 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
   const whole = savedText(before, taxRate)
   const change = edit?.how === 'change' ? edit : null
   const saved = savedText(before - after, taxRate)
-  const margin = lineMargin(item)
-  const moved = marginChange(line)
   const price = parseMoney(item.unitPrice) ?? 0
 
   function update(patch: Partial<TrialChange>) {
@@ -105,17 +105,16 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
                   })}
                 </div>
               )}
+              {showMargin && <TrialCost name={name} item={item} change={change} invalid={problem?.field === 'unitCost'} onChange={update} />}
               <label className="field">
                 <span>換成什麼規格（選填）</span>
                 <input className="input" value={change.brandModel} onChange={(event) => update({ brandModel: event.target.value })} />
               </label>
-              {showMargin && <MoneyField label="成本單價（只有你看得到）" value={change.unitCost} aria-invalid={problem?.field === 'unitCost' || undefined} onChange={(unitCost) => update({ unitCost })} />}
             </div>
           )}
+          {showMargin && line.result && usualPriceOf(line.result) > 0 && <p className="hint">只降給這位客人，平常 {unbrokenMoney(usualPriceOf(line.result))}，項目庫不變。</p>}
           {showMargin && (
-            <p className="trial-item__margin">
-              {margin === null ? '這項沒填成本，不知道毛利' : `這項毛利 ${formatMoney(margin)}${moved ? `，調了之後 ${signedAmount(moved)}` : ''}`}
-            </p>
+            <p className="trial-item__margin">{lineMarginText(line)}</p>
           )}
           {edit && (
             <div className="trial-item__end">

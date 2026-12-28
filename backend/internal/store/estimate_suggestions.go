@@ -154,7 +154,7 @@ func pastQuotes(ctx context.Context, q queryer, exceptCaseID int64) ([]datedQuot
 		return nil, err
 	}
 	err = eachRow(ctx, q, "past quote items",
-		`SELECT li.owner_id, li.trade, li.quantity_milli, li.unit_price FROM line_items li JOIN (`+latestConfirmed+`) q ON q.id = li.owner_id
+		`SELECT li.owner_id, li.trade, li.quantity_milli, GREATEST(li.unit_price, li.usual_price) FROM line_items li JOIN (`+latestConfirmed+`) q ON q.id = li.owner_id
 		 WHERE li.owner_kind = ? ORDER BY li.owner_id, li.position`, []any{exceptCaseID, ownerQuote},
 		func(row rowScanner) error {
 			var quoteID int64

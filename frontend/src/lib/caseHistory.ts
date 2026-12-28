@@ -43,6 +43,7 @@ const filterOf: Record<CaseEventKind, HistoryFilter> = {
   date_told: 'dates',
   crew_done: 'dates',
   phone_agreed: 'phone',
+  taken_over: 'dates',
 }
 
 export const historyLimits = [
@@ -150,6 +151,8 @@ export function documentPath({ document }: CaseEvent, caseId: number): string {
     case 'outlets':
     case 'cabinets':
     case 'lights':
+    case 'doors':
+    case 'aircons':
     case 'weekly':
       return inCase(`/${kind}`)
     case 'selections':

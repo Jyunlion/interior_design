@@ -17,7 +17,7 @@ import {
   quickAddChoices,
   receivedCount,
 } from '../../lib/handover.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { siteKeysAnchor } from '../../lib/casePlaces.ts'
 import { keyTotals, notYetBack } from '../../lib/siteKeys.ts'
@@ -209,7 +209,7 @@ function CaseHandover({ caseData }: Props) {
 
   useEffect(() => {
     if (targeted && loaded) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted, loaded])
 

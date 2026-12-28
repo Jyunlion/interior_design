@@ -588,6 +588,66 @@ describe('ReceivablesPage', () => {
     }
   })
 
+  it('marks one of two people of the same name as paid, and warns when only the name says it is one person', async () => {
+    const chen = { ...overview.payables[0], payee: '陳師傅', caseName: '林宅', trade: '水電', amount: 12000, person: { key: 'name:陳師傅@0911', name: '陳師傅', namesakes: true } }
+    const other = { ...chen, expenseId: 21, caseName: '王宅', amount: 9000, person: { ...chen.person, key: 'name:陳師傅@0922' } }
+    const hua = { ...chen, expenseId: 22, payee: '阿華', amount: 300, person: { key: 'name:阿華', name: '阿華', nameOnly: true } }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/expenses/paid')) {
+          bodies.push(JSON.parse(String(init?.body)))
+          return respond({ updated: 1 })
+        }
+        return respond(String(input).includes('/api/cases') ? [] : { ...overview, payables: [chen, other, hua, { ...hua, expenseId: 23, caseName: '王宅' }] })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/money#payables']}>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const payables = await screen.findByRole('region', { name: '該付的錢' })
+    const folds = within(payables).getAllByRole('group').filter((fold) => fold.classList.contains('payables__payee'))
+    expect(folds).toHaveLength(3)
+    expect(folds[1]).toHaveTextContent('不只一位叫陳師傅，這是王宅・水電的那位')
+    expect(within(folds[1]).queryByRole('button', { name: '加入通訊錄' })).toBeNull()
+    fireEvent.click(within(folds[2]).getByRole('button', { name: '全部標記已付' }))
+    expect(folds[2]).toHaveTextContent('阿華不在通訊錄，這 2 筆只看名字算成同一位。')
+    fireEvent.click(within(folds[1]).getByRole('button', { name: '標記已付' }))
+    fireEvent.click(within(folds[1]).getByRole('button', { name: '確定已付' }))
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ ids: [21] })]))
+  })
+
+  it('says which part of a total is not due yet and reminds of withholding before a big payment is marked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    const payable = { ...overview.payables[0], amount: 15000, mayWithhold: true, dueOn: '2026-12-15' }
+    const later = { ...payable, expenseId: 12, dueOn: '2026-12-16' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, payables: [payable, later] })),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/money#payables']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
+      expect(screen.getByRole('link', { name: /還沒付師傅/ })).toHaveTextContent('NT$ 30,000該付了 NT$ 15,000其他還沒到付款日')
+      expect(payables).toHaveTextContent('1 筆到付款日了，NT$ 15,000另 1 筆還沒到付款日')
+      fireEvent.click(within(payables).getByRole('button', { name: '全部標記已付' }))
+      expect(payables).toHaveTextContent('其中 NT$ 15,000（1 筆）還沒到付款日。')
+      expect(within(payables).getByText(/付款前先問記帳士/)).toBeInTheDocument()
+      fireEvent.click(within(payables).getByRole('button', { name: '取消' }))
+      fireEvent.click(within(payables).getAllByRole('button', { name: /只標這筆已付/ })[0])
+      expect(within(payables).queryByText(/付款前先問記帳士/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('lists every payee past the pay date open on a laptop, with one green LINE button', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
     stubScreenWidth(1280)
@@ -820,6 +880,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     stubMoney(false)
     expect(await screen.findByRole('link', { name: '年度總表' })).toHaveAttribute('href', '/money/year')
     expect(screen.getByRole('link', { name: '付款對象' })).toHaveAttribute('href', '/money/payees')
+    expect(screen.getByRole('link', { name: '今年賺到哪了' })).toHaveAttribute('href', '/money/goal')
   })
 
   it('offers the year-end close check from November to February', async () => {

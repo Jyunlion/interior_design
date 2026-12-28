@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { materialsApi } from '../../api/materials.ts'
 import type { NewSelectionInput, Selection, SelectionDeadline, SelectionInput } from '../../api/types.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
-import { readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
+import { readOwnPriceForm, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
 import { readSwapPrice, toSwapPriceForm, type SwapPriceForm, type SwapQuantity } from '../../lib/selectionSwap.ts'
 import { emptySelection } from '../../lib/selections.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -28,6 +28,7 @@ type Props = TradeNeeds & {
   taxRate: number
   signed: boolean
   openItems?: (location: string) => string[]
+  clientBuys?: (place: Pick<SelectionInput, 'location' | 'item'>) => boolean
   initial?: SelectionInput
   swap?: { original: Selection } & SwapQuantity
   submitLabel: string
@@ -37,7 +38,7 @@ type Props = TradeNeeds & {
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, taxRate, signed, openItems = () => [], initial = emptySelection, swap, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
+function SelectionForm({ caseId, taxRate, signed, openItems = () => [], clientBuys = () => false, initial = emptySelection, swap, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onDone, onCancel }: Props) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
@@ -46,7 +47,7 @@ function SelectionForm({ caseId, taxRate, signed, openItems = () => [], initial 
   const [picking, setPicking] = useState(false)
   const [prefill, setPrefill] = useState<SelectionInput | null>(null)
   const [separateAt, setSeparateAt] = useState('')
-  const [openedPrice] = useState<SwapPriceForm>(() => (swap ? toSwapPriceForm(initial, swap.original, swap) : { ...toPriceForm(initial.priceDelta), quantity: '', unit: '' }))
+  const [openedPrice] = useState<SwapPriceForm>(() => (swap && !clientBuys(initial) ? toSwapPriceForm(initial, swap.original, swap) : { ...toPriceForm(initial.priceDelta), quantity: '', unit: '' }))
   const [price, setPrice] = useState(openedPrice)
   const [deadline, setDeadline] = useState<SelectionDeadline>({})
   const priceField = useFieldError<'amount' | 'quantity' | 'unit'>()
@@ -54,13 +55,14 @@ function SelectionForm({ caseId, taxRate, signed, openItems = () => [], initial 
   const asOption = setsDeadline && initial.item !== ''
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
 
+  const theirs = clientBuys(input)
   const trade = tradePicked ? input.trade : suggest(input)
 
   const submission = useWhenLoaded(tradePicked ? [] : tradeNeeds, () => void finish())
   const handling = busy || submission.waiting
 
   function readPrice(): Partial<SelectionInput> | null {
-    const read = swap ? readSwapPrice(price, swap.original) : readPriceForm(price)
+    const read = theirs ? readOwnPriceForm(price) : swap ? readSwapPrice(price, swap.original) : readPriceForm(price)
     if ('error' in read) {
       priceField.fail(read.field, read.error)
       return null
@@ -168,10 +170,10 @@ function SelectionForm({ caseId, taxRate, signed, openItems = () => [], initial 
           <span>備註（選填）</span>
           <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
         </label>
-        {swap ? (
+        {swap && !theirs ? (
           <SwapPriceField value={price} taxRate={taxRate} signed={signed} field={priceField} onChange={setPrice} />
         ) : (
-          <SelectionPriceField value={price} taxRate={taxRate} signed={signed} field={priceField} onChange={(next) => setPrice((current) => ({ ...current, ...next }))} />
+          <SelectionPriceField value={price} clientBuys={theirs} taxRate={taxRate} signed={signed} field={priceField} onChange={(next) => setPrice((current) => ({ ...current, ...next }))} />
         )}
         {!swap?.original.trade && (
           <SelectionTradeField

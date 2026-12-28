@@ -2,6 +2,7 @@ import type { ChangeOrder, Quote, ShareAgreedProposal, ShareConfirmedList, Share
 import Money from '../Money.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { formatDate, changeAmountText } from '../../lib/format.ts'
+import { leftOpenText } from '../../lib/leftOpen.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
 import DocumentLink from './DocumentLink.tsx'
@@ -64,7 +65,7 @@ export function ClientDocumentList({ lists, designAgreement, constructionContrac
             <DocumentLink className="group__link" token={list.token}>
               <span className="group__main">
                 <span className="group__title">{list.title}</span>
-                <span className="muted">{formatDate(list.confirmedAt)} 確認</span>
+                <span className="muted">{formatDate(list.confirmedAt)} 確認{list.undecided ? `，${leftOpenText(list.undecided)}` : ''}</span>
               </span>
               <span className="chevron" aria-hidden="true">
                 ›

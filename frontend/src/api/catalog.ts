@@ -1,4 +1,4 @@
-import type { CatalogInput, CatalogItem, QuoteBundle, QuoteBundleInput, QuoteBundleItems, DeletedCatalogResult, StarterCatalogResult, CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
+import type { CatalogInput, CatalogItem, QuoteBundle, QuoteBundleInput, QuoteBundleItems, DeletedCatalogResult, StarterCatalogResult, CatalogAdjustment, CatalogPriceAdjustInput, CatalogPriceAdjustResult, UndoneCatalogAdjustment } from './types.ts'
 import { request } from './request.ts'
 import { catalogInput, quoteBundleInput, quoteBundleNameInput, catalogPriceAdjustInput } from './pageInputs.ts'
 
@@ -12,6 +12,8 @@ export const catalogApi = {
   deleteUnpricedCatalog: () => request<DeletedCatalogResult>('DELETE', '/catalog/unpriced'),
   previewCatalogPriceAdjust: (input: CatalogPriceAdjustInput) => request<CatalogPriceAdjustResult>('POST', '/catalog/price-adjust/preview', catalogPriceAdjustInput(input)),
   adjustCatalogPrices: (input: CatalogPriceAdjustInput) => request<CatalogPriceAdjustResult>('POST', '/catalog/price-adjust', catalogPriceAdjustInput(input)),
+  lastCatalogAdjustment: () => request<{ last: CatalogAdjustment | null }>('GET', '/catalog/price-adjust'),
+  undoCatalogAdjustment: (id: number) => request<UndoneCatalogAdjustment>('POST', `/catalog/price-adjust/${id}/undo`),
   listQuoteBundles: () => request<QuoteBundle[]>('GET', '/quote-bundles'),
   createQuoteBundle: (input: QuoteBundleInput) => request<QuoteBundle>('POST', '/quote-bundles', quoteBundleInput(input)),
   renameQuoteBundle: (id: number, name: string) => request<QuoteBundle>('PUT', `/quote-bundles/${id}`, quoteBundleNameInput({ name })),

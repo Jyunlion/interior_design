@@ -1,20 +1,14 @@
 import type { BorrowedDue, Case, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { clientTodosWaiting } from './attention.ts'
-import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
-import { standInAnswersDay } from './standInAnswers.ts'
-import { homeReadiness } from './crewReadiness.ts'
 import { comingMonday } from './crewWeek.ts'
-import { delayRiskDay } from './delayRisk.ts'
-import { unseenByCrews } from './drawingUpdates.ts'
-import { alwaysFirst, compareRank, pressingDay, urgencyOf } from './taskRank.ts'
+import { caseCount, caseKinds, dueDay, siteDay, urgentKinds } from './caseUrgency.ts'
+import { comesFirst, compareRank } from './taskRank.ts'
 import { waitedDays } from './waitingSince.ts'
 import { dueTodosTask, overpaymentsTask, payablesTask, samplesTask, taskGroup, todayTasks, type TodayTask } from './todayTasks.ts'
 import type { TaskGroup } from './taskOrder.ts'
-import { focusCounts, focusReason } from './caseFocus.ts'
+import { focusReason } from './caseFocus.ts'
 
 export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
-
-type LaterPlace = Exclude<HomePlace, 'now'>
 
 export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewIssuesWaiting: 'now',
@@ -23,6 +17,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewReschedules: 'now',
   standInAnswers: 'now',
   crewDatesUntold: 'prepare',
+  crewFixes: 'prepare',
   clientReplies: 'now',
   defectReports: 'now',
   workOrders: 'now',
@@ -58,6 +53,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   unsentShares: 'send',
   designSteps: 'send',
   weeklyReport: 'send',
+  noticeOutdated: 'prepare',
   profitDrop: 'other',
   unpaidLabor: 'other',
   overpayments: 'other',
@@ -75,6 +71,8 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   depositDates: 'other',
   samplesDue: 'other',
 }
+
+type LaterPlace = Exclude<HomePlace, 'now'>
 
 export const otherGroup: HomeGroup = { place: 'other', title: '其他提醒', count: 0, tasks: [] }
 
@@ -94,69 +92,6 @@ export type HomeGroup = { place: LaterPlace; title: string; count: number; tasks
 
 export type HomeSources = { cases: Case[]; payables?: Payable[]; notices?: StopNotice[]; overpayments?: OpenOverpayment[]; leads?: StaleLead[]; todos?: Todo[]; weekCrews?: string[]; samples?: BorrowedDue[] }
 
-function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, today: string): string | undefined {
-  switch (group) {
-    case 'crewReschedules':
-      return rescheduleDay(summary, today)
-    case 'standInAnswers':
-      return standInAnswersDay(summary, today)
-    case 'crewDatesUntold':
-      return untoldDatesDay(summary, today)
-    case 'delayRisk':
-      return delayRiskDay(summary.delayRisks ?? [])
-    case 'crewReadiness':
-      return homeReadiness(summary, today)[0]?.startsOn
-    case 'drawingUpdates':
-      return unseenByCrews(summary).map(({ startsOn }) => startsOn).sort()[0]
-    case 'selectionsToOrder':
-      return (summary.selectionsToOrder ?? []).map((due) => due.orderBy || due.crewStartsOn).sort()[0]
-    case 'designSteps':
-      return summary.designStepsDue?.[0]?.dueOn
-    case 'crewRequests':
-      return summary.nextCrewRequest?.neededOn
-    case 'materialOrders':
-      return summary.materialOrdersOverdue ? today : undefined
-    case 'warrantyCheckin':
-      return warranty?.endsOn
-    case 'lateFinish':
-      return finishOn
-    default:
-      return undefined
-  }
-}
-
-function siteDay(group: TaskGroup, { summary }: Case, today: string): string | undefined {
-  switch (group) {
-    case 'crewReschedules':
-      return rescheduleDay(summary, today)
-    case 'standInAnswers':
-      return standInAnswersDay(summary, today)
-    case 'crewDatesUntold':
-      return untoldDatesDay(summary, today)
-    case 'crewReadiness':
-      return pressingDay(homeReadiness(summary, today).map(({ startsOn }) => startsOn), today)
-    case 'drawingUpdates':
-      return pressingDay(unseenByCrews(summary).map(({ startsOn }) => startsOn), today)
-    case 'selectionsToOrder':
-      return pressingDay((summary.selectionsToOrder ?? []).map(({ crewStartsOn }) => crewStartsOn), today)
-    case 'crewRequests':
-      return summary.nextCrewRequest?.neededOn
-    default:
-      return undefined
-  }
-}
-
-function caseCount(group: TaskGroup, { summary }: Case, today: string): number {
-  switch (group) {
-    case 'billing':
-      return (summary.billingReady ?? 0) + (summary.retentionDue ?? 0)
-    case 'invoiceReady':
-      return summary.invoiceReady ?? 0
-    default:
-      return group in focusCounts ? focusCounts[group as keyof typeof focusCounts](summary, today) : 1
-  }
-}
-
 function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem>, caseName = ''): HomeItem {
   const title = extra.title ?? task.label
   return { name: caseName && !title.includes(caseName) ? `${title}（${caseName}）` : title, title, detail: task.detail, to: task.to ?? '/', count: 1, ...extra }
@@ -164,8 +99,7 @@ function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem
 
 function placed(task: TodayTask, group: TaskGroup, unit: HomeTask['unit'], items: HomeItem[], today: string): HomeTask {
   const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
-  const urgency = urgencyOf({ ...sorted[0], group }, today)
-  return { task, group, place: alwaysFirst(urgency) ? 'now' : taskPlaces[group], unit, items: sorted }
+  return { task, group, place: comesFirst({ ...sorted[0], group }, today) ? 'now' : taskPlaces[group], unit, items: sorted }
 }
 
 function byRank(tasks: HomeTask[], today: string): HomeTask[] {
@@ -258,25 +192,23 @@ export function urgentTasks(tasks: HomeTask[]): HomeTask[] {
   return tasks.filter(({ place }) => place === 'now')
 }
 
-export function laterGroups(tasks: HomeTask[], cases: Case[]): HomeGroup[] {
+export function laterGroups(tasks: HomeTask[], cases: Case[], alsoShown: HomePlace[] = []): HomeGroup[] {
   return laterPlaces
     .map(({ place, title }) => {
       const own = tasks.filter((task) => task.place === place)
       const count = place === 'client' ? cases.reduce((sum, c) => sum + clientTodosWaiting(c.summary), 0) : own.flatMap(({ items }) => items).reduce((sum, item) => sum + item.count, 0)
       return { place, title, count, tasks: own }
     })
-    .filter(({ tasks: own }) => own.length > 0)
+    .filter(({ place, tasks: own }) => own.length > 0 || alsoShown.includes(place))
 }
-
-export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'crewWeek', 'stopNotice', 'resume', 'samplesDue'])
 
 export type CaseCounts = { urgent: number; waiting: number; later: number }
 
-export function caseCounts(tasks: HomeTask[], c: Case): CaseCounts {
-  const own = tasks.filter(({ items }) => items.some(({ caseId }) => caseId === c.id))
+export function caseCounts(c: Case, today: string): CaseCounts {
+  const urgent = urgentKinds(c, today)
   return {
-    urgent: urgentTasks(own).length,
+    urgent: urgent.length,
     waiting: clientTodosWaiting(c.summary),
-    later: own.filter(({ place, group }) => place !== 'now' && place !== 'client' && !notOnCasePage.has(group)).length,
+    later: caseKinds(c, today).filter((group) => !urgent.includes(group) && taskPlaces[group] !== 'client').length,
   }
 }

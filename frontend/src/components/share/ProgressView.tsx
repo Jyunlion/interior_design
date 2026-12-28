@@ -29,6 +29,7 @@ import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
 import FoldLink from './FoldLink.tsx'
 import FinishChangeSummary from './FinishChangeSummary.tsx'
+import MoveInArrangements from './MoveInArrangements.tsx'
 import MoveInDays from './MoveInDays.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import OpenDesignSteps from './OpenDesignSteps.tsx'
@@ -39,6 +40,7 @@ import ProgressSiteLogs from './ProgressSiteLogs.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import ShareFold from './ShareFold.tsx'
+import { movingDay } from '../../lib/arrangements.ts'
 import { stageDates } from '../../lib/progressStage.ts'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -47,6 +49,7 @@ import WeekAhead from './WeekAhead.tsx'
 import WeeklyStories from './WeeklyStories.tsx'
 import '../../styles/finished-home.css'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { glideTo } from '../../lib/reveal.ts'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
@@ -66,8 +69,8 @@ function repliedName(progress: Progress): string {
   return (progress.appointments ?? []).find((appointment) => appointment.reply)?.reply?.by ?? ''
 }
 
-function hasAgreedDesign({ outlets, lights, cabinets, selections, documents, proposals = [] }: Progress): boolean {
-  return Boolean(outlets || lights || cabinets) || proposals.length > 0 || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
+function hasAgreedDesign({ outlets, lights, doors, aircons, cabinets, selections, documents, proposals = [] }: Progress): boolean {
+  return Boolean(outlets || lights || doors || aircons || cabinets) || proposals.length > 0 || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
 }
 
 function warrantyLine({ warranty }: Progress): string {
@@ -101,7 +104,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const viewing = usePhotoViewing()
   const startReport = () => {
     flushSync(() => setReporting(true))
-    document.getElementById(repairSectionId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    glideTo(document.getElementById(repairSectionId), { block: 'start' })
   }
   if (opened) {
     return (
@@ -175,7 +178,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
         </ShareFold>
       )}
       <ClientDocumentList
-        lists={[progress.needs, progress.outlets, progress.lights, progress.cabinets].filter((list) => list !== undefined)}
+        lists={[progress.needs, progress.outlets, progress.lights, progress.doors, progress.aircons, progress.cabinets].filter((list) => list !== undefined)}
         designAgreement={progress.designAgreement}
         constructionContract={progress.constructionContract}
         proposals={progress.proposals ?? []}
@@ -280,8 +283,9 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
             {progress.siteLogs.length === 0 && logs}
             <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />
             {handedOver}
-            <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
+            <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} appointments={progress.appointments ?? []} />
             <MoveInDays items={progress.moveIn ?? []} today={today} />
+            <MoveInArrangements token={token} arrangements={progress.arrangements ?? []} movingOn={movingDay(progress.moveIn ?? [])} today={today} onUpdated={onUpdated} />
             {visits}
             {schedule}
             {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}

@@ -26,6 +26,15 @@ describe('lead actions', () => {
     expect(leadAction({ ...answered, metOn: '2026-12-20' })).toEqual({ label: '建立案件', to: '/cases/new?intake=4' })
   })
 
+  it('opens what the client answered, not only the questions', () => {
+    const answer = (about: Lead['action']['about']) => leadAction({ ...base, step: 'quote_sent', action: { kind: 'answer_client', about } })
+    expect(answer('needs')).toEqual({ label: '看業主回覆的需求清單', to: '/cases/7/needs' })
+    expect(answer('aircons')).toEqual({ label: '看業主回覆的冷氣配置表', to: '/cases/7/aircons' })
+    expect(answer('appointments')).toEqual({ label: '回覆業主改時間', to: '/cases/7?tab=schedule' })
+    expect(answer('item_sizes')).toEqual({ label: '看業主改的尺寸', to: '/cases/7?tab=selections#item-sizes' })
+    expect(answer('selections')).toEqual({ label: '補新的選材', to: '/cases/7?tab=selections' })
+  })
+
   it('asks for a meeting first, prepares it once arranged and makes the case after it', () => {
     const ask = leadAction(answered)
     expect(ask).toMatchObject({ label: 'LINE 約見面', records: false })

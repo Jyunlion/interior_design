@@ -130,3 +130,29 @@ func TestDiffQuotesListsBrandNoteDetailAndTerms(t *testing.T) {
 		t.Fatalf("an unchanged brand is listed: %+v", priced)
 	}
 }
+
+func TestDiffQuotesTellsPostponedLinesFromRemovedOnes(t *testing.T) {
+	t.Parallel()
+	previous := QuoteSide{Version: 1, Items: []LineItem{
+		inRoom("主臥", diffLine("木作", "衣櫃", "式", 1000, 90000)),
+		inRoom("次臥", diffLine("木作", "衣櫃", "式", 1000, 50000)),
+		diffLine("木作", "電視牆", "式", 1000, 80000),
+		diffLine("木作", "書架", "式", 1000, 5000),
+		diffLine("木作", "層板", "片", 1000, 3000),
+		diffLine("木作", "層板", "片", 1000, 2000),
+	}}
+	current := QuoteSide{Version: 2, LeftOut: []LeftOutItem{
+		{Name: "衣櫃", Space: "主臥", How: LeftOutLater, Line: "主臥・衣櫃（之後再做）"},
+		{Name: "電視牆", How: LeftOutDrop, Line: "電視牆（這次不做）"},
+		{Name: "書架", How: LeftOutLater},
+		{Name: "層板", How: LeftOutLater, Line: "層板（之後再做）"},
+		{Name: "層板", How: LeftOutDrop, Line: "層板（這次不做）"},
+	}}
+	later := []bool{}
+	for _, item := range DiffQuotes(previous, current).Removed {
+		later = append(later, item.Later)
+	}
+	if want := []bool{true, false, false, false, true, false}; !reflect.DeepEqual(later, want) {
+		t.Errorf("later = %v, want %v", later, want)
+	}
+}

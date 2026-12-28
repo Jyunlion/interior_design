@@ -63,7 +63,7 @@ describe('NeedsGateNotice', () => {
       stubNeeds([need(1)], [need(1)])
       const onSend = pressSend()
       await screen.findByText(/還有 1 項沒處理/)
-      expect(scroll).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
       fireEvent.click(screen.getByRole('button', { name: '送出' }))
       await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
       expect(onSend).not.toHaveBeenCalled()
@@ -103,7 +103,7 @@ describe('NeedsGateNotice', () => {
   it('asks to avoid a dislike instead of putting it into the design', async () => {
     stubNeeds([need(1, { text: '不要開放式' })], [need(1, { text: '不要開放式', status: 'planned' })])
     pressSend()
-    expect(await screen.findByText(/業主「不要」的需求/)).toBeVisible()
+    expect(await screen.findByText(/業主「一定不要」的需求/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '已避開：廚房：不要開放式' }))
     expect(await screen.findByText(/需求都處理好了/)).toBeVisible()
   })

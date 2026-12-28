@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickedTotalText, priceDeltaText, readPriceForm, swapPriceText, toPriceForm } from './selectionPrice.ts'
+import { ownPurchaseText, pickedTotalText, priceDeltaText, readPriceForm, swapPriceText, toPriceForm } from './selectionPrice.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
 
@@ -31,5 +31,11 @@ describe('selection price difference', () => {
     expect(plain(pickedTotalText([{ priceDelta: -3000 }], 5))).toBe('您選的和報價相比，合計減 NT$ 3,000（未含 5% 營業稅）')
     expect(pickedTotalText([{ priceDelta: 500 }, { priceDelta: -500 }], 0)).toBe('您選的加減相抵，和報價金額相同')
     expect(pickedTotalText([{ priceDelta: 0 }], 0)).toBe('您選的都已含在報價，不加價')
+  })
+
+  it('names what the client buys themselves as an estimate, never as an extra on the quote', () => {
+    expect(ownPurchaseText({ priceDelta: 12000 }, '您')).toBe('')
+    expect(plain(ownPurchaseText({ priceDelta: 12000, clientBuys: true }, '您'))).toBe('約 NT$ 12,000，您自己買')
+    expect([0, null, -500].map((priceDelta) => ownPurchaseText({ priceDelta, clientBuys: true }, '業主'))).toEqual(['業主自己買', '業主自己買', '業主自己買'])
   })
 })

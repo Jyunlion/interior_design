@@ -260,6 +260,68 @@ describe('TodayTasks groups', () => {
     expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅', 'billing-2|可以請款 2 期|陳宅'])
   })
 
+  const postpone = async (name: RegExp) => {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^稍後再提醒：.*${name.source}`) }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^明天 .* 再提醒：.*${name.source}`) }))
+    await screen.findByRole('button', { name: new RegExp(`^復原：.*${name.source}`) })
+  }
+
+  it('leaves 已延後 where each postponed row was, and puts it back there', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { crewResultsToTell: [5], billingReady: 1, pendingTransferReports: 1, overdueDeposits: 1 })])
+    const urgent = (await screen.findByText('押金到期未退 1 筆')).closest('ul') as HTMLElement
+    const before = titles(urgent)
+    await postpone(/可以請款 1 期/)
+    await postpone(/匯款/)
+    const notes = screen.getAllByText(/^已延後，.* 再提醒$/)
+    expect(notes.map((note) => note.closest('li')?.getAttribute('data-task'))).toEqual(['transferReports', 'billing'])
+    expect([...urgent.querySelectorAll('[data-task]')].map((row) => row.getAttribute('data-task'))).toEqual(['crewResults', 'transferReports', 'billing', 'overdueDeposits'])
+    fireEvent.click(screen.getByRole('button', { name: /^復原：可以請款 1 期/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^復原：.*匯款/ }))
+    await waitFor(() => expect(titles(urgent)).toEqual(before))
+    expect(screen.queryByRole('button', { name: /已延後/ })).toBeNull()
+  })
+
+  it('keeps an opened group in place after its last rows are postponed', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { pendingCrewClaims: 2, crewDoneToConfirm: 1 })])
+    fireEvent.click(await screen.findByRole('button', { name: /^等你回覆 3 件/ }))
+    await postpone(/師傅請款待核對/)
+    await postpone(/師傅完工待確認/)
+    expect(screen.getByRole('button', { name: /^等你回覆 都延後了/ })).toBeInTheDocument()
+    const group = screen.getByRole('list', { name: '等你回覆' })
+    expect(within(group).getAllByRole('button', { name: /^復原：/ })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '已延後 2 項' }))
+    fireEvent.click(screen.getByRole('button', { name: /^取消延後：師傅完工/ }))
+    expect(await within(group).findByRole('link', { name: /^師傅完工待確認 1 項/ })).toBeInTheDocument()
+    expect(within(group).getAllByRole('button', { name: /^復原：/ })).toHaveLength(1)
+  })
+
+  it('leaves 已延後 between the cases of an opened row, also when only one case is left', async () => {
+    stubApi([])
+    renderTasks([...twoCases(), inCase(3, '王宅', { billingReady: 1 })])
+    fireEvent.click(await screen.findByRole('button', { name: /^共 3 案/ }))
+    const names = () => [...document.querySelectorAll('.today-tasks__more > .today-tasks__row')].map((row) => row.textContent?.match(/[林陳王]宅/)?.[0])
+    const listed = names()
+    await postpone(new RegExp(listed[1] as string))
+    expect(names()).toEqual(listed)
+    await postpone(new RegExp(listed[2] as string))
+    expect(screen.getAllByText(/^已延後，/)).toHaveLength(2)
+    expect(screen.getByRole('link', { name: new RegExp(listed[0] as string) })).toBeInTheDocument()
+  })
+
+  it('takes back every case postponed together', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 3 期' }))
+    fireEvent.click(within(screen.getByRole('group', { name: '2 案都延後' })).getByRole('button', { name: /^明天/ }))
+    const undo = await screen.findByRole('button', { name: '復原：2 案「可以請款 3 期」' })
+    await waitFor(() => expect(undo).toHaveFocus())
+    fireEvent.click(undo)
+    expect(await screen.findByRole('button', { name: '共 2 案：可以請款 3 期' })).toBeInTheDocument()
+    expect(calls.filter(({ url }) => url.endsWith('/task-snoozes/clear'))).toHaveLength(2)
+  })
+
   it('returns to 稍後 when postponing is cancelled', async () => {
     stubApi([])
     renderTasks(twoCases())

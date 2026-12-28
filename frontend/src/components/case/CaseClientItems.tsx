@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import type { Case, CaseClientItems as CaseClientItemsData, ClientItem, ClientItemInput, ClientItemStatus } from '../../api/types.ts'
 import { clientItemAnchor, clientItemDeadlineText, clientItemDueSoon, clientItemsDueSummary, clientItemOverdue, clientItemsReminder, clientItemStatusLabels, suggestedLeadDays, suggestedNeededBy } from '../../lib/clientItems.ts'
 import { formatShortDateTime, todayInTaipei, quantityText } from '../../lib/format.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { shareUrlAt } from '../../lib/share.ts'
 import { isSizeOnly } from '../../lib/itemSizes.ts'
@@ -185,7 +185,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
   useEffect(() => {
     const target = hash === `#${clientItemsAnchor}` ? section.current : hash === `#${itemSizesAnchor}` ? document.getElementById(itemSizesAnchor) : null
     if (loaded) {
-      target?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(target, { block: 'start' })
     }
   }, [hash, loaded])
 

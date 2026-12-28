@@ -1,0 +1,141 @@
+.wall-options > .notice > :is(h2, p, ul) {
+  margin: 0 0 6px;
+}
+
+.wall-options > .notice > h2 {
+  font-size: 1rem;
+}
+
+.wall-options > .notice > ul {
+  padding-left: 1.2em;
+}
+
+.notice-noise {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 3px;
+}
+
+.notice-noise > .input {
+  flex: none;
+  width: auto;
+}
+
+.notice-message {
+  padding: 10px 12px;
+  border-left: 4px solid var(--rule);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.notice-sheet {
+  --fit: 1;
+
+  font-size: calc(18pt * var(--fit));
+}
+
+.notice-sheet .wall-head__names {
+  padding-block: 7mm 6mm;
+}
+
+.notice-sheet .wall-head h2 {
+  font-size: calc(54pt * var(--fit));
+}
+
+.notice-sheet .wall-head__aside > strong {
+  font-size: 1.8em;
+  line-height: 1.2;
+}
+
+.notice-sheet .wall-times {
+  margin-top: 6mm;
+}
+
+.notice-sheet .wall-times strong {
+  font-size: 1.5em;
+}
+
+.notice-period > p {
+  font-size: calc(46pt * var(--fit));
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.notice-day {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notice-day small {
+  font-size: 0.68em;
+  font-weight: 700;
+}
+
+.notice-noisy {
+  margin-top: 8mm;
+}
+
+.notice-noisy table {
+  width: 100%;
+  margin-top: 2mm;
+  border-collapse: collapse;
+}
+
+.notice-noisy tr {
+  border-block: 0.35mm solid #000;
+  break-inside: avoid;
+}
+
+.notice-noisy :is(th, td) {
+  padding: calc(2.6mm * var(--fit)) 5mm calc(2.6mm * var(--fit)) 0;
+  font-size: 1.45em;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.notice-noisy th {
+  max-width: 60mm;
+  overflow-wrap: anywhere;
+}
+
+.notice-noisy td {
+  padding-right: 0;
+}
+
+.notice-noisy .notice-range {
+  display: block;
+}
+
+.notice-foot {
+  margin-top: auto;
+  padding-top: 8mm;
+  break-inside: avoid;
+}
+
+.notice-foot__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 6mm;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-block: 4mm 2mm;
+  padding: 4mm 5mm;
+  border: 0.8mm solid #000;
+  overflow-wrap: anywhere;
+}
+
+.notice-foot__phone {
+  font-size: calc(36pt * var(--fit));
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.notice-foot__printed {
+  font-size: 0.7em;
+}

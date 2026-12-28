@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const budgetsKB = { js: 92, css: 20 }
-const firstLoadBudgetsKB = { home: 164, case: 176 }
+const firstLoadBudgetsKB = { home: 156, case: 174 }
 const directOpenBudgetsKB = {
   'src/pages/QuotePage.tsx': 332,
   'src/components/case/ScheduleTab.tsx': 304,
   'src/components/case/SelectionsPanel.tsx': 280,
 }
+const firstScreens = { home: 'src/pages/CaseListPage.tsx', case: 'src/pages/CaseDetailPage.tsx' }
+const otherPages = 'src/DesignerApp.tsx'
 const distDir = process.argv[2] ?? 'dist'
 
 function entryAssets(html) {
@@ -37,7 +39,7 @@ for (const kind of Object.keys(budgetsKB)) {
 const manifest = JSON.parse(readFileSync(join(distDir, '.vite/manifest.json'), 'utf8'))
 
 function chunkNamed(name) {
-  return Object.keys(manifest).find((key) => key.startsWith('_') && manifest[key].name === name)
+  return Object.keys(manifest).find((key) => (key.startsWith('_') || key === firstScreens[name]) && manifest[key].name === name)
 }
 
 function filesFrom(starts) {
@@ -66,8 +68,8 @@ for (const [chunkName, budget] of Object.entries(firstLoadBudgetsKB)) {
   checkLoad(`first load of ${chunkName}`, [chunkNamed('routes'), chunkNamed(chunkName)], budget)
 }
 for (const [source, budget] of Object.entries(directOpenBudgetsKB)) {
-  const page = source.includes('/case/') ? 'case' : 'designer'
-  checkLoad(`direct open of ${source}`, [chunkNamed('routes'), chunkNamed(page), source], budget)
+  const around = source.includes('/case/') ? [chunkNamed('case')] : [chunkNamed('designer'), otherPages]
+  checkLoad(`direct open of ${source}`, [chunkNamed('routes'), ...around, source], budget)
 }
 
 const entryPaths = new Set(assets.map((asset) => asset.path))

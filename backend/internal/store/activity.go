@@ -50,10 +50,14 @@ const (
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
 	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
 	ActivityLightsConfirmed       ActivityKind = "lights_confirmed"
+	ActivityDoorsConfirmed        ActivityKind = "doors_confirmed"
+	ActivityAirconsConfirmed      ActivityKind = "aircons_confirmed"
 	ActivityNeedsChangeAsked      ActivityKind = "needs_change_asked"
 	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
 	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
 	ActivityLightsChangeAsked     ActivityKind = "lights_change_asked"
+	ActivityDoorsChangeAsked      ActivityKind = "doors_change_asked"
+	ActivityAirconsChangeAsked    ActivityKind = "aircons_change_asked"
 	ActivityProposalChangeAsked   ActivityKind = "proposal_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
@@ -87,7 +91,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
-	ActivityCabinetsConfirmed: true, ActivityLightsConfirmed: true, ActivityProposalChangeAsked: true, ActivitySelectionOpinions: true, ActivityProposalOpinions: true,
+	ActivityCabinetsConfirmed: true, ActivityLightsConfirmed: true, ActivityDoorsConfirmed: true, ActivityAirconsConfirmed: true, ActivityProposalChangeAsked: true, ActivitySelectionOpinions: true, ActivityProposalOpinions: true,
 }
 
 const (
@@ -159,7 +163,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM `+siteVisits+` a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.source_kind = 'selections' THEN '選材的問題：' || cr.location WHEN `+listNameOf("cr.source_kind")+` IS NOT NULL THEN `+listNameOf("cr.source_kind")+` || '的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
@@ -286,6 +290,14 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM case_light_confirmations lc JOIN cases c ON c.id = lc.case_id
 		   WHERE lc.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '室內門表第 ' || rc.version || ' 版', rc.confirmed_by, rc.confirmed_at, '', rc.id
+		   FROM case_door_confirmations rc JOIN cases c ON c.id = rc.case_id
+		   WHERE rc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '冷氣配置表第 ' || rc.version || ' 版', rc.confirmed_by, rc.confirmed_at, '', rc.id
+		   FROM case_aircon_confirmations rc JOIN cases c ON c.id = rc.case_id
+		   WHERE rc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT r.list || '_change_asked', c.id, c.name, '', r.asked_by, r.asked_at, CASE WHEN r.message = '' THEN '備註或補充 ' || json_array_length(r.line_ids::json) || ' 項' ELSE r.message END, r.id
 		   FROM client_list_asks r JOIN cases c ON c.id = r.case_id
 		   WHERE r.asked_at > ? AND c.archived_at IS NULL
@@ -309,7 +321,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   GROUP BY c.id, c.name, f.proposal_id, CAST(CAST(f.created_at AS TIMESTAMPTZ) AT TIME ZONE 'Asia/Taipei' AS DATE)
 		 ) activity
 		 WHERE `+notOfSample("case_id")+`
-		 ORDER BY happened_at DESC
+		 ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY happened_at DESC), happened_at DESC
 		 LIMIT ?`,
 		ActivityClientRequest, ClientRequestReceived,
 		ActivityQuoteConfirmed, since,
@@ -348,6 +360,8 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityOutletsConfirmed, since,
 		ActivityCabinetsConfirmed, since,
 		ActivityLightsConfirmed, since,
+		ActivityDoorsConfirmed, since,
+		ActivityAirconsConfirmed, since,
 		since,
 		ActivityItemSizesFilled, since, ClientItemByClient,
 		ActivityVisitAnswered, VisitAskYes, VisitAskNo, since,
@@ -379,6 +393,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		return nil, fmt.Errorf("iterate activity: %w", err)
 	}
 	_ = rows.Close()
+	slices.SortStableFunc(activities, func(a, b Activity) int { return b.At.Compare(a.At) })
 	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
 		return nil, err
 	}

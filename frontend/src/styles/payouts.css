@@ -94,6 +94,12 @@
   font-weight: 400;
 }
 
+.payee-pick__doubt {
+  margin: 0;
+  padding: 0 16px 10px 54px;
+  font-size: 0.875rem;
+}
+
 .payee-pick__more {
   display: block;
   width: 100%;
@@ -430,4 +436,52 @@
 
 .payout-row__receipt > .button--quiet {
   margin-left: -12px;
+}
+
+.payout-sum__later {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.payout-accounts {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.payout-fold__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.payout-claims {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.payout-claims__toggle {
+  color: var(--primary);
+  font-size: 0.875rem;
+}
+
+.payout-claims__parts {
+  margin: 0;
+  padding: 0 0 8px 16px;
+  list-style: none;
+}
+
+.payout-claims__parts .group__title {
+  font-size: 0.9375rem;
+  font-weight: 400;
 }

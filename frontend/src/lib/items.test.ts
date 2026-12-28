@@ -18,6 +18,18 @@ describe('items', () => {
     expect(duplicateItem(toDraftItems(items)[0]).space).toBe('主臥')
   })
 
+  it('keeps the usual price of a line lowered for one client only while it is the same product and still lower', () => {
+    const saved = { trade: '泥作', name: '貼磚', unit: '坪', quantityMilli: 1000, unitPrice: 4500, unitCost: 2700, brandModel: '', note: '', usualPrice: 5000, usualCost: 3000 }
+    const [draft] = toDraftItems([saved])
+    const sent = (change: object) => toLineItems([{ ...draft, ...change }]).items[0]
+    expect(sent({})).toEqual(saved)
+    expect(sent({ unitPrice: '4000' })).toMatchObject({ usualPrice: 5000 })
+    for (const change of [{ unitPrice: '5000' }, { unitPrice: '5200' }, { name: '貼壁磚' }, { brandModel: '國產' }]) {
+      expect(sent(change)).not.toHaveProperty('usualPrice')
+    }
+    expect(sent({ unitCost: '2800' })).not.toHaveProperty('usualCost')
+  })
+
   it('reports the first invalid item', () => {
     const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
     const bad = { ...blankItem(), name: '天花板', quantity: '0', unitPrice: '3800' }
@@ -156,7 +168,11 @@ describe('draftMargin', () => {
 
   it('computes margin after the discount and counts items without cost', () => {
     const margin = draftMargin([draft('10000', '7000'), draft('5000', ''), draft('3000', '2000', '2')], 1000)
-    expect(margin).toEqual({ revenue: 20000, cost: 11000, missingCost: 1, missingTrades: [''] })
+    expect(margin).toEqual({ revenue: 20000, cost: 11000, missingCost: 1, missingTrades: [''], unpriced: 0 })
+  })
+
+  it('waits for the price of an item before counting its cost as a loss', () => {
+    expect(draftMargin([draft('10000', '7000'), draft('', '5000'), draft('0', '300')])).toMatchObject({ revenue: 10000, cost: 7300, unpriced: 1 })
   })
 
   it('has no cost until some cost is filled', () => {

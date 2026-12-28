@@ -5,7 +5,7 @@ export const weekdayLabels = ['日', '一', '二', '三', '四', '五', '六']
 
 const maxSearchDays = 3660
 
-function weekdayOf(isoDate: string): number {
+export function weekdayOf(isoDate: string): number {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
 }

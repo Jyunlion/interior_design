@@ -29,7 +29,7 @@ func (a *api) listExpenses(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	expenses, err := a.store.ListExpenses(r.Context(), id)
+	expenses, err := a.store.CaseExpenses(r.Context(), id)
 	respond(w, http.StatusOK, expenses, err)
 }
 

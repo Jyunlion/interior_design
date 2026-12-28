@@ -48,7 +48,7 @@ func (a *api) registerPortfolio(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
-	mux.HandleFunc("GET /api/share/{token}/portfolio-photos/{id}", a.getSharePortfolioPhoto)
+	mux.HandleFunc("GET /api/share/{token}/portfolio-photos/{id}", a.limitShareFile(a.getSharePortfolioPhoto))
 }
 
 func portfolioWorkAction(act func(context.Context, int64) (store.PortfolioWork, error)) http.HandlerFunc {

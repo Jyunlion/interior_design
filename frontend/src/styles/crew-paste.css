@@ -1,5 +1,18 @@
+.pasted-crew {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.pasted-crew > form {
+  grid-column: 1 / -1;
+}
+
 .pasted-text {
-  min-height: 176px;
+  field-sizing: content;
+  min-height: 154px;
+  max-height: 50dvh;
   line-height: 1.6;
 }
 
@@ -116,4 +129,18 @@
 
 .pasted-source li .button {
   flex: none;
+}
+
+.pasted-row__split {
+  align-self: flex-start;
+}
+
+.pasted-split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pasted-split textarea {
+  line-height: 1.8;
 }

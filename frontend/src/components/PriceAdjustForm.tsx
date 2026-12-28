@@ -19,11 +19,11 @@ type FormProps = {
   trades: string[]
   settings: PriceAdjustSettings
   problem: string
-  costOnly?: boolean
+  forLibrary?: boolean
   onChange: (settings: PriceAdjustSettings) => void
 }
 
-export function PriceAdjustForm({ trades, settings, problem, costOnly = false, onChange }: FormProps) {
+export function PriceAdjustForm({ trades, settings, problem, forLibrary = false, onChange }: FormProps) {
   const all = settings.trades.length === 0
   const { form } = useKeepTyping<HTMLDivElement>({ value: settings.value.trim(), what: '還沒套用的調價' })
 
@@ -91,14 +91,10 @@ export function PriceAdjustForm({ trades, settings, problem, costOnly = false, o
         </span>
       </label>
       {settings.mode === 'amount' && <MoneyReading text={settings.value.trim()} explained />}
-      <label className="checkbox">
-        <input type="checkbox" checked={settings.includeCost} onChange={(event) => onChange({ ...settings, includeCost: event.target.checked })} />
-        <span>成本單價也一起調</span>
-      </label>
-      {costOnly && settings.includeCost && (
+      {!forLibrary && (
         <label className="checkbox">
-          <input type="checkbox" checked={settings.keepPrice === true} onChange={(event) => onChange({ ...settings, keepPrice: event.target.checked })} />
-          <span>單價先不動，只調成本</span>
+          <input type="checkbox" checked={settings.includeCost} onChange={(event) => onChange({ ...settings, includeCost: event.target.checked })} />
+          <span>成本單價也一起調</span>
         </label>
       )}
     </div>

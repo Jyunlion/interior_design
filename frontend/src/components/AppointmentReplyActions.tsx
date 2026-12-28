@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Appointment } from '../api/types.ts'
 import { appointmentReplyMessage, appointmentWhen } from '../lib/appointments.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import AwayWarning from './AwayWarning.tsx'
 import ErrorText from './ErrorText.tsx'
 import { visitsApi } from '../api/visits.ts'
 import { errorMessage } from '../api/request.ts'
@@ -55,6 +56,7 @@ function AppointmentReplyActions({ appointment, onResolved }: Props) {
   }
   return (
     <div className="appointment__actions">
+      <AwayWarning day={reply.startsOn} />
       <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => resolve(true)}>
         改成這個時間
       </button>
@@ -66,9 +68,11 @@ function AppointmentReplyActions({ appointment, onResolved }: Props) {
       >
         LINE 回覆業主
       </a>
-      <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => resolve(false)}>
-        維持原時間
-      </button>
+      {!appointment.moving && (
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => resolve(false)}>
+          維持原時間
+        </button>
+      )}
       <ErrorText message={error} />
     </div>
   )

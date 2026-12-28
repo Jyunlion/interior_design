@@ -227,4 +227,21 @@ describe('SearchPage', () => {
     expect(within(screen.getByRole('region', { name: '功能' })).getByRole('link', { name: '作品集' })).toHaveAttribute('href', '/catalog/portfolio')
     expect(await screen.findByText('其他紀錄裡沒有「作品集」。')).toBeInTheDocument()
   })
+
+  it('opens a feature that lives in a case after asking which case', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => Promise.resolve(jsonResponse(asksForAnswers(url) ? { answers: [] } : String(url).includes('/search') ? { terms: ['鄰居'], synonyms: [], groups: [] } : [{ id: 7, name: '王宅', clientName: '王小姐', summary: {} }]))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=鄰居']}>
+        <CurrentPath />
+        <Routes>
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const inCase = await screen.findByRole('region', { name: '案件裡的功能' })
+    fireEvent.click(within(inCase).getByRole('button', { name: /給鄰居的施工公告/ }))
+    fireEvent.click(await within(screen.getByRole('dialog', { name: '給鄰居的施工公告：哪一案' })).findByRole('button', { name: /王宅/ }))
+    expect(screen.getByTestId('path')).toHaveTextContent('/cases/7/notice')
+  })
 })

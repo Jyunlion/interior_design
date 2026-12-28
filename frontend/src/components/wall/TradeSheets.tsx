@@ -1,13 +1,16 @@
 import { Fragment } from 'react'
 import { planImageUrl } from '../../api/plans.ts'
-import type { CrewCabinetLine, CrewLightLine, CrewOutletLine, SharedPlan, SiteWallDesk, SiteWallTrade } from '../../api/types.ts'
+import type { CrewCabinetLine, CrewDoorLine, CrewAirconLine, CrewLightLine, CrewOutletLine, SharedPlan, SiteWallDesk, SiteWallTrade } from '../../api/types.ts'
 import { cabinetDetails, makingText } from '../../lib/cabinets.ts'
 import { groupBySpace } from '../../lib/clientList.ts'
+import { doorDetails, doorNameText, doorPending, doorsTotalText, swingHint, swingText } from '../../lib/doors.ts'
+import { airconNameText, airconPending, airconsTotalText, coolingText } from '../../lib/aircons.ts'
 import { amountText, lightDetails, lightPending, lightsTotalText, powerText } from '../../lib/lights.ts'
 import { outletsTotalText } from '../../lib/outlets.ts'
 import { openLists, pinLabels, scanUrl } from '../../lib/siteWall.ts'
 import FittedSheet from './FittedSheet.tsx'
-import { SheetFoot, SheetHead, VisitDays, WorkTimes } from './SheetParts.tsx'
+import SheetHead from './SheetHead.tsx'
+import { SheetFoot, VisitDays, WorkTimes } from './SheetParts.tsx'
 
 type LabelOf = ReturnType<typeof pinLabels>
 
@@ -84,6 +87,98 @@ function LightTable({ lights }: { lights: CrewLightLine[] }) {
                   <td className="wall-sizes__number">{amountText(line)}</td>
                   <td>{powerText(line)}</td>
                   <td>{[line.purpose, ...lightDetails(line).map(({ label, text }) => (label === '備註' ? text : `${label} ${text}`))].filter(Boolean).join('；')}</td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function DoorTable({ doors }: { doors: CrewDoorLine[] }) {
+  return (
+    <section>
+      <h3>室內門</h3>
+      <p>
+        尺寸是門洞，單位公分，下料前到現場再量一次。{swingHint}
+        {doorsTotalText(doors)}
+      </p>
+      <table className="wall-sizes">
+        <thead>
+          <tr>
+            <th scope="col">門</th>
+            <th scope="col">寬</th>
+            <th scope="col">高</th>
+            <th scope="col">開法</th>
+            <th scope="col">材質、鎖、門止</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groupBySpace(doors).map(({ space, lines }) => (
+            <Fragment key={space}>
+              <tr className="wall-sizes__space">
+                <th colSpan={5} scope="rowgroup">
+                  {space}
+                </th>
+              </tr>
+              {lines.map((line) => (
+                <tr key={line.id}>
+                  <td>
+                    <strong>{doorNameText(line)}</strong>
+                    {line.place && ` ${line.place}`}
+                  </td>
+                  <td className="wall-sizes__number">{line.widthCm}</td>
+                  <td className="wall-sizes__number">{line.heightCm}</td>
+                  <td>{swingText(line)}</td>
+                  <td>
+                    {doorDetails(line)
+                      .map(({ label, text }) => (label === '備註' || label === '材質' ? text : `${label} ${text}`))
+                      .join('；')}
+                  </td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function AirconTable({ aircons }: { aircons: CrewAirconLine[] }) {
+  return (
+    <section>
+      <h3>冷氣</h3>
+      <p>封天花板前先試排水、確認管線位置。{airconsTotalText(aircons)}</p>
+      <table className="wall-sizes">
+        <thead>
+          <tr>
+            <th scope="col">室內機</th>
+            <th scope="col">大小</th>
+            <th scope="col">室外機</th>
+            <th scope="col">排水</th>
+            <th scope="col">電源、備註</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groupBySpace(aircons).map(({ space, lines }) => (
+            <Fragment key={space}>
+              <tr className="wall-sizes__space">
+                <th colSpan={5} scope="rowgroup">
+                  {space}
+                </th>
+              </tr>
+              {lines.map((line) => (
+                <tr key={line.id}>
+                  <td>
+                    <strong>{airconNameText(line)}</strong> {line.place}
+                  </td>
+                  <td className="wall-sizes__number">{coolingText(line.coolingW)}</td>
+                  <td>{line.outdoor}</td>
+                  <td>{line.drain}</td>
+                  <td>{[line.power, line.alsoCools && `一起吹${line.alsoCools}`, line.note].filter(Boolean).join('；')}</td>
                 </tr>
               ))}
             </Fragment>
@@ -182,6 +277,8 @@ function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
   const url = desk.link.token && scanUrl(desk.link.token, trade)
   const open = openLists(trade)
   const lights = trade.lights.filter((line) => !lightPending(line))
+  const doors = trade.doors.filter((line) => !doorPending(line))
+  const aircons = trade.aircons.filter((line) => !airconPending(line))
   return (
     <>
       <FittedSheet label={`${trade.trade}的施工單`}>
@@ -209,6 +306,8 @@ function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
         {open && <p className="wall-open">{open}還有沒定案的，沒寫在這張上的先不要做，問設計師。</p>}
         {trade.outlets.length > 0 && <OutletTable outlets={trade.outlets} labelOf={labelOf} />}
         {lights.length > 0 && <LightTable lights={lights} />}
+        {doors.length > 0 && <DoorTable doors={doors} />}
+        {aircons.length > 0 && <AirconTable aircons={aircons} />}
         {trade.cabinets.length > 0 && <CabinetTable cabinets={trade.cabinets} labelOf={labelOf} />}
         <SheetFoot desk={desk} url={url} today={today} />
       </FittedSheet>

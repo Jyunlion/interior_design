@@ -27,6 +27,8 @@ type stageStep struct {
 	On        string                `json:"on,omitempty"`
 	TargetID  int64                 `json:"targetId,omitempty"`
 	Skippable bool                  `json:"skippable,omitempty"`
+
+	underway bool
 }
 
 type designStage struct {
@@ -124,7 +126,7 @@ func stillDesigning(c store.CaseWithSummary, sources clientTodoSources) bool {
 }
 
 func (step stageStep) reached() bool {
-	return step.State == stepDone || step.State == stepWaiting || step.State == stepAsked
+	return step.State == stepDone || step.State == stepWaiting || step.State == stepAsked || step.underway
 }
 
 func (step stageStep) openForDesigner() bool {
@@ -192,7 +194,7 @@ func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sour
 		waiting := slices.ContainsFunc(sources.Proposals, store.ProposalBrief.AwaitsClient)
 		return documentStep(!waiting && len(sources.Proposals) > 0, waiting, facts.DraftProposalID != 0, facts.DraftProposalID)
 	case store.StageChoices:
-		return stageStep{State: choicesStepState(sources)}
+		return choicesStep(sources)
 	case store.StageQuote:
 		return quoteStep(sources.Quotes)
 	default:
@@ -235,14 +237,18 @@ func listStepState(share store.ListShare) stageStepState {
 	return stepWaiting
 }
 
-func choicesStepState(sources clientTodoSources) stageStepState {
-	states := []stageStepState{listStepState(sources.OutletsShare), listStepState(sources.CabinetsShare), listStepState(sources.LightsShare), selectionsStepState(sources)}
+func choicesStep(sources clientTodoSources) stageStep {
+	states := []stageStepState{listStepState(sources.OutletsShare), listStepState(sources.CabinetsShare), listStepState(sources.LightsShare), listStepState(sources.DoorsShare), listStepState(sources.AirconsShare), selectionsStepState(sources)}
+	leftOpen := len(listsLeftOpen(sources)) > 0
 	for _, state := range []stageStepState{stepAsked, stepDraft, stepUnsent, stepWaiting, stepDone} {
+		if leftOpen && (state == stepWaiting || state == stepDone) {
+			return stageStep{State: stepTodo, underway: true}
+		}
 		if slices.Contains(states, state) {
-			return state
+			return stageStep{State: state}
 		}
 	}
-	return stepTodo
+	return stageStep{State: stepTodo}
 }
 
 func selectionsStepState(sources clientTodoSources) stageStepState {

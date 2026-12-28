@@ -36,7 +36,7 @@
 
 ## 技術設計
 - 資料：`crew_assignments.done_confirmed_at`、`rework_requested_at`、`rework_note`、`rework_done_at`、`rework_done_by`、`rework_done_note`；`photos.crew_rework_assignment_id`（新 photo owner `photoOwnerCrewRework`，加入 `casePhotoOwners`）。不新增資料表，備份走既有通用匯出。
-- API（設計師）：`PUT /api/schedule/{id}/done-confirmed` `{confirmed}`；`POST /api/schedule/{id}/rework` `{note, photoIds}`（照片用 `POST /api/cases/{id}/photos` 上傳）。未回報完工 → 409；已確認再請補做 → 409。
+- API（設計師）：`PUT /api/schedule/{id}/done-confirmed` `{confirmed}`；`POST /api/schedule/{id}/rework` `{note, photoIds}`（照片用 `POST /api/cases/{id}/photos` 上傳）。未回報完工 → 409；已確認再請補做 → 409。從現場問題[請前面的師傅回來改](2026-12-28-ask-previous-crew-to-fix.md)時，這兩種都可以。
 - API（師傅）：`POST /api/share/{token}/rework-done` `{name, note, photoIds}`，只在補做中可送（否則 409）；照片限送出補做要求後這個連結上傳的完工照片。補完回報與補做完成的照片時間界線互相考慮，避免彼此卸下照片。
 - `CrewAssignment.doneConfirmedAt`、`rework`（`requestedAt`、`note`、`photoIds`、`doneAt`、`doneBy`、`doneNote`）；`shareCrew` 帶同樣兩個欄位。分享照片可見性：師傅連結可看自己工班的補做照片。
 - #388：`CrewAssignment.openPunchItems`（只在設計師 API，不進 `shareCrew`），在排程查詢欄位多一個子查詢（`crewOpenPunchTradesColumn`，回傳該案待改善且未回報缺失的工種 JSON，#392 起由 `countSameTrade` 在 Go 依 `SameTrade` 計數），不增加查詢數、不改 schema。補做要求本來就保留在資料裡，只是前端在待確認與已確認時沒顯示。
