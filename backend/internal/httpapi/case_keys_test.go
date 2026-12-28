@@ -50,7 +50,11 @@ func (tc *testClient) keySummary(caseID int64) (gaps []string, collect []string)
 	for _, crew := range summary.CrewReadiness {
 		for _, gap := range crew.Gaps {
 			if gap.Kind == store.GapKeys {
-				gaps = append(gaps, fmt.Sprintf("%s:%s:%s%s", crew.CrewName, strings.Join(gap.Names, "+"), gap.Holder.Kind, gap.Holder.Name))
+				arranged := ""
+				if gap.Arranged {
+					arranged = ":arranged"
+				}
+				gaps = append(gaps, fmt.Sprintf("%s:%s:%s%s%s", crew.CrewName, strings.Join(gap.Names, "+"), gap.Holder.Kind, gap.Holder.Name, arranged))
 			}
 		}
 	}
@@ -58,6 +62,41 @@ func (tc *testClient) keySummary(caseID int64) (gaps []string, collect []string)
 		collect = append(collect, fmt.Sprintf("%s:%s:%d", out.Holder.Name, strings.Join(out.Names, "+"), out.Quantity))
 	}
 	return gaps, collect
+}
+
+func (tc *testClient) prepareKeys(caseID int64, from, to domain.KeyHolder, status int, keyIDs ...int64) []store.CaseKey {
+	tc.t.Helper()
+	input := store.KeyHandoverInput{From: from, To: to}
+	for _, id := range keyIDs {
+		input.Keys = append(input.Keys, store.KeyAmount{ID: id, Quantity: 1})
+	}
+	return tc.keysAfter(fmt.Sprintf("/api/cases/%d/key-handovers", caseID), input, status)
+}
+
+func (tc *testClient) closeKeys(caseID int64, how string, status int, ids ...int64) []store.CaseKey {
+	tc.t.Helper()
+	return tc.keysAfter(fmt.Sprintf("/api/cases/%d/key-handovers/%s", caseID, how), store.KeyHandoverIDs{IDs: ids}, status)
+}
+
+func (tc *testClient) keysAfter(path string, input any, status int) []store.CaseKey {
+	tc.t.Helper()
+	var keys []store.CaseKey
+	var answer any
+	if status < http.StatusBadRequest {
+		answer = &keys
+	}
+	tc.do(http.MethodPost, path, input, status, answer)
+	return keys
+}
+
+func promisedKeys(keys []store.CaseKey) string {
+	var promised []string
+	for _, key := range keys {
+		for _, handover := range key.Handovers {
+			promised = append(promised, fmt.Sprintf("%s:%s%s>%s%s=%d", key.Kind, handover.From.Kind, handover.From.Name, handover.To.Kind, handover.To.Name, handover.Quantity))
+		}
+	}
+	return strings.Join(promised, " ")
 }
 
 func heldKeys(key store.CaseKey) string {
@@ -203,14 +242,104 @@ func TestWhoHasTheKeysNeverReachesTheClient(t *testing.T) {
 	tc.login()
 	caseID := tc.newCase("王宅")
 	visitID := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿德", StartsOn: "2026-12-07"})
-	tc.registerKey(caseID, domain.KeyDoor, 1, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "藏鑰匙的人"})
+	hidden := tc.registerKey(caseID, domain.KeyDoor, 1, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "藏鑰匙的人"})
+	tc.prepareKeys(caseID, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "藏鑰匙的人"}, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "藏鑰匙的下一位"}, http.StatusCreated, hidden.ID)
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
 	for _, token := range []string{link.Token, tc.assignmentLink(visitID)} {
 		var shown json.RawMessage
 		tc.anonymous().do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &shown)
-		if strings.Contains(string(shown), "藏鑰匙的人") {
+		if strings.Contains(string(shown), "藏鑰匙的") {
 			t.Fatalf("share shows who has the keys: %s", shown)
 		}
+	}
+}
+
+func TestAPreparedHandoverIsRecordedOnlyWhenTheKeyIsCollected(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "李師傅", StartsOn: "2026-12-22", EndsOn: "2026-12-24"})
+	door := tc.registerKey(caseID, domain.KeyDoor, 2, keyWithWang)
+	fob := tc.registerKey(caseID, domain.KeyFob, 1, keyWithWang)
+
+	prepared := tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusCreated, door.ID, fob.ID)
+	if got := promisedKeys(prepared); got != "door:crew王師傅>crew李師傅=1 fob:crew王師傅>crew李師傅=1" {
+		t.Fatalf("promised = %s", got)
+	}
+	if heldKeys(prepared[0]) != "crew王師傅=2" || len(prepared[0].Moves) != 1 {
+		t.Fatalf("preparing already moved the key: %+v", prepared[0])
+	}
+	if gaps, _ := tc.keySummary(caseID); !reflect.DeepEqual(gaps, []string{"李師傅:大門鑰匙+磁扣:crew王師傅:arranged"}) {
+		t.Fatalf("gaps = %v", gaps)
+	}
+
+	received := tc.closeKeys(caseID, "received", http.StatusOK, prepared[0].Handovers[0].ID, prepared[1].Handovers[0].ID)
+	if heldKeys(received[0]) != "crew王師傅=1 crew李師傅=1" || heldKeys(received[1]) != "crew李師傅=1" || promisedKeys(received) != "" {
+		t.Fatalf("received = %+v", received)
+	}
+	if gaps, _ := tc.keySummary(caseID); gaps != nil {
+		t.Fatalf("gaps after collecting = %v", gaps)
+	}
+	tc.closeKeys(caseID, "received", http.StatusConflict, prepared[0].Handovers[0].ID)
+
+	var undone []store.CaseKey
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/key-moves/%d", received[0].Moves[0].ID), nil, http.StatusOK, &undone)
+	if heldKeys(undone[0]) != "crew王師傅=2" || promisedKeys(undone) != "door:crew王師傅>crew李師傅=1" {
+		t.Fatalf("undo does not wait for the key again: %+v", undone)
+	}
+	if left := tc.closeKeys(caseID, "cancelled", http.StatusOK, undone[0].Handovers[0].ID); promisedKeys(left) != "" || heldKeys(left[0]) != "crew王師傅=2" {
+		t.Fatalf("cancelled = %+v", left)
+	}
+}
+
+func TestAKeyIsNeverPromisedTwice(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID, other := tc.newCase("王宅"), tc.newCase("林宅")
+	door := tc.registerKey(caseID, domain.KeyDoor, 2, keyWithWang)
+	tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusCreated, door.ID)
+	prepared := tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusCreated, door.ID)
+	if got := promisedKeys(prepared); got != "door:crew王師傅>crew李師傅=2" {
+		t.Fatalf("promised = %s", got)
+	}
+	tc.prepareKeys(caseID, keyWithWang, keyWithMe, http.StatusConflict, door.ID)
+	tc.prepareKeys(caseID, keyWithMe, keyWithLee, http.StatusConflict, door.ID)
+	tc.prepareKeys(caseID, keyWithWang, keyWithWang, http.StatusBadRequest, door.ID)
+	tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusBadRequest)
+	tc.prepareKeys(other, keyWithWang, keyWithLee, http.StatusNotFound, door.ID)
+	tc.closeKeys(other, "received", http.StatusConflict, prepared[0].Handovers[0].ID)
+
+	takenBack := tc.moveKey(door.ID, 1, keyWithWang, keyWithMe, http.StatusCreated)
+	if len(takenBack.Handovers) != 0 {
+		t.Fatalf("a key that came back is still promised: %+v", takenBack)
+	}
+	var undone []store.CaseKey
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/key-moves/%d", takenBack.Moves[0].ID), nil, http.StatusOK, &undone)
+	if got := promisedKeys(undone); got != "door:crew王師傅>crew李師傅=2" {
+		t.Fatalf("undo lost the promise: %s", got)
+	}
+}
+
+func TestAFinishedCrewWithAPromisedKeyIsNotAskedToReturnIt(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	visit := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "王師傅", StartsOn: "2026-12-10", EndsOn: "2026-12-11"})
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "李師傅", StartsOn: "2026-12-28", EndsOn: "2026-12-29"})
+	tc.anonymous().do(http.MethodPost, "/api/share/"+tc.assignmentLink(visit)+"/done", map[string]any{"name": "王師傅"}, http.StatusOK, nil)
+	door := tc.registerKey(caseID, domain.KeyDoor, 2, keyWithWang)
+	first := tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusCreated, door.ID)
+	if _, collect := tc.keySummary(caseID); !reflect.DeepEqual(collect, []string{"王師傅:大門鑰匙:1"}) || !first[0].Holdings[0].Collect {
+		t.Fatalf("the spare key is not asked back: %v", collect)
+	}
+	both := tc.prepareKeys(caseID, keyWithWang, keyWithLee, http.StatusCreated, door.ID)
+	if _, collect := tc.keySummary(caseID); collect != nil || both[0].Holdings[0].Collect {
+		t.Fatalf("a promised key is asked back: %v", collect)
 	}
 }

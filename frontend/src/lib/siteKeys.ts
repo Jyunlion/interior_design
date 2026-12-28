@@ -1,7 +1,7 @@
 import type { CaseCrewAssignment, CaseKey, CrewContact, KeyHolder, KeyHolding, KeyKind, KeyMove } from '../api/types.ts'
 import { formatDay, taipeiDay } from './dateText.ts'
 import { keyPerson, keyPlace } from './keyPlace.ts'
-import { toCaseClient, toCrew, type MessageCase } from './myWords.ts'
+import { toCrew } from './myWords.ts'
 
 export const maxKeyQuantity = 99
 export const maxKeyNote = 40
@@ -52,6 +52,18 @@ export type HolderChoice = { holder: KeyHolder; label: string; hint: string }
 
 type Visit = Pick<CaseCrewAssignment, 'trade' | 'crewName' | 'startsOn' | 'endsOn' | 'doneAt'>
 
+export function calledName({ crewName, trade }: Pick<Visit, 'crewName' | 'trade'>): string {
+  return crewName.trim() || `${trade}師傅`
+}
+
+export function comingVisits<V extends Visit>(visits: V[], today: string): V[] {
+  return visits.filter(({ doneAt, endsOn }) => doneAt === null && endsOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+}
+
+export function tradesBeside(name: string, trades: string[]): string {
+  return [...new Set(trades.map((trade) => trade.trim()))].filter((trade) => trade && !name.includes(trade)).join('、')
+}
+
 function dayHint({ startsOn }: Visit, today: string, tomorrow: string): string {
   if (startsOn <= today) {
     return '在場'
@@ -60,15 +72,16 @@ function dayHint({ startsOn }: Visit, today: string, tomorrow: string): string {
 }
 
 export function crewChoices(visits: Visit[], today: string, tomorrow: string): HolderChoice[] {
-  const ahead = visits.filter(({ doneAt, endsOn }) => doneAt === null && endsOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-  const listed = new Map<string, HolderChoice>()
-  for (const visit of ahead) {
-    const name = visit.crewName.trim() || `${visit.trade}師傅`
-    if (!listed.has(name)) {
-      listed.set(name, { holder: { kind: 'crew', name }, label: keyPerson(name), hint: dayHint(visit, today, tomorrow) })
-    }
-  }
-  return [...listed.values()].sort((a, b) => Number(b.hint === '明天進場') - Number(a.hint === '明天進場'))
+  const coming = comingVisits(visits, today)
+  const names = [...new Set(coming.map(calledName))]
+  return names
+    .map((name) => {
+      const theirs = coming.filter((visit) => calledName(visit) === name)
+      const hint = [tradesBeside(name, theirs.map(({ trade }) => trade)), dayHint(theirs[0], today, tomorrow)].filter(Boolean).join('・')
+      return { choice: { holder: { kind: 'crew', name } as const, label: keyPerson(name), hint }, first: theirs[0].startsOn === tomorrow }
+    })
+    .sort((a, b) => Number(b.first) - Number(a.first))
+    .map(({ choice }) => choice)
 }
 
 export function otherContacts(contacts: Pick<CrewContact, 'id' | 'name' | 'trades'>[], choices: HolderChoice[]): Pick<CrewContact, 'id' | 'name' | 'trades'>[] {
@@ -83,29 +96,8 @@ export function moveText({ from, to, quantity }: KeyMove, kind: KeyKind): string
   return to.kind === '' ? `少了 ${count}：${holderName(from)}` : `${holderName(from)} → ${holderName(to)}　${count}`
 }
 
-export function moveDoneText({ from, to, quantity }: KeyMove, kind: KeyKind): string {
-  const what = `${keyCount(kind, quantity)}${keyName(kind)}`
-  if (to.kind === 'me') {
-    return `已收回 ${what}`
-  }
-  return to.kind === '' || from.kind === '' ? `已改成 ${what}` : `${what}已交給${holderName(to)}`
-}
-
-
-export function passOnTo(caseName: string, holder: string, names: string[], next: string, day: string): string {
-  return toCrew(holder, `「${caseName}」${day}${keyPerson(next)}要進場，${names.join('、')}在你那邊，麻煩交給他，交了跟我說一聲，謝謝！`)
-}
-
-export function askClientForKeys(caseData: MessageCase, names: string[], day: string): string {
-  return toCaseClient(caseData, `「${caseData.name}」${day}師傅要進場，想先跟您拿${names.join('、')}，什麼時間方便呢？謝謝！`)
-}
-
 export function returnKeysMessage(caseName: string, holder: string, kind: KeyKind, quantity: number): string {
   return toCrew(holder, `「${caseName}」你那邊做完了，${keyName(kind)} ${keyCount(kind, quantity)}還在你那裡，方便的時候拿還給我，或跟我說放在哪裡，謝謝！`)
-}
-
-export function keysGivenMessage(caseName: string, holder: string, kind: KeyKind, quantity: number): string {
-  return toCrew(holder, `「${caseName}」的${keyName(kind)} ${keyCount(kind, quantity)}交給你了，做完請記得還我，謝謝！`)
 }
 
 export type KeyTotal = { name: string; quantity: number }

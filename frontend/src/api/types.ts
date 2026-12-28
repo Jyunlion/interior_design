@@ -201,6 +201,7 @@ export type ReadinessGap = {
   reason?: string
   beforeSigning?: boolean
   holder?: KeyHolder
+  arranged?: boolean
 }
 
 export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'cabinets' | 'sizes'
@@ -5365,7 +5366,7 @@ export type KeyHolder = { kind: 'me' | 'crew' | 'office' | 'lockbox' | 'client';
 export type KeyHolding = { holder: KeyHolder; quantity: number; since: string; collect: boolean }
 export type KeyMove = { id: number; quantity: number; from: KeyHolder | { kind: ''; name: '' }; to: KeyHolder | { kind: ''; name: '' }; movedAt: string }
 export type CaseKeyDetails = { kind: KeyKind; quantity: number; note: string }
-export type CaseKey = CaseKeyDetails & { id: number; holdings: KeyHolding[]; moves: KeyMove[] }
+export type CaseKey = CaseKeyDetails & { id: number; holdings: KeyHolding[]; moves: KeyMove[]; handovers?: KeyHandover[] }
 export type CaseKeyInput = CaseKeyDetails & { holder: KeyHolder }
 export type KeyMoveInput = { quantity: number; from: KeyHolder; to: KeyHolder }
 export type KeysToCollect = { holder: KeyHolder; names: string[]; quantity: number }
@@ -5468,3 +5469,7 @@ export type CaseFurnishings = {
   others: { location: string; item: string; selectionIds: number[] }[]
   spaces: string[]
 }
+export type KeyHandover = { id: number; quantity: number; from: KeyHolder; to: KeyHolder; preparedAt: string }
+export type KeyAmount = { id: number; quantity: number }
+export type KeyHandoverInput = { from: KeyHolder; to: KeyHolder; keys: KeyAmount[] }
+export type KeyHandoverIDs = { ids: number[] }

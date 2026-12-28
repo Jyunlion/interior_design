@@ -3,18 +3,24 @@ import { useLocation } from 'react-router'
 import { caseKeysApi } from '../../api/caseKeys.ts'
 import { casePageApi } from '../../api/casePage.ts'
 import { errorMessage } from '../../api/request.ts'
-import type { Case, CaseCrewAssignment, CaseKey, CrewContact } from '../../api/types.ts'
+import type { Case, CaseCrewAssignment, CaseKey, CrewContact, KeyHolder } from '../../api/types.ts'
+import { addDays, formatDay } from '../../lib/dateText.ts'
 import { siteKeysAnchor } from '../../lib/casePlaces.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { handoversToPrepare, itemsText, keyCrew, recordedText, waitingHandovers, type HandoverItem, type HandoverToPrepare, type WaitingHandover } from '../../lib/keyHandovers.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { keysGivenMessage, moveDoneText } from '../../lib/siteKeys.ts'
+import { holderName } from '../../lib/siteKeys.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
-import LineShareLink from '../LineShareLink.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import KeyForm from './KeyForm.tsx'
 import KeyRow from './KeyRow.tsx'
+import WaitingHandoverCard from './WaitingHandoverCard.tsx'
 import '../../styles/site-keys.css'
+
+type Recorded = { keyId: number; text: string; moveIds: number[] }
+
+const pairOf = ({ from, to }: Pick<WaitingHandover, 'from' | 'to'>) => [from.kind, from.name, to.kind, to.name].join('|')
 
 type Props = { caseData: Case; visits: CaseCrewAssignment[]; contacts: CrewContact[]; onChanged?: () => void }
 
@@ -24,7 +30,8 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [moved, setMoved] = useState(0)
+  const [recorded, setRecorded] = useState<Recorded | null>(null)
+  const [open, setOpen] = useState('')
   const section = useRef<HTMLElement>(null)
   const { hash, key: arrival } = useLocation()
   const ready = keys.value !== null
@@ -36,11 +43,12 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
     }
   }, [ready, hash, arrival])
 
-  async function change(action: () => Promise<CaseKey[]>, movedKey = 0): Promise<boolean> {
+  async function change(action: () => Promise<CaseKey[]>, done?: (keys: CaseKey[]) => Recorded): Promise<boolean> {
     setBusy(true)
     try {
-      keys.set(await action())
-      setMoved(movedKey)
+      const latest = await action()
+      keys.set(latest)
+      setRecorded(done?.(latest) ?? null)
       setError('')
       onChanged?.()
       return true
@@ -60,9 +68,71 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
   if (!ready || (listed.length === 0 && (locked || caseData.acceptedAt))) {
     return null
   }
-  const movedKey = listed.find(({ id }) => id === moved)
-  const lastMove = movedKey?.moves[0]
-  const undo = (moveId: number) => void change(() => caseKeysApi.undo(moveId))
+  const waiting = waitingHandovers(listed)
+  const crewOf = (holder: KeyHolder) => keyCrew(holder, visits, contacts, today)
+  const toPrepare = locked || recorded ? [] : handoversToPrepare(caseData.summary, listed)
+
+  function recordedMoves(items: Pick<HandoverItem, 'keyId' | 'kind' | 'quantity'>[], to: KeyHolder) {
+    return (latest: CaseKey[]): Recorded => ({
+      keyId: items[0].keyId,
+      text: recordedText(items, to),
+      moveIds: latest.filter(({ id }) => items.some(({ keyId }) => keyId === id)).map(({ moves }) => moves[0].id),
+    })
+  }
+
+  async function prepare({ from, to, keys: amounts }: Pick<HandoverToPrepare, 'from' | 'to' | 'keys'>): Promise<boolean> {
+    const prepared = await change(() => caseKeysApi.prepare(caseData.id, { from, to, keys: amounts }))
+    if (prepared) {
+      setOpen(pairOf({ from, to }))
+    }
+    return prepared
+  }
+
+  function undo(moveIds: number[]) {
+    void change(async () => {
+      let latest = listed
+      for (const id of moveIds) {
+        latest = await caseKeysApi.undo(id)
+      }
+      return latest
+    })
+  }
+
+  const handoversAt = (keyId: number) => (
+    <>
+      {recorded?.keyId === keyId && (
+        <div className="notice site-keys__moved" role="status">
+          <span>{recorded.text}</span>
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => undo(recorded.moveIds)}>
+            復原
+          </button>
+        </div>
+      )}
+      {waiting
+        .filter(({ items }) => items[0].keyId === keyId)
+        .map((handover) => {
+          const pair = pairOf(handover)
+          const ids = handover.items.map(({ id }) => id)
+          return (
+            <WaitingHandoverCard
+              key={pair}
+              caseData={caseData}
+              handover={handover}
+              crewOf={crewOf}
+              open={open === pair}
+              busy={busy}
+              locked={locked}
+              onOpen={(shown) => setOpen(shown ? pair : '')}
+              onReceived={() => {
+                setOpen('')
+                void change(() => caseKeysApi.received(caseData.id, ids), recordedMoves(handover.items, handover.to))
+              }}
+              onCancel={() => void change(() => caseKeysApi.cancel(caseData.id, ids))}
+            />
+          )
+        })}
+    </>
+  )
 
   return (
     <section ref={section} id={siteKeysAnchor} className="site-keys" aria-labelledby="site-keys-title">
@@ -77,21 +147,16 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
         )}
       </div>
       {listed.length === 0 && !adding && <p className="hint">記下鑰匙、磁扣在哪裡，師傅進場前一天會提醒你先交接。</p>}
-      {movedKey && lastMove && (
-        <div className="notice site-keys__moved" role="status">
-          <span>{moveDoneText(lastMove, movedKey.kind)}</span>
-          <span className="button-row">
-            {lastMove.to.kind === 'crew' && (
-              <LineShareLink className="button button--line button--small" message={keysGivenMessage(caseData.name, lastMove.to.name, movedKey.kind, lastMove.quantity)}>
-                LINE 跟他說
-              </LineShareLink>
-            )}
-            <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => undo(lastMove.id)}>
-              復原
-            </button>
+      {toPrepare.map((next) => (
+        <div key={pairOf(next)} className="notice site-keys__moved">
+          <span>
+            {holderName(next.to)}{next.startsOn === today ? '今天' : next.startsOn === addDays(today, 1) ? '明天' : formatDay(next.startsOn)}進場，還沒跟{holderName(next.from)}拿{itemsText(next.items)}
           </span>
+          <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => void prepare(next)}>
+            備好訊息
+          </button>
         </div>
-      )}
+      ))}
       <ErrorText message={error} reveal />
       {adding && <KeyForm visits={visits} contacts={contacts} today={today} busy={busy} onClose={() => setAdding(false)} onSave={async (input) => {
         const saved = await change(() => caseKeysApi.add(caseData.id, input))
@@ -112,8 +177,10 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
               today={today}
               busy={busy}
               locked={locked}
-              onMove={(quantity, from, to) => change(() => caseKeysApi.move(item.id, { quantity, from, to }), item.id)}
-              onUndo={undo}
+              onMove={(quantity, from, to) => change(() => caseKeysApi.move(item.id, { quantity, from, to }), recordedMoves([{ keyId: item.id, kind: item.kind, quantity }], to))}
+              onPrepare={(quantity, from, to) => prepare({ from, to, keys: [{ id: item.id, quantity }] })}
+              handovers={handoversAt(item.id)}
+              onUndo={(moveId) => undo([moveId])}
               onSave={({ kind, quantity, note }) => change(() => caseKeysApi.update(item.id, { kind, quantity, note }))}
               onDelete={async () => {
                 keys.set(await caseKeysApi.remove(item.id))

@@ -771,6 +771,8 @@ var messages = map[string]string{
 	"choose who has the key":                      "請選交給誰",
 	"too many keys in this case":                  "一個案件最多記 30 種鑰匙",
 	"the key is no longer with this holder":       "鑰匙已經不在這個人手上，請重新整理",
+	"the key is already promised to someone":      "這把已經約好交給別人，請先按「不拿了」再重新約",
+	"this handover is no longer waiting":          "這次交接已經記過或取消了，請重新整理",
 	"only the latest key move can be undone":      "後面又交接過了，只能復原最後一次",
 	"take the keys back before counting fewer":    "鑰匙分在好幾個人手上，請先收回來再減少數量",
 

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CaseCrewAssignment, CaseKey, CaseKeyInput, CrewContact, KeyHolder, KeyHolding } from '../../api/types.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
+import { promisedBy, someoneToTell } from '../../lib/keyHandovers.ts'
 import { heldSince, holderName, keyCount, keyName, moveText, returnKeysMessage, withMe } from '../../lib/siteKeys.ts'
 import CountStepper from '../CountStepper.tsx'
 import LineShareLink from '../LineShareLink.tsx'
@@ -10,17 +11,19 @@ import KeyForm from './KeyForm.tsx'
 
 type Shared = { caseName: string; visits: CaseCrewAssignment[]; contacts: CrewContact[]; today: string; busy: boolean; locked: boolean }
 
-type HoldingProps = Shared & { itemKey: CaseKey; holding: KeyHolding; onMove: (quantity: number, from: KeyHolder, to: KeyHolder) => Promise<boolean> }
+type HoldingProps = Shared & { itemKey: CaseKey; holding: KeyHolding; onMove: (quantity: number, from: KeyHolder, to: KeyHolder) => Promise<boolean>; onPrepare: (quantity: number, from: KeyHolder, to: KeyHolder) => Promise<boolean> }
 
-function HoldingRow({ itemKey: { kind }, holding, caseName, visits, contacts, today, busy, locked, onMove }: HoldingProps) {
+function HoldingRow({ itemKey: { kind, handovers }, holding, caseName, visits, contacts, today, busy, locked, onMove, onPrepare }: HoldingProps) {
   const { holder, quantity, collect } = holding
   const [giving, setGiving] = useState(0)
   const who = holderName(holder)
   const what = `${keyName(kind)}（${who}）`
-  const count = Math.min(giving, quantity)
+  const free = quantity - promisedBy(holder, handovers)
+  const count = Math.min(giving, free)
 
   async function give(to: KeyHolder, amount: number) {
-    if (await onMove(amount, holder, to)) {
+    const record = someoneToTell(holder, to) ? onPrepare : onMove
+    if (await record(amount, holder, to)) {
       setGiving(0)
     }
   }
@@ -33,25 +36,25 @@ function HoldingRow({ itemKey: { kind }, holding, caseName, visits, contacts, to
           <strong>{keyCount(kind, quantity)}</strong>
           <span className="muted">{collect ? '做完了，還沒還' : heldSince(holding, today)}</span>
         </span>
-        {!locked && (
-          <button type="button" className="button button--secondary button--small" aria-expanded={giving > 0} aria-label={`${giving > 0 ? '先不交' : '交給別人'}：${what}`} onClick={() => setGiving(giving > 0 ? 0 : holder.kind === 'me' ? 1 : quantity)}>
+        {!locked && free > 0 && (
+          <button type="button" className="button button--secondary button--small" aria-expanded={giving > 0} aria-label={`${giving > 0 ? '先不交' : '交給別人'}：${what}`} onClick={() => setGiving(giving > 0 ? 0 : holder.kind === 'me' ? 1 : free)}>
             {giving > 0 ? '先不交' : '交給…'}
           </button>
         )}
       </div>
       {collect && !locked && giving === 0 && (
         <div className="button-row">
-          <LineShareLink className="button button--line button--small" label={`LINE 請${who}還${keyName(kind)}`} message={returnKeysMessage(caseName, holder.name, kind, quantity)}>
+          <LineShareLink className="button button--line button--small" label={`LINE 請${who}還${keyName(kind)}`} message={returnKeysMessage(caseName, holder.name, kind, free)}>
             LINE 請他還
           </LineShareLink>
-          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`收回來了：${what}`} onClick={() => void give(withMe, quantity)}>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`收回來了：${what}`} onClick={() => void onMove(free, holder, withMe)}>
             收回來了
           </button>
         </div>
       )}
-      {giving > 0 && (
+      {count > 0 && (
         <div className="key-holding__give stack">
-          {quantity > 1 && <CountStepper label="交幾把" count={count} unit={keyCount(kind, 0).split(' ')[1]} max={quantity} fewer="少交一把" more="多交一把" onChange={setGiving} />}
+          {free > 1 && <CountStepper label="交幾把" count={count} unit={keyCount(kind, 0).split(' ')[1]} max={free} fewer="少交一把" more="多交一把" onChange={setGiving} />}
           <HolderPicker label={`把${what}交給誰`} visits={visits} contacts={contacts} today={today} except={holder} disabled={busy} onChoose={(to) => void give(to, count)} />
         </div>
       )}
@@ -62,12 +65,14 @@ function HoldingRow({ itemKey: { kind }, holding, caseName, visits, contacts, to
 type Props = Shared & {
   itemKey: CaseKey
   onMove: HoldingProps['onMove']
+  onPrepare: HoldingProps['onPrepare']
+  handovers: ReactNode
   onUndo: (moveId: number) => void
   onSave: (input: CaseKeyInput) => Promise<boolean>
   onDelete: () => Promise<unknown>
 }
 
-function KeyRow({ itemKey, onMove, onUndo, onSave, onDelete, ...shared }: Props) {
+function KeyRow({ itemKey, onMove, onPrepare, handovers, onUndo, onSave, onDelete, ...shared }: Props) {
   const [editing, setEditing] = useState(false)
   const { kind, quantity, note, holdings, moves } = itemKey
   const label = `${keyName(kind)} ${keyCount(kind, quantity)}`
@@ -103,9 +108,10 @@ function KeyRow({ itemKey, onMove, onUndo, onSave, onDelete, ...shared }: Props)
       {confirm}
       <ul className="key-row__holdings">
         {holdings.map((holding) => (
-          <HoldingRow key={`${holding.holder.kind}-${holding.holder.name}`} itemKey={itemKey} holding={holding} onMove={onMove} {...shared} />
+          <HoldingRow key={`${holding.holder.kind}-${holding.holder.name}`} itemKey={itemKey} holding={holding} onMove={onMove} onPrepare={onPrepare} {...shared} />
         ))}
       </ul>
+      {handovers}
       {moves.length > 1 && (
         <details className="key-row__moves">
           <summary>交接紀錄（{moves.length}）</summary>

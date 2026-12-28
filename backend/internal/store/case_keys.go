@@ -52,8 +52,9 @@ type CaseKeyMove struct {
 type CaseKey struct {
 	ID int64 `json:"id"`
 	CaseKeyDetails
-	Holdings []CaseKeyHolding `json:"holdings"`
-	Moves    []CaseKeyMove    `json:"moves"`
+	Holdings  []CaseKeyHolding `json:"holdings"`
+	Moves     []CaseKeyMove    `json:"moves"`
+	Handovers []KeyHandover    `json:"handovers,omitempty"`
 }
 
 type KeysToCollect struct {
@@ -69,10 +70,11 @@ type keyLedger struct {
 }
 
 type ledgerKey struct {
-	ID    int64          `json:"id"`
-	Kind  domain.KeyKind `json:"kind"`
-	Note  string         `json:"note"`
-	Moves []ledgerMove   `json:"moves"`
+	ID        int64            `json:"id"`
+	Kind      domain.KeyKind   `json:"kind"`
+	Note      string           `json:"note"`
+	Moves     []ledgerMove     `json:"moves"`
+	Handovers []ledgerHandover `json:"handovers"`
 }
 
 type ledgerMove struct {
@@ -101,13 +103,20 @@ var keyLedgerColumn = `
 var keyLedgerJSON = `json_build_object('accepted', cases.accepted_at IS NOT NULL,
 	'keys', (SELECT json_agg(json_build_object('id', kk.id, 'kind', kk.kind, 'note', kk.note,
 			'moves', (SELECT json_agg(json_build_object('id', m.id, 'quantity', m.quantity, 'fromKind', m.from_kind, 'fromName', m.from_name, 'toKind', m.to_kind, 'toName', m.to_name,
-				'toPerson', (SELECT MIN(n.contact_id)::text FROM ` + crewNameKeys + ` n WHERE m.to_name <> '' AND n.crew_name = m.to_name), 'movedAt', m.moved_at) ORDER BY m.id)
-				FROM case_key_moves m WHERE m.key_id = kk.id)) ORDER BY kk.id)
+				'toPerson', ` + personNamed("m.to_name") + `, 'movedAt', m.moved_at) ORDER BY m.id)
+				FROM case_key_moves m WHERE m.key_id = kk.id),
+			'handovers', (SELECT json_agg(json_build_object('id', h.id, 'quantity', h.quantity, 'fromKind', h.from_kind, 'fromName', h.from_name, 'toKind', h.to_kind, 'toName', h.to_name,
+				'toPerson', ` + personNamed("h.to_name") + `, 'preparedAt', h.prepared_at) ORDER BY h.id)
+				FROM case_key_handovers h WHERE h.key_id = kk.id AND h.move_id IS NULL)) ORDER BY kk.id)
 		FROM case_keys kk WHERE kk.case_id = cases.id),
 	'visits', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'startsOn', ` + crewEntryDayIn("cases", "a") + `,
 			'done', a.done_at IS NOT NULL AND NOT (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL),
 			'person', (SELECT MIN(k.id)::text FROM crew_contacts k WHERE a.crew_name <> '' AND ` + crewContactMatch + `)) ORDER BY a.starts_on, a.id)
 		FROM ` + siteVisits + ` a WHERE a.case_id = cases.id))`
+
+func personNamed(column string) string {
+	return `(SELECT MIN(n.contact_id)::text FROM ` + crewNameKeys + ` n WHERE ` + column + ` <> '' AND n.crew_name = ` + column + `)`
+}
 
 func parseKeyLedger(raw sql.NullString) (*keyLedger, error) {
 	if !raw.Valid || raw.String == "" {
@@ -150,6 +159,11 @@ func (ledger *keyLedger) personOf(holder domain.KeyHolder) string {
 				return move.ToPerson
 			}
 		}
+		for _, handover := range key.Handovers {
+			if handover.to() == holder && handover.ToPerson != "" {
+				return handover.ToPerson
+			}
+		}
 	}
 	return ""
 }
@@ -175,7 +189,7 @@ func (ledger *keyLedger) entryGaps(visitID int64, today string) []ReadinessGap {
 		if !missing {
 			continue
 		}
-		same := slices.IndexFunc(gaps, func(other ReadinessGap) bool { return other.Holder == gap.Holder })
+		same := slices.IndexFunc(gaps, func(other ReadinessGap) bool { return other.Holder == gap.Holder && other.Arranged == gap.Arranged })
 		if same < 0 {
 			gaps = append(gaps, gap)
 		} else {
@@ -205,12 +219,17 @@ func (ledger *keyLedger) missingFor(visit ledgerVisit, need domain.EntryNeed) (R
 		if key.Kind.Opens() != need {
 			continue
 		}
+		for _, handover := range key.Handovers {
+			if !found.Arranged && ledger.isHolder(handover.to(), visit) {
+				found = ReadinessGap{Kind: GapKeys, ID: key.ID, Names: []string{key.Kind.Name()}, Holder: handover.from(), Arranged: true}
+			}
+		}
 		for _, holding := range key.holdings() {
 			holder := holding.Holder
 			if holder.AnyoneCanTake() || ledger.isHolder(holder, visit) {
 				return ReadinessGap{}, false
 			}
-			if found.ID == 0 || slices.Index(askCrewFirst, holder.Kind) < slices.Index(askCrewFirst, found.Holder.Kind) {
+			if found.ID == 0 || !found.Arranged && slices.Index(askCrewFirst, holder.Kind) < slices.Index(askCrewFirst, found.Holder.Kind) {
 				found.ID, found.Names, found.Holder = key.ID, []string{key.Kind.Name()}, holder
 			}
 		}
@@ -250,7 +269,8 @@ func (ledger *keyLedger) toCollect(today string) []KeysToCollect {
 	var collect []KeysToCollect
 	for _, key := range ledger.Keys {
 		for _, holding := range key.holdings() {
-			if !ledger.finishedHere(holding.Holder) || ledger.askedToPassOn(holding.Holder, today) {
+			quantity := holding.Quantity - ledger.stillToPassOn(key, holding.Holder)
+			if quantity <= 0 || !ledger.finishedHere(holding.Holder) || ledger.askedToPassOn(holding.Holder, today) {
 				continue
 			}
 			at := slices.IndexFunc(collect, func(other KeysToCollect) bool { return other.Holder == holding.Holder })
@@ -261,7 +281,7 @@ func (ledger *keyLedger) toCollect(today string) []KeysToCollect {
 			if !slices.Contains(collect[at].Names, key.Kind.Name()) {
 				collect[at].Names = append(collect[at].Names, key.Kind.Name())
 			}
-			collect[at].Quantity += holding.Quantity
+			collect[at].Quantity += quantity
 		}
 	}
 	return collect
@@ -276,7 +296,10 @@ func (ledger *keyLedger) listed() []CaseKey {
 		listed := CaseKey{ID: key.ID, CaseKeyDetails: CaseKeyDetails{Kind: key.Kind, Note: key.Note}, Holdings: []CaseKeyHolding{}, Moves: []CaseKeyMove{}}
 		for _, holding := range key.holdings() {
 			listed.Quantity += holding.Quantity
-			listed.Holdings = append(listed.Holdings, CaseKeyHolding{KeyHolding: holding, Collect: ledger.finishedHere(holding.Holder)})
+			listed.Holdings = append(listed.Holdings, CaseKeyHolding{KeyHolding: holding, Collect: ledger.finishedHere(holding.Holder) && ledger.stillToPassOn(key, holding.Holder) < holding.Quantity})
+		}
+		for _, handover := range key.Handovers {
+			listed.Handovers = append(listed.Handovers, KeyHandover{ID: handover.ID, Quantity: handover.Quantity, From: handover.from(), To: handover.to(), PreparedAt: handover.PreparedAt})
 		}
 		for _, move := range slices.Backward(key.Moves) {
 			listed.Moves = append(listed.Moves, CaseKeyMove{ID: move.ID, Quantity: move.Quantity, From: move.from(), To: move.to(), MovedAt: move.MovedAt})
@@ -387,7 +410,7 @@ func (s *Store) changeCaseKey(ctx context.Context, keyID int64, change func(tx *
 		if err := change(tx, before[at]); err != nil {
 			return err
 		}
-		keys, err = readCaseKeys(ctx, tx, caseID)
+		keys, err = keysAfterMove(ctx, tx, caseID, keyID)
 		return err
 	})
 	return keys, err
