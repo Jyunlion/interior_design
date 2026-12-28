@@ -4418,6 +4418,7 @@ export type DesignOverview = {
   steps: { total: number; finished: number; nextName?: string; nextOn?: string }
   measuredSpaces: number
   surfaceSpaces: number
+  surfaceSpacesUnchosen: number
   spaces: number
 }
 
