@@ -84,6 +84,17 @@ describe('FurnishingsPage', () => {
     expect(sent.map(({ path }) => path)).toEqual(['POST /api/cases/7/selections-link'])
   })
 
+  it('writes the deadline and what the client buys in the message, and marks the option over its budget', async () => {
+    stub({ ...empty, rooms: [{ name: '客廳', items: [thing('沙發', { selectionId: 9, state: 'unasked', decideBy: '2027-01-08', clientBuys: true, options: 2, price: { min: 30000, max: 48000 }, budget: 40000, overBudget: [{ spec: 'L 型', by: 8000 }] })] }] })
+    open()
+    expect(await screen.findByRole('button', { name: /^沙發/ })).toHaveTextContent(/「L 型」比預算多/)
+    fireEvent.click(screen.getByRole('button', { name: '請業主選（1 項）' }))
+    const message = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    expect(message).toContain('1/8（五）前決定：客廳 沙發（2 款選一款）')
+    expect(message).toContain('您自己買的：客廳 沙發')
+    expect(message).not.toMatch(/預算|40,000|48,000/)
+  })
+
   it('moves the placement day where the client reads the move-in dates', async () => {
     const sent = stub(empty)
     open()

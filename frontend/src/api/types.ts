@@ -5463,6 +5463,7 @@ export type Furnishing = FurnishingRef & {
   options?: number
   price: { min: number; max: number; unpriced?: number } | null
   budget: number
+  overBudget?: { spec: string; by: number }[]
   light?: { quantity: number; watts?: number; kelvin?: number; model?: string }
   orderId?: number
   on?: string

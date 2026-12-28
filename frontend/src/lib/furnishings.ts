@@ -1,7 +1,8 @@
 import type { CaseFurnishings, Furnishing, FurnishingPlacement, FurnishingRoom } from '../api/types.ts'
 import { wholeHome } from './clientList.ts'
-import { formatDay, monthDay } from './dateText.ts'
+import { addDays, formatDay, monthDay } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
+import { toCaseClient } from './myWords.ts'
 import { priceDeltaText } from './selectionPrice.ts'
 
 export type BlockKind = 'idea' | 'again' | 'unasked' | 'choosing' | 'to_order' | 'no_date' | 'overdue' | 'late' | 'to_buy' | 'client_late'
@@ -140,28 +141,45 @@ function estimateText(min: number, max: number): string {
   return high === 0 ? '' : low === high ? `約 ${unbrokenMoney(high)}` : `約 ${unbrokenMoney(low)}～${unbrokenMoney(high).replace(/^NT\$\s*/u, '')}`
 }
 
-export function overBudget({ price, budget }: Furnishing): number {
-  return price && budget > 0 ? Math.max(price.min - budget, 0) : 0
+const longestStyleName = 14
+
+function styleName(spec: string): string {
+  const letters = [...spec.trim()]
+  return letters.length > longestStyleName ? `${letters.slice(0, longestStyleName).join('')}…` : letters.join('') || '沒寫規格的'
+}
+
+export function overBudgetLines({ overBudget = [], options = 1 }: Furnishing): string[] {
+  return overBudget.map(({ spec, by }) => `${options > 1 ? `「${styleName(spec)}」` : ''}比預算多 ${unbrokenMoney(by)}`)
 }
 
 export function priceParts(item: Furnishing): string[] {
-  const { price, budget, clientBuys } = item
+  const { price, budget, clientBuys, state } = item
   const budgeted = budget > 0 ? `預算\u00a0${unbrokenMoney(budget)}` : ''
+  if (state === 'again') {
+    return ['還沒定，不算進合計', budgeted].filter(Boolean)
+  }
   const priced = price ? (clientBuys ? estimateText(price.min, price.max) : rangeText(price.min, price.max)) : ''
   const parts = [priced, budgeted].filter(Boolean)
   return parts.length > 0 || clientBuys ? parts : ['還沒寫價錢']
 }
 
-export type FurnishingTotal = { min: number; max: number; included: number; unpriced: number }
+export type FurnishingTotal = { min: number; max: number; counted: number; included: number; unpriced: number; open: number; again: number }
+
+const openStates: Furnishing['state'][] = ['idea', 'unasked', 'choosing', 'again']
 
 function totalOf(items: Furnishing[]): FurnishingTotal {
-  const total = { min: 0, max: 0, included: 0, unpriced: 0 }
-  for (const { price, budget, clientBuys } of items) {
-    if (price) {
+  const total = { min: 0, max: 0, counted: 0, included: 0, unpriced: 0, open: 0, again: 0 }
+  for (const { price, budget, clientBuys, state } of items) {
+    total.open += openStates.includes(state) ? 1 : 0
+    if (state === 'again') {
+      total.again += 1
+    } else if (price) {
+      total.counted += 1
       total.min += clientBuys ? Math.max(price.min, 0) : price.min
       total.max += clientBuys ? Math.max(price.max, 0) : price.max
       total.included += !clientBuys && price.min === 0 && price.max === 0 ? 1 : 0
     } else if (budget > 0) {
+      total.counted += 1
       total.min += budget
       total.max += budget
     } else {
@@ -177,15 +195,49 @@ export function totals(rooms: FurnishingRoom[]): { studio: FurnishingTotal | nul
   return { studio: studio.length > 0 ? totalOf(studio) : null, client: client.length > 0 ? totalOf(client) : null }
 }
 
-export function totalText({ min, max, included, unpriced }: FurnishingTotal, clientBuys: boolean): string {
+export function totalText({ min, max, counted }: FurnishingTotal, clientBuys: boolean): string {
   if (min === 0 && max === 0) {
-    return clientBuys || (included === 0 && unpriced > 0) ? '還沒有金額' : '不加價'
+    return clientBuys || counted === 0 ? '還沒有金額' : '不加價'
   }
   return clientBuys ? estimateText(min, max) : rangeText(min, max)
 }
 
-export function totalNote({ included, unpriced }: FurnishingTotal): string {
-  return [included > 0 && `${included} 項已含在報價`, unpriced > 0 && `${unpriced} 項沒寫金額`].filter(Boolean).join('、')
+export function totalNotes({ included, unpriced, open, again }: FurnishingTotal): string[] {
+  const priced = [included > 0 && `${included} 項已含在報價`, unpriced > 0 && `${unpriced} 項沒寫金額`].filter(Boolean).join('、')
+  const undecided = open > 0 ? `${open} 項還沒定${again > 0 ? `，業主不要的 ${again} 項沒算` : ''}` : ''
+  return [priced, undecided].filter(Boolean)
+}
+
+const chosenOnTheLink: Furnishing['state'][] = ['unasked', 'choosing']
+
+function askTitle(item: Furnishing): string {
+  const { options = 1 } = item
+  return options > 1 ? `${furnishingTitle(item)}（${options} 款選一款）` : furnishingTitle(item)
+}
+
+function decideLine(day: string, items: Furnishing[], today: string): string {
+  const when = !day ? '這幾樣也麻煩您選' : day < today ? '這幾樣已經要決定了，麻煩先選' : `${formatDay(day)}前決定`
+  return `${when}：${items.map(askTitle).join('、')}`
+}
+
+function ownLine(items: Furnishing[]): string {
+  const named = items.map((item) => furnishingTitle(item) + (item.state === 'to_buy' && item.neededBy ? `（${formatDay(item.neededBy)}前要到）` : ''))
+  return `您自己買的：${named.join('、')}`
+}
+
+export function askClientMessage({ caseName, clientName, rooms }: Pick<CaseFurnishings, 'caseName' | 'clientName' | 'rooms'>, today: string): string {
+  const items = rooms.flatMap((room) => room.items)
+  const asked = items.filter(({ state }) => chosenOnTheLink.includes(state))
+  const dayOf = ({ decideBy = '' }: Furnishing) => (decideBy && decideBy < today ? addDays(today, -1) : decideBy)
+  const days = [...new Set(asked.map(dayOf))].sort((a, b) => (a || '9').localeCompare(b || '9'))
+  const own = items.filter(({ clientBuys, state }) => clientBuys && (chosenOnTheLink.includes(state) || state === 'to_buy'))
+  const lines = [
+    `「${caseName}」的軟裝要請您選款式：`,
+    ...days.map((day) => decideLine(day, asked.filter((item) => dayOf(item) === day), today)),
+    ...(own.length > 0 ? [ownLine(own)] : []),
+    '麻煩在連結上看過、選好後直接確認：',
+  ]
+  return toCaseClient({ name: caseName, clientName }, lines.join('\n'), 'selection')
 }
 
 export function placementText({ on }: FurnishingPlacement): string {

@@ -40,6 +40,11 @@ type FurnishingPrice struct {
 	Unpriced int   `json:"unpriced,omitempty"`
 }
 
+type FurnishingOver struct {
+	Spec string `json:"spec"`
+	By   int64  `json:"by"`
+}
+
 type FurnishingLight struct {
 	Quantity int    `json:"quantity"`
 	Watts    *int   `json:"watts,omitempty"`
@@ -59,6 +64,7 @@ type Furnishing struct {
 	Options     int              `json:"options,omitempty"`
 	Price       *FurnishingPrice `json:"price"`
 	Budget      int64            `json:"budget"`
+	Over        []FurnishingOver `json:"overBudget,omitempty"`
 	Light       *FurnishingLight `json:"light,omitempty"`
 	SelectionID int64            `json:"selectionId,omitempty"`
 	ItemID      int64            `json:"itemId,omitempty"`
@@ -73,6 +79,7 @@ type Furnishing struct {
 	Blocks      bool             `json:"blocks,omitempty"`
 
 	curtain bool
+	styles  []Selection
 }
 
 type FurnishingRoom struct {
@@ -374,7 +381,7 @@ func (found FurnishingSources) currentOptions(place selectionPlace, progress sel
 func (found FurnishingSources) selected(options []Selection, progress selectionProgress, item ClientItem) Furnishing {
 	first := options[0]
 	row := Furnishing{Space: first.Location, Name: first.Item, Spec: first.Spec, SelectionID: first.ID, ClientBuys: first.ClientBuys, ItemID: item.ID, Budget: item.Budget,
-		Price: furnishingPrice(options), curtain: domain.IsCurtain(first.Trade, first.Item)}
+		Price: furnishingPrice(options), curtain: domain.IsCurtain(first.Trade, first.Item), styles: options}
 	for _, option := range options {
 		if row.PhotoID == 0 && len(option.PhotoIDs) > 0 {
 			row.PhotoID = option.PhotoIDs[0]
@@ -388,7 +395,7 @@ func (found FurnishingSources) selected(options []Selection, progress selectionP
 	}
 	switch {
 	case progress.needsNewOptions():
-		row.State = FurnishingAgain
+		row.State, row.styles = FurnishingAgain, nil
 	case progress.undecided() && slices.ContainsFunc(options, func(option Selection) bool { return option.Unasked }):
 		row.State = FurnishingUnasked
 	case progress.undecided():
@@ -432,6 +439,17 @@ func furnishingPrice(options []Selection) *FurnishingPrice {
 		return nil
 	}
 	return &price
+}
+
+func (row *Furnishing) comparedWithBudget() {
+	if row.Budget <= 0 {
+		return
+	}
+	for _, style := range row.styles {
+		if style.PriceDelta != nil && *style.PriceDelta > row.Budget {
+			row.Over = append(row.Over, FurnishingOver{Spec: style.Spec, By: *style.PriceDelta - row.Budget})
+		}
+	}
 }
 
 func (row *Furnishing) orderedWith(order MaterialOrder) {
@@ -559,6 +577,7 @@ func (found FurnishingSources) List(days FurnishingDays) FurnishingList {
 	for i := range list.Rooms {
 		for j := range list.Rooms[i].Items {
 			list.Rooms[i].Items[j].plannedOn(days)
+			list.Rooms[i].Items[j].comparedWithBudget()
 		}
 	}
 	for at := range rooms.book.Len() {
