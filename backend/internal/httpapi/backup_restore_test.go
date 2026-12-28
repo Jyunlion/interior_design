@@ -323,6 +323,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.addLights(caseID, lightSpec("陽台", "壁燈", 1, 8))
 	tc.editQuote(tc.newQuote(tc.newCase("燈具報價")).ID, 0, map[string]any{"items": []map[string]any{lightItem("嵌燈 9W", 12)}})
 	tc.seedConfirmedDoors(caseID)
+	tc.linkNeed(tc.needNamed(caseID, "洗碗機").ID, tc.thingNamed(caseID, store.LandingCabinet, tc.cabinets(caseID).Cabinets[0].Name), http.StatusOK)
 	tc.addDoors(caseID, doorSpec("儲藏室", "隱藏門", 75))
 	tc.editQuote(tc.newQuote(tc.newCase("門片報價")).ID, 0, map[string]any{"items": []map[string]any{doorItem("房間門", 4)}})
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
@@ -642,6 +643,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["client_needs"], "skip_reason", "預算先留給廚房") || !anyRowIsTrue(t, tables["client_needs"], "added_by_client") || !anyRowContains(t, tables["client_need_confirmations"], "confirmed_by", "王太太") {
 		t.Fatal("seed data must include a needs list the client added to and confirmed, with one need left out")
+	}
+	if !anyRowContains(t, tables["need_landings"], "kind", "cabinet") {
+		t.Fatal("seed data must include a need that landed in a cabinet")
 	}
 	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_content_views"], "changes_seen_at") {
 		t.Fatal("seed data must include outlets with a height, one the client asked for, and a list the electrician reopened after a change")

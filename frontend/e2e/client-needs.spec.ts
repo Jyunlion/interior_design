@@ -100,6 +100,21 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(clientPage.getByRole('region', { name: '和室', exact: true })).toContainText('這次不做：和室改成書房')
   })
 
+  await test.step('a need is linked to the cabinet that settles it, and opens again when the cabinet goes', async () => {
+    const { cabinets } = await apiCall<{ cabinets: { id: number }[] }>(page, 'POST', `/cases/${caseId}/cabinets`, {
+      cabinets: [{ space: '客廳', name: '收納高櫃', kind: '系統櫃', form: '高櫃', widthCm: 240, depthCm: 40, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }],
+    })
+    const living = page.getByRole('region', { name: '客廳', exact: true })
+    await page.goto(`/cases/${caseId}/needs?item=${idOf('要大收納櫃')}`)
+    await living.getByRole('button', { name: /＋ 客廳 收納高櫃/ }).click()
+    await expect(living).toContainText('做在：客廳 收納高櫃')
+    await expect(page.getByRole('checkbox', { name: '已排進設計：客廳：要大收納櫃' })).toBeChecked()
+    await apiCall(page, 'DELETE', `/cabinets/${cabinets[0].id}`)
+    await page.reload()
+    await expect(living).toContainText('接的「客廳 收納高櫃」刪掉了')
+    await expect(page.getByRole('checkbox', { name: '已排進設計：客廳：要大收納櫃' })).not.toBeChecked()
+  })
+
   await test.step('sending a quote lists the musts nobody has dealt with, without blocking', async () => {
     const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
     await apiCall(page, 'PUT', `/quotes/${quote.id}`, {

@@ -50,6 +50,7 @@ type ContractFacts struct {
 	WorkHours        string                `json:"workHours"`
 	WarrantyMonths   int                   `json:"warrantyMonths"`
 	Attachments      []ContractAttachment  `json:"attachments"`
+	NeedsLeft        []NeedLeft            `json:"needsLeft,omitempty"`
 }
 
 func (facts ContractFacts) forClient() ContractFacts {
@@ -58,7 +59,7 @@ func (facts ContractFacts) forClient() ContractFacts {
 		installment.ExpectedOn = ""
 		installments[i] = installment
 	}
-	facts.Installments = installments
+	facts.Installments, facts.NeedsLeft = installments, nil
 	return facts
 }
 
@@ -109,7 +110,7 @@ func (s *Store) contractFacts(ctx context.Context, caseID int64) (ContractFacts,
 		Client:      ContractParty{Name: c.ClientName, Phone: c.ClientPhone},
 		SiteAddress: c.Address, StartOn: c.StartOn, FinishOn: c.FinishOn,
 		OffWeekdays: c.OffWeekdays, WorkOnHolidays: c.WorkOnHolidays, WorkHours: c.WorkHours, WarrantyMonths: c.WarrantyMonths,
-		Installments: contractInstallments(installments, triggers, c), Attachments: found.contractAttachments(),
+		Installments: contractInstallments(installments, triggers, c), Attachments: found.contractAttachments(), NeedsLeft: found.landing.Left,
 	}
 	if quote := found.confirmedQuote(); quote != nil {
 		facts.QuoteVersion, facts.QuoteConfirmedAt, facts.QuoteTotal, facts.TaxRate = quote.Version, quote.ConfirmedAt, quote.Total, quote.TaxRate

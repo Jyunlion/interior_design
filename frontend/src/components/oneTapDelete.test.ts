@@ -12,6 +12,7 @@ const opensConfirm = /^\(\) => (?:set[A-Z]\w*|deleting\.open)\((?:true|'\w+'|\w+
 const offersUndoElsewhere: readonly string[] = [
   '../pages/PhotoSpotPage.tsx: () => void removeShown()',
   './LineItemsEditor.tsx: () => remove(item)',
+  './NeedLandings.tsx: onUnlink',
   './PhotoUploader.tsx: () => removePhoto(id, index)',
   './PhotoUploader.tsx: () => removePending(item)',
   './ProposalEditor.tsx: () => removeOption(option)',

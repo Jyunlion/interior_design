@@ -128,6 +128,9 @@ func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInp
 		return NeedList{}, err
 	}
 	return s.changeNeed(ctx, id, func(tx *Tx, state *clientListState[Need, NeedLine]) error {
+		if input.Status == NeedPlanned {
+			tx.later(`DELETE FROM need_landings l WHERE l.need_id = ? AND NOT `+landingStands, id)
+		}
 		return saveNeedStatuses(ctx, tx, state, map[int64]NeedStatusInput{id: input})
 	})
 }

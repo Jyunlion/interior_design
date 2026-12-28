@@ -323,6 +323,7 @@ func sendContract(ctx context.Context, tx *Tx, id int64, facts ContractFacts, no
 	if err := facts.readyToSend(); err != nil {
 		return err
 	}
+	facts.NeedsLeft = nil
 	encoded, err := json.Marshal(facts)
 	if err != nil {
 		return fmt.Errorf("encode contract facts: %w", err)

@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 import type { ConstructionContractInput, ContractFacts } from '../api/types.ts'
 import { missingFacts, templateDifferences, type MissingPlace } from '../lib/contractChecks.ts'
+import { listPath } from '../lib/casePlaces.ts'
+import { needTitle } from '../lib/needs.ts'
 import { studioLink } from '../lib/studioProfile.ts'
 import '../styles/contract.css'
 
@@ -16,7 +18,8 @@ function placePath(place: Exclude<MissingPlace, 'clientAddress'>, caseId: number
 function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
   const missing = missingFacts(input, facts)
   const differences = templateDifferences(input, facts)
-  if (missing.length === 0 && differences.length === 0) {
+  const { needsLeft = [] } = facts
+  if (missing.length + differences.length + needsLeft.length === 0) {
     return null
   }
   return (
@@ -43,6 +46,24 @@ function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {needsLeft.length > 0 && (
+        <>
+          <h3 className="contract-differences__title">業主一定要的，還有 {needsLeft.length} 項沒著落</h3>
+          <ul className="contract-checks">
+            {needsLeft.map((need) => (
+              <li key={need.id}>
+                <span>
+                  {needTitle(need)}
+                  {need.lost && '（接的東西刪掉了）'}
+                </span>
+                <Link className="button button--secondary button--small" aria-label={`去看${needTitle(need)}`} to={`${listPath('needs', caseId)}?item=${need.id}`}>
+                  去看
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {differences.length > 0 && (
         <>

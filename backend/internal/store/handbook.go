@@ -27,6 +27,7 @@ type HandbookChoices struct {
 	HiddenParts []string `json:"hiddenParts"`
 	HiddenRooms []string `json:"hiddenRooms"`
 	WithOpen    bool     `json:"withOpen"`
+	WithNeeds   bool     `json:"withNeeds"`
 }
 
 type HandbookChoicesInput struct {
@@ -34,6 +35,7 @@ type HandbookChoicesInput struct {
 	HiddenParts []string         `json:"hiddenParts"`
 	HiddenRooms []string         `json:"hiddenRooms"`
 	WithOpen    bool             `json:"withOpen"`
+	WithNeeds   bool             `json:"withNeeds"`
 }
 
 type HandbookIssueInput struct {
@@ -91,7 +93,7 @@ func (input HandbookChoicesInput) normalized() (HandbookChoicesInput, error) {
 			rooms = append(rooms, room)
 		}
 	}
-	input.HiddenParts, input.HiddenRooms = parts, rooms
+	input.HiddenParts, input.HiddenRooms, input.WithNeeds = parts, rooms, input.WithNeeds && input.Audience == HandbookForClient
 	return input, nil
 }
 
@@ -138,7 +140,7 @@ func (s *Store) ChooseHandbook(ctx context.Context, caseID int64, input Handbook
 		return Handbook{}, err
 	}
 	return s.changeHandbook(ctx, caseID, func(plan *handbookPlan) {
-		choices := HandbookChoices{HiddenParts: input.HiddenParts, HiddenRooms: input.HiddenRooms, WithOpen: input.WithOpen}
+		choices := HandbookChoices{HiddenParts: input.HiddenParts, HiddenRooms: input.HiddenRooms, WithOpen: input.WithOpen, WithNeeds: input.WithNeeds}
 		if input.Audience == HandbookForCrew {
 			plan.Crew = choices
 		} else {

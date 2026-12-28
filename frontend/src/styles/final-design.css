@@ -237,3 +237,29 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+.final-need {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px 8px 12px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.final-need + .final-need {
+  border-top: 1px solid var(--rule);
+}
+
+.final-need > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.final-need--quiet {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
