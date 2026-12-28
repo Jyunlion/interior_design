@@ -18,6 +18,7 @@ export const DesignAgreementsTab = lazyPage(() => import('./DesignAgreementsTab.
 export const ProposalsTab = lazyPage(() => import('./ProposalsTab.tsx'))
 export const DesignOverview = lazyPage(() => import('./DesignOverview.tsx'))
 export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
+export const TodoTemplateSheet = lazyPage(() => import('./TodoTemplateSheet.tsx'))
 export const SpotStrip = lazyPage(() => import('../spots/SpotStrip.tsx'))
 export const SiteLogsTab = lazyPage(() => import('./SiteLogsTab.tsx'))
 export const SampleCaseStrip = lazyPage(() => import('./SampleCaseStrip.tsx'))

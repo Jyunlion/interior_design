@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
+import { loadFirstPage } from './firstPage.ts'
 import { SharePage } from './sharePage.ts'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -22,6 +23,7 @@ describe('App', () => {
   it('shows a not-found screen with a way home for an unknown designer route', async () => {
     window.history.pushState({}, '', '/zzz')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ authenticated: true })))
+    await loadFirstPage('/zzz')
     render(<App />)
     expect(await screen.findByRole('heading', { name: '找不到這個頁面' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '回首頁' })).toHaveAttribute('href', '/')

@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { dueTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
-import { bulkResultMessage } from '../../lib/todoTemplates.ts'
+import { bulkResultMessage } from '../../lib/todoBulkResult.ts'
 import { ackLabel, caseTodosAnchor, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
-import TodoTemplateSheet from './TodoTemplateSheet.tsx'
+import { TodoTemplateSheet } from './lazyTabs.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
@@ -134,22 +134,24 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
         </p>
       )}
       {applying && (
-        <TodoTemplateSheet
-          caseId={caseId}
-          startOn={startOn}
-          finishOn={finishOn}
-          todos={todos}
-          onClose={() => setApplying(false)}
-          onAdded={(result) => {
-            setApplying(false)
-            setNotice(bulkResultMessage(result.added.length, result.skipped))
-            setError('')
-            load()
-            if (result.added.length > 0) {
-              onChanged?.()
-            }
-          }}
-        />
+        <Suspense>
+          <TodoTemplateSheet
+            caseId={caseId}
+            startOn={startOn}
+            finishOn={finishOn}
+            todos={todos}
+            onClose={() => setApplying(false)}
+            onAdded={(result) => {
+              setApplying(false)
+              setNotice(bulkResultMessage(result.added.length, result.skipped))
+              setError('')
+              load()
+              if (result.added.length > 0) {
+                onChanged?.()
+              }
+            }}
+          />
+        </Suspense>
       )}
       {shown.length > 0 && (
         <ul className="todo-list" hidden={!listed}>

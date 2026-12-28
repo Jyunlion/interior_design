@@ -1,14 +1,10 @@
-import { Route, Routes, useLocation } from 'react-router'
-import CaseDimensions from './components/dimensions/CaseDimensions.tsx'
-import RequireLogin from './components/RequireLogin.tsx'
-import NotFoundPage from './pages/NotFoundPage.tsx'
-import { lazyCaseTabs } from './components/case/lazyTabs.ts'
+import { Route } from 'react-router'
 import { QuickCaptureSheet } from './components/quick/lazySheet.ts'
 import { RoundBar } from './components/round/lazyBar.ts'
 import { lazyPage } from './lib/lazyPage.ts'
-import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
+import { CaseDetailPage, CaseListPage } from './homePages.ts'
 import { oneAtATime } from './lib/pageWork.ts'
-import { readAhead } from './lib/readAhead.ts'
+import { loadCaseTabList } from './lib/readAhead.ts'
 import { setUpOffline } from './offline/lazy.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
@@ -83,22 +79,15 @@ const SiteMaterialsPage = lazyPage(() => import('./pages/SiteMaterialsPage.tsx')
 
 const designerPages = [CaseFormPage, CatalogPage, PriceCheckPage, SchedulePage, CrewWeekPage, HalfYearPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, LaborReceiptPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, CabinetsPage, SurfacesPage, SpacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, SiteVisitPage, WrapUpPage, ShowroomPage]
 
-function preloadDesignerPages() {
-  void oneAtATime([CaseDetailPage, CaseListPage, RoundBar, QuickCaptureSheet, ...lazyCaseTabs, ...designerPages].map((page) => page.preload))
+export async function preloadDesignerPages() {
   void setUpOffline()
+  const { lazyCaseTabs, TodoTemplateSheet } = await loadCaseTabList()
+  void oneAtATime([CaseDetailPage, CaseListPage, RoundBar, QuickCaptureSheet, TodoTemplateSheet, ...lazyCaseTabs, ...designerPages].map((page) => page.preload))
 }
 
-function DesignerApp() {
-  const { pathname, search } = useLocation()
-  readAhead(pathname, search)
-  return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
-        <Route element={<CaseDimensions />}>
-          <Route path="/" element={<CaseListPage />} />
+export const designerRoutes = (
+  <>
           <Route path="/cases/new" element={<CaseFormPage />} />
-          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
           <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
           <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
@@ -173,11 +162,5 @@ function DesignerApp() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/intakes" element={<ClientIntakesPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
-        </Route>
-      </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
-  )
-}
-
-export default DesignerApp
+  </>
+)

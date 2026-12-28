@@ -13,10 +13,10 @@
 - 能搬的最大一塊是設計師的路由表：50 多個延遲載入的頁面、20 個案件分頁，加上 Vite 為它們產生的預載清單（420 個帶雜湊的檔名，幾乎壓不小，約 8 kB）。業主和師傅開連結也得下載。
 
 ## 規則
-- 入口只放 React、路由器、分享頁路由、API 請求與橫幅。設計師的路由、登入檢查、離開前的存檔提醒在新的共用檔 `routes`（`src/DesignerApp.tsx` 和只有它帶進來的模組）。**新的設計師頁面加在 `DesignerApp.tsx`，不加在 `App.tsx`。**
+- 入口只放 React、路由器、分享頁路由、API 請求與橫幅。登入檢查、離開前的存檔提醒、首頁與案件頁的路由在共用檔 `routes`（`src/DesignerShell.tsx` 和只有它帶進來的模組）；其他頁面的路由在 `DesignerApp.tsx`，自成一檔（[slimmer-home-and-case](2026-12-28-slimmer-home-and-case.md)）。**新的設計師頁面加在 `DesignerApp.tsx`，不加在 `App.tsx`。**
 - 伺服器在每個設計師頁面預載 `routes`，和入口同時下載；`/s/` 不預載。
 - 第一次繪製前要等 `routes` 到齊（`loadFirstPage`），不多閃「載入中…」。
-- `DesignerApp.tsx` 靜態匯入的模組全部進 `routes`，分享頁也用到的留在入口（`codeSplitting.ts` 自動判斷），所以它只匯入路由需要的東西，頁面一律用 `lazyPage`。
+- `DesignerShell.tsx` 靜態匯入的模組全部進 `routes`，分享頁也用到的留在入口（`codeSplitting.ts` 自動判斷），所以它只匯入路由需要的東西，頁面一律用 `lazyPage`。
 - 只有延遲載入的畫面會用的 API 放在自己的檔案：`api/intakes.ts`、`api/agenda.ts`、`api/materials.ts`。欄位清單仍在 `inputs.ts`。
 
 ## 重大決策（已照建議處理）

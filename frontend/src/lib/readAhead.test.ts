@@ -29,7 +29,7 @@ it('starts the data and the tab code together, and the page asks for the same da
   const code = vi.spyOn(ScheduleTab, 'preload').mockResolvedValue(undefined)
   readAhead('/cases/7', '?tab=schedule')
   expect(asked).toEqual(['/api/cases/7', '/api/cases/7/schedule'])
-  expect(code).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(code).toHaveBeenCalledOnce())
   await casePageApi.getCase(7)
   readAhead('/cases/7', '?tab=payments')
   expect(asked).toHaveLength(2)

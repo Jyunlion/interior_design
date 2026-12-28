@@ -33,10 +33,10 @@ export function reloadOnceAfterChunkError(now = Date.now()): boolean {
   return true
 }
 
-export function loadPage<P>(importer: PageImporter<P>): Promise<PageModule<P>> {
+export function loadPage<M>(importer: () => Promise<M>): Promise<M> {
   return importer().catch((error: unknown) => {
     if (reloadOnceAfterChunkError()) {
-      return new Promise<PageModule<P>>(() => {})
+      return new Promise<M>(() => {})
     }
     throw error
   })
