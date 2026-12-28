@@ -168,9 +168,22 @@ var (
 		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayIn("cases", "a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
 			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnablesOf("cases.id") + `) ORDER BY a.starts_on, a.id)
 		FROM crew_content_views v JOIN ` + siteVisits + ` a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOncePerCase + ` content
-		WHERE v.case_id = cases.id AND a.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
+		WHERE v.case_id = cases.id AND a.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `
+			AND a.starts_on <= ? AND (a.done_at IS NOT NULL OR a.ends_on >= ?))
 	END`
 )
+
+func unseenCrewContentArgs(today string) []any {
+	return []any{lastDayToRemindCrew(today), firstDayToRemindCrew(today)}
+}
+
+func lastDayToRemindCrew(today string) string {
+	return shiftDate(today, CrewReadinessWithinDays)
+}
+
+func firstDayToRemindCrew(today string) string {
+	return shiftDate(today, -overdueCrewReportDays)
+}
 
 func crewContentLights(lines string) string {
 	return ` || CASE WHEN ` + lightingCrew + ` THEN COALESCE((SELECT jsonb_build_object('lights', ` + lines + `) FROM case_light_confirmations lc JOIN case_light_lists ll ON ll.case_id = lc.case_id
@@ -411,5 +424,5 @@ func unseenCrewChanges(raw sql.NullString, today string) ([]UnseenCrewChange, er
 }
 
 func crewNeedsReminder(startsOn, endsOn string, rework bool, today string) bool {
-	return startsOn <= shiftDate(today, CrewReadinessWithinDays) && (rework || endsOn >= shiftDate(today, -overdueCrewReportDays))
+	return startsOn <= lastDayToRemindCrew(today) && (rework || endsOn >= firstDayToRemindCrew(today))
 }
