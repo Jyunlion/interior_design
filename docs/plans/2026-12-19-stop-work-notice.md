@@ -70,7 +70,7 @@
   - 復工日＝公告結束日後第一個可施工日，用該案行事曆（休息日、國定假日、其他不施工日與所有套用的公告）算；「前 7 個工作天」含復工日（`EndAfterWorkingDays(復工日, 7)`）。
   - 師傅列入條件：排程與〔復工日, 第 7 個工作天〕重疊、未回報完工、結束日不早於今天（沿用公告師傅查詢）。進場日＝排程開始日與復工日較晚者；遇到不施工日就往後找第一個可施工日（不超過排程結束日）。
   - 確認狀態直接看排程的 `confirmed_at`（師傅在進場連結按「確認進場」，改期會清掉）。
-- 文字（沿用 `crewGreeting`、`clientGreeting`、`formatDay`、`workCalendarLines` 與 `ShareActions` 附連結）：
+- 文字（沿用 `crewGreeting`、`toCaseClient`（[my-own-wording](2026-12-26-my-own-wording.md)）、`formatDay`、`workCalendarLines` 與 `ShareActions` 附連結）：
   - 師傅：「阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。／地址：…／可施工時間：…／請按連結確認進場：」＋師傅進場連結。
   - 業主：「林小姐您好，「林宅」2/15（週一）起復工，第一週安排：・2/15（一） 木作…／施工進度隨時看這裡：」＋進度連結；第一週沒排師傅時改說「還沒安排師傅進場，排好再跟您說」。
 - 首頁：`TodayTasks` 沿用既有 `GET /api/stop-notices`，有 `resume` 且有未確認師傅時出一列「復工：N 位師傅還沒確認進場」，連到 `/studio/stop-notices`；每則公告各一列。

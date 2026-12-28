@@ -47,7 +47,7 @@
 
 - 新表 `case_cabinets`、`case_cabinet_lists`、`case_cabinet_confirmations`；`line_items` 加 `cabinet_kind`、`cabinet_width_cm`（API 選填欄位 `cabinetKind`、`cabinetWidthCm`）。
 - 後端：`store/cabinets.go`、`httpapi/cabinets.go`；「業主想加」、來源案件與單筆讀寫移到共用的 `store/client_lists.go`、`store/client_list_changes.go`。
-- 前端共用：`lib/listQuote.ts`（每張表給一份 `QuoteList` 設定）、`components/{ListItemsSheet,ListPlanRow,ListQuoteImport,ListQuoteNotice,ListQuoteCard,ListCopy,ListCrewNews,ListItemPanel}.tsx`、`lib/listEntry.ts`。櫃體自己的在 `lib/{cabinets,cabinetPresets,cabinetQuote}.ts`、`pages/CabinetsPage.tsx`、`styles/cabinets.css`。沒有新增套件。
+- 前端共用：`lib/listQuote.ts`（每張表給一份 `QuoteList` 設定）、`components/{ListItemsSheet,ListPlanRow,ListQuoteImport,ListQuoteNotice,ListQuoteCard,ListCopy,ListItemPanel}.tsx`、`lib/listEntry.ts`。櫃體自己的在 `lib/{cabinets,cabinetPresets,cabinetQuote}.ts`、`pages/CabinetsPage.tsx`、`styles/cabinets.css`。沒有新增套件。
 - 分享連結新種類 `cabinets`。
 
 | 方法 | 路徑 | 說明 |

@@ -33,7 +33,7 @@
 ## 技術設計
 - `lib/homeTasks.ts`：`taskPlaces`（種類 → 位置）、`homeTasks`（每種一列、每案一項、最急在前）、`laterGroups`、`caseCounts`。`lib/useHomeTasks.ts` 載入跨案資料與延後紀錄。
 - `components/TodayTasks.tsx`、`components/HomeTaskRow.tsx`；樣式在 `styles/today-tasks.css`。
-- `lib/todayTasks.ts` 補上原本只在案件卡出現的種類；`lib/recentActivity.ts` 的 `withoutListed` 藏起還列著的回覆。
+- `lib/todayTasks.ts` 補上原本只在案件卡出現的種類；`lib/recentActivity.ts` 的 `splitListed` 分開還列著的回覆。
 - 後端：案件摘要多 `nextCrewRequest`（最早要的那項叫料，業主看不到）；`/api/day-reminders` 不再回傳叫料；只能延到明天的清單多 5 種。
 
 ## 風險
