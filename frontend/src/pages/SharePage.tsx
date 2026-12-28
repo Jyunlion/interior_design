@@ -386,12 +386,12 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}
-          {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} onUpdated={setView} />}
-          {view.kind === 'lights' && view.lights && <LightsView token={token} lights={view.lights} onUpdated={setView} />}
-          {view.kind === 'doors' && view.doors && <DoorsView token={token} doors={view.doors} onUpdated={setView} />}
-          {view.kind === 'aircons' && view.aircons && <AirconsView token={token} aircons={view.aircons} onUpdated={setView} />}
-          {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} onUpdated={setView} />}
-          {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} onUpdated={setView} />}
+          {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'lights' && view.lights && <LightsView token={token} lights={view.lights} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'doors' && view.doors && <DoorsView token={token} doors={view.doors} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'aircons' && view.aircons && <AirconsView token={token} aircons={view.aircons} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} questions={view.questions} onUpdated={setView} />}
+          {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
           {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
           {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}

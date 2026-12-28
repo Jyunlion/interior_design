@@ -215,6 +215,8 @@ export type ReadinessGap = {
   beforeSigning?: boolean
   holder?: KeyHolder
   arranged?: boolean
+  undecided?: number
+  leftOpen?: boolean
 }
 
 export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'doors' | 'aircons' | 'cabinets' | 'sizes'
@@ -243,7 +245,7 @@ export type AgendaLine = {
   kind: FinalKind | 'need' | 'request' | 'design_agreement' | 'promise' | 'own' | 'intake'
   id?: number
   title: string
-  source?: 'quote' | 'design_agreement' | 'construction_contract'
+  source?: NonNullable<ClientRequest['sourceKind']>
   gap?: ReadinessGap
   crew: FinalCrew | null
   dueOn?: string
@@ -282,7 +284,7 @@ export type AgreedSelection = { item: string; spec: string; note?: string; photo
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[]; lights: LightLine[]; doors: DoorLine[]; aircons: AirconLine[] }
 
-export type AgreedDocument = { kind: FinalKind; title: string; detail?: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean }
+export type AgreedDocument = { kind: FinalKind; title: string; detail?: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean; undecided?: number }
 
 export type AgreedDesign = {
   spaces: AgreedSpace[]
@@ -2080,7 +2082,7 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
-  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections'
+  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections' | 'needs' | 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'
   sourceId?: number
   sourceToken?: string
 }
@@ -3920,7 +3922,7 @@ export type NeedList = {
 
 export type ClientNeeds = ClientList<NeedLine>
 
-export type ShareConfirmedList = { title: string; confirmedAt: string; token: string }
+export type ShareConfirmedList = { title: string; confirmedAt: string; token: string; undecided?: number }
 
 export type OutletInput = {
   space: string
@@ -5804,6 +5806,7 @@ export type DesignBoardEntry = {
   waiting?: CaseClientTodo
   waitingCount?: number
   unsent?: CaseClientTodo
+  leftOpen?: { kind: 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'; undecided: number }[]
   startOn?: string
   deadline?: DesignBoardDeadline
   holdUp?: DesignBoardHoldUp

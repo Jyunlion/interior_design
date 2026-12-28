@@ -1,6 +1,7 @@
 import type { CaseSummary, ClientRequest } from '../api/types.ts'
+import { listNames } from './clientListNames.ts'
 
-const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書', selections: '選材' } as const
+const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書', selections: '選材', ...listNames } as const
 
 export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind'>): string {
   return request.sourceKind ? sourceNames[request.sourceKind] : ''
@@ -19,7 +20,11 @@ export function questionTitle(request: Pick<ClientRequest, 'location' | 'sourceK
   return asked ? `第 ${asked.version} 版${clientRequestTitle(request)}` : clientRequestTitle(request)
 }
 
-export const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement', construction_contract: 'quotes', selections: 'selections' }
+export const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement', construction_contract: 'quotes', selections: 'selections', needs: 'changes', outlets: 'changes', lights: 'changes', cabinets: 'changes', doors: 'changes', aircons: 'changes' }
+
+export function isListQuestion({ sourceKind }: Pick<ClientRequest, 'sourceKind'>): boolean {
+  return sourceKind !== undefined && sourceKind in listNames
+}
 
 export function askedDocumentTab(title: string): string | undefined {
   const kinds = Object.keys(questionTabs) as DocumentKind[]

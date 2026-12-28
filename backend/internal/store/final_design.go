@@ -294,9 +294,12 @@ func (found finalSources) openLists() []openThing {
 		sent := list.share.SharedAt != nil
 		switch {
 		case list.share.Awaiting || list.share.Unsent || list.share.Asked:
-			open = append(open, openThing{list.kind, ReadinessGap{Kind: list.gap, Sent: sent && !list.share.Unsent, Edited: sent && list.share.Unsent, Asked: list.share.Asked && !list.share.Unsent}, list.concernsOnly})
+			open = append(open, openThing{list.kind, ReadinessGap{Kind: list.gap, Sent: sent && !list.share.Unsent, Edited: sent && list.share.Unsent, Asked: list.share.Asked && !list.share.Unsent,
+				Undecided: list.share.Undecided, LeftOpen: list.share.LeftOpen()}, list.concernsOnly})
 		case list.unreviewed > 0:
 			open = append(open, openThing{list.kind, ReadinessGap{Kind: list.review, Count: list.unreviewed}, list.concernsOnly})
+		case list.share.LeftOpen():
+			open = append(open, openThing{list.kind, ReadinessGap{Kind: list.gap, Undecided: list.share.Undecided, LeftOpen: true}, list.concernsOnly})
 		}
 	}
 	return open
@@ -435,7 +438,7 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 		}
 	}
 	for kind, share := range map[FinalKind]ListShare{FinalNeeds: found.NeedsShare, FinalOutlets: found.OutletsShare, FinalCabinets: found.CabinetsShare, FinalLights: found.LightsShare, FinalDoors: found.DoorsShare, FinalAircons: found.AirconsShare} {
-		if share.ConfirmedAt != nil && !share.Awaiting && !share.Unsent && !share.Asked {
+		if share.Settled() {
 			settled[kind] = []FinalRecord{{Version: int64(share.ConfirmedVersion), At: share.ConfirmedAt, By: share.ConfirmedBy}}
 		}
 	}

@@ -5,6 +5,7 @@ import { isExpired } from './clientTodoList.ts'
 import { todoExpiresIn } from './clientTodoReminders.ts'
 import { startsSoon } from './crewReadiness.ts'
 import { groupByCrew, type OpenGroup } from './finalDesign.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { listNames } from './clientListNames.ts'
 
 type GapKind = ReadinessGap['kind']
@@ -36,7 +37,7 @@ export function todoOf(gap: ReadinessGap, todos: CaseClientTodo[]): CaseClientTo
 }
 
 export function clientCanAct(gap: ReadinessGap, todo: CaseClientTodo | undefined, blocks: QuoteBlocks): todo is CaseClientTodo {
-  if (!todo?.token || todo.unsent || todo.edited || todo.asked || gap.asked || gap.edited) {
+  if (!todo?.token || todo.unsent || todo.edited || todo.asked || gap.asked || gap.edited || gap.leftOpen) {
     return false
   }
   return (gap.sent || gap.kind === 'sizes') && !isExpired(todo) && !isBlocked(gap, blocks)
@@ -71,7 +72,10 @@ function namesText(names: string[]): string {
   return names.length > listedNames ? `${names.slice(0, listedNames).join('、')}等 ${names.length} 項` : names.join('、')
 }
 
-function unsentText({ asked, edited }: ReadinessGap, ask: string): string {
+function unsentText({ asked, edited, leftOpen, undecided = 0 }: ReadinessGap, ask: string): string {
+  if (leftOpen) {
+    return leftOpenText(undecided)
+  }
   if (edited) {
     return '有修改還沒傳給業主確認'
   }

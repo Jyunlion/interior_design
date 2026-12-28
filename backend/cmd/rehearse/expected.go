@@ -19,6 +19,7 @@ const (
 	fairActivity     = "14 天內超過 60 則回覆時，每一種輪流取最新的，選材不被請款擠掉（docs/plans/2026-12-28-same-counts-home-and-case.md）"
 	purchasesWait    = "業主自己要買、還沒買的東西在進度連結的待處理列成一件（docs/plans/2026-12-28-ask-before-choosing.md）"
 	doorsUnstarted   = "定案總覽的「還沒開始」多了室內門表（docs/plans/2026-12-28-door-schedule.md）"
+	openNotSettled   = "開關插座、燈具、室內門、冷氣和櫃體還有沒定的項目，就不算已定案，會前議程也列出來（docs/plans/2026-12-28-undecided-stays-undecided.md）"
 	airconsUnstarted = "定案總覽的「還沒開始」多了冷氣配置表（docs/plans/2026-12-28-air-con-plan.md）"
 )
 
@@ -34,6 +35,11 @@ var expectedChanges = []allowedChange{
 	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "absent[]", reason: doorsUnstarted},
 	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.absent[]", reason: airconsUnstarted},
 	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "absent[]", reason: airconsUnstarted},
+	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.open[]*", reason: openNotSettled},
+	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.settled[]*", reason: openNotSettled},
+	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "open[]*", reason: openNotSettled},
+	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "settled[]*", reason: openNotSettled},
+	{production: beforeRound13, route: "/api/cases/{id}/meeting-agenda", field: "lines[]*", reason: openNotSettled},
 }
 
 func allowedFor(production string) []allowedChange {

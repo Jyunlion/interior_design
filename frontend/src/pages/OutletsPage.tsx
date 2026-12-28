@@ -19,7 +19,7 @@ import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { outletsReminderMessage } from '../lib/listReminders.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
-import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsTotalText, outletTitle, requestedKind } from '../lib/outlets.ts'
+import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsTotalText, outletTitle, requestedKind, openOutlets } from '../lib/outlets.ts'
 import { outletGaps, sharedOutletSpecs } from '../lib/sheetSummaries.ts'
 import '../styles/outlets.css'
 import { casePageApi } from '../api/casePage.ts'
@@ -54,6 +54,7 @@ function OutletsPage() {
         shared={sharedOutletSpecs}
         wording={{ title: outletTitle, noteOf: (line) => line.clientNote }}
         changesSince={outletChanges}
+        openRows={openOutlets}
         message={outletsMessage}
         reminder={outletsReminderMessage}
         imports={(list, run) => (

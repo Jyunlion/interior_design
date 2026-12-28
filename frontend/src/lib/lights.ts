@@ -3,6 +3,7 @@ import { foldText, listChanges, wholeHome } from './clientList.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import type { MessageCase } from './myWords.ts'
+import { type OpenRow, openRowsOf, wholeSpec } from './openRows.ts'
 import { toCaseClient } from './myWords.ts'
 
 export const maxLightKind = 20
@@ -56,6 +57,17 @@ export function lengthMissing(light: Pick<LightInput, 'kind' | 'lengthCm'>): boo
 
 export function lightPending(light: Pick<LightInput, 'kind' | 'lengthCm'> & { checking?: boolean }): boolean {
   return Boolean(light.checking) || isRequestedLight(light) || lengthMissing(light)
+}
+
+export function lightMissing(light: Pick<LightInput, 'kind' | 'lengthCm' | 'watts' | 'kelvin'>): string[] {
+  if (isRequestedLight(light)) {
+    return [wholeSpec]
+  }
+  return [lengthMissing(light) && '長度', light.watts === null && '瓦數', light.kelvin === null && '色溫'].filter((part) => part !== false)
+}
+
+export function openLights(lights: LightInput[]): OpenRow[] {
+  return openRowsOf(lights, lightTitle, lightMissing)
 }
 
 export function usualWatts(kind: string): number | null {

@@ -4,6 +4,7 @@ import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { monthDay } from './dateText.ts'
 import { finalHeadline, gapKind } from './finalDesign.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
@@ -34,9 +35,12 @@ function done(text: string): RowState {
   return { text, mark: 'done' }
 }
 
-type SentState = Pick<OpenFinalItem, 'sent' | 'edited' | 'asked'>
+type SentState = Pick<OpenFinalItem, 'sent' | 'edited' | 'asked' | 'leftOpen' | 'undecided'>
 
-function sentState({ sent, edited, asked }: SentState, answer: string): RowState {
+function sentState({ sent, edited, asked, leftOpen, undecided = 0 }: SentState, answer: string): RowState {
+  if (leftOpen) {
+    return act(leftOpenText(undecided))
+  }
   if (asked) {
     return act('業主請你修改')
   }

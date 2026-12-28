@@ -38,14 +38,18 @@ export function changedNotes<L extends { id: number }>(lines: L[], notes: Record
 
 export const askChangeLabel = '這份還要改，請設計師修改'
 
-export function confirmLabel(name: string, first: boolean, additions: number, notes: number): string {
+export function confirmLabel(name: string, first: boolean, additions: number, notes: number, settled?: number): string {
+  const extra = additions > 0 ? `，並送出補充 ${additions} 項` : ''
   if (notes > 0) {
-    return '照這份做，備註供參考'
+    return settled === undefined ? '照這份做，備註供參考' : `照定好的 ${settled} 項做，備註供參考`
   }
-  if (first) {
-    return additions > 0 ? `確認清單，並送出補充 ${additions} 項` : `確認這份${name}`
+  if (!first) {
+    return `送出補充${additions > 0 ? ` ${additions} 項` : ''}`
   }
-  return `送出補充${additions > 0 ? ` ${additions} 項` : ''}`
+  if (settled !== undefined) {
+    return `確認定好的 ${settled} 項${extra}`
+  }
+  return additions > 0 ? `確認清單${extra}` : `確認這份${name}`
 }
 
 export type ListWording<L> = { title: (line: L) => string; noteOf: (line: L) => string; changes: (before: L[], after: L[]) => string[] }
@@ -81,7 +85,15 @@ export function waitsForChange({ ask }: Pick<SharedListState, 'ask'>): boolean {
   return Boolean(ask && !ask.answered)
 }
 
-export function sendLabel(list: StatusFields): string {
+export type Decided = { open: number; total: number }
+
+const allDecided: Decided = { open: 0, total: 0 }
+
+function nothingDecided({ open, total }: Decided): boolean {
+  return open > 0 && open === total
+}
+
+export function sendLabel(list: StatusFields, decided = allDecided): string {
   if (editedSinceSent(list)) {
     return '把修改傳給業主'
   }
@@ -91,18 +103,27 @@ export function sendLabel(list: StatusFields): string {
   if (waitsForChange(list)) {
     return '再傳給業主確認'
   }
-  return list.sentAt ? '再傳一次給業主' : '傳給業主確認'
+  if (list.sentAt) {
+    return '再傳一次給業主'
+  }
+  return nothingDecided(decided) ? '先傳給業主看' : '傳給業主確認'
 }
 
-export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusFields): { status: string; label: string } {
+export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusFields, decided = allDecided): { status: string; label: string } {
   if (editedSinceSent({ unsent, sentLines })) {
     return { status: 'draft', label: '有修改還沒傳' }
   }
   if (waitsForChange({ ask })) {
     return { status: 'rejected', label: '業主請你修改' }
   }
+  if (!awaiting && decided.open > 0) {
+    return { status: 'partial', label: `業主已確認，還有 ${decided.open} 項沒定` }
+  }
   if (!awaiting) {
     return { status: 'confirmed', label: '業主已確認' }
+  }
+  if (sentAt && nothingDecided(decided)) {
+    return { status: 'partial', label: `已傳給業主看，${decided.open} 項都還沒定` }
   }
   return sentAt ? { status: 'sent', label: '等業主確認' } : { status: 'draft', label: '還沒傳給業主' }
 }

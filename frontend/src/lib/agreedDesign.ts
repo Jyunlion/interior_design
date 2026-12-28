@@ -1,12 +1,12 @@
 import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, DoorLine, AirconLine, FinalKind, LightLine, OutletLine, ShareView } from '../api/types.ts'
-import { isRequested, sizeMissing } from './cabinets.ts'
+import { cabinetMissing, isRequested } from './cabinets.ts'
 import { clientTodoSubject, clientTodoTitle, isExpired } from './clientTodoList.ts'
 import { formatDate } from './format.ts'
-import { doorCount, doorSizeMissing, doorUnfinished, isRequestedDoor } from './doors.ts'
-import { airconCount, airconMissing, airconUnfinished } from './aircons.ts'
+import { doorCount, doorMissing, isRequestedDoor } from './doors.ts'
+import { airconCount, airconMissing } from './aircons.ts'
 import { isRequestedAircon } from './airconUnits.ts'
-import { isRequestedLight, isStripLight, lengthMissing, lightCount } from './lights.ts'
-import { heightUndecided, outletCount, requestedKind } from './outlets.ts'
+import { isRequestedLight, isStripLight, lightCount, lightMissing } from './lights.ts'
+import { outletCount, outletMissing, requestedKind } from './outlets.ts'
 
 type Progress = Pick<NonNullable<ShareView['progress']>, 'todos' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons'>
 
@@ -28,24 +28,14 @@ function beingRevised({ reopened, asked }: AgreedDocument): boolean {
   return Boolean(reopened || asked)
 }
 
-function outletUnfinished(line: OutletLine): boolean {
-  return line.kind === requestedKind || heightUndecided(line)
-}
+const outletUnfinished = (line: OutletLine) => outletMissing(line).length > 0
+const cabinetUnfinished = (line: CabinetLine) => cabinetMissing(line).length > 0
+const lightUnfinished = (line: LightLine) => lightMissing(line).length > 0
+const doorUnfinished = (line: DoorLine) => doorMissing(line).length > 0
+const airconUnfinished = (line: AirconLine) => airconMissing(line).length > 0
 
-function cabinetUnfinished(line: CabinetLine): boolean {
-  return isRequested(line) || sizeMissing(line)
-}
-
-function lightUnfinished(line: LightLine): boolean {
-  return isRequestedLight(line) || lengthMissing(line)
-}
-
-function openDoorText(line: DoorLine): string {
-  return isRequestedDoor(line) ? `${line.place}（設計師整理中）` : `${line.kind}${line.place && `・${line.place}`}（${doorSizeMissing(line) ? '尺寸' : '開向'}還沒定）`
-}
-
-function openAirconText(line: AirconLine): string {
-  return isRequestedAircon(line) ? `${line.place}（設計師整理中）` : `${line.kind}${line.place && `・${line.place}`}（${airconMissing(line).join('、')}還沒定）`
+function openLineText(requested: boolean, asked: string, { kind, detail }: { kind: string; detail: string }, missing: string[]): string {
+  return requested ? `${asked}（設計師整理中）` : `${kind}${detail && `・${detail}`}（${missing.join('、')}還沒定）`
 }
 
 function selectionSettled({ priceOpen, reopened }: AgreedSelection): boolean {
@@ -144,11 +134,12 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
   const doors = revised.has('doors') ? [] : placed(found.spaces, (space) => space.doors.filter(doorUnfinished))
   const aircons = revised.has('aircons') ? [] : placed(found.spaces, (space) => space.aircons.filter(airconUnfinished))
   const cabinets = revised.has('cabinets') ? [] : placed(found.spaces, (space) => space.cabinets.filter(cabinetUnfinished))
+  const unfinished: Partial<Record<FinalKind, number>> = { outlets: outlets.length, lights: lights.length, doors: doors.length, aircons: aircons.length, cabinets: cabinets.length }
   return {
     agreed: {
       spaces: found.spaces.map((space) => settledSpace(space, revised)).filter((space) => space.selections.length + space.cabinets.length + space.outlets.length + space.lights.length + space.doors.length + space.aircons.length > 0),
       sizes: found.sizes,
-      documents: found.documents.filter((document) => !beingRevised(document)),
+      documents: found.documents.filter((document) => !beingRevised(document)).map((document) => ({ ...document, undecided: unfinished[document.kind] || undefined })),
     },
     open: [
       ...selectionsPart(placed(found.spaces, (space) => space.selections.filter(({ reopened }) => reopened)), selections),
@@ -156,11 +147,11 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
       ...pricePart(priced.filter(({ line }) => line.priceSent), true, signed),
       ...todos.filter((todo) => !listed.has(todo)).map(todoPart),
       ...pricePart(priced.filter(({ line }) => !line.priceSent), false, signed),
-      ...unfinishedPart('outlets', `開關插座 ${outlets.length} 項`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
-      ...unfinishedPart('lights', `燈具 ${lights.length} 項`, placeNames(lights, (line) => (isRequestedLight(line) ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（長度還沒定）`)), lights.length, progress),
-      ...unfinishedPart('doors', `室內門 ${doors.length} 項`, placeNames(doors, openDoorText), doors.length, progress),
-      ...unfinishedPart('aircons', `冷氣 ${aircons.length} 項`, placeNames(aircons, openAirconText), aircons.length, progress),
-      ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => `${line.name}（${isRequested(line) ? '設計師整理中' : '尺寸還沒定'}）`), cabinets.length, progress),
+      ...unfinishedPart('outlets', `開關插座 ${outlets.length} 項`, placeNames(outlets, (line) => openLineText(line.kind === requestedKind, line.purpose, { kind: line.kind, detail: line.purpose }, outletMissing(line))), outlets.length, progress),
+      ...unfinishedPart('lights', `燈具 ${lights.length} 項`, placeNames(lights, (line) => openLineText(isRequestedLight(line), line.purpose, { kind: line.kind, detail: line.purpose }, lightMissing(line))), lights.length, progress),
+      ...unfinishedPart('doors', `室內門 ${doors.length} 項`, placeNames(doors, (line) => openLineText(isRequestedDoor(line), line.place, { kind: line.kind, detail: line.place }, doorMissing(line))), doors.length, progress),
+      ...unfinishedPart('aircons', `冷氣 ${aircons.length} 項`, placeNames(aircons, (line) => openLineText(isRequestedAircon(line), line.place, { kind: line.kind, detail: line.place }, airconMissing(line))), aircons.length, progress),
+      ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => openLineText(isRequested(line), line.name, { kind: line.name, detail: '' }, cabinetMissing(line))), cabinets.length, progress),
     ],
   }
 }

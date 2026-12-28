@@ -45,6 +45,7 @@ type clientListItem[L clientListLine[L]] interface {
 type clientList[I clientListItem[L], L clientListLine[L]] struct {
 	items, states, confirmations string
 	columns                      string
+	undecided                    string
 	share                        ShareKind
 	scan                         func(row rowScanner) (I, error)
 	restore                      func(ctx context.Context, tx *Tx, caseID int64, line L, now string) error
@@ -85,7 +86,26 @@ type ListShare struct {
 	ConfirmedVersion int
 	ConfirmedAt      *time.Time
 	ConfirmedBy      string
+	Rows             int
+	Undecided        int
 	SelectionsReminder
+}
+
+func (share ListShare) confirmedAsSent() bool {
+	return share.ConfirmedAt != nil && !share.Awaiting && !share.Unsent && !share.Asked
+}
+
+func (share ListShare) Settled() bool {
+	return share.confirmedAsSent() && share.Undecided == 0
+}
+
+func (share ListShare) NothingDecided() bool {
+	return share.Rows > 0 && share.Undecided == share.Rows
+}
+
+func (share ListShare) LeftOpen() bool {
+	waitsOnNothing := share.Awaiting && share.SharedAt != nil && !share.Unsent && !share.Asked && share.NothingDecided()
+	return waitsOnNothing || (share.confirmedAsSent() && share.Undecided > 0)
 }
 
 type ListLink struct {
@@ -414,14 +434,15 @@ func (s *Store) distinctNames(ctx context.Context, query string, args ...any) ([
 
 func (list clientList[I, L]) shareColumns(alias string) string {
 	return strings.ReplaceAll(`@.token, @.sent_at, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), `+unansweredAsk(list.share, "c.id")+`, @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
-		COALESCE(@_done.version, 0), @_done.confirmed_at, COALESCE(@_done.confirmed_by, '')`, "@", alias)
+		COALESCE(@_done.version, 0), @_done.confirmed_at, COALESCE(@_done.confirmed_by, ''), @_rows.listed, @_rows.undecided`, "@", alias)
 }
 
 func (list clientList[I, L]) shareJoins(alias string) string {
 	return strings.ReplaceAll(`
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) @ ON true
 		 LEFT JOIN `+list.states+` @_state ON @_state.case_id = c.id
-		 LEFT JOIN LATERAL (SELECT version, confirmed_at, confirmed_by FROM `+list.confirmations+` WHERE case_id = c.id ORDER BY version DESC LIMIT 1) @_done ON true`, "@", alias)
+		 LEFT JOIN LATERAL (SELECT version, confirmed_at, confirmed_by FROM `+list.confirmations+` WHERE case_id = c.id ORDER BY version DESC LIMIT 1) @_done ON true
+		 CROSS JOIN LATERAL (SELECT COUNT(*) AS listed, COUNT(*) FILTER (WHERE `+list.undecided+`) AS undecided FROM `+list.items+` WHERE case_id = c.id) @_rows`, "@", alias)
 }
 
 type listShareScan struct {
@@ -430,7 +451,7 @@ type listShareScan struct {
 }
 
 func (scan *listShareScan) targets() []any {
-	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.found.Asked, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt, &scan.found.ConfirmedBy}
+	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.found.Asked, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt, &scan.found.ConfirmedBy, &scan.found.Rows, &scan.found.Undecided}
 }
 
 func (scan *listShareScan) share() ListShare {

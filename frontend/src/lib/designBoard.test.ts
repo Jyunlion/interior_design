@@ -32,6 +32,12 @@ describe('design board', () => {
     expect(boardStep(entry({ lead: lead({ step: 'quote_sent', expired: true, action: { kind: 'open_quote', targetId: 9 } }) }), today)).toMatchObject({ text: '先延長報價期限', to: expect.stringContaining('/quotes/9') })
   })
 
+  it('opens a confirmed list that still has open rows before the next deadline', () => {
+    const deadline = { kind: 'decide', on: '2027-01-10', name: '玄關 地磚' } as const
+    expect(boardStep(entry({ signed: true, deadline, leftOpen: [{ kind: 'aircons', undecided: 1 }] }), today)).toEqual({ text: '冷氣配置表還有 1 項沒定', to: '/cases/7/aircons' })
+    expect(boardStep(entry({ leftOpen: [{ kind: 'doors', undecided: 2 }, { kind: 'aircons', undecided: 1 }] }), today)).toMatchObject({ text: '室內門表還有 2 項沒定，另有 1 張表' })
+  })
+
   it('opens the nearest deadline of a signed case with nothing else to do, or the case itself', () => {
     const deadline = { kind: 'decide', on: '2027-01-10', name: '玄關 地磚' } as const
     expect(boardStep(entry({ signed: true, deadline }), today)).toEqual({ text: '請業主選玄關 地磚', to: '/cases/7?tab=selections' })

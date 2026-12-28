@@ -28,14 +28,14 @@ function stubServer(post: { status: number; body: unknown }, reload?: unknown) {
   return sent
 }
 
-function fillReply() {
+function fillReply(confirm = '照這份做，備註供參考') {
   fireEvent.click(screen.getByRole('button', { name: '寫備註：主臥：雙插（床頭）' }))
   fireEvent.change(screen.getByLabelText('備註（床頭）'), { target: { value: '想再高一點' } })
   fireEvent.click(screen.getByRole('button', { name: '＋ 想多裝一個' }))
   fireEvent.click(screen.getByRole('button', { name: '餐廳' }))
   fireEvent.change(screen.getByLabelText('想在哪裡多裝、用來做什麼'), { target: { value: '餐桌下的電磁爐' } })
   fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
-  fireEvent.click(screen.getByRole('button', { name: '照這份做，備註供參考' }))
+  fireEvent.click(screen.getByRole('button', { name: confirm }))
 }
 
 describe('OutletsView', () => {
@@ -51,7 +51,7 @@ describe('OutletsView', () => {
       expect(within(bedroom).getByText(text)).toBeTruthy()
     }
     expect(within(screen.getByRole('region', { name: '廚房' })).getByText('高度未定')).toBeTruthy()
-    fillReply()
+    fillReply('照定好的 1 項做，備註供參考')
     await waitFor(() => expect(screen.getByRole('heading', { name: '開關插座表（第 1 版）' })).toBeTruthy())
     expect(sent).toEqual([{ name: '王太太', seen: 'v1', notes: [{ id: 1, note: '想再高一點' }], added: [{ space: '餐廳', purpose: '餐桌下的電磁爐' }] }])
   })

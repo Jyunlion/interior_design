@@ -1,4 +1,4 @@
-import type { ClientNeeds, NeedAdditionInput, NeedLine } from '../../api/types.ts'
+import type { ClientNeeds, NeedAdditionInput, NeedLine, ShareQuestions } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { alreadyListed, needChanges, needTitle, skippedLabel } from '../../lib/needs.ts'
 import NeedFields from '../NeedFields.tsx'
@@ -48,8 +48,8 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   read: (view) => view.needs,
 }
 
-function NeedsView({ token, needs, onUpdated }: UpdateProps & { needs: ClientNeeds }) {
-  return <ClientListView token={token} list={needs} desk={desk} onUpdated={onUpdated} />
+function NeedsView({ token, needs, questions, onUpdated }: UpdateProps & { needs: ClientNeeds; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={needs} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default NeedsView

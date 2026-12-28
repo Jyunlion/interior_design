@@ -108,6 +108,9 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 		}
 		return store.ClientRequestSource{}, true
 	}
+	if link.Kind.IsClientList() {
+		return documentSource(link), a.takesListQuestions(w, c)
+	}
 	if link.Kind == store.ShareSelections {
 		return a.selectionQuestionSource(w, r, c, selectionID)
 	}
@@ -135,6 +138,14 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 		return store.ClientRequestSource{}, false
 	}
 	return documentSource(link), true
+}
+
+func (a *api) takesListQuestions(w http.ResponseWriter, c store.Case) bool {
+	if !c.CanRequestChange() {
+		writeError(w, http.StatusConflict, "not_askable", "完工驗收後請改用報修，有問題請直接 LINE 設計師")
+		return false
+	}
+	return true
 }
 
 func (a *api) selectionQuestionSource(w http.ResponseWriter, r *http.Request, c store.Case, selectionID int64) (store.ClientRequestSource, bool) {

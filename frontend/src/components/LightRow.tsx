@@ -53,7 +53,7 @@ function LightRow({ light, others, spaces, confirmed, shared, rows, onSave, onRe
         </span>{' '}
         {!requested && <strong className={`light-amount${lengthMissing(light) ? ' text-warning' : ''}`}>{amountText(light)}</strong>}
       </span>
-      {!requested && <span className="sheet-row__note">{[wattsText(light) || '瓦數未定', kelvinText(light.kelvin) || '色溫未定', own.length > 0 && specsText(own)].filter(Boolean).join('・')}</span>}
+      {!requested && <span className={`sheet-row__note${light.watts === null || light.kelvin === null ? ' text-warning' : ''}`}>{[wattsText(light) || '瓦數未定', kelvinText(light.kelvin) || '色溫未定', own.length > 0 && specsText(own)].filter(Boolean).join('・')}</span>}
       {requested && own.length > 0 && <span className="sheet-row__note">{specsText(own)}</span>}
       {light.clientNote && <span className="sheet-row__note">業主備註：{light.clientNote}</span>}
       {light.addedByClient && <span className="sheet-row__note">{requested ? '業主想加的，點開填種類和瓦數' : '業主補充的'}</span>}

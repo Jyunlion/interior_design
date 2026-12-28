@@ -160,6 +160,12 @@ describe('ClientTodos', () => {
     expect(link).toHaveAttribute('href', '/s/q1')
   })
 
+  it('leaves a list with nothing decided to the designer', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'aircons', title: '冷氣的位置和大小', overdue: false, token: 'a1', revising: true }]} />)
+    expect(screen.getByText('目前沒有需要您處理的事。')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '等設計師' })).getByRole('link')).toHaveTextContent('設計師還在定冷氣配置表現在還不用確認，定好會再傳給您')
+  })
+
   it('shows only the most pressing selection and how many are left, without blame', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-09T04:00:00Z') })
     const decisions = [

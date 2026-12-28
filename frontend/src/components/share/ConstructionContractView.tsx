@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ShareConstructionContract, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { beforeSigning } from '../../lib/questionWords.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import ContractSheet from '../ContractSheet.tsx'
 import ContractSignatures from '../ContractSignatures.tsx'
@@ -103,7 +104,7 @@ function ConstructionContractView({ token, contract, questions, onUpdated }: Pro
             : undefined
         }
       />
-      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
+      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
       {(stage === 'reviewing' || stage === 'outdated') && <NextStep />}
       {stage === 'open' && <ConfirmForm label="我同意並簽約" hint="簽名後內容會鎖定；之後的調整用變更單另外簽。" requireSignature onConfirm={sign} onUpdated={onUpdated} />}
       {status === 'confirmed' && <ContractSignatures contract={contract} src={shareSignatureUrl(token)} />}

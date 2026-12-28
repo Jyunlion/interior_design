@@ -1,5 +1,5 @@
-import type { AirconAdditionInput, AirconLine, ClientAircons } from '../../api/types.ts'
-import { airconChanges, airconRequestListed, airconRequestTitle, airconsTotalText, airconTitle, blankAirconRequest, maxAirconPlace } from '../../lib/aircons.ts'
+import type { AirconAdditionInput, AirconLine, ClientAircons, ShareQuestions } from '../../api/types.ts'
+import { airconChanges, airconRequestListed, airconRequestTitle, airconsTotalText, airconTitle, blankAirconRequest, maxAirconPlace, openAircons } from '../../lib/aircons.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { airconTexts } from '../../lib/plainTerms.ts'
 import AirconVersion from '../AirconVersion.tsx'
@@ -19,6 +19,7 @@ const desk: ClientListDesk<AirconLine, AirconAdditionInput> = {
   onHold: '改好之前，師傅不會照這份做。',
   title: airconTitle,
   changes: airconChanges,
+  openRows: openAircons,
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.place || line.kind,
   noteExample: '例：不要對著床吹、想用原本那台',
@@ -53,8 +54,8 @@ const desk: ClientListDesk<AirconLine, AirconAdditionInput> = {
   read: (view) => view.aircons,
 }
 
-function AirconsView({ token, aircons, onUpdated }: UpdateProps & { aircons: ClientAircons }) {
-  return <ClientListView token={token} list={aircons} desk={desk} onUpdated={onUpdated} />
+function AirconsView({ token, aircons, questions, onUpdated }: UpdateProps & { aircons: ClientAircons; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={aircons} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default AirconsView

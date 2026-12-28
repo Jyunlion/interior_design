@@ -2,6 +2,7 @@ import type { AirconAdditionInput, AirconInput } from '../api/types.ts'
 import { isRequestedAircon, kilowatts } from './airconUnits.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import type { MessageCase } from './myWords.ts'
+import { type OpenRow, openRowsOf, wholeSpec } from './openRows.ts'
 import { toCaseClient } from './myWords.ts'
 import type { Spec } from './sharedSpecs.ts'
 
@@ -27,12 +28,23 @@ export function isWindowUnit(kind: string): boolean {
 }
 
 export function airconMissing({ kind, place, coolingW, outdoor, drain, power }: Decided): string[] {
+  if (isRequestedAircon({ kind })) {
+    return [wholeSpec]
+  }
   const split = !isWindowUnit(kind)
   return [coolingW === null && '大小', !place && '室內機位置', split && !outdoor && '室外機位置', split && !drain && '排水', !power && '電源'].filter((name) => name !== false)
 }
 
+export function linesMissing(aircon: Decided): boolean {
+  return airconMissing(aircon).some((part) => part !== '大小' && part !== '室內機位置')
+}
+
 export function airconUnfinished(aircon: Decided): boolean {
-  return isRequestedAircon(aircon) || airconMissing(aircon).length > 0
+  return airconMissing(aircon).length > 0
+}
+
+export function openAircons(aircons: AirconInput[]): OpenRow[] {
+  return openRowsOf(aircons, airconTitle, airconMissing)
 }
 
 export function airconPending(aircon: Decided & { checking?: boolean }): boolean {

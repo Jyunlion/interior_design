@@ -76,6 +76,9 @@ type ReadinessGap struct {
 	Holder domain.KeyHolder `json:"holder,omitzero"`
 
 	Arranged bool `json:"arranged,omitempty"`
+
+	Undecided int  `json:"undecided,omitempty"`
+	LeftOpen  bool `json:"leftOpen,omitempty"`
 }
 
 type CrewReadiness struct {
@@ -123,9 +126,11 @@ type upcomingSelection struct {
 }
 
 type upcomingList struct {
-	Sent   bool `json:"sent"`
-	Edited bool `json:"edited"`
-	Asked  bool `json:"asked"`
+	Sent      bool `json:"sent"`
+	Edited    bool `json:"edited"`
+	Asked     bool `json:"asked"`
+	Undecided int  `json:"undecided"`
+	LeftOpen  bool `json:"leftOpen"`
 }
 
 type upcomingDrawing struct {
@@ -167,11 +172,11 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
-		'outlets', ` + upcomingListOf("case_outlet_lists", ShareOutlets) + `,
-		'cabinets', ` + upcomingListOf("case_cabinet_lists", ShareCabinets) + `,
-		'lights', ` + upcomingListOf("case_light_lists", ShareLights) + `,
-		'doors', ` + upcomingListOf("case_door_lists", ShareDoors) + `,
-		'aircons', ` + upcomingListOf("case_aircon_lists", ShareAircons) + `,
+		'outlets', ` + outletList.upcoming() + `,
+		'cabinets', ` + cabinetList.upcoming() + `,
+		'lights', ` + lightList.upcoming() + `,
+		'doors', ` + doorList.upcoming() + `,
+		'aircons', ` + airconList.upcoming() + `,
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -185,11 +190,13 @@ var upcomingWorkColumn = `
 		'drawingSet', json_build_object(` + drawingSetFields + `))
 	END`
 
-func upcomingListOf(states string, kind ShareKind) string {
-	asked := unansweredAsk(kind, "st.case_id")
-	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent, 'asked', NOT st.unsent AND ` + asked + `)
-			FROM ` + states + ` st CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
-			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent OR ` + asked + `))`
+func (list clientList[I, L]) upcoming() string {
+	asked := unansweredAsk(list.share, "st.case_id")
+	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent, 'asked', NOT st.unsent AND ` + asked + `, 'undecided', open.undecided,
+				'leftOpen', NOT st.unsent AND NOT ` + asked + ` AND open.undecided > 0 AND (NOT st.awaiting OR (link.sent AND open.undecided = open.listed)))
+			FROM ` + list.states + ` st CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
+				CROSS JOIN LATERAL (SELECT COUNT(*) AS listed, COUNT(*) FILTER (WHERE ` + list.undecided + `) AS undecided FROM ` + list.items + ` WHERE case_id = cases.id) open
+			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent OR ` + asked + ` OR open.undecided > 0))`
 }
 
 func crewReadinessUntil(scope caseScope, today string) string {
@@ -306,7 +313,7 @@ func listGaps(kind ReadinessGapKind, waiting *upcomingList, needed bool) []Readi
 	if waiting == nil || !needed {
 		return nil
 	}
-	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited, Asked: waiting.Asked}}
+	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited, Asked: waiting.Asked, Undecided: waiting.Undecided, LeftOpen: waiting.LeftOpen}}
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {

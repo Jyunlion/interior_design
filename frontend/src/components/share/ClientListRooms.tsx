@@ -8,7 +8,7 @@ import type { ClientListDesk } from './ClientListView.tsx'
 import '../../styles/client-rooms.css'
 
 type Props<L> = {
-  desk: Pick<ClientListDesk<L, never>, 'title' | 'noteOf' | 'noteLabel' | 'noteExample' | 'line' | 'unit'>
+  desk: Pick<ClientListDesk<L, never>, 'title' | 'openRows' | 'noteOf' | 'noteLabel' | 'noteExample' | 'line' | 'unit'>
   rooms: Room<L>[]
   fold: OpenRooms
   revised: boolean
@@ -51,6 +51,7 @@ function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms,
         const open = fold.open.includes(space)
         const next = guided && open ? nextUnopened(spaces, fold.opened, space) : undefined
         const noted = noteCount(lines)
+        const undecided = desk.openRows?.(lines).length ?? 0
         return (
           <section key={space} className="client-room" aria-label={space}>
             <h3>
@@ -62,6 +63,7 @@ function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms,
                   </span>{' '}
                   {changes > 0 && <span className="badge badge--warning">改了 {changes} {desk.unit}</span>}
                   {revised && changes === 0 && <span>沒有改</span>}{' '}
+                  {undecided > 0 && <span className="badge badge--warning">{undecided} {desk.unit}還沒定</span>}{' '}
                   {noted > 0 && <span className="badge badge--sent">備註 {noted}</span>}{' '}
                   {guided && long && !open && fold.opened.includes(space) && <span className="client-room__seen no-print">✓ 看過</span>}
                 </span>
@@ -78,6 +80,7 @@ function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms,
                     saved={desk.noteOf(line)}
                     typed={notes[line.id]}
                     mark={marks[line.id]}
+                    undecided={(desk.openRows?.([line]).length ?? 0) > 0}
                     onNote={onNote && ((note) => onNote(line.id, note))}
                   >
                     {desk.line(line)}

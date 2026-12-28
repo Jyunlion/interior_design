@@ -4,9 +4,24 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 )
 
 type ShareKind string
+
+var clientListKinds = []ShareKind{ShareNeeds, ShareOutlets, ShareLights, ShareCabinets, ShareDoors, ShareAircons}
+
+func (kind ShareKind) IsClientList() bool {
+	return slices.Contains(clientListKinds, kind)
+}
+
+func listNameOf(column string) string {
+	names := "CASE " + column
+	for _, kind := range clientListKinds {
+		names += " WHEN '" + string(kind) + "' THEN '" + caseLinkNames[kind] + "'"
+	}
+	return names + " END"
+}
 
 const (
 	ShareQuote       ShareKind = "quote"

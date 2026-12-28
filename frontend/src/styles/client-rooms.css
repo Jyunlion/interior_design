@@ -107,8 +107,10 @@
   margin: 0;
 }
 
-.client-row__mark {
-  align-self: flex-start;
+.client-row__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .client-row__note {

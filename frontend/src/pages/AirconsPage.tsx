@@ -14,7 +14,7 @@ import { useListCrews } from '../components/useListCrews.ts'
 import { circuitGaps, circuitsNeeded } from '../lib/airconCircuits.ts'
 import { coolingNote, coolingOf, verdictLabels } from '../lib/airconLoad.ts'
 import { airconQuote, airconsForQuote } from '../lib/airconQuote.ts'
-import { airconAmountText, airconChanges, airconInputOf, airconsMessage, airconsNotListed, airconSpecText, airconsTotalText, airconTitle } from '../lib/aircons.ts'
+import { airconAmountText, airconChanges, airconInputOf, airconsMessage, airconsNotListed, airconSpecText, airconsTotalText, airconTitle, openAircons } from '../lib/aircons.ts'
 import { isRequestedAircon } from '../lib/airconUnits.ts'
 import { listPath } from '../lib/casePlaces.ts'
 import { waitsForChange } from '../lib/clientList.ts'
@@ -61,6 +61,7 @@ function AirconsPage() {
       shared={sharedAirconSpecs}
       wording={{ title: airconTitle, noteOf: (line) => line.clientNote }}
       changesSince={airconChanges}
+      openRows={openAircons}
       message={airconsMessage}
       reminder={airconsReminderMessage}
       imports={(list, run) => (
