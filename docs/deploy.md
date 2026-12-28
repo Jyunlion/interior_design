@@ -53,6 +53,10 @@ PR 到 `main` 時由 CI 自動執行：正式版建資料 → 換新版 → 退�
 - 本機執行（約 1～2 分鐘，只接受本機的 PostgreSQL，用完會刪掉自己建的資料庫）：`cd backend && TEST_DATABASE_URL=<本機 postgres> go run ./cmd/rehearse`。預設拿 `origin/main` 和目前的程式比；`-old`、`-new` 可改成其他 ref 或原始碼資料夾。上線前先 `git fetch origin main`。
 - 欄位增加不算問題。欄位不見、值變了、少一筆或多一筆都會列出來。確定是故意改的，就在 `backend/cmd/rehearse/expected.go` 加一條，寫明正式版的 commit、欄位和原因；正式版換了以後那一條自動失效，可以刪掉。
 
+## 記憶體上限
+
+`Dockerfile` 的 `GOMEMLIMIT` 是 Cloud Run `--memory`（256Mi）的 80%，兩個部署 workflow 改記憶體時要一起改，`repocheck` 會檢查。
+
 ## 第一次上線（只做一次）
 
 1. **Neon**：到 [neon.com](https://console.neon.tech/signup) 註冊，建立專案（Region 選 AWS US East 2 (Ohio)，Postgres 版本用預設），在 Connect 視窗複製連線字串（`postgresql://...?sslmode=require`）。
