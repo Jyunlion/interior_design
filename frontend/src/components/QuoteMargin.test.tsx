@@ -19,6 +19,14 @@ describe('QuoteMargin', () => {
     expect(region).toHaveTextContent('報價成本（已填的）NT$ 70,000')
     expect(region).toHaveTextContent('報價毛利最多（65%）NT$ 130,000')
     expect(region).toHaveTextContent('還有 3 項沒填成本：泥作、未分工種')
+    expect(region).toHaveTextContent('只算填了成本的 1 項，毛利 30%')
+  })
+
+  it('warns when the items with a cost are already below the target, however high the rest makes it look', () => {
+    show([line('水電', '100000', '90000'), line('泥作', '100000')])
+    const region = screen.getByRole('region', { name: '報價毛利' })
+    expect(region).toHaveTextContent('報價毛利最多（55%）')
+    expect(region).toHaveTextContent('填了成本的項目，毛利低於 20%')
   })
 
   it('gives no number when the only known cost is a saving', () => {

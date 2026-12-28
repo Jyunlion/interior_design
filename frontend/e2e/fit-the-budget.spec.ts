@@ -24,6 +24,7 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await page.evaluate(() => localStorage.clear())
     await page.reload()
     await expect(gap).toContainText('超出 NT$ 82,000')
+    await page.getByRole('button', { name: '業主在旁邊' }).click()
     await page.getByRole('button', { name: /^主臥衣櫃/ }).click()
     await page.getByRole('button', { name: /^之後再做/ }).click()
     await expect(gap).toContainText('放得下，還剩 NT$ 10,000')

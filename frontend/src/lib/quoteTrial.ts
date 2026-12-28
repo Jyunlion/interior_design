@@ -1,11 +1,16 @@
 import type { LaterItemInput } from '../api/types.ts'
 import { lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { draftAmount, draftMargin, isUntouchedBlank, itemProblem, sectionOf, toLineItems, type DraftItem, type DraftMargin, type ItemProblem } from './items.ts'
+import { draftAmount, isUntouchedBlank, itemProblem, sectionOf, toLineItems, type DraftItem, type ItemProblem } from './items.ts'
+import { knownMargin, type KnownMargin } from './knownMargin.ts'
 import { adjustPrice } from './priceAdjust.ts'
 import { randomKey } from './randomKey.ts'
 import { businessTax, quoteAmounts } from './tax.ts'
 
-export type TrialChange = { how: 'change'; quantity: string; unitPrice: string; unitCost: string; brandModel: string }
+export type CostAnswer = 'same-rate' | 'unknown' | 'typed'
+
+export type CutCostAnswer = Exclude<CostAnswer, 'typed'>
+
+export type TrialChange = { how: 'change'; quantity: string; unitPrice: string; unitCost: string; brandModel: string; cost?: CostAnswer }
 
 export type TrialEdit = { how: 'drop' } | { how: 'later' } | TrialChange
 
@@ -14,6 +19,7 @@ export type QuoteTrial = {
   target: number
   edits: Record<string, TrialEdit>
   cuts: Record<string, number>
+  cutCosts?: Record<string, CutCostAnswer>
   discount: string | null
 }
 
@@ -35,7 +41,7 @@ export type TrialResult = {
   before: Amounts
   after: Amounts
   steps: TrialStep[]
-  margin: { before: DraftMargin; after: DraftMargin }
+  margin: { before: KnownMargin; after: KnownMargin }
   problem: string
   gone: number
 }
@@ -64,21 +70,54 @@ function keyedLines(drafts: DraftItem[]): { key: string; item: DraftItem }[] {
   })
 }
 
-function cutPrice(item: DraftItem, cut: number): DraftItem {
-  const price = parseMoney(item.unitPrice) ?? 0
-  const lower = adjustPrice(price, { mode: 'percent', value: -cut }).price
-  return lower === price ? item : { ...item, unitPrice: String(lower) }
+const priceOf = ({ unitPrice }: Pick<DraftItem, 'unitPrice'>) => parseMoney(unitPrice) ?? 0
+
+function knownCostOf(item: DraftItem): number {
+  return item.unitCost?.trim() ? (parseMoney(item.unitCost) ?? 0) : 0
 }
 
-function tried(item: DraftItem, edit: TrialEdit | undefined, cut: number): Pick<TrialLine, 'result' | 'problem'> {
+export function costAtSameRate(item: DraftItem, unitPrice: number): number | null {
+  const [cost, price] = [knownCostOf(item), priceOf(item)]
+  return cost > 0 && price > 0 && unitPrice > 0 ? Math.max(Math.floor((2 * cost * unitPrice + price) / (2 * price)), 1) : null
+}
+
+function answeredCost(item: DraftItem, unitPrice: number, answer: CostAnswer | undefined): string {
+  return answer === 'same-rate' ? String(costAtSameRate(item, unitPrice) ?? '') : ''
+}
+
+export function priceMoved(item: DraftItem, { unitPrice }: Pick<TrialChange, 'unitPrice'>): boolean {
+  return priceOf({ unitPrice }) !== priceOf(item)
+}
+
+export function changedCost(item: DraftItem, change: TrialChange): string {
+  if (change.cost === 'typed') {
+    return change.unitCost
+  }
+  return priceMoved(item, change) ? answeredCost(item, priceOf(change), change.cost) : (item.unitCost ?? '')
+}
+
+export function lostCosts({ lines }: Pick<TrialResult, 'lines'>): number {
+  return lines.filter(({ item, result }) => result && knownCostOf(item) > 0 && knownCostOf(result) === 0).length
+}
+
+function cutPrice(item: DraftItem, cut: number, answer?: CutCostAnswer): DraftItem {
+  const price = priceOf(item)
+  const lower = adjustPrice(price, { mode: 'percent', value: -cut }).price
+  if (lower === price) {
+    return item
+  }
+  return { ...item, unitPrice: String(lower), ...(answer ? { unitCost: answeredCost(item, lower, answer) } : {}) }
+}
+
+function tried(item: DraftItem, edit: TrialEdit | undefined, cut: number, cutCost?: CutCostAnswer): Pick<TrialLine, 'result' | 'problem'> {
   if (edit?.how === 'drop' || edit?.how === 'later') {
     return { result: null, problem: null }
   }
   if (!edit) {
-    return { result: cut > 0 ? cutPrice(item, cut) : item, problem: null }
+    return { result: cut > 0 ? cutPrice(item, cut, cutCost) : item, problem: null }
   }
-  const { quantity, unitPrice, unitCost, brandModel } = edit
-  const changed = { ...item, quantity: quantity.trim(), unitPrice, unitCost, brandModel }
+  const { quantity, unitPrice, brandModel } = edit
+  const changed = { ...item, quantity: quantity.trim(), unitPrice, unitCost: changedCost(item, edit), brandModel }
   const problem = unitPrice.trim() || !item.unitPrice.trim() ? itemProblem({ ...changed, unitPrice: unitPrice.trim() || '0' }) : { field: 'unitPrice' as const, message: '：填單價' }
   return problem ? { result: item, problem } : { result: changed, problem: null }
 }
@@ -89,7 +128,7 @@ export function tryQuote(base: TrialBase, trial: QuoteTrial): TrialResult {
     .map(({ key, item }): TrialLine => {
       const edit = trial.edits[key]
       const cut = trial.cuts[sectionOf(item)] ?? 0
-      const { result, problem } = tried(item, edit, cut)
+      const { result, problem } = tried(item, edit, cut, trial.cutCosts?.[sectionOf(item)])
       return { key, item, before: draftAmount(item), edit, cut, result, after: result ? draftAmount(result) : 0, problem }
     })
   const typedDiscount = trial.discount === null ? base.discount : trial.discount.trim() ? parseMoney(trial.discount) : 0
@@ -123,8 +162,8 @@ export function tryQuote(base: TrialBase, trial: QuoteTrial): TrialResult {
     after: reached,
     steps,
     margin: {
-      before: draftMargin(lines.map(({ item }) => item), before.discount + before.designCredit),
-      after: draftMargin(kept, reached.discount + reached.designCredit),
+      before: knownMargin(lines.map(({ item }) => item), before.discount + before.designCredit),
+      after: knownMargin(kept, reached.discount + reached.designCredit),
     },
     problem: trialProblem(lines, kept, typedDiscount, reached),
     gone: Object.keys(trial.edits).filter((key) => !keys.has(key)).length,
@@ -134,7 +173,7 @@ export function tryQuote(base: TrialBase, trial: QuoteTrial): TrialResult {
 function trialProblem(lines: TrialLine[], kept: DraftItem[], discount: number | null, { subtotal }: Amounts): string {
   const wrong = lines.find(({ problem }) => problem)
   if (wrong) {
-    return `「${wrong.item.name.trim()}」的數量或單價還沒填好`
+    return `「${wrong.item.name.trim()}」的${wrong.problem?.field === 'unitCost' ? '成本' : '數量或單價'}還沒填好`
   }
   if (kept.length === 0) {
     return '至少要留一項'
@@ -205,6 +244,11 @@ export function withEdit(trial: QuoteTrial, key: string, edit: TrialEdit | null)
 export function withCut(trial: QuoteTrial, section: string, percent: number): QuoteTrial {
   const { [section]: _, ...others } = trial.cuts
   return { ...trial, cuts: percent > 0 ? { ...others, [section]: percent } : others }
+}
+
+export function withCutCost(trial: QuoteTrial, section: string, answer: CutCostAnswer | null): QuoteTrial {
+  const { [section]: _, ...others } = trial.cutCosts ?? {}
+  return { ...trial, cutCosts: answer ? { ...others, [section]: answer } : others }
 }
 
 export function changeOf(item: DraftItem): TrialChange {

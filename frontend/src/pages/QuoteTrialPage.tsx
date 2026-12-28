@@ -20,8 +20,8 @@ import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { inWanText } from '../lib/budgetTape.ts'
 import { trialTarget } from '../lib/clientLimit.ts'
 import { quotePath } from '../lib/quoteLinks.ts'
-import { discountToFit, newTrial, trialTouched, tryQuote, withCut, withEdit, type QuoteTrial, type TrialEdit } from '../lib/quoteTrial.ts'
-import { loadLocalTrial, saveLocalTrial } from '../lib/quoteTrialDraft.ts'
+import { discountToFit, newTrial, trialTouched, tryQuote, withCut, withCutCost, withEdit, type QuoteTrial, type TrialEdit } from '../lib/quoteTrial.ts'
+import { loadLocalTrial, saveLocalTrial, saveWithClient, wasWithClient } from '../lib/quoteTrialDraft.ts'
 import { bringIntoView, scrollBehavior } from '../lib/reveal.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
@@ -84,7 +84,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
   const [cleared, setCleared] = useState<QuoteTrial | null>(null)
   const [round, setRound] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const [showMargin, setShowMargin] = useState(false)
+  const [withClient, setWithClient] = useState(wasWithClient)
   const [error, setError] = useState('')
   const applying = useSingleRun()
   const list = useRef<HTMLDivElement>(null)
@@ -97,15 +97,10 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
     return base.drafts.length <= openAllUpTo || wide ? sections.map(({ section }) => section) : sections.slice(0, 1).map(({ section }) => section)
   })
   const touched = trialTouched(trial)
+  const showMargin = touched && !withClient
   const taxed = base.taxRate > 0
   const over = trial.target > 0 && after.total > trial.target
   const targetText = `${inWanText(trial.target)} 萬`
-
-  useEffect(() => {
-    const hide = () => document.visibilityState === 'hidden' && setShowMargin(false)
-    document.addEventListener('visibilitychange', hide)
-    return () => document.removeEventListener('visibilitychange', hide)
-  }, [])
 
   useEffect(() => {
     const trade = startTrade && list.current?.querySelector<HTMLElement>(`[data-trade="${CSS.escape(startTrade)}"]`)
@@ -132,6 +127,11 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
     } catch (failure) {
       setError(`「最多 ${inWanText(limit)} 萬」還沒存進案件：${errorMessage(failure)}`)
     }
+  }
+
+  function sitWithClient(together: boolean) {
+    setWithClient(together)
+    saveWithClient(together)
   }
 
   function aimAt(target: number) {
@@ -187,7 +187,6 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
             label="試算的其他動作"
             bare
             actions={[
-              { label: showMargin ? '收起毛利' : '看毛利（只給你看）', onSelect: () => setShowMargin(!showMargin) },
               ...(trial.target > 0 && trial.target !== budget ? [{ label: `業主預算也改成 ${targetText}`, onSelect: () => void keepLimit(trial.target, true) }] : []),
               { label: '全部回到原本', disabled: !touched, onSelect: clear },
             ]}
@@ -211,7 +210,12 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
       {result.gone > 0 && <p className="notice">報價改過了，上次試的有 {result.gone} 項已經不在報價裡。</p>}
       <div className="quote-trial__body">
         <div ref={list} className="quote-trial__list">
-          <p className="hint">點一項調整，金額大的在前{taxed && '。項目是未稅價'}</p>
+          <div className="quote-trial__lead">
+            <p className="hint">點一項調整，金額大的在前{taxed && '。項目是未稅價'}</p>
+            <button type="button" className={withClient ? 'chip-link chip-link--active' : 'chip-link'} aria-pressed={withClient} onClick={() => sitWithClient(!withClient)}>
+              業主在旁邊
+            </button>
+          </div>
           {sections.map((section) => (
             <TrialTrade
               key={`${section.section}:${round}`}
@@ -223,7 +227,9 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
               onToggle={() => toggleTrade(section.section)}
               onOpenItem={setOpenKey}
               onEdit={edit}
+              cutCost={trial.cutCosts?.[section.section] ?? null}
               onCut={(percent) => change(withCut(trial, section.section, percent))}
+              onCutCost={(answer) => change(withCutCost(trial, section.section, answer))}
             />
           ))}
         </div>
@@ -240,7 +246,7 @@ function Trial({ quote, caseData, back, startTrade }: { quote: Quote; caseData: 
         </div>
       </div>
       <ErrorText message={error} reveal />
-      <ActionBar notice={showMargin && <TrialMargin margin={result.margin} onHide={() => setShowMargin(false)} />}>
+      <ActionBar notice={showMargin && <TrialMargin margin={result.margin} />}>
         <span className="action-bar__total">
           試算後{taxed && '（含稅）'}
           <Money amount={after.total} />

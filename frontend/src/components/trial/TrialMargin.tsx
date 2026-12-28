@@ -1,37 +1,42 @@
 import { signedAmount } from '../../lib/budgetGap.ts'
-import { uncostedItemsText } from '../../lib/caseProfit.ts'
+import { tradeName } from '../../lib/caseProfit.ts'
 import { expectedMargin, marginTitle, quotedMarginName } from '../../lib/expenses.ts'
-import type { DraftMargin } from '../../lib/items.ts'
+import type { KnownMargin } from '../../lib/knownMargin.ts'
 import type { TrialResult } from '../../lib/quoteTrial.ts'
+import { useTargetMargin } from '../../lib/targetMargin.ts'
 import Money from '../Money.tsx'
 
-const marginOf = ({ revenue, cost, missingCost }: DraftMargin) => expectedMargin(revenue, cost, missingCost > 0)
+const marginOf = ({ revenue, cost }: KnownMargin) => (cost > 0 ? expectedMargin(revenue, cost, false) : null)
 
-function TrialMargin({ margin, onHide }: { margin: TrialResult['margin']; onHide: () => void }) {
+function TrialMargin({ margin }: { margin: TrialResult['margin'] }) {
+  const target = useTargetMargin()
   const [before, after] = [marginOf(margin.before), marginOf(margin.after)]
-  const missing = uncostedItemsText(margin.after.missingCost, margin.after.missingTrades)
+  const { missingCost, missingTrades } = margin.after
+  const moved = after && before && missingCost === 0 && margin.before.missingCost === 0 ? after.amount - before.amount : 0
   return (
     <div className="trial-margin" role="group" aria-label={quotedMarginName}>
-      <p>
-        {after ? (
-          <>
-            <strong>
-              {marginTitle(quotedMarginName, after)} <Money amount={after.amount} />
-            </strong>
-            {before && (
-              <span>
-                原本 {before.percent !== null && `${before.percent}%`}，{signedAmount(after.amount - before.amount)}
-              </span>
-            )}
-          </>
-        ) : (
-          <span>項目沒填成本，算不出毛利</span>
+      {after ? (
+        <p>
+          <strong>
+            {marginTitle(quotedMarginName, after)} <Money amount={after.amount} />
+          </strong>
+          {before && before.percent !== null && (
+            <span>
+              原本 {before.percent}%{moved !== 0 && `，${signedAmount(moved)}`}
+            </span>
+          )}
+        </p>
+      ) : (
+        <p>{missingCost > 0 ? '項目都還沒有成本，算不出毛利' : '算不出毛利'}</p>
+      )}
+      <p role="status">
+        {after && after.percent !== null && after.percent < target && <strong className="trial-margin__low">低於目標 {target}%</strong>}
+        {after && missingCost > 0 && (
+          <span className="text-warning">
+            {missingCost} 項沒有成本，沒算進去：{[...new Set(missingTrades.map(tradeName))].join('、')}
+          </span>
         )}
-        {after && missing && <span className="text-warning">{missing}</span>}
       </p>
-      <button type="button" className="button button--quiet button--small" onClick={onHide}>
-        收起毛利
-      </button>
     </div>
   )
 }
