@@ -1,0 +1,88 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { YearGoal } from '../api/types.ts'
+import YearGoalPage from './YearGoalPage.tsx'
+
+const year: YearGoal = {
+  year: '2026',
+  today: '2026-06-15',
+  goal: 0,
+  issuesInvoices: true,
+  earned: 396_000,
+  byYearEnd: 596_000,
+  studioCostsPaid: 180_000,
+  studioCostsAhead: 210_000,
+  newCaseWeeks: 12,
+  newCaseFinishOn: '2026-09-06',
+  designFees: { received: 80_000, asked: 30_000, unasked: 50_000 },
+  done: [{ caseId: 1, caseName: '林宅', completed: true, on: '2026-03-02', profit: 496_000, atMost: false }],
+  inHand: [{ caseId: 2, caseName: '陳宅', completed: false, on: '2026-10-20', profit: 380_000, atMost: true }],
+  nextYear: [{ caseId: 3, caseName: '周宅', completed: false, on: '2027-01-15', profit: 250_000, atMost: false }],
+  unsure: [{ caseId: 4, caseName: '王宅', completed: false, on: '2026-08-01', profit: 900_000, atMost: true, unsure: 'no_costs' }],
+  usual: { profit: 300_000, cases: 4, finished: true },
+}
+
+function show(answers: (init?: RequestInit) => Response) {
+  const fetchMock = vi.fn((_url: string, init?: RequestInit) => Promise.resolve(answers(init)))
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <MemoryRouter initialEntries={['/money/goal']}>
+      <YearGoalPage />
+    </MemoryRouter>,
+  )
+  return fetchMock
+}
+
+const saving = (init?: RequestInit) => Response.json(init?.method === 'PUT' ? { ...year, goal: (JSON.parse(String(init.body)) as { amount: number }).amount } : year)
+
+describe('YearGoalPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('answers without a goal, keeps finished and expected apart, and names what is not sure', async () => {
+    show(saving)
+    expect(await screen.findByRole('heading', { name: /今年已經留下 40\s萬，手上的案子做完大概到 60\s萬。/ })).toBeInTheDocument()
+    expect(screen.getByRole('img')).toHaveAccessibleName(/今年已經留下 40\s萬/)
+
+    const earned = within(screen.getByRole('region', { name: '已經留下的' }))
+    expect(earned.getByRole('link', { name: /林宅.*3\/2 驗收.*NT\$ 496,000/ })).toHaveAttribute('href', '/cases/1/lookback')
+    expect(earned.getByText('今年收到的設計費').closest('li')).toHaveTextContent('NT$ 80,000')
+    expect(earned.getByText('工作室開銷，到今天').closest('li')).toHaveTextContent('-NT$ 180,000')
+    expect(earned.getByText('合計').closest('li')).toHaveTextContent('NT$ 396,000')
+
+    const open = within(screen.getByRole('region', { name: '手上的，今年會做完的' }))
+    expect(open.getByRole('link', { name: /陳宅.*成本還看不準.*最多 38\s萬/ })).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
+    expect(screen.getByRole('region', { name: '還看不準，沒算進去（1 案）' })).toHaveTextContent('王宅簽了，但還沒有成本')
+    expect(screen.queryByText(/90\s萬/)).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '明年才做完，算明年的' })).toHaveTextContent(/周宅.*約 25\s萬/)
+    expect(screen.getByRole('link', { name: '再接一案看看' })).toHaveAttribute('href', '/money/cash-flow?try=new')
+  })
+
+  it('sets one number, changes it and clears it again', async () => {
+    const fetchMock = show(saving)
+    const field = await screen.findByLabelText('今年想留下多少')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByText(/請填整數金額/)).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: '120萬' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByRole('heading', { name: /離目標還差 60\s萬，大約再 2 案。/ })).toBeInTheDocument()
+    expect(screen.getByText('還差，一格一案')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '改目標' }))
+    expect(screen.getByLabelText('今年想留下多少')).toHaveValue('1200000')
+    fireEvent.click(screen.getByRole('button', { name: '不設目標' }))
+    expect(await screen.findByRole('heading', { name: /大概到 60\s萬。/ })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => init?.body)).toEqual(['{"amount":1200000}', '{"amount":0}'])
+  })
+
+  it('says when the numbers cannot be read, and keeps what was typed when saving fails', async () => {
+    show(() => Response.json({ error: '伺服器忙碌' }, { status: 500 }))
+    expect(await screen.findByText(/今年的數字沒載入/)).toBeInTheDocument()
+    cleanup()
+    show((init) => (init?.method === 'PUT' ? Response.json({ error: '伺服器忙碌' }, { status: 500 }) : Response.json(year)))
+    fireEvent.change(await screen.findByLabelText('今年想留下多少'), { target: { value: '900000' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByLabelText('今年想留下多少')).toHaveValue('900000')
+  })
+})

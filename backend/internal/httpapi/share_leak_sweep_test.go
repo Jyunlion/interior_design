@@ -61,6 +61,7 @@ const (
 	canarySignature     leakCanary = "signature image"
 	canaryBankAccount   leakCanary = "bank account"
 	canaryCashBalance   leakCanary = "cash balance"
+	canaryYearGoal      leakCanary = "what the designer wants to earn this year"
 	canaryCrewAccount   leakCanary = "bank account of a crew"
 	canaryStudioCost    leakCanary = "studio fixed cost"
 	canaryStudioAmount  leakCanary = "studio fixed cost amount"
@@ -332,7 +333,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
 			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMeetingAnswer: "MEETINGANSWERCANARY", canaryMeetingValue: "MEETINGVALUECANARY", canaryMeetingOwn: "MEETINGOWNCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
-			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664", canaryCrewAccount: "1618033988749", canaryStudioCost: "STUDIOCOSTCANARY", canaryStudioAmount: "141421356", canaryFurnishing: "FURNISHINGCANARY", canaryFurnishBudget: "17320508", canaryMessageWords: "MESSAGEWORDSCANARY",
+			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY", canaryCashBalance: "577215664", canaryYearGoal: "693147180", canaryCrewAccount: "1618033988749", canaryStudioCost: "STUDIOCOSTCANARY", canaryStudioAmount: "141421356", canaryFurnishing: "FURNISHINGCANARY", canaryFurnishBudget: "17320508", canaryMessageWords: "MESSAGEWORDSCANARY",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
 			canaryIntakeStyle: "INTAKESTYLECANARY",
 			canaryIntakeNote:  "INTAKENOTECANARY",
@@ -382,6 +383,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"targetMarginPercent": 37, "issuesInvoices": true, "messageStyle": map[string]any{"client": map[string]any{"closing": value(canaryMessageWords)}},
 	}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/cash-balance", map[string]any{"amount": json.Number(value(canaryCashBalance))}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/year-goal", map[string]any{"amount": json.Number(value(canaryYearGoal))}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/studio-costs", map[string]any{
 		"name": value(canaryStudioCost), "amount": json.Number(value(canaryStudioAmount)), "day": 1, "everyMonths": 1, "fromMonth": "2026-11", "lastMonth": "",
 	}, http.StatusCreated, nil)

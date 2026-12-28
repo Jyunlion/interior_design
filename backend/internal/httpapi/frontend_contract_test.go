@@ -25,6 +25,7 @@ var frontendInputTypes = map[string]any{
 	"RepriceQuote":                store.RepriceQuote{},
 	"RepriceQuotesInput":          store.RepriceQuotesInput{},
 	"CashBalanceInput":            store.CashBalanceInput{},
+	"YearGoalInput":               store.YearGoalInput{},
 	"CrewMemoInput":               store.CrewMemoInput{},
 	"CaseKeyInput":                store.CaseKeyInput{},
 	"CaseKeyDetails":              store.CaseKeyDetails{},
