@@ -4,6 +4,7 @@ import type { ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import BackToProgress from '../components/share/BackToProgress.tsx'
+import BusyPhotos from '../components/share/BusyPhotos.tsx'
 import ContentChangedNotice from '../components/share/ContentChangedNotice.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
 import StopNoticeBanners from '../components/share/StopNoticeBanners.tsx'
@@ -404,7 +405,12 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
 
 function SharePage() {
   const token = useParams().token ?? ''
-  return <SharedDocument key={token} token={token} />
+  return (
+    <>
+      <SharedDocument key={token} token={token} />
+      <BusyPhotos />
+    </>
+  )
 }
 
 export default SharePage
