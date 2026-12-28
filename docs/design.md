@@ -239,7 +239,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 電話確認（`PhoneConfirm`，[confirmed-by-phone](plans/2026-12-26-confirmed-by-phone.md)）：左邊寫狀態，右邊是「電話確認了」或「復原」，標示文字一律「電話確認」；別人代班的日子用斜線。
 - 打給師傅的 `tel:` 連結加 `data-call="visit:<id>"` 或 `"contact:<id>"`，回來才會問講了什麼；程式直接撥號用 `rememberCall`，打給業主、廠商的不加。回來那一行在底部導覽上方，有對話框時移到頂端，45 秒後自己消失（[phone-agreements](plans/2026-12-26-phone-agreements.md)）。
 - 撞期只有一種算法（`crewClashes`，[stand-in-by-phone](plans/2026-12-26-stand-in-by-phone.md)）：同一位師傅、不同案子、同一天兩邊都要施工、未完工、今天以後，手機和電腦都看四週。選人時先問、可以照樣選，選好後在替手頁、案件排程與工班行程都看得到（`ClashLines`、`useVisitClashes`）。
-- 鑰匙卡片（[who-has-the-keys](plans/2026-12-26-who-has-the-keys.md)）在排程清單下方，拿的人用吊牌樣式（`.key-tag`），黃色代表該收回；沒登記鑰匙的案子不出現任何提醒。
+- 鑰匙卡片（[who-has-the-keys](plans/2026-12-26-who-has-the-keys.md)）在排程清單下方，拿的人用吊牌樣式（`.key-tag`），黃色代表該收回或約好還沒拿到；沒登記鑰匙的案子不出現任何提醒。
 - 到場清單（[site-visit-list](plans/2026-12-26-site-visit-list.md)、[what-to-photograph](plans/2026-12-26-what-to-photograph.md)）：左欄一個大字（拍、看、問、量、辦）分組，右側整列可勾、方框 36px；只有今天或明天會被蓋住的照片與停工的問題用黃色左邊線。能從資料看出做完的不放勾選格，只放動作按鈕。
 - 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，工具排成一列，下面是依月份收合的相片日記；工地分頁與快速新增共用 `components/sitelog/`。後面日子的大圖捲進畫面才下載（`lib/useCameIntoView.ts`）。
 

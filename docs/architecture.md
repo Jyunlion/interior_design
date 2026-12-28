@@ -83,7 +83,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ### 報價與金流
 
 - 報價與請款的主要資料表：
-  - `quotes`（版本；`exclusions` 是不含清單（JSON 字串陣列），和條款一樣隨版本鎖定；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期與請款時機，`installment_changes` 存簽名或被取代當下和上一版的分期差異，之後不重算）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
+  - `quotes`（版本；`exclusions` 是不含清單（JSON 字串陣列），和條款一樣隨版本鎖定；`left_out` 記試算拿掉或延後的項目對應哪一條、確認了沒，對外連結要清掉（`domain/left_out.go`）；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期與請款時機，`installment_changes` 存簽名或被取代當下和上一版的分期差異，之後不重算）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
   - `crew_price_requests`（向師傅詢價，屬於案件不屬於某一版報價，項目為 JSON）→ `crew_price_quotes`（一位師傅一列；`draft` 是還沒送的，`revision`、`seen_revision`、`used_revision` 比出「新的」與「帶入後改價」；項目可帶 `selectionId` 與 `material`（業主確認的材料文字快照），改選後由設計師更新並算進指紋；每列一個 `crew_price` 連結，頁面不帶案名、業主與地址；`source_text` 是貼上的原文，`pasted_revision` 等於 `revision` 表示這份是貼上的，貼上不產生連結，連結也不帶原文）。
   - `crew_work_orders`（發包單，一個版本一列，內容在 `terms` JSON；`series` 0 是原本那份、1 起是各筆追加，確認過的列不再改寫。工錢仍只看 `crew_assignments.agreed_pay`：有發包單時由它寫入，等於各 `series` 最新確認版的合計，其他路徑不能直接改；`terms.payStages` 是選填的分期 %，各期金額由 `domain.AgreedPaySplit` 算，不存；已請＝待核對照請的、已記帳照記的，另加 `store.directPay` 判定確定屬於這趟的支出）。
   - `change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號）。
@@ -123,7 +123,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **選材與材料**：`material_selections`（一個選項一列）：`change_order_id` 指向價差做成的變更單，那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改；`crew_supplied_at`（師傅自備）與 `decide_by_set`（設計師訂的決定期限）記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原。
   - `selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）。
   - `client_supplied_items`（自備品的到貨與尺寸共用一列：`needs_size` 是請業主填尺寸，長度存公釐整數；`size_used` 是設計師用在圖上的那一份，之後業主又改就記 `size_changed`；`size_revision` 擋下用舊畫面覆蓋。上次問業主的時間在 `cases.sizes_sent_at`）。
-  - 軟裝採購清單沒有自己的表，讀取時由選材、自備品、燈具與下訂組成（`store/furnishings.go`）：`cases.furnishing_plan` 存預算與手動歸類，`client_supplied_items.selection_id`、`budget` 是業主自己買的那一項；預算只給設計師，擺場日就是「哪天可以搬進來」的家具進場日。
+  - 軟裝採購清單沒有自己的表，讀取時由選材、自備品、燈具與下訂組成（`store/furnishings.go`）：`cases.furnishing_plan` 存預算與手動歸類，`client_supplied_items.selection_id`、`budget` 是業主自己買的那一項；預算只給設計師，擺場日就是「哪天可以搬進來」的家具進場日（`store/placement_days.go`），沒有工班進場的軟裝用它往回算決定期限與下訂日。
   - `material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
   - `material_selections.in_person_at` 是設計師記的當面選定：狀態是 `confirmed`、`confirmed_by` 留空，不算簽認；`builtOnSelections.holdsInPerson` 決定還能不能改。凡是寫「業主已確認」的地方要先看 `inPersonAt`。
   - 已定的位置＋項目又有 `draft` 就是「業主想換」（`selectionProgress.changing`，不存），確認前原本那筆照舊有效；`declined` 加 `rejected_at` 是業主選擇維持原本的。
@@ -157,7 +157,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **找替手**：分享類型 `crew_ask`（`target_id` 是 `crew_visit_asks.id`）只含工種、日期與行政區；`crew_stand_ins` 存換人前的快照供復原。師傅回報過的進場不改名字，換人時另開一筆，`crew_assignments.continues_visit_id` 記接續哪一筆，交接前快照在 `crew_stand_ins.handed_before`；`by_phone` 是設計師記的電話回覆，不列首頁與動態。
 - **電話確認與只換幾天**：`crew_assignments.confirmed_at` 有值而 `confirmed_by` 空白就是電話確認，師傅自己確認的路徑一定要填姓名。`covers_days` 的進場只代 `continues_visit_id` 的那幾天，經 `crewEntryDayOf`、`crewCalendarScan` 併進行事曆，查詢時進場別名要帶 `id`。
 - **電話約定**：`crew_phone_agreements`，案件、進場、師傅外鍵都可空，留師傅名字快照；`/api/phone-agreements`。排程與請款資料會帶著它，新的分享內容要記得清掉（`peer_share.go`）。登入後才載入的全域元件放 `components/AfterSignIn.tsx`。
-- **工地鑰匙**：`case_keys` → `case_key_moves`；現在在誰手上由交接紀錄加總（`domain.KeyHoldings`），復原就是刪掉最後一筆。缺鑰匙與該收回的由 `store/case_keys.go` 併進案件摘要主查詢，對外摘要要清掉。
+- **工地鑰匙**：`case_keys` → `case_key_moves`；現在在誰手上由交接紀錄加總（`domain.KeyHoldings`），復原就是刪掉最後一筆。`case_key_handovers` 是約好還沒拿到的，`move_id` 空的就是還在等，按「拿到了」才寫交接。缺鑰匙與該收回的由 `store/case_keys.go` 併進案件摘要主查詢，對外摘要要清掉。
 - **工地施工單**：分享類型 `site_wall`（`target_id` 是案件 id）唯讀，只含日期、施工時間、施工要求與確認過的尺寸；驗收或封存後只剩完工訊息。哪些字能上牆由 `domain/wall_privacy.go` 判斷。
 - **到場清單**：`GET /api/cases/{id}/site-visit`（`store/site_visit.go`）一次回傳所有來源，不另存資料；分組、排序與日誌文字在 `lib/siteVisit.ts`。勾選只在 `localStorage` 的 `siteVisitTicks:<案件>`，只存編號與日期。
 - **到場清單拍的照片**：`crew_photo_items` 沒有 `crew_assignment_id`、只有 `kept_trade` 而 `kept_crew` 空白，就是設計師自己拍的；內建清單在 `store/site_visit_photos.go`。
@@ -187,7 +187,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
   - `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。
   - `portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷；`agreement_draft` 是未發布的同意草稿，不算同意。`portfolio_photos.is_before` 單獨占一個位置＝沒配對的施工前照片。
-  - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。`catalog_items` 與 `line_items` 的 `price_set_at`、`cost_set_at` 是單價與成本定下的時間，送出時只學比項目庫新的；寫入報價行一律經 `store/price_dates.go`。
+  - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。`catalog_items` 與 `line_items` 的 `price_set_at`、`cost_set_at` 是單價與成本定下的時間，送出時只學比項目庫新的；寫入報價行一律經 `store/price_dates.go`。批次調價前的數字存在 `catalog_adjustments`（留最近 20 次），復原時略過之後又改過的項目。
 - **單列設定**：`studio_profile`（`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設；施工要求、拍照清單與保養須知的 API 回 `example`，標出和內建內容相同的）。`PATCH /api/studio` 只改有送的欄位，前端一律用它；`PUT` 只留給部署時還開著的舊畫面。
 - **訊息口氣**：`studio_profile.message_style`（JSON，空字串＝預設）隨 `/api/auth/me` 與登入回應給設計師端，`ForClients` 會清掉；前端存在 `lib/keptStyle.ts`。
 - **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。改丈量、面材、插座或報價內容時 `TestQuotedQuantitiesMatchTheDesign` 會比對數量；改平面圖要同步 `content.go` 的圖釘座標。
@@ -198,6 +198,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ## 寫入、離線與載入
 
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
+- **不用登入的端點**：新增時要登記在 `public_routes_test.go` 的 `publicRoutes` 並寫明靠什麼保護，否則測試失敗；連結上傳照片一律用 `receiveSharedPhoto`（共用上傳記憶體上限）。
 - **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；同一把鑰匙再送只回答先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；緊急關閉見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。

@@ -410,3 +410,11 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [old-drafts-keep-new-prices](2026-12-28-old-drafts-keep-new-prices.md) | 舊草稿送出時不把舊價寫回項目庫 | #678 |
 | [surface-schedule-tick](2026-12-28-surface-schedule-tick.md) | 面材表每一間都選了才打勾 | #679 |
 | [soft-furnishing-list](2026-12-28-soft-furnishing-list.md) | 軟裝採購清單：依空間列出誰買、多少錢、哪天擺場 | #665 |
+| [public-write-hardening-r13](2026-12-28-public-write-hardening-r13.md) | 不用登入的入口全部登記並檢查，擋下會用光記憶體的照片與繞過登入鎖定 | #686 |
+| [key-handover-tells-both](2026-12-28-key-handover-tells-both.md) | 鑰匙交接一次備好兩邊的 LINE，拿到了才記，記好可復原（取代 #661 規則 3、8） | #674 |
+| [quote-says-what-is-excluded](2026-12-28-quote-says-what-is-excluded.md) | 試算拿掉或延後的項目寫進「不含這些」，設計師確認後業主看得到 | #670 |
+| [split-one-line-quotes](2026-12-28-split-one-line-quotes.md) | 師傅一行寫好幾個價錢時拆成一項一項，拆不準可動手拆 | #682 |
+| [price-adjust-by-purpose](2026-12-28-price-adjust-by-purpose.md) | 批次調價先選調成本或售價，可勾項目、可復原 | #683 |
+| [soft-furnishing-deadlines](2026-12-28-soft-furnishing-deadlines.md) | 軟裝的決定期限與下訂日跟著擺場日 | #685 |
+| [stay-where-you-tapped](2026-12-28-stay-where-you-tapped.md) | 按完留在原處：開始挑從最上面、延後就地復原、件數馬上減 | #675 |
+| [new-lead-visit-and-move-in-search](2026-12-28-new-lead-visit-and-move-in-search.md) | 新客人的到場清單，搜尋冰箱、搬家找得到搬進來的日期 | #676 |
