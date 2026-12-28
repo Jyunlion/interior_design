@@ -9,6 +9,8 @@ type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
 
+const dialogKeys = 'lib/useDialogKeys.ts'
+
 const homePage = 'pages/CaseListPage.tsx'
 const casePage = 'pages/CaseDetailPage.tsx'
 const sharePage = 'pages/SharePage.tsx'
@@ -118,5 +120,6 @@ export function firstLoadGroups() {
     priority: chunkNames.length - index + 1,
   }))
   const firstReads = { name: (id: string) => (id === sourceId('api/firstReads.ts') ? 'first-reads' : null), debugName: 'first-reads', priority: chunkNames.length + 2 }
-  return [firstReads, ...firstLoads, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
+  const everyDialog = { name: (id: string) => (id === sourceId(dialogKeys) ? 'dialog-keys' : null), debugName: 'dialog-keys', priority: 1.5 }
+  return [firstReads, ...firstLoads, everyDialog, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
 }

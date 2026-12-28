@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { CrewAssignment, CrewWorkOrder, CrewWorkOrderInput, WorkOrderLine } from '../../api/types.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { formatShortDateTime, unbrokenMoney } from '../../lib/format.ts'
@@ -6,7 +6,8 @@ import { revealMessage, revealWhenSettled } from '../../lib/reveal.ts'
 import { baseOrderConfirmed, currentWorkOrders, designerOrderTitle, draftForm, editForm, extraForm, extrasHint, orderStatus, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
 import ErrorText from '../ErrorText.tsx'
 import WorkOrderContent from '../WorkOrderContent.tsx'
-import WorkOrderForm from './WorkOrderForm.tsx'
+import { WorkOrderForm } from './lazyWorkOrder.ts'
+import { useIdlePreload } from '../../lib/useIdlePreload.ts'
 import { workOrdersApi } from '../../api/workOrders.ts'
 import { errorMessage } from '../../api/request.ts'
 import { materialsText } from '../../lib/workOrderText.ts'
@@ -96,6 +97,7 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, asking, onS
   const extras = assignment.workOrderExtras ?? []
   const base = orders.find((order) => order.series === 0)
   const agreed = baseOrderConfirmed(assignment.workOrders)
+  useIdlePreload(WorkOrderForm)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -181,7 +183,9 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, asking, onS
   if (editing) {
     return (
       <section ref={box} className="work-orders">
-        <WorkOrderForm initial={editing.form} who={who} source={editing.source} sourceRemark={editing.remark} confirmed={editing.confirmed} pasteFor={editing.form.extra || editing.confirmed ? undefined : { caseId: assignment.caseId, trade: assignment.trade, crewName: assignment.crewName }} onSave={save} onCancel={() => setEditing(null)} />
+        <Suspense fallback={<p className="muted">載入中…</p>}>
+          <WorkOrderForm initial={editing.form} who={who} source={editing.source} sourceRemark={editing.remark} confirmed={editing.confirmed} pasteFor={editing.form.extra || editing.confirmed ? undefined : { caseId: assignment.caseId, trade: assignment.trade, crewName: assignment.crewName }} onSave={save} onCancel={() => setEditing(null)} />
+        </Suspense>
       </section>
     )
   }
