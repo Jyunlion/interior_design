@@ -176,6 +176,8 @@ func (tc *testClient) clientForms() []shareTextForm {
 	changeCaseID := tc.newCase("要改的宅")
 	doors := tc.sentDoors(caseID, doorSpec("主臥", "房間門", 90))
 	doorsToChange := tc.sentDoors(changeCaseID, doorSpec("書房", "推拉門", 120))
+	aircons := tc.sentAircons(caseID, airconSpec("主臥", 3600))
+	airconsToChange := tc.sentAircons(changeCaseID, airconSpec("書房", 2800))
 	lightsToChange := tc.sentLights(changeCaseID, lightSpec("書房", "嵌燈", 2, 12))
 	cabinetsToChange := tc.sentCabinets(changeCaseID, cabinetSpec("書房", "書櫃", 180))
 	outletsToChange := tc.sentOutlets(changeCaseID, outletSpec("書房", "雙插", 1, 30, "桌燈"))
@@ -189,6 +191,10 @@ func (tc *testClient) clientForms() []shareTextForm {
 			input: askDoorsChangeRequest{Message: "想往外開", confirmDoorsRequest: confirmDoorsRequest{Name: "王小明", DoorsReply: store.DoorsReply{Seen: tc.shareView(doorsToChange).Doors.Seen}}}},
 		{route: "POST /api/share/{token}/doors-confirm", token: doors, ignored: []string{"seen"},
 			input: confirmDoorsRequest{Name: "王小明", DoorsReply: store.DoorsReply{Seen: tc.shareView(doors).Doors.Seen}}},
+		{route: "POST /api/share/{token}/aircons-ask-change", token: airconsToChange, ignored: []string{"seen"},
+			input: askAirconsChangeRequest{Message: "不要對著床吹", confirmAirconsRequest: confirmAirconsRequest{Name: "王小明", AirconsReply: store.AirconsReply{Seen: tc.shareView(airconsToChange).Aircons.Seen}}}},
+		{route: "POST /api/share/{token}/aircons-confirm", token: aircons, ignored: []string{"seen"},
+			input: confirmAirconsRequest{Name: "王小明", AirconsReply: store.AirconsReply{Seen: tc.shareView(aircons).Aircons.Seen}}},
 		{route: "POST /api/share/{token}/cabinets-ask-change", token: cabinetsToChange, ignored: []string{"seen"},
 			input: askCabinetsChangeRequest{Message: "太寬了", confirmCabinetsRequest: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinetsToChange).Cabinets.Seen}}}},
 		{route: "POST /api/share/{token}/outlets-ask-change", token: outletsToChange, ignored: []string{"seen"},

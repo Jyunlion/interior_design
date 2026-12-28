@@ -81,7 +81,7 @@ func waitingForClient(todos []clientTodo) []clientTodo {
 }
 
 func (view shareView) hasUnsentList() bool {
-	return (view.Needs != nil && view.Needs.Drafting) || (view.Outlets != nil && view.Outlets.Drafting) || (view.Cabinets != nil && view.Cabinets.Drafting) || (view.Lights != nil && view.Lights.Drafting) || (view.Doors != nil && view.Doors.Drafting)
+	return (view.Needs != nil && view.Needs.Drafting) || (view.Outlets != nil && view.Outlets.Drafting) || (view.Cabinets != nil && view.Cabinets.Drafting) || (view.Lights != nil && view.Lights.Drafting) || (view.Doors != nil && view.Doors.Drafting) || (view.Aircons != nil && view.Aircons.Drafting)
 }
 
 func (a *api) previewList(ctx context.Context, link store.ShareLink, view *shareView) error {
@@ -105,6 +105,10 @@ func (a *api) previewList(ctx context.Context, link store.ShareLink, view *share
 	case store.ShareDoors:
 		doors, err := a.store.PreviewDoors(ctx, link.CaseID)
 		view.Doors = &doors
+		return err
+	case store.ShareAircons:
+		aircons, err := a.store.PreviewAircons(ctx, link.CaseID)
+		view.Aircons = &aircons
 		return err
 	}
 	return nil

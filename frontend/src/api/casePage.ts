@@ -1,4 +1,4 @@
-import type { DoorList, DrawingSet, FinishChange, Case, CaseKey, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkOpen, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList, CaseMoveIn } from './types.ts'
+import type { DoorList, AirconList, DrawingSet, FinishChange, Case, CaseKey, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkOpen, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList, CaseMoveIn } from './types.ts'
 import { request } from './request.ts'
 import { todoBulkInput, crewRequestHandleInput, todoAckInput, todoInput } from './inputs.ts'
 
@@ -73,4 +73,5 @@ export const casePageApi = {
   listCabinets: (caseId: number) => request<CabinetList>('GET', `/cases/${caseId}/cabinets`),
   listLights: (caseId: number) => request<LightList>('GET', `/cases/${caseId}/lights`),
   listDoors: (caseId: number) => request<DoorList>('GET', `/cases/${caseId}/doors`),
+  listAircons: (caseId: number) => request<AirconList>('GET', `/cases/${caseId}/aircons`),
 }

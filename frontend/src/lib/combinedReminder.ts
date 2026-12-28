@@ -28,6 +28,7 @@ function reminderLine(todo: CaseClientTodo, today: string): string {
     case 'cabinets':
     case 'lights':
     case 'doors':
+    case 'aircons':
       return action
     case 'selections':
       return `${action}：${todo.count ?? 0} 項待選${decideText(todo, today)}`

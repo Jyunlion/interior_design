@@ -492,6 +492,8 @@ func (thing openThing) agendaLine() AgendaLine {
 		line.Title = "燈具表"
 	case FinalDoors:
 		line.Title = "室內門表"
+	case FinalAircons:
+		line.Title = "冷氣配置表"
 	case FinalSizes:
 		line.Title = "家電家具尺寸"
 	}

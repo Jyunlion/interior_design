@@ -1,6 +1,7 @@
 import type { Case, PlanPinKind, SharedPlan, SiteWallNote, SiteWallPrivacy, SiteWallTrade, SiteWallVisit, WorkCalendar } from '../api/types.ts'
 import { clientInCaseName } from './crewCaseName.ts'
 import { doorPending } from './doors.ts'
+import { airconPending } from './aircons.ts'
 import { lightPending } from './lights.ts'
 import { shareUrl } from './share.ts'
 import { isWeekdayReason, offDaysBetween } from './workCalendar.ts'
@@ -116,8 +117,8 @@ export function pinLabels(plans: SharedPlan[]): (kind: PlanPinKind, id: number) 
   return (kind, id) => (labels.get(`${kind}:${id}`) ?? []).join('、')
 }
 
-export function openLists({ outletsOpen, cabinetsOpen, lightsOpen, lights, doorsOpen, doors }: Pick<SiteWallTrade, 'outletsOpen' | 'cabinetsOpen' | 'lightsOpen' | 'lights' | 'doorsOpen' | 'doors'>): string {
-  return [outletsOpen && '開關插座', (lightsOpen || lights.some(lightPending)) && '燈具', (doorsOpen || doors.some(doorPending)) && '室內門', cabinetsOpen && '櫃體'].filter(Boolean).join('、')
+export function openLists({ outletsOpen, cabinetsOpen, lightsOpen, lights, doorsOpen, doors, airconsOpen, aircons }: Pick<SiteWallTrade, 'outletsOpen' | 'cabinetsOpen' | 'lightsOpen' | 'lights' | 'doorsOpen' | 'doors' | 'airconsOpen' | 'aircons'>): string {
+  return [outletsOpen && '開關插座', (lightsOpen || lights.some(lightPending)) && '燈具', (doorsOpen || doors.some(doorPending)) && '室內門', (airconsOpen || aircons.some(airconPending)) && '冷氣', cabinetsOpen && '櫃體'].filter(Boolean).join('、')
 }
 
 export function tradesToPrint(trades: SiteWallTrade[]): SiteWallTrade[] {

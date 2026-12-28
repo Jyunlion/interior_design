@@ -23,5 +23,6 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   cabinets: '確認櫃體表',
   lights: '確認燈具表',
   doors: '確認室內門表',
+  aircons: '確認冷氣配置表',
   item_sizes: '填家電家具尺寸',
 }

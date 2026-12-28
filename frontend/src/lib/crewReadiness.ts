@@ -44,7 +44,7 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets' | 'lights' | 'doors', today = todayInTaipei()): boolean {
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons', today = todayInTaipei()): boolean {
   return (summary.crewReadiness ?? []).some((crew) => startsSoon(crew.startsOn, today) && crew.gaps.some((gap) => gap.kind === kind))
 }
 
@@ -74,6 +74,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     ...(countOf(gaps, 'cabinets') > 0 ? ['櫃體表確認'] : []),
     ...(countOf(gaps, 'lights') > 0 ? ['燈具表確認'] : []),
     ...(countOf(gaps, 'doors') > 0 ? ['室內門表確認'] : []),
+    ...(countOf(gaps, 'aircons') > 0 ? ['冷氣配置表確認'] : []),
     ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
   ].join('、')
 }

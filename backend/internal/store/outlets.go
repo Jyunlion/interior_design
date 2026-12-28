@@ -70,6 +70,8 @@ type OutletList struct {
 	Rooms         []string             `json:"rooms"`
 	SentLines     []OutletLine         `json:"sentLines,omitempty"`
 	Ask           *ListAsk[OutletLine] `json:"ask,omitempty"`
+
+	AirconCircuits []AirconCircuit `json:"airconCircuits,omitempty"`
 	ListLink
 }
 
@@ -167,8 +169,15 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 }
 
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
-	list, err := outletList.detail(ctx, s, caseID)
-	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, ListLink: list.link}, err
+	var list clientListDetail[Outlet, OutletLine]
+	var circuits []AirconCircuit
+	err := s.Together(ctx,
+		func(ctx context.Context) (err error) { list, err = outletList.detail(ctx, s, caseID); return err },
+		func(ctx context.Context) (err error) { circuits, err = s.circuitsForAircons(ctx, caseID); return err })
+	if err != nil {
+		return OutletList{}, err
+	}
+	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, AirconCircuits: circuits, ListLink: list.link}, nil
 }
 
 func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]ListSource, error) {

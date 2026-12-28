@@ -17,15 +17,16 @@ export const finalKindNames: Record<FinalKind, string> = {
   outlets: '開關插座表',
   lights: '燈具表',
   doors: '室內門表',
+  aircons: '冷氣配置表',
   cabinets: '櫃體表',
   sizes: '家電家具尺寸',
 }
 
-const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', doors: '確認', cabinets: '確認', sizes: '填寫' }
+const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', doors: '確認', aircons: '確認', cabinets: '確認', sizes: '填寫' }
 
 const units: Partial<Record<FinalKind, string>> = { change_orders: '張', drawings: '份', selections: '項', sizes: '項' }
 
-const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'lights', 'doors', 'cabinets']
+const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'lights', 'doors', 'aircons', 'cabinets']
 
 export function kindScreen(caseId: number, kind: FinalKind, from: ListEntry): string {
   switch (kind) {
@@ -34,6 +35,7 @@ export function kindScreen(caseId: number, kind: FinalKind, from: ListEntry): st
     case 'cabinets':
     case 'lights':
     case 'doors':
+    case 'aircons':
       return listFromFinal(kind, caseId, from)
     case 'proposal':
       return `/cases/${caseId}?tab=proposals`
@@ -72,8 +74,10 @@ const gapKinds: Partial<Record<ReadinessGap['kind'], FinalKind>> = {
   cabinets_review: 'cabinets',
   lights: 'lights',
   doors: 'doors',
+  aircons: 'aircons',
   lights_review: 'lights',
   doors_review: 'doors',
+  aircons_review: 'aircons',
   drawing: 'drawings',
   sizes: 'sizes',
   sizes_changed: 'sizes',
@@ -125,7 +129,7 @@ export function finalHeadline({ open, settled, unsigned, needsLeft = [] }: Final
   return unsigned.length > 0 ? '請業主確認的都定了' : '都定案了'
 }
 
-export const startableKinds: FinalKind[] = ['needs', 'outlets', 'lights', 'doors', 'cabinets', 'sizes']
+export const startableKinds: FinalKind[] = ['needs', 'outlets', 'lights', 'doors', 'aircons', 'cabinets', 'sizes']
 
 export type SettledText = { title: string; version: string; note: string; day: string }
 

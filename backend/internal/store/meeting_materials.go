@@ -114,6 +114,8 @@ func (sources agendaSources) tokenOf(thing openThing) string {
 		return sources.LightsShare.Token
 	case FinalDoors:
 		return sources.DoorsShare.Token
+	case FinalAircons:
+		return sources.AirconsShare.Token
 	case FinalQuote:
 		return sources.Quotes[0].ShareToken
 	case FinalChangeOrders:

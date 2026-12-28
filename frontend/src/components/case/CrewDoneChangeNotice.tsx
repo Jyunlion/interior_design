@@ -34,6 +34,7 @@ function CrewDoneChangeNotice({ caseId, change }: { caseId: number; change: Crew
       <WaitingLine caseId={caseId} kind="outlets" name="開關插座表" waiting={change.outletsWaiting} />
       <WaitingLine caseId={caseId} kind="lights" name="燈具表" waiting={change.lightsWaiting} />
       <WaitingLine caseId={caseId} kind="doors" name="室內門表" waiting={change.doorsWaiting} />
+      <WaitingLine caseId={caseId} kind="aircons" name="冷氣配置表" waiting={change.airconsWaiting} />
       <WaitingLine caseId={caseId} kind="cabinets" name="櫃體表" waiting={change.cabinetsWaiting} />
     </div>
   )

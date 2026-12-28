@@ -151,6 +151,7 @@ export function documentPath({ document }: CaseEvent, caseId: number): string {
     case 'cabinets':
     case 'lights':
     case 'doors':
+    case 'aircons':
     case 'weekly':
       return inCase(`/${kind}`)
     case 'selections':

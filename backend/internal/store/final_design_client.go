@@ -31,6 +31,7 @@ type AgreedSpace struct {
 	Outlets    []OutletLine      `json:"outlets"`
 	Lights     []LightLine       `json:"lights"`
 	Doors      []DoorLine        `json:"doors"`
+	Aircons    []AirconLine      `json:"aircons"`
 }
 
 type AgreedSize struct {
@@ -65,6 +66,7 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 	var cabinets []CabinetLine
 	var lights []LightLine
 	var doors []DoorLine
+	var aircons []AirconLine
 	var finishes []SurfaceFinish
 	err := s.Together(WithLoadedCase(ctx, c), append(s.finalReads(c.ID, &found),
 		func(ctx context.Context) (err error) {
@@ -73,7 +75,7 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 		},
 		func(ctx context.Context) error {
 			return s.newestConfirmedLines(ctx, c.ID, confirmedLines{outletList.confirmations, &outlets}, confirmedLines{cabinetList.confirmations, &cabinets},
-				confirmedLines{lightList.confirmations, &lights}, confirmedLines{doorList.confirmations, &doors})
+				confirmedLines{lightList.confirmations, &lights}, confirmedLines{doorList.confirmations, &doors}, confirmedLines{airconList.confirmations, &aircons})
 		},
 		readOf(&finishes, c.ID, s.surfaceFinishes))...)
 	if err != nil {
@@ -100,6 +102,10 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 	for _, line := range doors {
 		space := spaces.at(line.Space)
 		space.Doors = append(space.Doors, line)
+	}
+	for _, line := range aircons {
+		space := spaces.at(line.Space)
+		space.Aircons = append(space.Aircons, line)
 	}
 	return AgreedDesign{Spaces: spaces.filled(), Sizes: agreedSizes(found.items), Documents: found.agreedDocuments()}, nil
 }
@@ -144,7 +150,7 @@ func (spaces *agreedSpaces) at(name string) *AgreedSpace {
 	name = listSpace(domain.ItemSpace(name))
 	key := foldedText(name)
 	if spaces.byName[key] == nil {
-		spaces.byName[key] = &AgreedSpace{Space: name, Selections: []AgreedSelection{}, Cabinets: []CabinetLine{}, Outlets: []OutletLine{}, Lights: []LightLine{}, Doors: []DoorLine{}}
+		spaces.byName[key] = &AgreedSpace{Space: name, Selections: []AgreedSelection{}, Cabinets: []CabinetLine{}, Outlets: []OutletLine{}, Lights: []LightLine{}, Doors: []DoorLine{}, Aircons: []AirconLine{}}
 		spaces.names = append(spaces.names, key)
 	}
 	return spaces.byName[key]
@@ -155,7 +161,7 @@ func (spaces *agreedSpaces) filled() []AgreedSpace {
 	for _, key := range spaces.names {
 		space := *spaces.byName[key]
 		switch {
-		case len(space.Selections)+len(space.Cabinets)+len(space.Outlets)+len(space.Lights)+len(space.Doors) == 0:
+		case len(space.Selections)+len(space.Cabinets)+len(space.Outlets)+len(space.Lights)+len(space.Doors)+len(space.Aircons) == 0:
 		case space.Space == wholeHomeSpace:
 			whole = append(whole, space)
 		default:
@@ -189,7 +195,7 @@ func (found finalSources) agreedDocuments() []AgreedDocument {
 		kind  FinalKind
 		title string
 		share ListShare
-	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalLights, "燈具表", found.LightsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}, {FinalDoors, "室內門表", found.DoorsShare}} {
+	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalLights, "燈具表", found.LightsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}, {FinalDoors, "室內門表", found.DoorsShare}, {FinalAircons, "冷氣配置表", found.AirconsShare}} {
 		if list.share.ConfirmedAt != nil {
 			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
 				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})

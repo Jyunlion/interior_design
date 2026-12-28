@@ -1,4 +1,4 @@
-import type { DoorList, BackupStatus, Activity, Case, ChangeOrder, SettlementRecord, CaseDocument, MeetingNote, DesignAgreement, Proposal, Quote, Payable, Todo, CaseClientTodo, Studio } from './types.ts'
+import type { DoorList, AirconList, BackupStatus, Activity, Case, ChangeOrder, SettlementRecord, CaseDocument, MeetingNote, DesignAgreement, Proposal, Quote, Payable, Todo, CaseClientTodo, Studio } from './types.ts'
 import { request, sessionApi } from './request.ts'
 import type { LightList } from './types.ts'
 import type { CabinetList, NeedList, OutletList } from './types.ts'
@@ -56,6 +56,7 @@ export const api = {
   recordCabinetsReminder: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reminded`),
   recordLightsReminder: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reminded`),
   recordDoorsReminder: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/reminded`),
+  recordAirconsReminder: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/reminded`),
   leadBoard: () => request<LeadBoard>('GET', '/leads'),
   recordSizesAsked: (caseId: number) => request<{ lastRemindedAt: string | null; remindCount: number }>('POST', `/cases/${caseId}/client-items/sizes-asked`),
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SharedPlan, SiteWallTrade, WorkCalendar } from '../api/types.ts'
 import { wallTrade } from '../test/siteWall.ts'
 import { doorOf } from '../test/spaces.ts'
+import { airconOf } from '../test/spaces.ts'
 import { barsOf, closedDays, comingVisits, offDaysAhead, openDays, openLists, pinLabels, placeOnPaper, scanUrl } from './siteWall.ts'
 
 const calendar = (offWeekdays: number[], offDates: WorkCalendar['offDates'] = []): WorkCalendar => ({ offWeekdays, offDates })
@@ -67,5 +68,12 @@ describe('site wall', () => {
     const doors = (...lines: SiteWallTrade['doors']) => openLists(wallTrade('木作', 1, '2026-12-28', '2026-12-30', { doors: lines }))
     expect(doors(settled)).toBe('')
     expect(doors(settled, { ...settled, id: 2, swing: '' })).toBe('室內門')
+  })
+
+  it('names the air conditioning as open while one of them has no size', () => {
+    const settled = airconOf(1, '壁掛式', 3600)
+    const aircons = (...lines: SiteWallTrade['aircons']) => openLists(wallTrade('空調', 1, '2026-12-28', '2026-12-30', { aircons: lines }))
+    expect(aircons(settled)).toBe('')
+    expect(aircons(settled, { ...settled, id: 2, coolingW: null })).toBe('冷氣')
   })
 })

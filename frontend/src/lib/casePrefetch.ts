@@ -138,6 +138,7 @@ export function prefetchQuoteCase(caseId: number): void {
     casePageApi.listCabinets(caseId)
     casePageApi.listLights(caseId)
     casePageApi.listDoors(caseId)
+    casePageApi.listAircons(caseId)
     casePageApi.getSurfaces(caseId)
   })
 }

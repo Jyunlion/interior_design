@@ -7,6 +7,7 @@ import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import DoorLineText from './DoorLineText.tsx'
+import AirconLineText from './AirconLineText.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
@@ -80,6 +81,14 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
           <>
             <DoorLineText line={door} />
             <ClientNote text={door.clientNote} />
+          </>
+        )}
+      </Lines>
+      <Lines title="冷氣" lines={space.aircons}>
+        {(aircon) => (
+          <>
+            <AirconLineText line={aircon} />
+            <ClientNote text={aircon.clientNote} />
           </>
         )}
       </Lines>

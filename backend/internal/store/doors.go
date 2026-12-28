@@ -39,6 +39,9 @@ var doorList = clientList[Door, DoorLine]{
 
 const doorSpecColumns = `space, kind, place, quantity, width_cm, height_cm, opening, swing, finish, lock, stopper, note`
 
+const doorJSON = `'id', r.id, 'space', r.space, 'kind', r.kind, 'place', r.place, 'quantity', r.quantity, 'widthCm', r.width_cm, 'heightCm', r.height_cm,
+			'opening', r.opening, 'swing', r.swing, 'finish', r.finish, 'lock', r.lock, 'stopper', r.stopper, 'note', r.note`
+
 type DoorSpec struct {
 	Space    string `json:"space"`
 	Kind     string `json:"kind"`

@@ -1,8 +1,8 @@
 import { request } from './request.ts'
-import type { NeedLandingInput, DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
+import type { AirconInput, AirconList, NeedLandingInput, DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
 import { casePageApi } from './casePage.ts'
 import { api } from './client.ts'
-import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needLandingInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, doorInput, doorsInput } from './pageInputs.ts'
+import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needLandingInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, airconInput, airconsInput, doorInput, doorsInput } from './pageInputs.ts'
 
 export const needsApi = {
   list: (caseId: number) => request<NeedList>('GET', `/cases/${caseId}/needs`),
@@ -66,6 +66,17 @@ export const doorsApi = {
   share: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/share`),
   markReviewed: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/reviewed`),
   recordReminder: api.recordDoorsReminder,
+}
+
+export const airconsApi = {
+  list: casePageApi.listAircons,
+  add: (caseId: number, aircons: AirconInput[]) => request<AirconList>('POST', `/cases/${caseId}/aircons`, airconsInput({ aircons })),
+  update: (id: number, input: AirconInput) => request<AirconList>('PUT', `/aircons/${id}`, airconInput(input)),
+  remove: (id: number) => request<AirconList>('DELETE', `/aircons/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/aircons/sources`),
+  share: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/share`),
+  markReviewed: (caseId: number) => request<AirconList>('POST', `/cases/${caseId}/aircons/reviewed`),
+  recordReminder: api.recordAirconsReminder,
 }
 
 export const surfacesApi = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinalDesign, Furnishing, HandbookChoices, Light, SpaceChoice, SpaceSheet } from '../api/types.ts'
-import { cabinetOf, doorOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
+import { cabinetOf, doorOf, airconOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { type Book, buildBook, chosenRooms, contentKey, openCount, openOnPaper, partsIn, toggled, wordsFor } from './handbook.ts'
 
 const choiceOf = (id: number, location: string, item: string, change: Partial<SpaceChoice> = {}): SpaceChoice => ({ id, location, item, spec: '', trade: '木作', options: 1, status: 'confirmed', photoIds: [], ...change })
@@ -33,6 +33,7 @@ describe('buildBook', () => {
             cabinets: [cabinetOf(21, '衣櫃', 240), cabinetOf(22, '床頭櫃', null)],
             lights: [lightOf(61, '崁燈', { quantity: 4 }), lightOf(62, '燈條')],
             doors: [doorOf(71, '房間門', '往內推，鉸鏈在左', { lock: '水平鎖 NT$ 900' }), doorOf(72, '穀倉門', '')],
+            aircons: [airconOf(71, '壁掛式', 3600, { outdoor: '後陽台 NT$ 900' }), airconOf(72, '吊隱式', null)],
             outlets: [outletOf(31, '床頭', 60), outletOf(32, '冷氣', null)],
             items: [itemOf(41, '冰箱', true, ['width'])],
             needs: [needOf(51, '化妝桌')],
@@ -49,11 +50,12 @@ describe('buildBook', () => {
     expect(rowsIn(book, 'cabinets')?.map(([title]) => title)).toEqual(['衣櫃'])
     expect(rowsIn(book, 'lights')).toEqual([['崁燈', '', '×4']])
     expect(rowsIn(book, 'doors')).toEqual([['房間門', '單開，往內推，鉸鏈在左・木紋美耐板・鎖 水平鎖', '寬 90 × 高 210 cm']])
+    expect(rowsIn(book, 'aircons')).toEqual([['壁掛式', '床尾上方・室外機在後陽台・自然排水・220V 專用迴路', '3.6 kW']])
     expect(rowsIn(book, 'outlets')).toEqual([['床頭', '雙插座', '×1・離地 60 cm']])
     expect(blockIn(book, 'sizes')).toBeUndefined()
     const [{ name, items }] = openOnPaper(book.open, everything, wordsFor('client', ''))
-    expect([name, ...items.map(({ title, paper }) => `${title} ${paper}`)]).toEqual(['主臥', '牆面 還沒選', '壁板 等確認', '床頭櫃 尺寸還沒定', '冷氣 高度還沒定', '燈條 長度還沒定', '穀倉門 開向還沒定', '冰箱 尺寸還沒定'])
-    expect(openCount(book.open)).toBe(8)
+    expect([name, ...items.map(({ title, paper }) => `${title} ${paper}`)]).toEqual(['主臥', '牆面 還沒選', '壁板 等確認', '床頭櫃 尺寸還沒定', '冷氣 高度還沒定', '燈條 長度還沒定', '穀倉門 開向還沒定', '吊隱式冷氣 規格還沒定完', '冰箱 尺寸還沒定'])
+    expect(openCount(book.open)).toBe(9)
   })
 
   it('shows a piece of furniture once, with neither its budget nor its price', () => {

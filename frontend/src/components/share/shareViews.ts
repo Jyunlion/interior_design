@@ -18,6 +18,7 @@ export const NeedsView = lazyPage(() => import('./NeedsView.tsx'))
 export const OutletsView = lazyPage(() => import('./OutletsView.tsx'))
 export const LightsView = lazyPage(() => import('./LightsView.tsx'))
 export const DoorsView = lazyPage(() => import('./DoorsView.tsx'))
+export const AirconsView = lazyPage(() => import('./AirconsView.tsx'))
 export const CabinetsView = lazyPage(() => import('./CabinetsView.tsx'))
 export const DocumentView = lazyPage(() => import('./DocumentView.tsx'))
 export const DrawingApprovalView = lazyPage(() => import('./DrawingApprovalView.tsx'))
@@ -51,6 +52,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   cabinets: CabinetsView,
   lights: LightsView,
   doors: DoorsView,
+  aircons: AirconsView,
   document: DocumentView,
   drawing_approval: DrawingApprovalView,
   crew: CrewView,

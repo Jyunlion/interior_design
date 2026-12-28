@@ -30,6 +30,7 @@ export const caseParts = [
   'cabinets',
   'lights',
   'doors',
+  'aircons',
   'surfaces',
   'measurements',
   'photo-dimensions',

@@ -1,7 +1,7 @@
 import { caseLookbackPath } from './caseLookbackPath.ts'
 import type { Case } from '../api/types.ts'
 
-export type ListKind = 'needs' | 'outlets' | 'lights' | 'doors' | 'cabinets'
+export type ListKind = 'needs' | 'outlets' | 'lights' | 'doors' | 'aircons' | 'cabinets'
 
 export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`

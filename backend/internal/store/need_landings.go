@@ -19,6 +19,7 @@ const (
 	LandingOutlet    LandingKind = "outlet"
 	LandingLight     LandingKind = "light"
 	LandingDoor      LandingKind = "door"
+	LandingAircon    LandingKind = "aircon"
 	LandingItem      LandingKind = "item"
 	LandingWish      LandingKind = "wish"
 	LandingDrawing   LandingKind = "drawing"
@@ -35,6 +36,7 @@ const landingStands = `CASE l.kind
 	WHEN '` + string(LandingOutlet) + `' THEN EXISTS (SELECT 1 FROM case_outlets t WHERE t.id = l.target_id AND t.case_id = l.case_id)
 	WHEN '` + string(LandingLight) + `' THEN EXISTS (SELECT 1 FROM case_lights t WHERE t.id = l.target_id AND t.case_id = l.case_id)
 	WHEN '` + string(LandingDoor) + `' THEN EXISTS (SELECT 1 FROM case_doors t WHERE t.id = l.target_id AND t.case_id = l.case_id)
+	WHEN '` + string(LandingAircon) + `' THEN EXISTS (SELECT 1 FROM case_aircons t WHERE t.id = l.target_id AND t.case_id = l.case_id)
 	WHEN '` + string(LandingItem) + `' THEN EXISTS (SELECT 1 FROM client_supplied_items t WHERE t.id = l.target_id AND t.case_id = l.case_id)
 	WHEN '` + string(LandingDrawing) + `' THEN EXISTS (SELECT 1 FROM case_documents t WHERE t.group_id = l.target_id AND t.case_id = l.case_id)
 	ELSE EXISTS (SELECT 1 FROM material_selections t WHERE t.case_id = l.case_id AND t.location = l.space AND t.item = l.name)
@@ -147,6 +149,11 @@ func doorLanding(id int64, spec DoorSpec) LandingThing {
 		Facts: written(times(spec.Quantity), numbered("寬", spec.WidthCm, " cm"), numbered("高", spec.HeightCm, " cm"), spec.Opening, spec.Swing, spec.Finish, labelled("鎖：", spec.Lock), labelled("門止：", spec.Stopper))}
 }
 
+func airconLanding(id int64, spec AirconSpec) LandingThing {
+	return LandingThing{Kind: LandingAircon, ID: id, Space: spec.Space, Name: namedByUse(spec.Place, spec.Kind),
+		Facts: written(times(spec.Quantity), coolingText(spec.CoolingW), labelled("室外機：", spec.Outdoor), spec.Drain, spec.Power)}
+}
+
 type landingItem struct {
 	Name     string `json:"name"`
 	Quantity int    `json:"quantity"`
@@ -206,6 +213,7 @@ const landingThingsQuery = `
 	UNION ALL SELECT 'light', id, json_build_object('space', space, 'kind', kind, 'quantity', quantity, 'lengthCm', length_cm, 'watts', watts, 'kelvin', kelvin, 'purpose', purpose, 'model', model) FROM case_lights WHERE case_id = ?
 	UNION ALL SELECT 'door', id, json_build_object('space', space, 'kind', kind, 'place', place, 'quantity', quantity, 'widthCm', width_cm, 'heightCm', height_cm, 'opening', opening, 'swing', swing,
 		'finish', finish, 'lock', lock, 'stopper', stopper) FROM case_doors WHERE case_id = ?
+	UNION ALL SELECT 'aircon', id, json_build_object('space', space, 'kind', kind, 'place', place, 'quantity', quantity, 'coolingW', cooling_w, 'outdoor', outdoor, 'drain', drain, 'power', power) FROM case_aircons WHERE case_id = ?
 	UNION ALL SELECT 'item', id, json_build_object('name', name, 'quantity', quantity, 'brand', brand_model, 'note', spec_note, 'widthMm', width_mm, 'depthMm', depth_mm, 'heightMm', height_mm)
 		FROM client_supplied_items WHERE case_id = ? AND selection_id IS NULL
 	UNION ALL SELECT 'drawing', group_id, json_build_object('title', title, 'version', version) FROM case_documents d WHERE case_id = ? AND category = '` + string(DocumentDrawing) + `'
@@ -273,6 +281,8 @@ func (found *needSurroundings) read(row rowScanner) error {
 		things, err = decodedLanding(raw, withID(id, lightLanding))
 	case LandingDoor:
 		things, err = decodedLanding(raw, withID(id, doorLanding))
+	case LandingAircon:
+		things, err = decodedLanding(raw, withID(id, airconLanding))
 	case LandingItem:
 		things, err = decodedLanding(raw, withID(id, itemLanding))
 	case LandingDrawing:

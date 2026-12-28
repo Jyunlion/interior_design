@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { doorOf } from '../test/spaces.ts'
+import { airconOf } from '../test/spaces.ts'
 import type { AgreedDesign, AgreedSelection, CabinetLine, ClientTodo, OutletLine } from '../api/types.ts'
 import { settledDesign, spaceSummary } from './agreedDesign.ts'
 import { outletsTotalText } from './outlets.ts'
@@ -19,7 +20,7 @@ function selection(patch: Partial<AgreedSelection>): AgreedSelection {
 }
 
 function design(patch: Partial<AgreedDesign>, room: Partial<AgreedDesign['spaces'][number]> = {}): AgreedDesign {
-  return { spaces: [{ space: '客廳', selections: [], cabinets: [], lights: [], doors: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
+  return { spaces: [{ space: '客廳', selections: [], cabinets: [], lights: [], doors: [], aircons: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
 }
 
 function todo(patch: Partial<ClientTodo>): ClientTodo {
@@ -52,6 +53,13 @@ describe('settledDesign', () => {
     const { agreed, open } = settledDesign(design({}, { doors }), { todos: [], doors: { title: '室內門表', confirmedAt: at, token: 'd' } })
     expect(spaceSummary(agreed.spaces[0])).toBe('室內門 2')
     expect(open).toMatchObject([{ title: '室內門 3 項', names: '客廳 穀倉門（開向還沒定）、客廳 浴室門（尺寸還沒定）、客廳 想要拉門（設計師整理中）', token: 'd' }])
+  })
+
+  it('treats an air conditioner without a size or a drain as open', () => {
+    const aircons = [airconOf(1, '壁掛式', 3600, { quantity: 2 }), airconOf(2, '吊隱式', null, { drain: '' }), airconOf(3, '業主想加', null, { place: '書房很熱' })]
+    const { agreed, open } = settledDesign(design({}, { aircons }), { todos: [], aircons: { title: '冷氣配置表', confirmedAt: at, token: 'd' } })
+    expect(spaceSummary(agreed.spaces[0])).toBe('冷氣 2')
+    expect(open).toMatchObject([{ title: '冷氣 2 項', names: '客廳 吊隱式・床尾上方（大小、排水還沒定）、客廳 書房很熱（設計師整理中）', token: 'd' }])
   })
 
   it('counts outlets by quantity, the way the outlet list does', () => {

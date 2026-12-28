@@ -71,7 +71,7 @@ type Props<S, I, L> = {
   crew?: { news: ListCrews; redo: string; held: boolean }
   quote?: (list: S) => ReactNode
   spaceNote?: (space: string, list: S) => ReactNode
-  extraNotices?: (list: S) => SheetNotice[]
+  extraNotices?: (list: S, run: RunChange<S>) => SheetNotice[]
 }
 
 function ClientListPage<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: Props<S, I, L>) {
@@ -280,7 +280,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
     ...(changes.length > 0 && !overdue ? [changesNotice(list, changes, props.editedHint)] : []),
     ...(overdue ? [reminderNotice({ waiting, name, changes, message: props.reminder(messageCase, shareUrl(waiting.token ?? '')), sending: props.sharing || Boolean(crewNews), onRemind: props.onRemind })] : []),
     ...gapNotices(props.gaps(items), openRow),
-    ...(props.extraNotices?.(list) ?? []),
+    ...(props.extraNotices?.(list, run) ?? []),
   ]
   const stack = <SheetNotices notices={mostUrgentFirst(notices)}>{props.quote?.(list)}</SheetNotices>
 

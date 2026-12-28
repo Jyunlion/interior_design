@@ -50,8 +50,10 @@ type CaseRecords struct {
 	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
 	Lights               []Light               `json:"lights"`
 	Doors                []Door                `json:"doors"`
+	Aircons              []Aircon              `json:"aircons"`
 	LightConfirmations   []LightConfirmation   `json:"lightConfirmations"`
 	DoorConfirmations    []DoorConfirmation    `json:"doorConfirmations"`
+	AirconConfirmations  []AirconConfirmation  `json:"airconConfirmations"`
 	Surfaces             []SurfaceFinish       `json:"surfaces"`
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
@@ -132,8 +134,10 @@ type caseRecordSets struct {
 	cabinetConfirmations byCase[CabinetConfirmation]
 	lights               byCase[Light]
 	doors                byCase[Door]
+	aircons              byCase[Aircon]
 	lightConfirmations   byCase[LightConfirmation]
 	doorConfirmations    byCase[DoorConfirmation]
+	airconConfirmations  byCase[AirconConfirmation]
 	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
@@ -244,8 +248,10 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		},
 		func() (err error) { sets.lights, err = s.listLights(ctx, scope); return err },
 		func() (err error) { sets.doors, err = s.listDoors(ctx, scope); return err },
+		func() (err error) { sets.aircons, err = s.listAircons(ctx, scope); return err },
 		func() (err error) { sets.lightConfirmations, err = s.listLightConfirmations(ctx, scope); return err },
 		func() (err error) { sets.doorConfirmations, err = s.listDoorConfirmations(ctx, scope); return err },
+		func() (err error) { sets.airconConfirmations, err = s.listAirconConfirmations(ctx, scope); return err },
 		func() (err error) { sets.surfaces, err = s.listSurfaceFinishes(ctx, scope); return err },
 		func() (err error) { sets.listAsks, err = s.listClientListAsks(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
@@ -318,8 +324,10 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
 		Lights:               sets.lights.of(caseID),
 		Doors:                sets.doors.of(caseID),
+		Aircons:              sets.aircons.of(caseID),
 		LightConfirmations:   sets.lightConfirmations.of(caseID),
 		DoorConfirmations:    sets.doorConfirmations.of(caseID),
+		AirconConfirmations:  sets.airconConfirmations.of(caseID),
 		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),

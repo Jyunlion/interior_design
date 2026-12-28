@@ -1,4 +1,4 @@
-import type { CabinetInput, DoorInput, LineItem } from '../api/types.ts'
+import type { CabinetInput, DoorInput, AirconInput, LineItem } from '../api/types.ts'
 
 export type PlainTerm = { term: string; meaning: string }
 
@@ -28,6 +28,9 @@ const terms: (PlainTerm & { found: RegExp })[] = [
   { term: '粉光', found: /粉光/, meaning: '水泥表面抹細抹平的最後一層，之後可以上漆或鋪木地板' },
   { term: '洩水', found: /洩水/, meaning: '地面做一點斜度，讓水流向排水孔' },
   { term: '批土', found: /批土/, meaning: '上漆前用補土把凹洞和接縫補平' },
+  { term: '吊隱式', found: /吊隱/, meaning: '冷氣藏在天花板裡，只看得到出風口，要留可以打開的維修孔' },
+  { term: '嵌入式', found: /[嵌崁]入式/, meaning: '冷氣機身藏在天花板裡，面板和天花板齊平，往四邊吹' },
+  { term: '排水器', found: /排水器/, meaning: '水沒辦法自己往下流時，用小馬達把冷氣的水抽走；運轉時有一點聲音' },
   { term: '專用迴路', found: /專用?迴路|專電/, meaning: '從電箱單獨拉一條線，只給一台電器用' },
   { term: '才', found: /每\s*才|\d\s*才(?![能會可有是])/, meaning: '面積單位，1 才是 30.3 × 30.3 公分，36 才等於 1 坪' },
   { term: '尺', found: /每\s*尺|\d\s*尺(?!寸)/, meaning: '台尺，1 尺是 30.3 公分；櫃子常用寬度幾尺來計價' },
@@ -45,6 +48,10 @@ export function cabinetTexts({ name, kind, form, door, board, hardware, interior
 
 export function doorTexts({ kind, place, swing, finish, lock, stopper, note }: DoorInput): string[] {
   return [kind, place, swing, finish, lock, stopper, note]
+}
+
+export function airconTexts({ kind, place, outdoor, drain, power, note }: AirconInput): string[] {
+  return [kind, place, outdoor, drain, power, note]
 }
 
 export function itemTexts({ name, brandModel, note, unit }: Pick<LineItem, 'name' | 'brandModel' | 'note' | 'unit'>): string[] {

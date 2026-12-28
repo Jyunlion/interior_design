@@ -1,8 +1,8 @@
-import type { Cabinet, CaseSpaces, ClientItem, Door, Measurement, Need, Outlet, SpaceSheet, SurfaceFinish } from '../api/types.ts'
+import type { Cabinet, CaseSpaces, ClientItem, Door, Aircon, Measurement, Need, Outlet, SpaceSheet, SurfaceFinish } from '../api/types.ts'
 
 export function spaceOf(name: string, change: Partial<SpaceSheet> = {}): SpaceSheet {
   return {
-    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], doors: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
+    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], doors: [], aircons: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
   }
 }
 
@@ -25,6 +25,10 @@ export const outletOf = (id: number, purpose: string, heightCm: number | null, c
 
 export const doorOf = (id: number, kind: string, swing: string, change: Partial<Door> = {}): Door => ({
   id, space: '主臥', kind, place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing, finish: '木紋美耐板', lock: '', stopper: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '', ...change,
+})
+
+export const airconOf = (id: number, kind: string, coolingW: number | null, change: Partial<Aircon> = {}): Aircon => ({
+  id, space: '主臥', kind, place: '床尾上方', quantity: 1, coolingW, outdoor: '後陽台', drain: '自然排水', power: '220V 專用迴路', alsoCools: '', westSun: false, topFloor: false, note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '', ...change,
 })
 
 export const itemOf = (id: number, name: string, needsSize: boolean, gaps: ClientItem['size']['gaps'] = []) =>

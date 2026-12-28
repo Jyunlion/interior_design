@@ -142,7 +142,7 @@ func contractInstallments(installments []domain.QuoteInstallment, triggers Miles
 	return shown
 }
 
-var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表", FinalLights: "燈具表", FinalDoors: "室內門表"}
+var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表", FinalLights: "燈具表", FinalDoors: "室內門表", FinalAircons: "冷氣配置表"}
 
 func (found finalSources) contractAttachments() []ContractAttachment {
 	attachments := []ContractAttachment{}
@@ -150,7 +150,7 @@ func (found finalSources) contractAttachments() []ContractAttachment {
 		attachments = append(attachments, ContractAttachment{Kind: FinalQuote, Title: "報價單", Version: quote.Version, At: quote.ConfirmedAt})
 	}
 	settled := found.settledRecords()
-	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalLights, FinalCabinets, FinalDoors} {
+	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalLights, FinalCabinets, FinalDoors, FinalAircons} {
 		for _, record := range settled[kind] {
 			if record.InPerson {
 				continue
