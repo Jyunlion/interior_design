@@ -1,9 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Case, DesignStage } from '../../api/types.ts'
-import { bookedLater, type DesignStepTarget, designStepTarget, isSettledStep, nextStepLabel, nextStepText, noNextStepText } from '../../lib/designStage.ts'
+import { bookedLater, type DesignStepTarget, designStepTarget, nextStepLabel, nextStepText, noNextStepText } from '../../lib/designStage.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
-import '../../styles/design-stage.css'
+import DesignStageBar from './DesignStageBar.tsx'
 
 type Props = { caseData: Case; stage: DesignStage; onShowTab: (tab: string) => void; onReturn: () => void }
 
@@ -22,7 +22,6 @@ function OpenStep({ target, className, onShowTab, children }: OpenProps) {
 }
 
 function DesignStageBlock({ caseData, stage, onShowTab, onReturn }: Props) {
-  const settled = stage.steps.filter(isSettledStep).length
   const next = stage.steps.find(({ key }) => key === stage.next)
   const booked = bookedLater(stage)
   const refresh = useLatestCallback(onReturn)
@@ -38,11 +37,7 @@ function DesignStageBlock({ caseData, stage, onShowTab, onReturn }: Props) {
   }
   return (
     <section className="design-stage" aria-label="設計階段">
-      <div className="design-stage__bar" role="img" aria-label={`設計階段 ${settled}/${stage.steps.length}`}>
-        {stage.steps.map((step) => (
-          <span key={step.key} className={`design-stage__part${isSettledStep(step) ? ' design-stage__part--settled' : step.key === stage.next ? ' design-stage__part--next' : ''}`} />
-        ))}
-      </div>
+      <DesignStageBar stage={stage} />
       {next ? (
         <OpenStep target={designStepTarget(caseData.id, next)} className="design-stage__next" onShowTab={onShowTab}>
           <span>

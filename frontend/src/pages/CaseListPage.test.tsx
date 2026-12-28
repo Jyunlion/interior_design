@@ -235,7 +235,10 @@ describe('CaseListPage today tasks', () => {
     const dropped = { ...makeCase(23, '沒談成', 0), archivedAt: '2026-11-01T00:00:00Z' }
     stubApi([1, 2, 3, 4].map((id) => makeCase(id, `林宅${id}`, 0)), {}, { archived: [done(21), done(22), dropped] })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '已完工' }))
+    fireEvent.click(await screen.findByRole('button', { name: '設計中' }))
+    expect(screen.getByRole('link', { name: '排在一起看，誰會拖到開工 ›' })).toHaveAttribute('href', '/design-board')
+    fireEvent.click(screen.getByRole('button', { name: '已完工' }))
+    expect(screen.queryByRole('link', { name: '排在一起看，誰會拖到開工 ›' })).not.toBeInTheDocument()
     expect(await screen.findByText('已完工的 2 案都在「已封存」。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '看已封存案件' }))
     expect(await screen.findByText('沒談成')).toBeInTheDocument()

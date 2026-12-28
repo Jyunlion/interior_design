@@ -117,6 +117,7 @@ func globalPaths(today time.Time) []string {
 		"/api/todos/due",
 		"/api/client-intakes",
 		"/api/leads",
+		"/api/design-board",
 		"/api/day-reminders?day=" + today.AddDate(0, 0, 1).Format(time.DateOnly),
 		"/api/appointments?from=" + from + "&to=" + to,
 		"/api/studio",

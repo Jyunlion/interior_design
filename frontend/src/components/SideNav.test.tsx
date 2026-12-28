@@ -61,7 +61,7 @@ describe('SideNav', () => {
     openAt('/')
     await within(await nav()).findByRole('link', { name: '收支' })
 
-    expect(labels(await nav())).toEqual(['案件', '收支', '素材庫', '搜尋', '工班行程', '還沒到場的料', '洽談中的客人', '師傅通訊錄', '工作室資料'])
+    expect(labels(await nav())).toEqual(['案件', '收支', '素材庫', '搜尋', '工班行程', '還沒到場的料', '洽談中的客人', '設計中的案件', '師傅通訊錄', '工作室資料'])
     expect(screen.getAllByRole('navigation', { name: '主要導覽' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: '快速新增' })).toHaveLength(1)
   })

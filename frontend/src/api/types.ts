@@ -5778,3 +5778,27 @@ export type StorageCheck = {
   needs: Need[]
   rooms: string[]
 }
+export type DesignBoardGroup = 'holds_up' | 'designer' | 'client'
+
+export type DesignBoardDeadline = { kind: 'design_step' | 'decide' | 'order' | 'start'; on: string; name?: string }
+
+export type DesignBoardHoldUp = { kind: 'building' | 'design' | 'decide' | 'order'; startOn?: string; readyOn?: string; orderBy?: string; name?: string; trade?: string; scheduled?: boolean }
+
+export type DesignBoardEntry = {
+  case: Case
+  group: DesignBoardGroup
+  waitingFor: 'client' | 'designer'
+  days: number
+  idle?: boolean
+  signed?: boolean
+  lead?: Lead
+  stage?: DesignStage
+  waiting?: CaseClientTodo
+  waitingCount?: number
+  unsent?: CaseClientTodo
+  startOn?: string
+  deadline?: DesignBoardDeadline
+  holdUp?: DesignBoardHoldUp
+}
+
+export type DesignBoard = { cases: DesignBoardEntry[] }
