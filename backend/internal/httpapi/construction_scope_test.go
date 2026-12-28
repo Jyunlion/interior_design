@@ -1,17 +1,22 @@
 package httpapi
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
+	"github.com/Jyunlion/interior_design/backend/internal/storetest"
 )
 
 type scopeFixture struct {
+	db       *sql.DB
 	tc       *testClient
 	client   *testClient
 	caseID   int64
@@ -20,7 +25,22 @@ type scopeFixture struct {
 
 func newScopeFixture(t *testing.T, trades ...string) *scopeFixture {
 	t.Helper()
-	tc := newTestClient(t)
+	url := storetest.SchemaURL(t)
+	db, err := sql.Open("pgx", url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	photos, err := blob.NewDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataStore, err := store.Open(context.Background(), url, photos)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = dataStore.Close() })
+	tc := newTestClientWithStore(t, dataStore)
 	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -31,7 +51,7 @@ func newScopeFixture(t *testing.T, trades ...string) *scopeFixture {
 	tc.confirmedQuoteVersion(caseID, items...)
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
-	return &scopeFixture{tc: tc, client: tc.anonymous(), caseID: caseID, progress: "/api/share/" + link.Token}
+	return &scopeFixture{db: db, tc: tc, client: tc.anonymous(), caseID: caseID, progress: "/api/share/" + link.Token}
 }
 
 func (f *scopeFixture) finish(trade, startsOn, endsOn string) int64 {
@@ -97,8 +117,13 @@ func TestDesignerDeclaresConstructionFinished(t *testing.T) {
 	f := newScopeFixture(t, "泥作", "窗簾")
 	tiler := f.finish("泥作", "2026-12-21", "2026-12-23")
 	f.client.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", f.caseID), store.ConstructionFinishedInput{Finished: true}, http.StatusUnauthorized, nil)
+	curtains := f.tc.assign(f.caseID, store.CrewAssignmentInput{Trade: "窗簾", StartsOn: "2026-12-28", EndsOn: "2026-12-28"})
 	f.confirm(tiler, false)
 	f.declareFinished(true, http.StatusConflict)
+	f.tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d", curtains), nil, http.StatusNoContent, nil)
+	f.declareFinished(true, http.StatusOK)
+	f.expect("a report the designer never checked", stageFinished)
+	f.declareFinished(false, http.StatusOK)
 	f.confirm(tiler, true)
 	f.expect("before declaring", stageUnscheduled, "窗簾")
 	f.declareFinished(true, http.StatusOK)
@@ -117,16 +142,34 @@ func TestDesignerDeclaresConstructionFinished(t *testing.T) {
 	}
 }
 
-func TestCaseSentToAcceptanceDoesNotGoBack(t *testing.T) {
+func TestSendingTheAcceptanceLinkDoesNotSayTheWorkIsDone(t *testing.T) {
 	t.Parallel()
 	f := newScopeFixture(t, "木作", "泥作")
 	f.finish("木作", "2026-12-21", "2026-12-23")
-	var link shareLinkResponse
-	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", f.caseID), nil, http.StatusOK, &link)
+	link := f.acceptanceLink()
 	f.expect("a prepared link is not sent yet", stageUnscheduled, "泥作")
-	f.tc.do(http.MethodPost, "/api/share-links/"+link.Token+"/sent", nil, http.StatusNoContent, nil)
-	f.expect("the acceptance link went out", stageFinished)
-	f.client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	f.sent(link.Token)
+	f.expect("only the progress was sent", stageUnscheduled, "泥作")
+	f.declareFinished(true, http.StatusOK)
+	f.expect("the designer says it is done", stageFinished)
+	f.sign(link.Token, http.StatusOK)
+	f.expect("accepted", stageAccepted)
+}
+
+func TestAcceptanceSentBeforeThisRuleStaysDone(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "木作", "泥作")
+	f.finish("木作", "2026-12-21", "2026-12-23")
+	link := f.acceptanceLink()
+	f.sent(link.Token)
+	if _, err := f.db.Exec(`UPDATE share_links SET sent_means_done = TRUE WHERE token = $1`, link.Token); err != nil {
+		t.Fatal(err)
+	}
+	f.expect("an old sent link", stageFinished)
+	if again := f.acceptanceLink(); again.WorkLeft != nil || again.Token != link.Token {
+		t.Fatalf("opening an old sent link again: %+v", again)
+	}
+	f.sign(link.Token, http.StatusOK)
 	f.expect("accepted", stageAccepted)
 }
 

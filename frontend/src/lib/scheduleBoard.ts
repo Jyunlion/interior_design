@@ -1,7 +1,8 @@
 import type { Appointment, OpenMaterialOrder, ScheduledCrew, ScheduleSite, WorkCalendar } from '../api/types.ts'
 import { proposedEnd } from './crewReschedule.ts'
-import { addDays, doneOnDay, formatDayRange, offDayOf, scheduledCrewsOnDay } from './schedule.ts'
 import { addWorkingDays, crewCalendar, datesBetween, offReason } from './workCalendar.ts'
+import { addDays, formatDayRange } from './dateText.ts'
+import { offDayOf, doneOnDay, scheduledCrewsOnDay } from './crewsOnDay.ts'
 
 export type BoardDay = { date: string; off: string; free: boolean }
 
@@ -142,7 +143,7 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
       deliveries: items.flatMap(({ orders, start, span, lane }) => (orders ? { orders, start, span, lane } : [])),
       lanes: Math.max(1, ...items.map(({ lane }) => lane + 1)),
       days: dates.map((date, index) => {
-        const off = offReason(calendar, date) || (visits.map((visit) => offDayOf(visit.crew, date)?.reason).find(Boolean) ?? '')
+        const off = offReason(calendar, date) || (visits.map(({ crew }) => (crew.coveredDays?.some((day) => day.date === date) ? '' : offDayOf(crew, date)?.reason)).find(Boolean) ?? '')
         const covered = visits.some((visit) => visit.start <= index && index < visit.start + visit.span)
         return { date, off, free: caseId > 0 && !off && !covered && date >= today }
       }),

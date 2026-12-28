@@ -35,6 +35,7 @@ type meetingLists struct {
 	Needs    []NeedLine    `json:"needs"`
 	Outlets  []OutletLine  `json:"outlets"`
 	Cabinets []CabinetLine `json:"cabinets"`
+	Lights   []LightLine   `json:"lights"`
 	Sizes    []MeetingSize `json:"sizes"`
 }
 
@@ -163,6 +164,9 @@ func currentMeetingLists(ctx context.Context, tx *Tx, caseID int64) (lists meeti
 	if lists.Cabinets, err = linesOf(ctx, tx, cabinetList, caseID); err != nil {
 		return lists, err
 	}
+	if lists.Lights, err = linesOf(ctx, tx, lightList, caseID); err != nil {
+		return lists, err
+	}
 	items, err := queryClientItemsIn(ctx, tx, `case_id = ?`, caseID)
 	for _, item := range items {
 		if item.NeedsSize {
@@ -176,6 +180,7 @@ func (changes *MeetingChanges) keepDifferences() {
 	changes.Before.Needs, changes.After.Needs = differing(changes.Before.Needs, changes.After.Needs)
 	changes.Before.Outlets, changes.After.Outlets = differing(changes.Before.Outlets, changes.After.Outlets)
 	changes.Before.Cabinets, changes.After.Cabinets = differing(changes.Before.Cabinets, changes.After.Cabinets)
+	changes.Before.Lights, changes.After.Lights = differing(changes.Before.Lights, changes.After.Lights)
 	changes.Before.Sizes, changes.After.Sizes = differing(changes.Before.Sizes, changes.After.Sizes)
 }
 

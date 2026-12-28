@@ -2,6 +2,7 @@ import type { ProposalOption } from '../../api/types.ts'
 import { askAgainLabel, changeReasons, maxReplyComment, noneFits, noneFitsLabel } from '../../lib/proposals.ts'
 import type { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import FamilyNames from '../FamilyNames.tsx'
 
 export type ProposalAnswer = { optionId: number; reasons: string[]; comment: string }
 
@@ -11,6 +12,7 @@ type Props = {
   options: ProposalOption[]
   answer: ProposalAnswer
   marked: string
+  likedBy?: (optionId: number) => string
   field: ReturnType<typeof useFieldError<ProposalField>>
   onChange: (change: Partial<ProposalAnswer>) => void
 }
@@ -19,7 +21,7 @@ function toggled(reasons: string[], reason: string): string[] {
   return reasons.includes(reason) ? reasons.filter((other) => other !== reason) : [...reasons, reason]
 }
 
-function ProposalChoice({ options, answer, marked, field, onChange }: Props) {
+function ProposalChoice({ options, answer, marked, likedBy, field, onChange }: Props) {
   const single = options.length === 1
   const asking = answer.optionId === noneFits
   const choices = [...options.map(({ id, name }) => ({ id, label: single ? '可以，照這個方向' : name })), { id: noneFits, label: single ? askAgainLabel : noneFitsLabel }]
@@ -41,6 +43,7 @@ function ProposalChoice({ options, answer, marked, field, onChange }: Props) {
               />
               <strong>{label}</strong>
             </span>
+            <FamilyNames text={likedBy?.(id) ?? ''} />
           </label>
         ))}
         <ErrorText message={field.message('option')} id={field.errorId('option')} />

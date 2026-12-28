@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { needsApi } from '../api/client.ts'
+import { needsApi } from '../api/clientLists.ts'
 
 export function useNeedSpaces(caseId: number, editing: boolean): string[] {
   const [spaces, setSpaces] = useState<string[]>([])

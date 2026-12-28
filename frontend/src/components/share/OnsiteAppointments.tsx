@@ -1,6 +1,5 @@
-import { appointmentCalendarUrl } from '../../api/client.ts'
 import type { ShareAppointment } from '../../api/types.ts'
-import { appointmentWhen, upcomingAppointments } from '../../lib/appointments.ts'
+import { appointmentWhen } from '../../lib/appointments.ts'
 import { awaitsReply } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
@@ -9,6 +8,8 @@ import AppointmentSummary from './AppointmentSummary.tsx'
 import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { appointmentCalendarUrl } from '../../api/shareUrls.ts'
+import { upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 type Props = UpdateProps & { appointments: ShareAppointment[] }
 

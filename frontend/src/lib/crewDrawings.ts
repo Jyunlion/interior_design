@@ -1,4 +1,4 @@
-import type { CaseDocument } from '../api/types.ts'
+import type { CaseDocument, CrewDrawingNames } from '../api/types.ts'
 import { sameTrade } from './tradeKey.ts'
 
 const namedDrawings = 3
@@ -24,6 +24,10 @@ export function drawingsForCrew(drawings: CaseDocument[], trade: string): CrewDr
     }
   }
   return groups
+}
+
+export function mentionsDrawings({ drawings = [], hasDrawings = false }: CrewDrawingNames): boolean {
+  return hasDrawings || drawings.length > 0
 }
 
 export function crewDrawingLine(titles: string[]): string {

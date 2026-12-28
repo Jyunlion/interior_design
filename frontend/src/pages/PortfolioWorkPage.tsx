@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { portfolioApi } from '../api/portfolio.ts'
 import type { PairablePhoto, PortfolioAgreementInput, PortfolioConsent, PortfolioWork } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -21,6 +20,7 @@ import { revealPanel } from '../lib/reveal.ts'
 import { differs, useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/portfolio.css'
+import { errorMessage } from '../api/request.ts'
 
 type Start = { work: PortfolioWork | null; draft: WorkDraft; caseId: number; casePhotos: PairablePhoto[]; consent: PortfolioConsent }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { mapHref } from '../../lib/contactLinks.ts'
@@ -16,6 +15,9 @@ import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
 import '../../styles/crew-link.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { crewScheduleCalendarUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
 
@@ -86,6 +88,21 @@ function VisitCalendar({ visit }: { visit: CrewScheduleVisit }) {
         </p>
       )}
     </div>
+  )
+}
+
+function CalledOffCard({ visit }: Pick<VisitCardProps, 'visit'>) {
+  return (
+    <li className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
+      <p className="crew-hero__trade">
+        {visit.trade}・{visit.caseName}
+        <span className="badge badge--warning">不用進場了</span>
+      </p>
+      <p className="crew-hero__dates crew-hero__dates--off">
+        <DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} />
+      </p>
+      <p>設計師取消了這次進場，不用過來。</p>
+    </li>
   )
 }
 
@@ -162,15 +179,15 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   const finished = schedule.finished ?? []
 
   async function confirmVisit(visit: CrewScheduleVisit) {
-    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
+    onUpdated(await crewShareApi.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
   }
 
   async function reportLabor(visit: CrewScheduleVisit, workers: number) {
-    onUpdated(await api.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
+    onUpdated(await crewShareApi.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
   }
 
   async function saveInsurance(input: CrewInsuranceInput) {
-    onUpdated(await api.setCrewScheduleInsurance(token, input))
+    onUpdated(await crewShareApi.setCrewScheduleInsurance(token, input))
   }
 
   return (
@@ -183,9 +200,13 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
       ) : (
         <ul className="stack crew-schedule" aria-label="接下來的進場">
-          {schedule.visits.map((visit) => (
-            <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
-          ))}
+          {schedule.visits.map((visit) =>
+            visit.calledOff ? (
+              <CalledOffCard key={visit.id} visit={visit} />
+            ) : (
+              <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
+            ),
+          )}
         </ul>
       )}
       <VisitsWithNothingUrgent visits={finished} />

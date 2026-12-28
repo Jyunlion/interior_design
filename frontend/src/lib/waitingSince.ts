@@ -1,6 +1,6 @@
 import type { CaseSummary } from '../api/types.ts'
 import { daysWaitingSince } from './clientReminders.ts'
-import type { TaskGroup } from './todayTasks.ts'
+import type { TaskGroup } from './taskOrder.ts'
 
 export const longWaitDays = 7
 

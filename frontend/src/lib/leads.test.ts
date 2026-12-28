@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Lead, LeadActionKind } from '../api/types.ts'
+import type { Appointment, Lead, LeadActionKind } from '../api/types.ts'
 import { leadAction, leadNextText } from './leadActions.ts'
 import { answeredIntakeIds, leadDetails, leadIdleText, leadYearText, nextLeadMeeting, staleLeads } from './leads.ts'
 
@@ -94,6 +94,9 @@ describe('lead texts', () => {
   it('tells the next meeting after tomorrow, which today and tomorrow do not list', () => {
     const meeting = (startsOn: string, name: string): Lead => ({ ...base, name, nextAppointment: { startsOn, startsAt: '14:00', title: '第一次見面' } as Lead['nextAppointment'] })
     expect(nextLeadMeeting([meeting('2026-12-30', '王宅'), meeting('2026-12-28', '林宅'), meeting('2026-12-23', '張宅')], '2026-12-22')).toBe('12/28（一） 14:00 林宅')
+    const shown = { startsOn: '2026-12-28', caseId: 7 } as Appointment
+    expect(nextLeadMeeting([meeting('2026-12-28', '林宅')], '2026-12-22', shown)).toBe('')
+    expect(nextLeadMeeting([meeting('2026-12-28', '林宅')], '2026-12-22', { ...shown, caseId: 8 })).toBe('12/28（一） 14:00 林宅')
     expect(nextLeadMeeting([meeting('2026-12-23', '張宅'), base], '2026-12-22')).toBe('')
   })
 })

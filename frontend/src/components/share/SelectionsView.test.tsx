@@ -45,6 +45,17 @@ describe('SelectionsView', () => {
     expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
+  it('never shows a moved or cancelled day that has already passed', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
+    const dated = (id: number, item: string, by: string, changedFrom: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
+    render(<SelectionsView token="tok" selections={[dated(2, '門檻', '2027-01-03', '2027-01-01'), dated(3, '地磚', '', '2027-01-02')]} onUpdated={vi.fn()} />)
+    const [passed, cancelled] = screen.getAllByRole('group')
+    expect(passed).toHaveTextContent('門檻要先訂貨，麻煩您先選這項')
+    expect(cancelled).toHaveTextContent('原本的決定期限取消了，不用趕')
+    expect(document.body.textContent).not.toMatch(/1\/[123]（/)
+    vi.useRealTimers()
+  })
+
   it('shows the most urgent item first with the day to decide it', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const dated = (id: number, item: string, by: string, changedFrom?: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
@@ -95,7 +106,7 @@ describe('SelectionsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: /選項 B/ }))
     expect(total).toHaveTextContent('合計加 NT$ 9,000')
     expect(total).toHaveTextContent('另外 1 項設計師還沒寫價差，沒算在內。')
-    expect(total).toHaveTextContent('要等您在變更單上簽名才算數')
+    expect(total).toHaveTextContent('會寫進報價，等您簽名才算數')
   })
 
   it('lets the client dislike every option of one item and confirm the others with a comment', async () => {
@@ -114,6 +125,27 @@ describe('SelectionsView', () => {
     expect(sent).toEqual([
       { name: '林先生', choices: [2], replies: [{ selectionId: 1, none: true, comment: '想要淺一點' }, { selectionId: 2, none: false, comment: '縫隙填深灰' }], seen: ['主臥/地板', '浴室/壁磚'] },
     ])
+  })
+
+  it('says what a swap changes from and to, and lets the client keep the original', async () => {
+    const original: Selection = { ...selection(1, '客廳', '地板', '超耐磨'), status: 'confirmed', confirmedAt: '2026-12-20T00:00:00Z', priceDelta: 12000 }
+    const next: Selection = { ...selection(2, '客廳', '地板', '海島型'), priceDelta: 8000 }
+    const kept: Selection = { ...next, status: 'declined', rejectedAt: '2026-12-22T00:00:00Z', rejectedBy: '林先生' }
+    const sent = stubConfirm([original, kept])
+    const view = render(<SelectionsView token="tok" selections={[original, next]} onUpdated={vi.fn()} />)
+    const item = screen.getByRole('group', { name: /客廳・地板/ })
+    expect(item).toHaveTextContent('原本：超耐磨')
+    expect(item).toHaveTextContent('改成：海島型比原本減 NT$ 4,000')
+    fireEvent.click(screen.getByRole('radio', { name: /換成這款/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('您選的和原本相比，合計減 NT$ 4,000')
+    fireEvent.click(screen.getByRole('radio', { name: '不換了，維持原本的' }))
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
+    expect(screen.getByText('送出後照原本的做，設計師會看到您的回覆。')).toBeTruthy()
+    fireEvent.submit(screen.getByLabelText('您的姓名').closest('form')!)
+    await vi.waitFor(() => expect(sent).toEqual([{ name: '林先生', choices: [], replies: [{ selectionId: 2, none: true, comment: '' }], seen: ['客廳/地板'] }]))
+    view.rerender(<SelectionsView token="tok" selections={[original, kept]} onUpdated={vi.fn()} />)
+    expect(await screen.findByRole('list', { name: '維持原本的選材', hidden: true })).toHaveTextContent('您看過「海島型」，決定不換。')
+    expect(screen.queryByRole('list', { name: '設計師再找的選材', hidden: true })).toBeNull()
   })
 
   it('sends only the answered items, then says what was confirmed and what still waits', async () => {

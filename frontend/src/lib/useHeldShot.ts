@@ -5,7 +5,7 @@ import type { QuickKind } from './quickDrafts.ts'
 
 type Value = Record<string, unknown>
 
-export type HeldShot = { url: string; onlyHere: boolean; change: (value: Value) => void; finish: () => Promise<void> }
+export type HeldShot = { url: string; onlyHere: boolean; change: (value: Value) => void; addPhoto: (file: File) => Promise<boolean>; finish: () => Promise<void> }
 
 type Held = { url: string; record: Promise<KeptRecord> }
 
@@ -34,9 +34,9 @@ export function useHeldShot(kind: QuickKind, target: { id: number; name: string 
     [],
   )
 
-  async function take(file: File, value: Value) {
-    const photo = await shrinkPhoto(file)
-    const record = keepRecord(kind, target, value, [photo])
+  async function take(file: File, value: Value, more: File[] = []) {
+    const [photo, ...others] = await Promise.all([file, ...more].map((each) => shrinkPhoto(each)))
+    const record = keepRecord(kind, target, value, [photo, ...others])
     const taken = { url: URL.createObjectURL(photo), record }
     show(taken)
     const { onPhone } = await record
@@ -49,6 +49,10 @@ export function useHeldShot(kind: QuickKind, target: { id: number; name: string 
     url: held.url,
     onlyHere,
     change: (value) => void held.record.then((record) => record.change(value)),
+    addPhoto: async (file) => {
+      const photo = await shrinkPhoto(file)
+      return (await held.record).addPhoto(photo)
+    },
     finish: async () => (await held.record).finish(),
   }
 

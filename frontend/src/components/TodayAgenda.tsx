@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Appointment, Case } from '../api/types.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { formatDay, offCasesOnDay } from '../lib/schedule.ts'
-import { agendaRows, type AgendaRow } from '../lib/todayAgenda.ts'
-import { useLoaded } from '../lib/useLoaded.ts'
+import { agendaRows, nextVisit, nextVisitText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
+import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import AgendaLink from './AgendaLink.tsx'
 import MoreRows from './MoreRows.tsx'
 import '../styles/today-agenda.css'
+import { formatDay } from '../lib/dateText.ts'
+import { offCasesOnDay } from '../lib/crewsOnDay.ts'
+import { wrapUpPath, wrapUpTime } from '../lib/wrapUpPath.ts'
 
 const rowsShown = 4
 
@@ -30,7 +32,7 @@ function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }
       </Link>
       {phone && (
         <span className="crew-row__actions">
-          <a className="button button--secondary button--small" href={`tel:${phone.number}`} aria-label={`撥打給${phone.who}`}>
+          <a className="button button--secondary button--small" href={`tel:${phone.number}`} data-call={`visit:${phone.visitId}`} aria-label={`撥打給${phone.who}`}>
             撥打
           </a>
         </span>
@@ -40,24 +42,31 @@ function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }
   )
 }
 
-function TodayAgenda({ cases }: { cases: Case[] }) {
+function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointment[]> }) {
   const today = todayInTaipei()
-  const visits = useLoaded(today, () => api.listAppointments(today, today))
   const crews = useLoaded(today, () => api.listSchedule(today, today))
   const [all, setAll] = useState(false)
   const failed = [visits, crews].filter(({ phase }) => phase === 'failed')
   const loading = visits.phase === 'loading' || crews.phase === 'loading'
   const rows = agendaRows(visits.value ?? [], crews.value ?? [], cases, today)
   const offCases = offCasesOnDay(crews.value ?? [], today)
-  const { first, hidden } = foldRows(rows, Math.max(rowsShown, visits.value?.length ?? 0))
+  const { first, hidden } = foldRows(rows, Math.max(rowsShown, rows.filter(({ visit }) => visit).length))
+  const siteList = siteListPath(visits.value ?? [], crews.value ?? [], today)
+  const next = nextVisit(visits.value ?? [], today)
+  const free = rows.length === 0 && !offCases
 
-  if (cases.length === 0 && rows.length === 0 && failed.length === 0) {
+  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !next) {
     return null
   }
   return (
     <section className="stack" aria-label="今天的行程">
       <div className="today-agenda__head">
         <h2 className="section-title">今天 {formatDay(today)}</h2>
+        {siteList && (
+          <Link className="today-agenda__more" to={siteList}>
+            到場清單 ›
+          </Link>
+        )}
         <Link className="today-agenda__more" to="/schedule">
           看兩週行程 ›
         </Link>
@@ -79,8 +88,21 @@ function TodayAgenda({ cases }: { cases: Case[] }) {
         </p>
       )}
       {failed.length === 0 && loading && rows.length === 0 && <p className="muted">讀取今天的行程…</p>}
-      {failed.length === 0 && !loading && rows.length === 0 && !offCases && <p className="muted">今天沒有排行程。</p>}
       {offCases && <p className="muted">今天不能施工：{offCases}</p>}
+      {failed.length === 0 && !loading && (free || next) && (
+        <p className="today-agenda__next">
+          <span className="muted">{free ? '今天沒有排行程' : '今天沒有約人'}</span>
+          {next && <Link to={visitPath(next)}>下一個約 {nextVisitText(next, today)} ›</Link>}
+        </p>
+      )}
+      {wrapUpTime() && (
+        <Link className="today-agenda__wrap-up" to={wrapUpPath}>
+          <span>
+            <strong>今天收尾</strong> 沒寫的、明天沒確認的
+          </span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      )}
     </section>
   )
 }

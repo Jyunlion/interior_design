@@ -126,8 +126,9 @@ func (s *Store) contractFacts(ctx context.Context, caseID int64) (ContractFacts,
 func contractInstallments(installments []domain.QuoteInstallment, triggers MilestoneTriggers, c Case) []ContractInstallment {
 	milestones := make([]PaymentMilestone, len(installments))
 	for i, installment := range installments {
-		milestones[i] = PaymentMilestone{Name: installment.Name, RetentionMonths: installment.RetentionMonths,
-			Trigger: &MilestoneTrigger{Kind: installment.After, ExpectedOn: triggers[installment.ID].Trigger.ExpectedOn}}
+		current := triggers[installment.ID]
+		milestones[i] = PaymentMilestone{Name: installment.Name, RetentionMonths: installment.RetentionMonths, planned: current.planned(),
+			Trigger: &MilestoneTrigger{Kind: installment.After, ExpectedOn: current.Trigger.ExpectedOn}}
 	}
 	shown := make([]ContractInstallment, len(installments))
 	for i, estimate := range billingEstimates(milestones, c.StartOn, c.FinishOn) {
@@ -140,7 +141,7 @@ func contractInstallments(installments []domain.QuoteInstallment, triggers Miles
 	return shown
 }
 
-var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表"}
+var contractListTitles = map[FinalKind]string{FinalNeeds: "需求清單", FinalOutlets: "開關插座表", FinalCabinets: "櫃體表", FinalLights: "燈具表"}
 
 func (found finalSources) contractAttachments() []ContractAttachment {
 	attachments := []ContractAttachment{}
@@ -148,7 +149,7 @@ func (found finalSources) contractAttachments() []ContractAttachment {
 		attachments = append(attachments, ContractAttachment{Kind: FinalQuote, Title: "報價單", Version: quote.Version, At: quote.ConfirmedAt})
 	}
 	settled := found.settledRecords()
-	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalCabinets} {
+	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalLights, FinalCabinets} {
 		for _, record := range settled[kind] {
 			if record.InPerson {
 				continue

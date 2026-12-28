@@ -139,4 +139,14 @@ describe('AnnualSummaryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '列印／存 PDF' }))
     expect(print).toHaveBeenCalled()
   })
+
+  it('shows studio costs in their own table only when there are any', async () => {
+    const withCosts: AnnualSummary = { ...summary, months: summary.months.map((month) => ({ ...month, studioCosts: 10000, afterStudioCosts: month.net - 10000 })), studioCosts: 120000, afterStudioCosts: 50000 }
+    stub((url) => (url.endsWith('2025') ? summary : withCosts))
+    renderPage('/money/year?year=2026')
+    const block = await screen.findByRole('region', { name: '工作室開銷' })
+    expect(within(block).getByRole('row', { name: '3 月 250,000 10,000 240,000' })).toBeInTheDocument()
+    expect(within(block).getByRole('row', { name: '合計 170,000 120,000 50,000' })).toBeInTheDocument()
+    expect(screen.getByLabelText('全年合計')).toHaveTextContent(/全年工作室開銷NT\$ 120,000扣掉工作室開銷後NT\$ 50,000/)
+  })
 })

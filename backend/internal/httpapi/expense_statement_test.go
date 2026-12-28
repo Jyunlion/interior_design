@@ -105,7 +105,46 @@ func TestExpenseStatementQueryCountDoesNotGrowWithLinesOrExpenses(t *testing.T) 
 		tc.addExpense(other, store.ExpenseInput{SpentOn: "2026-12-06", Payee: "阿明", Amount: 6000, Paid: true, PaidOn: "2026-12-07"})
 	}
 	many := queries(strings.Repeat("2026/12/05 特力屋 1,200\n2026/12/07 冠軍建材 5,000\n", 20))
-	if many != few || few > 3 {
-		t.Fatalf("POST /api/bank-statements/match-expenses ran %d queries with one expense and %d with many (budget 3)", few, many)
+	if many != few || few > 4 {
+		t.Fatalf("POST /api/bank-statements/match-expenses ran %d queries with one expense and %d with many (budget 4)", few, many)
+	}
+}
+
+func TestExpenseStatementKnowsStudioCosts(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC)
+	tc.login()
+	rent := tc.addStudioCost(store.StudioCostInput{Name: "房租", Amount: 35000, Day: 5, EveryMonths: 1, FromMonth: "2026-11"})
+	salary := tc.addStudioCost(store.StudioCostInput{Name: "助理薪水", Amount: 30000, Day: 5, EveryMonths: 1, FromMonth: "2026-12"})
+
+	lines := tc.matchExpenseStatement(strings.Join([]string{
+		"2026/11/05 跨行轉出 35,000 900,000 王房東",
+		"2026/12/18 跨行轉出 35,000 800,000 房租",
+		"2026/12/20 跨行轉出 30,000 770,000 林小姐",
+		"2026/12/21 跨行轉出 28,000 742,000 電腦公司",
+	}, "\n")).Lines
+	if len(lines) != 4 {
+		t.Fatalf("lines = %+v", lines)
+	}
+	for i, wantOn := range []string{"2026-11-05", "2026-12-05"} {
+		if got := lines[i]; got.Status != domain.ExpenseRecorded || got.Recorded.StudioCostID != rent || got.Recorded.PaidOn != wantOn || got.Recorded.Payee != "房租" {
+			t.Errorf("rent line %d = %+v %+v, want the rent of %s", i, got.Status, got.Recorded, wantOn)
+		}
+	}
+	if got := lines[2]; got.Status != domain.ExpensePossible || len(got.Possible) != 1 || got.Possible[0].StudioCostID != salary {
+		t.Errorf("unnamed transfer of the salary amount = %+v, want it offered as this month's salary", got)
+	}
+	if got := lines[3]; got.Status != domain.ExpenseMissing {
+		t.Errorf("computer = %+v, want nothing recorded yet", got)
+	}
+
+	computer := tc.addStudioCost(store.StudioCostInput{Name: "電腦公司", Amount: 28000, Day: 21, EveryMonths: 0, FromMonth: "2026-12"})
+	if got := tc.matchExpenseStatement("2026/12/21 跨行轉出 28,000 742,000 電腦公司").Lines[0]; got.Status != domain.ExpenseRecorded || got.Recorded.StudioCostID != computer {
+		t.Errorf("computer after recording it = %+v", got)
+	}
+	tc.payStudioCost(rent, "2026-12", 0)
+	if got := tc.matchExpenseStatement("2026/12/05 跨行轉出 35,000 800,000 房租").Lines[0]; got.Status != domain.ExpenseMissing {
+		t.Errorf("rent marked as not paid = %+v, want it unrecorded", got)
 	}
 }

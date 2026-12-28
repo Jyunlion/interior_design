@@ -16,11 +16,14 @@ export const ConstructionContractView = lazyPage(() => import('./ConstructionCon
 export const EstimateView = lazyPage(() => import('./EstimateView.tsx'))
 export const NeedsView = lazyPage(() => import('./NeedsView.tsx'))
 export const OutletsView = lazyPage(() => import('./OutletsView.tsx'))
+export const LightsView = lazyPage(() => import('./LightsView.tsx'))
 export const CabinetsView = lazyPage(() => import('./CabinetsView.tsx'))
 export const DocumentView = lazyPage(() => import('./DocumentView.tsx'))
 export const DrawingApprovalView = lazyPage(() => import('./DrawingApprovalView.tsx'))
 export const CrewView = lazyPage(() => import('./CrewView.tsx'))
 export const CrewPriceView = lazyPage(() => import('./CrewPriceView.tsx'))
+export const CrewAskView = lazyPage(() => import('./CrewAskView.tsx'))
+export const SiteWallView = lazyPage(() => import('./SiteWallView.tsx'))
 export const PunchView = lazyPage(() => import('./PunchView.tsx'))
 export const PeerView = lazyPage(() => import('./PeerView.tsx'))
 export const SelectionsView = lazyPage(() => import('./SelectionsView.tsx'))
@@ -45,10 +48,13 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   needs: NeedsView,
   outlets: OutletsView,
   cabinets: CabinetsView,
+  lights: LightsView,
   document: DocumentView,
   drawing_approval: DrawingApprovalView,
   crew: CrewView,
   crew_price: CrewPriceView,
+  crew_ask: CrewAskView,
+  site_wall: SiteWallView,
   punch: PunchView,
   peer: PeerView,
   selections: SelectionsView,

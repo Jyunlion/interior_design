@@ -1,5 +1,4 @@
 import { type PointerEvent, useMemo, useRef, useState } from 'react'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import type { ProposalColor } from '../api/types.ts'
 import { suggestedColorName } from '../lib/colorNames.ts'
 import { colorAt, dominantColors, type Pixels } from '../lib/dominantColors.ts'
@@ -8,6 +7,7 @@ import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useDialogKeys } from '../lib/useDialogKeys.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/photo-colors.css'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 type Point = { across: number; down: number }
 

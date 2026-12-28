@@ -1,4 +1,4 @@
-import { formatDayRange } from '../../lib/schedule.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 function DayRangeText({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
   return (

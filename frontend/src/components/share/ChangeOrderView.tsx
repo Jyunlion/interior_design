@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView, WorkCalendar } from '../../api/types.ts'
 import { addWorkingDays } from '../../lib/workCalendar.ts'
 import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
@@ -10,10 +9,9 @@ import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
-import { changeAmountText, changeOrderSummary, replyByText } from '../../lib/clientMessages.ts'
-import { formatDate, formatDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
+import { changeOrderSummary, replyByText } from '../../lib/clientMessages.ts'
+import { formatDate, formatDateTime, todayInTaipei, wholeAmounts, changeAmountText } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
@@ -23,6 +21,10 @@ import { itemTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import PrintSignatures from './PrintSignatures.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { shareSignatureUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
 
@@ -142,7 +144,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
       return
     }
     try {
-      const view = await api.rejectShare(token, name.trim(), reason)
+      const view = await shareApi.rejectShare(token, name.trim(), reason)
       rememberName(name)
       handleDecided(view)
     } catch (failure) {

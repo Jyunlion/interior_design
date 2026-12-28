@@ -1,17 +1,19 @@
 import { useSyncExternalStore, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
-import { formatDay } from '../../lib/schedule.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import { draftText, dropQuickDraft, opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { canSendLater, onQuickSend, sendAgain, sendingDraft } from '../../lib/quickSend.ts'
+import { wrapUpPath } from '../../lib/wrapUpPath.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import SpotReminder from '../spots/SpotReminder.tsx'
 import QuickIcon, { type QuickShape } from './QuickIcon.tsx'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = {
   chosen: { id: number; name: string } | undefined
   today: string
   onStart: (kind: QuickKind, files?: File[]) => void
+  onMeasure: (photo: File) => void
   onContinue: (draft: QuickDraft) => void
 }
 
@@ -82,7 +84,7 @@ function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'
   )
 }
 
-function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
+function QuickMenu({ chosen, today, onStart, onMeasure, onContinue }: Props) {
   const waiting = chosen === undefined
 
   function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
@@ -90,6 +92,14 @@ function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
     if (files.length > 0) {
       onStart('log', files)
     }
+  }
+
+  function handleMeasure(event: ChangeEvent<HTMLInputElement>) {
+    const [photo] = event.target.files ?? []
+    if (photo) {
+      onMeasure(photo)
+    }
+    event.target.value = ''
   }
 
   return (
@@ -105,6 +115,11 @@ function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
           <QuickIcon shape="log" />
           寫日誌
         </button>
+        <label className={`quick-tile${waiting ? ' is-disabled' : ''}`}>
+          <QuickIcon shape="measure" />
+          拍照標尺寸
+          <input className="visually-hidden" type="file" accept="image/*" capture="environment" disabled={waiting} onChange={handleMeasure} />
+        </label>
         {smallTiles.map(({ kind, label, shape }) => (
           <button key={kind} type="button" className="quick-tile" disabled={waiting} onClick={() => onStart(kind)}>
             <QuickIcon shape={shape} />
@@ -119,9 +134,14 @@ function QuickMenu({ chosen, today, onStart, onContinue }: Props) {
         )}
       </div>
       {chosen && <SpotReminder key={chosen.id} of={{ id: chosen.id, name: chosen.name, archivedAt: null }} today={today} />}
-      <Link className="button button--quiet button--block" to="/cases/new" replace>
-        ＋ 新增案件
-      </Link>
+      <div className="button-row button-row--split">
+        <Link className="button button--quiet" to="/cases/new" replace>
+          ＋ 新增案件
+        </Link>
+        <Link className="button button--quiet" to={wrapUpPath} replace>
+          今天收尾
+        </Link>
+      </div>
     </>
   )
 }

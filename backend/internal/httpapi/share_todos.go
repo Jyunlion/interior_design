@@ -32,6 +32,7 @@ const (
 	todoNeeds           clientTodoKind = "needs"
 	todoOutlets         clientTodoKind = "outlets"
 	todoCabinets        clientTodoKind = "cabinets"
+	todoLights          clientTodoKind = "lights"
 	todoItemSizes       clientTodoKind = "item_sizes"
 )
 
@@ -103,6 +104,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.DesignAgreements = shares.DesignAgreements
 	sources.Contracts = shares.Contracts
 	sources.NeedsShare, sources.OutletsShare, sources.CabinetsShare = shares.NeedsShare, shares.OutletsShare, shares.CabinetsShare
+	sources.LightsShare = shares.LightsShare
 	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
 		return nil
@@ -151,10 +153,37 @@ func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 	return todos
 }
 
+var askedAfterAcceptance = map[clientTodoKind]bool{
+	todoQuote:       true,
+	todoChangeOrder: true,
+	todoPayment:     true,
+	todoDesignFee:   true,
+	todoAdvance:     true,
+	todoSettlement:  true,
+	todoHandover:    true,
+	todoTask:        true,
+}
+
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := everyClientTodo(today, sources)
+	if sources.Case.AcceptedAt == nil {
+		return todos
+	}
+	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return !askedAfterAcceptance[todo.Kind] })
+}
+
+func neverConfirmedTodos(today string, sources clientTodoSources) []clientTodo {
+	if sources.Case.AcceptedAt == nil {
+		return nil
+	}
+	return slices.DeleteFunc(everyClientTodo(today, sources), func(todo clientTodo) bool { return askedAfterAcceptance[todo.Kind] })
+}
+
+func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 	todos := append(designAgreementTodos(today, sources.DesignAgreements), listTodo(todoNeeds, "依空間整理的需求", sources.NeedsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)
+	todos = append(todos, listTodo(todoLights, "燈具的種類和數量", sources.LightsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, askedProposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
@@ -305,11 +334,11 @@ func laterOf(a, b *time.Time) *time.Time {
 
 func acceptanceTodo(sources clientTodoSources) []clientTodo {
 	share := sources.AcceptanceShare
-	if sources.Case.AcceptedAt != nil || share.Token == "" {
+	if sources.Case.AcceptedAt != nil || share.Token == "" || share.WorkLeft != nil || share.OpenDefectReports > 0 {
 		return nil
 	}
 	fixed := 0
-	since := share.SharedAt
+	since := sentSince(sentSince(share.SharedAt, share.DoneAt), share.DefectsAnsweredAt)
 	for _, item := range sources.PunchItems {
 		if item.Status == store.PunchOpen {
 			return nil

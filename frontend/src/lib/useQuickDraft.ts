@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { KeptForm } from './keptForm.ts'
 import { isOnline } from './network.ts'
 import { loadQuickDraft, photoScopeOf, saveQuickDraft, type QuickDraft } from './quickDrafts.ts'
 import { canSendLater, closeRefused, closeSaved, deliver, holdDraft, keptPhotos, mayWorkLater, refusalText, type Saved } from './quickSend.ts'
 import { currentLogin } from './sessionHint.ts'
 import { useLatestCallback } from './useLatestCallback.ts'
+import { photosApi } from '../api/photos.ts'
 
 export type QuickPhase = 'editing' | 'photos' | 'offline' | 'saving'
 
@@ -72,7 +72,7 @@ export function useQuickDraft(draft: QuickDraft, target: { id: number; name: str
 
   const upload = useLatestCallback(async (file: File) => {
     const caseId = target.id
-    const photo = await api.uploadPhoto(caseId, file)
+    const photo = await photosApi.uploadPhoto(caseId, file)
     edit({ photoCases: { ...current.current.photoCases, [photo.id]: caseId } })
     return photo
   })

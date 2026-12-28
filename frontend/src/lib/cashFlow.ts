@@ -1,8 +1,8 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
 import { monthDay } from './dateText.ts'
-import { parseMoney, unbrokenMoney } from './format.ts'
-import { materialOrdersAnchor } from './materialOrders.ts'
+import { formatNearDate, unbrokenMoney } from './format.ts'
+import { studioCostPath } from './studioCosts.ts'
+import { materialOrdersAnchor, crewClaimsAnchor, installmentPath } from './casePlaces.ts'
 
 export type CashFlowMode = 'all' | 'confirmed'
 
@@ -28,14 +28,6 @@ export function weekBalances(weeks: CashFlowWeek[], openingBalance: number, mode
   })
 }
 
-export function firstShortfall(rows: WeekBalance[]): WeekBalance | null {
-  return rows.find((row) => row.balance < 0) ?? null
-}
-
-export function lowestBalance(rows: WeekBalance[]): number {
-  return rows.reduce((lowest, row) => Math.min(lowest, row.balance), Number.POSITIVE_INFINITY)
-}
-
 export function weekLabel(week: Pick<CashFlowWeek, 'start' | 'end'>): string {
   return `${monthDay(week.start)}–${monthDay(week.end)}`
 }
@@ -56,13 +48,21 @@ const kindLabels: Record<CashFlowKind, string> = {
   material: '照報價成本估',
   deposit: '押金預計退還',
   client_refund: '溢收還沒退給業主',
+  studio_cost: '工作室開銷',
+  advance: '代墊款',
+  archived_case: '封存案件',
 }
 
-export function outgoingParts(items: CashFlowItem[]): string[] {
+function kindLabel({ kind }: CashFlowItem): string {
+  return kindLabels[kind]
+}
+
+export function outgoingParts(items: CashFlowItem[], labelOf = kindLabel): string[] {
   return [false, true].flatMap((estimated) => {
     const totals = new Map<string, number>()
     for (const item of items.filter((i) => i.direction === 'out' && i.estimated === estimated)) {
-      totals.set(kindLabels[item.kind], (totals.get(kindLabels[item.kind]) ?? 0) + item.amount)
+      const label = labelOf(item) || kindLabel(item)
+      totals.set(label, (totals.get(label) ?? 0) + item.amount)
     }
     const parts = [...totals].map(([label, amount]) => `${label} ${unbrokenMoney(amount)}`)
     return parts.length > 0 ? [`${estimated ? '估計要付' : '確定要付'}：${parts.join('、')}`] : []
@@ -89,9 +89,19 @@ function agreedPayNote({ on, originalOn, payAt, paymentNote }: CashFlowItem): st
   return `談好的工錢，${day} ${payAt === 'entry' ? '進場' : '完工後'}付${terms}`
 }
 
+const lateReceipts: Partial<Record<CashFlowKind, { what: string; action: string }>> = { retention: { what: '保留款', action: '收' }, deposit: { what: '押金', action: '退' } }
+
+export function itemTitle({ caseName, label }: Pick<CashFlowItem, 'caseName' | 'label'>): string {
+  return [caseName, label].filter(Boolean).join('・')
+}
+
 export function itemNote(item: CashFlowItem): string {
   const day = monthDay(item.originalOn)
   const late = item.originalOn < item.on
+  if (item.longOverdueDays) {
+    const { what, action } = lateReceipts[item.kind] ?? { what: '', action: '收' }
+    return `${what}原應 ${formatNearDate(item.originalOn)} ${action}，過了 ${item.longOverdueDays} 天，先估兩週後收`
+  }
   if (item.overdue && item.kind === 'deposit') {
     return `押金逾期未退（原預計 ${monthDay(item.originalOn)} 退）`
   }
@@ -131,7 +141,13 @@ export function itemNote(item: CashFlowItem): string {
   return kindLabels[item.kind]
 }
 
-export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
+export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind' | 'milestoneId' | 'studioCostId'>): string {
+  if (item.studioCostId) {
+    return studioCostPath(item.studioCostId)
+  }
+  if (item.milestoneId) {
+    return installmentPath(item.caseId, item.milestoneId)
+  }
   if (item.kind === 'client_refund') {
     return `/cases/${item.caseId}/settlement`
   }
@@ -145,30 +161,4 @@ export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
   }
   const tab = tabs[item.kind] ?? 'payments'
   return `/cases/${item.caseId}?tab=${tab}`
-}
-
-export const openingBalanceKey = 'cashFlowOpeningBalance'
-
-export function loadOpeningBalance(): string {
-  try {
-    return localStorage.getItem(openingBalanceKey) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-export function saveOpeningBalance(text: string): void {
-  try {
-    if (text.trim() === '') {
-      localStorage.removeItem(openingBalanceKey)
-    } else {
-      localStorage.setItem(openingBalanceKey, text.trim())
-    }
-  } catch {
-    return
-  }
-}
-
-export function openingBalanceOf(text: string): number | null {
-  return text.trim() === '' ? 0 : parseMoney(text)
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { PaymentMilestone, Receivable } from '../../api/types.ts'
-import { installmentPath } from '../../lib/billingTrigger.ts'
 import { focusIsLost } from '../../lib/focus.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { newestPayment } from '../../lib/payments.ts'
+import { paymentsApi } from '../../api/payments.ts'
+import { errorMessage } from '../../api/request.ts'
+import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type Recorded = { receivable: Receivable; paid: PaymentMilestone }
 
@@ -27,7 +28,7 @@ function RecordedNotice({ recorded: { receivable, paid }, onUndone, onClose }: P
   async function undo(paymentId: number) {
     setPhase('undoing')
     try {
-      await api.deletePaymentRecord(paymentId, '記錯了，馬上復原')
+      await paymentsApi.deletePaymentRecord(paymentId, '記錯了，馬上復原')
       setError('')
       await onUndone()
       setPhase('undone')

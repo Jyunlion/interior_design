@@ -68,7 +68,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await expect(page.getByRole('button', { name: '送給業主簽認' })).toBeDisabled()
     await expect(page.getByText('還沒有項目，加了才能送給業主')).toBeInViewport()
     await openHome(page)
-    await expect(page.getByText('業主選的有價差，還沒開變更單').first()).toBeVisible()
+    await expect(page.getByText('業主選的比報價貴，還沒放進報價').first()).toBeVisible()
   })
 
   await test.step('the emptied draft is used again, and deleting it puts its difference back too', async () => {

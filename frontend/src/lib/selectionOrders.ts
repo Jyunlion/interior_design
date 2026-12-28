@@ -1,20 +1,15 @@
-import type { DueSelectionOrder, MaterialOrder, SelectionToOrder } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
+import type { MaterialOrder, SelectionToOrder } from '../api/types.ts'
+import { toVendor } from './myWords.ts'
 import { daysBetween } from './todos.ts'
+import { formatDay, addDays } from './dateText.ts'
+import { soonDays } from './selectionDecisions.ts'
 
-export const selectionOrdersAnchor = 'selections-to-order'
 export const maxLeadDays = 365
-
-export const soonDays = 3
-
-export function selectionOrdersPath(caseId: number): string {
-  return `/cases/${caseId}?tab=selections#${selectionOrdersAnchor}`
-}
 
 export type OrderChoice = 'order' | 'crew' | 'later'
 
-export function defaultChoice(selection: Pick<SelectionToOrder, 'priceUnsigned' | 'previouslyItem'>): OrderChoice {
-  return selection.priceUnsigned || selection.previouslyItem ? 'later' : 'order'
+export function defaultChoice(selection: Pick<SelectionToOrder, 'priceUnsigned' | 'previouslyItem' | 'changing'>): OrderChoice {
+  return selection.changing || selection.priceUnsigned || selection.previouslyItem ? 'later' : 'order'
 }
 
 export type VendorGroup<T> = { vendor: string; orders: T[] }
@@ -64,17 +59,6 @@ export function parseLeadDays(text: string): number | null {
   return days >= 1 && days <= maxLeadDays ? days : null
 }
 
-export function dueSelectionTiming([first]: DueSelectionOrder[], today: string): string {
-  if (!first.orderBy) {
-    return `${first.trade} ${formatDay(first.crewStartsOn)}進場，還沒填交期`
-  }
-  return first.orderBy < today ? `${formatDay(first.orderBy)}就該訂了` : `最晚 ${formatDay(first.orderBy)}訂`
-}
-
-export function dueSelectionTitle(due: DueSelectionOrder[]): string {
-  return due.length === 1 ? `選材該下訂：${due[0].name}` : `選材該下訂 ${due.length} 項`
-}
-
 type VendorOrder = Pick<MaterialOrder, 'item' | 'note' | 'crewStartsOn'>
 
 export function vendorOrderMessage(vendor: string, orders: VendorOrder[], address: string): string {
@@ -82,12 +66,12 @@ export function vendorOrderMessage(vendor: string, orders: VendorOrder[], addres
     const note = order.note.trim() ? `（${order.note.trim()}）` : ''
     return `${index + 1}. ${order.item}${note}${order.crewStartsOn ? `，${formatDay(order.crewStartsOn)}前要到` : ''}`
   })
-  return [
-    `${vendor.trim()}您好，想訂下面的材料：`,
+  return toVendor(vendor, [
+    '想訂下面的材料：',
     ...lines,
     ...(address.trim() ? [`送貨地點：${address.trim()}`] : []),
     '麻煩回覆有沒有貨、哪天可以送到，謝謝！',
-  ].join('\n')
+  ].join('\n'))
 }
 
 export function ordersToSend(orders: MaterialOrder[], today: string): VendorGroup<MaterialOrder>[] {

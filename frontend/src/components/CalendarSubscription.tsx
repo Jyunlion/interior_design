@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import { calendarFeedUrl, webcalUrl } from '../lib/calendarFeed.ts'
 import { copyText } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
+import { studioApi } from '../api/studio.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Confirming = 'reset' | 'disable' | null
 
@@ -14,7 +15,7 @@ function CalendarSubscription() {
   const [confirming, setConfirming] = useState<Confirming>(null)
 
   useEffect(() => {
-    api
+    studioApi
       .getCalendarFeed()
       .then((feed) => setToken(feed.token))
       .catch((failure) => setError(errorMessage(failure)))
@@ -34,10 +35,10 @@ function CalendarSubscription() {
     }
   }
 
-  const rotate = (done: string) => run(async () => (await api.rotateCalendarFeed()).token, done)
+  const rotate = (done: string) => run(async () => (await studioApi.rotateCalendarFeed()).token, done)
   const disable = () =>
     run(async () => {
-      await api.disableCalendarFeed()
+      await studioApi.disableCalendarFeed()
       return ''
     }, '已停止訂閱，舊網址已失效。')
 
@@ -48,8 +49,7 @@ function CalendarSubscription() {
   const url = token ? calendarFeedUrl(token) : ''
 
   return (
-    <section className="stack">
-      <h2 className="section-title">訂閱行事曆</h2>
+    <section className="stack" aria-label="訂閱行事曆">
       <p className="hint">師傅排程、開工與完工、請款到期、保固回訪和待辦期限，會自動更新到手機行事曆。</p>
       {token === '' && (
         <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => rotate('訂閱網址已產生，照下面的步驟加到手機行事曆。')}>

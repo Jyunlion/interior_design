@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import '../styles/case-cover.css'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 type Props = { photoId?: number; size: number; lazy?: boolean; children: ReactNode }
 

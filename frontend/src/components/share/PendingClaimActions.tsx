@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import { formatMoney, unbrokenMoney } from '../../lib/format.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = UpdateProps & { claim: { id: number; amount: number }; onCorrect: () => void }
 
@@ -16,7 +17,7 @@ function PendingClaimActions({ token, claim, onUpdated, onCorrect }: Props) {
   async function withdraw() {
     setBusy(true)
     try {
-      onUpdated(await api.withdrawCrewClaim(token, claim.id))
+      onUpdated(await crewShareApi.withdrawCrewClaim(token, claim.id))
     } catch (failure) {
       if (!(await reloadWhenChanged(failure))) {
         setError(errorMessage(failure))

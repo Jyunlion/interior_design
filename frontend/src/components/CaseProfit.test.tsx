@@ -1,10 +1,10 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../api/client.ts'
 import type { CaseProfit as Profit } from '../api/types.ts'
 import { makeProfit, makeTrade } from '../test/caseProfit.ts'
 import CaseProfit from './CaseProfit.tsx'
+import { expensesApi } from '../api/expenses.ts'
 
 const onSeen = vi.fn()
 
@@ -127,7 +127,7 @@ describe('CaseProfit', () => {
 
   it('marks a warning as seen once she opens the breakdown', async () => {
     const seen = { ...overspent, seenLevel: 'below_target' as const }
-    const post = vi.spyOn(api, 'seeCaseProfit').mockResolvedValue(seen)
+    const post = vi.spyOn(expensesApi, 'seeCaseProfit').mockResolvedValue(seen)
     show(overspent)
     expect(post).not.toHaveBeenCalled()
     await openFold()
@@ -136,7 +136,7 @@ describe('CaseProfit', () => {
   })
 
   it('opens from the reminder and records nothing when there is no change to see', async () => {
-    const post = vi.spyOn(api, 'seeCaseProfit').mockResolvedValue(null)
+    const post = vi.spyOn(expensesApi, 'seeCaseProfit').mockResolvedValue(null)
     show({ ...overspent, seenLevel: 'below_target' }, '/cases/7?tab=expenses#profit')
     await waitFor(() => expect(fold().open).toBe(true))
     expect(post).not.toHaveBeenCalled()

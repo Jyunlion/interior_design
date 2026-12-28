@@ -40,7 +40,7 @@ const delayRiskColumn = `
 		(SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'endsOn', ka.ends_on,
 			'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
 			ORDER BY ka.ends_on, ka.id)
-		FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ?)
+		FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ?)
 	END`
 
 func delayRiskArgs(now time.Time) []any {

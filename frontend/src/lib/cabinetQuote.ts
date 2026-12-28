@@ -1,4 +1,3 @@
-import { cabinetsApi } from '../api/client.ts'
 import type { CabinetInput, CatalogItem } from '../api/types.ts'
 import { cabinetForms, cabinetKinds, isRequested } from './cabinets.ts'
 import { normalizedName } from './catalogSuggestions.ts'
@@ -6,6 +5,7 @@ import { foldText } from './clientList.ts'
 import { formatQuantity } from './format.ts'
 import type { ListCount, ListedForQuote, QuoteChange, QuoteList } from './listQuote.ts'
 import { sameTrade } from './tradeKey.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 export const cmPerFoot = 30.3
 
@@ -99,5 +99,5 @@ export const cabinetQuote: QuoteList = {
   detailText: ({ spaces }) => spaces.map(({ space, count }) => `${space} 寬 ${count} cm`).join('、'),
   changeText,
   changeOrderLine: ({ kind, before, now, quoted, next, unit }) => `${kind} 寬 ${before} cm（${quoted} ${unit}）改成 ${now} cm（${next} ${unit}）`,
-  load: async (caseId) => measuredForQuote((await cabinetsApi.list(caseId)).cabinets),
+  load: async (caseId) => measuredForQuote((await casePageApi.listCabinets(caseId)).cabinets),
 }

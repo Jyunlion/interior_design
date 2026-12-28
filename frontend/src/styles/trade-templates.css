@@ -1,0 +1,113 @@
+.template-example {
+  border: 1px dashed var(--muted);
+  background: transparent;
+  color: var(--muted);
+}
+
+.template-add {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
+.template-new {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 1rem;
+}
+
+.template-saved {
+  margin: 0;
+  padding: 0 16px 10px;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+
+.template-editor {
+  padding: 4px 16px 16px;
+}
+
+.template-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.template-lines__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+
+.template-lines__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.template-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.template-line__write {
+  flex: 1;
+  min-width: 0;
+}
+
+.template-line__write textarea.input {
+  display: block;
+  min-height: 48px;
+  field-sizing: content;
+  resize: none;
+}
+
+.template-line__write .error-text {
+  margin: 4px 0 0;
+}
+
+.template-line__fixed {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.template-line__remove,
+.template-line__move {
+  flex: none;
+  min-width: 44px;
+  min-height: 48px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.template-line__remove {
+  margin-right: -12px;
+}
+
+.template-line__move {
+  min-width: 52px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.template-line__move:disabled {
+  color: var(--rule);
+  cursor: default;
+}
+
+.template-lines__add {
+  align-self: flex-start;
+  padding-inline: 0;
+}

@@ -136,7 +136,7 @@ func TestUsualItemsQueryCountDoesNotGrowWithPastQuotes(t *testing.T) {
 	}
 	few := queries()
 	addPast(6)
-	if many := queries(); many != few || many > 4 {
+	if many := queries(); many != few || many > 5 {
 		t.Fatalf("3 past quotes ran %d queries, 9 ran %d", few, many)
 	}
 }

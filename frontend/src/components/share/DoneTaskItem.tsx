@@ -1,7 +1,7 @@
-import { sharePhotoUrl } from '../../api/client.ts'
 import type { ClientDoneTask } from '../../api/types.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
 import { monthDay } from '../../lib/dateText.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 function DoneTaskItem({ token, task }: { token: string; task: ClientDoneTask }) {
   return (

@@ -42,3 +42,14 @@ func (s *Store) quoteClientContent(ctx context.Context, id int64) (string, error
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
+
+func (s *Store) contentIfWithdrawnBefore(ctx context.Context, id int64) (string, error) {
+	var withdrawn bool
+	if err := s.db.QueryRowContext(ctx, `SELECT withdrawn_content <> '' FROM quotes WHERE id = ?`, id).Scan(&withdrawn); err != nil {
+		return "", notFoundIfNoRows(err)
+	}
+	if !withdrawn {
+		return "", nil
+	}
+	return s.quoteClientContent(ctx, id)
+}

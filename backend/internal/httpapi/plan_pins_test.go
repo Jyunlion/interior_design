@@ -341,3 +341,67 @@ func TestAPictureMadeForTheDrawingListNeverReplacesTheChosenPage(t *testing.T) {
 		t.Errorf("documents = %+v", documents)
 	}
 }
+
+func (tc *testClient) earlierPins(documentID int64) store.EarlierPins {
+	tc.t.Helper()
+	var pins store.EarlierPins
+	tc.do(http.MethodGet, fmt.Sprintf("/api/documents/%d/earlier-pins", documentID), nil, http.StatusOK, &pins)
+	return pins
+}
+
+func TestAnOldVersionKeepsItsPinsAndSaysWhatChangedSince(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	fields := map[string]string{"title": "平面圖", "category": "drawing"}
+	first := tc.uploadDocument(caseID, fields, "image/png", planPNG, http.StatusCreated)
+	outlets := tc.addOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"), outletSpec("主臥", "單插", 1, 30, ""), outletSpec("書房", "網路", 1, 30, "")).Outlets
+	tc.pin(first, at(store.PlanOutlet, outlets[0].ID), http.StatusCreated)
+	tc.pin(first, at(store.PlanOutlet, outlets[1].ID), http.StatusCreated)
+	tc.pin(first, note("樑下 238"), http.StatusCreated)
+	pins := tc.pin(first, note("不動"), http.StatusCreated).Marks
+
+	fields["groupId"] = fmt.Sprint(first.GroupID)
+	second := tc.uploadDocument(caseID, fields, "image/png", planPNG+"2", http.StatusCreated)
+	if same := tc.earlierPins(first.ID); !same.Known || len(same.Marks) != 4 || len(same.Items) != 2 || len(same.Changes) != 0 {
+		t.Fatalf("right after the new version: %+v", same)
+	}
+
+	move := func(pin store.PlanPin, text string, by float64) {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/plan-pins/%d", pin.ID), store.PlanPinChangeInput{Note: text, X: pin.X + by, Y: pin.Y}, http.StatusOK, nil)
+	}
+	move(pins[0], "", 0.2)
+	move(pins[2], "樑下 235", 0)
+	move(pins[3], "不動", 0.01)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/plan-pins/%d", pins[1].ID), nil, http.StatusOK, nil)
+	tc.pin(second, at(store.PlanOutlet, outlets[2].ID), http.StatusCreated)
+
+	earlier := tc.earlierPins(first.ID)
+	got := []string{}
+	for _, change := range earlier.Changes {
+		got = append(got, fmt.Sprintf("%s %s %s", change.Change, change.Space, change.Title))
+	}
+	if want := []string{"moved 客廳 雙插 ×2", "relinked  樑下 235", "added 書房 網路 ×1", "removed 主臥 單插 ×1"}; !slices.Equal(got, want) {
+		t.Errorf("changes = %q, want %q", got, want)
+	}
+	if earlier.Marks[0].X != 0.25 || earlier.Marks[2].Note != "樑下 238" {
+		t.Errorf("the old version did not keep its own pins: %+v", earlier.Marks)
+	}
+	tc.do(http.MethodGet, fmt.Sprintf("/api/documents/%d/earlier-pins", second.ID), nil, http.StatusBadRequest, nil)
+}
+
+func TestVersionsFromBeforePinHistorySayTheyDoNotKnow(t *testing.T) {
+	t.Parallel()
+	tc := newBackupTestEnv(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	first := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "image/png", planPNG, http.StatusCreated)
+	tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing", "groupId": fmt.Sprint(first.GroupID)}, "image/png", planPNG+"2", http.StatusCreated)
+	if _, err := tc.db.Exec(`UPDATE case_documents SET version_pins = '' WHERE id = $1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if pins := tc.earlierPins(first.ID); pins.Known || pins.Marks == nil || pins.Changes == nil {
+		t.Errorf("unknown history = %+v", pins)
+	}
+}

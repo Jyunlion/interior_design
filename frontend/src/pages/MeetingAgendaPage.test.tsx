@@ -13,7 +13,7 @@ function Landed() {
   return <p>{pathname + search + hash}</p>
 }
 
-const nothing = { needs: [], outlets: [], cabinets: [], sizes: [] }
+const nothing = { needs: [], outlets: [], cabinets: [], lights: [], sizes: [] }
 const noChanges: MeetingChanges = { startedAt: '2026-12-24T06:00:00Z', before: nothing, after: nothing, proposals: [] }
 
 function show(agenda: Partial<MeetingAgenda>, { saveStatus = 200, view = '', changes = noChanges, chosen = agenda } = {}) {
@@ -169,4 +169,19 @@ it('sends her to the questions before the first meeting instead of saying nothin
   show({ firstMeeting: true })
   expect(await screen.findByRole('link', { name: /第一次見面要問的/ })).toHaveAttribute('href', '/cases/1/first-meeting?from=agenda')
   expect(screen.queryByText('沒有等業主決定的事。')).not.toBeInTheDocument()
+})
+
+it('lists the borrowed samples to bring, and nothing when there are none', async () => {
+  const piece = { vendor: '冠軍建材', returnOn: '2026-12-24', borrowedOn: '2026-12-10', caseId: 1, caseName: '林宅', selectionId: 0, selectionName: '', materialId: 0, materialName: '', photoId: 0, returnedAt: null }
+  show({ lines: [outlets], samples: [{ ...piece, id: 5, name: '灰色霧面' }, { ...piece, id: 6, name: '' }] })
+  const samples = await screen.findByRole('region', { name: '要帶的樣品' })
+  expect(within(samples).getByRole('heading', { name: '要帶的樣品 2 件' })).toBeInTheDocument()
+  expect(within(samples).getByRole('link', { name: /灰色霧面/ })).toHaveAttribute('href', '/catalog/materials/samples')
+  expect(within(samples).getByRole('link', { name: '＋ 再借' })).toHaveAttribute('href', '/catalog/materials/samples?item=new&case=1')
+})
+
+it('leaves the samples out when nothing is borrowed for the case', async () => {
+  show({ lines: [outlets] })
+  await screen.findByText('開關插座表')
+  expect(screen.queryByRole('region', { name: '要帶的樣品' })).toBeNull()
 })

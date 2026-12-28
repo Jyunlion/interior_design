@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { errorMessage } from '../api/client.ts'
 import { inspirationPhotoUrl, inspirationsApi } from '../api/inspirations.ts'
 import type { InspirationBatchInput } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -14,6 +13,7 @@ import { formatShortDateTime } from '../lib/format.ts'
 import { addedText, clearLocalInspirations, emptyInspirationBatch, loadLocalInspirations, maxInspirationBatch, saveLocalInspirations, takeChosenPhotos } from '../lib/inspirationBatch.ts'
 import { inspirationsPath } from '../lib/inspirationPlaces.ts'
 import '../styles/inspirations.css'
+import { errorMessage } from '../api/request.ts'
 
 function InspirationAddPage() {
   const navigate = useNavigate()

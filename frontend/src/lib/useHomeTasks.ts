@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, leadApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, Lead, TaskSnooze } from '../api/types.ts'
 import { todayInTaipei } from './format.ts'
-import { homeTasks, keepItems, type HomeItem, type HomeSources, type HomeTask } from './homeTasks.ts'
+import { asList, loadHomeSources, shownTasks } from './homeSources.ts'
+import type { HomeItem, HomeSources, HomeTask } from './homeTasks.ts'
 import { staleLeads } from './leads.ts'
-import { itemTarget, splitSnoozed, type SnoozedEntry, type SnoozeTarget } from './taskSnooze.ts'
+import { itemTarget, type SnoozedEntry, type SnoozeTarget } from './taskSnooze.ts'
 
 export type HomeTaskList = {
   visible: HomeTask[]
@@ -14,10 +15,6 @@ export type HomeTaskList = {
   leadsFailed: boolean
   snooze: (home: HomeTask, items: HomeItem[], until: string) => Promise<boolean>
   unsnooze: (target: SnoozeTarget) => Promise<boolean>
-}
-
-function listed<T>(loading: Promise<T[]>): Promise<T[]> {
-  return loading.then((list) => (Array.isArray(list) ? list : [])).catch(() => [])
 }
 
 function sameTarget(a: SnoozeTarget, b: SnoozeTarget): boolean {
@@ -37,27 +34,25 @@ export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
       return
     }
     const keep = (part: Partial<HomeSources>) => setSources((current) => ({ ...current, ...part }))
-    void listed(api.listDuePayables()).then((payables) => keep({ payables }))
-    void listed(api.listStopNotices()).then((notices) => keep({ notices }))
-    void listed(api.listOpenOverpayments().then((open) => open?.items ?? [])).then((overpayments) => keep({ overpayments }))
-    leadApi
-      .board()
+    loadHomeSources().forEach((load) => void load.then(keep, () => undefined))
+    api
+      .leadBoard()
       .then((board) => {
         const open = board.leads ?? []
         setLeads(open)
         keep({ leads: staleLeads(open) })
       })
       .catch(() => setLeadsFailed(true))
-    void listed(api.listDueTodos()).then((todos) => keep({ todos }))
-    void listed(api.listTaskSnoozes()).then((earlier) => setSnoozes((current) => [...earlier.filter((entry) => !current.some((own) => sameTarget(own, entry))), ...current]))
+    void api.listTaskSnoozes().then(
+      (earlier) => setSnoozes((current) => [...asList(earlier).filter((entry) => !current.some((own) => sameTarget(own, entry))), ...current]),
+      () => undefined,
+    )
   }, [enabled])
 
-  const { visible, snoozed } = useMemo(() => {
-    const everything = { ...sources, cases }
-    const all = enabled ? homeTasks(everything, today) : []
-    const split = splitSnoozed(all, snoozes, today)
-    return { visible: keepItems(all, (_, item) => !split.hidden.has(item), everything, today), snoozed: split.snoozed }
-  }, [cases, enabled, sources, snoozes, today])
+  const { visible, snoozed } = useMemo(
+    () => (enabled ? shownTasks({ ...sources, cases }, snoozes, today) : { visible: [], snoozed: [] }),
+    [cases, enabled, sources, snoozes, today],
+  )
 
   async function save(target: SnoozeTarget, until: string): Promise<boolean> {
     const next = { ...target, until }

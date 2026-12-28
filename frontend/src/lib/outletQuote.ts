@@ -1,4 +1,3 @@
-import { outletsApi } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
@@ -6,6 +5,7 @@ import { parseQuantity } from './format.ts'
 import type { ListCount, QuoteChange, QuoteList } from './listQuote.ts'
 import { countOutlets, outletUnit } from './outlets.ts'
 import { sameTrade } from './tradeKey.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 const outletTrade = '水電'
 
@@ -79,5 +79,5 @@ export const outletQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, unit, before, now }) => `${kind} ${before} ${unit}改成 ${now} ${unit}`,
-  load: async (caseId) => ({ counts: countOutlets((await outletsApi.list(caseId)).outlets), note: '' }),
+  load: async (caseId) => ({ counts: countOutlets((await casePageApi.listOutlets(caseId)).outlets), note: '' }),
 }

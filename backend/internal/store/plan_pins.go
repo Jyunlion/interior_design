@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -139,7 +140,7 @@ func (s *Store) changePlan(ctx context.Context, documentID int64, change func(*T
 	if err != nil {
 		return DrawingPlan{}, err
 	}
-	return s.DrawingPlan(ctx, drawing.caseID, drawing.groupID)
+	return answer(s, DrawingPlan{}, func() (DrawingPlan, error) { return s.DrawingPlan(ctx, drawing.caseID, drawing.groupID) })
 }
 
 func (s *Store) changePins(ctx context.Context, documentID int64, change func(*Tx, planDrawing) error) (DrawingPlan, error) {
@@ -152,49 +153,68 @@ func (s *Store) changePins(ctx context.Context, documentID int64, change func(*T
 }
 
 func (s *Store) AddPlanPin(ctx context.Context, documentID int64, input PlanPinInput) (DrawingPlan, error) {
-	input, err := input.normalized()
-	if err != nil {
-		return DrawingPlan{}, err
+	return s.AddPlanPins(ctx, documentID, []PlanPinInput{input})
+}
+
+func (s *Store) AddPlanPins(ctx context.Context, documentID int64, inputs []PlanPinInput) (DrawingPlan, error) {
+	pins := make([]PlanPinInput, len(inputs))
+	for i, input := range inputs {
+		pin, err := input.normalized()
+		if err != nil {
+			return DrawingPlan{}, err
+		}
+		pins[i] = pin
 	}
 	return s.changePins(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
 		var count, number int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(number), 0) + 1 FROM plan_pins WHERE drawing_group_id = ?`, drawing.groupID).Scan(&count, &number); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(number), 0) FROM plan_pins WHERE drawing_group_id = ?`, drawing.groupID).Scan(&count, &number); err != nil {
 			return fmt.Errorf("number plan pin: %w", err)
 		}
-		if count >= maxPinsPerDrawing {
+		if count+len(pins) > maxPinsPerDrawing {
 			return fmt.Errorf("%w: this drawing has too many pins", ErrInvalid)
 		}
-		columns, values := "", []any{drawing.caseID, drawing.groupID, number, input.Kind, input.Note, input.X, input.Y, s.timestamp(), s.timestamp()}
-		if target, ok := planPinTargets[input.Kind]; ok {
-			var owned bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+target.table+` WHERE id = ? AND case_id = ?)`, input.ItemID, drawing.caseID).Scan(&owned); err != nil {
-				return fmt.Errorf("find pinned item: %w", err)
-			}
-			if !owned {
-				return fmt.Errorf("%w: pinned item does not belong to this case", ErrInvalid)
-			}
-			columns, values = ", "+target.column, append(values, input.ItemID)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, note, x, y, created_at, updated_at`+columns+`) VALUES (`+strings.TrimPrefix(strings.Repeat(", ?", len(values)), ", ")+`)`, values...); err != nil {
-			return fmt.Errorf("insert plan pin: %w", err)
-		}
-		return nil
+		return s.insertPlanPins(ctx, tx, drawing, number+1, pins)
 	})
 }
 
-func (s *Store) documentOfPin(ctx context.Context, pinID int64) (int64, error) {
-	var documentID int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT d.id FROM plan_pins p JOIN case_documents d ON d.group_id = p.drawing_group_id WHERE p.id = ? ORDER BY d.version DESC LIMIT 1`, pinID).Scan(&documentID)
-	return documentID, notFoundIfNoRows(err)
+func (s *Store) insertPlanPins(ctx context.Context, tx *Tx, drawing planDrawing, from int, pins []PlanPinInput) error {
+	kinds := slices.Sorted(maps.Keys(planPinTargets))
+	columns, places := "", strings.Repeat(", ?", 9)
+	for _, kind := range kinds {
+		target := planPinTargets[kind]
+		columns, places = columns+", "+target.column, places+`, (SELECT id FROM `+target.table+` WHERE id = ? AND case_id = ?)`
+	}
+	rows, now := make([][]any, len(pins)), s.timestamp()
+	for i, pin := range pins {
+		rows[i] = []any{drawing.caseID, drawing.groupID, from + i, pin.Kind, pin.Note, pin.X, pin.Y, now, now}
+		for _, kind := range kinds {
+			itemID := int64(0)
+			if pin.Kind == kind {
+				itemID = pin.ItemID
+			}
+			rows[i] = append(rows[i], itemID, drawing.caseID)
+		}
+	}
+	marked, err := addRowsReturning(ctx, tx, "plan pins", `plan_pins (case_id, drawing_group_id, number, kind, note, x, y, created_at, updated_at`+columns+`)`, `(`+strings.TrimPrefix(places, ", ")+`)`,
+		`COALESCE(outlet_id, cabinet_id, selection_id, punch_item_id, photo_id, 0)`, rows)
+	if err != nil {
+		return err
+	}
+	for i, pin := range pins {
+		if pin.Kind != PlanNote && marked[i] == 0 {
+			return fmt.Errorf("%w: pinned item does not belong to this case", ErrInvalid)
+		}
+	}
+	return nil
 }
 
-func (s *Store) changePin(ctx context.Context, pinID int64, change func(*Tx) (sql.Result, error)) (DrawingPlan, error) {
-	documentID, err := s.documentOfPin(ctx, pinID)
-	if err != nil {
-		return DrawingPlan{}, err
-	}
+func (s *Store) placedPin(ctx context.Context, pinID int64) (documentID int64, kind PlanPinKind, err error) {
+	err = s.db.QueryRowContext(ctx,
+		`SELECT d.id, p.kind FROM plan_pins p JOIN case_documents d ON d.group_id = p.drawing_group_id WHERE p.id = ? ORDER BY d.version DESC LIMIT 1`, pinID).Scan(&documentID, &kind)
+	return documentID, kind, notFoundIfNoRows(err)
+}
+
+func (s *Store) changePin(ctx context.Context, documentID int64, change func(*Tx) (sql.Result, error)) (DrawingPlan, error) {
 	return s.changePins(ctx, documentID, func(tx *Tx, _ planDrawing) error {
 		result, err := change(tx)
 		if err != nil {
@@ -212,30 +232,33 @@ func (s *Store) ChangePlanPin(ctx context.Context, pinID int64, input PlanPinCha
 	if err := checkPlanSpot(input.X, input.Y); err != nil {
 		return DrawingPlan{}, err
 	}
-	var kind PlanPinKind
-	if err := s.db.QueryRowContext(ctx, `SELECT kind FROM plan_pins WHERE id = ?`, pinID).Scan(&kind); err != nil {
-		return DrawingPlan{}, notFoundIfNoRows(err)
+	documentID, kind, err := s.placedPin(ctx, pinID)
+	if err != nil {
+		return DrawingPlan{}, err
 	}
 	if err := checkPlanNote(kind, input.Note); err != nil {
 		return DrawingPlan{}, err
 	}
-	return s.changePin(ctx, pinID, func(tx *Tx) (sql.Result, error) {
+	return s.changePin(ctx, documentID, func(tx *Tx) (sql.Result, error) {
 		return tx.ExecContext(ctx, `UPDATE plan_pins SET x = ?, y = ?, note = ?, updated_at = ? WHERE id = ?`, input.X, input.Y, input.Note, s.timestamp(), pinID)
 	})
 }
 
 func (s *Store) DeletePlanPin(ctx context.Context, pinID int64) (DrawingPlan, error) {
-	return s.changePin(ctx, pinID, func(tx *Tx) (sql.Result, error) {
+	documentID, _, err := s.placedPin(ctx, pinID)
+	if err != nil {
+		return DrawingPlan{}, err
+	}
+	return s.changePin(ctx, documentID, func(tx *Tx) (sql.Result, error) {
 		return tx.ExecContext(ctx, `DELETE FROM plan_pins WHERE id = ?`, pinID)
 	})
 }
 
 func (s *Store) MarkPlanPinsChecked(ctx context.Context, documentID int64) (DrawingPlan, error) {
-	return s.changePlan(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET pins_unchecked = FALSE WHERE id = ?`, documentID); err != nil {
-			return fmt.Errorf("mark plan pins checked: %w", err)
-		}
-		return releaseCrewPins(ctx, tx, drawing.groupID)
+	return s.changePlan(ctx, documentID, func(tx *Tx, _ planDrawing) error {
+		tx.later(`UPDATE case_documents SET pins_unchecked = FALSE WHERE id = ?`, documentID)
+		tx.later(releaseCheckedPins, documentID)
+		return nil
 	})
 }
 

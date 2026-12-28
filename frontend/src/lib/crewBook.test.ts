@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewBookEntry, CrewBookVisit, CrewContact, CrewContactAssignment } from '../api/types.ts'
-import { crewListings, crewSections, crewWhereabouts, splitWork, stripMondays, stripSpans, tradeChoices } from './crewBook.ts'
+import { crewListings, crewSections, crewWhereabouts, stripMondays, stripSpans, tradeChoices, workAhead } from './crewBook.ts'
 
 const today = '2026-12-25'
 
@@ -79,14 +79,13 @@ describe('crewSections', () => {
   })
 })
 
-describe('splitWork', () => {
-  it('keeps unfinished visits ahead in date order and everything else in the past', () => {
+describe('workAhead', () => {
+  it('keeps unfinished visits of open cases in date order', () => {
     const work = (id: number, startsOn: string, endsOn: string, more: Partial<CrewContactAssignment> = {}): CrewContactAssignment => ({ ...visit(startsOn, endsOn), id, doneAt: null, archived: false, ...more })
-    const { ahead, past } = splitWork(
+    const ahead = workAhead(
       [work(1, '2027-01-05', '2027-01-06'), work(2, '2026-12-24', today), work(3, '2027-01-02', '2027-01-03', { archived: true }), work(4, '2026-12-24', today, { doneAt: '2026-12-24T09:00:00Z' }), work(5, '2026-12-01', '2026-12-02')],
       today,
     )
     expect(ahead.map(({ id }) => id)).toEqual([2, 1])
-    expect(past.map(({ id }) => id)).toEqual([3, 4, 5])
   })
 })

@@ -1,0 +1,120 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AppointmentReminder, CrewAssignment, CrewReminder, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
+import { newQuickDraft } from './quickDrafts.ts'
+import { tomorrowPlan, wrapUpItems, type WrapUpSources } from './wrapUp.ts'
+import { wrapUpTime } from './wrapUpPath.ts'
+import { loadSkips, skip, unskip } from './wrapUpSkips.ts'
+
+const today = '2026-12-26'
+const tomorrow = '2026-12-27'
+
+const crew = (extra: Partial<CrewReminder> = {}) =>
+  ({ id: 5, caseId: 1, caseName: '王宅', caseAddress: '中山路 1 號', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: tomorrow, endsOn: tomorrow, sundayWork: true, confirmedAt: null, reschedule: null, shareToken: 't', work: [], ...extra }) as unknown as CrewReminder
+
+const meeting = (extra: Partial<AppointmentReminder> = {}) =>
+  ({ id: 9, caseId: 2, caseName: '林宅', caseAddress: '林宅地址', startsOn: tomorrow, startsAt: '10:00', title: '選材', place: '建材行', agreed: false, reply: null, clientName: '林小姐', clientPhone: '', progressToken: 't', ...extra }) as AppointmentReminder
+
+const siteLog = (extra: Partial<SiteLog> = {}): SiteLog => ({ id: 3, caseId: 1, logDate: today, summary: '配管完成', concealedWork: false, photoIds: [], createdAt: '', ...extra })
+
+const agreement = (extra: Partial<WrapUpAgreement> = {}) =>
+  ({ id: 7, kind: 'date', text: '改成週三進場', crewName: '阿昌', toldAt: null, datesSettled: false, visit: { id: 5, caseId: 1, caseName: '王宅', trade: '木作', startsOn: '2026-12-29', endsOn: '2026-12-30' }, ...extra }) as unknown as WrapUpAgreement
+
+const delivery = { id: 4, caseId: 1, caseName: '王宅', item: '地磚', vendor: '大同' } as WrapUpDelivery
+
+const siteVisit = (extra: Partial<SiteVisit> = {}) =>
+  ({ caseName: '王宅', day: today, crews: [], photos: [], spots: [], defects: [], issues: [], measures: [], items: [], todos: [{ id: 1, title: '帶鑰匙', dueOn: today, done: true }, { id: 2, title: '量門寬', dueOn: today, done: false }], ...extra }) as unknown as SiteVisit
+
+function sources(extra: Partial<WrapUpSources> = {}, wrapUp: Partial<WrapUpSources['wrapUp']> = {}): WrapUpSources {
+  return { wrapUp: { day: today, sites: [], agreements: [], deliveries: [], ...wrapUp }, reminders: { crews: [], appointments: [] }, schedule: [], visits: [], drafts: [], reminded: [], ...extra }
+}
+
+const keys = (of: WrapUpSources, skips: string[] = []) => wrapUpItems(of, skips).map(({ key }) => key)
+
+const onSiteToday = { ...crew(), startsOn: today, endsOn: today } as unknown as CrewAssignment
+
+afterEach(() => localStorage.clear())
+
+describe('今天還沒收的事', () => {
+  it('會影響明天的排在前面', () => {
+    const all = sources({ reminders: { crews: [crew()], appointments: [meeting()] }, visits: [{ caseId: 1, visit: siteVisit(), ticks: {} }], schedule: [onSiteToday] }, { agreements: [agreement()], deliveries: [delivery] })
+    expect(wrapUpItems(all, []).map(({ kind }) => kind)).toEqual(['crew', 'appointment', 'visit', 'agreement', 'log', 'delivery'])
+  })
+
+  it('答應過、提醒過的不再列，想改期的還要回覆', () => {
+    const answered = crew({ confirmedAt: '2026-12-26T01:00:00Z' })
+    const moved = crew({ id: 6, confirmedAt: '2026-12-26T01:00:00Z', reschedule: { startsOn: '2026-12-29', endsOn: '2026-12-29' } as CrewReminder['reschedule'] })
+    expect(wrapUpItems(sources({ reminders: { crews: [answered, moved], appointments: [meeting({ agreed: true })] } }), []).map(({ title, detail }) => `${title}：${detail}`)).toEqual(['水電 阿明：明天進場 王宅・想改到 12/29（二）'])
+    const [waiting] = keys(sources({ reminders: { crews: [], appointments: [meeting()] } }))
+    expect(keys(sources({ reminders: { crews: [], appointments: [meeting()] }, reminded: [waiting] }))).toEqual([])
+  })
+
+  it('到場清單勾了一半才列，全部沒勾、全部勾完、封存和範例案件都不列', () => {
+    const half = { caseId: 1, visit: siteVisit(), ticks: {} }
+    expect(wrapUpItems(sources({ visits: [half] }), [])).toMatchObject([{ key: 'visit-1', title: '到場清單還差 1 件', detail: '王宅・量門寬', to: '/cases/1/site-visit' }])
+    const allDone = siteVisit({ todos: siteVisit().todos.map((todo) => ({ ...todo, done: true })) })
+    const untouched = siteVisit({ todos: siteVisit().todos.map((todo) => ({ ...todo, done: false })) })
+    for (const visit of [allDone, untouched, siteVisit({ archived: true }), siteVisit({ sample: true })]) {
+      expect(keys(sources({ visits: [{ ...half, visit }] }))).toEqual([])
+    }
+  })
+
+  it('有工班在場沒寫日誌、照片沒進日誌、只有照片沒說明，一案一列', () => {
+    const rows = (extra: Partial<WrapUpSources>, wrapUp: Partial<WrapUpSources['wrapUp']>) => wrapUpItems(sources(extra, wrapUp), []).map(({ title, detail, skipLabel }) => [title, detail, skipLabel])
+    const site = { caseId: 1, caseName: '王宅', log: null, photoIds: [1, 2] }
+    expect(rows({ schedule: [onSiteToday] }, { sites: [site] })).toEqual([['王宅', '還沒寫日誌・水電（阿明）在場・今天拍了 2 張', '今天不用寫日誌']])
+    expect(rows({}, { sites: [{ ...site, log: siteLog() }] })).toEqual([['王宅', '日誌寫好了，2 張照片還沒放進去', '這樣就好']])
+    expect(rows({}, { sites: [{ ...site, photoIds: [], log: siteLog({ summary: '現場照片', photoIds: [8] }) }] })).toEqual([['王宅', '日誌只有 1 張照片，還沒寫說明', '這樣就好']])
+    expect(rows({ schedule: [onSiteToday] }, { sites: [{ ...site, photoIds: [], log: siteLog() }] })).toEqual([])
+  })
+
+  it('日誌寫到一半存在手機上，只列那份草稿', () => {
+    const draft = { ...newQuickDraft('log', { id: 1, name: '王宅' }, today), day: today }
+    expect(keys(sources({ schedule: [onSiteToday], drafts: [draft] }))).toEqual([`draft-${draft.id}`])
+  })
+
+  it('電話講好的日期，傳了 LINE 還要確認排程；明天就進場的排前面', () => {
+    const rows = (extra: Partial<WrapUpAgreement>, skips: string[] = []) => wrapUpItems(sources({}, { agreements: [agreement(extra)] }), skips)
+    expect(rows({})).toMatchObject([{ needsLine: true, needsDates: true, forTomorrow: false }])
+    expect(rows({ toldAt: '2026-12-26T03:00:00Z' })).toMatchObject([{ needsLine: false, needsDates: true }])
+    expect(rows({ toldAt: '2026-12-26T03:00:00Z' }, ['dates-7'])).toEqual([])
+    expect(rows({ toldAt: '2026-12-26T03:00:00Z', datesSettled: true })).toEqual([])
+    expect(rows({ visit: { ...agreement().visit!, startsOn: tomorrow } })).toMatchObject([{ forTomorrow: true }])
+  })
+})
+
+describe('明天第一件事', () => {
+  it('最早的約在前，沒寫地點就用案件地址，再來是進場的工班', () => {
+    const plan = tomorrowPlan([meeting({ id: 1, startsAt: '14:00' }), meeting({ place: '' })], [crew()], tomorrow)
+    expect(plan.first).toMatchObject({ time: '10:00', what: '林宅・選材', place: '林宅地址' })
+    expect(plan.others.map(({ text }) => text)).toEqual(['14:00 林宅・選材', '王宅・水電 阿明進場'])
+  })
+
+  it('什麼都沒排', () => {
+    expect(tomorrowPlan([], [], tomorrow)).toEqual({ day: tomorrow, first: null, others: [] })
+  })
+})
+
+describe('今天略過的', () => {
+  it('只留當天，可以拿回來', () => {
+    skip(today, 'log-1')
+    skip(today, 'visit-2')
+    unskip(today, 'visit-2')
+    expect(loadSkips(today)).toEqual(['log-1'])
+    expect(loadSkips(tomorrow)).toEqual([])
+  })
+
+  it('壞掉的內容當作沒略過', () => {
+    localStorage.setItem('wrapUpSkips', '{"day":"2026-12-26","keys":[3]}')
+    expect(loadSkips(today)).toEqual([])
+  })
+})
+
+it.each([
+  ['2026-12-26T07:59:00Z', false],
+  ['2026-12-26T08:00:00Z', true],
+  ['2026-12-26T15:59:00Z', true],
+  ['2026-12-26T16:00:00Z', false],
+])('台北時間下午四點到半夜才出現入口：%s', (now, shown) => {
+  vi.useRealTimers()
+  expect(wrapUpTime(new Date(now))).toBe(shown)
+})

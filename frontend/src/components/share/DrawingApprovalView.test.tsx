@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaseDocument, DocumentApproval, ShareView } from '../../api/types.ts'
 import SharePage from '../../pages/SharePage.tsx'
-import '../../test/loadedShareViews.ts'
 
 const document: CaseDocument = {
   id: 9,

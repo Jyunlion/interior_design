@@ -1,0 +1,254 @@
+.sample-photo {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--rule);
+}
+
+.sample-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sample-photo--card {
+  padding: 10px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sample-shelves {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+.sample-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.sample-shelf--late,
+.sample-shelf--soon {
+  box-shadow: inset 4px 0 var(--tape);
+}
+
+.sample-shelf__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.sample-shelf__head > h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.sample-shelf__head > span {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(96px, 28vw), 1fr));
+  gap: 14px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sample-tile > .muted {
+  font-size: 0.8125rem;
+}
+
+.sample-tile__link {
+  display: block;
+  margin-bottom: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sample-tile__name {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sample-tile > .button {
+  width: 100%;
+  margin-top: auto;
+  padding-inline: 4px;
+}
+
+.sample-tile > :nth-last-child(2) {
+  margin-bottom: 6px;
+}
+
+.sample-tile--returned .sample-photo {
+  opacity: 0.4;
+}
+
+.sample-shelf__extend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.sample-pieces {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sample-piece {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.sample-piece > img,
+.sample-piece__blank {
+  width: 88px;
+  height: 88px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.sample-piece__blank {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.sample-pieces > .photo-grid__item {
+  width: 88px;
+}
+
+.sample-form .photo-sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sample-form .photo-sources__camera {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.sample-form__links > summary,
+.samples-returned > summary {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sample-form__links > summary::-webkit-details-marker,
+.samples-returned > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sample-form__links > summary::after,
+.samples-returned > summary::after {
+  color: var(--muted);
+  content: '▾';
+}
+
+.sample-form__links[open] > summary::after,
+.samples-returned[open] > summary::after {
+  content: '▴';
+}
+
+.samples-returned .group > .row {
+  padding: 8px 4px 8px 14px;
+}
+
+.agenda-samples {
+  padding: 12px 14px 14px;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.agenda-samples__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agenda-samples__head > h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.agenda-samples__strip {
+  display: flex;
+  gap: 8px;
+  margin: 4px -14px 0;
+  padding: 0 14px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.agenda-samples__strip::-webkit-scrollbar {
+  display: none;
+}
+
+.agenda-samples__strip > li {
+  flex: 0 0 96px;
+}
+
+.agenda-samples__strip a {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.agenda-samples__strip .muted {
+  font-size: 0.8125rem;
+}
+
+.agenda-samples__name {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+@media screen and (min-width: 1024px) {
+  .sample-shelves {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 16px;
+  }
+}

@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
 import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
@@ -12,24 +12,30 @@ import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
-import TomorrowReminders from '../components/TomorrowReminders.tsx'
+import { lastVisitDay, nextVisit } from '../lib/todayAgenda.ts'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
-import { materialOrdersPagePath } from '../lib/materialOrders.ts'
-import { netReceived } from '../lib/settlement.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
+import { splitListed } from '../lib/recentActivity.ts'
+import { endRound } from '../lib/taskRound.ts'
+import { useActivity } from '../lib/useActivity.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/home-desk.css'
+import { errorMessage } from '../api/request.ts'
+import { materialOrdersPagePath } from '../lib/casePlaces.ts'
+import { netReceived } from '../lib/refundText.ts'
 
 const WhereFinishedCases = lazyPage(() => import('../components/WhereFinishedCases.tsx'))
 const FirstDayGuide = lazyPage(() => import('../components/FirstDayGuide.tsx'))
 const SampleCaseButton = lazyPage(() => import('../components/SampleCaseButton.tsx'))
+const TomorrowReminders = lazyPage(() => import('../components/TomorrowReminders.tsx'))
 const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
@@ -92,6 +98,7 @@ function CaseListPage() {
   const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
 
   useWhenRecorded(null, load)
+  useEffect(endRound, [])
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -112,6 +119,10 @@ function CaseListPage() {
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
+  const activity = useActivity(showHomeWidgets)
+  const replies = useMemo(() => splitListed(activity.activities, own, waitingIntakes), [activity.activities, own, waitingIntakes])
+  const today = todayInTaipei()
+  const visits = useLoaded(showHomeWidgets ? today : null, () => api.listAppointments(today, lastVisitDay(today)))
   const firstDay = useFirstDay(real, showHomeWidgets)
 
   return (
@@ -134,23 +145,27 @@ function CaseListPage() {
       <div className="desk__side home-now">
         {firstDay && (
           <Suspense>
-            <FirstDayGuide studio={firstDay.studio} cases={own} />
+            <FirstDayGuide studio={firstDay.studio} cases={own} sampleListed={(cases ?? []).some((c) => c.sample)} />
           </Suspense>
         )}
-        {showHomeWidgets && cases && <TodayAgenda cases={own} />}
+        {showHomeWidgets && cases && <TodayAgenda cases={own} visits={visits} />}
         {showHomeWidgets && (
-          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded}>
+          <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded} replies={{ waiting: replies.waiting, since: activity.since }}>
             {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
             <BackupReminder onShown={setBackupShown} />
           </TodayTasks>
         )}
         {showHomeWidgets && cases && (
           <Suspense fallback={<div className="home-fold home-entry" />}>
-            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={todayInTaipei()} />
+            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={today} nextShown={nextVisit(visits.value ?? [], today)} />
           </Suspense>
         )}
-        {showHomeWidgets && <TomorrowReminders />}
-        {showHomeWidgets && <RecentActivity cases={own} waitingIntakes={waitingIntakes} />}
+        {showHomeWidgets && (
+          <Suspense>
+            <TomorrowReminders />
+          </Suspense>
+        )}
+        {showHomeWidgets && <RecentActivity activities={replies.others} />}
       </div>
       <div className="desk__main home-cases">
         {showHomeWidgets && own.length > 0 && (
@@ -218,7 +233,7 @@ function CaseListPage() {
           )}
           {!archived && (
             <Link className="button button--quiet" to={materialOrdersPagePath}>
-              材料未到貨
+              還沒到場的料
             </Link>
           )}
           {!archived && (

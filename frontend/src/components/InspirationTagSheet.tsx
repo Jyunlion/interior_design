@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { inspirationsApi } from '../api/inspirations.ts'
 import type { InspirationLibrary } from '../api/types.ts'
 import { useDialogKeys } from '../lib/useDialogKeys.ts'
 import ErrorText from './ErrorText.tsx'
 import InspirationTagFields from './InspirationTagFields.tsx'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   ids: number[]

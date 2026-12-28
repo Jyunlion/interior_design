@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../api/client.ts'
 import type { SelectionDeadline, SelectionDecision, SelectionInput } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { missesOnlyLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
 import LeadTimePicks from './LeadTimePicks.tsx'
 import '../../styles/selection-decisions.css'
+import { selectionsApi } from '../../api/selections.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 const typingPauseMs = 300
 
@@ -27,7 +27,7 @@ function NewSelectionDeadline({ caseId, planned: { location, item, spec, trade }
     }
     let active = true
     const timer = window.setTimeout(() => {
-      api
+      selectionsApi
         .previewSelectionDecision(caseId, { location, item, spec, trade }, leadDays)
         .then((found) => active && setDecision(typeof found?.by === 'string' ? found : null))
         .catch(() => active && setDecision(null))

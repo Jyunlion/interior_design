@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage, taxPeriodExportUrl } from '../api/client.ts'
 import type { TaxPeriodReport } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -9,6 +8,10 @@ import ReportAmount from '../components/ReportAmount.tsx'
 import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { taxPeriodExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function Totals({ report }: { report: TaxPeriodReport }) {
   const output = report.outputTotals
@@ -312,26 +315,15 @@ function TaxPeriodPage() {
   const [report, setReport] = useState<TaxPeriodReport | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .taxPeriodReport(period)
-      .then((loaded) => {
-        if (active) {
-          setReport(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setReport(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [period])
+  useMoneyLoad(
+    period,
+    () => reportsApi.taxPeriodReport(period),
+    (loaded) => {
+      setReport(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = report && report.period === period ? report : null
 
@@ -341,7 +333,7 @@ function TaxPeriodPage() {
       <ErrorText message={error} />
       {shown && !shown.issuesInvoices ? (
         <p className="empty">
-          到<Link to="/studio">工作室資料</Link>勾選「我會開立發票」後，才會整理營業稅期別。
+          到<Link to="/studio/quote">報價預設</Link>勾選「我會開立發票」後，才會整理營業稅期別。
         </p>
       ) : (
         <>

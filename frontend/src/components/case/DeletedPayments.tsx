@@ -1,6 +1,6 @@
 import type { DeletedPayment } from '../../api/types.ts'
 import { formatNearDate, formatMoney } from '../../lib/format.ts'
-import { paymentMethodText } from '../../lib/payments.ts'
+import { paymentMethodText } from '../../lib/paymentText.ts'
 
 function DeletedPayments({ payments }: { payments: DeletedPayment[] }) {
   return (

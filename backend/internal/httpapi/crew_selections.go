@@ -16,6 +16,7 @@ type shareCrewSelection struct {
 	Surfaces []string `json:"surfaces,omitempty"`
 
 	PriceUnsigned bool `json:"priceUnsigned,omitempty"`
+	Changing      bool `json:"changing,omitempty"`
 }
 
 func (a *api) shareCrewSelections(ctx context.Context, assignment store.CrewAssignment) ([]shareCrewSelection, error) {

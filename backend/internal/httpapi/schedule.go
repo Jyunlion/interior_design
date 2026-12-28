@@ -16,6 +16,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/cases/{id}/schedule":                   a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                          a.updateCrewAssignment,
 		"PUT /api/schedule/{id}/agreed-pay":               a.setCrewAgreedPay,
+		"PUT /api/schedule/{id}/phone-confirmation":       a.setPhoneConfirmation,
 		"DELETE /api/schedule/{id}":                       a.deleteCrewAssignment,
 		"GET /api/schedule/{id}/work-order-draft":         a.crewWorkOrderDraft,
 		"POST /api/schedule/{id}/work-orders":             a.saveCrewWorkOrder,
@@ -27,6 +28,10 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"GET /api/schedule/{id}/shift":                    a.previewCrewShift,
 		"POST /api/schedule/{id}/shift":                   a.shiftCrewVisits,
 		"POST /api/cases/{id}/shift-undo":                 a.undoCrewShift,
+		"GET /api/crew-week":                              a.crewWeek,
+		"POST /api/crew-week/links":                       a.ensureCrewWeekLinks,
+		"POST /api/crew-dates-told":                       a.recordCrewDatesTold,
+		"POST /api/crew-dates-told/undo":                  a.forgetCrewDatesTold,
 		"GET /api/shift-notices":                          a.listShiftNotices,
 		"GET /api/cases/{id}/shift-notices":               a.listCaseShiftNotices,
 		"POST /api/cases/{id}/shift-notice":               a.updateShiftNotice,
@@ -38,6 +43,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/schedule/{id}/unfinished/resolve":      a.resolveCrewUnfinished,
 		"PUT /api/schedule/{id}/handoff-hidden":           a.setCrewHandoffHidden,
 		"PUT /api/schedule/{id}/done-confirmed":           a.setCrewDoneConfirmed,
+		"PUT /api/schedule/{id}/crew-memo":                a.setCrewMemo,
 		"POST /api/schedule/{id}/rework":                  a.requestCrewRework,
 	}
 	for pattern, handler := range routes {
@@ -138,6 +144,19 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, crewVisitSaved{crewAgreedPaySaved: crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)}, UndoKey: undoKey})
 }
 
+func (a *api) setPhoneConfirmation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PhoneConfirmationInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.SetPhoneConfirmation(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
+}
+
 func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -221,16 +240,17 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	drawings, err := a.store.CrewDrawingTitles(r.Context(), assignment.CaseID, assignment.Trade)
-	respond(w, http.StatusOK, crewLinkResponse{Token: token, CoverHolds: assignment.CoverHolds, Selections: selections, Drawings: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(assignment.MarkExtraPay(work.Items))}}, err)
+	drawings, err := a.store.CrewDrawingNames(r.Context(), assignment.CaseID, assignment.Trade)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, CoverHolds: assignment.CoverHolds, Selections: selections, CrewDrawingNames: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(assignment.MarkExtraPay(work.Items))}}, err)
 }
 
 type crewLinkResponse struct {
 	Token      string                   `json:"token"`
 	Work       crewMessageWork          `json:"work"`
 	Selections store.CrewSelectionCount `json:"selections"`
-	Drawings   []string                 `json:"drawings"`
 	CoverHolds []store.CoverHold        `json:"coverHolds,omitempty"`
+
+	store.CrewDrawingNames
 }
 
 type crewMessageWork struct {

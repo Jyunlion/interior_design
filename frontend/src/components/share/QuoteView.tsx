@@ -1,5 +1,4 @@
 import { type ReactNode, useRef } from 'react'
-import { sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { Quote, QuoteBook, ShareInstallments, ShareView } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -32,6 +31,7 @@ import QuoteLeftOut from './QuoteLeftOut.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/quote-book.css'
+import { shareSignatureUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 

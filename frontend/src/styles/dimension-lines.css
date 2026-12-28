@@ -1,0 +1,74 @@
+:where(:has(> .dimension-overlay)) {
+  position: relative;
+}
+
+.dimension-overlay {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dimension-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dimension-lines > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.dimension-line > path {
+  fill: none;
+  stroke: var(--tape);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.dimension-line > .dimension-line__edge {
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+
+.dimension-line--selected > path {
+  stroke: #fff;
+}
+
+.dimension-line--selected > .dimension-line__edge {
+  stroke: var(--ink);
+}
+
+.dimension-tag {
+  position: absolute;
+  padding: 0 6px;
+  background: var(--tape);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.dimension-tag--selected {
+  background: #fff;
+}
+
+.dimension-lines--small .dimension-line > path {
+  stroke-width: 2;
+}
+
+.dimension-lines--small .dimension-line > .dimension-line__edge {
+  stroke-width: 4;
+}
+
+.dimension-lines--small > .dimension-tag {
+  padding: 0 3px;
+  font-size: 0.75rem;
+  line-height: 18px;
+}

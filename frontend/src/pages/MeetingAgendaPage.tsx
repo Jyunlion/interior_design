@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import ActionBar from '../components/ActionBar.tsx'
 import AgendaPicker from '../components/AgendaPicker.tsx'
 import AgendaShare from '../components/AgendaShare.tsx'
+import AgendaSamples from '../components/borrowed/AgendaSamples.tsx'
 import AgendaTalk from '../components/AgendaTalk.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
@@ -126,6 +127,7 @@ function MeetingAgendaPage() {
           先在談過的事按「談過了」，再按「整理成會議紀錄」。
         </p>
       )}
+      <AgendaSamples samples={agenda.samples ?? []} caseId={caseId} />
       {agenda.firstMeeting && <FirstMeetingQuestionsLink caseId={caseId} from="agenda" />}
       {lastMeeting && (
         <details className="agenda-fold">

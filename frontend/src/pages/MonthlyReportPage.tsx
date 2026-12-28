@@ -1,16 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
+import { useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
+import StudioCostSummary from '../components/StudioCostSummary.tsx'
+import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin, quotedMarginName } from '../lib/expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
+import { paymentMethodLabel } from '../lib/payments.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { acceptedMarginsExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import type { Margin } from '../lib/profitDrop.ts'
+import { paymentMethodText } from '../lib/paymentText.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -54,6 +61,7 @@ function Summary({ report }: { report: MonthlyReport }) {
           <Money amount={report.net} />
         </dd>
       </div>
+      <StudioCostSummary period="本月" total={report.studioCostTotal ?? 0} after={report.afterStudioCosts ?? report.net} />
       <div>
         <dt>本月發生未付</dt>
         <dd>
@@ -131,7 +139,9 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
           {cases.map((c) => (
             <tr key={c.caseId}>
               <td>
-                {c.caseName}
+                <Link className="report-table__case" to={caseLookbackPath(c.caseId)}>
+                  {c.caseName}
+                </Link>
                 <span className="report-table__sub">{monthDay(c.acceptedOn)} 驗收</span>
                 {c.missingCostItems > 0 && c.estimatedCost > 0 && <span className="report-table__sub">{c.missingCostItems} 項沒填成本</span>}
               </td>
@@ -214,6 +224,39 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </tfoot>
         </table>
       </ReportSection>
+
+      {(report.studioCosts ?? []).length > 0 && (
+        <ReportSection title="工作室開銷" note="不算在任何案件裡">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th className="date">日期</th>
+                <th>名稱</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report.studioCosts ?? []).map((cost) => (
+                <tr key={`${cost.costId}-${cost.on}`}>
+                  <td className="date">{monthDay(cost.on)}</td>
+                  <td>{cost.name}</td>
+                  <td className="num">
+                    <ReportAmount value={cost.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colSpan={2}>合計</th>
+                <td className="num">
+                  <ReportAmount value={report.studioCostTotal ?? 0} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </ReportSection>
+      )}
 
       <AcceptedCases month={report.month} cases={report.acceptedCases ?? []} />
 
@@ -470,26 +513,15 @@ function MonthlyReportPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .monthlyReport(month)
-      .then((loaded) => {
-        if (active) {
-          setReport(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setReport(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [month])
+  useMoneyLoad(
+    month,
+    () => reportsApi.monthlyReport(month),
+    (loaded) => {
+      setReport(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   return (
     <main className="page report-page">

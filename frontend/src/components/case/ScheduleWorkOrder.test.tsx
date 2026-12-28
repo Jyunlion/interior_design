@@ -5,6 +5,7 @@ import type { Case, CaseCrewAssignment, CrewWorkOrder, WorkOrderLine } from '../
 import ScheduleTab from './ScheduleTab.tsx'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 
 const line: WorkOrderLine = { name: '配管', space: '', unit: '式', quantityMilli: 1000, unitPrice: 5000, sourceKey: 'quote:1:0', changeOrderNumber: 0 }
 const extra: WorkOrderLine = { ...line, name: '追加項目 1', unitPrice: 0, sourceKey: 'change_order:3:0', changeOrderNumber: 1 }

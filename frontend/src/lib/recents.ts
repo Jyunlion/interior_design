@@ -1,6 +1,6 @@
 import type { Case } from '../api/types.ts'
-import { isFields, load, store } from './localDrafts.ts'
 import { recentsKey } from './sessionHint.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type RecentCase = Pick<Case, 'id' | 'name' | 'clientName'>
 

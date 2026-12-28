@@ -402,3 +402,12 @@
   font-size: 0.875rem;
   font-weight: 700;
 }
+
+.quick-tiles > .quick-tile:last-child:nth-child(odd) {
+  grid-column: span 6;
+}
+
+.quick-tile:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}

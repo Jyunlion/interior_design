@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { api, errorMessage, estimatesApi } from '../api/client.ts'
 import type { CaseEstimates, Estimate } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -13,11 +12,17 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
-import { clientEstimate, estimateMessage, estimateStatus, rangeText } from '../lib/estimates.ts'
+import { clientEstimate, estimateMessage } from '../lib/estimates.ts'
 import { formatDate } from '../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { estimatesApi } from '../api/estimates.ts'
+import { errorMessage } from '../api/request.ts'
+import { rangeText, estimateStatus } from '../lib/estimateStatus.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function OlderEstimates({ estimates }: { estimates: Estimate[] }) {
   if (estimates.length === 0) {
@@ -44,7 +49,7 @@ function EstimatePage() {
   const caseId = Number(useParams().caseId)
   const startNow = Boolean((useLocation().state as { startEstimate?: boolean } | null)?.startEstimate)
   const [loaded, setLoaded] = useState<CaseEstimates | null>(null)
-  const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
+  const caseInfo = useLoaded(`case:${caseId}`, () => casePageApi.getCase(caseId))
   const caseData = caseInfo.value
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,7 +57,7 @@ function EstimatePage() {
   const findOpen = useLinkOpens(caseId)
 
   const load = useCallback(async () => {
-    const found = await estimatesApi.list(caseId)
+    const found = await casePageApi.listEstimates(caseId)
     if (found.estimates.length === 0 && startNow) {
       return { ...found, estimates: [await estimatesApi.start(caseId)] }
     }
@@ -74,7 +79,7 @@ function EstimatePage() {
     setBusy(true)
     try {
       await change()
-      setLoaded(await estimatesApi.list(caseId))
+      setLoaded(await casePageApi.listEstimates(caseId))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -84,7 +89,7 @@ function EstimatePage() {
   }
 
   function recordGiven(token: string) {
-    return act(() => api.recordShareLinkSent(token))
+    return act(() => casesApi.recordShareLinkSent(token))
   }
 
   function takeBack(id: number) {

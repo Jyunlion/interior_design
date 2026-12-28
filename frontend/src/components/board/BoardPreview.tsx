@@ -1,4 +1,4 @@
-import { type CSSProperties, type MouseEvent, type Ref } from 'react'
+import type { CSSProperties, MouseEvent, Ref } from 'react'
 import { type BoardLayout, boxOf, pieceAt } from '../../lib/boardLayout.ts'
 
 type Props = { ref: Ref<HTMLCanvasElement>; layout: BoardLayout; label: string; listId: string; selected: string; onSelect: (key: string) => void }

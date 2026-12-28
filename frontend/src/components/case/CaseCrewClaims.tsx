@@ -1,9 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewClaim } from '../../api/types.ts'
 import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimsAnchor, designerClaimStatus, shortfallReason } from '../../lib/crewClaims.ts'
 import { formatNearDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { needsNetworkMessage } from '../../lib/network.ts'
@@ -12,6 +10,11 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { crewClaimsAnchor } from '../../lib/casePlaces.ts'
+import { designerClaimStatus, shortfallReason, claimStatusBadge, claimStatusLabel } from '../../lib/crewClaimStatus.ts'
 
 const CrewClaimActions = lazyPage(() => import('./CrewClaimActions.tsx'))
 
@@ -57,7 +60,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
 
   const { load } = useFreshLoad(
     `${caseId}:${open}`,
-    () => api.listCrewClaims(caseId),
+    () => casePageApi.listCrewClaims(caseId),
     (loaded) => {
       const stillPending = new Set(loaded.filter((claim) => claim.status === 'pending').map((claim) => claim.id))
       setClaims(loaded)

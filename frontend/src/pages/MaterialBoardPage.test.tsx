@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, materialsApi, studioLogoApi } from '../api/client.ts'
+import { api } from '../api/client.ts'
+import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, SpaceSheet } from '../api/types.ts'
 import MaterialBoardPage from './MaterialBoardPage.tsx'
+import { designApi } from '../api/design.ts'
+import { studioLogoApi } from '../api/studioLogo.ts'
 
 const photo = (photoId: number, title = '', spec = '') => ({ id: photoId, photoId, title, spec, reaction: '' as const })
 
 const bedroom: SpaceSheet = {
-  name: '主臥', kind: 'room', names: ['主臥'], rooms: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [],
+  name: '主臥', kind: 'room', names: ['主臥'], rooms: [], needs: [], surfaces: [], choices: [], cabinets: [], lights: [], outlets: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [],
   boards: [{ proposalId: 5, title: '提案', option: '木質', decided: true, name: '主臥', description: '', colors: [{ name: '霧灰綠', hex: '#8d9d8f' }], items: [photo(1), photo(2, '胡桃木地板', '霧面'), photo(3, '亞麻窗簾', '米灰')] }],
 }
 
@@ -17,6 +20,8 @@ const spaces: CaseSpaces = { caseName: '大安路 陳宅', clientName: '陳小�
 
 const drawn: string[] = []
 let failing = new Set<string>()
+let asked: string[] = []
+let slow: (() => void)[] | null = null
 
 class FakePicture {
   onload: () => void = () => {}
@@ -31,7 +36,13 @@ class FakePicture {
 
   set src(address: string) {
     this.address = address
-    queueMicrotask(() => (failing.has(address) ? this.onerror() : this.onload()))
+    asked.push(address)
+    const settle = () => (failing.has(address) ? this.onerror() : this.onload())
+    if (slow && !address.endsWith('size=thumb')) {
+      slow.push(settle)
+    } else {
+      queueMicrotask(settle)
+    }
   }
 }
 
@@ -52,6 +63,8 @@ beforeEach(() => {
   localStorage.clear()
   drawn.length = 0
   failing = new Set()
+  asked = []
+  slow = null
   vi.stubGlobal('Image', FakePicture)
   const pen = { canvas: { width: 0, height: 0 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), drawImage: (picture: FakePicture) => drawn.push(picture.src), fillText: (text: string) => drawn.push(text), measureText: (text: string) => ({ width: text.length * 20 }) }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as RenderingContext)
@@ -127,9 +140,23 @@ describe('MaterialBoardPage', () => {
     expect(screen.queryByText('1 張照片沒讀到')).not.toBeInTheDocument()
   })
 
+  it('shows the small photos first, and gives out the picture only with the sharp ones', async () => {
+    slow = []
+    failing.add('/api/photos/3?size=thumb')
+    open('/cases/7/board?space=主臥')
+    await waitFor(() => expect(drawn).toEqual(expect.arrayContaining(['/api/photos/1?size=thumb', '/api/photos/2?size=thumb'])))
+    await waitFor(() => expect(slow).toHaveLength(4))
+    expect(asked).toEqual(['/api/photos/1?size=thumb', '/api/photos/2?size=thumb', '/api/photos/3?size=thumb', '/api/photos/1?size=screen', '/api/photos/2?size=screen', '/api/photos/3?size=screen', '/api/photos/1'])
+    expect(screen.getByRole('button', { name: '下載圖片' })).toBeDisabled()
+    drawn.length = 0
+    act(() => slow?.forEach((settle) => settle()))
+    await waitFor(() => expect(screen.getByRole('button', { name: '下載圖片' })).toBeEnabled())
+    expect(drawn.filter((mark) => mark.startsWith('/api/')).slice(-3).sort()).toEqual(['/api/photos/1', '/api/photos/2?size=screen', '/api/photos/3?size=screen'])
+  })
+
   it('switches between the schemes of a proposal', async () => {
     const option = (id: number, name: string, photoId: number) => ({ id, name, description: '', chosen: false, sections: [{ id, name: '客廳', description: '', colors: [], items: [photo(photoId)] }] })
-    vi.spyOn(api, 'getProposal').mockResolvedValue({ id: 5, caseId: 7, groupId: 5, options: [option(1, '木質', 11), option(2, '石材', 12)] } as unknown as Proposal)
+    vi.spyOn(designApi, 'getProposal').mockResolvedValue({ id: 5, caseId: 7, groupId: 5, options: [option(1, '木質', 11), option(2, '石材', 12)] } as unknown as Proposal)
     open('/cases/7/board?proposal=5')
     expect(await screen.findByLabelText('標題')).toHaveValue('木質')
     fireEvent.click(within(screen.getByRole('group', { name: '哪個方案' })).getByRole('button', { name: '石材' }))

@@ -62,7 +62,7 @@ describe('BackupReminder', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText('自動備份已經 3 天沒有成功，請檢查排程或先手動下載備份')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '工作室資料' })).toHaveAttribute('href', '/studio')
+    expect(screen.getByRole('link', { name: '看備份' })).toHaveAttribute('href', '/studio/backup')
     expect(screen.queryByRole('link', { name: '下載備份' })).toBeNull()
   })
 })

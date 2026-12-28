@@ -24,6 +24,7 @@ import { usePictures } from '../../lib/usePictures.ts'
 import ActionBar from '../ActionBar.tsx'
 import BoardPieces from './BoardPieces.tsx'
 import BoardPreview from './BoardPreview.tsx'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type BoardOwner = BoardStudio & { logoUrl?: string }
 
@@ -45,7 +46,6 @@ function Switch<T extends string>({ label, options, value, onPick }: SwitchProps
 
 const styleOptions = boardStyles.map(({ style, name }) => ({ value: style, name }))
 const formatOptions = boardFormats.map(({ format, name }) => ({ value: format, name }))
-
 
 type Printing = { url: string; format: BoardFormat }
 
@@ -76,24 +76,25 @@ function BoardEditor({ source, owner, children }: Props) {
 
   const all = [...(lead ? [lead] : []), ...pieces]
   const logoUrl = choices.studio ? (owner.logoUrl ?? '') : ''
-  const pictures = usePictures([...all.map(({ url }) => screenUrl(url)), ...(lead ? [lead.url] : []), ...(logoUrl ? [logoUrl] : [])])
+  const previews = usePictures(all.map(({ url }) => thumbUrl(url)))
+  const pictures = usePictures(previews.waiting > 0 ? [] : [...all.map(({ url }) => screenUrl(url)), ...(lead ? [lead.url] : []), ...(logoUrl ? [logoUrl] : [])])
   const missing = all.filter(({ url }) => pictures.failed.includes(screenUrl(url)))
   const lost = missing.length > 0 || (logoUrl !== '' && pictures.failed.includes(logoUrl))
-  const ready = pictures.waiting === 0 && !lost && drawnChoices === choices
+  const ready = previews.waiting + pictures.waiting === 0 && !lost && drawnChoices === choices
 
   useEffect(() => {
     const pen = canvas.current?.getContext('2d')
     if (pen) {
       const drawn = new Map(
         source.pieces.flatMap(({ key, url }): [string, Picture][] => {
-          const picture = pictures.ready.get(url) ?? pictures.ready.get(screenUrl(url))
+          const picture = pictures.ready.get(url) ?? pictures.ready.get(screenUrl(url)) ?? previews.ready.get(thumbUrl(url))
           return picture ? [[key, picture]] : []
         }),
       )
       drawBoard(pen, layout, drawn, pictures.ready.get(logoUrl) ?? null)
     }
     image.current = null
-  }, [source, layout, pictures.ready, logoUrl])
+  }, [source, layout, pictures.ready, previews.ready, logoUrl])
 
   useEffect(() => {
     const drawn = canvas.current
@@ -155,7 +156,7 @@ function BoardEditor({ source, owner, children }: Props) {
   const pickedPiece = all.find(({ key }) => key === selected)
   const pickedWords = pickedPiece ? pieceWords(pickedPiece) : picked && 'hex' in picked ? picked.name || picked.hex : ''
   const nothing = all.length === 0 && colors.length === 0
-  const status = lost ? undefined : notice || (pictures.waiting > 0 ? '照片載入中…' : undefined)
+  const status = lost ? undefined : notice || (previews.waiting + pictures.waiting > 0 ? '照片載入中…' : undefined)
 
   return (
     <>

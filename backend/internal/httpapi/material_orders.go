@@ -16,6 +16,8 @@ func (a *api) registerMaterialOrders(mux *http.ServeMux) {
 		"GET /api/material-orders":               a.listOpenMaterialOrders,
 		"GET /api/cases/{id}/material-orders":    a.listMaterialOrders,
 		"POST /api/cases/{id}/material-orders":   a.createMaterialOrder,
+		"GET /api/site-materials":                a.listSiteMaterials,
+		"PUT /api/material-orders/asked":         a.setMaterialOrdersAsked,
 		"PUT /api/material-orders/{id}":          a.updateMaterialOrder,
 		"POST /api/material-orders/{id}/arrived": a.markMaterialOrderArrived,
 		"POST /api/material-orders/{id}/reopen":  a.reopenMaterialOrder,
@@ -52,6 +54,24 @@ type openMaterialOrders struct {
 func (a *api) listOpenMaterialOrders(w http.ResponseWriter, r *http.Request) {
 	orders, err := a.store.OpenMaterialOrders(r.Context())
 	respond(w, http.StatusOK, openMaterialOrders{Orders: orders}, err)
+}
+
+func (a *api) listSiteMaterials(w http.ResponseWriter, r *http.Request) {
+	materials, err := a.store.SiteMaterials(r.Context())
+	respond(w, http.StatusOK, materials, err)
+}
+
+type askedMaterialOrders struct {
+	Orders []store.MaterialOrder `json:"orders"`
+}
+
+func (a *api) setMaterialOrdersAsked(w http.ResponseWriter, r *http.Request) {
+	var input store.MaterialOrdersAskedInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	orders, err := a.store.SetMaterialOrdersAsked(r.Context(), input)
+	respond(w, http.StatusOK, askedMaterialOrders{Orders: orders}, err)
 }
 
 func (a *api) createMaterialOrder(w http.ResponseWriter, r *http.Request) {

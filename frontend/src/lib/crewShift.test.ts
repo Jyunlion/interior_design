@@ -60,8 +60,9 @@ describe('who to tell', () => {
   })
 
   it('writes one message with every new date and link', () => {
+    const dateChange = { startsOn: '2026-12-22', endsOn: '2026-12-22', confirmed: false }
     expect(crewShiftMessage([shifted(1, '泥作', '阿明', '2026-12-24')])).toContain('/s/t1')
-    const both = crewShiftMessage([shifted(1, '泥作', '阿明', '2026-12-24'), shifted(2, '木作', '阿明', '2026-12-29')])
+    const both = crewShiftMessage([shifted(1, '泥作', '阿明', '2026-12-24', { dateChange }), shifted(2, '木作', '阿明', '2026-12-29')])
     expect(both).toContain('「王宅」的進場日期改了')
     expect(both).toMatch(/・泥作.*12\/22（二）.*12\/24（四）.*\/s\/t1\n・木作.*12\/29（二）.*\/s\/t2/)
   })

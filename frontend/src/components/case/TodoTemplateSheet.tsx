@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Todo, TodoBulkResult, TodoTemplate } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
@@ -8,6 +7,8 @@ import { dueOffsetLabel, dueOnFromOffset } from '../../lib/todoDueOffset.ts'
 import { missingAnchorNotice, openTitles } from '../../lib/todoTemplates.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   caseId: number
@@ -45,7 +46,7 @@ function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose 
   }
 
   useEffect(() => {
-    api
+    casePageApi
       .listTodoTemplates()
       .then((list) => {
         setTemplates(list)
@@ -75,7 +76,7 @@ function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose 
       const chosenItems = items.filter((item) => selected.has(item.title))
       const titles = chosenItems.map((item) => item.title)
       const dueDates = dueOn ? [] : chosenItems.map((item) => item.computedOn)
-      onAdded(await api.createTodos(caseId, { titles, dueOn, dueDates, forClient }))
+      onAdded(await casePageApi.createTodos(caseId, { titles, dueOn, dueDates, forClient }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)

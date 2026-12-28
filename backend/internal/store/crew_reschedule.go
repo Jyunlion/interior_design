@@ -119,7 +119,8 @@ func (s *Store) RequestCrewReschedule(ctx context.Context, id int64, input CrewR
 		now := s.timestamp()
 		result, err := tx.ExecContext(ctx,
 			`UPDATE crew_assignments SET reschedule_requested_at = ?, reschedule_by = ?, reschedule_starts_on = ?, reschedule_ends_on = ?,
-			 reschedule_reason = ?, confirmed_at = NULL, confirmed_by = ''
+			 reschedule_reason = ?, confirmed_at = NULL, confirmed_by = '',
+			 reschedule_after_move = CASE WHEN reschedule_by <> '' THEN reschedule_after_move ELSE dates_changed_at IS NOT NULL AND known_starts_on <> '' END
 			 WHERE id = ? AND done_at IS NULL`,
 			now, input.Name, input.StartsOn, input.EndsOn, input.Reason, id)
 		if err != nil {

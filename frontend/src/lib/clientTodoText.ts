@@ -1,8 +1,7 @@
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
-import { quantityText } from './clientItems.ts'
-import { formatShortDateTime, todayInTaipei } from './format.ts'
-import { formatDay } from './schedule.ts'
+import { formatShortDateTime, todayInTaipei, quantityText } from './format.ts'
 import { unsentTodoText } from './unsentShares.ts'
+import { formatDay } from './dateText.ts'
 
 export const clientTodoActions: Record<ClientTodoKind, string> = {
   quote: '確認報價',
@@ -25,6 +24,7 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   needs: '確認需求清單',
   outlets: '確認開關插座表',
   cabinets: '確認櫃體表',
+  lights: '確認燈具表',
   item_sizes: '填家電家具尺寸',
 }
 

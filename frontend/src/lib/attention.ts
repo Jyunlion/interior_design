@@ -1,6 +1,6 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
 import type { CaseTabTarget, LandingTab } from './caseTabs.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export const followUpDays = 3
 
@@ -44,10 +44,10 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'quotes', when: (s) => Boolean(s.crewPricesBack) },
   { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length) },
   { tab: 'proposals', when: (s) => Boolean(s.proposalsAsked?.length) },
-  { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
+  { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview || s.lightsToReview) },
   { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
-  { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
+  { tab: 'punch', when: (s) => Boolean(s.openRepairs || s.openDefectReports) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
   { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },
   { tab: 'changes', when: (s) => s.pendingChangeTotal !== 0 || s.changeOrderWarning },

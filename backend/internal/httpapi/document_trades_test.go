@@ -84,6 +84,22 @@ func TestCrewLinkAndMessagesUseDrawingTrades(t *testing.T) {
 	if !slices.Equal(link.Drawings, []string{"配電圖"}) {
 		t.Fatalf("named drawings = %v", link.Drawings)
 	}
+	other := tc.newCase("只有木作圖")
+	document := tc.uploadDocument(other, map[string]string{"title": "木作立面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4", http.StatusCreated)
+	tc.tagDrawing(document.ID, http.StatusOK, "木作")
+	painter := tc.assign(other, store.CrewAssignmentInput{Trade: "油漆", StartsOn: "2026-12-25", EndsOn: "2026-12-26"})
+	forPainter := func() crewLinkResponse {
+		var answer crewLinkResponse
+		tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", painter), nil, http.StatusOK, &answer)
+		return answer
+	}
+	if forPainter().HasDrawings {
+		t.Fatal("a drawing for another trade is not one for the painter")
+	}
+	tc.uploadDocument(other, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4", http.StatusCreated)
+	if answer := forPainter(); !answer.HasDrawings || len(answer.Drawings) != 0 {
+		t.Fatalf("an untagged drawing is for every crew: %+v", answer)
+	}
 	var reminders store.DayReminders
 	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-22", nil, http.StatusOK, &reminders)
 	if len(reminders.Crews) != 1 || !slices.Equal(reminders.Crews[0].Drawings, []string{"配電圖"}) {

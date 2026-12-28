@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseCoverChoices } from '../../api/types.ts'
 import { formatDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import { casesApi } from '../../api/cases.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const noCover = 0
 
@@ -16,7 +18,7 @@ function OwnCover({ caseId, coverPhotoId, onSaved }: Props) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    casesApi
       .coverChoices(caseId)
       .then(setChoices)
       .catch((failure) => setError(errorMessage(failure)))
@@ -25,7 +27,7 @@ function OwnCover({ caseId, coverPhotoId, onSaved }: Props) {
   async function save(photoId: number | null) {
     setBusy(true)
     try {
-      onSaved(await api.setCover(caseId, photoId))
+      onSaved(await casesApi.setCover(caseId, photoId))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)

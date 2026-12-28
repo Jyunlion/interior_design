@@ -173,7 +173,7 @@ func (s *Store) crewHistory(ctx context.Context, exceptCaseID int64) (crewHistor
 	err = eachRow(ctx, s.db, "past crew visits",
 		`SELECT a.case_id, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.sunday_work, COALESCE(a.done_at, ''),
 		   c.accepted_at IS NOT NULL OR c.construction_finished_at IS NOT NULL, c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`
-		 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id WHERE a.case_id <> ? ORDER BY a.starts_on, a.id`, []any{exceptCaseID},
+		 FROM `+siteVisits+` a JOIN `+realCases+` c ON c.id = a.case_id WHERE a.case_id <> ? ORDER BY a.starts_on, a.id`, []any{exceptCaseID},
 		func(row rowScanner) error {
 			var caseID int64
 			var trade, crewName, crewPhone, startsOn, endsOn, doneAt string
@@ -291,10 +291,8 @@ func (s *Store) CreateScheduleDraft(ctx context.Context, caseID int64, input Sch
 		}
 		now := s.timestamp()
 		key = textFingerprint(fmt.Sprint(caseID, now))
-		for _, visit := range visits {
-			if _, err := s.insertCrewAssignment(ctx, tx, caseID, visit, key, now); err != nil {
-				return err
-			}
+		if _, err := s.insertCrewAssignments(ctx, tx, caseID, visits, key, now); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

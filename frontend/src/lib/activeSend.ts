@@ -1,7 +1,8 @@
 import type { PaymentMilestone } from '../api/types.ts'
 import { taipeiDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
-import { installmentLabel, paymentShortfall } from './payments.ts'
+import { installmentLabel } from './installments.ts'
+import { paymentShortfall } from './paymentText.ts'
 
 export type SendTone = 'primary' | 'secondary'
 

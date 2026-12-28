@@ -8,6 +8,7 @@ type ProfitContract struct {
 }
 
 type ProfitExpense struct {
+	ID           int64
 	Trade        string
 	Payee        string
 	Amount       int64
@@ -176,6 +177,14 @@ type profitLedger struct {
 	linked      map[int64]*crewCommitment
 	visits      map[int64]*agreedVisit
 	assignments map[int64]string
+	expenses    map[string][]int64
+}
+
+func newProfitLedger() *profitLedger {
+	return &profitLedger{
+		byKey: map[string]*TradeProfit{}, commitments: map[string][]*crewCommitment{}, linked: map[int64]*crewCommitment{},
+		visits: map[int64]*agreedVisit{}, assignments: map[int64]string{}, expenses: map[string][]int64{},
+	}
 }
 
 func (l *profitLedger) trade(name string) *TradeProfit {
@@ -199,7 +208,7 @@ func (l *profitLedger) commitment(crew, trade string) *crewCommitment {
 }
 
 func settledLedgerOf(input CaseProfitInput) (ledger *profitLedger, uncostedDeductions int) {
-	ledger = &profitLedger{byKey: map[string]*TradeProfit{}, commitments: map[string][]*crewCommitment{}, linked: map[int64]*crewCommitment{}, visits: map[int64]*agreedVisit{}, assignments: map[int64]string{}}
+	ledger = newProfitLedger()
 	uncostedDeductions = ledger.addItems(append(append([]LineItem{}, input.Quote.Items...), input.Changes.Items...))
 	ledger.addCrews(input.Crews)
 	ledger.addExpenses(input.Expenses)
@@ -337,6 +346,7 @@ func (l *profitLedger) addExpenses(expenses []ProfitExpense) {
 		placed := l.placeExpense(expense)
 		trade := l.trade(placed.trade)
 		trade.Spent += expense.Amount
+		l.expenses[TradeKey(placed.trade)] = append(l.expenses[TradeKey(placed.trade)], expense.ID)
 		if placed.fromOthers {
 			trade.OtherPayees += expense.Amount
 		}

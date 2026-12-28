@@ -3,8 +3,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, ClientItem, ClientItemSize } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import CaseClientItems from './CaseClientItems.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 const caseData = { id: 3, name: '信義區 陳宅', clientName: '王太太' } as Case
 

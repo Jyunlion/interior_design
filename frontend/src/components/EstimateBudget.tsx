@@ -1,7 +1,8 @@
 import type { EstimateRange } from '../api/types.ts'
-import { budgetText as budgetVerdict, rangeText } from '../lib/estimates.ts'
+import { budgetText as budgetVerdict } from '../lib/estimates.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import '../styles/estimate.css'
+import { rangeText } from '../lib/estimateStatus.ts'
 
 type Props = { total: EstimateRange; taxRate: number; budget: number; budgetText: string }
 

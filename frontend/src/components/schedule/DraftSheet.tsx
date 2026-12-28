@@ -1,27 +1,30 @@
 import { type RefObject, useRef, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import { scheduleDraftApi } from '../../api/scheduleDraft.ts'
-import type { Case, CrewAssignment, DraftTrade, PhotoList, ScheduleDraftResult, ScheduledCrew, WorkStandardList } from '../../api/types.ts'
+import type { Case, CrewAssignment, CrewContact, DraftTrade, PhotoList, ScheduleDraftResult, ScheduledCrew, CrewTrack, WorkStandardList } from '../../api/types.ts'
 import { shortRange } from '../../lib/crewDateChange.ts'
-import { bookingConflicts } from '../../lib/crews.ts'
-import { addDays, formatDay, formatDayRange } from '../../lib/schedule.ts'
+import { bookingConflicts, contactForPayee } from '../../lib/crews.ts'
 import { type DraftPlan, draftPlan, type DraftRow, draftRows, draftVisits, finishFit, firstDraftDay, maxDraftDays, moveRow, type PlannedRow } from '../../lib/scheduleDraft.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { differs, useGuardedClose, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { allOf, type Needed, useLoaded } from '../../lib/useLoaded.ts'
 import { useSettledLoad } from '../../lib/useSettledLoad.ts'
+import CrewGlance from '../crews/CrewGlance.tsx'
 import CountStepper from '../CountStepper.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import LookupNote from '../LookupNote.tsx'
 import VisitSheet from './VisitSheet.tsx'
 import '../../styles/schedule-draft.css'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay, addDays, formatDayRange } from '../../lib/dateText.ts'
 
 type Saved = { photoLists: PhotoList[]; workStandards: WorkStandardList[]; listedElsewhere: string[] }
 
 type Props = {
   caseData: Pick<Case, 'id' | 'startOn' | 'finishOn' | 'workCalendar'>
   visits: CrewAssignment[]
+  contacts: CrewContact[]
   saved: Saved
   needs: Needed[]
   today: string
@@ -54,7 +57,7 @@ function DraftSheet(props: Props) {
   )
 }
 
-function DraftForm({ caseData, visits, saved, needs, today, trades, typing, onCreated }: Props & { trades: DraftTrade[]; typing: RefObject<HTMLDivElement | null> }) {
+function DraftForm({ caseData, visits, contacts, saved, needs, today, trades, typing, onCreated }: Props & { trades: DraftTrade[]; typing: RefObject<HTMLDivElement | null> }) {
   const calendar = caseData.workCalendar
   const [opened] = useState(() => ({ rows: draftRows(trades), startsOn: firstDraftDay(calendar, today, caseData.startOn, visits) }))
   const [rows, setRows] = useState(opened.rows)
@@ -101,6 +104,7 @@ function DraftForm({ caseData, visits, saved, needs, today, trades, typing, onCr
           <DraftLine
             key={row.trade}
             row={row}
+            trackOf={(name) => contactForPayee(contacts, name)?.track}
             total={plan.workDays}
             first={index === 0}
             last={index === plan.rows.length - 1}
@@ -145,6 +149,7 @@ function DraftForm({ caseData, visits, saved, needs, today, trades, typing, onCr
 
 type LineProps = {
   row: PlannedRow
+  trackOf: (name: string) => CrewTrack | undefined
   total: number
   first: boolean
   last: boolean
@@ -156,7 +161,7 @@ type LineProps = {
   onMove: (step: 1 | -1) => void
 }
 
-function DraftLine({ row, total, first, last, open, clash, alongside, onToggle, onChange, onMove }: LineProps) {
+function DraftLine({ row, trackOf, total, first, last, open, clash, alongside, onToggle, onChange, onMove }: LineProps) {
   const { trade, days, crewName, crews, overlap, offset, room, pastWorks } = row
   return (
     <li className="draft-row" aria-label={trade}>
@@ -194,9 +199,11 @@ function DraftLine({ row, total, first, last, open, clash, alongside, onToggle, 
                   <option key={name} value={name}>
                     {name}
                     {cases > 0 && `（做過 ${cases} 案）`}
+                    {trackOf(name)?.lastMemo && `・${trackOf(name)?.lastMemo}`}
                   </option>
                 ))}
               </select>
+              <CrewGlance track={trackOf(crewName)} />
             </label>
           )}
           {!first && (

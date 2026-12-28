@@ -1,4 +1,4 @@
-import { load, store } from './localDrafts.ts'
+import { load, store } from './deviceStore.ts'
 
 function declinedNeedsKey(caseId: number): string {
   return `declinedNeeds:${caseId}`

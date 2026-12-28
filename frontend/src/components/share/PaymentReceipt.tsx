@@ -1,7 +1,8 @@
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import { amountInChinese } from '../../lib/chineseAmount.ts'
 import { formatDate, unbrokenMoney } from '../../lib/format.ts'
-import { installmentLabel, latestPayment, paymentMethodText } from '../../lib/payments.ts'
+import { installmentLabel } from '../../lib/installments.ts'
+import { latestPayment, paymentMethodText } from '../../lib/paymentText.ts'
 
 type Props = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }
 

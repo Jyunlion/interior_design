@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import DrawingSheet from '../components/drawings/DrawingSheet.tsx'
 import SheetHead from '../components/drawings/SheetHead.tsx'
@@ -8,9 +7,12 @@ import ErrorText from '../components/ErrorText.tsx'
 import PlanSpots from '../components/plan/PlanSpots.tsx'
 import { sheetsInOrder } from '../lib/drawingGroups.ts'
 import { drawingPath } from '../lib/drawingUpdates.ts'
-import { useLinkOpens } from '../lib/linkOpens.ts'
 import { useCaseDrawings, useDrawingReviews } from '../lib/useCaseDrawings.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useSheetPlan } from '../lib/useSheetPins.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function DrawingSheetPage() {
   const params = useParams()
@@ -22,8 +24,9 @@ function DrawingSheetPage() {
   const [caseError, setCaseError] = useState('')
   const drawings = useCaseDrawings(caseId)
   const reviews = useDrawingReviews(caseId)
+  const sheetPlan = useSheetPlan(caseId, groupId)
   const findOpen = useLinkOpens(caseId)
-  const { load: reloadCase } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setCaseError(errorMessage(failure)))
+  const { load: reloadCase } = useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, (failure) => setCaseError(errorMessage(failure)))
   const sheets = useMemo(() => sheetsInOrder(drawings.groups), [drawings.groups])
   const at = sheets.findIndex(({ latest }) => latest.groupId === groupId)
   const error = caseError || drawings.error || reviews.error
@@ -46,11 +49,13 @@ function DrawingSheetPage() {
         at={at}
         drawings={drawings}
         reviews={reviews}
+        sheetPlan={sheetPlan}
         findOpen={findOpen}
         error={error}
         onStep={(step) => void navigate(drawingPath(caseId, sheets[at + step].latest.groupId), { replace: true, state: state as unknown })}
         onChanged={() => {
           drawings.reload()
+          sheetPlan.reload()
           void reloadCase()
         }}
       />

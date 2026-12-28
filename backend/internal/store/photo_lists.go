@@ -75,10 +75,18 @@ func (input PhotoListInput) normalized() (PhotoList, error) {
 }
 
 func (s *Store) ListPhotoLists(ctx context.Context) ([]PhotoList, error) {
+	lists, err := s.savedPhotoLists(ctx)
+	if err == nil && lists == nil {
+		return DefaultPhotoLists, nil
+	}
+	return lists, err
+}
+
+func (s *Store) savedPhotoLists(ctx context.Context) ([]PhotoList, error) {
 	var raw string
 	err := s.db.QueryRowContext(ctx, `SELECT lists FROM studio_photo_lists WHERE id = 1`).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
-		return DefaultPhotoLists, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get photo lists: %w", err)

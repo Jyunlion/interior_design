@@ -97,11 +97,17 @@ export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => 
     }
   })
   observer.observe(document.body)
+  const landed = window.setTimeout(() => {
+    if (element.isConnected && isOffScreen(element)) {
+      bringIntoView(element, 'start', 'auto')
+    }
+  }, smoothScrollMs)
   const timer = window.setTimeout(stop, settleMs)
   userScrollEvents.forEach((name) => window.addEventListener(name, stop, { passive: true }))
   stopFollowing = stop
   function stop() {
     observer.disconnect()
+    window.clearTimeout(landed)
     window.clearTimeout(timer)
     userScrollEvents.forEach((name) => window.removeEventListener(name, stop))
   }

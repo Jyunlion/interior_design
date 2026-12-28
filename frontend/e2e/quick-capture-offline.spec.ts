@@ -19,7 +19,7 @@ test('what is saved without a connection is stored once after the panel is close
   const sheet = page.getByRole('dialog')
   const plus = page.getByRole('button', { name: /^快速新增/ })
   const result = page.getByRole('complementary', { name: '自動儲存結果' })
-  const senderReady = page.waitForResponse(/QuickSender-.*\.js$/)
+  const senderReady = page.waitForResponse(/AfterSignIn-.*\.js$/)
   await page.goto(`/cases/${caseId}`)
   await senderReady
 

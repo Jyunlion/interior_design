@@ -1206,6 +1206,22 @@ button.chip-link {
   text-wrap: balance;
 }
 
+.share-actions__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share-actions__wording {
+  flex: none;
+  margin: -12px -8px;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
 .share-actions__title {
   margin: 0;
   font-weight: 700;
@@ -1608,12 +1624,14 @@ details > summary {
 }
 
 .markup__tools {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
 .markup__tools .segmented {
+  white-space: nowrap;
   flex: 1;
   margin-top: 0;
 }
@@ -1879,6 +1897,21 @@ details > summary {
 .report-table .date,
 .report-table__receipt {
   white-space: nowrap;
+}
+
+@media screen {
+  .report-table__case {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media print {
+  .report-table__case {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 .report-table__sub {
@@ -2323,76 +2356,6 @@ details > summary {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-}
-
-.cash-in {
-  color: var(--ok);
-  white-space: nowrap;
-}
-
-.cash-out {
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.cash-week {
-  gap: 8px;
-}
-
-.cash-week--short {
-  border-color: var(--danger);
-  border-left-width: 4px;
-}
-
-.cash-week__head {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-.cash-week__lines {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-}
-
-.cash-week__lines > div {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.cash-week__lines dt {
-  min-width: 1.5em;
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.cash-week__lines dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 0;
-}
-
-.cash-week summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  color: var(--primary);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.cash-week__items {
-  margin-top: 8px;
-}
-
-.cash-week__items .row {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 4px 8px;
 }
 
 .badge--estimate {
@@ -3234,7 +3197,9 @@ html {
 }
 
 .share-fold__meta {
+  min-width: 0;
   margin-left: auto;
+  overflow-wrap: anywhere;
   color: var(--muted);
   text-align: right;
   font-weight: 400;
@@ -4625,6 +4590,11 @@ html.share-large .items-table tfoot tr {
   border-radius: var(--radius-control);
 }
 
+.expense-together {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
 .expense-match__title {
   margin: 0;
   overflow-wrap: anywhere;
@@ -4745,10 +4715,6 @@ html.share-large .items-table tfoot tr {
   }
 }
 
-.material-order__actions > .button {
-  flex: 1;
-}
-
 .crew-review {
   margin-top: 8px;
   padding-top: 8px;
@@ -4764,17 +4730,6 @@ html.share-large .items-table tfoot tr {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
-}
-
-.material-order__case {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: -8px 0 -4px;
-  color: var(--primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .rework-request > summary {
@@ -5235,4 +5190,24 @@ html.share-large .items-table tfoot tr {
 .chip-field__other {
   border-style: dashed;
   color: var(--primary);
+}
+
+.budget-gap__trades li > a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cost-variance .report-table {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-variance .report-table :is(th, td):first-child {
+  min-width: 5em;
 }

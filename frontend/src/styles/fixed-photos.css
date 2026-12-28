@@ -1,0 +1,38 @@
+.fixed-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 480px;
+}
+
+.fixed-photos__side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fixed-photos__side button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.fixed-photos__label {
+  font-weight: 600;
+}
+
+.fixed-photos__more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  gap: 4px;
+}
+
+.fixed-photos__more .photo-ring {
+  --ring: 20px;
+
+  border-width: 2px;
+  box-shadow: none;
+}

@@ -1,4 +1,3 @@
-import { api, shareDocumentUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { DrawingApprovalView as Approval } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
 import { previousApprovalText } from '../../lib/drawingUpdates.ts'
@@ -8,6 +7,8 @@ import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { shareSignatureUrl, shareDocumentUrl } from '../../api/shareUrls.ts'
 
 type Props = UpdateProps & { approval: Approval }
 
@@ -73,7 +74,7 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
             label="我確認這一版圖面"
             hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}有地方要改就先不要簽，在 LINE 跟設計師說。簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
             requireSignature
-            onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
+            onConfirm={(name, signature) => shareApi.confirmShare(token, name, { signature })}
             onUpdated={onUpdated}
           />
         )

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import { scheduleDraftApi } from '../../api/scheduleDraft.ts'
 import type { CrewAssignment } from '../../api/types.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; visits: CrewAssignment[]; justCreated: string; onRemoved: () => void }
 

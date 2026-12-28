@@ -153,6 +153,8 @@ func selectionPlanItems(selections []Selection) ([]PlanItem, map[selectionPlace]
 		switch chosen := progress[place]; {
 		case chosen.needsNewOptions():
 			item.Detail = "業主都不喜歡，要重選"
+		case chosen.changing():
+			item.Detail = chosen.confirmed.Spec + "（業主想換，還沒定）"
 		case chosen.hasDraft:
 			item.Detail = fmt.Sprintf("%d 個選項，還沒定", options[place])
 		case chosen.confirmed != nil:
@@ -208,10 +210,18 @@ func (s *Store) sitePhotosForPlan(ctx context.Context, caseID int64) ([]PlanItem
 			if err := row.Scan(&id, &day); err != nil {
 				return err
 			}
-			items = append(items, PlanItem{Kind: PlanPhoto, ID: id, Title: strings.ReplaceAll(strings.TrimPrefix(day[5:], "0"), "-", "/") + " 工地照片"})
+			items = append(items, photoPlanItem(id, day))
 			return nil
 		})
 	return items, err
+}
+
+func photoPlanItem(id int64, day string) PlanItem {
+	item := PlanItem{Kind: PlanPhoto, ID: id, Title: "工地照片"}
+	if _, monthDay, dated := strings.Cut(day, "-"); dated {
+		item.Title = strings.ReplaceAll(strings.TrimPrefix(monthDay, "0"), "-", "/") + " 工地照片"
+	}
+	return item
 }
 
 func (sources planSources) items(caseID int64) ([]PlanItem, map[selectionPlace]int64) {
@@ -388,6 +398,7 @@ type CrewPlanSelection struct {
 	Item     string
 	Spec     string
 	Settled  bool
+	Changing bool
 }
 
 type CrewPlanPunch struct {
@@ -452,7 +463,11 @@ func CrewPlans(content CrewPlanContent) []SharedPlan {
 	selections := map[selectionPlace]PlanItem{}
 	for _, selection := range content.Selections {
 		if selection.Settled {
-			selections[selectionPlace{location: selection.Location, item: selection.Item}] = PlanItem{Kind: PlanSelection, Space: selection.Location, Title: selection.Item, Detail: selection.Spec}
+			item := PlanItem{Kind: PlanSelection, Space: selection.Location, Title: selection.Item, Detail: selection.Spec}
+			if selection.Changing {
+				item.Caution = "業主想換這一項，先暫停"
+			}
+			selections[selectionPlace{location: selection.Location, item: selection.Item}] = item
 		}
 	}
 	own := slices.DeleteFunc(slices.Clone(content.Drawings), func(drawing CaseDocument) bool {

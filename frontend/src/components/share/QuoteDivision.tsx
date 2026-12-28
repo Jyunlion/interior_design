@@ -1,10 +1,11 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import { itemSections, type ItemsView, itemsViewLabels } from '../../lib/itemSections.ts'
 import { usesSpaces } from '../../lib/itemSpaces.ts'
 import { sampleLabel, sampleNote, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
 import { SignedMoney } from '../ItemsTableRows.tsx'
 import TapeCut from './TapeCut.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { token: string; items: LineItemView[]; samples: QuoteSample[] }
 

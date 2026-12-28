@@ -129,8 +129,9 @@ type crewCalendarScan struct {
 	workOnHolidays bool
 	extraOff       string
 	noticeOff      string
+	covered        coveredDays
 }
 
 func (w crewCalendarScan) workCalendar() domain.WorkCalendar {
-	return domain.NewWorkCalendar(decodeOffWeekdays(w.offWeekdays), w.workOnHolidays, decodeDates(w.extraOff)).WithOffDates(decodeStopNoticeOffDays(w.noticeOff))
+	return domain.NewWorkCalendar(decodeOffWeekdays(w.offWeekdays), w.workOnHolidays, decodeDates(w.extraOff)).WithOffDates(decodeStopNoticeOffDays(w.noticeOff)).WithOffDates(w.covered.offDays())
 }

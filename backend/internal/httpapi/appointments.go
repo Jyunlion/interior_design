@@ -34,6 +34,7 @@ func (a *api) registerAppointments(mux *http.ServeMux) {
 		"POST /api/appointments/{id}/reschedule/accept":  a.resolveAppointmentReschedule(true),
 		"POST /api/appointments/{id}/reschedule/dismiss": a.resolveAppointmentReschedule(false),
 		"GET /api/day-reminders":                         a.dayReminders,
+		"GET /api/day-wrap-up":                           a.dayWrapUp,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

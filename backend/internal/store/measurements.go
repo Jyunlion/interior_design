@@ -45,11 +45,14 @@ func (opening MeasurementOpeningInput) validate() error {
 	if opening.Kind != OpeningDoor && opening.Kind != OpeningWindow {
 		return fmt.Errorf("%w: opening kind must be door or window", ErrInvalid)
 	}
-	if opening.WidthCm < 1 || opening.WidthCm > maxMeasurementSideCm {
-		return fmt.Errorf("%w: opening width must be between 1 and 10000 cm", ErrInvalid)
+	if opening.WidthCm < 0 || opening.WidthCm > maxMeasurementSideCm {
+		return fmt.Errorf("%w: opening width must be between 1 and 10000 cm, or 0 when not measured yet", ErrInvalid)
 	}
-	if opening.HeightCm < 1 || opening.HeightCm > maxMeasurementHeightCm {
-		return fmt.Errorf("%w: opening height must be between 1 and 1000 cm", ErrInvalid)
+	if opening.HeightCm < 0 || opening.HeightCm > maxMeasurementHeightCm {
+		return fmt.Errorf("%w: opening height must be between 1 and 1000 cm, or 0 when not measured yet", ErrInvalid)
+	}
+	if opening.WidthCm == 0 && opening.HeightCm == 0 {
+		return fmt.Errorf("%w: an opening needs a width or a height", ErrInvalid)
 	}
 	if opening.Count < 1 || opening.Count > maxOpeningCount {
 		return fmt.Errorf("%w: opening count must be between 1 and 99", ErrInvalid)
@@ -148,27 +151,29 @@ func (s *Store) ReplaceMeasurements(ctx context.Context, caseID int64, inputs []
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := moveSurfaces(ctx, tx, caseID, renamedRooms(before, items)); err != nil {
+		renamed := renamedRooms(before, items)
+		if err := moveSurfaces(ctx, tx, caseID, renamed); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM case_measurements WHERE case_id = ?`, caseID); err != nil {
-			return fmt.Errorf("clear measurements: %w", err)
+		if err := movePhotoSpaces(ctx, tx, caseID, renamed); err != nil {
+			return err
 		}
+		tx.later(`DELETE FROM case_measurements WHERE case_id = ?`, caseID)
+		rows := make([][]any, len(items))
 		for position, item := range items {
 			openings, err := json.Marshal(item.Openings)
 			if err != nil {
 				return fmt.Errorf("encode measurement openings: %w", err)
 			}
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note, openings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note, string(openings)); err != nil {
-				return fmt.Errorf("insert measurement: %w", err)
-			}
+			rows[position] = []any{caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note, string(openings)}
+		}
+		if _, err := addRows(ctx, tx, "measurements", `case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note, openings)`, `(?, ?, ?, ?, ?, ?, ?, ?)`, rows); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.ListMeasurements(ctx, caseID)
+	return answer(s, nil, func() ([]Measurement, error) { return s.ListMeasurements(ctx, caseID) })
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { ChangeOrderBilling } from '../api/types.ts'
 import { changeOrderBillingText } from './changeOrderBilling.ts'
+import { quotesApi } from '../api/quotes.ts'
 
 const previewDelayMs = 400
 
@@ -18,7 +18,7 @@ export function useChangeOrderBillingPreview(caseId: number, changeOrderId: numb
     }
     let cancelled = false
     const timer = setTimeout(() => {
-      api
+      quotesApi
         .previewChangeOrderBilling(caseId, amount, title.trim(), changeOrderId)
         .then((result) => {
           if (!cancelled) {

@@ -7,6 +7,9 @@ import {
   newOpening,
   nextMeasurement,
   nextSpaceName,
+  leftOutText,
+  matchesSaved,
+  skirtingCm,
   openingsProblem,
   parseMeasurements,
   pickedUnit,
@@ -14,7 +17,6 @@ import {
   sumFormula,
   sumMeasurements,
   totalPingTenths,
-  withoutHeightText,
 } from './measurements.ts'
 import { measuredSizeText, nextStop } from './measureEntry.ts'
 
@@ -113,7 +115,8 @@ describe('openings', () => {
 
   it('points at a half-filled opening', () => {
     const draft = { ...blankMeasurement('客廳'), length: '520', width: '410', openings: [{ ...newOpening([], 'window'), width: '180' }] }
-    expect(parseMeasurements([draft])).toEqual({ error: '「客廳」的窗高請填 1 到 1000 的整數公分', key: draft.openings[0].key, field: 'height' })
+    const tooTall = { ...draft, openings: [{ ...draft.openings[0], height: '1200' }] }
+    expect(parseMeasurements([tooTall])).toEqual({ error: '「客廳」的窗高請填 1 到 1000 的整數公分', key: draft.openings[0].key, field: 'height' })
     const none = { ...draft, openings: [{ ...draft.openings[0], height: '120', count: '0' }] }
     expect(parseMeasurements([none])).toMatchObject({ error: '「客廳」的窗數量請填 1 到 99 的整數', field: 'count' })
   })
@@ -139,8 +142,8 @@ describe('sumMeasurements', () => {
 
   it('names rooms it cannot use for a wall', () => {
     const sum = sumMeasurements([living, small], 'wall')
-    expect(sum).toEqual({ tenths: 521, parts: [{ name: '客廳', tenths: 521 }], withoutHeight: ['儲藏室'] })
-    expect(withoutHeightText(sum)).toBe('儲藏室沒填天花高，沒算進去')
+    expect(sum).toEqual({ tenths: 521, parts: [{ name: '客廳', tenths: 521 }], withoutHeight: ['儲藏室'], undeducted: [] })
+    expect(leftOutText(sum)).toBe('儲藏室沒填天花高，沒算進去')
   })
 })
 
@@ -185,5 +188,28 @@ describe('entering several spaces in a row', () => {
     expect(measuredSizeText(first)).toBe('520 × 410 × 280 cm')
     expect(measuredSizeText({ ...first, height: '' })).toBe('520 × 410 cm・沒量天花高')
     expect(measuredSizeText({ ...first, width: '' })).toBe('還沒填完')
+  })
+})
+
+describe('an opening measured halfway', () => {
+  const room = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }
+  const wide = { kind: 'window' as const, widthCm: 180, heightCm: 0, count: 1 }
+  const door = { kind: 'door' as const, widthCm: 90, heightCm: 0, count: 1 }
+
+  it('is saved, comes back with an empty field and takes nothing off the wall or the skirting', () => {
+    const half = { ...room, openings: [wide, door] }
+    const drafts = measurementDrafts([half])
+    expect(drafts[0].openings).toMatchObject([{ width: '180', height: '' }, { width: '90', height: '' }])
+    expect(parseMeasurements(drafts)).toEqual({ items: [half] })
+    expect(matchesSaved(drafts, [half])).toBe(true)
+    expect(measurementMetrics(half)).toEqual(measurementMetrics(room))
+    expect(skirtingCm(half)).toBe(skirtingCm(room))
+    expect(measuredSizeText(drafts[0])).toBe('520 × 410 × 280 cm・門 1、窗 1・窗還缺高度、門還缺高度')
+  })
+
+  it('is named wherever the wall is counted, and only there', () => {
+    const half = { ...room, openings: [wide] }
+    expect(leftOutText(sumMeasurements([half], 'wallPing'))).toBe('客廳的窗還缺高度，還沒扣')
+    expect(leftOutText(sumMeasurements([half], 'ping'))).toBe('')
   })
 })

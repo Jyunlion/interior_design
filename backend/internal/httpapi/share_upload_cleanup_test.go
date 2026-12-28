@@ -99,6 +99,8 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	inspirationUnsaved := env.uploadInspiration("never saved")
 	inspirationSaved := env.newInspiration("saved", store.InspirationBatchInput{Room: "living"})
 	portfolioUnsaved := env.uploadFileTo("/api/portfolio/photos", "image/png", encodedPNG(t, 20, 10), http.StatusCreated)
+	borrowedUnsaved := uploadedPhotoID(env.testClient, "/api/borrowed-sample-photos")
+	borrowed := env.borrow(store.BorrowedSamplesInput{BorrowedPlaceInput: store.BorrowedPlaceInput{Vendor: "冠軍建材", ReturnOn: "2026-12-29"}, Samples: []store.BorrowedPieceInput{{PhotoID: uploadedPhotoID(env.testClient, "/api/borrowed-sample-photos")}}})[0]
 	intakeUnkept := uploadedPhotoID(visitor, "/api/share/"+intake.Token+"/intake-photos")
 
 	stale := []trackedUpload{
@@ -110,6 +112,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("concealed work photo the designer removed", "photos", detached),
 		env.track("intake photo never submitted", "client_intake_photos", intakeUnkept),
 		env.track("library photo never saved", "material_photos", materialUnsaved),
+		env.track("borrowed sample photo never saved", "borrowed_sample_photos", borrowedUnsaved),
 		env.track("inspiration never saved", "inspirations", inspirationUnsaved),
 		env.track("portfolio photo never saved", "portfolio_photos", portfolioUnsaved),
 	}
@@ -120,6 +123,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("crew handoff photo", "photos", crewHandoff),
 		env.track("crew issue photo", "photos", crewIssueReported),
 		env.track("concealed work photo", "photos", concealed),
+		env.track("borrowed sample photo", "borrowed_sample_photos", borrowed.PhotoID),
 		env.track("library material photo", "material_photos", material.PhotoIDs[0]),
 		env.track("saved inspiration", "inspirations", inspirationSaved.ID),
 	}
@@ -133,7 +137,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 
 	*env.clock = env.clock.Add(24*time.Hour + time.Minute)
 	result := env.runBackupJob(testJobToken, http.StatusOK)
-	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1, Inspirations: 1, PortfolioPhotos: 1}
+	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1, Inspirations: 1, PortfolioPhotos: 1, BorrowedPhotos: 1}
 	if result.ShareUploads == nil || *result.ShareUploads != want {
 		t.Fatalf("cleanup summary: %+v, want %+v", result.ShareUploads, want)
 	}

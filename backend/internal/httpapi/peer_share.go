@@ -92,19 +92,29 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.OutletConfirmations = []store.OutletConfirmation{}
 	records.Cabinets = []store.Cabinet{}
 	records.CabinetConfirmations = []store.CabinetConfirmation{}
+	records.Lights = []store.Light{}
+	records.LightConfirmations = []store.LightConfirmation{}
 	records.Surfaces = []store.SurfaceFinish{}
 	records.ListAsks = []store.CaseListAsk{}
 	records.CrewPrices = []store.CrewPriceRequest{}
+	records.VisitAsks = []store.CaseVisitAsk{}
 	for i := range records.Schedule {
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
+		records.Schedule[i].PhoneAgreements = nil
 	}
 	records.PhotoSpots = []store.PhotoSpot{}
+	records.PhotoDimensions = []store.PhotoDimensions{}
+	for i := range records.Selections {
+		records.Selections[i].Seen = nil
+	}
 	records.SelectionTakeBacks = []store.SelectionTakeBack{}
+	records.FamilyOpinions = []store.FamilyOpinion{}
 	records.MeetingAgenda = []store.AgendaEdit{}
 	records.FirstMeetingAnswers = []store.FirstMeetingRecord{}
 	records.WeeklyReports = []store.WeeklyReport{}
 	for i := range records.CrewClaims {
 		records.CrewClaims[i].AdjustReason = ""
+		records.CrewClaims[i].Pay.PhoneAgreements = nil
 	}
 	for i := range records.DesignFees {
 		records.DesignFees[i].AgreementID = 0
@@ -122,13 +132,20 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.ListsAsked = nil
 	export.Case.Summary.ProposalsAsked = nil
 	export.Case.Summary.CabinetRemindsDue = 0
+	export.Case.Summary.LightsToReview = 0
+	export.Case.Summary.LightRemindsDue = 0
 	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.CrewPricesBack = 0
 	export.Case.Summary.CrewPricesOpenIn = 0
 	export.Case.Summary.WorkOrdersQuestioned = nil
+	export.Case.Summary.CrewReschedules = nil
+	export.Case.Summary.StandInAnswers = nil
+	export.Case.Summary.CrewDatesUntold = nil
 	export.Case.Summary.AddedAfterDone = nil
 	export.Case.Summary.DesignStepsDue = nil
 	export.Case.Summary.WeeklyReport = nil
+	export.Case.Summary.WaitingSince = nil
+	export.Case.Summary.FirstReportedMilestoneID = 0
 	export.Case.Summary.DepositsMissingRefundDate = 0
 	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})
 	if err != nil {

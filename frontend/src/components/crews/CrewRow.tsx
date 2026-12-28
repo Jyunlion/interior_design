@@ -26,7 +26,7 @@ function CrewRow({ crew: { contact, visits, unpaid, lastCase }, booked, opened, 
         <span className="crew-entry__where">{neverBooked ? '還沒排過工' : booked ? crewWhereabouts(visits, today, lastCase) : lastWorked}</span>
       </div>
       {contact.phone ? (
-        <a className="button button--secondary button--small" href={telHref(contact.phone)} aria-label={`撥打給${contact.name}`}>
+        <a className="button button--secondary button--small" href={telHref(contact.phone)} data-call={`contact:${contact.id}`} aria-label={`撥打給${contact.name}`}>
           撥打
         </a>
       ) : (

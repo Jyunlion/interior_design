@@ -82,7 +82,7 @@ describe('HandoverView', () => {
   it('points the signed client to the progress link for the warranty card and care notes', () => {
     const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐', signed: true }
     render(<HandoverView token="tok" handover={handover} progressToken="prog" onUpdated={() => undefined} />)
-    expect(screen.getByRole('link', { name: '查看保固卡與保養須知' })).toHaveAttribute('href', '/s/prog')
+    expect(screen.getByRole('link', { name: '查看保固卡與保養須知' })).toHaveAttribute('href', '/s/prog#warranty-card-title')
   })
 
   it('shows no next step before signing or without a progress link', () => {

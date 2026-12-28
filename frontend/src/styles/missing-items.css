@@ -81,3 +81,15 @@
 .missing-items__more[open] > summary::after {
   transform: rotate(180deg);
 }
+
+.missing-items__list > .missing-items__lesson {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.missing-items__lesson > .button {
+  flex: none;
+}

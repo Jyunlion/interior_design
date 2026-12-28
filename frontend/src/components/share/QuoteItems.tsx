@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import { firstView, itemSections, type ItemsView } from '../../lib/itemSections.ts'
-import { sectionNumber } from '../../lib/items.ts'
 import { usesSpaces } from '../../lib/itemSpaces.ts'
 import { itemsShownOpen, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
 import { isWideScreen } from '../../lib/useWideScreen.ts'
 import { ItemRow, ItemsFoot, ItemsHead, type ItemsTotals, ItemsViewSwitch, SignedMoney } from '../ItemsTableRows.tsx'
 import SpaceSamples from './SpaceSamples.tsx'
 import TapeCut from './TapeCut.tsx'
+import { sectionNumber } from '../../lib/tradeGroups.ts'
 
 type Props = ItemsTotals & { token: string; items: LineItemView[]; samples: QuoteSample[]; onOpenPhoto: (photoId: number) => void }
 

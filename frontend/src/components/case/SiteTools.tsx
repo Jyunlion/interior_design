@@ -1,13 +1,15 @@
 import { Suspense, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { casePhotosUrl } from '../../api/client.ts'
 import type { Case, ConcealedPhotoGroup } from '../../api/types.ts'
 import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
 import { finalPath } from '../../lib/listEntry.ts'
+import { siteVisitPath } from '../../lib/siteVisitPath.ts'
+import { siteWallPath } from '../../lib/siteWallPath.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { SpotStrip } from './lazyTabs.ts'
+import { casePhotosUrl } from '../../api/exportUrls.ts'
 
 type Props = {
   caseData: Case
@@ -51,6 +53,7 @@ function SiteTools({ caseData, progressLink, concealed, hasPhotos, pendingDigest
   return (
     <div className="site-tools">
       <div className="site-tools__row" role="group" aria-label="工地工具">
+        {!caseData.archivedAt && !caseData.acceptedAt && <Link to={siteVisitPath(caseId)}>到場清單</Link>}
         <button type="button" onClick={() => onShowTab('documents')}>
           圖面
         </button>
@@ -76,6 +79,13 @@ function SiteTools({ caseData, progressLink, concealed, hasPhotos, pendingDigest
       {shown === 'more' && (
         <>
           <ul className="group site-tools__more">
+            {!caseData.archivedAt && !caseData.acceptedAt && (
+              <li>
+                <Link className="group__link" to={siteWallPath(caseId, 'logs')}>
+                  <RowText title="印施工單貼工地" />
+                </Link>
+              </li>
+            )}
             {!progressLink.shown && (
               <li>
                 <button type="button" className="group__link" onClick={() => void progressLink.show()}>

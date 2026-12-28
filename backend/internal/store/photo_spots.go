@@ -153,7 +153,7 @@ func (s *Store) photoStagesOf(ctx context.Context, caseID int64) (photoStages, e
 		finishedAt = acceptedAt
 	}
 	stages.finishedOn = taipeiDayOf(finishedAt)
-	err := eachRow(ctx, s.db, "trades on site", `SELECT trade, starts_on, ends_on, done_at FROM crew_assignments WHERE case_id = ? ORDER BY starts_on, id`, []any{caseID},
+	err := eachRow(ctx, s.db, "trades on site", `SELECT trade, starts_on, ends_on, done_at FROM `+siteVisits+` WHERE case_id = ? ORDER BY starts_on, id`, []any{caseID},
 		func(row rowScanner) error {
 			var visit stageVisit
 			var doneAt sql.NullString

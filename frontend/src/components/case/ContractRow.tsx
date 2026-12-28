@@ -2,9 +2,10 @@ import { Link } from 'react-router'
 import type { ConstructionContract } from '../../api/types.ts'
 import { contractPath, contractStatusLabel, isOpenContract } from '../../lib/contractStatus.ts'
 import { formatDate } from '../../lib/format.ts'
-import { type FindOpen, openedLabel } from '../../lib/linkOpens.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
 import StatusBadge from '../StatusBadge.tsx'
+import { formatDay } from '../../lib/dateText.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
 
 type Props = { contracts: ConstructionContract[]; findOpen: FindOpen; today: string; onStart: () => void }
 

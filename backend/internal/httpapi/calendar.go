@@ -260,6 +260,8 @@ func crewEvent(crew store.CrewAssignment) ical.Event {
 	case crew.Reschedule != nil:
 		summary += "（改期申請中）"
 		lines = append(lines, fmt.Sprintf("師傅申請改到 %s～%s", crew.Reschedule.StartsOn, crew.Reschedule.EndsOn))
+	case crew.ByPhone:
+		lines = append(lines, "電話確認進場")
 	case crew.ConfirmedAt != nil:
 		lines = append(lines, "師傅已確認進場")
 	default:

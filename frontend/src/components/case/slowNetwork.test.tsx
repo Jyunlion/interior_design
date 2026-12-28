@@ -15,6 +15,8 @@ import PaymentsTab from './PaymentsTab.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
 
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
+
 const caseData = { id: 7, name: '王宅', clientName: '王小姐', finishOn: '2027-01-20', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 const noPayments = { milestones: [], suggested: [{ name: '簽約', amount: 100000 }], designFees: [], advances: [], unbilledAdvances: [], splitBase: { basis: 'contract', total: 100000 } }
 const quotesKey = 'GET /cases/7/quotes'

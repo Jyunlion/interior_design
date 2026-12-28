@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { LineItemView } from '../api/types.ts'
 import { itemSections, type ItemsView } from '../lib/itemSections.ts'
-import { sectionNumber } from '../lib/items.ts'
 import { usesSpaces } from '../lib/itemSpaces.ts'
 import { ItemRow, ItemsFoot, ItemsHead, type ItemsTotals, ItemsViewSwitch, SignedMoney } from './ItemsTableRows.tsx'
+import { sectionNumber } from '../lib/tradeGroups.ts'
 
 function ItemsTable({ items, ...totals }: ItemsTotals & { items: LineItemView[] }) {
   const spaced = usesSpaces(items)

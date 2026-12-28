@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Proposal, ProposalItemInput } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import type { ClientTaste } from '../lib/clientTaste.ts'
@@ -44,6 +43,8 @@ import StatusBadge from './StatusBadge.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/proposal-board.css'
 import '../styles/proposal-layout.css'
+import { designApi } from '../api/design.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   proposal: Proposal
@@ -98,7 +99,7 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
   const needsGate = useNeedsGate(proposal.caseId)
   const kept = useKeptPhotos(proposal.caseId)
 
-  const save = useCallback((value: ProposalDraft) => api.updateProposal(proposal.id, toProposalInput(value)), [proposal.id])
+  const save = useCallback((value: ProposalDraft) => designApi.updateProposal(proposal.id, toProposalInput(value)), [proposal.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
 
   const change = useCallback((update: (current: ProposalDraft) => ProposalDraft) => {
@@ -233,7 +234,7 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
     setBusy(true)
     try {
       if (await flush()) {
-        onSent(await api.sendProposal(proposal.id))
+        onSent(await designApi.sendProposal(proposal.id))
       }
     } catch (failure) {
       setError(errorMessage(failure))
@@ -260,7 +261,7 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
 
   async function remove() {
     stop()
-    await api.deleteProposal(proposal.id)
+    await designApi.deleteProposal(proposal.id)
     onDeleted()
   }
 

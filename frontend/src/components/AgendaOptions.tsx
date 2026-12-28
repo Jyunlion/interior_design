@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { photoUrl } from '../api/client.ts'
 import type { AgendaLine } from '../api/types.ts'
 import { choosable } from '../lib/meetingAgenda.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
 import { priceDeltaText } from '../lib/selectionPrice.ts'
-import { optionLetter } from '../lib/selections.ts'
 import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../lib/viewerPhoto.ts'
 import PhotoViewer from './present/PhotoViewer.tsx'
+import { photoUrl } from '../api/fileUrls.ts'
+import { optionLetter } from '../lib/format.ts'
 
 type Props = { line: AgendaLine; busy: boolean; onChoose: (optionId: number, chosen: boolean) => Promise<boolean> }
 

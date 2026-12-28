@@ -82,6 +82,7 @@ var shareWritesWithoutText = []string{
 	"POST /api/share/{token}/crew-issue-photos",
 	"POST /api/share/{token}/crew-claims/{id}/withdraw",
 	"POST /api/share/{token}/crew-issues/{id}/withdraw",
+	"POST /api/share/{token}/defect-reports/{id}/withdraw",
 	"POST /api/share/{token}/crew-request-photos",
 	"POST /api/share/{token}/crew-photos",
 	"POST /api/share/{token}/punch-items/{id}/photos",
@@ -158,6 +159,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	acceptedCase := tc.newCase("已驗收宅")
 	tc.acceptCase(acceptedCase)
 	accepted := tc.progressToken(acceptedCase)
+	toAccept := tc.acceptanceToken(tc.newCase("自己圈要修的宅"))
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "issuesInvoices": true}, http.StatusOK, nil)
 	_, milestones := tc.requestedMilestoneFor("王先生", 60000)
 	payment := milestones[0].ShareToken
@@ -165,14 +167,22 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selectionsLink)
 	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
 	tc.confirmSelections(caseID, answered.ID)
+	undecided := tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "亮面白"})
+	discussed := tc.sentProposal(caseID, proposalInput(proposalOption("奶油", tc.uploadPhoto(caseID).ID)))
 	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
 	outlets := tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"))
 	cabinets := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120))
+	lights := tc.sentLights(caseID, lightSpec("客廳", "嵌燈", 6, 9))
 	changeCaseID := tc.newCase("要改的宅")
+	lightsToChange := tc.sentLights(changeCaseID, lightSpec("書房", "嵌燈", 2, 12))
 	cabinetsToChange := tc.sentCabinets(changeCaseID, cabinetSpec("書房", "書櫃", 180))
 	outletsToChange := tc.sentOutlets(changeCaseID, outletSpec("書房", "雙插", 1, 30, "桌燈"))
 	needsToChange := tc.sentNeeds(changeCaseID, needInput("書房", "書桌", store.NeedMust))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/lights-ask-change", token: lightsToChange, ignored: []string{"seen"},
+			input: askLightsChangeRequest{Message: "太暗了", confirmLightsRequest: confirmLightsRequest{Name: "王小明", LightsReply: store.LightsReply{Seen: tc.shareView(lightsToChange).Lights.Seen}}}},
+		{route: "POST /api/share/{token}/lights-confirm", token: lights, ignored: []string{"seen"},
+			input: confirmLightsRequest{Name: "王小明", LightsReply: store.LightsReply{Seen: tc.shareView(lights).Lights.Seen}}},
 		{route: "POST /api/share/{token}/cabinets-ask-change", token: cabinetsToChange, ignored: []string{"seen"},
 			input: askCabinetsChangeRequest{Message: "太寬了", confirmCabinetsRequest: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinetsToChange).Cabinets.Seen}}}},
 		{route: "POST /api/share/{token}/outlets-ask-change", token: outletsToChange, ignored: []string{"seen"},
@@ -186,6 +196,9 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/needs-confirm", token: needs, ignored: []string{"seen"},
 			input: confirmNeedsRequest{Name: "王小明", NeedsReply: store.NeedsReply{Seen: tc.shareView(needs).Needs.Seen}}},
 		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},
+		{route: "POST /api/share/{token}/selection-opinion", token: selectionsLink.Token, ignored: []string{"seen"},
+			input: store.SelectionOpinionInput{Member: "太太", Seen: tc.seenSelection(selectionsLink.Token, undecided.ID), Liked: []int64{undecided.ID}, Comment: "好清"}},
+		{route: "POST /api/share/{token}/proposal-opinion", token: discussed.ShareToken, input: store.ProposalOpinionInput{Member: "太太", Liked: []int64{discussed.Options[0].ID}, Comment: "好暖"}},
 		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: disliked.ShareToken, input: store.ProposalReplyInput{Name: "王小明", AsksChange: true, Comment: "太深"}},
@@ -197,6 +210,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},
 			input: store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemKeep, BrandModel: "國際牌 NR-D611", WidthMm: 685, Voltage: store.ClientItemVoltage110}}},
 		{route: "POST /api/share/{token}/repairs", token: accepted, input: store.RepairInput{Name: "王小明", Location: "客浴", Description: "漏水"}},
+		{route: "POST /api/share/{token}/defect-reports", token: toAccept, input: store.DefectReportInput{Key: "k1", Name: "王小明", Location: "客浴", Description: "矽利康沒打好"}},
 		{route: "POST /api/share/{token}/feedback", token: accepted, input: store.ClientFeedbackInput{Rating: 5, Comment: "很好", DisplayName: "王小姐"}},
 		{route: "POST /api/share/{token}/transfer", token: payment, input: store.TransferReportInput{Amount: 60000, TransferredOn: "2026-12-01", AccountLast5: "12345", Note: "用太太的帳戶匯"}},
 		{route: "PUT /api/share/{token}/invoice-info", token: payment, ignored: []string{"carrier"},
@@ -253,7 +267,9 @@ func (tc *testClient) crewForms() []shareTextForm {
 	}
 	toConfirm, confirmedID := ordered("防水")
 	toQuestion, questionedID := ordered("泥作打底")
+	standIn := standInFixture{tc: tc, caseID: caseID, visitID: tc.newVisit(caseID, store.CrewAssignmentInput{Trade: "門窗", StartsOn: "2026-12-09"})}
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/crew-ask", token: standIn.ask(contact)[0].ShareToken, input: store.VisitAnswerInput{Answer: store.VisitAskOtherDates, StartsOn: "2026-12-14", Note: "早上九點到"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/confirm", token: toConfirm, id: confirmedID, input: workOrderConfirmRequest{Name: "阿明"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/object", token: toQuestion, id: questionedID, input: store.CrewWorkOrderObjectionInput{Name: "阿明", Reason: "少算一間"}},
 		{route: "POST /api/share/{token}/drawing-views", token: revisedToken, input: store.DrawingViewInput{Name: "阿明", DocumentID: revised.ID}},

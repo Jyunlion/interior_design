@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
 import { closingPackMessage, closingPackUrl } from '../../lib/closingPack.ts'
 import { copyText, lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function CaseClosingPack({ caseData }: { caseData: Case }) {
   const [link, setLink] = useState('')
@@ -17,7 +18,7 @@ function CaseClosingPack({ caseData }: { caseData: Case }) {
 
   async function prepare() {
     try {
-      const { token } = await api.progressLink(caseData.id)
+      const { token } = await casePageApi.progressLink(caseData.id)
       setLink(closingPackUrl(window.location.origin, token))
       setError('')
     } catch (failure) {

@@ -2,6 +2,8 @@ package samplecase
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -20,8 +22,69 @@ func (s *story) listNeeds(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	for _, line := range shown.Lines {
+		s.needIDs[line.Text] = line.ID
+	}
 	s.on(-60, 20, 10)
 	return s.ConfirmNeeds(ctx, s.CaseID, s.client, store.NeedsReply{Seen: shown.Seen})
+}
+
+func (s *story) planDesign(ctx context.Context) error {
+	s.on(-61, 11, 30)
+	if _, err := s.StartDesignSteps(ctx, s.CaseID, store.DesignStepsStartInput{StartOn: s.days.on(-58)}); err != nil {
+		return err
+	}
+	steps, err := s.DesignStepIDs(ctx)
+	if err != nil {
+		return err
+	}
+	s.on(-32, 21, 0)
+	_, err = s.SetDesignStepsDone(ctx, s.CaseID, store.DesignStepsDoneInput{StepIDs: steps, Done: true})
+	return err
+}
+
+func (s *story) arrangeNeeds(ctx context.Context) error {
+	s.on(-47, 10, 0)
+	statuses := map[int64]store.NeedStatusInput{}
+	for text, id := range s.needIDs {
+		statuses[id] = store.NeedStatusInput{Status: store.NeedPlanned}
+		if text == guestBedNeed {
+			statuses[id] = store.NeedStatusInput{Status: store.NeedSkipped, Reason: guestBedSkipped}
+		}
+	}
+	_, err := s.SetNeedStatuses(ctx, s.CaseID, statuses)
+	return err
+}
+
+func (s *story) askItemSizes(ctx context.Context) error {
+	s.on(-46, 10, 0)
+	names := slices.Sorted(maps.Keys(itemSizes))
+	if _, err := s.AskClientItemSizes(ctx, s.CaseID, store.ClientItemsAskInput{Names: names}); err != nil {
+		return err
+	}
+	items, err := s.CaseClientItems(ctx, s.CaseID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.RecordClientSizesAsked(ctx, s.CaseID); err != nil {
+		return err
+	}
+	s.on(-45, 20, 40)
+	for _, item := range items {
+		if _, err := s.ReplyClientItemSize(ctx, s.CaseID, item.ID, store.ClientItemSizeReplyInput{ClientItemSpec: itemSizes[item.Name], Seen: item.Size.Revision}); err != nil {
+			return err
+		}
+	}
+	if items, err = s.CaseClientItems(ctx, s.CaseID); err != nil {
+		return err
+	}
+	used := store.ClientItemSizesUsedInput{Used: true}
+	for _, item := range items {
+		used.Items = append(used.Items, store.SeenClientItemSize{ID: item.ID, Seen: item.Size.Revision})
+	}
+	s.on(-44, 9, 30)
+	_, err = s.MarkClientItemSizesUsed(ctx, s.CaseID, used)
+	return err
 }
 
 func (s *story) measure(ctx context.Context) error {
@@ -36,10 +99,11 @@ func (s *story) propose(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.SendProposal(ctx, proposal.ID); err != nil {
+	sent, err := s.SendProposal(ctx, proposal.ID)
+	if err != nil {
 		return err
 	}
-	if err := s.sendAndOpen(ctx, store.ShareProposal, proposal.ID); err != nil {
+	if err := s.open(ctx, sent.ShareToken); err != nil {
 		return err
 	}
 	s.on(-48, 21, 5)
@@ -85,21 +149,21 @@ func (s *story) quote(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	payments, err := s.splitPayments(ctx, quote.Total)
+	if s.payments, err = s.splitPayments(ctx, quote.Total); err != nil {
+		return err
+	}
+	sent, err := s.SendQuote(ctx, quote.ID)
 	if err != nil {
 		return err
 	}
-	if _, err := s.SendQuote(ctx, quote.ID); err != nil {
-		return err
-	}
-	if err := s.sendAndOpen(ctx, store.ShareQuote, quote.ID); err != nil {
+	if err := s.open(ctx, sent.ShareToken); err != nil {
 		return err
 	}
 	s.on(-40, 20, 30)
 	if _, err := s.ConfirmQuote(ctx, quote.ID, s.signed()); err != nil {
 		return err
 	}
-	return s.receiveFirstInstallment(ctx, payments[0])
+	return s.receiveFirstInstallment(ctx, s.payments[0])
 }
 
 func (s *story) splitPayments(ctx context.Context, total int64) ([]store.PaymentMilestone, error) {
@@ -115,19 +179,14 @@ func (s *story) splitPayments(ctx context.Context, total int64) ([]store.Payment
 }
 
 func (s *story) billByProgress(ctx context.Context) error {
-	payments, err := s.ListPayments(ctx, s.CaseID)
-	if err != nil {
-		return err
-	}
+	triggers := map[int64]store.MilestoneTriggerInput{}
 	for i, part := range installments {
-		if part.trigger.Kind == domain.BillingTriggerNone {
-			continue
-		}
-		if _, err := s.SetMilestoneTrigger(ctx, payments[i].ID, part.trigger); err != nil {
-			return err
+		if part.trigger.Kind != domain.BillingTriggerNone {
+			triggers[s.payments[i].ID] = part.trigger
 		}
 	}
-	return nil
+	_, err := s.SetMilestoneTriggers(ctx, triggers)
+	return err
 }
 
 func (s *story) receiveFirstInstallment(ctx context.Context, first store.PaymentMilestone) error {
@@ -141,19 +200,16 @@ func (s *story) receiveFirstInstallment(ctx context.Context, first store.Payment
 }
 
 func (s *story) requestPayment(ctx context.Context, id int64, dueOn string) error {
-	if _, err := s.RequestPayment(ctx, id, store.PaymentDueInput{DueOn: dueOn}); err != nil {
+	requested, err := s.RequestPayment(ctx, id, store.PaymentDueInput{DueOn: dueOn})
+	if err != nil {
 		return err
 	}
-	return s.sendAndOpen(ctx, store.SharePayment, id)
+	return s.open(ctx, requested.ShareToken)
 }
 
 func (s *story) requestSecondInstallment(ctx context.Context) error {
 	s.on(-4, 16, 30)
-	payments, err := s.ListPayments(ctx, s.CaseID)
-	if err != nil {
-		return err
-	}
-	return s.requestPayment(ctx, payments[1].ID, s.days.on(3))
+	return s.requestPayment(ctx, s.payments[1].ID, s.days.on(3))
 }
 
 func (s *story) listOutlets(ctx context.Context) error {
@@ -167,6 +223,9 @@ func (s *story) listOutlets(ctx context.Context) error {
 	shown, err := s.ClientOutlets(ctx, s.CaseID)
 	if err != nil {
 		return err
+	}
+	for _, outlet := range shown.Lines {
+		s.placed[planItem{store.PlanOutlet, outlet.Space, outlet.Kind, outlet.Purpose}] = outlet.ID
 	}
 	s.on(-34, 21, 0)
 	return s.ConfirmOutlets(ctx, s.CaseID, s.client, store.OutletsReply{Seen: shown.Seen})
@@ -184,34 +243,76 @@ func (s *story) listCabinets(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	for _, cabinet := range shown.Lines {
+		s.placed[planItem{kind: store.PlanCabinet, space: cabinet.Space, name: cabinet.Name}] = cabinet.ID
+	}
 	s.on(-32, 20, 15)
 	return s.ConfirmCabinets(ctx, s.CaseID, s.client, store.CabinetsReply{Seen: shown.Seen})
 }
 
+func (s *story) listLights(ctx context.Context) error {
+	s.on(-32, 20, 30)
+	if _, err := s.AddLights(ctx, s.CaseID, store.LightsInput{Lights: lights}); err != nil {
+		return err
+	}
+	if err := s.sendAndOpen(ctx, store.ShareLights, s.CaseID); err != nil {
+		return err
+	}
+	shown, err := s.ClientLights(ctx, s.CaseID)
+	if err != nil {
+		return err
+	}
+	s.on(-31, 12, 30)
+	return s.ConfirmLights(ctx, s.CaseID, s.client, store.LightsReply{Seen: shown.Seen})
+}
+
 func (s *story) chooseMaterials(ctx context.Context) error {
 	s.on(-31, 14, 0)
-	chosen := map[string]int64{}
-	for _, material := range materials {
-		choice := material.choice
-		choice.PhotoIDs = []int64{s.pictures[material.picture]}
-		selection, err := s.CreateSelection(ctx, s.CaseID, store.NewSelectionInput{SelectionInput: choice})
-		if err != nil {
-			return err
-		}
-		chosen[material.picture] = selection.ID
-	}
-	if err := s.sendAndOpen(ctx, store.ShareSelections, s.CaseID); err != nil {
+	if err := s.offer(ctx, materials, nil); err != nil {
 		return err
 	}
 	s.on(-30, 12, 40)
 	if err := s.confirmMaterials(ctx); err != nil {
 		return err
 	}
-	s.on(-29, 10, 0)
-	if err := s.SetSelectionsCrewSupplied(ctx, s.CaseID, store.SelectionCrewSuppliedInput{SelectionIDs: []int64{chosen["swatch-paint"]}, Supplied: true}); err != nil {
+	return s.supplyMaterials(ctx)
+}
+
+func (s *story) offer(ctx context.Context, options []material, leadDays *int) error {
+	choices := make([]store.NewSelectionInput, len(options))
+	for i, option := range options {
+		choices[i] = store.NewSelectionInput{SelectionInput: option.choice, LeadDays: leadDays}
+		choices[i].PhotoIDs = []int64{s.pictures[option.picture]}
+	}
+	ids, err := s.CreateSelections(ctx, s.CaseID, choices)
+	if err != nil {
 		return err
 	}
-	return s.orderMaterials(ctx, chosen["swatch-tile"], chosen["swatch-oak"])
+	for i, option := range options {
+		s.chosen[option.picture] = ids[i]
+		s.placed[planItem{kind: store.PlanSelection, space: option.choice.Location, name: option.choice.Item}] = ids[i]
+	}
+	return s.sendAndOpen(ctx, store.ShareSelections, s.CaseID)
+}
+
+func (s *story) offerCounters(ctx context.Context) error {
+	s.on(-2, 14, 0)
+	leadDays := counterLeadDays
+	return s.offer(ctx, counterOptions, &leadDays)
+}
+
+func (s *story) finishSurfaces(ctx context.Context) error {
+	s.on(-29, 14, 0)
+	input := store.SurfacesInput{}
+	for _, listed := range surfaces {
+		finishes := []store.SurfaceFinishSpec{{SelectionID: s.chosen[listed.material], Skipped: listed.material == ""}}
+		for _, part := range listed.parts {
+			finishes = append(finishes, store.SurfaceFinishSpec{Part: part.name, WidthCm: part.widthCm, HeightCm: part.heightCm, SelectionID: s.chosen[part.material]})
+		}
+		input.Surfaces = append(input.Surfaces, store.SurfaceInput{Space: listed.space, Surface: listed.surface, Finishes: finishes})
+	}
+	_, err := s.SaveSurfaces(ctx, s.CaseID, input)
+	return err
 }
 
 func (s *story) confirmMaterials(ctx context.Context) error {
@@ -227,49 +328,232 @@ func (s *story) confirmMaterials(ctx context.Context) error {
 	return s.ConfirmSelections(ctx, s.CaseID, s.client, answers)
 }
 
-func (s *story) orderMaterials(ctx context.Context, tile, floor int64) error {
-	arrived, err := s.CreateMaterialOrder(ctx, s.CaseID, store.MaterialOrderInput{Item: "浴室壁磚", Vendor: "磁磚行（範例）", Trade: "泥作", OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(-15), SelectionID: &tile})
+func (s *story) supplyMaterials(ctx context.Context) error {
+	s.on(-29, 10, 0)
+	brought, orders, arrivals := store.SelectionCrewSuppliedInput{Supplied: true}, []store.MaterialOrderInput{}, map[int]int{}
+	for _, material := range materials {
+		selectionID := s.chosen[material.picture]
+		if material.supply == crewBrings {
+			brought.SelectionIDs = append(brought.SelectionIDs, selectionID)
+			continue
+		}
+		if material.supply == arrivedOnSite {
+			arrivals[len(orders)] = material.arrives
+		}
+		orders = append(orders, store.MaterialOrderInput{Item: material.orderName(), Vendor: material.vendor, Trade: material.choice.Trade,
+			OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(material.arrives), SelectionID: &selectionID})
+	}
+	ids, err := s.CreateMaterialOrders(ctx, s.CaseID, orders)
 	if err != nil {
 		return err
 	}
-	if _, err := s.CreateMaterialOrder(ctx, s.CaseID, store.MaterialOrderInput{Item: "木地板 15 坪", Vendor: "地板廠商（範例）", Trade: "地板", OrderedOn: s.days.on(-29), ExpectedOn: s.days.on(12), SelectionID: &floor}); err != nil {
+	if err := s.SetSelectionsCrewSupplied(ctx, s.CaseID, brought); err != nil {
 		return err
 	}
-	s.on(-15, 11, 0)
-	_, err = s.MarkMaterialOrderArrived(ctx, arrived.ID)
-	return err
-}
-
-func (s *story) schedule(ctx context.Context) error {
-	for _, visit := range crewVisits {
-		if err := s.scheduleCrew(ctx, visit); err != nil {
+	for order, day := range arrivals {
+		s.on(day, 11, 0)
+		if _, err := s.MarkMaterialOrderArrived(ctx, ids[order]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *story) scheduleCrew(ctx context.Context, visit crewVisit) error {
-	s.on(-28, 10, 0)
-	input := store.CrewAssignmentInput{Trade: visit.trade, CrewName: visit.crew, StartsOn: s.days.on(visit.from), EndsOn: s.days.on(visit.to), Note: visit.note, Standards: visit.standards}
-	if visit.agreedPay > 0 {
-		input.AgreedPay = &visit.agreedPay
+func (m material) orderName() string {
+	if m.choice.Location == "全室" {
+		return m.choice.Item
 	}
-	assignment, err := s.CreateCrewAssignment(ctx, s.CaseID, input)
+	return m.choice.Location + m.choice.Item
+}
+
+func (s *story) drawPlans(ctx context.Context) error {
+	s.on(-46, 15, 0)
+	layout, err := s.addDrawing(ctx, "plan-layout", store.DocumentInput{Title: "平面配置圖", ClientVisible: true})
 	if err != nil {
 		return err
 	}
-	if visit.linked {
-		if err := s.sendAndOpen(ctx, store.ShareCrew, assignment.ID); err != nil {
+	if err := s.approveDrawing(ctx, layout.ID, -45); err != nil {
+		return err
+	}
+	s.drawings["layout"] = layout
+	s.on(-33, 15, 0)
+	electric, err := s.addDrawing(ctx, "plan-electric", store.DocumentInput{Title: "插座、開關與燈具圖", Trades: []string{"水電", "燈具"}})
+	s.drawings["electric"] = electric
+	return err
+}
+
+func (s *story) redrawLayout(ctx context.Context) error {
+	s.on(-9, 16, 0)
+	if err := s.placePins(ctx, "layout", firstLayoutMarks); err != nil {
+		return err
+	}
+	if err := s.FinishPlacingPins(ctx, s.drawings["layout"].ID); err != nil {
+		return err
+	}
+	s.on(-8, 11, 0)
+	layout, err := s.addDrawing(ctx, "plan-layout-bench", store.DocumentInput{GroupID: s.drawings["layout"].GroupID, Note: "客廳窗邊加收納臥榻，其他沒有變", ClientVisible: true, AffectsCrews: true, RevisionTrades: []string{"木作"}})
+	if err != nil {
+		return err
+	}
+	if err := s.approveDrawing(ctx, layout.ID, -7); err != nil {
+		return err
+	}
+	s.drawings["layout"] = layout
+	s.on(-6, 9, 20)
+	carpenter, err := s.CrewAssignmentAlone(ctx, s.crews["木作"])
+	if err != nil {
+		return err
+	}
+	return s.ConfirmDrawingView(ctx, carpenter, layout.ID, store.Requester{Name: carpenter.CrewName})
+}
+
+func (s *story) addDrawing(ctx context.Context, picture string, input store.DocumentInput) (store.CaseDocument, error) {
+	file, err := files.Open("photos/" + picture + ".png")
+	if err != nil {
+		return store.CaseDocument{}, fmt.Errorf("open drawing: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	input.Category, input.ContentType = store.DocumentDrawing, "image/png"
+	return s.SaveDocument(ctx, s.CaseID, input, file)
+}
+
+func (s *story) approveDrawing(ctx context.Context, id int64, day int) error {
+	token, err := s.RequestDocumentApproval(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.open(ctx, token); err != nil {
+		return err
+	}
+	s.on(day, 20, 0)
+	return s.ConfirmDocumentApproval(ctx, id, s.signed())
+}
+
+func (s *story) markPlans(ctx context.Context) error {
+	s.on(-2, 15, 0)
+	if err := s.updateLayoutPins(ctx); err != nil {
+		return err
+	}
+	if err := s.placePins(ctx, "electric", electricMarks); err != nil {
+		return err
+	}
+	if err := s.FinishPlacingPins(ctx, s.drawings["electric"].ID); err != nil {
+		return err
+	}
+	return s.showCrewsTheMarks(ctx)
+}
+
+func (s *story) placePins(ctx context.Context, drawing string, marks []planMark) error {
+	pins := make([]store.PlanPinInput, len(marks))
+	for i, mark := range marks {
+		x, y := mark.onSheet()
+		pins[i] = store.PlanPinInput{Kind: mark.kind, X: x, Y: y}
+		if mark.kind == store.PlanNote {
+			pins[i].Note = mark.name
+		} else {
+			pins[i].ItemID = s.placed[mark.planItem]
+		}
+	}
+	_, err := s.AddPlanPins(ctx, s.drawings[drawing].ID, pins)
+	return err
+}
+
+func (s *story) updateLayoutPins(ctx context.Context) error {
+	pins, err := s.CasePlanPins(ctx, s.CaseID)
+	if err != nil {
+		return err
+	}
+	wall := s.placed[mainWallMark.planItem]
+	for _, pin := range pins {
+		switch {
+		case pin.Note == chairNote:
+			_, err = s.DeletePlanPin(ctx, pin.ID)
+		case pin.Kind == store.PlanSelection && pin.ItemID == wall:
+			x, y := mainWallMark.onSheet()
+			_, err = s.ChangePlanPin(ctx, pin.ID, store.PlanPinChangeInput{X: x, Y: y})
+		}
+		if err != nil {
 			return err
 		}
-		_, err = s.ConfirmCrewAssignment(ctx, assignment.ID, store.Requester{Name: visit.crew})
+	}
+	if err := s.placePins(ctx, "layout", laterLayoutMarks); err != nil {
+		return err
+	}
+	_, err = s.MarkPlanPinsChecked(ctx, s.drawings["layout"].ID)
+	return err
+}
+
+func (s *story) showCrewsTheMarks(ctx context.Context) error {
+	for _, visit := range crewVisits {
+		if !visit.linked {
+			continue
+		}
+		assignment, err := s.CrewAssignmentAlone(ctx, s.crews[visit.trade])
+		if err != nil {
+			return err
+		}
+		if update := assignment.CrewUpdate(); update != nil {
+			if err := s.MarkCrewContentSeen(ctx, assignment.ID, update.Seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *story) handOutKeys(ctx context.Context) error {
+	s.on(-28, 11, 0)
+	_, err := s.AddCaseKey(ctx, s.CaseID, store.CaseKeyInput{CaseKeyDetails: store.CaseKeyDetails{Kind: domain.KeyDoor, Quantity: 3}, Holder: domain.KeyHolder{Kind: domain.KeyInLockbox}})
+	return err
+}
+
+func (s *story) promiseHandover(ctx context.Context) error {
+	s.on(-2, 16, 0)
+	_, err := s.CreateHandoverItems(ctx, s.CaseID, handoverItems)
+	return err
+}
+
+func (s *story) schedule(ctx context.Context) error {
+	s.on(-28, 10, 0)
+	inputs := make([]store.CrewAssignmentInput, len(crewVisits))
+	for i, visit := range crewVisits {
+		inputs[i] = store.CrewAssignmentInput{Trade: visit.trade, CrewName: visit.crew, StartsOn: s.days.on(visit.from), EndsOn: s.days.on(visit.to), Note: visit.note, Standards: visit.standards}
+		if visit.agreedPay > 0 {
+			inputs[i].AgreedPay = &visit.agreedPay
+		}
+	}
+	ids, err := s.CreateCrewAssignments(ctx, s.CaseID, inputs)
+	if err != nil {
+		return err
+	}
+	for i, visit := range crewVisits {
+		s.crews[visit.trade] = ids[i]
+		if err := s.startVisit(ctx, ids[i], visit); err != nil {
+			return err
+		}
+	}
+	return s.callCarpenter(ctx)
+}
+
+func (s *story) callCarpenter(ctx context.Context) error {
+	s.on(-3, 12, 40)
+	_, err := s.RecordPhoneAgreement(ctx, store.PhoneAgreementInput{PhoneAgreementPlace: store.PhoneAgreementPlace{VisitID: s.crews["木作"]}, Kind: store.AgreedMethod, Text: "臥榻上掀板改用緩衝鉸鏈，工錢不變"})
+	return err
+}
+
+func (s *story) startVisit(ctx context.Context, id int64, visit crewVisit) error {
+	if visit.linked {
+		s.on(-28, 10, 0)
+		if err := s.sendAndOpen(ctx, store.ShareCrew, id); err != nil {
+			return err
+		}
+		_, err := s.ConfirmCrewAssignment(ctx, id, store.Requester{Name: visit.crew})
 		return err
 	}
 	if visit.to >= 0 {
 		return nil
 	}
-	return s.finishVisit(ctx, assignment.ID, visit)
+	return s.finishVisit(ctx, id, visit)
 }
 
 func (s *story) finishVisit(ctx context.Context, id int64, visit crewVisit) error {
@@ -294,10 +578,11 @@ func (s *story) meet(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.SendMeeting(ctx, meeting.ID); err != nil {
+	sent, err := s.SendMeeting(ctx, meeting.ID)
+	if err != nil {
 		return err
 	}
-	if err := s.sendAndOpen(ctx, store.ShareMeeting, meeting.ID); err != nil {
+	if err := s.open(ctx, sent.ShareToken); err != nil {
 		return err
 	}
 	s.on(-11, 9, 30)
@@ -311,10 +596,11 @@ func (s *story) changeOrder(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.SendChangeOrder(ctx, order.ID); err != nil {
+	sent, err := s.SendChangeOrder(ctx, order.ID)
+	if err != nil {
 		return err
 	}
-	if err := s.sendAndOpen(ctx, store.ShareChangeOrder, order.ID); err != nil {
+	if err := s.open(ctx, sent.ShareToken); err != nil {
 		return err
 	}
 	s.on(-9, 20, 50)
@@ -352,6 +638,5 @@ func (s *story) reportWeek(ctx context.Context) error {
 	if err := s.RecordShareLinkSent(ctx, token); err != nil {
 		return err
 	}
-	_, err = s.RecordShareOpen(ctx, token)
-	return err
+	return s.open(ctx, token)
 }

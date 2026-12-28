@@ -1,13 +1,16 @@
 import { Fragment, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { sessionApi } from '../api/request.ts'
-import { lazyPage, whenIdle } from '../lib/lazyPage.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
+import { whenPageReady } from '../lib/pageWork.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
 import { useOnline } from '../lib/network.ts'
+import { useTaskRound } from '../lib/taskRound.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import { leaveKept, useKept } from '../offline/keptData.ts'
 import { NeedsNetworkPage } from '../offline/lazy.ts'
 import { useNeedsNetwork } from '../offline/pages.ts'
+import { RoundBar } from './round/lazyBar.ts'
 import UnsavedEdits from './UnsavedEdits.tsx'
 
 const SideNav = lazyPage(() => import('./SideNav.tsx'))
@@ -24,6 +27,7 @@ function RequireLogin({ onSignedIn }: Props) {
   const location = useLocation()
   const online = useOnline()
   const visit = useKept('visit')
+  const round = useTaskRound()
   const needsNetwork = useNeedsNetwork(location.pathname, online)
 
   useEffect(() => {
@@ -43,9 +47,9 @@ function RequireLogin({ onSignedIn }: Props) {
     if (state !== 'in') {
       return
     }
-    return whenIdle(() => {
+    return whenPageReady(() => {
       onSignedIn?.()
-      import('./quick/QuickSender.tsx').then(
+      import('./AfterSignIn.tsx').then(
         (loaded) => setSender(() => loaded.default),
         () => undefined,
       )
@@ -60,6 +64,11 @@ function RequireLogin({ onSignedIn }: Props) {
   }
   return (
     <UnsavedEdits page>
+      {round && location.pathname !== '/' && (
+        <Suspense fallback={null}>
+          <RoundBar round={round} />
+        </Suspense>
+      )}
       <Fragment key={visit}>
         {wide && (
           <Suspense fallback={<div className="side-nav" />}>

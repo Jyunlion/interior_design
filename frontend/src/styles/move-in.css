@@ -1,0 +1,135 @@
+.move-in {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.move-in__item {
+  padding: 12px 0;
+}
+
+.move-in__item + .move-in__item {
+  border-top: 1px solid var(--rule);
+}
+
+.move-in__item > p {
+  margin: 0;
+}
+
+.move-in__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-weight: 700;
+}
+
+.move-in__day {
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-in__day--open {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.move-in__item > .move-in__change {
+  color: #8a5a00;
+  font-weight: 700;
+}
+
+.move-in__item > .move-in__book {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+}
+
+.move-in__book > strong {
+  margin-right: 8px;
+}
+
+.move-in__item > .move-in__book--now {
+  padding: 8px 10px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+}
+
+.move-in__item > .move-in__why {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.move-in__foot {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.move-in-card > summary {
+  padding-block: 8px;
+}
+
+.move-in-card > summary > h2 {
+  flex-shrink: 0;
+}
+
+.move-in-card__state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.move-in-card__state > p {
+  margin: 0;
+}
+
+.move-in-card__state > .button {
+  flex: none;
+  min-height: 44px;
+}
+
+.move-in-card > .group {
+  border-radius: 0;
+}
+
+.move-in-row {
+  padding: 10px 16px;
+}
+
+.move-in-row__line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.move-in-row__line > .button {
+  flex: none;
+  min-height: 44px;
+  margin-right: -10px;
+}
+
+.move-in-form {
+  padding: 10px 0 4px;
+}
+
+.move-in-card__foot {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.move-in-card__hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

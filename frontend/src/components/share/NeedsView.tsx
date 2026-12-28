@@ -1,4 +1,3 @@
-import { needsApi } from '../../api/client.ts'
 import type { ClientNeeds, NeedAdditionInput, NeedLine } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
 import { alreadyListed, needChanges, needTitle, skippedLabel } from '../../lib/needs.ts'
@@ -7,11 +6,13 @@ import NeedPriorityBadge from '../NeedPriorityBadge.tsx'
 import NeedVersion from '../NeedVersion.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   storage: 'need',
   name: '需求清單',
-  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以寫備註、補上沒列到的，沒問題就按最下面的確認；有要改的，先寫備註，再按「這份還要改，請設計師修改」。',
+  unit: '項',
+  intro: '設計師把您說過的需求整理在這裡。請看有沒有漏掉或寫錯，可以補上沒列到的，沒問題就按最下面的確認；有要改的，點那一項寫備註，再按「這份還要改，請設計師修改」。',
   hint: '確認後，設計師會照這份清單做設計和報價。這不是報價單，要做哪些、多少錢，以報價單為準；之後想加減都可以再說。',
   onHold: '改好之前，設計師不會照這份做設計。',
   title: needTitle,
@@ -42,8 +43,8 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
     </p>
   ),
   fields: (value, spaces, onChange) => <NeedFields value={value} spaces={spaces} textLabel="還想要什麼" placeholder="例：玄關要能坐著穿鞋" priorityFollowsText onChange={onChange} />,
-  confirm: needsApi.confirm,
-  askChange: needsApi.askChange,
+  confirm: shareApi.confirmNeeds,
+  askChange: shareApi.askNeedsChange,
   read: (view) => view.needs,
 }
 

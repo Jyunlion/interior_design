@@ -97,6 +97,10 @@ type MonthlyReport struct {
 	AcceptedCases []ReportAcceptedCase `json:"acceptedCases"`
 
 	Refunded int64 `json:"refunded"`
+
+	StudioCosts      []StudioCostPayment `json:"studioCosts"`
+	StudioCostTotal  int64               `json:"studioCostTotal"`
+	AfterStudioCosts int64               `json:"afterStudioCosts"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -126,11 +130,12 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 		To:    end.AddDate(0, 0, -1).Format(time.DateOnly),
 		AsOf:  asOf.In(domain.Taipei).Format(time.DateOnly),
 	}
-	err = s.Together(ctx,
-		readInto(&report.Collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
+	var studioCosts plannedStudioCosts
+	err = s.concurrentlyUpTo(ctx, maxReportReadsAtOnce,
 		readInto(&report.AcceptedCases, func(ctx context.Context) ([]ReportAcceptedCase, error) {
 			return s.reportAcceptedCases(ctx, start, end)
 		}),
+		readInto(&report.Collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
 		readInto(&report.Studio, s.GetStudio),
 		readInto(&report.Expenses, func(ctx context.Context) ([]ReportExpense, error) { return s.reportPaidExpenses(ctx, start, end) }),
 		readInto(&report.UnpaidExpenses, func(ctx context.Context) ([]ReportExpense, error) {
@@ -148,8 +153,12 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 			report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly))
 			return err
 		},
+		readInto(&studioCosts, s.plannedStudioCosts),
 	)
 	if err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.StudioCosts, err = studioCosts.paidBetween(report.From, report.AsOf); err != nil {
 		return MonthlyReport{}, err
 	}
 	report.summarize()
@@ -202,6 +211,10 @@ func (r *MonthlyReport) summarize() {
 		payees[key].Count++
 	}
 	r.Net = r.Received - r.Spent
+	for _, payment := range r.StudioCosts {
+		r.StudioCostTotal += payment.Amount
+	}
+	r.AfterStudioCosts = r.Net - r.StudioCostTotal
 	for _, m := range r.DepositMoves {
 		if m.Refund {
 			r.DepositsRefunded += m.Amount

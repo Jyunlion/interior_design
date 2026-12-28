@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { todoReminderMessage } from '../../lib/clientTodoReminders.ts'
@@ -23,6 +23,9 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import '../../styles/meeting-note.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { designApi } from '../../api/design.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const { hash } = useLocation()
@@ -35,7 +38,7 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
 
   const { load } = useFreshLoad(
     caseData.id,
-    () => api.listMeetings(caseData.id),
+    () => casePageApi.listMeetings(caseData.id),
     (result) => {
       setNotes(result)
       setLoaded(true)
@@ -78,7 +81,7 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
             submitLabel="儲存"
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await api.createMeeting(caseData.id, input)).id, '已加入'))
+              const saved = await run(async () => savedRow.mark((await designApi.createMeeting(caseData.id, input)).id, '已加入'))
               if (saved) {
                 setAdding(false)
               }
@@ -141,7 +144,7 @@ function MeetingRow({ caseData, note, run, savedText }: RowProps) {
     subject: note.title,
     bare: true,
     actions: confirmed ? [] : [...(shareable ? sendActions : []), { label: '修改', onSelect: () => setEditing(true) }],
-    remove: confirmed ? undefined : { label: note.title, linkSent: note.status === 'sent', onDelete: deleteThenReload(run, () => api.deleteMeeting(note.id)) },
+    remove: confirmed ? undefined : { label: note.title, linkSent: note.status === 'sent', onDelete: deleteThenReload(run, () => designApi.deleteMeeting(note.id)) },
   })
 
   if (editing) {
@@ -152,7 +155,7 @@ function MeetingRow({ caseData, note, run, savedText }: RowProps) {
           submitLabel={note.status === 'sent' ? '儲存（需重新傳給業主）' : '儲存'}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateMeeting(note.id, input))
+            const saved = await run(() => designApi.updateMeeting(note.id, input))
             if (saved) {
               setEditing(false)
             }
@@ -175,7 +178,7 @@ function MeetingRow({ caseData, note, run, savedText }: RowProps) {
       <MeetingBody body={note.body} about={note.title} />
       <span className={`meeting-line__status${confirmed ? ' meeting-line__status--confirmed' : ''}`}>{statusText(note, todo.waitingDays)}</span>
       {draft && (
-        <button type="button" className="button button--primary button--small" onClick={() => run(() => api.sendMeeting(note.id)).then((sent) => setSharing(sent ? 'link' : null))}>
+        <button type="button" className="button button--primary button--small" onClick={() => run(() => designApi.sendMeeting(note.id)).then((sent) => setSharing(sent ? 'link' : null))}>
           傳給業主確認
         </button>
       )}

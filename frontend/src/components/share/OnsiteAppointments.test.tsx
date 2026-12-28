@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 const noop = () => undefined
 

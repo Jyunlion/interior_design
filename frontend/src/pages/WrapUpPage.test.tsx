@@ -1,0 +1,172 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import GuardedRouter from '../components/GuardedRouter.tsx'
+import WrapUpPage from './WrapUpPage.tsx'
+
+const now = '2026-12-26T10:00:00Z'
+const day = '2026-12-26'
+const tomorrow = '2026-12-27'
+
+type Sent = { method: string; path: string; body: unknown }
+
+let sent: Sent[]
+let answers: Record<string, unknown>
+let down: string
+
+const crew = { id: 5, caseId: 1, caseName: '王宅', caseAddress: '中山路 1 號', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '0911', startsOn: tomorrow, endsOn: tomorrow, sundayWork: true, note: '', confirmedAt: null, doneAt: null, reschedule: null, shareToken: 'tok', sentAt: null, work: [], unfinished: [], photoIds: [] }
+const meeting = { id: 9, caseId: 2, caseName: '林宅', caseAddress: '', createdAt: '', startsOn: tomorrow, startsAt: '10:00', title: '選材', place: '建材行', note: '', agreed: true, reply: null, clientName: '林小姐', clientPhone: '', progressToken: 'tok' }
+const agreement = { id: 7, visitId: 5, contactId: 0, kind: 'price', text: '加 2400', crewName: '阿昌', toldAt: null, createdAt: now, datesSettled: false, visit: null }
+const site = { caseId: 1, caseName: '王宅', log: null, photoIds: [21, 22] }
+const orders = [1, 2, 3, 4].map((id) => ({ id, caseId: 1, caseName: '王宅', item: `料 ${id}`, vendor: '大同', note: '', trade: '' }))
+
+function put(wrapUp: object, reminders: object = {}) {
+  answers['/day-wrap-up'] = { day, sites: [], agreements: [], deliveries: [], ...wrapUp }
+  answers[`/day-reminders?day=${tomorrow}`] = { crews: [], appointments: [], ...reminders }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(now))
+  sent = []
+  down = ''
+  answers = { '/crew-dates-told': { sentAt: now }, '/cases/1/quick-records': { id: 50, addedToLog: false, changed: false } }
+  put({})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace(/^\/api/, '')
+      const method = init?.method ?? 'GET'
+      if (method !== 'GET') {
+        sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      }
+      const failed = down !== '' && path.startsWith(down)
+      const known = Object.keys(answers).find((key) => path === key) ?? (path.startsWith('/day-reminders') ? `/day-reminders?day=${tomorrow}` : '')
+      return Promise.resolve(new Response(JSON.stringify(failed ? { error: '壞了' } : (answers[known] ?? [])), { status: failed ? 500 : 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+const open = () =>
+  render(
+    <GuardedRouter>
+      <WrapUpPage />
+    </GuardedRouter>,
+  )
+const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
+const share = async (name: string) => {
+  const link = await screen.findByRole('link', { name })
+  link.addEventListener('click', (event) => event.preventDefault())
+  fireEvent.click(link)
+}
+
+describe('今天收尾', () => {
+  it('都收好了，給一句結論和明天第一件事的時間地點', async () => {
+    put({}, { appointments: [meeting] })
+    open()
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    expect(screen.getByRole('link', { name: '10:00 林宅・選材' })).toHaveAttribute('href', '/cases/2?tab=schedule')
+    expect(screen.getByRole('link', { name: '地圖：建材行' })).toBeVisible()
+  })
+
+  it('讀不到就說還不知道，不說收好了', async () => {
+    down = '/day-wrap-up'
+    open()
+    expect(await screen.findByText(/還不知道收好了沒/)).toBeVisible()
+    expect(screen.queryByText('今天都收好了')).toBeNull()
+  })
+
+  it('就地寫日誌，沒選的照片不放進去，復原會刪掉剛寫的', async () => {
+    put({ sites: [site] })
+    open()
+    await press('寫兩句：王宅')
+    await press('存到王宅')
+    expect(await screen.findByText('寫一句今天做了什麼')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '配管完成' } })
+    await press('照片 2 放進日誌')
+    await press('存到王宅')
+    expect(await screen.findByText('王宅的日誌寫好了，1 張照片')).toBeVisible()
+    expect(sent.find(({ path }) => path === '/cases/1/quick-records')?.body).toMatchObject({ siteLog: { logDate: day, summary: '配管完成', photoIds: [21] } })
+    expect(screen.getByText('今天都收好了')).toBeVisible()
+    await press(/^復原：王宅/)
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'DELETE', path: '/site-logs/50' }))
+    expect(await screen.findByRole('button', { name: '寫兩句：王宅' })).toBeVisible()
+  })
+
+  it('日誌存不進去，字還在', async () => {
+    put({ sites: [site] })
+    down = '/cases/1/quick-records'
+    open()
+    await press('寫兩句：王宅')
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '配管完成' } })
+    await press('存到王宅')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('配管完成')
+  })
+
+  it('照片放進已經寫好的日誌，復原回原來那篇', async () => {
+    const log = { id: 50, caseId: 1, logDate: day, summary: '配管完成', concealedWork: false, photoIds: [3], createdAt: now, crews: ['水電'] }
+    put({ sites: [{ ...site, log }] })
+    answers['/cases/1/quick-records'] = { id: 50, addedToLog: true, changed: false }
+    open()
+    await press('放進今天的日誌：王宅')
+    await press('復原：王宅的日誌放進 2 張照片')
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'PUT', path: '/site-logs/50', body: { summary: '配管完成', photoIds: [3], crews: ['水電'] } }))
+  })
+
+  it('明天進場：傳 LINE 提醒或電話確認，都能復原', async () => {
+    put({}, { crews: [crew] })
+    open()
+    await share('LINE 提醒阿明')
+    await press('復原：提醒過阿明，等對方回')
+    await waitFor(() => expect(sent.map(({ path }) => path)).toEqual(['/crew-dates-told', '/crew-dates-told/undo']))
+    await press('阿明電話確認了')
+    await press('復原：阿明電話確認明天進場')
+    await waitFor(() => expect(sent.slice(2).map(({ body }) => body)).toEqual([{ confirmed: true }, { confirmed: false }]))
+  })
+
+  it('電話講好的傳給師傅，復原改回還沒傳', async () => {
+    put({ agreements: [agreement] })
+    open()
+    await share('LINE 請他回一聲：阿昌')
+    await press('復原：傳給阿昌，請他回一聲')
+    await waitFor(() => expect(sent.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /phone-agreements/7/told', 'DELETE /phone-agreements/7/told']))
+  })
+
+  it('不用寫日誌的略過，之後可以拿回來', async () => {
+    put({ sites: [site] })
+    const { unmount } = open()
+    await press(/^今天不用寫日誌：王宅/)
+    expect(screen.getByText('今天收完了，略過 1 件')).toBeVisible()
+    unmount()
+    open()
+    expect(await screen.findByText('今天收完了，略過 1 件')).toBeVisible()
+    fireEvent.click(screen.getByText('今天略過的 1 件'))
+    await press('復原：王宅')
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+    expect(localStorage.getItem('wrapUpSkips')).not.toContain('王宅')
+  })
+
+  it('很多筆到貨先收成一行', async () => {
+    put({ deliveries: orders })
+    open()
+    expect(await screen.findByText('還有 4 件沒收')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '記支出：料 3' })).toBeNull()
+    await press(/^還有 2 筆到貨沒記支出/)
+    expect(screen.getByRole('button', { name: '記支出：料 4' })).toBeVisible()
+  })
+
+  it('寫到一半的支出接著寫', async () => {
+    const draft = { id: '1700000000001', kind: 'expense', caseId: 1, caseName: '王宅', day, value: { amount: '', invoiceNo: '', input: { spentOn: day, payee: '五金行', trade: '', amount: 0, note: '', paid: true, paidOn: day, photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' } }, photosWaiting: 0, photoCases: {}, savedAt: now, key: 'k'.repeat(32), pressed: null, refused: '' }
+    localStorage.setItem(`quickDraft:${draft.id}`, JSON.stringify(draft))
+    open()
+    await press('繼續寫：支出還沒打金額')
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    await waitFor(() => expect(screen.getByDisplayValue('五金行')).toBeVisible())
+  })
+})

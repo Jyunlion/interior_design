@@ -1,15 +1,13 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { clientTodoDeadline, clientTodoSubject, clientTodoTitle, stillDue } from '../../lib/clientTodoList.ts'
-import { clientItemsAnchor } from '../../lib/clientItems.ts'
-import { itemSizesAnchor } from '../../lib/itemSizes.ts'
 import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
-import { changeAmountText } from '../../lib/clientMessages.ts'
-import { wholeAmounts } from '../../lib/format.ts'
-import { dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
+import { wholeAmounts, changeAmountText } from '../../lib/format.ts'
 import Money from '../Money.tsx'
 import { NextDecision } from './DecideBy.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
+import { itemSizesAnchor, clientItemsAnchor } from '../../lib/casePlaces.ts'
+import { dismissedReportBrief, transferPendingText } from '../../lib/paymentText.ts'
 
 const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, item_sizes: itemSizesAnchor, feedback: clientFeedbackAnchor }
 

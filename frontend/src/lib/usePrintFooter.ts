@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { usePrintPage } from './usePrintPage.ts'
 
 function cssString(text: string): string {
   return `"${text.replace(/[\r\n\f]+/g, ' ').replace(/["\\]/g, '\\$&')}"`
@@ -12,15 +12,5 @@ export function pageFooterCss(text: string, hasCover: boolean): string {
 }
 
 export function usePrintFooter(text: string, hasCover = false): void {
-  useEffect(() => {
-    if (!text || !('adoptedStyleSheets' in document)) {
-      return
-    }
-    const sheet = new CSSStyleSheet()
-    sheet.replaceSync(pageFooterCss(text, hasCover))
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
-    return () => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet)
-    }
-  }, [text, hasCover])
+  usePrintPage(text && pageFooterCss(text, hasCover))
 }

@@ -1,0 +1,12 @@
+.bank-form__no,
+.bank-form__reading {
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-form__reading {
+  font-size: 0.9375rem;
+}
+
+.bank-form .chip-row {
+  margin-top: 8px;
+}

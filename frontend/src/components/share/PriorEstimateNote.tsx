@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { PriorEstimate } from '../../api/types.ts'
-import { rangeText } from '../../lib/estimates.ts'
+import { rangeText } from '../../lib/estimateStatus.ts'
 
 type Props = { estimate: PriorEstimate; quoteTaxRate: number }
 

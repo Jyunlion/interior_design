@@ -1,14 +1,19 @@
 import MoneyField from '../MoneyField.tsx'
 import { type CSSProperties, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { telHref } from '../../lib/contactLinks.ts'
+import { rememberCall } from '../../lib/phoneCalls.ts'
+import PhoneConfirm from '../phone/PhoneConfirm.tsx'
+import PhoneAgreements from '../phone/PhoneAgreements.tsx'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
   contactPatch,
+  contactForPayee,
   contactsByTrade,
   crewAutofill,
   crewOptions,
@@ -29,25 +34,27 @@ import SiteReminders from '../schedule/SiteReminders.tsx'
 import VisitHead from '../schedule/VisitHead.tsx'
 import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { crewOptionText } from '../../lib/crewRecord.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
 import { crewFold } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
-import { nothingMissingText, withoutDrawingUpdates, withoutRepeatedIssues } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { openedLabel } from '../../lib/linkOpens.ts'
+import { crewMessage, rescheduleReply } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
-import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
+import { crewCalendar, nextWorkingDay, offDaysText, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
+import { standInPath } from '../../lib/standInPath.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
-import { dayOfVisit, emptyDaysBefore, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
+import { dayOfVisit, emptyDaysBefore, restReason, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -63,8 +70,10 @@ import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
+import CalledOffVisits from './CalledOffVisits.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
+import CrewGlance from '../crews/CrewGlance.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewWorkOrders from './CrewWorkOrders.tsx'
@@ -78,15 +87,29 @@ import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
+import SiteKeys from '../keys/SiteKeys.tsx'
+import { MoveInCard } from './lazyMoveIn.ts'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useAgreedPay } from '../../lib/useAgreedPay.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
+import { useVisitClashes } from '../../lib/useVisitClashes.ts'
+import { type Clash, clashesOf, clashSites, daysText } from '../../lib/scheduleBoard.ts'
+import ClashLines from '../schedule/ClashLines.tsx'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
+import { scheduleAnchor } from '../../lib/casePlaces.ts'
+import { withoutDrawingUpdates, withoutRepeatedIssues, nothingMissingText } from '../../lib/readinessGaps.ts'
+import type { FindOpen } from '../../lib/useLinkOpens.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -116,12 +139,12 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [scheduleFailed, setScheduleFailed] = useState(false)
   const [error, setError] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
-  const contactsInfo = useLoaded(`contacts:${caseData.id}`, api.listCrewContacts)
+  const contactsInfo = useLoaded(`contacts:${caseData.id}`, casePageApi.listCrewContacts)
   const contacts = contactsInfo.value ?? noContacts
   const contactsReady = contactsInfo.phase !== 'loading'
-  const photoListsInfo = useLoaded('photo-lists', api.listPhotoLists)
+  const photoListsInfo = useLoaded('photo-lists', casePageApi.listPhotoLists)
   const photoLists = photoListsInfo.value ?? noPhotoLists
-  const standardsInfo = useLoaded('work-standards', api.listWorkStandards)
+  const standardsInfo = useLoaded('work-standards', casePageApi.listWorkStandards)
   const workStandards = standardsInfo.value ?? noStandards
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
@@ -131,21 +154,29 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [drafting, setDrafting] = useState(false)
   const [newDraft, setNewDraft] = useState('')
   const findOpen = useLinkOpens(caseData.id)
+  const leftovers = useLoaded(`leftover-visits:${caseData.id}`, () => leftoverVisitsApi.list(caseData.id))
+  const calledOff = leftovers.value?.calledOff ?? []
+  const [justCalledOff, setJustCalledOff] = useState(0)
+  const movedDown = justCalledOff !== 0 && !assignments?.some(({ id }) => id === justCalledOff)
+  useEffect(() => {
+    const target = movedDown ? document.getElementById(scheduleAnchor(justCalledOff)) : null
+    return target ? revealWhenSettled(target) : undefined
+  }, [movedDown, justCalledOff])
   const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
   const orderTrade = params.get('orderTrade') ?? ''
 
-  const { load: loadAssignments } = useFreshLoad(caseData.id, () => api.listCaseSchedule(caseData.id), setAssignments, (failure) => {
+  const { load: loadAssignments } = useFreshLoad(caseData.id, () => casePageApi.listCaseSchedule(caseData.id), setAssignments, (failure) => {
     setScheduleFailed(true)
     setError(errorMessage(failure))
   })
 
   const loadNames = useCallback(() => {
-    api
+    casePageApi
       .listCrews()
       .then(setPastCrews)
       .catch(() => setPastCrews([]))
-    api
+    casePageApi
       .listCrewNameDismissals()
       .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
       .catch(() => undefined)
@@ -155,6 +186,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   function load() {
     void loadAssignments()
+    leftovers.reload()
     loadNames()
   }
 
@@ -224,6 +256,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     }
   }
 
+  function callOff(visitId: number) {
+    void run(async () => {
+      leftovers.set(await leftoverVisitsApi.callOff(caseData.id, [visitId]))
+      setJustCalledOff(visitId)
+    })
+  }
+
   function openShift(start: ShiftStart, opener: HTMLElement) {
     shiftOpener.current = opener
     setShifting(start)
@@ -241,6 +280,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
+  const clashes = useVisitClashes(assignments ?? [], today)
   const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
@@ -255,7 +295,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   if (assignments && settledBefore === null) {
     setSettledBefore(placed.filter(({ settled }) => settled).map(({ assignment }) => assignment.id))
   }
-  const grouped = placed.map((visit) => ({ ...visit, group: visitGroup(visit.assignment, today, visit.settled && (settledBefore ?? []).includes(visit.assignment.id)) }))
+  const grouped = placed.map((visit) => ({ ...visit, group: visitGroup(visit.assignment, caseData.workCalendar, today, visit.settled && (settledBefore ?? []).includes(visit.assignment.id)) }))
   const inGroup = (group: VisitGroup) => grouped.filter((visit) => visit.group === group).map(({ assignment }) => assignment)
   const finished = inGroup('finished')
   const arrivedAt = `${arrival}${hash}`
@@ -321,7 +361,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             onClose={stopAdding}
             closeLabel={created ? '完成' : '取消'}
             onSubmit={async (input) => {
-              const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+              const result = await saveWith(run, () => visitsApi.createCrewAssignment(caseData.id, input))
               setCreated(result.value ?? null)
               return result.ok
             }}
@@ -347,7 +387,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           </Link>
         </p>
       )}
-      {assignments?.length === 0 && !showsForm && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments?.length === 0 && !showsForm && calledOff.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments?.some(({ draftKey }) => draftKey) && (
         <Suspense fallback={null}>
           <DraftBatches caseId={caseData.id} visits={assignments} justCreated={newDraft} onRemoved={datesShifted} />
@@ -356,8 +396,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ul className="visits">
         {visitGroups.flatMap((group) => {
           const visits = grouped.filter((visit) => visit.group === group)
-          const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length} />
-          const issues = group === 'now' && (
+          const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} restReason={visits.length > 0 ? restReason(visits[0].assignment, caseData.workCalendar, today) : ''} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length && inGroup('resting').length === 0} />
+          const issues = group === 'resting' && (
             <li key="issues" className="visits__issues">
               <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
             </li>
@@ -365,7 +405,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           return [
             head,
             ...visits.flatMap(({ assignment, waits }, index) => {
-              const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
+              const emptyDays = group === 'coming' ? emptyDaysBefore(assignment, [...inGroup('now'), ...inGroup('resting'), ...inGroup('coming').slice(0, index)], caseData.workCalendar, today) : 0
               return [
                 emptyDays >= notedEmptyDays && (
                   <li key={`empty-${assignment.id}`} className="visits__empty">
@@ -391,11 +431,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                     readiness={waits}
                     crews={assignments ?? []}
                     today={today}
+                    clashes={clashesOf(clashes, assignment.id)}
                     leads={assignment.id === leading}
                     justAdded={created?.id === assignment.id}
                     startOrder={orderVisitId === assignment.id}
                     onReminded={onChanged}
                     onShift={openShift}
+                    onCallOff={callOff}
                   />
                 </UnsavedEdits>,
               ]
@@ -404,9 +446,17 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           ]
         })}
       </ul>
+      {leftovers.phase === 'failed' && <LoadRetryNotice text="不用再進場的師傅沒載入。" onRetry={leftovers.reload} />}
+      <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
+      {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
+      {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
+        <Suspense fallback={null}>
+          <MoveInCard caseData={caseData} assignments={assignments} />
+        </Suspense>
+      )}
       {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
       {!showsForm && (
         <ActionBar>
@@ -432,6 +482,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           <DraftSheet
             caseData={caseData}
             visits={assignments}
+            contacts={contacts}
             saved={{ photoLists, workStandards, listedElsewhere: listedPhotoNames(assignments) }}
             needs={formNeeds}
             today={today}
@@ -595,7 +646,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
               <optgroup key={group.trade} label={group.trade}>
                 {group.contacts.map((contact) => (
                   <option key={`${group.trade}-${contact.id}`} value={`${contact.id}|${group.trade}`}>
-                    {[contact.name, contact.trades.join('、'), contact.phone].filter(Boolean).join('・')}
+                    {crewOptionText(contact)}
                   </option>
                 ))}
               </optgroup>
@@ -639,6 +690,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
           </datalist>
         </label>
       </div>
+      <CrewGlance track={contactForPayee(contacts, input.crewName)?.track} />
       {rename === 'unknown' && (
         <div className={replaced ? 'notice notice--warning stack' : 'stack'} role="group" aria-label="換師傅">
           {replaced && (
@@ -780,6 +832,7 @@ type RowProps = {
   assignment: CaseCrewAssignment
   crews: CaseCrewAssignment[]
   today: string
+  clashes: Clash[]
   justAdded: boolean
   leads: boolean
   startOrder: boolean
@@ -797,6 +850,7 @@ type RowProps = {
   readiness?: CrewReadiness
   onReminded?: () => void
   onShift: (start: ShiftStart, opener: HTMLElement) => void
+  onCallOff: (visitId: number) => void
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -815,6 +869,9 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   }
   if (past) {
     return '過了預定完工日還沒回報'
+  }
+  if (assignment.confirmedAt && assignment.confirmedByPhone) {
+    return `${formatShortDateTime(assignment.confirmedAt)} 電話確認可以進場`
   }
   if (assignment.confirmedAt) {
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
@@ -857,18 +914,19 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift }: RowProps) {
+function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift, onCallOff }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
-  const [linkDrawings, setLinkDrawings] = useState<string[]>([])
+  const [linkDrawings, setLinkDrawings] = useState<CrewDrawingNames>({})
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [news, setNews] = useState<CrewNews | null>(null)
   const [decidingExtras, setDecidingExtras] = useState(false)
   const [payIncluded, setPayIncluded] = useState<boolean | null>(null)
   const [saves, setSaves] = useState(0)
   const [undoKey, setUndoKey] = useState('')
+  const [recordingCall, setRecordingCall] = useState(false)
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
@@ -877,8 +935,10 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
   const missing = unseen ? withoutDrawingUpdates(readiness) : readiness
   const status = crewStatus(assignment, findOpen, past, unseen !== '')
   const changesSeen = changesSeenText(assignment)
+  const waitsForPhone = waitsForPhoneConfirm(assignment, today)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
   const tape = visitTape(assignment, calendar, today)
+  const inProgress = group === 'now' || group === 'resting'
   const sharing = linkToken !== '' || reply !== null || news !== null
   const payWaiting = payUnconfirmed(assignment)
   const withPay = payIncluded ?? payWaiting
@@ -913,16 +973,29 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     subject: `${assignment.trade} ${who}`,
     actions: [
       { label: '改期、編輯', onSelect: startEditing },
+      ...(assignment.doneAt === null && !past ? [{ label: assignment.crewName ? '找別人來做' : '找師傅來做', onSelect: () => void navigate(standInPath(assignment.id)) }] : []),
       ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
-      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
+      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => dialCrew(dial) }] : []),
+      { label: '記下講好的', onSelect: () => recordCall() },
       ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
+      ...(assignment.doneAt === null ? [{ label: '不用再進場', onSelect: () => onCallOff(assignment.id) }] : []),
     ],
     remove: {
       label: `${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`,
       consequence: crewDeleteConsequence(assignment),
-      onDelete: deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id)),
+      onDelete: deleteThenReload(run, () => visitsApi.deleteCrewAssignment(assignment.id)),
     },
   })
+
+  function dialCrew(number: string) {
+    rememberCall(`visit:${assignment.id}`)
+    window.location.assign(number)
+  }
+
+  function recordCall() {
+    keepOpen()
+    setRecordingCall(true)
+  }
 
   function stopSharing() {
     setLinkToken('')
@@ -959,7 +1032,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     keepOpen()
     setDecidingExtras(false)
     void run(async () => {
-      const link = await api.crewAssignmentLink(assignment.id)
+      const link = await casePageApi.crewAssignmentLink(assignment.id)
       if (tellsChanges) {
         setLinkToken('')
         setNews({ assignment, before: assignment.dateChange, token: link.token })
@@ -967,7 +1040,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       }
       setLinkWork(link.work.items)
       setLinkSelections(link.selections)
-      setLinkDrawings(link.drawings ?? [])
+      setLinkDrawings(link)
       setLinkToken(link.token)
     })
   }
@@ -1009,7 +1082,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
           offersShift={offersShift}
           onShift={(input, opener) => shiftLater({ dates: input, crewName: input.crewName, edited: input }, opener)}
           onSubmit={async (input) => {
-            const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
+            const result = await saveWith(run, () => visitsApi.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
               setEditing(false)
               keepOpen()
@@ -1036,7 +1109,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
         {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
       </span>
       <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
-      {group === 'now' && dayOfVisit(tape) && <span className="visit__day">{dayOfVisit(tape)}</span>}
+      {inProgress && dayOfVisit(tape, group === 'resting') && <span className="visit__day">{dayOfVisit(tape, group === 'resting')}</span>}
     </>
   )
   const foldRow = fold && (
@@ -1044,6 +1117,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       <span className="crew-fold__main">
         {heading}
         {folded && fold.note && <span className={`crew-fold__note${fold.kind === 'done' ? ' crew-fold__note--done' : ''}`}>{fold.note}</span>}
+        {folded && clashes.length > 0 && <span className="crew-fold__note text-danger">撞期：{clashes.map((clash) => `${daysText(clash.days)}也排在${clashSites(clash, assignment.caseId)}`).join('、')}</span>}
       </span>
       <span aria-hidden="true">{open ? '▴' : '▾'}</span>
     </button>
@@ -1063,7 +1137,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
         </Link>
       )}
       {showsDial && (
-        <a className="button button--secondary button--small" href={dial}>
+        <a className="button button--secondary button--small" href={dial} data-call={`visit:${assignment.id}`}>
           撥打
         </a>
       )}
@@ -1075,10 +1149,17 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     return (
       <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
         {foldRow}
-        {(group === 'now' || (leads && group === 'coming')) && foot}
+        {(inProgress || (leads && group === 'coming')) && foot}
         {confirm}
       </li>
     )
+  }
+
+  function newsShared({ assignment: told, before }: CrewNews) {
+    setUndoKey('')
+    if (before) {
+      rememberDatesTold(told)
+    }
   }
 
   const saved = saves > 0 && (
@@ -1096,13 +1177,21 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
     <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
       {foldRow ?? <div className="row">{heading}</div>}
       {!news && saved}
-      {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
+      {Boolean(assignment.coveredDays?.length) && <p className="muted">{offDaysText(assignment.coveredDays ?? [])}</p>}
+      <ClashLines clashes={clashes} caseId={assignment.caseId} />
+      {!askedInReadiness && (waitsForPhone || assignment.confirmedByPhone) && assignment.doneAt === null ? (
+        <PhoneConfirm visitId={assignment.id} who={who} byPhone={assignment.confirmedByPhone === true} onChanged={() => void run(() => Promise.resolve())}>
+          <p className={statusClass(assignment, past)}>{status || '師傅還沒確認進場'}</p>
+        </PhoneConfirm>
+      ) : (
+        status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>
+      )}
       {unseen && <p className="visit__news">{unseen}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} offersShift={offersShift} onShift={(dates, opener) => shiftLater({ dates }, opener)} />}
       <UnfinishedWork
         items={assignment.unfinished}
-        onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
+        onResolve={(key) => run(() => visitsApi.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
       />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
@@ -1110,10 +1199,20 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {foot}
       {confirm}
-      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} onChanged={onReminded} />}
+      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
+      <PhoneAgreements
+        place={{ visitId: assignment.id, contactId: 0 }}
+        crewName={assignment.crewName}
+        visit={assignment}
+        agreements={assignment.phoneAgreements ?? []}
+        startsOpen={recordingCall}
+        hiddenWhenEmpty
+        onClosed={() => setRecordingCall(false)}
+        onChanged={() => void run(() => Promise.resolve())}
+      />
       <CrewLaborDays assignment={assignment} run={run} />
       {assignment.agreedPay === null && !assignment.dayRate && (
         <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
@@ -1129,10 +1228,11 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
           previewLabel="預覽師傅畫面"
           onClose={stopSharing}
           message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
+          onShared={() => rememberDatesTold(reply.assignment)}
         />
       )}
       {news && saved}
-      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => setUndoKey('')} onClose={stopSharing} />}
+      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => newsShared(news)} onClose={stopSharing} />}
       {linkToken && !reply && (
         <ShareActions
           reveal
@@ -1142,6 +1242,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, justAdded, lea
           onClose={stopSharing}
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
           extra={payChoice}
+          onShared={payOnly ? undefined : () => rememberDatesTold(assignment)}
         />
       )}
     </li>
@@ -1203,8 +1304,8 @@ function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift,
   async function resolve(accept: boolean) {
     setBusy(true)
     await run(async () => {
-      const resolved = accept && workable ? await api.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await api.resolveCrewReschedule(assignment.id, accept)
-      const link = await api.crewAssignmentLink(assignment.id)
+      const resolved = accept && workable ? await visitsApi.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await visitsApi.resolveCrewReschedule(assignment.id, accept)
+      const link = await casePageApi.crewAssignmentLink(assignment.id)
       onResolved({ accepted: accept, assignment: resolved, token: link.token })
     })
     setBusy(false)
@@ -1245,6 +1346,9 @@ function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift,
             後面的一起順延
           </button>
         )}
+        <Link className="button button--secondary button--small" to={standInPath(assignment.id)}>
+          找別人來做
+        </Link>
       </div>
     </section>
   )

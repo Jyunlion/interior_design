@@ -1,10 +1,9 @@
-import { photoUrl } from '../../api/client.ts'
 import type { WeeklyReport } from '../../api/types.ts'
-import { taipeiDay } from '../../lib/dateText.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { taipeiDay, formatDay } from '../../lib/dateText.ts'
 import { openedText, weekName } from '../../lib/weekStory.ts'
 import WeekStory from '../share/WeekStory.tsx'
 import TakeBackWeek from './TakeBackWeek.tsx'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Props = { reports: WeeklyReport[]; busy: boolean; onOpen: (photoId: number) => void; onTakeBack: (id: number) => void }
 

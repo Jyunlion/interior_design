@@ -1,12 +1,11 @@
-import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderWarning, Selection } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
+import type { Case, ExpenseInput, MaterialOrder, MaterialOrderInput, MaterialOrderWarning, Selection } from '../api/types.ts'
+import { toVendor } from './myWords.ts'
 import { daysBetween } from './todos.ts'
+import { formatDay } from './dateText.ts'
 
-export const materialOrdersAnchor = 'material-orders'
-export const materialOrdersPagePath = '/materials'
 export const maxMaterialOrderItem = 100
 
-type WarnedOrder = Pick<MaterialOrder, 'warnings' | 'expectedOn' | 'crewStartsOn' | 'trade'>
+type WarnedOrder = Pick<MaterialOrder, 'warnings' | 'arrivedOn' | 'expectedOn' | 'crewStartsOn' | 'trade'>
 
 export function materialOrderArrived(order: Pick<MaterialOrder, 'arrivedOn'>): boolean {
   return order.arrivedOn !== ''
@@ -16,15 +15,46 @@ export function hasWarning(order: Pick<MaterialOrder, 'warnings'>, warning: Mate
   return order.warnings.includes(warning)
 }
 
-export function materialOrderWarningLines(order: WarnedOrder, today: string): string[] {
-  const lines: string[] = []
+function earliestArrival(order: Pick<MaterialOrder, 'expectedOn'>, today: string): string {
+  return order.expectedOn > today ? order.expectedOn : today
+}
+
+export function materialOrderHoldsUpCrew(order: WarnedOrder, today: string): boolean {
+  if (materialOrderArrived(order)) {
+    return false
+  }
+  return hasWarning(order, 'late_for_crew') || (order.crewStartsOn !== '' && order.crewStartsOn <= earliestArrival(order, today))
+}
+
+export function materialOrderCrewDay(order: Pick<MaterialOrder, 'crewStartsOn' | 'trade'>): string {
+  return order.crewStartsOn && `${order.trade} ${formatDay(order.crewStartsOn)}進場`
+}
+
+export function materialOrderAlert(order: WarnedOrder, today: string): string {
+  if (materialOrderHoldsUpCrew(order, today)) {
+    const lateDays = daysBetween(order.crewStartsOn, earliestArrival(order, today))
+    const dated = order.expectedOn >= today
+    const late = dated ? `晚 ${lateDays} 天到` : `已經晚 ${lateDays} 天`
+    return `${materialOrderCrewDay(order)}，${lateDays > 0 ? late : dated ? '當天才到' : '還沒到'}`
+  }
   if (hasWarning(order, 'overdue')) {
-    lines.push(`逾期未到 ${daysBetween(order.expectedOn, today)} 天`)
+    return [`逾期未到 ${daysBetween(order.expectedOn, today)} 天`, materialOrderCrewDay(order)].filter(Boolean).join('，')
   }
-  if (hasWarning(order, 'late_for_crew')) {
-    lines.push(`到貨晚於進場：${order.trade} ${formatDay(order.crewStartsOn)}進場`)
+  return ''
+}
+
+export function materialOrderToInput({ item, vendor, note, trade, orderedOn, expectedOn, selectionId }: MaterialOrder): MaterialOrderInput {
+  return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
+}
+
+export function materialOrderDay(order: Pick<MaterialOrder, 'expectedOn' | 'arrivedOn'>, today: string): string {
+  if (materialOrderArrived(order)) {
+    return `${formatDay(order.arrivedOn)}到貨`
   }
-  return lines
+  if (!order.expectedOn) {
+    return '到貨日未定'
+  }
+  return `${order.expectedOn < today ? '原訂 ' : ''}${formatDay(order.expectedOn)}到`
 }
 
 export function materialOrderDatesLine(order: Pick<MaterialOrder, 'orderedOn' | 'expectedOn' | 'arrivedOn' | 'trade'>): string {
@@ -35,59 +65,20 @@ export function materialOrderDatesLine(order: Pick<MaterialOrder, 'orderedOn' | 
 }
 
 export function vendorDeliveryMessage(caseData: Pick<Case, 'name' | 'address'>, order: MaterialOrder): string {
-  const greeting = order.vendor.trim() ? `${order.vendor.trim()}您好` : '您好'
   const note = order.note ? `（${order.note}）` : ''
   const timing = [`${formatDay(order.orderedOn)}下訂`, order.expectedOn && `原本預計 ${formatDay(order.expectedOn)}到`].filter(Boolean).join('，')
   const ask = order.crewStartsOn
     ? `${order.trade}師傅 ${formatDay(order.crewStartsOn)}進場，麻煩幫忙確認能不能在那之前送到，謝謝！`
     : '麻煩回覆可以送到的日期，謝謝！'
-  const lines = [`${greeting}，想確認「${caseData.name}」訂的 ${order.item}${note} 預計到貨日。`, `${timing}。${ask}`]
+  const lines = [`想確認「${caseData.name}」訂的 ${order.item}${note} 預計到貨日。`, `${timing}。${ask}`]
   if (caseData.address.trim()) {
     lines.push(`送貨地點：${caseData.address.trim()}`)
   }
-  return lines.join('\n')
+  return toVendor(order.vendor, lines.join('\n'))
 }
 
 export function selectionOrderItem(selection: Pick<Selection, 'item' | 'spec'>): string {
   return [selection.item, selection.spec].map((part) => part.trim()).filter(Boolean).join(' ').slice(0, maxMaterialOrderItem)
-}
-
-export function materialOrderAlertCount(summary: CaseSummary): number {
-  return (summary.materialOrdersOverdue ?? 0) + (summary.materialOrdersLate ?? 0)
-}
-
-export type MaterialOrderUrgency = 'overdue' | 'late_for_crew' | 'dated' | 'undated'
-
-export const materialOrderUrgencyLabels: Record<MaterialOrderUrgency, string> = {
-  overdue: '逾期未到',
-  late_for_crew: '到貨晚於進場',
-  dated: '等待到貨',
-  undated: '到貨日未定',
-}
-
-export function materialOrderUrgency(order: Pick<MaterialOrder, 'warnings' | 'expectedOn'>): MaterialOrderUrgency {
-  if (hasWarning(order, 'overdue')) {
-    return 'overdue'
-  }
-  if (hasWarning(order, 'late_for_crew')) {
-    return 'late_for_crew'
-  }
-  return order.expectedOn ? 'dated' : 'undated'
-}
-
-export function materialOrderCasePath(caseId: number): string {
-  return `/cases/${caseId}?tab=selections#${materialOrdersAnchor}`
-}
-
-export function materialOrderVendors(orders: Pick<MaterialOrder, 'vendor'>[]): { vendor: string; count: number }[] {
-  const counts = new Map<string, number>()
-  for (const order of orders) {
-    const vendor = order.vendor.trim()
-    if (vendor) {
-      counts.set(vendor, (counts.get(vendor) ?? 0) + 1)
-    }
-  }
-  return [...counts].map(([vendor, count]) => ({ vendor, count })).sort((a, b) => b.count - a.count || a.vendor.localeCompare(b.vendor, 'zh-Hant'))
 }
 
 type VendorOrder = Pick<MaterialOrder, 'item' | 'note' | 'orderedOn' | 'expectedOn' | 'trade' | 'crewStartsOn'> & { caseName: string }
@@ -102,7 +93,7 @@ function vendorOrderLine(order: VendorOrder, index: number): string {
 }
 
 export function vendorBatchMessage(vendor: string, orders: VendorOrder[]): string {
-  return [`${vendor}您好，想確認下面這幾筆訂貨的到貨日：`, ...orders.map(vendorOrderLine), '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！'].join('\n')
+  return toVendor(vendor, [`想確認下面這幾筆訂貨的到貨日：`, ...orders.map(vendorOrderLine), '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！'].join('\n'))
 }
 
 export function materialOrderCanExpense(order: Pick<MaterialOrder, 'arrivedOn' | 'expenseId'>): boolean {

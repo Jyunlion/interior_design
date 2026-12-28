@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import { unseenChangeText } from '../lib/crewChanges.ts'
 import { crewLabel } from '../lib/drawingUpdates.ts'
-import { scheduleAnchor } from '../lib/schedule.ts'
 import type { SheetNotice } from '../lib/sheetNotices.ts'
 import type { ListCrews } from './useListCrews.ts'
+import { scheduleAnchor } from '../lib/casePlaces.ts'
 
 type Watched = { news: ListCrews; caseId: number; redo: string; held: boolean; sending: boolean }
 

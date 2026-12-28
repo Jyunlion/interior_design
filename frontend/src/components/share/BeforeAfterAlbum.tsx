@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareBeforeAfterPair } from '../../api/types.ts'
 import ShareFold from './ShareFold.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type View = 'before' | 'both' | 'after'
 type Shot = { url: string; label: string }

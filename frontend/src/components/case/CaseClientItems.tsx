@@ -1,26 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientItems as CaseClientItemsData, ClientItem, ClientItemInput, ClientItemStatus } from '../../api/types.ts'
-import {
-  clientItemAnchor,
-  clientItemDeadlineText,
-  clientItemDueSoon,
-  clientItemsDueSummary,
-  clientItemOverdue,
-  clientItemsAnchor,
-  clientItemsReminder,
-  clientItemStatusLabels,
-  quantityText,
-  suggestedLeadDays,
-  suggestedNeededBy,
-} from '../../lib/clientItems.ts'
-import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { clientItemAnchor, clientItemDeadlineText, clientItemDueSoon, clientItemsDueSummary, clientItemOverdue, clientItemsReminder, clientItemStatusLabels, suggestedLeadDays, suggestedNeededBy } from '../../lib/clientItems.ts'
+import { formatShortDateTime, todayInTaipei, quantityText } from '../../lib/format.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { shareUrlAt } from '../../lib/share.ts'
-import { isSizeOnly, itemSizesAnchor } from '../../lib/itemSizes.ts'
+import { isSizeOnly } from '../../lib/itemSizes.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import CaseItemSizes from './CaseItemSizes.tsx'
@@ -28,6 +14,11 @@ import { sameTrade } from '../../lib/tradeKey.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { itemSizesAnchor, clientItemsAnchor } from '../../lib/casePlaces.ts'
 
 const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
 const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attention', bought: 'badge--requested', delivered: 'badge--confirmed' }
@@ -200,7 +191,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
 
   const { load, changed } = useFreshLoad(
     caseData.id,
-    () => api.listClientItems(caseData.id),
+    () => casePageApi.listClientItems(caseData.id),
     (listed) => {
       setData(listed)
       setError('')
@@ -224,7 +215,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
 
   async function ensureProgressLink() {
     try {
-      const { token } = await api.progressLink(caseData.id)
+      const { token } = await casePageApi.progressLink(caseData.id)
       setData((current) => (current ? { ...current, progressToken: token } : current))
       changed()
       setError('')
@@ -249,8 +240,8 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
         initial={toInput(item)}
         undoable
         trades={data.trades}
-        onSave={(input) => run(item.id, () => api.updateClientItem(item.id, input))}
-        onDelete={() => run(item.id, () => api.deleteClientItem(item.id))}
+        onSave={(input) => run(item.id, () => selectionsApi.updateClientItem(item.id, input))}
+        onDelete={() => run(item.id, () => selectionsApi.deleteClientItem(item.id))}
         onCancel={() => rows.close(item.id)}
       />
     </RowEditor>
@@ -301,7 +292,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
           </div>
         )}
         <RowEditor rows={rows} row="new">
-          <ClientItemForm initial={emptyInput} trades={data.trades} onSave={(input) => run('new', () => api.createClientItem(caseData.id, input))} onCancel={() => rows.close('new')} />
+          <ClientItemForm initial={emptyInput} trades={data.trades} onSave={(input) => run('new', () => selectionsApi.createClientItem(caseData.id, input))} onCancel={() => rows.close('new')} />
         </RowEditor>
         {tracked.length > 0 && (
           <ul className="group">

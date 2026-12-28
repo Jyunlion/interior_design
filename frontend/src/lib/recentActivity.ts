@@ -28,34 +28,44 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['crew_request'], waiting: (s) => s.openCrewRequests },
   { kinds: ['crew_issue'], waiting: (s) => s.openCrewIssues },
   { kinds: ['crew_done', 'crew_leftover_done', 'crew_rework_done'], waiting: (s) => s.crewDoneToConfirm },
+  { kinds: ['visit_answered'], waiting: (s) => s.standInAnswers?.length },
+  { kinds: ['crew_reschedule'], waiting: (s) => s.crewReschedules?.length },
   { kinds: ['client_request'], waiting: (s) => s.openClientRequests },
   { kinds: ['appointment_reschedule'], waiting: (s) => s.appointmentRequests },
   { kinds: ['transfer_reported'], waiting: (s) => s.pendingTransferReports },
+  { kinds: ['defect_reported'], waiting: (s) => s.openDefectReports },
   { kinds: ['repair_reported'], waiting: (s) => s.openRepairs },
   { kinds: ['selections_rejected'], waiting: (s) => s.selectionsToRedo },
-  { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked'], waiting: (s) => s.listsAsked?.length },
+  { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked', 'lights_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['proposal_change_asked'], waiting: (s) => s.proposalsAsked?.length },
   { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => s.crewResultsToTell?.length },
 ]
 
-export function withoutListed(activities: Activity[], cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): Activity[] {
+export type SplitActivity = { waiting: Activity[]; others: Activity[] }
+
+export function splitListed(activities: Activity[], cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): SplitActivity {
   const summaries = new Map(cases.map(({ id, summary }) => [id, summary]))
-  const hidden = new Map<string, number>()
-  return newestFirst(activities).filter((activity) => {
+  const counted = new Map<string, number>()
+  const stillWaits = (activity: Activity) => {
     if (activity.kind === 'intake_submitted') {
-      return !waitingIntakes.includes(activity.intakeId ?? 0)
+      return waitingIntakes.includes(activity.intakeId ?? 0)
     }
     const summary = summaries.get(activity.caseId)
     const index = listedAbove.findIndex(({ kinds }) => kinds.includes(activity.kind))
-    if (!summary || index < 0) {
-      return true
+    if (!summary || index < 0 || activity.handled) {
+      return false
     }
     const key = `${activity.caseId}-${index}`
-    const already = hidden.get(key) ?? 0
+    const already = counted.get(key) ?? 0
     if (already >= (listedAbove[index].waiting(summary) ?? 0)) {
-      return true
+      return false
     }
-    hidden.set(key, already + 1)
-    return false
-  })
+    counted.set(key, already + 1)
+    return true
+  }
+  const split: SplitActivity = { waiting: [], others: [] }
+  for (const activity of newestFirst(activities)) {
+    split[stillWaits(activity) ? 'waiting' : 'others'].push(activity)
+  }
+  return split
 }

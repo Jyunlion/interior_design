@@ -30,7 +30,7 @@ var homeRoundTripBudgets = map[string]int{
 	"/api/appointments?from=2026-12-01&to=2026-12-31": 2,
 }
 
-var caseListRoundTripBudgets = map[string]int{"needs": 2, "outlets": 2, "cabinets": 2, "design-steps": 2, "material-orders": 4, "client-items": 3}
+var caseListRoundTripBudgets = map[string]int{"needs": 2, "outlets": 2, "cabinets": 2, "lights": 2, "design-steps": 2, "material-orders": 4, "client-items": 3}
 
 func (tc *testClient) busyOverpaidHome() {
 	tc.t.Helper()
@@ -93,6 +93,7 @@ func TestCaseListPagesReadTogether(t *testing.T) {
 	tc.seedConfirmedNeeds(caseID)
 	tc.seedConfirmedOutlets(caseID)
 	tc.seedConfirmedCabinets(caseID)
+	tc.seedConfirmedLights(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "丈量", DueOn: "2026-12-01"}, http.StatusCreated, nil)
 	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
 	for tab, budget := range caseListRoundTripBudgets {

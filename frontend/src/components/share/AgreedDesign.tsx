@@ -1,17 +1,19 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { shareProgressDocumentUrl, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace } from '../../api/types.ts'
 import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
+import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/final-design.css'
+import { shareProgressDocumentUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 function Lines<T>({ title, lines, children }: { title?: string; lines: T[]; children: (line: T) => ReactNode }) {
   if (lines.length === 0) {
@@ -41,6 +43,7 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
       <span className="group__title">{selection.item}</span>
       <span>{selection.spec}</span>
       {selection.inPerson && <span className="muted">見面時選的，設計師記下</span>}
+      {selection.changing && <span>您正在考慮換款，選好之前照這個。</span>}
       {selection.surfaces && <span className="muted">用在：{selection.surfaces.join('、')}</span>}
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
       {selection.photoIds.length > 0 && (
@@ -68,6 +71,14 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
             <CabinetSpec cabinet={cabinet} />
             {cabinet.note && <span className="muted pre-wrap">備註：{cabinet.note}</span>}
             <ClientNote text={cabinet.clientNote} />
+          </>
+        )}
+      </Lines>
+      <Lines title="燈具" lines={space.lights}>
+        {(light) => (
+          <>
+            <LightLineText line={light} />
+            <ClientNote text={light.clientNote} />
           </>
         )}
       </Lines>

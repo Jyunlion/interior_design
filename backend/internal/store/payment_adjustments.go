@@ -21,18 +21,12 @@ type openMilestone struct {
 func applyChangeOrderToPayments(ctx context.Context, tx *Tx, caseID, changeOrderID int64, now string) error {
 	var number, total int64
 	var title string
-	if err := tx.QueryRowContext(ctx, `SELECT number, title, total FROM change_orders WHERE id = ?`, changeOrderID).
-		Scan(&number, &title, &total); err != nil {
+	var billed bool
+	if err := tx.QueryRowContext(ctx, `SELECT number, title, total, EXISTS (SELECT 1 FROM payment_milestones WHERE case_id = ? AND kind = ?) FROM change_orders WHERE id = ?`, caseID, MilestoneConstruction, changeOrderID).
+		Scan(&number, &title, &total, &billed); err != nil {
 		return fmt.Errorf("load change order for billing: %w", err)
 	}
-	if total == 0 {
-		return nil
-	}
-	var milestoneCount int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction).Scan(&milestoneCount); err != nil {
-		return fmt.Errorf("count milestones: %w", err)
-	}
-	if milestoneCount == 0 {
+	if total == 0 || !billed {
 		return nil
 	}
 	open, err := openMilestones(ctx, tx, caseID)
@@ -96,15 +90,8 @@ func deductFromLastMilestones(ctx context.Context, tx *Tx, changeOrderID, remain
 }
 
 func adjustMilestone(ctx context.Context, tx *Tx, milestoneID, changeOrderID, amount int64, now string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET amount = amount + ? WHERE id = ?`, amount, milestoneID); err != nil {
-		return fmt.Errorf("adjust milestone: %w", err)
-	}
-	_, err := tx.ExecContext(ctx,
-		`INSERT INTO payment_adjustments (milestone_id, change_order_id, amount, created_at) VALUES (?, ?, ?, ?)`,
-		milestoneID, changeOrderID, amount, now)
-	if err != nil {
-		return fmt.Errorf("record payment adjustment: %w", err)
-	}
+	tx.later(`UPDATE payment_milestones SET amount = amount + ? WHERE id = ?`, amount, milestoneID)
+	tx.later(`INSERT INTO payment_adjustments (milestone_id, change_order_id, amount, created_at) VALUES (?, ?, ?, ?)`, milestoneID, changeOrderID, amount, now)
 	return nil
 }
 

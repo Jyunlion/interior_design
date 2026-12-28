@@ -150,3 +150,24 @@ func TestCaseSpacesAskTheDatabaseAFixedNumberOfTimes(t *testing.T) {
 	}
 	t.Logf("%d queries", few)
 }
+
+func TestEveryListOffersTheSameRoomsOfTheCase(t *testing.T) {
+	t.Parallel()
+	f := newDefectReportFixture(t)
+	tc, caseID := f.tc, f.caseID
+	tc.fillSpaces(caseID, "林宅")
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), measurementsRequest{Items: []store.MeasurementInput{{Name: "和室", LengthCm: 300, WidthCm: 300}, {Name: "主臥", LengthCm: 400, WidthCm: 300}}}, http.StatusOK, nil)
+	tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "壁磚", Spec: "霧面灰", Trade: "泥作"})
+
+	var rooms []string
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/rooms", caseID), nil, http.StatusOK, &rooms)
+	if len(rooms) != 4 || !slices.Equal(rooms[:3], []string{"和室", "主臥", "廚房"}) || rooms[3] != "客浴" {
+		t.Fatalf("rooms = %v", rooms)
+	}
+	for list, offered := range map[string][]string{"needs": tc.needs(caseID).Rooms, "outlets": tc.outlets(caseID).Rooms, "cabinets": tc.cabinets(caseID).Rooms, "client defect report": f.clientView().Rooms} {
+		if !slices.Equal(offered, rooms) {
+			t.Errorf("%s offers %v, the case has %v", list, offered, rooms)
+		}
+	}
+	tc.do(http.MethodGet, "/api/cases/999999/rooms", nil, http.StatusNotFound, nil)
+}

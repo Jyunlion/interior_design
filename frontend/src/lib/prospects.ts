@@ -134,10 +134,17 @@ export function stepsDone({ step, nextAppointment, metOn }: Lead): number {
 
 export type ProspectEvent = { at: string; text: string }
 
-export function prospectHistory({ lead, paused, intake }: Pick<Prospect, 'lead' | 'paused' | 'intake'>, today: string): ProspectEvent[] {
+export type ProspectHistory = { agreed: ProspectEvent[]; happened: ProspectEvent[] }
+
+export function prospectHistory({ lead, paused, intake }: Pick<Prospect, 'lead' | 'paused' | 'intake'>, today: string): ProspectHistory {
   const portfolio = intake?.portfolio
   const remindedAt = lead?.lastRemindedAt ?? intake?.lastRemindedAt
   const remindCount = lead?.lastRemindedAt ? lead.remindCount : intake?.remindCount
+  const next = lead?.nextAppointment
+  const meeting = intake?.meetingOn ? { startsOn: intake.meetingOn, startsAt: intake.meetingAt, title: '見面' } : null
+  const met = meeting && meeting.startsOn < today ? meeting : null
+  const coming = paused ? null : (next ?? (met ? null : meeting))
+  const momentOf = ({ startsOn, startsAt }: { startsOn: string; startsAt?: string }) => `${startsOn}T${startsAt || '00:00'}:00+08:00`
   const events: [string | null | undefined, string][] = [
     [intake?.createdAt, '產生需求調查連結'],
     [portfolio?.updatedAt, '傳作品集'],
@@ -146,9 +153,12 @@ export function prospectHistory({ lead, paused, intake }: Pick<Prospect, 'lead' 
     [intake?.submittedAt, '填好需求調查'],
     [intake?.updatedAt !== intake?.submittedAt ? intake?.updatedAt : null, '改了需求調查'],
     [remindedAt, `用 LINE 提醒${remindCount ? `，共 ${remindCount} 次` : ''}`],
-    [intake?.meetingOn ? `${intake.meetingOn}T${intake.meetingAt || '00:00'}:00+08:00` : null, `${(intake?.meetingOn ?? '') < today ? '見面' : '約好見面'}`],
+    [met ? momentOf(met) : null, '見面'],
     [intake?.convertedAt, '建立案件'],
     [paused?.pausedAt, `暫不進行${paused?.reason ? `：${paused.reason}` : ''}`],
   ]
-  return events.flatMap(([at, text]) => (at ? [{ at, text }] : [])).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return {
+    agreed: coming ? [{ at: momentOf(coming), text: coming.title }] : [],
+    happened: events.flatMap(([at, text]) => (at ? [{ at, text }] : [])).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+  }
 }

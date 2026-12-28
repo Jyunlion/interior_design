@@ -2,15 +2,18 @@ import type { ExpenseInput, PunchItemInput, PunchRoomInput, QuickRecord, QuickRe
 import type { ExpenseDraft } from './expenseDraft.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { describedPunch } from './punch.ts'
+import type { MeasureDraft } from './photoDimensions.ts'
 import type { RecheckDraft } from './punchWalk.ts'
 import type { SpotDraft } from './photoSpots.ts'
+import type { ConcealedDraft } from './siteVisit.ts'
 import { punchAnchor } from './planPins.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
 import { parseInputInvoiceNo } from './receiptNo.ts'
-import { formatDay } from './schedule.ts'
+import { candidateToSend, type CandidateDraft } from './showroom.ts'
 import { siteLogAnchor } from './siteLogs.ts'
 import { caseTodosAnchor } from './todos.ts'
+import { formatDay } from './dateText.ts'
 
 function expenseOf({ input, amount, invoiceNo }: ExpenseDraft): ExpenseInput | null {
   const parsedAmount = parseMoney(amount)
@@ -46,6 +49,17 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
     const { itemId, passed, note, photoIds, mark } = draft.value as RecheckDraft
     return { ...record, punchRecheck: { itemId, passed, note, photoIds, mark } }
   }
+  if (draft.kind === 'measure') {
+    const { photoIds, ...drawn } = draft.value as MeasureDraft
+    return { ...record, photoDimensions: { photoId: photoIds[0], ...drawn } }
+  }
+  if (draft.kind === 'concealed') {
+    const { itemId, trade, name, photoIds } = draft.value as ConcealedDraft
+    return { ...record, photoItem: { itemId, photoId: photoIds[0], ...(trade && { trade, name }) } }
+  }
+  if (draft.kind === 'candidate') {
+    return { ...record, candidate: candidateToSend(draft.value as CandidateDraft) }
+  }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
 
@@ -72,11 +86,23 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
     const { what, passed } = draft.value as RecheckDraft
     return `複驗：${what}${passed ? '通過' : '還要改'}`
   }
+  if (draft.kind === 'measure') {
+    const { space, lines } = draft.value as MeasureDraft
+    return [`${space}丈量照片`, lines.length > 0 ? `${lines.length} 條尺寸` : ''].filter(Boolean).join('，')
+  }
+  if (draft.kind === 'concealed') {
+    const { trade, name } = draft.value as ConcealedDraft
+    return `${trade ? `${trade}的照片` : '封起來前的照片'}：${name}`
+  }
+  if (draft.kind === 'candidate') {
+    const { location, item, spec } = draft.value as CandidateDraft
+    return `選材候選：${[location, item, spec].filter(Boolean).join('・')}`
+  }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`
 }
 
 export function recordPath(draft: QuickDraft, record: QuickRecord): string {
-  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}` }
+  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}`, room: '?tab=punch', recheck: `?tab=punch#${punchAnchor(record.id)}`, measure: '/measurements', concealed: '/site-visit', candidate: '/showroom' }
   return `/cases/${draft.caseId}${places[draft.kind]}`
 }

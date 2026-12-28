@@ -235,7 +235,7 @@ describe('QuotePage studio profile reminder', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
     fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
-    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F')
+    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F&need=contact')
     expect(posts).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/send']))
@@ -597,7 +597,7 @@ describe('QuotePage case hint', () => {
     await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
     release()
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
-    await waitFor(() => expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/cabinets', '/api/cases/7/client-requests', '/api/cases/7/crew-prices', '/api/cases/7/estimates', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/needs', '/api/cases/7/outlets', '/api/cases/7/payments', '/api/cases/7/surfaces']))
+    await waitFor(() => expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/cabinets', '/api/cases/7/client-requests', '/api/cases/7/crew-prices', '/api/cases/7/estimates', '/api/cases/7/lights', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/needs', '/api/cases/7/outlets', '/api/cases/7/payments', '/api/cases/7/surfaces']))
     expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
   })
 
@@ -774,7 +774,7 @@ describe('QuotePage payment milestones', () => {
         { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
-    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
   })
 
   it('names the trade milestone after a trade the quote actually has', async () => {
@@ -797,7 +797,8 @@ describe('QuotePage payment milestones', () => {
         { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
-    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
+    expect(within(section).getByText('報價裡沒有範本寫的工種，所以「木作進場」改叫「水電進場」。')).toBeInTheDocument()
   })
 
   it('saves unsaved quote edits before splitting so amounts follow the new total', async () => {
@@ -823,7 +824,7 @@ describe('QuotePage payment milestones', () => {
     fireEvent.click(await screen.findByRole('button', { name: '3 期 30/40/30' }))
     expect(await screen.findByText('第 2 期 木作進場')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'PUT').map((call) => call.url)).toEqual(['/api/cases/7/payments'])
-    expect(screen.getByText(`已排好付款分期（3 期 30/40/30）。${reason}，報價還沒儲存；填好按「儲存」，各期金額會照比例更新。期別名稱可按「到帳務修改」改。`)).toBeInTheDocument()
+    expect(screen.getByText(`已排好付款分期（3 期 30/40/30）。${reason}，報價還沒儲存`)).toBeInTheDocument()
     expect(screen.queryByLabelText(label)).toBeNull()
   })
 

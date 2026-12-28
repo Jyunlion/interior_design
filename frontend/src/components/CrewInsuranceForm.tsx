@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import type { CrewInsuranceInput } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   initial: CrewInsuranceInput

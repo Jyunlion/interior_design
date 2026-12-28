@@ -1,7 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import { nearChoices } from '../lib/surfaceSuggestions.ts'
-import { basisText, finishDraft, type FinishDraft, maxSurfacePart, maxSurfaceParts, partRaw, partsProblem, quoteText, readDraft, scheduleRooms, sizeText, surfaceInputs, surfaceLabels, type SurfaceView, withWaste } from '../lib/surfaces.ts'
+import { basisText, finishDraft, type FinishDraft, maxSurfacePart, maxSurfaceParts, partRaw, partsProblem, quoteText, readDraft, scheduleRooms, sizeText, surfaceInputs, surfaceLabels, type SurfaceView, undeductedText, withWaste } from '../lib/surfaces.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import ErrorText from './ErrorText.tsx'
@@ -67,6 +67,9 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
     void save()
   }
 
+  const measured = schedule.rooms.filter(({ name }) => name === space)
+  const undeducted = undeductedText(measured, surface)
+
   return (
     <form ref={form} className="need-panel stack" aria-label={`${space}${label}`} onSubmit={submit}>
       {gross === null ? (
@@ -74,7 +77,8 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
       ) : (
         <p className="surface-sum" aria-live="polite">
           <span>整面 {sizeText(gross, surface)}</span>
-          <span className="muted">{basisText(schedule.rooms.filter(({ name }) => name === space), surface)}</span>
+          <span className="muted">{basisText(measured, surface)}</span>
+          {undeducted && <span className="text-warning">{undeducted}</span>}
           {divided > 0 && <span>扣掉分出去的 {quoteText(divided, surface)}，剩 {quoteText(net ?? 0, surface)}</span>}
           {divided > gross && <span className="text-warning">分出去的比整面還大，請檢查尺寸</span>}
           {draft.main.wastePercent > 0 && <span>加損耗 {draft.main.wastePercent}%，共 {quoteText(withWaste(net ?? 0, draft.main.wastePercent), surface)}</span>}

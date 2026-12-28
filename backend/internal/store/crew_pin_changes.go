@@ -54,18 +54,19 @@ type CrewPinChange struct {
 	Drawing    string            `json:"drawing"`
 }
 
-const (
+var (
 	databaseTimestamp = `to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
 	placingPinsUntil  = `to_char((now() + interval '10 minutes') AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
 
 	latestDocument = `NOT EXISTS (SELECT 1 FROM case_documents newer WHERE newer.group_id = d.group_id AND newer.version > d.version)`
 
 	settledSelection = `(SELECT chosen.* FROM material_selections chosen
-		WHERE chosen.case_id = s.case_id AND chosen.location = s.location AND chosen.item = s.item AND chosen.status = 'confirmed'
-			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND (other.status = 'draft'
-				OR (other.status = 'rejected' AND (COALESCE(other.rejected_at, chosen.confirmed_at), other.id) > (chosen.confirmed_at, chosen.id))))
+		WHERE ` + samePlace("chosen", "s") + ` AND chosen.status = 'confirmed'
+			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'rejected'
+				AND (COALESCE(other.rejected_at, chosen.confirmed_at), other.id) > (chosen.confirmed_at, chosen.id))
 			AND NOT EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.status = 'confirmed' AND (other.confirmed_at, other.id) > (chosen.confirmed_at, chosen.id))
-			AND (COALESCE(chosen.price_delta, 0) = 0 OR chosen.price_settled_at IS NOT NULL
+			AND NOT ` + coveredPriceUnsignedOf("chosen") + `
+			AND (COALESCE(chosen.price_delta = ` + coveredPriceOf("chosen") + `, TRUE) OR chosen.price_settled_at IS NOT NULL
 				OR EXISTS (SELECT 1 FROM change_orders o WHERE o.id = chosen.change_order_id AND o.status = 'approved')))`
 
 	markOfPin = `jsonb_build_object('id', p.id, 'number', p.number, 'kind', p.kind, 'itemId', COALESCE(p.outlet_id, p.cabinet_id, p.selection_id, p.punch_item_id), 'x', p.x, 'y', p.y,
@@ -162,7 +163,7 @@ func (pin CrewPinMark) movedClearlyFrom(before CrewPinMark) bool {
 }
 
 func (pin CrewPinMark) marksAnotherItemThan(before CrewPinMark) bool {
-	return (pin.Kind != before.Kind || pin.ItemID != before.ItemID) && (pin.Space != before.Space || pin.Title != before.Title)
+	return (pin.Kind != before.Kind || pin.ItemID != before.ItemID || pin.Kind == PlanNote) && (pin.Space != before.Space || pin.Title != before.Title)
 }
 
 func (pin CrewPinMark) as(change CrewPinChangeKind) CrewPinChange {
@@ -173,8 +174,11 @@ func (before *CrewContent) pinChangesTo(after CrewContent, trade string) []CrewP
 	if before.Pins == nil || after.Pins == nil {
 		return nil
 	}
+	return pinChangesBetween(before.pinsSeenBy(trade), after.pinsSeenBy(trade), func(pin CrewPinMark) bool { return after.stillShows(pin, trade) })
+}
+
+func pinChangesBetween(pinsBefore, pinsAfter []CrewPinMark, listsRemoved func(CrewPinMark) bool) []CrewPinChange {
 	known, now := map[int64]CrewPinMark{}, map[int64]bool{}
-	pinsBefore, pinsAfter := before.pinsSeenBy(trade), after.pinsSeenBy(trade)
 	for _, pin := range pinsBefore {
 		known[pin.ID] = pin
 	}
@@ -191,7 +195,7 @@ func (before *CrewContent) pinChangesTo(after CrewContent, trade string) []CrewP
 		}
 	}
 	for _, pin := range pinsBefore {
-		if !now[pin.ID] && after.stillShows(pin, trade) {
+		if !now[pin.ID] && listsRemoved(pin) {
 			pin.Number = 0
 			changes = append(changes, pin.as(CrewPinRemoved))
 		}
@@ -200,31 +204,27 @@ func (before *CrewContent) pinChangesTo(after CrewContent, trade string) []CrewP
 }
 
 func holdCrewPins(ctx context.Context, tx *Tx, caseID, groupID int64) error {
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO plan_pin_holds AS h (drawing_group_id, case_id, marks, until)
+	tx.later(`INSERT INTO plan_pin_holds AS h (drawing_group_id, case_id, marks, until)
 		 SELECT ?, ?, COALESCE((SELECT jsonb_agg(`+markOfPin+` ORDER BY p.number)`+pinsForCrews+` AND p.drawing_group_id = ?), '[]')::text, `+placingPinsUntil+`
 		 ON CONFLICT (drawing_group_id) DO UPDATE SET until = excluded.until,
 		   marks = CASE WHEN EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND `+latestDocument+` AND `+placingPins+`) THEN h.marks ELSE excluded.marks END`,
-		groupID, caseID, groupID); err != nil {
-		return fmt.Errorf("hold pin changes while the designer places pins: %w", err)
-	}
+		groupID, caseID, groupID)
 	return nil
 }
 
-func releaseCrewPins(ctx context.Context, tx execer, groupID int64) error {
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM plan_pin_holds h WHERE h.drawing_group_id = ? AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND d.pins_unchecked AND `+latestDocument+`)`, groupID); err != nil {
-		return fmt.Errorf("release pin changes: %w", err)
-	}
-	return nil
-}
+var releaseCheckedPins = `DELETE FROM plan_pin_holds h WHERE h.drawing_group_id = (SELECT finished.group_id FROM case_documents finished WHERE finished.id = ?)
+	AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = h.drawing_group_id AND d.pins_unchecked AND ` + latestDocument + `)`
 
 func (s *Store) FinishPlacingPins(ctx context.Context, documentID int64) error {
-	document, err := s.GetDocument(ctx, documentID)
+	released, err := s.db.ExecContext(ctx, releaseCheckedPins, documentID)
 	if err != nil {
-		return err
+		return fmt.Errorf("release pin changes: %w", err)
 	}
-	return releaseCrewPins(ctx, s.db, document.GroupID)
+	if held, _ := released.RowsAffected(); held > 0 {
+		return nil
+	}
+	_, err = s.GetDocument(ctx, documentID)
+	return err
 }
 
 var fillCrewPinBaselines = `UPDATE crew_content_views v SET

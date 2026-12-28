@@ -156,7 +156,7 @@ func TestSearchFindsPhonesHoweverTheyAreWritten(t *testing.T) {
 
 func TestSearchAnswersAskAFixedNumberOfQueries(t *testing.T) {
 	t.Parallel()
-	const most = 11
+	const most = 12
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	queries := func() int64 {
@@ -175,5 +175,18 @@ func TestSearchAnswersAskAFixedNumberOfQueries(t *testing.T) {
 	add("三")
 	if many := queries(); many != few || many > most {
 		t.Fatalf("answers ran %d queries with one case and %d with three, at most %d expected", few, many, most)
+	}
+}
+
+func TestSearchAnswersFindWhoAgreedInACase(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	tc.caseOf("中山 12", "王小明", "", "")
+	tc.caseOf("板橋林宅", "林小姐", "", "")
+	for _, query := range []string{"王小明 簽名", "確認紀錄 中山", "王小明誰簽過"} {
+		if got := answerSummary(tc.answers(query)); got != "history:中山 12:running" {
+			t.Errorf("%s = %s", query, got)
+		}
 	}
 }

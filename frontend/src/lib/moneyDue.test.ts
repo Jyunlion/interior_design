@@ -1,41 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingReadyMilestone, Receivable, ReceivablesOverview } from '../api/types.ts'
-import { afterPayment, deadlineText, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows } from './moneyDue.ts'
+import { afterPayment, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows } from './moneyDue.ts'
 import { barPercent, trendPeak } from './monthTrend.ts'
 
 const receivable = (id: number, caseId: number, part: Partial<Receivable> = {}): Receivable => ({
-  milestoneId: id, caseId, caseName: `案${caseId}`, name: `第 ${id} 期`, amount: 100, requestedAt: '2026-12-01T00:00:00Z', daysOutstanding: 5, status: 'requested', ...part,
+  milestoneId: id, caseId, caseName: `案${caseId}`, name: `第 ${id} 期`, amount: 100, requestedAt: '2026-12-01T00:00:00Z', daysOutstanding: 5, status: 'requested', dueOn: '2026-12-08', ...part,
 })
 const ready = (id: number, caseId: number): BillingReadyMilestone => ({ milestoneId: id, caseId, caseName: `案${caseId}`, clientName: '', name: `第 ${id} 期`, amount: 200, metOn: '2026-12-10', triggerKind: 'accepted' })
 
 describe('owedGroups', () => {
-  it('puts the longest overdue first, then the nearest deadline, then what was asked without a date', () => {
+  it('puts the longest overdue first, then the nearest deadline, the default one included', () => {
     const groups = owedGroups([
-      receivable(1, 1, { dueOn: '2026-12-08', dueAgreed: false }),
+      receivable(1, 1, { dueOn: '2026-12-27' }),
       receivable(2, 1, { daysOverdue: 1, dueOn: '2026-12-19' }),
-      receivable(3, 2, { dueOn: '2027-01-05', dueAgreed: true }),
+      receivable(3, 2, { dueOn: '2027-01-05' }),
       receivable(4, 3, { daysOverdue: 9, dueOn: '2026-12-11', transferReported: true, reportedAmount: 60 }),
-      receivable(5, 4, { dueOn: '2026-12-22', dueAgreed: true }),
+      receivable(5, 4, { dueOn: '2026-12-22' }),
     ])
     expect(groups.map(({ anchor, items }) => [anchor, items.map(({ milestoneId }) => milestoneId), sumOf(items)])).toEqual([
       ['overdue', [4, 2], 200],
-      ['waiting', [5, 3, 1], 300],
+      ['waiting', [5, 1, 3], 300],
     ])
     expect(owedGroups([])).toEqual([])
   })
 
   it('says how long, by when and the last contact', () => {
     const late = receivable(1, 1, { daysOverdue: 9, dueOn: '2026-12-11', lastOpenedAt: '2026-12-12T02:00:00Z', lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 })
-    expect([howLongText(late, '2026-12-20'), deadlineText(late), ...lastContactLines(late)]).toEqual(['逾期 9 天', '12/11 到期', expect.stringMatching(/12\/12 看過$/), expect.stringMatching(/12\/15 催過 2 次$/)])
-    const soon = receivable(2, 1, { dueOn: '2026-12-22', dueAgreed: true })
+    expect([howLongText(late, '2026-12-20'), ...lastContactLines(late)]).toEqual(['逾期 9 天', expect.stringMatching(/12\/12 看過$/), expect.stringMatching(/12\/15 催過 2 次$/)])
+    const soon = receivable(2, 1, { dueOn: '2026-12-22' })
     expect([howLongText(soon, '2026-12-20'), howLongText(soon, '2026-12-22'), ...lastContactLines(soon)]).toEqual(['剩 2 天', '今天到期', '業主還沒打開連結'])
-    const undated = receivable(3, 1, { dueOn: '2026-12-08', dueAgreed: false, daysOutstanding: 2 })
-    expect([howLongText(undated, '2026-12-03'), deadlineText(undated)]).toEqual(['請款 2 天', expect.stringMatching(/12\/1 請款，沒寫期限$/)])
-    expect(howLongText({ ...undated, daysOutstanding: -47 }, '2026-12-03')).toBe('')
   })
 
   it('reminds before the deadline with the request text and after it with the overdue text', () => {
-    const soon = receivable(2, 1, { dueOn: '2026-12-22', dueAgreed: true, shareToken: 'tok', amount: 60, paidAmount: 40 })
+    const soon = receivable(2, 1, { dueOn: '2026-12-22', shareToken: 'tok', amount: 60, paidAmount: 40 })
     expect(receivableReminder(soon, null)).toMatch(/第 2 期 NT\$ 100 已收到 NT\$ 40，謝謝您！尚待付款 NT\$ 60，請於 12\/22.*前付款，明細請看連結：\n.*\/s\/tok$/)
     expect(receivableReminder({ ...soon, daysOverdue: 3 }, null)).toContain('原訂付款期限 12/22')
   })

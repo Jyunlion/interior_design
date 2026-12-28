@@ -23,7 +23,7 @@ func (a *api) registerCareGuides(mux *http.ServeMux) {
 
 func (a *api) listCareGuides(w http.ResponseWriter, r *http.Request) {
 	guides, err := a.store.ListCareGuides(r.Context())
-	respond(w, http.StatusOK, guides, err)
+	respondTemplates(w, guides, err, viewCareGuide)
 }
 
 func (a *api) replaceCareGuides(w http.ResponseWriter, r *http.Request) {
@@ -32,10 +32,10 @@ func (a *api) replaceCareGuides(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	guides, err := a.store.ReplaceCareGuides(r.Context(), request.Guides)
-	respond(w, http.StatusOK, guides, err)
+	respondTemplates(w, guides, err, viewCareGuide)
 }
 
 func (a *api) resetCareGuides(w http.ResponseWriter, r *http.Request) {
 	guides, err := a.store.ResetCareGuides(r.Context())
-	respond(w, http.StatusOK, guides, err)
+	respondTemplates(w, guides, err, viewCareGuide)
 }

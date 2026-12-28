@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
-import type { CoverHold, NextTradeNotice } from '../api/types.ts'
+import type { CoverHold, CrewDrawingNames, NextTradeNotice } from '../api/types.ts'
 import { crewLabel, nextTradeMessage } from '../lib/schedule.ts'
 import { shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 import MissingPhotosAsk from './MissingPhotosAsk.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   caseId: number
@@ -19,6 +20,7 @@ type CheckedHolds = { seen: string; holds: CoverHold[] }
 
 function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }: Props) {
   const [token, setToken] = useState('')
+  const [drawings, setDrawings] = useState<CrewDrawingNames>({})
   const [checked, setChecked] = useState<CheckedHolds | null>(null)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -35,7 +37,7 @@ function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }:
     }
     function recheck() {
       if (document.visibilityState === 'visible') {
-        api
+        casePageApi
           .crewAssignmentLink(assignmentId)
           .then((link) => setChecked({ seen, holds: link.coverHolds ?? [] }))
           .catch(() => undefined)
@@ -49,8 +51,9 @@ function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }:
     setAsking(false)
     setBusy(true)
     try {
-      const link = await api.crewAssignmentLink(assignmentId)
+      const link = await casePageApi.crewAssignmentLink(assignmentId)
       setChecked({ seen, holds: link.coverHolds ?? [] })
+      setDrawings(link)
       setToken(link.token)
       setError('')
     } catch (failure) {
@@ -66,7 +69,7 @@ function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }:
         token={token}
         title={`傳給下一個工種：${crewLabel(notice)}`}
         previewLabel="預覽師傅畫面"
-        message={nextTradeMessage(caseName, notice, shareUrl(token), holds)}
+        message={nextTradeMessage(caseName, notice, shareUrl(token), holds, drawings)}
       />
     )
   }

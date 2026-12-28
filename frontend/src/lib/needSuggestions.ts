@@ -2,7 +2,7 @@ import type { IntakeLifestyle, Need, NeedInput, NeedList, NeedPriority } from '.
 import { cookingOptions, householdOptions, keepOptions, petOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
 import { wholeHome } from './clientList.ts'
 import { alreadyListed, maxNeedText, usualPriority } from './needs.ts'
-import { spaceNames } from './measurements.ts'
+import { ownRoomsFirst } from './roomOffers.ts'
 
 const moreSpaces = ['書房', '更衣室', '小孩房', '長輩房', '客房', '主浴', '客浴', '工作陽台', '儲藏室']
 
@@ -37,7 +37,7 @@ export function placed(sentence: string, spaces: string[]): { space: string; tex
 }
 
 export function knownSpaces(rooms: string[]): string[] {
-  return [...new Set([...rooms, ...spaceNames, ...moreSpaces])]
+  return [...new Set([...ownRoomsFirst(rooms), ...moreSpaces])]
 }
 
 export function lifestyleNeeds(lifestyle: IntakeLifestyle, source: NeedSource): NeedInput[] {

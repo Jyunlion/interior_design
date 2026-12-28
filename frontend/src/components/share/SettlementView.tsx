@@ -1,4 +1,3 @@
-import { shareSignatureUrl } from '../../api/client.ts'
 import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { settlementConfirmHint } from '../../lib/settlement.ts'
@@ -10,6 +9,7 @@ import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import SettlementTransfer from './SettlementTransfer.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareSignatureUrl } from '../../api/shareUrls.ts'
 
 type Props = UpdateProps & { record: SettlementRecord; studio?: Studio; transfer?: Transfer }
 

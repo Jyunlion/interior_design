@@ -31,7 +31,7 @@ function FirstShot({ of, spots, space, backTo }: CaseSpots & { space: string; ba
   }
   return (
     <ShotReview title="這是哪裡？" shot={url} ratio={ratio} error={error} busy={busy} save={save} onKept={leave} canKeep={name.trim() !== ''} keepLabel="存成角度" onRetake={discard} onClose={ask}>
-      <SpotNameField used={used} value={name} onChange={setName} />
+      <SpotNameField caseId={of.id} used={used} value={name} onChange={setName} />
     </ShotReview>
   )
 }

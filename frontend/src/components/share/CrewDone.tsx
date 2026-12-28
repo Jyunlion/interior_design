@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewPhotoItem, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -16,6 +15,9 @@ import { OwnHandoff } from './CrewHandoffs.tsx'
 import OwnPhotoGrid from './OwnPhotoGrid.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 10
 const maxHandoffPhotos = 3
@@ -108,7 +110,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
   async function submit() {
     setBusy(true)
     try {
-      onUpdated(await api.reportCrewDone(token, {
+      onUpdated(await crewShareApi.reportCrewDone(token, {
           name: name.trim(),
           note: note.trim(),
           photoIds,
@@ -134,7 +136,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
       <h2>完工回報</h2>
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadCrewPhoto(token, file)}
+        upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
@@ -179,7 +181,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         />
         <PhotoUploader
           onPendingChange={setHandoffPending}
-          upload={(file) => api.uploadCrewHandoffPhoto(token, file)}
+          upload={(file) => crewShareApi.uploadCrewHandoffPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={handoffPhotoIds}
           onChange={(change) => setHandoffPhotoIds((ids) => change(ids).slice(0, maxHandoffPhotos))}

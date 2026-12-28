@@ -4,7 +4,7 @@ import { meetingChanges } from './meetingChanges.ts'
 import { chapters, proposalSlides } from './proposalSlides.ts'
 import { choiceText, shownOptionName } from './proposals.ts'
 
-const nothing = { needs: [], outlets: [], cabinets: [], sizes: [] }
+const nothing = { needs: [], outlets: [], cabinets: [], lights: [], sizes: [] }
 
 describe('a scheme the designer never named', () => {
   it('is named only when there was something to choose from', () => {

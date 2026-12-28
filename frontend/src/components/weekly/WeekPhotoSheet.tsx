@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { WeeklyPhotoChoice } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import PhotoUploader from '../PhotoUploader.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { caseId: number; choices: WeeklyPhotoChoice[]; from: string; today: string; used: number[]; onPick: (choice: WeeklyPhotoChoice) => void; onClose: () => void }
 

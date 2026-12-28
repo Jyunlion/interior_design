@@ -162,7 +162,7 @@ func (s *Store) SearchAnswers(ctx context.Context, query string) (SearchAnswers,
 		for i, term := range terms {
 			ask, known := domain.AskOf(term)
 			asked := matchingAll(cases, slices.Delete(slices.Clone(terms), i, i+1))
-			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && ask.Kind != domain.AskSpace) {
+			if known != knownWord || len(asked) == 0 || (len(terms) == 1 && !slices.Contains([]domain.AskKind{domain.AskSpace, domain.AskHistory, domain.AskLookback}, ask.Kind)) {
 				continue
 			}
 			asks := []domain.SearchAsk{ask}
@@ -203,6 +203,20 @@ func (s *Store) answersTo(ctx context.Context, ask domain.SearchAsk, known bool,
 		return s.quoteAnswers(ctx, scope, cases)
 	case domain.AskPayment:
 		return s.paymentAnswers(ctx, scope, cases)
+	case domain.AskHistory:
+		answers := make([]SearchAnswer, len(cases))
+		for i, c := range cases {
+			answers[i] = c.answer(domain.AskHistory)
+		}
+		return answers, nil
+	case domain.AskLookback:
+		answers := []SearchAnswer{}
+		for _, c := range cases {
+			if c.state != CaseRunning {
+				answers = append(answers, c.answer(domain.AskLookback))
+			}
+		}
+		return answers, nil
 	default:
 		return s.progressAnswers(ctx, scope, cases)
 	}
@@ -308,6 +322,7 @@ func (s *Store) readDecidedInSpaces(ctx context.Context, scope caseScope) (*spac
 		func(ctx context.Context) (err error) { found.needs, err = s.listNeeds(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.outlets, err = s.listOutlets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.cabinets, err = s.listCabinets(ctx, scope); return err },
+		func(ctx context.Context) (err error) { found.lights, err = s.listLights(ctx, scope); return err },
 		func(ctx context.Context) (err error) {
 			found.surfaces, err = s.listSurfaceFinishes(ctx, scope)
 			return err
@@ -320,7 +335,7 @@ func (s *Store) tradeAnswers(ctx context.Context, word string, known bool, scope
 	visits := byCase[VisitAnswer]{}
 	err := eachRow(ctx, s.db, "visits of a trade", `SELECT a.case_id, a.id, a.trade, a.crew_name,
 		COALESCE(NULLIF(a.crew_phone, ''), (SELECT k.phone FROM crew_contacts k WHERE a.crew_name <> '' AND (k.name = a.crew_name OR a.crew_name = ANY(`+crewAliasesOf+`)) ORDER BY k.id LIMIT 1), ''),
-		a.starts_on, a.ends_on, a.done_at IS NOT NULL, a.confirmed_at IS NOT NULL FROM crew_assignments a WHERE `+where+` ORDER BY a.starts_on, a.id`, args, func(row rowScanner) error {
+		a.starts_on, a.ends_on, a.done_at IS NOT NULL, a.confirmed_at IS NOT NULL FROM `+siteVisits+` a WHERE `+where+` ORDER BY a.starts_on, a.id`, args, func(row rowScanner) error {
 		var caseID int64
 		var visit VisitAnswer
 		err := row.Scan(&caseID, &visit.ID, &visit.Trade, &visit.CrewName, &visit.Phone, &visit.StartsOn, &visit.EndsOn, &visit.Done, &visit.Confirmed)

@@ -1,7 +1,7 @@
 import type { SelectionDecision } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { leadTimeChoices } from '../../lib/selectionDecisions.ts'
 import '../../styles/selection-decisions.css'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { decision: SelectionDecision; picked?: number; disabled?: boolean; onPick: (days: number) => void }
 

@@ -1,13 +1,16 @@
 import type { SelectionTakeBack } from '../../api/types.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
 import { priceDeltaText } from '../../lib/selectionPrice.ts'
-import { selectionTitle } from '../../lib/selections.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = { takeBacks: SelectionTakeBack[]; titled?: boolean }
 
 function answerText({ answer, answeredBy, spec, priceDelta }: SelectionTakeBack): string {
   if (answer === 'rejected') {
     return `回覆都不喜歡（${spec}）`
+  }
+  if (answer === 'declined') {
+    return `看過「${spec}」，回覆維持原本的`
   }
   const price = priceDeltaText(priceDelta)
   return `${answeredBy ? '確認' : '當面選定'}「${spec}」${price && `（${price}）`}`

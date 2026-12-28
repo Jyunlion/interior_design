@@ -1,11 +1,9 @@
 import { type ReactNode, type RefObject, useState } from 'react'
-import { ApiError, errorMessage } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import type { CrewShiftPlan, CrewShiftVisit, ShiftNotice, WorkCalendar } from '../../api/types.ts'
 import { shortRange } from '../../lib/crewDateChange.ts'
 import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { daysText } from '../../lib/scheduleBoard.ts'
-import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import { shiftReason, shiftWords } from '../../lib/shiftWords.ts'
 import { skippedText } from '../../lib/skippedDays.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -15,6 +13,8 @@ import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
+import { ApiError, errorMessage } from '../../api/request.ts'
+import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 
 type Props = { target: ShiftTarget; today: string; typing: RefObject<HTMLElement | null>; onShifted: (notice: ShiftNotice) => void }
 

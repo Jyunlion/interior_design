@@ -1,5 +1,5 @@
 import type { TodoDueOffset } from '../api/types.ts'
-import { addDays } from './schedule.ts'
+import { addDays } from './dateText.ts'
 
 export const maxDaysBefore = 60
 

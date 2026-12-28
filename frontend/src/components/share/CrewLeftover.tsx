@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { placedName } from '../../lib/itemSpaces.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 10
 
@@ -59,7 +61,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      const view = await api.reportCrewLeftoverDone(token, { name: name.trim(), note: note.trim(), photoIds, itemKeys })
+      const view = await crewShareApi.reportCrewLeftoverDone(token, { name: name.trim(), note: note.trim(), photoIds, itemKeys })
       setOpen(false)
       setFinished(new Set())
       setPhotoIds([])
@@ -96,7 +98,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
       {photoRoom > 0 && (
         <PhotoUploader
           onPendingChange={setPhotosPending}
-          upload={(file) => api.uploadCrewPhoto(token, file)}
+          upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}

@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../../api/client.ts'
+import { acceptanceApi } from '../../api/acceptance.ts'
+import { api } from '../../api/client.ts'
 import { punchWalkApi } from '../../api/punchWalk.ts'
-import SignatureImage from '../SignatureImage.tsx'
-import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '../../api/types.ts'
-import { acceptanceMessage } from '../../lib/clientMessages.ts'
+import type { AcceptanceLink, Case, CaseClientTodo, PunchDispatch, PunchItem, PunchRoom } from '../../api/types.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
-import { formatNearDateTime } from '../../lib/format.ts'
-import { awaitingConfirmation, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
+import { awaitingConfirmation, dispatchPlace, openItemsByTrade, punchMessage, tradeWho } from '../../lib/punch.ts'
 import { punchDrafts } from '../../lib/punchWalk.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
@@ -21,10 +19,17 @@ import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
+import AcceptancePanel from './AcceptancePanel.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
+import ClientDefects from './ClientDefects.tsx'
 import PunchBoard from './PunchBoard.tsx'
 import PunchForm from './PunchForm.tsx'
+import SignedAcceptance from './SignedAcceptance.tsx'
 import '../../styles/punch-board.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { punchApi } from '../../api/punch.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -32,7 +37,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
   const [rooms, setRooms] = useState<PunchRoom[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [linkToken, setLinkToken] = useState('')
+  const [link, setLink] = useState<AcceptanceLink | null>(null)
   const [dispatched, setDispatched] = useState<PunchDispatch & { tradeKey: string } | null>(null)
   const [error, setError] = useState('')
   const [acceptanceTodo, setAcceptanceTodo] = useState<CaseClientTodo | null>(null)
@@ -42,7 +47,7 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const { load: loadItems } = useFreshLoad(
     caseData.id,
-    () => Promise.all([api.listPunchItems(caseData.id), punchWalkApi.rooms(caseData.id)]),
+    () => Promise.all([casePageApi.listPunchItems(caseData.id), punchWalkApi.rooms(caseData.id)]),
     ([listed, places]) => {
       setItems(listed)
       setRooms(places)
@@ -78,7 +83,8 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const handleLink = useGuardedSend(async () => {
     try {
-      setLinkToken((await api.acceptanceLink(caseData.id)).token)
+      setLink(await acceptanceApi.link(caseData.id))
+      setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -98,7 +104,7 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   const handleDispatch = useGuardedSend(async (tradeKey: string) => {
     try {
-      setDispatched({ ...(await api.dispatchPunchTrade(caseData.id, tradeKey)), tradeKey })
+      setDispatched({ ...(await punchApi.dispatchPunchTrade(caseData.id, tradeKey)), tradeKey })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -120,15 +126,9 @@ function PunchTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
+      {!caseData.acceptedAt && <ClientDefects of={caseData} items={items} onChanged={refresh} />}
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
-      {caseData.acceptedAt && (
-        <>
-          <p className="notice">
-            {caseData.acceptedBy} 已於 {formatNearDateTime(caseData.acceptedAt)} 簽認驗收完成
-          </p>
-          {caseData.acceptanceSigned && <SignatureImage src={signatureUrl('acceptance', caseData.id)} name={caseData.acceptedBy} />}
-        </>
-      )}
+      <SignedAcceptance caseData={caseData} onChanged={refresh} />
       <h2 className="section-title">
         <span>
           缺失 {counts && <span className="muted">{counts}</span>}
@@ -162,7 +162,7 @@ function PunchTab({ caseData, onChanged }: Props) {
             added={added}
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
-              const saved = await run(() => api.createPunchItem(caseData.id, input))
+              const saved = await run(() => punchApi.createPunchItem(caseData.id, input))
               setAdded((count) => count + (saved ? 1 : 0))
               return saved
             }}
@@ -174,6 +174,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           key={dispatched.token}
           reveal
           token={dispatched.token}
+          place={dispatchPlace(dispatched)}
           title={dispatched.crewName || dispatchedGroup.tradeKey ? `傳給${dispatched.crewName || tradeWho(dispatchedGroup)}` : `傳${tradeWho(dispatchedGroup)}`}
           message={punchMessage(caseData.name, caseData.address, dispatchedGroup, dispatched.crewName)}
           previewLabel="預覽師傅畫面"
@@ -186,18 +187,22 @@ function PunchTab({ caseData, onChanged }: Props) {
           <PunchBoard caseId={caseData.id} items={items} rooms={rooms} tradeGroups={tradeGroups} run={run} error={error} onDispatch={handleDispatch} />
         </PlanSpots>
       )}
-      {!caseData.acceptedAt && !linkToken && (
+      {!caseData.acceptedAt && !link && (
         <button type="button" className="button button--secondary" onClick={() => handleLink()}>
           驗收連結給業主
         </button>
       )}
-      {linkToken && (
-        <ShareActions
-          reveal
-          token={linkToken}
-          title="驗收連結"
-          message={acceptanceMessage(caseData)}
-          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+      {!caseData.acceptedAt && link && (
+        <AcceptancePanel
+          onChanged={onChanged}
+          of={caseData}
+          link={link}
+          onLink={(next) => {
+            setLink(next)
+            refresh()
+          }}
+          onShared={() => void run(() => casesApi.recordShareLinkSent(link.token))}
+          onClose={() => setLink(null)}
         />
       )}
       {!adding && editable && (

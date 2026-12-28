@@ -1,5 +1,4 @@
-import { monthDay, taipeiDay } from './dateText.ts'
-import { formatDay } from './schedule.ts'
+import { monthDay, taipeiDay, formatDay } from './dateText.ts'
 
 export const caseTodosAnchor = 'case-todos'
 

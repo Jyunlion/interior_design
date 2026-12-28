@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { todayInTaipei } from '../lib/format.ts'
 import { listQuickDrafts } from '../lib/quickDrafts.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { stubLocks } from '../test/locks.ts'
@@ -73,9 +74,9 @@ describe('SiteLogFormPage new log draft', () => {
     localStorage.clear()
   })
 
-  function renderNewPage() {
+  function renderNewPage(state?: unknown) {
     return render(
-      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+      <MemoryRouter initialEntries={[{ pathname: '/cases/7/site-logs/new', state }]}>
         <Routes>
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
@@ -83,6 +84,26 @@ describe('SiteLogFormPage new log draft', () => {
       </MemoryRouter>,
     )
   }
+
+  it('帶入到場清單做完的事，重新整理不會再加一次', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    const page = renderNewPage({ siteVisit: { lines: ['看過水電：水平一致'], leftOut: true } })
+    expect(await screen.findByDisplayValue('看過水電：水平一致')).toBeInTheDocument()
+    expect(screen.getByText(/業主可能看得到日誌/)).toBeInTheDocument()
+    page.unmount()
+    renderNewPage()
+    expect(await screen.findByDisplayValue('看過水電：水平一致')).toBeInTheDocument()
+  })
+
+  it('到場清單拍的照片按一下就帶進當天的日誌', async () => {
+    const shot = { source: 'crew', id: 3, trade: '拆除', crewName: '', name: '拆完現況', takenOn: todayInTaipei(), photoIds: [31, 32] }
+    const others = [{ ...shot, id: 4, takenOn: '2026-01-01' }, { ...shot, id: 5, crewName: '阿力' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/concealed-photos') ? [shot, ...others] : []))))
+    renderNewPage()
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 帶入到場拍的 2 張照片' }))
+    expect(screen.queryByRole('button', { name: /帶入到場拍的/ })).toBeNull()
+    await waitFor(() => expect(JSON.stringify({ ...localStorage })).toContain('31,32'))
+  })
 
   it('restores unsaved text after leaving the page and clears it once saved', async () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
@@ -149,7 +170,7 @@ describe('SiteLogFormPage new log draft', () => {
     )
     fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
     fireEvent.click(await screen.findByRole('button', { name: '＋ 水電（阿明）完工・2 張照片' }))
-    expect(screen.getByLabelText('今日施工內容')).toHaveValue('水電：管線已試壓')
+    expect(screen.getByLabelText('12/8（二）施工內容')).toHaveValue('水電：管線已試壓')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
     expect(bodies[0]).toMatchObject({ siteLog: { logDate: '2026-12-08', summary: '水電：管線已試壓', photoIds: [41, 42], crews: ['水電（阿明）'] } })
@@ -206,10 +227,21 @@ describe('SiteLogFormPage crew prefill', () => {
     fireEvent.keyDown(screen.getByLabelText('其他在場的人'), { key: 'Enter' })
     fireEvent.click(crewChip)
     expect(crewChip).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '開工' } })
+    fireEvent.change(screen.getByLabelText('12/8（二）施工內容'), { target: { value: '開工' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({ siteLog: { summary: '開工', crews: ['冷氣 1 人'] } })
+  })
+
+  it('leaves crews that were only scheduled on an earlier day off the record', async () => {
+    renderPrefill({ offWeekdays: [], offDates: [] })
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-09' } })
+    expect(await screen.findByRole('button', { name: '木作（阿木）' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.change(screen.getByLabelText('12/9（三）施工內容'), { target: { value: '補記' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ siteLog: { logDate: '2026-12-09', summary: '補記' } })
+    expect((posted[0] as { siteLog: object }).siteLog).not.toHaveProperty('crews')
   })
 
   it('shows the off day hint instead of the button on a non-working day', async () => {
@@ -293,7 +325,7 @@ describe('SiteLogFormPage phrases', () => {
     renderEditPage()
     await screen.findByDisplayValue('浴室放水')
     expect(screen.queryByRole('group', { name: '停工原因' })).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /^[今這]天停工$/ }))
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     expect(await screen.findByText('請選停工原因')).toBeTruthy()
     expect(bodies).toHaveLength(0)
@@ -325,7 +357,7 @@ describe('SiteLogFormPage phrases', () => {
     const date = await screen.findByDisplayValue('2026-12-08')
     await screen.findByRole('button', { name: /泥作/ })
     expect(screen.queryByText(/回報出工/)).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /^[今這]天停工$/ }))
     expect(screen.getByText('這天師傅回報出工：泥作 2 人，確定要記停工？（仍可儲存）')).toBeTruthy()
     fireEvent.change(date, { target: { value: '2026-12-09' } })
     expect(screen.queryByText(/回報出工/)).toBeNull()
@@ -360,7 +392,7 @@ describe('SiteLogFormPage photos and connection', () => {
     )
     renderEditPage()
     expect(await screen.findByLabelText('照片 2 的說明')).toHaveValue('給水管')
-    expect(screen.getByLabelText('今日施工內容')).toHaveValue('')
+    expect(screen.getByLabelText('12/8（二）施工內容')).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: '照片 2 往前移' }))
     fireEvent.change(screen.getByLabelText('照片 3 的說明'), { target: { value: '插座' } })
     fireEvent.click(screen.getByRole('button', { name: '移除照片 2' }))

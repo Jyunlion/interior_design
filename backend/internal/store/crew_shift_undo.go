@@ -127,8 +127,8 @@ func (s *Store) rememberCrewMove(ctx context.Context, tx *Tx, id int64, input Cr
 func (before crewBeforeShift) restore(ctx context.Context, tx *Tx, now string) error {
 	var told bool
 	err := tx.QueryRowContext(ctx,
-		`SELECT dates_seen_at IS NOT NULL OR confirmed_at IS NOT NULL FROM crew_assignments
-		 WHERE id = ? AND starts_on = ? AND ends_on = ? AND done_at IS NULL AND reschedule_requested_at IS NULL`,
+		`SELECT heard.at IS NOT NULL OR a.confirmed_at IS NOT NULL FROM crew_assignments a `+crewLastHeard+`
+		 WHERE a.id = ? AND a.starts_on = ? AND a.ends_on = ? AND a.done_at IS NULL AND a.called_off_at IS NULL AND a.reschedule_requested_at IS NULL`,
 		before.ID, before.To.StartsOn, before.To.EndsOn).Scan(&told)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errShiftedVisitsChanged
@@ -139,6 +139,10 @@ func (before crewBeforeShift) restore(ctx context.Context, tx *Tx, now string) e
 	if told {
 		return setCrewDates(ctx, tx, before.ID, before.From, now)
 	}
+	return before.putBack(ctx, tx)
+}
+
+func (before crewBeforeShift) putBack(ctx context.Context, tx *Tx) error {
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE crew_assignments SET starts_on = ?, ends_on = ?, known_starts_on = ?, known_ends_on = ?, known_confirmed = ?, dates_changed_at = ?, dates_seen_at = ?,
 		 confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = ? WHERE id = ?`,

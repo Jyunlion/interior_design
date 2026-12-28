@@ -10,7 +10,7 @@ const feeSend = '傳到 LINE：設計費（簽約） NT$ 50,000'
 async function pretendBankAccount(page: Page, bankAccount: string) {
   let studio: Record<string, unknown> | null = null
   await page.route('**/api/studio', async (route) => {
-    if (route.request().method() === 'PUT') {
+    if (route.request().method() === 'PATCH') {
       studio = { ...studio, ...(route.request().postDataJSON() as Record<string, unknown>) }
     } else if (!studio) {
       studio = { ...((await (await route.fetch()).json()) as Record<string, unknown>), name: '林設計', phone: '02-2700-1234', bankAccount }
@@ -42,8 +42,9 @@ async function expectStoppedAt(page: Page, title: string) {
   const heading = page.locator('.timeline__step .group__title').filter({ hasText: title }).first()
   await expect(async () => {
     const top = (await heading.boundingBox())?.y ?? -1
-    expect(top).toBeGreaterThan(56)
-    expect(top).toBeLessThan(200)
+    const header = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop))
+    expect(top).toBeGreaterThan(header)
+    expect(top).toBeLessThan(header + 144)
   }).toPass({ timeout: 5000 })
 }
 

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { errorMessage, intakeApi, shareIntakePhotoUrl } from '../../api/client.ts'
+import { intakeApi, shareIntakePhotoUrl } from '../../api/intakes.ts'
 import type { ClientIntakeForm, ClientIntakeShare, IntakeHouseType } from '../../api/types.ts'
 import { houseTypes, intakeSummary, parseAreaPing } from '../../lib/clientIntakes.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
@@ -10,6 +10,7 @@ import ErrorText from '../ErrorText.tsx'
 import IntakePhotos from '../IntakePhotos.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import IntakeLifestyleFields from './IntakeLifestyleFields.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 10
 const maxReferencePhotos = 6

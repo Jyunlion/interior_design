@@ -133,7 +133,7 @@ func TestMeasurementOpenings(t *testing.T) {
 	}
 
 	for _, bad := range []map[string]any{
-		opening("arch", 90, 210, 1), opening("door", 0, 210, 1), opening("door", 10001, 210, 1), opening("door", 90, 0, 1),
+		opening("arch", 90, 210, 1), opening("door", 0, 0, 1), opening("door", -1, 210, 1), opening("door", 10001, 210, 1), opening("door", 90, -1, 1),
 		opening("door", 90, 1001, 1), opening("door", 90, 210, 0), opening("door", 90, 210, 100), opening("door", 90.5, 210, 1),
 	} {
 		tc.do(http.MethodPut, path, room(bad), http.StatusBadRequest, nil)
@@ -146,5 +146,11 @@ func TestMeasurementOpenings(t *testing.T) {
 	tc.do(http.MethodGet, path, nil, http.StatusOK, &items)
 	if len(items) != 1 || !slices.Equal(items[0].Openings, want) {
 		t.Fatalf("invalid writes changed openings: %+v", items)
+	}
+
+	tc.do(http.MethodPut, path, room(opening("window", 180, 0, 1), opening("door", 0, 210, 1)), http.StatusOK, &items)
+	half := []store.MeasurementOpeningInput{{Kind: "window", WidthCm: 180, Count: 1}, {Kind: "door", HeightCm: 210, Count: 1}}
+	if len(items) != 1 || items[0].LengthCm != 520 || !slices.Equal(items[0].Openings, half) {
+		t.Fatalf("openings measured halfway: %+v", items)
 	}
 }

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -26,15 +27,19 @@ const (
 	pgUntranslatableText  = "22P05"
 )
 
+var errNullCharacter = errors.New("text with a null character cannot be stored")
+
 func IsUnstorableText(err error) bool {
 	var failure *pgconn.PgError
-	return errors.As(err, &failure) && (failure.Code == pgInvalidByteSequence || failure.Code == pgUntranslatableText)
+	return errors.Is(err, errNullCharacter) || errors.As(err, &failure) && (failure.Code == pgInvalidByteSequence || failure.Code == pgUntranslatableText)
 }
 
 type Store struct {
 	db     conn
 	now    func() time.Time
 	photos blob.Store
+
+	writesOnly bool
 }
 
 const MaxConns = 10
@@ -154,14 +159,25 @@ func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	if err := fn(tx); err != nil {
+	err = fn(tx)
+	if err == nil && !tx.forSample {
+		err = tx.flush(ctx)
+	}
+	if err != nil {
 		_ = tx.Rollback()
-		return err
+		return cmp.Or(tx.failure, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	return nil
+}
+
+func answer[T any](s *Store, written T, read func() (T, error)) (T, error) {
+	if s.writesOnly {
+		return written, nil
+	}
+	return read()
 }
 
 func notFoundIfNoRows(err error) error {

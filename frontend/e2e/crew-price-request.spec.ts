@@ -107,6 +107,26 @@ test('crews price draft quote lines from their own links and the chosen price be
     await expect(card(tu).getByRole('button', { name: `帶入新的價錢：${tu}` })).toBeVisible()
   })
 
+  await test.step('a price typed in LINE joins the same comparison', async () => {
+    const typed = `阿木${suffix}`
+    await apiCall<Id>(page, 'POST', '/crew-contacts', { name: typed, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
+    await page.goto(`/quotes/${quote.id}#crew-prices`)
+    await panel.getByRole('button', { name: '貼上師傅傳的' }).click()
+    const form = page.getByRole('region', { name: '貼上師傅傳的報價' })
+    await form.getByLabel('哪位師傅傳的').selectOption({ label: `${typed}（水電）` })
+    await form.getByLabel('師傅傳的文字').fill(`下午2:05\t${typed}\t電鈴配線 15個 420\n下午2:06\t${typed}\t燈具出線 8個 650\n下午2:07\t${typed}\t連工帶料 總共11,500`)
+    await form.getByRole('button', { name: '一項一項看' }).click()
+    await expect(form.getByText('和師傅寫的總共一樣')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    await form.getByRole('button', { name: '先放進比較' }).click()
+    await expect(panel.locator('.crew-price-quote').first()).toContainText(typed)
+    await expect(card(typed)).toContainText('最低')
+    await card(typed).getByText('看師傅傳的原文').click()
+    await expect(card(typed)).toContainText('燈具出線 8個 650')
+    await clientPage.goto(links[tu])
+    await expect(clientPage.getByText(typed)).toHaveCount(0)
+  })
+
   await expectNoSidewaysScroll(page)
   expect(failures).toEqual([])
   expect(clientFailures).toEqual([])

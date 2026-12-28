@@ -140,6 +140,20 @@ describe('YearEndCheckPage', () => {
     expect(refunds.getByText(/折讓證明單/)).toBeInTheDocument()
   })
 
+  it('lists labor receipts that did not come back signed, only once some were made', async () => {
+    const waiting = { receiptId: 9, payee: '陳大明', paidOn: '2026-11-25', count: 2, amount: 36000 }
+    stub({ ...clear, laborReceiptsMade: 3, unsignedLaborReceipts: { count: 1, amount: 36000, items: [waiting] } })
+    const { unmount } = renderPage('/money/year-end?year=2026')
+    const section = within(await screen.findByRole('region', { name: '勞務報酬單還沒簽回' }))
+    expect(section.getByRole('link', { name: /陳大明2026\/11\/25 付款・2 筆/ })).toHaveAttribute('href', '/money/labor-receipts/9')
+    expect(screen.queryByText('今年的帳都齊了')).not.toBeInTheDocument()
+    unmount()
+    stub({ ...clear, laborReceiptsMade: 0, unsignedLaborReceipts: emptyList })
+    renderPage('/money/year-end?year=2026')
+    expect(await screen.findByText('今年的帳都齊了')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '勞務報酬單還沒簽回' })).not.toBeInTheDocument()
+  })
+
   it('switches the year through the address', async () => {
     const fetchMock = stub(busy)
     renderPage('/money/year-end?year=2026')

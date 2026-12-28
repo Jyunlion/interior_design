@@ -25,17 +25,20 @@ type ReadinessGapKind string
 const (
 	GapSelectionOptions ReadinessGapKind = "selection_options"
 
-	GapSelections    ReadinessGapKind = "selections"
-	GapMaterial      ReadinessGapKind = "material"
-	GapOutlets       ReadinessGapKind = "outlets"
-	GapCabinets      ReadinessGapKind = "cabinets"
-	GapDrawing       ReadinessGapKind = "drawing"
-	GapDrawingUpdate ReadinessGapKind = "drawing_update"
-	GapRework        ReadinessGapKind = "rework"
-	GapUnreported    ReadinessGapKind = "unreported"
-	GapIssue         ReadinessGapKind = "issue"
-	GapPhotos        ReadinessGapKind = "photos"
-	GapCrew          ReadinessGapKind = "crew"
+	GapSelections     ReadinessGapKind = "selections"
+	GapMaterial       ReadinessGapKind = "material"
+	GapOutlets        ReadinessGapKind = "outlets"
+	GapCabinets       ReadinessGapKind = "cabinets"
+	GapLights         ReadinessGapKind = "lights"
+	GapDrawing        ReadinessGapKind = "drawing"
+	GapDrawingUpdate  ReadinessGapKind = "drawing_update"
+	GapDrawingMissing ReadinessGapKind = "drawing_missing"
+	GapRework         ReadinessGapKind = "rework"
+	GapUnreported     ReadinessGapKind = "unreported"
+	GapIssue          ReadinessGapKind = "issue"
+	GapPhotos         ReadinessGapKind = "photos"
+	GapCrew           ReadinessGapKind = "crew"
+	GapKeys           ReadinessGapKind = "keys"
 
 	GapQuote          ReadinessGapKind = "quote"
 	GapChangeOrder    ReadinessGapKind = "change_order"
@@ -47,6 +50,7 @@ const (
 	GapNeedsReview    ReadinessGapKind = "needs_review"
 	GapOutletsReview  ReadinessGapKind = "outlets_review"
 	GapCabinetsReview ReadinessGapKind = "cabinets_review"
+	GapLightsReview   ReadinessGapKind = "lights_review"
 )
 
 type ReadinessGap struct {
@@ -62,6 +66,10 @@ type ReadinessGap struct {
 	Count  int  `json:"count,omitempty"`
 
 	Reason string `json:"reason,omitempty"`
+
+	BeforeSigning bool `json:"beforeSigning,omitempty"`
+
+	Holder domain.KeyHolder `json:"holder,omitzero"`
 }
 
 type CrewReadiness struct {
@@ -78,9 +86,14 @@ type upcomingWork struct {
 	SelectionsSent bool                `json:"selectionsSent"`
 	Outlets        *upcomingList       `json:"outlets"`
 	Cabinets       *upcomingList       `json:"cabinets"`
+	Lights         *upcomingList       `json:"lights"`
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
+	DrawingSet     *drawingSetSources  `json:"drawingSet"`
+
+	keys          *keyLedger
+	missingSheets map[int64][]string
 }
 
 type upcomingWorkCrew struct {
@@ -133,31 +146,33 @@ type photosWaiting struct {
 }
 
 var upcomingWorkColumn = `
-	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
+	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM ` + siteVisits + ` ka
 		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
-		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on,
+		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayIn("cases", "ka") + `, 'endsOn', ka.ends_on,
 				'confirmed', ka.confirmed_at IS NOT NULL, 'reworkOpen', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
 				ORDER BY ka.starts_on, ka.ends_on, ka.id)
-			FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
+			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
 				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
 		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade, 'rejected', s.status = ?) ORDER BY s.id)
 			FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND (s.status = ? OR (s.status = ? AND NOT EXISTS (
-				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+				SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
 		'outlets', ` + upcomingListOf("case_outlet_lists", ShareOutlets) + `,
 		'cabinets', ` + upcomingListOf("case_cabinet_lists", ShareCabinets) + `,
+		'lights', ` + upcomingListOf("case_light_lists", ShareLights) + `,
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
 			WHERE d.case_id = cases.id AND da.confirmed_at IS NULL
 				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
 				AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL)),
-		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
-			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
+		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayIn("cases", "ka") + `, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
+			FROM crew_issues ki JOIN ` + siteVisits + ` ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
-		'photosWaiting',` + photosWaitingOf("cases.id") + `)
+		'photosWaiting',` + photosWaitingOf("cases.id") + `,
+		'drawingSet', ` + drawingSetWhenUsed + `)
 	END`
 
 func upcomingListOf(states string, kind ShareKind) string {
@@ -176,11 +191,11 @@ func crewReadinessUntil(scope caseScope, today string) string {
 
 func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
-		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareDrawingApproval, ShareDrawingApproval,
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareLights, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
-func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
+func parseUpcomingWork(raw sql.NullString, today string) (*upcomingWork, error) {
 	if !raw.Valid || raw.String == "" {
 		return nil, nil
 	}
@@ -189,13 +204,15 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 		return nil, fmt.Errorf("decode upcoming crew work: %w", err)
 	}
 	slices.SortStableFunc(work.Crews, func(a, b upcomingWorkCrew) int { return cmp.Compare(a.StartsOn, b.StartsOn) })
-	return work, nil
+	missing, err := work.DrawingSet.missingBefore(work.Crews, today)
+	work.missingSheets = missing
+	return work, err
 }
 
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
 	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
-		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent)
+		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent) + boolToInt(cases[i].Summary.LightsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
@@ -225,10 +242,13 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 			continue
 		}
 		gaps := []ReadinessGap{}
+		gaps = append(gaps, work.keys.entryGaps(crew.ID, today)...)
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
+		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
+		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
@@ -370,6 +390,10 @@ func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
 	if summary.CabinetsUnsent && hasGap(readiness, GapCabinets) {
 		summary.UnsentShares--
 		summary.UnsentEdits -= boolToInt(summary.CabinetsEdited)
+	}
+	if summary.LightsUnsent && hasGap(readiness, GapLights) {
+		summary.UnsentShares--
+		summary.UnsentEdits -= boolToInt(summary.LightsEdited)
 	}
 	summary.UnsentSharesBlocking = unsent - summary.UnsentShares
 	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)

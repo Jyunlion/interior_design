@@ -1,13 +1,14 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../api/client.ts'
-import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
+import { laterItemsApi } from '../api/laterItems.ts'
+import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
+import { laterGroups } from '../lib/laterItems.ts'
 import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
@@ -20,14 +21,19 @@ import DeskGrid from './DeskGrid.tsx'
 import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
 import ItemForm, { type FieldAlert } from './ItemForm.tsx'
+import LaterItemsSheet from './LaterItemsSheet.tsx'
 import ListItemsSheet from './ListItemsSheet.tsx'
 import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
 import Money from './Money.tsx'
 import PastQuoteSheet from './PastQuoteSheet.tsx'
+import QuoteStart from './QuoteStart.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import TradeOrderSheet from './TradeOrderSheet.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/items-editor.css'
+import { catalogApi } from '../api/catalog.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { listDetailText } from '../lib/tradeGroups.ts'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
@@ -46,15 +52,18 @@ type Props = {
   spaces?: Measurement[]
   needSpaces?: string[]
   addsFromMeasurements?: boolean
+  startWithLater?: boolean
   lists?: ListSource[]
   menu?: ItemAction[]
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
   deskNote?: HTMLElement | null
   onDiscount?: () => void
+  offersStart?: boolean
+  onAreaPing?: (areaPing: number) => Promise<void>
 }
 
-type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'order' | QuoteList
+type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'later' | 'order' | QuoteList
 
 const noSpaces: Measurement[] = []
 const noNames: string[] = []
@@ -96,12 +105,15 @@ function LineItemsEditor({
   spaces = noSpaces,
   needSpaces = noNames,
   addsFromMeasurements = false,
+  startWithLater = false,
   lists = noLists,
   menu = noActions,
   editorRef,
   restored = false,
   deskNote,
   onDiscount,
+  offersStart = false,
+  onAreaPing,
 }: Props) {
   const [firstOpen] = useState(() => (restored ? undefined : items.find((item) => !item.name.trim())))
   const [openKey, setOpenKey] = useState<string | null>(firstOpen?.key ?? null)
@@ -113,12 +125,13 @@ function LineItemsEditor({
   const [landed, setLanded] = useState<string[]>([])
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
-  const [sheet, setSheet] = useState<Sheet>('none')
+  const [sheet, setSheet] = useState<Sheet>(startWithLater ? 'later' : 'none')
   const [session, setSession] = useState<AddSession>(newSession)
   const [startQuery, setStartQuery] = useState('')
   const [catalog, setCatalog] = useState<CatalogItem[]>([])
   const [bundles, setBundles] = useState<QuoteBundle[] | 'failed' | null>(null)
   const [pastQuotes, setPastQuotes] = useState<QuoteSource[] | 'failed' | null>(null)
+  const [later, setLater] = useState<LaterItems | 'failed' | null>(null)
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const [nameFocus, setNameFocus] = useState<{ key: string; seq: number } | null>(null)
   const [fieldAlert, setFieldAlert] = useState<FieldAlert | null>(null)
@@ -132,8 +145,13 @@ function LineItemsEditor({
   const [cellRequest, setCellRequest] = useState<CellRequest | null>(null)
   const [leftOut, setLeftOut] = useState<string[]>([])
   const [pasted, setPasted] = useState<PasteUndo | null>(null)
+  const [pastStart, setPastStart] = useState<QuoteSource | null>(null)
+  const [broughtIn, setBroughtIn] = useState<{ before: DraftItem[]; after: DraftItem[]; text: string } | null>(null)
   const [stuck, setStuck] = useState<{ key: string; items: DraftItem[]; text: string } | null>(null)
 
+  const starting = offersStart && items.length === 0
+  const sheetBehind: Sheet = starting ? 'none' : 'add'
+  const undoable = broughtIn?.after === items ? broughtIn : null
   const openItem = items.find(({ key }) => key === openKey)
   const heldNow = openItem && !desk ? held : null
   const groups = groupItems(items, heldNow)
@@ -157,28 +175,32 @@ function LineItemsEditor({
       return
     }
     catalogRequested.current = true
-    api
+    catalogApi
       .listCatalog('')
       .then((listed) => Array.isArray(listed) && setCatalog(listed))
       .catch(() => undefined)
   }, [openKey, sheet, desk])
 
   useEffect(() => {
-    if (sheet !== 'add' || sourcesRequested.current) {
+    if ((sheet !== 'add' && !starting) || sourcesRequested.current) {
       return
     }
     sourcesRequested.current = true
-    api
+    catalogApi
       .listQuoteBundles()
       .then((listed) => setBundles(Array.isArray(listed) ? listed : []))
       .catch(() => setBundles('failed'))
     if (caseId) {
-      api
+      quotesApi
         .listQuoteSources(caseId)
         .then((listed) => setPastQuotes(Array.isArray(listed) ? listed : []))
         .catch(() => setPastQuotes('failed'))
+      laterItemsApi
+        .list(caseId)
+        .then(setLater)
+        .catch(() => setLater('failed'))
     }
-  }, [sheet, caseId])
+  }, [sheet, starting, caseId])
 
   useEffect(() => {
     const wanted = reveal.current
@@ -395,6 +417,31 @@ function LineItemsEditor({
     setSheet('add')
   }
 
+  function addPast(added: DraftItem[], caseName: string, converted: number) {
+    const next = insertInSiteOrder(items, added)
+    const text = `已從「${caseName}」加入 ${added.length} 項${converted > 0 ? `，${converted} 項換算過數量` : ''}。`
+    setBroughtIn({ before: items, after: next, text })
+    if (items.every(isUntouchedBlank)) {
+      onChange(next)
+      setSheet('none')
+      land(added.map(({ key }) => key), next, text)
+      return
+    }
+    addedFrom(next, text)
+  }
+
+  function undoBroughtIn({ before }: { before: DraftItem[] }) {
+    onChange(before)
+    setBroughtIn(null)
+    setNotice('')
+    setLanded([])
+  }
+
+  function openPast(source: QuoteSource | null) {
+    setPastStart(source)
+    setSheet('past')
+  }
+
   function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
     addedFrom(insertInSiteOrder(items, toDraftItems(expanded.items)), `已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。`)
@@ -413,12 +460,14 @@ function LineItemsEditor({
     const left = hasLinesFrom(list, items) ? missingFrom(list, items, listed.counts).length : 0
     return [{ label: list.name, note: left > 0 ? `${left} 種還沒加` : undefined, onOpen: () => setSheet(list) }]
   })
-  const sources: ItemSource[] = [
-    ...(addsFromMeasurements && spaces.length > 0 ? [{ label: '丈量', onOpen: () => setSheet('measured' as const) }] : []),
+  const laterCount = later === 'failed' ? 0 : laterGroups(later).reduce((sum, { items: waiting }) => sum + waiting.length, 0)
+  const otherSources: ItemSource[] = [
+    ...(later === 'failed' || laterCount > 0 ? [{ label: '之後再做的', note: laterCount > 0 ? `${laterCount} 項` : undefined, onOpen: () => setSheet('later' as const) }] : []),
+    ...(addsFromMeasurements && spaces.length > 0 ? [{ label: '丈量', note: starting ? `${spaces.length} 個空間` : undefined, onOpen: () => setSheet('measured' as const) }] : []),
     ...listSources,
-    ...(bundles && bundles.length > 0 ? [{ label: '套組', onOpen: () => setSheet('bundle' as const) }] : []),
-    ...(pastQuotes && pastQuotes.length > 0 ? [{ label: '過去的案件', onOpen: () => setSheet('past' as const) }] : []),
+    ...(bundles && bundles.length > 0 ? [{ label: '套組', note: starting ? `${bundles.length} 組` : undefined, onOpen: () => setSheet('bundle' as const) }] : []),
   ]
+  const sources: ItemSource[] = [...otherSources, ...(pastQuotes && pastQuotes.length > 0 ? [{ label: '過去的案件', onOpen: () => openPast(null) }] : [])]
   const shownList = typeof sheet === 'object' ? lists.find(({ list }) => list === sheet) : undefined
 
   const menuActions: ItemAction[] = [
@@ -462,6 +511,12 @@ function LineItemsEditor({
     setNotice('')
   }
 
+  const undoButton = undoable && (
+    <button type="button" className="button button--quiet button--small" aria-label="復原帶入的項目" onClick={() => undoBroughtIn(undoable)}>
+      復原
+    </button>
+  )
+
   function deskNotes() {
     const status = pasted?.status(items)
     const isStuck = stuck?.items === items && stuck.key === workingKey
@@ -477,7 +532,7 @@ function LineItemsEditor({
       )
     }
     if (!pasted || !status) {
-      return removal.removedLabel ? <UndoNotice removal={removal} /> : notice && <DeskNote text={notice} />
+      return removal.removedLabel ? <UndoNotice removal={removal} /> : (undoable || notice) && <DeskNote text={undoable?.text ?? notice}>{undoButton}</DeskNote>
     }
     const [bad] = status.bad
     return (
@@ -645,10 +700,11 @@ function LineItemsEditor({
 
   return (
     <div ref={root} className={desk ? 'items-editor items-editor--desk' : 'items-editor'}>
-      {!desk && head}
+      {starting && <QuoteStart past={pastQuotes} sources={otherSources} onPast={openPast} onLibrary={() => openAdd()} onBlank={() => addBlank('')} />}
+      {!desk && !starting && head}
       {desk ? (
-        table
-      ) : (
+        <div hidden={starting}>{table}</div>
+      ) : starting ? null : (
         <>
           {shownGroups.map(({ group, rows }) => {
             const { section } = group
@@ -682,23 +738,28 @@ function LineItemsEditor({
           })}
           {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
           {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
-          <p className="items-editor__total">
-            合計 <Money amount={total} />
-          </p>
-          {(!openItem || notice) && (
-            <div className="items-editor__add">
-              {notice && (
+          <div className={openItem && !notice ? 'items-editor__foot' : 'items-editor__foot items-editor__foot--held'}>
+            {undoable && !openItem ? (
+              <div className="notice notice--action items-editor__undo" role="status">
+                <span>{undoable.text}</span>
+                {undoButton}
+              </div>
+            ) : (
+              notice && (
                 <p className="items-editor__notice" role="status">
                   {notice}
                 </p>
-              )}
-              {!openItem && (
-                <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
-                  ＋ 加項目
-                </button>
-              )}
-            </div>
-          )}
+              )
+            )}
+            {!openItem && (
+              <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+                ＋ 加項目
+              </button>
+            )}
+            <p className="items-editor__total">
+              合計 <Money amount={total} />
+            </p>
+          </div>
         </>
       )}
       {sheet === 'add' && (
@@ -715,24 +776,37 @@ function LineItemsEditor({
           onClose={finishAdding}
         />
       )}
-      {sheet === 'bundle' && <BundlePicker known={bundles === 'failed' ? null : bundles} onPick={addBundle} onClose={() => setSheet('add')} />}
+      {sheet === 'bundle' && <BundlePicker known={bundles === 'failed' ? null : bundles} onPick={addBundle} onClose={() => setSheet(sheetBehind)} />}
       {sheet === 'past' && (
         <PastQuoteSheet
           caseId={caseId}
           known={pastQuotes === 'failed' ? null : pastQuotes}
+          startWith={pastStart}
           items={items}
-          onAdd={(added, caseName) => addedFrom(insertInSiteOrder(items, added), `已從「${caseName}」加入 ${added.length} 項。`)}
-          onClose={() => setSheet('add')}
+          areaPing={onAreaPing ? areaPing : null}
+          spaces={onAreaPing ? spaces : noSpaces}
+          onAreaPing={onAreaPing}
+          onAdd={addPast}
+          onClose={() => setSheet(sheetBehind)}
         />
       )}
-      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={(next, summary) => addedFrom(next, `已從丈量${summary}。`)} onClose={() => setSheet('add')} />}
+      {sheet === 'later' && (
+        <LaterItemsSheet
+          caseId={caseId}
+          known={later === 'failed' ? null : later}
+          items={items}
+          onAdd={(added) => addedFrom(insertInSiteOrder(items, added), `已從「之後再做」加入 ${added.length} 項。`)}
+          onClose={() => setSheet(sheetBehind)}
+        />
+      )}
+      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={(next, summary) => addedFrom(next, `已從丈量${summary}。`)} onClose={() => setSheet(sheetBehind)} />}
       {shownList?.listed && (
         <ListItemsSheet
           list={shownList.list}
           listed={shownList.listed}
           items={items}
           onApply={(next, summary) => addedFrom(next, `已從${shownList.list.name}${summary}。`)}
-          onClose={() => setSheet('add')}
+          onClose={() => setSheet(sheetBehind)}
         />
       )}
       {sheet === 'saveBundle' && (

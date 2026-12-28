@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { QuoteUsualItems } from '../api/types.ts'
 import type { DraftItem } from './items.ts'
-import { missingItems, missingTitle, splitDetails, splitUnneeded, type MissingItem } from './missingItems.ts'
+import { missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded, type MissingItem, type QuotedWork } from './missingItems.ts'
 import { revealHeading } from './reveal.ts'
+import { quotesApi } from '../api/quotes.ts'
+import { errorMessage } from '../api/request.ts'
 
 export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
   const [usual, setUsual] = useState<QuoteUsualItems | null>(null)
@@ -16,7 +17,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
       return
     }
     let active = true
-    api
+    quotesApi
       .quoteUsualItems(quoteId)
       .then((loaded) => active && Array.isArray(loaded.trades) && setUsual(loaded))
       .catch(() => undefined)
@@ -25,7 +26,12 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     }
   }, [quoteId])
 
-  const { needed, skipped } = splitUnneeded(usual ? missingItems(usual, drafts) : [], usual?.unneeded ?? [])
+  const written = JSON.stringify(quotedWork(drafts))
+  const { missing, lessons } = useMemo(() => {
+    const work = JSON.parse(written) as QuotedWork[]
+    return { missing: usual ? missingItems(usual, work) : [], lessons: relevantLessons(usual, work) }
+  }, [usual, written])
+  const { needed, skipped } = splitUnneeded(missing, usual?.unneeded ?? [])
 
   const groups = splitDetails(needed)
 
@@ -41,12 +47,12 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     setKeys((current) => current.filter((key) => !keys.includes(key)))
   }
 
-  async function mark({ keys }: MissingItem, unneeded: boolean) {
+  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean) {
     const [apply, undo] = unneeded ? [add, drop] : [drop, add]
     apply(keys)
     setError('')
     try {
-      await api.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
+      await quotesApi.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
     } catch (failure) {
       undo(keys)
       setError(errorMessage(failure))
@@ -59,7 +65,7 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[]) {
     setSeen(true)
   }
 
-  return { usual, needed, ...groups, title: missingTitle(groups), skipped, error, seen, box, open, mark, onSeen: () => setSeen(true) }
+  return { usual, needed, ...groups, lessons, title: missingTitle(groups, lessons), skipped, error, seen, box, open, mark, onSeen: () => setSeen(true) }
 }
 
 export type MissingItemsState = ReturnType<typeof useMissingItems>

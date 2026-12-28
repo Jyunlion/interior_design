@@ -1,5 +1,7 @@
 .quote-desk,
-.quote-desk__column {
+.quote-desk__column,
+.quote-sent__head,
+.quote-sent__main {
   display: contents;
 }
 
@@ -48,5 +50,41 @@
 
   .page--wide > .action-bar > .quote-bar ~ .action-bar__inner > .button--primary {
     min-width: 200px;
+  }
+
+  .page--wide > .quote-sent {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 29vw, 384px);
+    align-items: start;
+    gap: 12px 24px;
+    margin-top: 12px;
+  }
+
+  .quote-sent > :is(.quote-sent__head, .quote-sent__main) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .quote-sent > .quote-sent__head {
+    grid-area: 1 / 2;
+  }
+
+  .quote-sent > .quote-sent__main {
+    grid-area: 1 / 1 / span 2;
+  }
+
+  .page--wide > .quote-sent > .quote-desk {
+    display: contents;
+  }
+
+  .quote-sent > .quote-desk > .quote-desk__column:first-child {
+    grid-area: 2 / 2 / span 2;
+  }
+
+  .quote-sent > .quote-desk > .quote-desk__column:last-child {
+    grid-area: 3 / 1;
   }
 }

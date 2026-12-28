@@ -1,9 +1,11 @@
+import { linkBeforeClosing } from './myWords.ts'
+
 export function shareUrl(token: string): string {
   return `${window.location.origin}/s/${token}`
 }
 
 export function shareUrlAt(token: string, place: string): string {
-  return `${shareUrl(token)}#${place}`
+  return place ? `${shareUrl(token)}#${place}` : shareUrl(token)
 }
 
 export function lineShareUrl(message: string): string {
@@ -19,9 +21,11 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function messageWithLink(message: string, token: string): string {
-  const url = token ? shareUrl(token) : ''
-  return !url || message.includes(url) ? message : `${message}\n${url}`
+export const defectsPlace = 'defects'
+
+export function messageWithLink(message: string, token: string, place = ''): string {
+  const url = token ? shareUrlAt(token, place) : ''
+  return !url || message.includes(url) ? message : linkBeforeClosing(message, url)
 }
 
 export function agreedDesignPath(token: string): string {

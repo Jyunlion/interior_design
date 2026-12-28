@@ -18,7 +18,7 @@ describe('spots still to shoot today', () => {
 describe('names', () => {
   it('number a space that already has an angle', () => {
     expect(freeName('客廳', ['客廳', '客廳 2'])).toBe('客廳 3')
-    expect(nameChoices(['主臥']).slice(0, 4)).toEqual(['客廳', '餐廳', '廚房', '主臥 2'])
+    expect(nameChoices(['和室', '主臥'], ['主臥']).slice(0, 3)).toEqual(['和室', '主臥 2', '客廳'])
   })
 })
 

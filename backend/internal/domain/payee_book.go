@@ -1,6 +1,9 @@
 package domain
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 type CrewNames struct {
 	ID    int64
@@ -55,4 +58,11 @@ func (book PayeeBook) Identify(payee string) PayeeIdentity {
 		}
 	}
 	return identity
+}
+
+func (book PayeeBook) PersonKey(payee string) string {
+	if crew := book.Identify(payee).CrewID; crew != 0 {
+		return "crew:" + strconv.FormatInt(crew, 10)
+	}
+	return "name:" + payeeKey(payee)
 }

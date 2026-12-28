@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import type { AddSession } from '../lib/addSession.ts'
 import { catalogListLimit, recentAndUsual, searchCatalog } from '../lib/catalogBrowse.ts'
@@ -10,6 +9,7 @@ import CatalogPrice from './CatalogPrice.tsx'
 import LoadRetryNotice from './LoadRetryNotice.tsx'
 import StarterCatalogButton from './StarterCatalogButton.tsx'
 import '../styles/add-items.css'
+import { catalogApi } from '../api/catalog.ts'
 
 export type ItemSource = { label: string; note?: string; onOpen: () => void }
 
@@ -43,7 +43,7 @@ function AddItemsSheet({ items, areaPing, session, sources, startQuery, onAdd, o
 
   useEffect(() => {
     let active = true
-    api
+    catalogApi
       .listCatalog('')
       .then((listed) => {
         if (active) {
@@ -63,7 +63,7 @@ function AddItemsSheet({ items, areaPing, session, sources, startQuery, onAdd, o
     }
     let active = true
     const timer = setTimeout(() => {
-      api
+      catalogApi
         .listCatalog(typed)
         .then((listed) => {
           if (active) {

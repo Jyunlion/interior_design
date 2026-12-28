@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewFold } from './crewFold.ts'
-import { withoutRepeatedIssues } from './crewReadiness.ts'
+import { withoutRepeatedIssues } from './readinessGaps.ts'
 
 const today = '2026-12-22'
 const base = { id: 1, trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-10', endsOn: '2026-12-15', doneAt: null, unfinished: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: null, claimedPay: 0, photoIds: [] } as unknown as CaseCrewAssignment

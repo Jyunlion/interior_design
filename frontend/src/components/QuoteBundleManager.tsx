@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { QuoteBundle } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
@@ -7,6 +6,8 @@ import Money from './Money.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type BundleDetailProps = {
   bundle: QuoteBundle
@@ -24,7 +25,7 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
       return false
     }
     try {
-      onRenamed(await api.renameQuoteBundle(bundle.id, to))
+      onRenamed(await catalogApi.renameQuoteBundle(bundle.id, to))
       setError('')
       return true
     } catch (failure) {
@@ -38,7 +39,7 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
 
   async function remove() {
     try {
-      await api.deleteQuoteBundle(bundle.id)
+      await catalogApi.deleteQuoteBundle(bundle.id)
       onDeleted(bundle.id)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -94,7 +95,7 @@ function QuoteBundleManager() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    catalogApi
       .listQuoteBundles()
       .then(setBundles)
       .catch((failure) => setError(errorMessage(failure)))

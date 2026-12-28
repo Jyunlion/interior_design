@@ -24,9 +24,9 @@ const all = [tile, wallTile, floor, noTrade]
 
 describe('library list', () => {
   it('filters by every word and by trade written differently', () => {
-    expect(filterMaterials(all, '霧面 大同', '').map((m) => m.id)).toEqual([1, 4])
-    expect(filterMaterials(all, '', '泥作').map((m) => m.id)).toEqual([1, 2])
-    expect(filterMaterials(all, '橡木', '泥作')).toEqual([])
+    expect(filterMaterials(all, { query: '霧面 大同', trade: '' }).map((m) => m.id)).toEqual([1, 4])
+    expect(filterMaterials(all, { query: '', trade: '泥作' }).map((m) => m.id)).toEqual([1, 2])
+    expect(filterMaterials(all, { query: '橡木', trade: '泥作' })).toEqual([])
   })
 
   it('groups the trade chips and offers defaults that are not used yet', () => {

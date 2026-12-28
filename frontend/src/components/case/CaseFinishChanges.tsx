@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
-import { api } from '../../api/client.ts'
 import type { Case, FinishChange } from '../../api/types.ts'
 import { latestFinishChange } from '../../lib/finishNotice.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import FinishChangeNotice from './FinishChangeNotice.tsx'
+import { casePageApi } from '../../api/casePage.ts'
 
 function CaseFinishChanges({ caseData }: { caseData: Case }) {
   const [changes, setChanges] = useState<FinishChange[]>([])
@@ -12,7 +12,7 @@ function CaseFinishChanges({ caseData }: { caseData: Case }) {
   const justSaved = (location.state as { finishChangeSaved?: boolean } | null)?.finishChangeSaved === true
 
   useEffect(() => {
-    api
+    casePageApi
       .listFinishChanges(caseData.id)
       .then(setChanges)
       .catch(() => setChanges([]))

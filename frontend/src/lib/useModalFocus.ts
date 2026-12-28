@@ -10,8 +10,10 @@ export function useModalFocus(sheet: RefObject<HTMLElement | null>, opener: RefO
       document.body.style.overflow = 'hidden'
     }
     return () => {
-      page?.removeAttribute('inert')
-      document.body.style.overflow = ''
+      if (!document.querySelector('[aria-modal="true"]')) {
+        page?.removeAttribute('inert')
+        document.body.style.overflow = ''
+      }
       button?.focus({ preventScroll: true })
     }
   }, [opener, modal])

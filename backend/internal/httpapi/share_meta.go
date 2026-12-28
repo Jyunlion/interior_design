@@ -32,7 +32,7 @@ var unknownShareMeta = shareMeta{title: "室內設計文件", description: "打�
 
 var progressPageMeta = map[string]shareMeta{
 	"/closing": {title: "結案資料", description: "打開查看保固、保養須知與完工資料，可以列印或存成 PDF。"},
-	"/final":   {title: "定案內容", description: "打開查看每個空間確認過的選材、櫃體、插座與尺寸，可以列印或存成 PDF。"},
+	"/final":   {title: "定案內容", description: "打開查看每個空間確認過的選材、櫃體、插座、燈具與尺寸，可以列印或存成 PDF。"},
 }
 
 var shareMetaByKind = map[store.ShareKind]shareMeta{
@@ -50,6 +50,8 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.SharePeer:            {title: "案件資料", description: "打開查看案件資料，僅供閱讀。"},
 	store.ShareCrewStatement:   {title: "師傅對帳單", description: "打開核對工錢與請款紀錄。"},
 	store.ShareCrewPrice:       {title: "請師傅報價", description: "打開填上你的價錢，可以先存、之後再送。"},
+	store.ShareCrewAsk:         {title: "這幾天能不能來", description: "打開看工種、日期和地區，按一下就能回覆。"},
+	store.ShareSiteWall:        {title: "工地施工單", description: "打開看各工種最新的進場日期和做法。"},
 	store.ShareCrewSchedule:    {title: "我的行程", description: "打開查看接下來的進場行程，確認能不能到。"},
 	store.ShareDrawingApproval: {title: "圖面確認", description: "打開查看圖面，確認後線上簽名。"},
 	store.ShareHandover:        {title: "交屋點交清單", description: "打開逐項點收，完成後線上簽名。"},
@@ -58,6 +60,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareEstimate:        {title: "裝修概算", description: "打開查看大概的費用範圍。這是概算，不是報價。"},
 	store.ShareNeeds:           {title: "需求清單", description: "打開核對您說過的需求，可以補充，看完請按確認。"},
 	store.ShareCabinets:        {title: "櫃體表", description: "打開看每個空間的櫃體尺寸、板材和五金，可以寫備註，看完請按確認。"},
+	store.ShareLights:          {title: "燈具表", description: "打開看每個空間的燈具種類、數量和燈光顏色，可以寫備註，看完請按確認。"},
 	store.ShareOutlets:         {title: "開關插座表", description: "打開看每個空間的開關、插座數量和高度，可以寫備註，看完請按確認。"},
 	store.ShareClientIntake:    {title: "裝修需求調查", description: "打開填寫裝修需求，幾分鐘就能完成。"},
 	store.SharePortfolio:       {title: "作品集", description: "打開看完工作品與改造前後的照片。"},

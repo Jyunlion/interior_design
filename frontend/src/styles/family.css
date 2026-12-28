@@ -1,0 +1,157 @@
+.family {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px 12px;
+}
+
+.family__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-right: -12px;
+}
+
+.family__head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.family__names {
+  align-items: center;
+  gap: 6px;
+}
+
+.family__names > .chip-link {
+  padding: 0 9px;
+}
+
+.family__me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.family-write {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.family-write > .field {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.family-like {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.family-names {
+  min-width: 0;
+  color: var(--ok);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.family-like__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.family-like__button svg {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+}
+
+.family-like__button[aria-pressed='true'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.family-like__button[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+
+.family-words {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 10px;
+  border-left: 3px solid var(--rule);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.family-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.family-problem p {
+  margin: 0;
+}
+
+.family-differences {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.family-differences ul,
+.family-differences p {
+  margin: 0;
+}
+
+.family-differences ul {
+  padding-left: 1.25em;
+}
+
+.selection-option__pick {
+  display: block;
+  margin: -8px -12px -12px;
+  padding: 8px 12px 12px;
+}
+
+.selection-option > .family-like {
+  margin-top: 8px;
+}
+
+.shot__foot > .family-names,
+.shot__foot > .family-problem {
+  flex: 1 1 100%;
+  padding-bottom: 4px;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.proposal-option > .family-like,
+.proposal-option > .family-names,
+.proposal-option > .family-problem {
+  margin-top: -20px;
+}

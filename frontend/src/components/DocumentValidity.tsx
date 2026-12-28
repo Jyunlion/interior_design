@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { expiryNeedsReminder, remindedOnText } from '../lib/clientReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, maxQuoteValidDaysAway } from '../lib/quoteValidity.ts'
-import { addDays } from '../lib/schedule.ts'
 import type { Needed } from '../lib/useLoaded.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import LineShareLink from './LineShareLink.tsx'
+import { errorMessage } from '../api/request.ts'
+import { addDays } from '../lib/dateText.ts'
 
 type Props = {
   name: string

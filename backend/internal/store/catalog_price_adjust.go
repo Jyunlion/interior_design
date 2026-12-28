@@ -14,6 +14,7 @@ type CatalogPriceAdjustInput struct {
 	Mode        string   `json:"mode"`
 	Value       int64    `json:"value"`
 	IncludeCost bool     `json:"includeCost"`
+	KeepPrice   bool     `json:"keepPrice"`
 }
 
 type CatalogPriceChange struct {
@@ -59,7 +60,7 @@ func (s *Store) PreviewCatalogPriceAdjust(ctx context.Context, input CatalogPric
 	if err != nil {
 		return CatalogPriceAdjustResult{}, err
 	}
-	return planCatalogPriceAdjust(rows, adjustment, trades, input.IncludeCost), nil
+	return planCatalogPriceAdjust(rows, adjustment, trades, input), nil
 }
 
 func (s *Store) AdjustCatalogPrices(ctx context.Context, input CatalogPriceAdjustInput) (CatalogPriceAdjustResult, error) {
@@ -73,7 +74,7 @@ func (s *Store) AdjustCatalogPrices(ctx context.Context, input CatalogPriceAdjus
 		if err != nil {
 			return err
 		}
-		result = planCatalogPriceAdjust(rows, adjustment, trades, input.IncludeCost)
+		result = planCatalogPriceAdjust(rows, adjustment, trades, input)
 		if len(result.Changes) == 0 {
 			return fmt.Errorf("%w: no catalog prices to adjust", ErrInvalid)
 		}
@@ -110,7 +111,7 @@ func loadCatalogPrices(ctx context.Context, q queryer, lock string) ([]CatalogPr
 	return loaded, rows.Err()
 }
 
-func planCatalogPriceAdjust(rows []CatalogPriceChange, adjustment domain.PriceAdjustment, trades map[string]bool, includeCost bool) CatalogPriceAdjustResult {
+func planCatalogPriceAdjust(rows []CatalogPriceChange, adjustment domain.PriceAdjustment, trades map[string]bool, input CatalogPriceAdjustInput) CatalogPriceAdjustResult {
 	result := CatalogPriceAdjustResult{Trades: []string{}, Changes: []CatalogPriceChange{}}
 	for _, row := range rows {
 		if row.OldPrice > 0 && !slices.Contains(result.Trades, row.Trade) {
@@ -121,9 +122,11 @@ func planCatalogPriceAdjust(rows []CatalogPriceChange, adjustment domain.PriceAd
 		}
 		change := row
 		var priceClamped, costClamped bool
-		change.NewPrice, priceClamped = adjustment.Apply(row.OldPrice)
-		change.NewCost = row.OldCost
-		if includeCost {
+		change.NewPrice, change.NewCost = row.OldPrice, row.OldCost
+		if !input.KeepPrice {
+			change.NewPrice, priceClamped = adjustment.Apply(row.OldPrice)
+		}
+		if input.IncludeCost {
 			change.NewCost, costClamped = adjustment.Apply(row.OldCost)
 		}
 		if change.NewPrice == change.OldPrice && change.NewCost == change.OldCost {

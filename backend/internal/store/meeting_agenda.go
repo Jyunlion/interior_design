@@ -113,6 +113,8 @@ type MeetingAgenda struct {
 
 	FirstMeeting bool `json:"firstMeeting,omitempty"`
 
+	Samples []BorrowedSample `json:"samples,omitempty"`
+
 	clientName string
 	edits      []AgendaEdit
 }
@@ -125,6 +127,7 @@ type agendaSources struct {
 	edits    []AgendaEdit
 	next     *AgendaAppointment
 	intake   *ClientIntakeAnswers
+	samples  []BorrowedSample
 	asked    bool
 	today    string
 }
@@ -134,11 +137,17 @@ func (edit AgendaEdit) ownWords() bool {
 }
 
 func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAgenda, error) {
-	c, err := s.GetCase(ctx, caseID)
+	sources := agendaSources{today: s.today()}
+	var c Case
+	err := s.TogetherWithMain(ctx,
+		func(ctx context.Context) (err error) {
+			c, err = s.GetCase(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) error { return s.readBorrowedForCase(ctx, caseID, &sources.samples) })
 	if err != nil {
 		return MeetingAgenda{}, err
 	}
-	sources := agendaSources{today: s.today()}
 	final, err := s.readFinalSources(ctx, c,
 		func(ctx context.Context) error { return s.readOpenMusts(ctx, caseID, &sources.needs) },
 		func(ctx context.Context) error { return s.readOpenRequests(ctx, caseID, &sources.requests) },
@@ -166,6 +175,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 	}
 	agenda := sources.agenda()
 	agenda.clientName = c.ClientName
+	agenda.Samples = sources.samples
 	return agenda, nil
 }
 
@@ -468,7 +478,7 @@ func (thing openThing) agendaLine() AgendaLine {
 	case FinalDrawings:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), "圖面 "+gap.Names[0], gap.Sent
 	case FinalSelections:
-		line.Key, line.Title = line.Key+agendaKeySeparator+gap.Names[0], gap.Names[0]
+		line.Key, line.Title, line.ID = line.Key+agendaKeySeparator+gap.Names[0], gap.Names[0], 0
 		if gap.Kind == GapSelectionPrice {
 			line.Key, line.Title = string(GapSelectionPrice)+agendaKeySeparator+gap.Names[0], gap.Names[0]+"的價差"
 		}
@@ -478,6 +488,8 @@ func (thing openThing) agendaLine() AgendaLine {
 		line.Title = "開關插座表"
 	case FinalCabinets:
 		line.Title = "櫃體表"
+	case FinalLights:
+		line.Title = "燈具表"
 	case FinalSizes:
 		line.Title = "家電家具尺寸"
 	}

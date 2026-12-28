@@ -1,10 +1,11 @@
-import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, FinalKind, OutletLine, ShareView } from '../api/types.ts'
+import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, FinalKind, LightLine, OutletLine, ShareView } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
 import { clientTodoSubject, clientTodoTitle, isExpired } from './clientTodoList.ts'
 import { formatDate } from './format.ts'
+import { isRequestedLight, isStripLight, lengthMissing, lightCount } from './lights.ts'
 import { heightUndecided, outletCount, requestedKind } from './outlets.ts'
 
-type Progress = Pick<NonNullable<ShareView['progress']>, 'todos' | 'outlets' | 'cabinets'>
+type Progress = Pick<NonNullable<ShareView['progress']>, 'todos' | 'outlets' | 'cabinets' | 'lights'>
 
 export type OpenPart = { key: string; title: string; names: string; note: string; token?: string; onProgress?: boolean }
 
@@ -12,9 +13,9 @@ export type SettledDesign = { agreed: AgreedDesign; open: OpenPart[] }
 
 type Placed<T> = { space: string; line: T }
 
-const undecidedKinds: ReadonlySet<ClientTodoKind> = new Set(['selections', 'proposal', 'quote', 'change_order', 'needs', 'outlets', 'cabinets', 'drawing', 'item_sizes'])
+const undecidedKinds: ReadonlySet<ClientTodoKind> = new Set(['selections', 'proposal', 'quote', 'change_order', 'needs', 'outlets', 'cabinets', 'lights', 'drawing', 'item_sizes'])
 
-const todoKindOf: Partial<Record<FinalKind, ClientTodoKind>> = { quote: 'quote', needs: 'needs', outlets: 'outlets', cabinets: 'cabinets', drawings: 'drawing', proposal: 'proposal' }
+const todoKindOf: Partial<Record<FinalKind, ClientTodoKind>> = { quote: 'quote', needs: 'needs', outlets: 'outlets', cabinets: 'cabinets', lights: 'lights', drawings: 'drawing', proposal: 'proposal' }
 
 function placed<T>(spaces: AgreedSpace[], lines: (space: AgreedSpace) => T[]): Placed<T>[] {
   return spaces.flatMap((space) => lines(space).map((line) => ({ space: space.space, line })))
@@ -30,6 +31,10 @@ function outletUnfinished(line: OutletLine): boolean {
 
 function cabinetUnfinished(line: CabinetLine): boolean {
   return isRequested(line) || sizeMissing(line)
+}
+
+function lightUnfinished(line: LightLine): boolean {
+  return isRequestedLight(line) || lengthMissing(line)
 }
 
 function selectionSettled({ priceOpen, reopened }: AgreedSelection): boolean {
@@ -61,11 +66,11 @@ function placeNames<T>(lines: Placed<T>[], name: (line: T) => string): string {
   return lines.map(({ space, line }) => `${space} ${name(line)}`).join('、')
 }
 
-function pricePart(waiting: Placed<AgreedSelection>[], sent: boolean): OpenPart[] {
+function pricePart(waiting: Placed<AgreedSelection>[], sent: boolean, signed: boolean): OpenPart[] {
   if (waiting.length === 0) {
     return []
   }
-  const note = sent ? '樣式選好了，價差寫在變更單裡，您簽了才算定案。' : '樣式選好了，價差還沒談定。設計師會傳變更單給您簽，現在不用做什麼。'
+  const note = sent ? '樣式選好了，價差寫在變更單裡，您簽了才算定案。' : `樣式選好了，價差還沒談定。設計師會${signed ? '傳變更單' : '寫進報價'}給您簽，現在不用做什麼。`
   return [{ key: `price-${sent}`, title: `選材的價差 ${waiting.length} 件`, names: placeNames(waiting, ({ item, spec }) => `${item}（${spec}）`), note }]
 }
 
@@ -87,7 +92,7 @@ function selectionsPart(reopened: Placed<AgreedSelection>[], todo: ClientTodo | 
   ]
 }
 
-function unfinishedPart(key: 'outlets' | 'cabinets', title: string, names: string, count: number, progress: Progress): OpenPart[] {
+function unfinishedPart(key: 'outlets' | 'cabinets' | 'lights', title: string, names: string, count: number, progress: Progress): OpenPart[] {
   return count === 0 ? [] : [{ key: `${key}-unfinished`, title, names, note: '等設計師補上，補好會再請您確認。', token: progress[key]?.token }]
 }
 
@@ -107,6 +112,7 @@ function settledSpace(space: AgreedSpace, revised: ReadonlySet<FinalKind>): Agre
     ...space,
     selections: space.selections.filter(selectionSettled),
     cabinets: revised.has('cabinets') ? [] : space.cabinets.filter((line) => !cabinetUnfinished(line)),
+    lights: revised.has('lights') ? [] : space.lights.filter((line) => !lightUnfinished(line)),
     outlets: revised.has('outlets') ? [] : space.outlets.filter((line) => !outletUnfinished(line)),
   }
 }
@@ -117,33 +123,37 @@ export function settledDesign(found: AgreedDesign, progress: Progress): SettledD
   const todos = progress.todos.filter(({ kind }) => undecidedKinds.has(kind))
   const selections = todos.find(({ kind }) => kind === 'selections')
   const revisions = revisedDocuments.map((document) => ({ document, todo: todoOf(document, todos) }))
+  const signed = found.documents.some(({ kind }) => kind === 'quote')
   const listed = new Set([selections, ...revisions.map(({ todo }) => todo)])
   const priced = placed(found.spaces, (space) => space.selections.filter(({ priceOpen, reopened }) => priceOpen && !reopened))
   const outlets = revised.has('outlets') ? [] : placed(found.spaces, (space) => space.outlets.filter(outletUnfinished))
+  const lights = revised.has('lights') ? [] : placed(found.spaces, (space) => space.lights.filter(lightUnfinished))
   const cabinets = revised.has('cabinets') ? [] : placed(found.spaces, (space) => space.cabinets.filter(cabinetUnfinished))
   return {
     agreed: {
-      spaces: found.spaces.map((space) => settledSpace(space, revised)).filter((space) => space.selections.length + space.cabinets.length + space.outlets.length > 0),
+      spaces: found.spaces.map((space) => settledSpace(space, revised)).filter((space) => space.selections.length + space.cabinets.length + space.outlets.length + space.lights.length > 0),
       sizes: found.sizes,
       documents: found.documents.filter((document) => !beingRevised(document)),
     },
     open: [
       ...selectionsPart(placed(found.spaces, (space) => space.selections.filter(({ reopened }) => reopened)), selections),
       ...revisions.map(({ document, todo }) => revisedPart(document, todo)),
-      ...pricePart(priced.filter(({ line }) => line.priceSent), true),
+      ...pricePart(priced.filter(({ line }) => line.priceSent), true, signed),
       ...todos.filter((todo) => !listed.has(todo)).map(todoPart),
-      ...pricePart(priced.filter(({ line }) => !line.priceSent), false),
+      ...pricePart(priced.filter(({ line }) => !line.priceSent), false, signed),
       ...unfinishedPart('outlets', `開關插座 ${outlets.length} 項`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
+      ...unfinishedPart('lights', `燈具 ${lights.length} 項`, placeNames(lights, (line) => (isRequestedLight(line) ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（長度還沒定）`)), lights.length, progress),
       ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => `${line.name}（${isRequested(line) ? '設計師整理中' : '尺寸還沒定'}）`), cabinets.length, progress),
     ],
   }
 }
 
-export function spaceSummary({ selections, cabinets, outlets }: AgreedSpace): string {
+export function spaceSummary({ selections, cabinets, outlets, lights }: AgreedSpace): string {
   return [
     { name: '選材', count: selections.length },
     { name: '櫃體', count: cabinets.length },
     { name: '開關插座', count: outletCount(outlets) },
+    { name: '燈具', count: lightCount(lights) + lights.filter(isStripLight).length },
   ]
     .filter(({ count }) => count > 0)
     .map(({ name, count }) => `${name} ${count}`)

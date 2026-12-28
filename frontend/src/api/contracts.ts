@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { constructionContractInput } from './inputs.ts'
 import type { ConstructionContract, ConstructionContractInput } from './types.ts'
+import { request } from './request.ts'
 
 function act(id: number, action: string): Promise<ConstructionContract> {
   return request('POST', `/construction-contracts/${id}/${action}`)

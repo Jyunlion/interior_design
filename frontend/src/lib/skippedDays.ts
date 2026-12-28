@@ -1,7 +1,7 @@
 import type { CrewDates, OffDay, WorkCalendar } from '../api/types.ts'
 import { shortRange } from './crewDateChange.ts'
-import { addDays } from './schedule.ts'
 import { isWeekdayReason, offDaysBetween } from './workCalendar.ts'
+import { addDays } from './dateText.ts'
 
 const newYear = /除夕|春節|過年|小年夜|農曆年/
 const namedReasons = 2

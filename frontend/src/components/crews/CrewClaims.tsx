@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewClaim, CrewContactClaim, CrewContactDetail } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../../lib/crewClaims.ts'
+import { pendingClaimCount } from '../../lib/crewClaims.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import CrewClaimActions from '../case/CrewClaimActions.tsx'
 import CrewClaimsBatchRecord from '../CrewClaimsBatchRecord.tsx'
@@ -10,6 +10,7 @@ import Money from '../Money.tsx'
 import MoreRows from '../MoreRows.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import CrewFold from './CrewFold.tsx'
+import { claimStatusBadge, claimStatusLabel } from '../../lib/crewClaimStatus.ts'
 
 const shownWaiting = 3
 

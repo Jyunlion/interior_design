@@ -4,10 +4,18 @@ export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
+function askedByHome(page: Page, response: Response): boolean {
+  return new URL(response.request().headers().referer ?? page.url()).pathname === '/'
+}
+
+function isCoverDeletedByAnotherSpec(page: Page, response: Response): boolean {
+  return response.status() === 404 && /\/api\/photos\/\d+\?size=thumb$/.test(response.url()) && askedByHome(page, response)
+}
+
 export function failedApiCalls(page: Page): string[] {
   const failures: string[] = []
   page.on('response', (response: Response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
+    if (response.url().includes('/api/') && response.status() >= 400 && !isCoverDeletedByAnotherSpec(page, response)) {
       failures.push(`${response.status()} ${response.request().method()} ${response.url()}`)
     }
   })
@@ -36,7 +44,7 @@ export async function openClient(browser: Browser): Promise<{ client: BrowserCon
 
 type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number; unitCost?: number }
 
-export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
+export async function apiCall<T>(page: Page, method: 'POST' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<T> {
   const response = await page.request.fetch(`/api${path}`, { method, data })
   expect(response.ok(), `${method} ${path} → ${response.status()} ${await response.text()}`).toBe(true)
   return (await response.json()) as T
@@ -141,7 +149,7 @@ export async function openInLine(link: Locator) {
 }
 
 export async function sendToLine(link: Locator) {
-  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /sent$/.test(new URL(response.url()).pathname))
+  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /(sent|crew-dates-told)$/.test(new URL(response.url()).pathname))
   const [response] = await Promise.all([recorded, openInLine(link)])
   expect(response.ok(), `${response.url()} → ${response.status()}`).toBe(true)
 }
@@ -193,4 +201,19 @@ export async function drawnPhotos(page: Page, count: number) {
     })
   }, count)
   return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
+}
+
+export async function showAllMaterials(page: Page) {
+  await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
+  const folded = page.getByRole('main').getByRole('button', { name: /^還有 \d+ 項/ })
+  while ((await folded.count()) > 0) {
+    await folded.first().click()
+  }
+}
+
+export async function openOrder(row: Locator, item: string) {
+  const toggle = row.getByRole('button', { name: new RegExp(`^${item}`) })
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click()
+  }
 }

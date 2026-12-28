@@ -1,4 +1,3 @@
-import { shareProgressDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument, SharedPlan, ShareCrew, ShareDrawingView } from '../../api/types.ts'
 import { drawingsForCrew } from '../../lib/crewDrawings.ts'
 import { formatDate, formatShortDateTime } from '../../lib/format.ts'
@@ -7,6 +6,7 @@ import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
+import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 
 type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'plans' | 'trade' | 'doneAt' | 'drawingUpdates' | 'drawingViews'> }
 
@@ -72,7 +72,7 @@ export function SeenDrawings({ crew }: { crew: ShareCrew }) {
 
 function CrewDrawings({ token, crew }: Props) {
   if (crew.drawings.length === 0) {
-    return <p className="hint">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
+    return crew.doneAt ? null : <p className="hint">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
   }
   const { own, untagged, others } = drawingsForCrew(crew.drawings, crew.trade)
   const shownAbove = own.length > 0 && !crew.doneAt

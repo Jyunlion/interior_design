@@ -30,7 +30,6 @@ function combined(rows: LineAlert[], key: string, name: string, note: string, to
     key,
     title: `${name} ${count} 件`,
     note: [overdue > 0 && overdue < rows.length && `${overdue} 件逾期`, note].filter(Boolean).join('・') || undefined,
-    onSite: rows.some((row) => row.onSite),
     line: undefined,
   }
 }

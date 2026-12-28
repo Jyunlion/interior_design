@@ -99,7 +99,7 @@ func dropDesignFee(ctx context.Context, tx *Tx, fee billedDesignFee, survivorID 
 		`UPDATE deleted_milestone_payments SET milestone_id = ?, reason = '（原「' || CAST(? AS TEXT) || '」）' || reason WHERE milestone_id = ?`, survivorID, fee.name, fee.id); err != nil {
 		return fmt.Errorf("keep deleted payments of a dropped design fee: %w", err)
 	}
-	if err := withdrawPaymentLinks(ctx, tx, fee.id, now); err != nil {
+	if err := withdrawShareLinks(ctx, tx, SharePayment, fee.id, now); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM payment_milestones WHERE id = ?`, fee.id); err != nil {

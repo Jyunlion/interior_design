@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { DesignAgreement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DesignAgreementEditor from '../components/DesignAgreementEditor.tsx'
@@ -20,11 +20,16 @@ import WithdrawSent from '../components/WithdrawSent.tsx'
 import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
 import { messageWithLink, shareUrl } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { designApi } from '../api/design.ts'
+import { signatureUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
@@ -37,7 +42,7 @@ function DesignAgreementPage() {
   const agreement = loaded?.id === agreementId ? loaded : null
   const findOpen = useLinkOpens(agreement?.caseId ?? 0)
   const ownerId = agreement?.caseId ?? 0
-  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
+  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => casePageApi.getCase(ownerId))
   const caseData = caseInfo.value
   const hasOlder = agreement !== null && agreement.status !== 'confirmed' && agreement.version > 1
   const versions = useLoaded(hasOlder ? `versions:${agreementId}` : null, () => api.listDesignAgreements(ownerId))
@@ -45,7 +50,7 @@ function DesignAgreementPage() {
 
   useEffect(() => {
     let active = true
-    api
+    designApi
       .getDesignAgreement(agreementId)
       .then((found) => {
         if (!active) {
@@ -93,7 +98,7 @@ function DesignAgreementPage() {
           <StatusBadge status="draft" />
           <span className="muted">{caseData?.name}</span>
         </p>
-        {open && <OpenAgreementNotice key={open.id} agreement={open} onStop={api.stopDesignAgreement} />}
+        {open && <OpenAgreementNotice key={open.id} agreement={open} onStop={designApi.stopDesignAgreement} />}
         {!open && signed && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
         {signed && signed.credit > 0 && (
           <p className="hint">第 {signed.version} 版約定折抵工程款 {formatMoney(signed.credit)}。改了折抵，業主簽過的報價不變；還沒簽的報價要更新後重新傳。</p>
@@ -115,7 +120,7 @@ function DesignAgreementPage() {
   async function revise() {
     setBusy(true)
     try {
-      const draft = await api.startDesignAgreement(caseId)
+      const draft = await designApi.startDesignAgreement(caseId)
       navigate(keepAgenda(`/design-agreements/${draft.id}`, params))
     } catch (failure) {
       setError(errorMessage(failure))
@@ -126,7 +131,7 @@ function DesignAgreementPage() {
 
   async function withdraw() {
     try {
-      show(await api.withdrawDesignAgreement(agreementId))
+      show(await designApi.withdrawDesignAgreement(agreementId))
       setTakenBack(true)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -136,7 +141,7 @@ function DesignAgreementPage() {
   async function resend() {
     setBusy(true)
     try {
-      show(await api.sendDesignAgreement(agreementId))
+      show(await designApi.sendDesignAgreement(agreementId))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -145,7 +150,7 @@ function DesignAgreementPage() {
   }
 
   async function remove() {
-    await api.deleteDesignAgreement(agreementId)
+    await designApi.deleteDesignAgreement(agreementId)
     backToList()
   }
 
@@ -182,7 +187,7 @@ function DesignAgreementPage() {
       )}
       <ErrorText message={error || caseInfo.error} />
       <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
-      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} onStop={api.stopDesignAgreement} />}
+      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} onStop={designApi.stopDesignAgreement} />}
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={keepAgenda(`/design-agreements/${newerId}`, params)}>
           這份有較新的版本，去看最新版

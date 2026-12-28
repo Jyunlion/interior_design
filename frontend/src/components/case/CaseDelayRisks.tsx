@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseCrewAssignment, DelayRisk, FinishChange } from '../../api/types.ts'
 import { crewDoneReminder, delayRiskAnchor, delayRiskText, suggestedFinishOn } from '../../lib/delayRisk.ts'
 import { latestFinishChange } from '../../lib/finishNotice.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { formatDay, scheduleAnchor } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import FinishChangeNotice from './FinishChangeNotice.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
+import { scheduleAnchor } from '../../lib/casePlaces.ts'
 
 type Props = {
   caseData: Case
@@ -106,8 +109,8 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
     setBusy(true)
     setError('')
     try {
-      await api.updateCase(caseData.id, { ...caseData, finishOn }, reason.trim())
-      const changes = await api.listFinishChanges(caseData.id).catch(() => [])
+      await casesApi.updateCase(caseData.id, { ...caseData, finishOn }, reason.trim())
+      const changes = await casePageApi.listFinishChanges(caseData.id).catch(() => [])
       onSaved(latestFinishChange(changes) ?? { id: 0, caseId: caseData.id, fromOn: caseData.finishOn, toOn: finishOn, reason: reason.trim(), changedAt: '' })
       return true
     } catch (failure) {
@@ -179,7 +182,7 @@ function DelayRiskRow({ caseData, risk }: { caseData: Case; risk: DelayRisk }) {
   async function createLink(assignmentId: number) {
     setBusy(true)
     try {
-      const link = await api.crewAssignmentLink(assignmentId)
+      const link = await casePageApi.crewAssignmentLink(assignmentId)
       setToken(link.token)
       setError('')
     } catch (failure) {

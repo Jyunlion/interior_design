@@ -1,5 +1,5 @@
 import type { Lead, LeadActionKind } from '../api/types.ts'
-import { firstMeetingMessage, intakeMessage, portfolioReminder } from './clientIntakes.ts'
+import { firstMeetingMessage, intakeMessage } from './clientIntakes.ts'
 import { intakeReminderMessage } from './clientReminders.ts'
 import { todoReminderMessage } from './clientTodoReminders.ts'
 import { designStepTarget, nextStepText } from './designStage.ts'
@@ -29,7 +29,7 @@ function leadMessage(lead: Lead, portfolioLink: string): string {
     case 'send_intake':
       return intakeMessage(lead.clientName ?? '', link, portfolioLink)
     case 'remind_intake':
-      return intakeReminderMessage(lead.clientName ?? '', link) + portfolioReminder(portfolioLink)
+      return intakeReminderMessage(lead.clientName ?? '', link, portfolioLink)
     case 'remind_client':
       return lead.reminder ? todoReminderMessage({ name: lead.name, clientName: lead.clientName ?? '' }, lead.reminder) : ''
     default:

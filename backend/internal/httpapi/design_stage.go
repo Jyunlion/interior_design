@@ -236,7 +236,7 @@ func listStepState(share store.ListShare) stageStepState {
 }
 
 func choicesStepState(sources clientTodoSources) stageStepState {
-	states := []stageStepState{listStepState(sources.OutletsShare), listStepState(sources.CabinetsShare), selectionsStepState(sources)}
+	states := []stageStepState{listStepState(sources.OutletsShare), listStepState(sources.CabinetsShare), listStepState(sources.LightsShare), selectionsStepState(sources)}
 	for _, state := range []stageStepState{stepAsked, stepDraft, stepUnsent, stepWaiting, stepDone} {
 		if slices.Contains(states, state) {
 			return state

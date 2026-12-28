@@ -76,11 +76,11 @@ test('a quote opened from its case loads the case alongside the quote, and a wro
   await expect.poll(() => requestedWhileHeld).toEqual(expect.arrayContaining([`/api/quotes/${quoteId}`, `/api/cases/${caseId}`, `/api/cases/${caseId}/measurements`]))
   holding = false
   releaseQuote()
-  await expect(page.getByText(`${caseName}，點項目即可修改`)).toBeVisible()
+  await expect(page.getByText(caseName, { exact: true })).toBeVisible()
   await page.unroute(`**/api/quotes/${quoteId}`)
 
   await page.goto(`/quotes/${quoteId}?case=${caseId + 100000}`)
-  await expect(page.getByText(`${caseName}，點項目即可修改`)).toBeVisible()
+  await expect(page.getByText(caseName, { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '返回' })).toHaveAttribute('href', `/cases/${caseId}?tab=quotes`)
 })
 

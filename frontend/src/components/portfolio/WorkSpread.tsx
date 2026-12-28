@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { thumbUrl } from '../../api/client.ts'
 import type { SharedPortfolioWork } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { comparedPhotos, workBoard, workFacts } from '../../lib/portfolio.ts'
@@ -8,6 +7,7 @@ import ProposalBoard from '../ProposalBoard.tsx'
 import WorkBefores from './WorkBefores.tsx'
 import '../../styles/proposal-hero.css'
 import '../../styles/portfolio-share.css'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   work: SharedPortfolioWork

@@ -29,7 +29,15 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await page.getByLabel('搜尋材料庫').fill(vendor)
     await expect(page.getByRole('list', { name: '材料' }).getByRole('listitem')).toHaveCount(1)
-    await expect(page.getByText(`${vendor}・NT$ 1,800／坪`)).toBeVisible()
+    await expect(page.getByText('NT$ 1,800／坪', { exact: true })).toBeVisible()
+  })
+
+  await test.step('the same search is still there after looking at a material', async () => {
+    await page.getByRole('link', { name: new RegExp(tile) }).click()
+    await expect(page.getByLabel('名稱')).toHaveValue('地磚')
+    await page.getByRole('link', { name: '返回' }).click()
+    await expect(page.getByLabel('搜尋材料庫')).toHaveValue(vendor)
+    await expect(page.getByRole('list', { name: '材料' }).getByRole('listitem')).toHaveCount(1)
   })
 
   const materialPath = (await page.getByRole('link', { name: new RegExp(tile) }).getAttribute('href')) ?? ''
@@ -48,9 +56,11 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
     await page.getByRole('button', { name: '加入選材' }).click()
     const added = await openSelection(page, '客浴・地磚')
     await added.getByRole('button', { name: `看大圖：${tile}` }).click()
-    await expect(page.getByRole('dialog', { name: '看大圖' }).getByRole('img', { name: tile })).toBeVisible()
+    const photo = page.getByRole('dialog', { name: '看大圖' })
+    await expect(photo.getByRole('img', { name: tile })).toBeVisible()
+    await expect(photo.locator('button:focus')).toHaveCount(1)
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog', { name: '看大圖' })).toHaveCount(0)
+    await expect(photo).toHaveCount(0)
     await expect(added).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=selections`)
   })

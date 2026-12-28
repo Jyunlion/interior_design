@@ -11,13 +11,27 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/photometa"
 )
 
-const shareAPIPrefix = "/api/share/"
+const (
+	shareAPIPrefix    = "/api/share/"
+	photoCacheControl = "private, max-age=86400"
+)
+
+func photoUnchanged(w http.ResponseWriter, r *http.Request, version string) bool {
+	etag := `"` + version + `"`
+	w.Header().Set("ETag", etag)
+	if !etagMatches(r.Header.Get("If-None-Match"), etag) {
+		return false
+	}
+	w.Header().Set("Cache-Control", photoCacheControl)
+	w.WriteHeader(http.StatusNotModified)
+	return true
+}
 
 func writePhoto(w http.ResponseWriter, r *http.Request, reader io.ReadCloser, size int64, contentType, fileName string) {
 	defer func() { _ = reader.Close() }()
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", inlineDisposition(fileName))
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("Cache-Control", photoCacheControl)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	writeImage(w, r, reader, size)
 }
@@ -45,6 +59,7 @@ func writeWithoutMetadata(w http.ResponseWriter, r *http.Request, reader io.Read
 		panic(http.ErrAbortHandler)
 	}
 	w.Header().Del("Content-Disposition")
+	w.Header().Del("ETag")
 	w.Header().Set("Cache-Control", "no-store")
 	writeError(w, http.StatusNotFound, "unreadable_photo", "這張照片無法顯示")
 }

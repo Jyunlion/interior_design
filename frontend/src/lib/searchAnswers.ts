@@ -1,5 +1,6 @@
 import type { SearchAnswer } from '../api/types.ts'
-import { progressMessage } from './clientMessages.ts'
+import { caseHistoryPath } from './caseHistoryPath.ts'
+import { caseLookbackPath, lookbackName } from './caseLookbackPath.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { quotePath } from './quoteLinks.ts'
@@ -7,8 +8,9 @@ import { quoteStatusLabels } from './search.ts'
 import { messageWithLink, shareUrl } from './share.ts'
 import { spacePath } from './spacePaths.ts'
 import { missingText, settledText, thingCount, viewSpace } from './spaceSheet.ts'
+import { progressMessage } from './progressStage.ts'
 
-export type AnswerView = { key: string; to: string; title: string; client: string; ended: string; lines: string[]; crew?: { name: string; phone: string }; progress?: { url: string; message: string } }
+export type AnswerView = { key: string; to: string; title: string; client: string; ended: string; lines: string[]; crew?: { name: string; phone: string; visitId: number }; progress?: { url: string; message: string } }
 
 type Told = Pick<AnswerView, 'to' | 'lines'> & Partial<AnswerView> & { what: string }
 
@@ -31,7 +33,7 @@ function tradeTold({ caseId, trade = '', visits = [] }: SearchAnswer): Told {
     what: trade,
     to: `/cases/${caseId}?tab=schedule`,
     lines: visits.length === 0 ? ['還沒排進場'] : visits.map((visit) => [daysText(visit.startsOn, visit.endsOn), visit.crewName || '還沒找師傅', visit.done ? '做完了' : visit.confirmed ? '師傅已確認' : ''].filter(Boolean).join('・')),
-    crew: reachable && { name: reachable.crewName, phone: reachable.phone },
+    crew: reachable && { name: reachable.crewName, phone: reachable.phone, visitId: reachable.id },
   }
 }
 
@@ -84,6 +86,10 @@ function told(answer: SearchAnswer): Told {
       return paymentTold(answer)
     case 'progress':
       return progressTold(answer)
+    case 'history':
+      return { what: '確認紀錄', to: caseHistoryPath(answer.caseId), lines: ['業主哪一天確認、簽了什麼'] }
+    case 'lookback':
+      return { what: lookbackName, to: caseLookbackPath(answer.caseId), lines: ['賺多少、哪個工種報少了'] }
     default:
       return { what: '', to: `/cases/${answer.caseId}`, lines: [] }
   }

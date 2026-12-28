@@ -81,6 +81,51 @@ describe('TomorrowReminders', () => {
     expect(calls).toContain('POST /api/cases/1/progress-link')
   })
 
+  it('leaves out crews who confirmed the week plan or got it today, and asks the rest again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const friday = '2026-12-08T10:00:00Z'
+    const crews = [
+      { ...crew(1, '水電', '阿明', 'crew-a'), sentAt: friday, confirmedAt: '2026-12-08T11:00:00Z' },
+      { ...crew(2, '泥作', '阿土', 'crew-b'), sentAt: '2026-12-10T11:00:00Z' },
+      { ...crew(3, '木作', '阿木', 'crew-c'), sentAt: friday },
+    ]
+    const posted: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.body) {
+        posted.push(JSON.parse(String(init.body)))
+      }
+      return json({ crews, appointments: [] })
+    }))
+    renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天 還有 1 個沒提醒' })).toBeInTheDocument()
+    expect(screen.getByText('✓ 傳過行程，已確認')).toBeInTheDocument()
+    expect(screen.getByText('✓ 今天已傳行程')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '用 LINE 提醒阿木' }))
+    expect(screen.getByRole('heading', { name: '明天 都提醒過了' })).toBeInTheDocument()
+    expect(posted).toEqual([{ visits: [{ id: 3, startsOn: '2026-12-11', endsOn: '2026-12-11' }] }])
+  })
+
+  it('confirms tomorrow with a new client by LINE, without a case or a link to make', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const newClient = { ...reminders.appointments[0], id: 0, caseId: 0, intakeId: 9, caseName: '林小姐', title: '見面', agreed: true, place: '板橋區文化路 1 號', clientName: '林小姐' }
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [newClient, { ...newClient, intakeId: 10, caseName: '', clientName: '', clientPhone: '', place: '', startsAt: '' }] })))
+    renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天 還有 2 個沒提醒' })).toBeInTheDocument()
+    expect(screen.getByText('10:00 林小姐、新客')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^新客見面：林小姐/ })).toHaveAttribute('href', '/intakes?open=9')
+    expect(screen.getByText('12/11（五） 10:00・板橋區文化路 1 號')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '撥打給林小姐' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(screen.queryByRole('button', { name: /產生連結/ })).toBeNull()
+    const text = (who: string) => new URL(screen.getByRole('link', { name: `用 LINE 提醒${who}` }).getAttribute('href') ?? '').searchParams.get('text')
+    expect(text('林小姐')).toBe('林小姐您好，跟您確認明天的見面：\n時間：12/11（五） 10:00\n地點：板橋區文化路 1 號\n時間或地點需要調整的話，直接回覆我就可以，謝謝！')
+    expect(text('新客')).toBe('您好，跟您確認明天的見面：\n時間：12/11（五）\n時間需要調整的話，直接回覆我就可以，謝謝！')
+    fireEvent.click(screen.getByRole('link', { name: '用 LINE 提醒林小姐' }))
+    expect(screen.getByRole('heading', { name: '明天 還有 1 個沒提醒' })).toBeInTheDocument()
+    expect(localStorage.getItem('reminded:2026-12-10')).toBe('["intake-9"]')
+  })
+
   it('marks crews without agreed pay for the designer only, never in the LINE text', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))

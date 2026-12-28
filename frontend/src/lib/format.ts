@@ -5,6 +5,10 @@ export function formatMoney(amount: number): string {
   return `${sign}NT$ ${moneyFormat.format(Math.abs(amount))}`
 }
 
+export function formatAmount(amount: number): string {
+  return `${amount < 0 ? '−' : ''}${moneyFormat.format(Math.abs(amount))}`
+}
+
 export function unbrokenMoney(amount: number): string {
   return wholeAmounts(formatMoney(amount))
 }
@@ -79,7 +83,7 @@ export function formatDateTime(iso: string | null): string {
   return `${formatDate(iso)} ${timeInTaipei(iso)}`
 }
 
-function timeInTaipei(iso: string): string {
+export function timeInTaipei(iso: string): string {
   return formatShortDateTime(iso).split(' ')[1]
 }
 
@@ -131,4 +135,19 @@ export function tapeRatio(value: number, total: number): number {
     return 0
   }
   return Math.min(Math.max(value / total, 0), 1)
+}
+
+export function changeAmountText(total: number): string {
+  if (total === 0) {
+    return '金額不變'
+  }
+  return total > 0 ? `追加 ${formatMoney(total)}` : `減少 ${formatMoney(-total)}`
+}
+
+export function quantityText(quantity: number): string {
+  return quantity > 1 ? ` ×${quantity}` : ''
+}
+
+export function optionLetter(index: number): string {
+  return String.fromCharCode(65 + index)
 }

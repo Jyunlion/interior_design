@@ -1,6 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { UninvoicedPayment } from '../api/types.ts'
 import CopyInvoiceDetails from './CopyInvoiceDetails.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -8,12 +7,15 @@ import Money from './Money.tsx'
 import MoneyFold from './MoneyFold.tsx'
 import { formatDate } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
-import { installmentLabel } from '../lib/payments.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
-import { installmentPath } from '../lib/billingTrigger.ts'
 import { gridAction } from '../lib/gridKeys.ts'
 import { isWideScreen } from '../lib/useWideScreen.ts'
 import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
+import { reportsApi } from '../api/reports.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
+import { installmentPath } from '../lib/casePlaces.ts'
+import { installmentLabel } from '../lib/installments.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -23,7 +25,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
   async function save(invoiceNotNeeded: boolean): Promise<boolean> {
     setBusy(true)
     try {
-      await api.updatePaymentRecord(payment.paymentId, {
+      await paymentsApi.updatePaymentRecord(payment.paymentId, {
         method: payment.method,
         accountLast5: payment.accountLast5,
         receiptNo: invoiceNotNeeded ? '' : receiptNo.normalized,
@@ -103,7 +105,7 @@ function UninvoicedPayments({ open, onOpenChange }: Props) {
 
   useEffect(() => {
     let current = true
-    api
+    reportsApi
       .uninvoicedPayments(month)
       .then((list) => {
         if (current) {

@@ -3,9 +3,11 @@ import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/ty
 import { telHref } from '../../lib/contactLinks.ts'
 import { uninsuredOnDay } from '../../lib/crewInsurance.ts'
 import { type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
-import { doneOnDay, namedDay, offCasesOnDay, scheduledCrewsOnDay, schedulePath } from '../../lib/schedule.ts'
 import AppointmentList from '../AppointmentList.tsx'
 import DeliveryList from './DeliveryList.tsx'
+import { doneOnDay, scheduledCrewsOnDay, offCasesOnDay } from '../../lib/crewsOnDay.ts'
+import { schedulePath } from '../../lib/casePlaces.ts'
+import { namedDay } from '../../lib/dateText.ts'
 
 type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; deliveries: OpenMaterialOrder[]; clashes: Clash[] }
 
@@ -62,6 +64,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
                       <a
                         className="button button--secondary button--small"
                         href={telHref(crew.crewPhone)}
+                        data-call={`visit:${crew.id}`}
                         aria-label={`撥打給${crew.crewName || crew.trade}`}
                       >
                         撥打

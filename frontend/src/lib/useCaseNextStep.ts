@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import { type NextStep, nextStepAfterSigning } from './caseNextStep.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 export function useCaseNextStep({ id, summary, archivedAt, acceptedAt }: Case, confirmed: boolean): NextStep | null {
   const [step, setStep] = useState<NextStep | null>(null)
@@ -14,7 +14,7 @@ export function useCaseNextStep({ id, summary, archivedAt, acceptedAt }: Case, c
       return
     }
     let active = true
-    Promise.all([api.listPayments(id), api.listCaseSchedule(id)])
+    Promise.all([casePageApi.listPayments(id), casePageApi.listCaseSchedule(id)])
       .then(([payments, crews]) => active && setStep(nextStepAfterSigning({ caseId: id, payments, confirmed, accepted, scheduled: crews.length > 0 })))
       .catch(() => active && setStep(null))
     return () => {

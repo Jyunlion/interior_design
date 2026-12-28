@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import type { DraftItem } from '../lib/items.ts'
 import { applyPlans, changesSince, lacksDetail, type ListedForQuote, planProblem, plansFor, planSummary, type QuoteList, type QuotePlan, type QuoteSetting, type Rounding } from '../lib/listQuote.ts'
 import ErrorText from './ErrorText.tsx'
 import ListPlanRow from './ListPlanRow.tsx'
 import '../styles/list-quote.css'
+import { catalogApi } from '../api/catalog.ts'
 
 type Props = {
   list: QuoteList
@@ -24,7 +24,7 @@ function ListItemsSheet({ list, listed: { counts, note }, items, onApply, onClos
 
   useEffect(() => {
     let active = true
-    api
+    catalogApi
       .listCatalog('')
       .then((found) => active && setCatalog(found))
       .catch(() => {

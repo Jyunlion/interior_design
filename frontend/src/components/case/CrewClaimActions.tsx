@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { CrewClaim } from '../../api/types.ts'
 import { claimStanding } from '../../lib/claimPay.ts'
 import { crewClaimReply, shortfallReasons } from '../../lib/crewClaimReply.ts'
@@ -14,6 +13,9 @@ import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { crewsApi } from '../../api/crews.ts'
+import { ApiError, errorMessage } from '../../api/request.ts'
 
 const maxReason = 200
 
@@ -82,7 +84,7 @@ function RecordForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
     }
     setBusy(true)
     try {
-      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim(), paid, paidOn: paid ? paidOn : '', expectedPayOn: paid ? '' : expectedPayOn, adjustReason: less ? reason.trim() : '' }))
+      onDone(await crewsApi.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim(), paid, paidOn: paid ? paidOn : '', expectedPayOn: paid ? '' : expectedPayOn, adjustReason: less ? reason.trim() : '' }))
     } catch (failure) {
       if (isConflict(failure)) {
         onConflict(errorMessage(failure))
@@ -151,7 +153,7 @@ function ReturnForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
     }
     setBusy(true)
     try {
-      onDone(await api.returnCrewClaim(claim.id, reason.trim()))
+      onDone(await crewsApi.returnCrewClaim(claim.id, reason.trim()))
     } catch (failure) {
       if (isConflict(failure)) {
         onConflict(errorMessage(failure))
@@ -193,7 +195,7 @@ function TellCrew({ claim, onDone }: { claim: CrewClaim; onDone: () => void }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    casePageApi
       .crewAssignmentLink(claim.crewAssignmentId)
       .then((link) => setToken(link.token))
       .catch((failure) => setError(errorMessage(failure)))

@@ -110,7 +110,7 @@ func TestAskedButUnpaidIsOneNumberEverywhere(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/share/"+undated.ShareToken, nil, http.StatusOK, nil)
 	overview := tc.receivables()
 	agreed, open := receivableOf(t, overview, dated[0].ID), receivableOf(t, overview, dated[1].ID)
-	if !agreed.DueAgreed || agreed.LastOpenedAt != nil || open.DueAgreed || open.DueOn != "2026-12-19" {
+	if agreed.DueOn != "2026-12-20" || agreed.LastOpenedAt != nil || open.DueOn != "2026-12-19" {
 		t.Errorf("dated = %+v, undated = %+v", agreed, open)
 	}
 	var unbilled int64

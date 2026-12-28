@@ -1,5 +1,5 @@
 import type { OffDay, WorkCalendar } from '../api/types.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export const weekdayLabels = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -22,8 +22,11 @@ export function offReason(calendar: WorkCalendar | undefined, isoDate: string): 
   return calendar.offWeekdays.includes(weekday) ? `週${weekdayLabels[weekday]}` : ''
 }
 
-export function crewCalendar(calendar: WorkCalendar | undefined, sundayWork = false): WorkCalendar | undefined {
-  return calendar && sundayWork ? { ...calendar, offWeekdays: calendar.offWeekdays.filter((weekday) => weekday !== 0) } : calendar
+export function crewCalendar(calendar: WorkCalendar | undefined, sundayWork = false, coveredDays: OffDay[] = []): WorkCalendar | undefined {
+  if (!calendar || (!sundayWork && coveredDays.length === 0)) {
+    return calendar
+  }
+  return { offWeekdays: sundayWork ? calendar.offWeekdays.filter((weekday) => weekday !== 0) : calendar.offWeekdays, offDates: [...calendar.offDates, ...coveredDays] }
 }
 
 function allOff(calendar: WorkCalendar | undefined): boolean {

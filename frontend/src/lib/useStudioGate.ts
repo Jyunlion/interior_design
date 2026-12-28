@@ -8,6 +8,7 @@ import { useLoaded, type Needed } from './useLoaded.ts'
 import { useWhenLoaded } from './useWhenLoaded.ts'
 
 export type StudioGate = {
+  kind: StudioGateKind
   guard: (action: () => void) => void
   gaps: string[]
   asked: number
@@ -58,5 +59,5 @@ export function useStudioGate(kind: StudioGateKind): StudioGate {
     held.current()
   }
 
-  return { guard, gaps: asking ? gaps : [], asked, skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
+  return { kind, guard, gaps: asking ? gaps : [], asked, skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
 }

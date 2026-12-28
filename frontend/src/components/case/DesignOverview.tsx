@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, DesignOverview as Overview, DesignStage, DesignStageStep, Measurement } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
 import { designRows, type DesignRow } from '../../lib/designOverview.ts'
@@ -13,6 +12,9 @@ import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/design-overview.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case; onShowTab: (tab: CaseTabTarget) => void; onChanged: (caseData: Case) => void }
 
@@ -57,7 +59,7 @@ function QuoteBar({ caseId, stage }: { caseId: number; stage: DesignStage }) {
   async function create() {
     setBusy(true)
     try {
-      const quote = await api.createQuote(caseId)
+      const quote = await casePageApi.createQuote(caseId)
       void navigate(quotePath(quote.id, caseId))
     } catch (failure) {
       setError(errorMessage(failure))
@@ -90,7 +92,7 @@ function UnneededSteps({ caseId, steps, onChanged }: StepsProps) {
   async function toggle({ key, state }: DesignStageStep) {
     setBusy(true)
     try {
-      onChanged(await api.setDesignStageSkipped(caseId, key, state !== 'skipped'))
+      onChanged(await casesApi.setDesignStageSkipped(caseId, key, state !== 'skipped'))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -128,7 +130,7 @@ function DesignOverview({ caseData, onShowTab, onChanged }: Props) {
   useFreshLoad(
     caseData.id,
     async () => {
-      const [loaded, saved] = await Promise.all([api.designOverview(caseData.id), loadLocalMeasurements(caseData.id) ? api.listMeasurements(caseData.id) : null])
+      const [loaded, saved] = await Promise.all([casePageApi.designOverview(caseData.id), loadLocalMeasurements(caseData.id) ? casePageApi.listMeasurements(caseData.id) : null])
       return { loaded, unsaved: saved !== null && hasUnsavedMeasurements(caseData.id, saved) }
     },
     ({ loaded, unsaved }) => {

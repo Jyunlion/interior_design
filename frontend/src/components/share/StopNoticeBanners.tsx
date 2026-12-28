@@ -1,8 +1,9 @@
 import type { ShareStopNotice } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { lineShareUrl } from '../../lib/share.ts'
-import { noticeStatus, resumeBannerText, stopNoticeForwardText } from '../../lib/stopNotices.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
+import { noticeStatus } from '../../lib/stopNoticeStatus.ts'
+import { stopNoticeForwardText, resumeBannerText } from '../../lib/stopNoticeOnLinks.ts'
 
 type Props = { notices?: ShareStopNotice[]; caseName?: string }
 

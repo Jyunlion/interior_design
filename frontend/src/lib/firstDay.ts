@@ -20,7 +20,7 @@ export function firstDaySteps(studio: Studio | null, cases: Case[]): FirstDaySte
       label: '填工作室資料與匯款帳號',
       hint: '業主打開連結會看到你的抬頭與匯款帳號',
       done: studio !== null && !studioIncomplete(studio),
-      to: studioLink('/'),
+      to: studioLink('/', 'payment'),
     },
     { label: '新增案件', hint: '案名、業主、地址，之後都能改', done: Boolean(firstCase), to: firstCase ? `/cases/${firstCase.id}` : '/cases/new' },
     {

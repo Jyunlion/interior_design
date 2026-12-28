@@ -111,6 +111,10 @@ func TestRecheckPassesOrSendsBackWithAWordAndANewPhoto(t *testing.T) {
 	recheck := func(key string, input store.PunchRecheckInput) store.QuickRecord {
 		return tc.recordQuick(caseID, store.QuickRecordInput{Key: quickKey + key, PunchRecheck: &input}, http.StatusOK)
 	}
+	_, waiting := tc.anonymous().shareGet("/api/share/" + link.Token)
+	if strings.Count(waiting, `"reportedFixed":true`) != 2 || strings.Contains(waiting, "阿木") {
+		t.Fatalf("the client should only see that the crew reported both: %s", waiting)
+	}
 	*tc.clock = tc.clock.Add(time.Hour)
 	recheck("pass", store.PunchRecheckInput{ItemID: gap.ID, Passed: true})
 	recheck("back", store.PunchRecheckInput{ItemID: scratch.ID, Note: " 邊角還有 ", PhotoIDs: []int64{after.ID}, Mark: &store.PunchMark{X: 0.7, Y: 0.8}})
@@ -119,7 +123,7 @@ func TestRecheckPassesOrSendsBackWithAWordAndANewPhoto(t *testing.T) {
 	if passed.ID != gap.ID || passed.Status != store.PunchFixed || passed.FixedAt == nil || passed.Recheck != nil {
 		t.Fatalf("passed: %+v", passed)
 	}
-	if back.Status != store.PunchOpen || back.FixReport != nil || back.Recheck == nil || back.Recheck.Note != "邊角還有" || len(back.PhotoIDs) != 2 || back.Mark == nil || back.Mark.PhotoID != after.ID {
+	if back.Status != store.PunchOpen || back.FixReport != nil || back.Recheck == nil || back.Recheck.Note != "邊角還有" || back.Recheck.PhotoID != after.ID || len(back.PhotoIDs) != 2 || back.Mark == nil || back.Mark.PhotoID != after.ID {
 		t.Fatalf("sent back: %+v %+v", back, back.Mark)
 	}
 	fixedAt := *passed.FixedAt
@@ -142,7 +146,7 @@ func TestRecheckPassesOrSendsBackWithAWordAndANewPhoto(t *testing.T) {
 	}
 	crew.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", dispatch.Token, after.ID), nil, http.StatusOK, nil)
 	_, body := tc.anonymous().shareGet("/api/share/" + link.Token)
-	if strings.Contains(body, "邊角還有") || strings.Contains(body, `"recheck"`) {
+	if strings.Contains(body, "邊角還有") || strings.Contains(body, `"recheck"`) || strings.Contains(body, `"reportedFixed"`) {
 		t.Fatalf("the client link shows what was said to the crew: %s", body)
 	}
 	if !strings.Contains(body, fmt.Sprintf(`"mark":{"photoId":%d`, after.ID)) {
@@ -155,5 +159,32 @@ func TestRecheckPassesOrSendsBackWithAWordAndANewPhoto(t *testing.T) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &withSummary)
 	if withSummary.Summary.OpenPunchItems != 1 {
 		t.Fatalf("open defects = %d", withSummary.Summary.OpenPunchItems)
+	}
+}
+
+func TestRecheckPhotoBelongsToTheLatestTry(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("大安陳宅")
+	before, after := tc.uploadPhoto(caseID), tc.uploadPhoto(caseID)
+	input := store.PunchItemInput{Location: "客廳", Description: "刮傷", Trade: "木作", PhotoIDs: []int64{before.ID}}
+	item := tc.punchItem(caseID, input)
+	recheckPhoto := func() int64 { return tc.punchItems(caseID)[0].Recheck.PhotoID }
+	sendBack := func(key string, photos ...int64) {
+		tc.recordQuick(caseID, store.QuickRecordInput{Key: quickKey + key, PunchRecheck: &store.PunchRecheckInput{ItemID: item.ID, Note: "只改一半", PhotoIDs: photos}}, http.StatusOK)
+	}
+	sendBack("first", after.ID)
+	if recheckPhoto() != after.ID {
+		t.Fatalf("recheck photo = %d", recheckPhoto())
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/punch-items/%d", item.ID), input, http.StatusOK, nil)
+	if recheckPhoto() != 0 {
+		t.Fatal("a photo taken off the defect must not stay with the recheck")
+	}
+	sendBack("second", after.ID)
+	sendBack("third")
+	if recheckPhoto() != 0 {
+		t.Fatal("the photo of an earlier recheck must not stand for the latest one")
 	}
 }

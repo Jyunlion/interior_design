@@ -1,7 +1,7 @@
-import { photoUrl } from '../api/client.ts'
 import type { PhotoSpot } from '../api/types.ts'
 import type { Reference } from '../components/spots/CameraView.tsx'
 import { photoDay } from './photoSpots.ts'
+import { photoUrl } from '../api/fileUrls.ts'
 
 export function referencesOf({ photos }: PhotoSpot, today: string): Reference[] {
   const first = photos[0]

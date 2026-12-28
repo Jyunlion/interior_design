@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { MissingPhotoItem } from '../api/types.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
 
 export function useMissingPhotos(crewId: number, items: MissingPhotoItem[]) {
   const [token, setToken] = useState('')
@@ -20,15 +22,15 @@ export function useMissingPhotos(crewId: number, items: MissingPhotoItem[]) {
 
   const askCrew = (onAsked?: () => void) =>
     attempt(async () => {
-      await api.askCrewForPhotosAgain(crewId)
-      setToken((await api.crewAssignmentLink(crewId)).token)
+      await visitsApi.askCrewForPhotosAgain(crewId)
+      setToken((await casePageApi.crewAssignmentLink(crewId)).token)
       onAsked?.()
     })
 
   const waiveAll = (onWaived: () => void) =>
     attempt(async () => {
       for (const item of items) {
-        await api.setPhotoItemWaived(item.id, true)
+        await visitsApi.setPhotoItemWaived(item.id, true)
       }
       onWaived()
     })

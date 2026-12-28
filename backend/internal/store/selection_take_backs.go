@@ -63,7 +63,7 @@ type builtOnSelections struct {
 }
 
 func (s Selection) answeredAt() *time.Time {
-	if s.Status == SelectionRejected {
+	if s.Status == SelectionRejected || s.keptOriginal() {
 		return s.RejectedAt
 	}
 	return s.ConfirmedAt
@@ -85,6 +85,8 @@ func standingAnswer(selection Selection, places map[selectionPlace]selectionProg
 		return false
 	case progress.needsNewOptions():
 		return selection.Status == SelectionRejected && selection.AnswerID == progress.rejected.AnswerID
+	case progress.keptOriginal():
+		return selection.keptOriginal() && selection.AnswerID == progress.kept.AnswerID
 	default:
 		return selection.Status == SelectionConfirmed && progress.confirmed != nil && progress.confirmed.ID == selection.ID
 	}
@@ -122,7 +124,7 @@ func (s *Store) builtOnSelections(ctx context.Context, q queryer, caseID int64) 
 	built := builtOnSelections{today: s.today()}
 	err := eachRow(ctx, q, "work built on selections",
 		`SELECT selection_id, '', NULL, NULL, NULL FROM material_orders WHERE case_id = ? AND selection_id IS NOT NULL
-		 UNION ALL SELECT 0, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), confirmed_at, done_at FROM crew_assignments a WHERE case_id = ?`, []any{caseID, caseID},
+		 UNION ALL SELECT 0, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), confirmed_at, done_at FROM `+siteVisits+` a WHERE case_id = ?`, []any{caseID, caseID},
 		func(row rowScanner) error {
 			var orderedID int64
 			var crew crewCommitment
@@ -283,7 +285,7 @@ func insertSelectionTakeBack(ctx context.Context, tx *Tx, answer Selection, opti
 		specs[i] = option.Spec
 	}
 	note, price := answer.Note, answer.PriceDelta
-	if answer.Status == SelectionRejected {
+	if answer.Status != SelectionConfirmed {
 		note, price = "", nil
 	}
 	_, err := tx.ExecContext(ctx,

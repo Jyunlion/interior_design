@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, materialsApi, studioLogoApi, studioLogoUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
+import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, ProposalOption } from '../api/types.ts'
 import BoardEditor, { type BoardOwner } from '../components/board/BoardEditor.tsx'
@@ -12,16 +13,19 @@ import { chosenOption } from '../lib/proposals.ts'
 import { spacePath, spacesPath } from '../lib/spacePaths.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import '../styles/material-board.css'
+import { designApi } from '../api/design.ts'
+import { studioLogoApi } from '../api/studioLogo.ts'
+import { studioLogoUrl } from '../api/fileUrls.ts'
 
 type Found = { materials: Material[] } | { spaces: CaseSpaces; proposal: Proposal | null }
 
 type Board = { source: BoardSource; caseName: string; options: ProposalOption[]; optionId: number }
 
 async function find(caseId: number, proposalId: number): Promise<Found> {
-  if (!caseId) {
+  if (caseId === 0) {
     return { materials: await materialsApi.list() }
   }
-  const [spaces, proposal] = await Promise.all([spacesApi.get(caseId), proposalId ? api.getProposal(proposalId) : null])
+  const [spaces, proposal] = await Promise.all([spacesApi.get(caseId), proposalId ? designApi.getProposal(proposalId) : null])
   return { spaces, proposal }
 }
 
@@ -45,7 +49,7 @@ async function findOwner(): Promise<BoardOwner> {
 }
 
 function backFrom(caseId: number, space: string, proposalId: number, from: string | null): string {
-  if (!caseId) {
+  if (caseId === 0) {
     return materialsPath
   }
   if (proposalId) {

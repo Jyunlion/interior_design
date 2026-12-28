@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import { ChangeOrdersTab, DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab } from '../components/case/lazyTabs.ts'
@@ -18,17 +17,17 @@ import DesignViewHead from '../components/case/DesignViewHead.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
 import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
+import NeverConfirmed from '../components/case/NeverConfirmed.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
-import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
+import { WarrantyCheckin } from '../components/case/lazyWarranty.ts'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
-import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { urgentAlerts, type CaseSection } from '../lib/caseAlerts.ts'
 import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
 import { sectionInHash, useCaseSection } from '../lib/useCaseSection.ts'
+import { caseHistoryPath } from '../lib/caseHistoryPath.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
-import { warrantyCheckinAnchor } from '../lib/warranty.ts'
 import { caseTabParam, caseTabs, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { caseDots } from '../lib/caseTabDots.ts'
 import { visibleDesignStage } from '../lib/designStage.ts'
@@ -37,7 +36,7 @@ import { spaceBackPath } from '../lib/spacePaths.ts'
 import { rememberCase } from '../lib/recents.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
-import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { prefetchCasePage, prefetchCaseTab } from '../lib/casePrefetch.ts'
 import { slashDate } from '../lib/dateText.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -46,6 +45,9 @@ import { useWhenRecorded } from '../lib/recorded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/case-tabs.css'
 import '../styles/case-desk.css'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
+import { crewClaimsAnchor, warrantyCheckinAnchor } from '../lib/casePlaces.ts'
 
 const tabLoading = <p className="muted">載入中…</p>
 
@@ -63,7 +65,9 @@ function ExpiringWarranty({ caseData, warranty, onSent }: { caseData: Case; warr
       <p>
         保固 {slashDate(warranty.startsOn)} 起至 {slashDate(warranty.endsOn)}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
       </p>
-      <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
+      <Suspense>
+        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
+      </Suspense>
     </div>
   )
 }
@@ -130,11 +134,13 @@ function CaseDetailPage() {
       return
     }
     askedTab.current = param
+    prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { replace: true })
   }
 
   function openDesignView(param: string) {
     askedTab.current = param
+    prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { state: { overview: shownTab } })
   }
 
@@ -152,7 +158,7 @@ function CaseDetailPage() {
     void navigate(-1)
   }
 
-  const { load: reload } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
+  const { load: reload } = useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
 
   useWhenRecorded(caseId, reload)
 
@@ -192,9 +198,14 @@ function CaseDetailPage() {
           title={caseData.name}
           backTo={backTo}
           actions={
-            <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
-              編輯
-            </Link>
+            <>
+              <Link className="button button--quiet button--small" to={caseHistoryPath(caseId)} aria-label="確認紀錄">
+                紀錄
+              </Link>
+              <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
+                編輯
+              </Link>
+            </>
           }
         />
       )}
@@ -237,6 +248,7 @@ function CaseDetailPage() {
               <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
             </Suspense>
           )}
+          <NeverConfirmed caseId={caseData.id} todos={caseData.neverConfirmed} />
           <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
           {!caseData.archivedAt && (
             <CaseTodos
@@ -304,7 +316,7 @@ function CaseDetailPage() {
               <>
                 <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
                 {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} onShowTab={showTab} />}
-                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />}
+                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} printable={!caseData.archivedAt && !caseData.acceptedAt} onShowTab={showTab} />}
                 {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
               </>
             )}

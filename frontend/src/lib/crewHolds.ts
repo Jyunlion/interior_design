@@ -1,13 +1,15 @@
 import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
 import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
 import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
+import { crewSwapHold } from './crewSelections.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
+import { lightPending, lightTitle } from './lights.ts'
 import { outletPending } from './outlets.ts'
-import { addDays } from './schedule.ts'
-import { selectionTitle } from './selections.ts'
+import { addDays } from './dateText.ts'
+import { selectionTitle } from './selectionDecisions.ts'
 
 export const crewHoldsTitle = '先不要做'
 
@@ -73,10 +75,23 @@ function pendingCabinetHold({ cabinets, trade }: ShareCrew): CrewHold[] {
   return pending.length > 0 ? [{ key: 'cabinets-pending', what: pending.map(cabinetTitle).join('、'), why: '尺寸或做法還沒定案，等設計師通知再下料' }] : []
 }
 
+function lightHold({ lights }: ShareCrew): CrewHold[] {
+  if (!lights?.revising) {
+    return []
+  }
+  return [{ key: 'lights', what: '燈具', why: lights.confirmedAt ? '設計師正在修改，先不要開孔裝燈' : '業主還沒確認種類和數量，先不要開孔裝燈' }]
+}
+
+function pendingLightHold({ lights }: ShareCrew): CrewHold[] {
+  const pending = lights && !lights.revising ? lights.lines.filter(lightPending) : []
+  return pending.length > 0 ? [{ key: 'lights-pending', what: pending.map(lightTitle).join('、'), why: '還沒定案，等設計師通知再裝' }] : []
+}
+
 function holdsAfterDone(crew: ShareCrew): CrewHold[] {
   return [
     ...(crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []),
     ...(crew.cabinets?.confirmedAt ? cabinetHold(crew) : []),
+    ...(crew.lights?.confirmedAt ? lightHold(crew) : []),
   ]
 }
 
@@ -96,9 +111,12 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...(drawingsShown ? [] : drawingHolds(crew)),
     ...(crew.issues ?? []).flatMap(issueHold),
     ...selectionHold('selections-waiting', selections.filter((selection) => selection.waiting), '還在等業主確認，先不要施作'),
-    ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
+    ...selectionHold('selections-changing', selections.filter((selection) => selection.changing), crewSwapHold),
+    ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && !selection.changing && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
     ...outletHold(crew),
     ...pendingOutletHold(crew),
+    ...lightHold(crew),
+    ...pendingLightHold(crew),
     ...cabinetHold(crew),
     ...pendingCabinetHold(crew),
     ...materialHold(crew),

@@ -15,7 +15,8 @@ test('the designer fills a quote with the keyboard and pastes the rest from Exce
   await page.goto(`/quotes/${quote.id}`)
 
   const cell = (position: number, column: string) => page.getByLabel(`第 ${position} 項${column}`, { exact: true })
-  await cell(1, '項目').click()
+  await page.getByRole('button', { name: '從空白開始' }).click()
+  await expect(cell(1, '項目')).toBeFocused()
   await page.keyboard.type(outlet)
   await expect(page.getByRole('option', { name: new RegExp(outlet) })).toBeVisible()
   await page.keyboard.press('ArrowDown')

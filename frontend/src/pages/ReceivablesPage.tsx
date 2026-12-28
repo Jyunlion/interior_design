@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Collection, CrewContact, DepositDue, MethodTotal, OpenOverpayments, Payable, PaymentMilestone, Receivable, ReceivablesOverview, StopNotice, UnbilledCase } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
@@ -19,7 +19,6 @@ import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
 import { paidBatchOf, type PaidBatch } from '../lib/expenses.ts'
-import { installmentPath } from '../lib/billingTrigger.ts'
 import { monthName } from '../lib/dateText.ts'
 import { afterPayment, owedGroups, sumOf, unaskedRows } from '../lib/moneyDue.ts'
 import { rememberedMoneyView, viewOfAnchor } from '../lib/moneyView.ts'
@@ -28,13 +27,17 @@ import { upcomingBillingNotices } from '../lib/stopNotices.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
-import { clientRefundsPath } from '../lib/settlement.ts'
 import { overpaymentsAnchor } from '../lib/todayTasks.ts'
-import { useFreshLoad } from '../lib/useFreshLoad.ts'
-import { useWhenRecorded } from '../lib/recorded.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import '../styles/money-page.css'
 import '../styles/money-desk.css'
 import '../styles/money-owed.css'
+import { casePageApi } from '../api/casePage.ts'
+import { reportsApi } from '../api/reports.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { expensesApi } from '../api/expenses.ts'
+import { errorMessage } from '../api/request.ts'
+import { installmentPath, clientRefundsPath } from '../lib/casePlaces.ts'
 
 function UnbilledCases({ total, cases }: { total: number; cases: UnbilledCase[] }) {
   return (
@@ -189,7 +192,7 @@ function ReceivablesPage() {
       .listStopNotices()
       .then((list) => setStopNotices(Array.isArray(list) ? list : []))
       .catch(() => setStopNotices([]))
-    api
+    casePageApi
       .listCrewContacts()
       .then((list) => setContacts(Array.isArray(list) ? list : null))
       .catch(() => setContacts(null))
@@ -199,8 +202,7 @@ function ReceivablesPage() {
       .catch(() => setOverpayments(null))
   }, [])
 
-  const { load } = useFreshLoad('receivables', api.receivables, setOverview, (failure) => setError(errorMessage(failure)))
-  useWhenRecorded(null, load)
+  const { load } = useMoneyLoad('receivables', reportsApi.receivables, setOverview, (failure) => setError(errorMessage(failure)))
 
   const { hash, key: visit } = useLocation()
   const anchor = hash.slice(1)
@@ -230,7 +232,7 @@ function ReceivablesPage() {
 
   async function recordReminder(id: number) {
     try {
-      await api.recordPaymentReminder(id)
+      await paymentsApi.recordPaymentReminder(id)
       setError('')
       load()
     } catch (failure) {
@@ -240,7 +242,7 @@ function ReceivablesPage() {
 
   async function markPaid(items: Payable[], paidOn: string) {
     try {
-      await api.markExpensesPaid({ ids: items.map((item) => item.expenseId), paidOn })
+      await expensesApi.markExpensesPaid({ ids: items.map((item) => item.expenseId), paidOn })
       setError('')
       setJustPaid(paidBatchOf(items, paidOn))
       load()
@@ -286,14 +288,14 @@ function ReceivablesPage() {
                 </section>
               )}
               {overview.payables.length > 0 ? (
-                <PayablesList payables={overview.payables} contacts={contacts} today={today} arrived={anchor === 'payables'} onPaid={markPaid} />
+                <PayablesList payables={overview.payables} payoutsLeft={overview.payoutsLeft} contacts={contacts} today={today} arrived={anchor === 'payables'} onPaid={markPaid} />
               ) : (
                 <p className="empty">沒有還沒付師傅的錢。</p>
               )}
               {overview.recentlyPaid.length > 0 && (
                 <section className="stack" aria-label="最近已付" id="paid">
                   <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={sumOf(overview.recentlyPaid)} hint="30 天內付的，可傳付款通知。">
-                    <RecentPayouts paid={overview.recentlyPaid} />
+                    <RecentPayouts paid={overview.recentlyPaid} from="/money#paid" />
                   </MoneyFold>
                 </section>
               )}

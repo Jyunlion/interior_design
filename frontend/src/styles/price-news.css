@@ -1,0 +1,55 @@
+.price-news {
+  position: fixed;
+  inset: auto 12px calc(84px + env(safe-area-inset-bottom)) calc(var(--rail-width) + 12px);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  max-width: 616px;
+  margin: 0 auto;
+  padding: 6px 2px 6px 14px;
+  background: var(--ink);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-group);
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.price-news > .group__main {
+  flex: 1;
+}
+
+.page:has(> .price-news) {
+  padding-bottom: calc(172px + env(safe-area-inset-bottom));
+}
+
+.price-news__action,
+.price-news__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  color: var(--tape);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.price-news__close {
+  color: #fff;
+}
+
+@media screen and (min-width: 1024px) {
+  .price-news {
+    bottom: 16px;
+  }
+
+  .page:has(> .price-news) {
+    padding-bottom: 96px;
+  }
+}

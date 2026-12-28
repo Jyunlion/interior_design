@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { agendaApi, api, errorMessage } from '../../api/client.ts'
-import type { Case, CaseClientTodo, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { api } from '../../api/client.ts'
+import { agendaApi } from '../../api/agenda.ts'
+import type { Case, CaseClientTodo, FamilyOpinion, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
 import { agendaRecordPath, openedFromAgenda } from '../../lib/agendaPath.ts'
 import { selectionsBoardPath } from '../../lib/boardPaths.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
-import { materialPlaces, placeOfSelection, type MaterialPlace } from '../../lib/materialWall.ts'
+import { materialPlaces, placeOfSelection, rowsOf, type MaterialPlace } from '../../lib/materialWall.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
 import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
+import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { showroomPath } from '../../lib/shopTag.ts'
 import { spaceBackPath } from '../../lib/spacePaths.ts'
 import { useTileGrid } from '../../lib/tileGrid.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
@@ -40,6 +43,11 @@ import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
 import '../../styles/material-wall.css'
+import '../../styles/selection-swap.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   caseData: Case
@@ -64,9 +72,10 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
   const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
+  const [family, setFamily] = useState<FamilyOpinion[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null | undefined>(undefined)
   const [saved, setSaved] = useState<{ id: number; text: string } | null>(null)
-  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId).then(openTrades))
+  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId).then(openTrades))
   const scheduled = scheduleInfo.value ?? noTrades
   const [params] = useSearchParams()
   const { pathname, hash, state } = useLocation()
@@ -77,7 +86,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
 
   const { load: loadSelections } = useFreshLoad(
     caseId,
-    () => api.listSelections(caseId),
+    () => casePageApi.listSelections(caseId),
     (result) => {
       setSelections(result)
       setPhase('ready')
@@ -87,7 +96,8 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
       setError(errorMessage(failure))
     },
   )
-  const { load: loadTakeBacks } = useFreshLoad(caseId, () => api.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadTakeBacks } = useFreshLoad(caseId, () => casePageApi.listSelectionTakeBacks(caseId), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadFamily } = useFreshLoad(caseId, () => casePageApi.listFamilyOpinions(caseId), (opinions) => setFamily(opinions.filter(({ selectionId }) => selectionId)), () => setFamily([]))
   const { load: loadWaiting, changed: waitingChanged } = useFreshLoad(
     caseId,
     () => api.clientTodos(caseId),
@@ -98,6 +108,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   function load() {
     void loadSelections()
     void loadTakeBacks()
+    void loadFamily()
     void loadWaiting()
   }
 
@@ -141,6 +152,9 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const suggest: Suggest = (where) => suggestedTrade(where, selections, scheduled)
   const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
   const taxRate = caseData.summary?.taxRate ?? 0
+  const { unsignedQuote } = caseData
+  const signed = quoteSigned(caseData.summary)
+  const atPrices = hash === `#${selectionPricesAnchor}`
   const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
   const nextStep = selectionNextStep(reminders, orders, today)
   const main = linkToken || ordering ? null : nextStep
@@ -204,10 +218,10 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   }
 
   function optionDeleted({ id }: Selection) {
-    if (place && !place.current.concat(place.earlier).some((row) => row.id !== id)) {
+    if (place && !rowsOf(place).some((row) => row.id !== id)) {
       leaveQuietly(() => void navigate(address({}), { replace: true, state: paneState({ opened: undefined }) }))
     } else if (place && id === (Number(params.get('open')) || linkedId)) {
-      const [other] = place.current.concat(place.earlier).filter((row) => row.id !== id)
+      const [other] = rowsOf(place).filter((row) => row.id !== id)
       leaveQuietly(() => void navigate(address({ open: String(other.id) }), { replace: true, state: paneState() }))
     }
   }
@@ -233,7 +247,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
 
   const askClient = useGuardedSend(async () => {
     try {
-      setLinkToken((await api.selectionsLink(caseId)).token)
+      setLinkToken((await selectionsApi.selectionsLink(caseId)).token)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -249,12 +263,17 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
           <ErrorText message={paneOpen ? '' : error} reveal />
           {phase === 'ready' && (
             <SelectionReminders
+              key={atPrices ? selectionPricesAnchor : 'all'}
+              opened={atPrices}
+              signed={signed}
               caseData={caseData}
               selections={selections}
               reminders={reminders}
               run={run}
+              unsignedQuote={unsignedQuote !== undefined}
               onAddOption={addOptionTo}
-              onSetTrade={({ selection, trade }) => void run(() => api.setSelectionTrade(selection.id, { trade }))}
+              onOpen={({ id }) => show({ open: String(id) })}
+              onSetTrade={({ selection, trade }) => void run(() => selectionsApi.setSelectionTrade(selection.id, { trade }))}
               onOrder={onOrder}
               onAsk={() => askClient()}
               onReminded={() => void recordReminder()}
@@ -267,13 +286,22 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               token={linkToken}
               title="選材確認連結"
               message={selectionsMessage(caseData)}
-              onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+              onShared={() => void run(() => casesApi.recordShareLinkSent(linkToken))}
               onClose={() => setLinkToken('')}
-              extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
+              extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => selectionsApi.setSelectionDecideBy(group.options[0].id, day))))} />}
             />
           )}
           {orderPanel}
           {phase === 'ready' && selections.length === 0 && adding === null && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
+          {phase === 'ready' && !caseData.archivedAt && (
+            <Link className="group__link measure-link" to={showroomPath(caseId)}>
+              <span className="group__main">
+                <span className="group__title">今天去挑</span>
+                <span className="muted">逛建材行一項一項拍，型號、價格記在照片旁</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </Link>
+          )}
           {places.length > 0 && (
             <MaterialWall
               grid={grid}
@@ -314,13 +342,16 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             <ErrorText message={error} reveal />
             <SelectionDetail
               place={place}
+              caseData={caseData}
               linkedId={linkedId}
               addAsked={addOption}
               missingTrade={untraded}
-              takeBacks={takeBacks.filter(({ selectionId }) => [...place.current, ...place.earlier].some(({ id }) => id === selectionId))}
+              takeBacks={takeBacks.filter(({ selectionId }) => rowsOf(place).some(({ id }) => id === selectionId))}
+              family={family}
               crewSupplied={(toOrder?.crewSupplied ?? []).map(({ selectionId }) => selectionId)}
               saved={saved}
               taxRate={taxRate}
+              signed={signed}
               scheduled={scheduled}
               suggest={suggest}
               tradeNeeds={tradeNeeds}
@@ -341,6 +372,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               caseId={caseId}
               initial={{ ...emptySelection, location: adding }}
               taxRate={taxRate}
+              signed={signed}
               openItems={(location) => openItemsAt(selections, location)}
               submitLabel="加入選材"
               setsDeadline
@@ -350,7 +382,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               onCancel={close}
               onSubmit={(filled) =>
                 run(async () => {
-                  addedId.current = (await api.createSelection(caseId, filled)).id
+                  addedId.current = (await selectionsApi.createSelection(caseId, filled)).id
                 })
               }
               onDone={() => {

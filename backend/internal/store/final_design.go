@@ -23,10 +23,11 @@ const (
 	FinalSelections   FinalKind = "selections"
 	FinalOutlets      FinalKind = "outlets"
 	FinalCabinets     FinalKind = "cabinets"
+	FinalLights       FinalKind = "lights"
 	FinalSizes        FinalKind = "sizes"
 )
 
-var finalKinds = []FinalKind{FinalQuote, FinalChangeOrders, FinalNeeds, FinalProposal, FinalDrawings, FinalSelections, FinalOutlets, FinalCabinets, FinalSizes}
+var finalKinds = []FinalKind{FinalQuote, FinalChangeOrders, FinalNeeds, FinalProposal, FinalDrawings, FinalSelections, FinalOutlets, FinalLights, FinalCabinets, FinalSizes}
 
 type FinalCrew struct {
 	AssignmentID int64  `json:"assignmentId"`
@@ -69,7 +70,7 @@ type FinalDesign struct {
 }
 
 type unreviewedItems struct {
-	needs, outlets, cabinets int
+	needs, outlets, cabinets, lights int
 }
 
 type finalSources struct {
@@ -141,9 +142,10 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 			var unsent string
 			err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM client_needs WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review),
+				(SELECT COUNT(*) FROM case_lights WHERE case_id = c.id AND needs_review),
 				(SELECT COALESCE(json_agg(json_build_object('id', p.id, 'title', p.title, 'version', p.version) ORDER BY p.id), '[]') FROM design_proposals p
 					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?)
-				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &unsent)
+				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &found.unreviewed.lights, &unsent)
 			if err != nil {
 				return fmt.Errorf("read what the designer has not handled: %w", err)
 			}
@@ -153,7 +155,7 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 }
 
 func (s *Store) readFinalCrews(ctx context.Context, caseID int64, crews *[]FinalCrew) error {
-	err := eachRow(ctx, s.db, "crews still to work", `SELECT id, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT) FROM crew_assignments a
+	err := eachRow(ctx, s.db, "crews still to work", `SELECT id, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT) FROM `+siteVisits+` a
 		WHERE case_id = ? AND done_at IS NULL AND ends_on >= ? ORDER BY starts_on, ends_on, id`, []any{caseID, s.today()}, func(row rowScanner) error {
 		var crew FinalCrew
 		err := row.Scan(&crew.AssignmentID, &crew.Trade, scanEntryDay(&crew.StartsOn))
@@ -201,7 +203,7 @@ func (found finalSources) byFirstCrew(things []openThing) []OpenFinalItem {
 	for _, thing := range things {
 		item := OpenFinalItem{ReadinessGap: thing.gap, Crew: found.firstCrew(thing)}
 		if i := slices.IndexFunc(open, item.joins); i >= 0 {
-			open[i].Names = append(open[i].Names, item.Names...)
+			open[i].ID, open[i].Names = 0, append(open[i].Names, item.Names...)
 			continue
 		}
 		open = append(open, item)
@@ -226,7 +228,7 @@ func (item OpenFinalItem) neededOn() string {
 }
 
 func (item OpenFinalItem) joins(other OpenFinalItem) bool {
-	return item.ID == 0 && item.Kind == other.Kind && item.Crew == other.Crew && len(item.Names) > 0
+	return (item.ID == 0 || item.Kind == GapSelectionPrice) && item.Kind == other.Kind && item.Crew == other.Crew && len(item.Names) > 0
 }
 
 func (found finalSources) openThings() []openThing {
@@ -273,6 +275,7 @@ func (found finalSources) openLists() []openThing {
 	}{
 		{FinalNeeds, GapNeeds, GapNeedsReview, found.NeedsShare, found.unreviewed.needs, anyTrade},
 		{FinalOutlets, GapOutlets, GapOutletsReview, found.OutletsShare, found.unreviewed.outlets, wiresOutlets},
+		{FinalLights, GapLights, GapLightsReview, found.LightsShare, found.unreviewed.lights, installsLights},
 		{FinalCabinets, GapCabinets, GapCabinetsReview, found.CabinetsShare, found.unreviewed.cabinets, buildsCabinets},
 	} {
 		sent := list.share.SharedAt != nil
@@ -338,6 +341,7 @@ func (found finalSources) openSelections() []openThing {
 	open := []openThing{}
 	places := selectionProgressByPlace(found.selections)
 	listed := map[selectionPlace]bool{}
+	signed := found.ConfirmedQuote()
 	for _, selection := range found.selections {
 		place := selection.place()
 		progress := places[place]
@@ -349,8 +353,8 @@ func (found finalSources) openSelections() []openThing {
 			gap.Kind, gap.Sent = GapSelections, found.SelectionsShare.SharedAt != nil
 		case progress.needsNewOptions() && selection.Status == SelectionRejected:
 			gap.Kind = GapSelectionOptions
-		case !progress.undecided() && progress.confirmed.ID == selection.ID && selection.ChangeOrderID == nil && selection.priceUnsigned():
-			gap.Kind = GapSelectionPrice
+		case !progress.undecided() && progress.confirmed.ID == selection.ID && selection.ChangeOrderID == nil && selection.priceOwed() != 0 && selection.priceUnsigned():
+			gap.Kind, gap.ID, gap.BeforeSigning = GapSelectionPrice, selection.ID, !signed
 		default:
 			continue
 		}
@@ -417,7 +421,7 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 			settled[FinalChangeOrders] = append(settled[FinalChangeOrders], FinalRecord{ID: order.ID, Title: order.numberedTitle(), At: order.DecidedAt, By: order.DecidedBy})
 		}
 	}
-	for kind, share := range map[FinalKind]ListShare{FinalNeeds: found.NeedsShare, FinalOutlets: found.OutletsShare, FinalCabinets: found.CabinetsShare} {
+	for kind, share := range map[FinalKind]ListShare{FinalNeeds: found.NeedsShare, FinalOutlets: found.OutletsShare, FinalCabinets: found.CabinetsShare, FinalLights: found.LightsShare} {
 		if share.ConfirmedAt != nil && !share.Awaiting && !share.Unsent && !share.Asked {
 			settled[kind] = []FinalRecord{{Version: int64(share.ConfirmedVersion), At: share.ConfirmedAt, By: share.ConfirmedBy}}
 		}

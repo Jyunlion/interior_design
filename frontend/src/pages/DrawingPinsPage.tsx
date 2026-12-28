@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { planImageUrl, plansApi } from '../api/plans.ts'
 import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind, PunchItemInput } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -18,6 +17,8 @@ import { itemKey, itemName, marksFor, nextUnplaced, numbersElsewhere, pinsPath, 
 import type { Point } from '../lib/planView.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/plan.css'
+import { punchApi } from '../api/punch.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Step =
   | { name: 'browse' }
@@ -148,7 +149,7 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
 
   async function addDefect(point: Point, input: PunchItemInput): Promise<boolean> {
     try {
-      const { id } = await api.createPunchItem(caseId, input)
+      const { id } = await punchApi.createPunchItem(caseId, input)
       await add(point, { kind: 'punch', id })
       return true
     } catch (failure) {

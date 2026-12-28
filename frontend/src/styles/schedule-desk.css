@@ -3,6 +3,20 @@
   display: contents;
 }
 
+.schedule-views {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.schedule-views > .segmented {
+  flex: 1;
+}
+
+.schedule-views > .button {
+  flex: none;
+}
+
 .board--desk {
   --board-day-min: 1.75rem;
   --board-day: minmax(var(--board-day-min), 1fr);
@@ -354,7 +368,7 @@
   }
 
   .schedule-tools .segmented {
-    flex: 0 1 15rem;
+    flex: 0 0 15rem;
   }
 
   .schedule-tools .row {

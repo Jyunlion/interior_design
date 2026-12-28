@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../../api/client.ts'
 import type { PunchItem, PunchItemInput } from '../../api/types.ts'
 import { describeDefect, guessDefectTrade, wordsFor } from '../../lib/defectWords.ts'
 import type { MarkSpot } from '../../lib/photoMark.ts'
@@ -9,6 +8,7 @@ import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import CameraBar from '../spots/CameraBar.tsx'
 import MarkStage from './MarkStage.tsx'
 import WordChips from './WordChips.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { room: string; shot: HeldShot; items: PunchItem[]; trades: string[]; onNext: () => void; onRetake: () => void; onClose: () => void }
 

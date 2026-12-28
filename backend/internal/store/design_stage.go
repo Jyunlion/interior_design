@@ -44,6 +44,7 @@ type DesignStageFacts struct {
 	DraftProposalID  int64
 	IntakeAnswered   bool
 	Building         bool
+	ClientLimit      int64
 }
 
 const designStageColumns = `c.design_steps_skipped,
@@ -55,7 +56,8 @@ const designStageColumns = `c.design_steps_skipped,
 	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NULL),
 	COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
 	COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
-	EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL)`
+	EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL),
+	c.client_limit`
 
 func (s *Store) designStageArgs() []any {
 	today := s.today()
@@ -70,7 +72,7 @@ type designStageScan struct {
 func (scan *designStageScan) targets() []any {
 	facts := &scan.found
 	return []any{&scan.skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
-		&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered}
+		&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered, &facts.ClientLimit}
 }
 
 func (scan *designStageScan) facts() (DesignStageFacts, error) {
@@ -113,11 +115,7 @@ func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input D
 }
 
 func wantQuoteAgain(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE cases SET updated_at = ?, design_steps_skipped = CAST(design_steps_skipped::jsonb - CAST(? AS TEXT) AS TEXT) WHERE id = ?`, now, StageQuote, caseID)
-	if err != nil {
-		return fmt.Errorf("want the quote again: %w", err)
-	}
+	tx.later(`UPDATE cases SET updated_at = ?, design_steps_skipped = CAST(design_steps_skipped::jsonb - CAST(? AS TEXT) AS TEXT) WHERE id = ?`, now, StageQuote, caseID)
 	return nil
 }
 

@@ -10,16 +10,17 @@ import (
 )
 
 type pendingFollowUps struct {
-	CrewDrafts    []int64 `json:"crewDrafts"`
-	OtherDrafts   []int64 `json:"otherDrafts"`
-	CrewResults   []int64 `json:"crewResults"`
-	ToRedo        int     `json:"toRedo"`
-	ToPrice       int     `json:"toPrice"`
-	NeedsReview   int     `json:"needsReview"`
-	OutletsReview int     `json:"outletsReview"`
-	SizesReview   int     `json:"sizesReview"`
+	CrewDrafts    []int64            `json:"crewDrafts"`
+	OtherDrafts   []int64            `json:"otherDrafts"`
+	CrewResults   []int64            `json:"crewResults"`
+	ToRedo        int                `json:"toRedo"`
+	ToPrice       []SelectionToPrice `json:"toPrice"`
+	NeedsReview   int                `json:"needsReview"`
+	OutletsReview int                `json:"outletsReview"`
+	SizesReview   int                `json:"sizesReview"`
 
 	CabinetsReview int `json:"cabinetsReview"`
+	LightsReview   int `json:"lightsReview"`
 
 	ListsAsked []ShareKind `json:"listsAsked"`
 
@@ -35,21 +36,26 @@ type pendingFollowUps struct {
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 
 	WaitingSince map[string]string `json:"waitingSince"`
+
+	CrewReschedules []crewRescheduleScan `json:"crewReschedules"`
+	CrewDatesMoved  []crewDatesMovedScan `json:"crewDatesMoved"`
+	StandInAnswers  []standInAnswerScan  `json:"standInAnswers"`
 }
 
 const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
 	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at))`
 
-const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN crew_assignments ka ON ka.id = i.crew_assignment_id
+const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN ` + siteVisits + ` ka ON ka.id = i.crew_assignment_id
 	WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `' AND i.waiting AND ka.done_at IS NULL)`
 
 const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `')
 	OR EXISTS (SELECT 1 FROM client_requests cr WHERE cr.change_order_id = o.id)
 	OR EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id))`
 
-const selectionReplacedAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
-	AND (newer.status = '` + string(SelectionDraft) + `'
-		OR (newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
+var selectionReplacedAfter = `(` + selectionBeingChanged + ` OR ` + selectionAnsweredAfter + `)`
+
+var selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
+	AND ((newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
 		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
 
 var pendingFollowUpsColumn = `
@@ -62,12 +68,13 @@ var pendingFollowUpsColumn = `
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
 		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
 		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
-		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
+		'toPrice', (SELECT json_agg(json_build_object('id', s.id, 'owed', s.price_delta - ` + coveredPriceOf("s") + `) ORDER BY s.id) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
 		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
 		'cabinetsReview', (SELECT COUNT(*) FROM case_cabinets k WHERE k.case_id = cases.id AND k.needs_review),
-		'listsAsked', (SELECT json_agg(r.list ORDER BY array_position(ARRAY['` + string(ShareNeeds) + `', '` + string(ShareOutlets) + `', '` + string(ShareCabinets) + `'], r.list)) FROM client_list_asks r
+		'lightsReview', (SELECT COUNT(*) FROM case_lights l WHERE l.case_id = cases.id AND l.needs_review),
+		'listsAsked', (SELECT json_agg(r.list ORDER BY array_position(ARRAY['` + string(ShareNeeds) + `', '` + string(ShareOutlets) + `', '` + string(ShareCabinets) + `', '` + string(ShareLights) + `'], r.list)) FROM client_list_asks r
 			WHERE r.case_id = cases.id AND r.settled_at IS NULL AND r.answered_at IS NULL),
 		'proposalsAsked', (SELECT json_agg(` + latestProposalID + ` ORDER BY p.asked_at, p.id) FROM design_proposals p
 			WHERE p.case_id = cases.id AND p.status = '` + string(ProposalAsked) + `' AND NOT ` + newerSentProposal + `),
@@ -76,7 +83,10 @@ var pendingFollowUpsColumn = `
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
 		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed),
-		'waitingSince', ` + waitingSinceColumn + `)
+		'waitingSince', ` + waitingSinceColumn + `,
+		'crewReschedules', ` + crewReschedulesColumn + `,
+		'crewDatesMoved', ` + crewDatesMovedColumn + `,
+		'standInAnswers', ` + standInAnswersColumn + `)
 	END`
 
 func (pending pendingFollowUps) unlessAsked(list ShareKind, toReview int) int {
@@ -86,7 +96,7 @@ func (pending pendingFollowUps) unlessAsked(list ShareKind, toReview int) int {
 	return toReview
 }
 
-func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
+func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string) error {
 	if !raw.Valid || raw.String == "" {
 		return nil
 	}
@@ -102,14 +112,18 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}
 	summary.WaitingSince = pending.WaitingSince
+	summary.CrewReschedules = crewReschedulesOf(pending.CrewReschedules)
+	summary.CrewDatesUntold = crewDatesUntold(pending.CrewDatesMoved, today)
+	summary.StandInAnswers = standInAnswersOf(pending.StandInAnswers, today)
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
-	summary.SelectionsToPrice = pending.ToPrice
+	summary.SelectionsToPrice, summary.SelectionPrices = len(pending.ToPrice), pending.ToPrice
 	summary.ListsAsked = pending.ListsAsked
 	summary.ProposalsAsked = pending.ProposalsAsked
 	summary.NeedsToReview = pending.unlessAsked(ShareNeeds, pending.NeedsReview)
 	summary.OutletsToReview = pending.unlessAsked(ShareOutlets, pending.OutletsReview)
 	summary.CabinetsToReview = pending.unlessAsked(ShareCabinets, pending.CabinetsReview)
+	summary.LightsToReview = pending.unlessAsked(ShareLights, pending.LightsReview)
 	summary.SizesToReview = pending.SizesReview
 	if pending.CrewPricesBack > 0 {
 		summary.CrewPricesBack, summary.CrewPricesOpenIn = pending.CrewPricesBack, pending.CrewPricesOpenIn

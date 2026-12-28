@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -53,6 +54,7 @@ type SelectionToOrder struct {
 	OrderBy        string `json:"orderBy"`
 	PriceUnsigned  bool   `json:"priceUnsigned"`
 	PreviouslyItem string `json:"previouslyItem"`
+	Changing       bool   `json:"changing"`
 }
 
 type SelectionOrders struct {
@@ -78,6 +80,8 @@ type unorderedSelection struct {
 	PriceUnsigned  bool   `json:"priceUnsigned"`
 	CrewSupplied   bool   `json:"crewSupplied"`
 	PreviouslyItem string `json:"previouslyItem"`
+	Changing       bool   `json:"changing"`
+	SeenVendor     string `json:"seenVendor"`
 }
 
 type unorderedMaterial struct {
@@ -111,12 +115,16 @@ type orderingWork struct {
 	Materials  []unorderedMaterial  `json:"materials"`
 }
 
-const selectionSamePlace = `other.case_id = s.case_id AND other.location = s.location AND other.item = s.item`
+func samePlace(selection, compared string) string {
+	return strings.NewReplacer("@", selection, "#", compared).Replace(`@.case_id = #.case_id AND left(@.item, 40) = left(#.item, 40) AND @.location = #.location AND @.item = #.item`)
+}
 
-const selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.crew_supplied_at IS NOT NULL)`
+var selectionSamePlace = samePlace("other", "s")
 
-const awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + `
-	AND EXISTS (SELECT 1 FROM crew_assignments ka WHERE ka.case_id = s.case_id AND ka.done_at IS NULL)`
+var selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.crew_supplied_at IS NOT NULL)`
+
+var awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + ` AND NOT ` + selectionBeingChanged + `
+	AND EXISTS (SELECT 1 FROM ` + siteVisits + ` ka WHERE ka.case_id = s.case_id AND ka.done_at IS NULL)`
 
 const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
 			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m)`
@@ -125,22 +133,22 @@ var orderingWorkQuery = `WITH open_orders AS (
 	SELECT mo.id, mo.case_id, mo.item, mo.vendor, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
 ), unordered AS (
-	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days,
-		s.price_delta IS NOT NULL AND s.price_delta <> 0 AND s.price_settled_at IS NULL
-			AND NOT EXISTS (SELECT 1 FROM change_orders o WHERE o.id = s.change_order_id AND o.status = '` + string(ChangeOrderApproved) + `') AS price_unsigned,
-		` + selectionCrewSupplied + ` AS crew_supplied,
+	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days, s.seen_vendor,
+		` + coveredPriceUnsignedOf("s") + ` OR (s.price_delta IS NOT NULL AND s.price_delta <> ` + coveredPriceOf("s") + ` AND s.price_settled_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM change_orders o WHERE o.id = s.change_order_id AND o.status = '` + string(ChangeOrderApproved) + `')) AS price_unsigned,
+		` + selectionCrewSupplied + ` AS crew_supplied, ` + selectionBeingChanged + ` AS changing,
 		COALESCE((SELECT mo.item FROM material_orders mo JOIN material_selections other ON other.id = mo.selection_id
 			WHERE ` + selectionSamePlace + ` ORDER BY mo.id DESC LIMIT 1), '') AS previously_item
 	FROM material_selections s JOIN cases c ON c.id = s.case_id
-	WHERE s.status = '` + string(SelectionConfirmed) + `' AND c.archived_at IS NULL AND NOT ` + selectionReplacedAfter + `
+	WHERE s.status = '` + string(SelectionConfirmed) + `' AND c.archived_at IS NULL AND NOT ` + selectionAnsweredAfter + `
 		AND NOT EXISTS (SELECT 1 FROM material_orders mo WHERE mo.selection_id = s.id) AND %s)
 	SELECT CAST(json_build_object(
 		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'vendor', oo.vendor, 'trade', oo.trade, 'expectedOn', oo.expected_on)
 			ORDER BY oo.expected_on = '', oo.expected_on, oo.id) FROM open_orders oo),
 		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade, 'leadDays', u.lead_days,
-			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item) ORDER BY u.id) FROM unordered u),
+			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item, 'changing', u.changing, 'seenVendor', u.seen_vendor) ORDER BY u.id) FROM unordered u),
 		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `))
-			FROM crew_assignments ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
+			FROM ` + siteVisits + ` ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
 		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN ` + libraryLeadTimes + ` END) AS TEXT)`
 
 func (s *Store) loadOrderingWork(ctx context.Context, scope caseScope, extra string) (orderingWork, error) {
@@ -176,7 +184,7 @@ func (work orderingWork) firstStart(caseID int64, trade string) string {
 
 func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder {
 	order := SelectionToOrder{SelectionID: selection.ID, Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade,
-		PriceUnsigned: selection.PriceUnsigned, PreviouslyItem: selection.PreviouslyItem}
+		PriceUnsigned: selection.PriceUnsigned, PreviouslyItem: selection.PreviouslyItem, Changing: selection.Changing}
 	chosen := selectedMaterialText(selection.Item, selection.Spec)
 	if i := slices.IndexFunc(work.Materials, func(m unorderedMaterial) bool { return m.text.SameAs(chosen) }); i >= 0 {
 		material := work.Materials[i]
@@ -185,6 +193,7 @@ func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder 
 			order.Trade = material.Trade
 		}
 	}
+	order.Vendor = cmp.Or(order.Vendor, selection.SeenVendor)
 	if order.LeadDays == 0 && selection.LeadDays != nil {
 		order.LeadDays, order.InStock = *selection.LeadDays, *selection.LeadDays == 0
 	}
@@ -201,7 +210,7 @@ func materialOfSelection(name, spec, item, itemSpec string) bool {
 }
 
 func selectedMaterialText(item, spec string) domain.MaterialText {
-	if spec == sameAsProposalPhoto {
+	if spec == sameAsProposalPhoto || spec == specOnTag {
 		spec = ""
 	}
 	return domain.NewMaterialText(item, spec)
@@ -368,7 +377,11 @@ func (s *Store) insertSelectionOrder(ctx context.Context, tx *Tx, selection Sele
 	if err != nil {
 		return 0, err
 	}
-	return insertMaterialOrder(ctx, tx, selection.CaseID, input, s.timestamp())
+	ids, err := insertMaterialOrders(ctx, tx, selection.CaseID, []MaterialOrderInput{input}, s.timestamp())
+	if err != nil {
+		return 0, err
+	}
+	return ids[0], nil
 }
 
 func (s *Store) SetSelectionsCrewSupplied(ctx context.Context, caseID int64, input SelectionCrewSuppliedInput) error {
@@ -387,13 +400,9 @@ func (s *Store) markCrewSupplied(ctx context.Context, tx *Tx, caseID int64, sele
 	if len(selectionIDs) == 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx,
-		`UPDATE material_selections s SET crew_supplied_at = ? WHERE s.case_id = ? AND EXISTS (SELECT 1 FROM material_selections other
+	tx.later(`UPDATE material_selections s SET crew_supplied_at = ? WHERE s.case_id = ? AND EXISTS (SELECT 1 FROM material_selections other
 			WHERE `+selectionSamePlace+` AND other.id = ANY(?))`,
 		sql.NullString{String: s.timestamp(), Valid: supplied}, caseID, selectionIDs)
-	if err != nil {
-		return fmt.Errorf("mark selections the crew supplies: %w", err)
-	}
 	return nil
 }
 
@@ -446,7 +455,7 @@ type orderedPlaceSelection struct {
 	RejectedAt  *time.Time      `json:"rejectedAt"`
 }
 
-const orderedPlaceColumn = `COALESCE((SELECT CAST(json_agg(json_build_object('id', other.id, 'item', other.item, 'spec', other.spec, 'status', other.status,
+var orderedPlaceColumn = `COALESCE((SELECT CAST(json_agg(json_build_object('id', other.id, 'item', other.item, 'spec', other.spec, 'status', other.status,
 	'confirmedAt', other.confirmed_at, 'rejectedAt', other.rejected_at)) AS TEXT)
 	FROM material_selections s JOIN material_selections other ON ` + selectionSamePlace + ` WHERE s.id = mo.selection_id), '')`
 
@@ -464,7 +473,7 @@ func (o *MaterialOrder) compareWithSelection(rawPlace string) error {
 	}
 	for _, progress := range selectionProgressByPlace(selections) {
 		switch {
-		case progress.undecided():
+		case progress.hasDraft || progress.undecided():
 			o.SelectionState = OrderSelectionReopened
 		case progress.confirmed != nil && progress.confirmed.ID != *o.SelectionID:
 			o.SelectionState, o.SelectionNow = OrderSelectionChanged, progress.confirmed.Spec

@@ -20,7 +20,7 @@ import (
 
 var caseTabs = []string{
 	"quotes", "quote-sources", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos",
-	"client-todos", "client-requests", "crew-requests", "crew-issues", "crew-claims", "crew-last-pay", "appointments", "design-steps", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "surfaces",
+	"client-todos", "client-requests", "crew-requests", "crew-issues", "crew-claims", "crew-last-pay", "appointments", "design-steps", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "lights", "lights/sources", "surfaces",
 	"selection-orders", "material-orders", "concealed-photos", "drawing-views", "selections", "selection-take-backs",
 	"punch-items", "settlement", "link-opens", "finish-changes", "documents", "measurements", "meetings", "repairs",
 	"warranty-items", "peer-link", "line-days", "export",
@@ -126,6 +126,7 @@ func globalPaths(today time.Time) []string {
 		"/api/reports/monthly?month=" + month,
 		"/api/cash-flow",
 		"/api/cash-flow?days=60",
+		"/api/studio-costs",
 		"/api/payables/due",
 		"/api/search?q=" + url.QueryEscape("水電"),
 		"/api/search?q=" + url.QueryEscape("王12先生 水電"),
@@ -136,6 +137,8 @@ func globalPaths(today time.Time) []string {
 		"/api/crew-name-dismissals",
 		"/api/catalog",
 		"/api/materials",
+		"/api/borrowed-samples",
+		"/api/borrowed-samples/due",
 		"/api/quote-bundles",
 		"/api/site-log-phrases",
 		"/api/care-guides",

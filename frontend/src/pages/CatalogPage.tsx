@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
-import type { CatalogInput, CatalogItem } from '../api/types.ts'
+import type { CatalogInput, CatalogItem, CatalogPriceChange } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CatalogItemSheet from '../components/CatalogItemSheet.tsx'
 import { type CatalogMark, CatalogRows, CatalogTrades } from '../components/CatalogList.tsx'
@@ -9,17 +8,23 @@ import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import LoadedPart from '../components/LoadedPart.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PriceNewsBar from '../components/priceCheck/PriceNewsBar.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
 import { catalogGroupKey, catalogGroups, catalogRowId, recentlyUsed, searchCatalog } from '../lib/catalogList.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
+import { rememberPrices } from '../lib/pendingPrices.ts'
 import type { CatalogView } from '../lib/catalogGrid.ts'
 import { deskPart } from '../lib/deskPart.ts'
 import type { CatalogDeskProps } from '../components/desk/CatalogDesk.tsx'
 import type { SaveCatalogItem } from '../components/desk/CatalogGridRow.tsx'
 import '../styles/catalog.css'
+import '../styles/chip-strip.css'
+import '../styles/library-find.css'
 import '../styles/list-cards.css'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Editing = { item: CatalogItem | null; place: string }
 
@@ -29,6 +34,7 @@ const recentCount = 6
 const smallCatalog = 12
 
 const tradePlace = (item: CatalogItem) => `trade-${catalogGroupKey(item)}`
+const movedPrice = (before: CatalogItem, after: CatalogItem) => ({ id: after.id, oldPrice: before.unitPrice, newPrice: after.unitPrice, oldCost: before.unitCost, newCost: after.unitCost })
 const isUnpriced = (item: CatalogItem) => item.unitPrice === 0
 
 function CatalogPage() {
@@ -46,10 +52,16 @@ function CatalogPage() {
   const startRequest = useLatestRequest()
   const desk = useCatalogDesk()
   const [view, setView] = useState<CatalogView>('all')
+  const [priceEdits, setPriceEdits] = useState(0)
+
+  function notePrices(changes: Parameters<typeof rememberPrices>[0]) {
+    rememberPrices(changes)
+    setPriceEdits((count) => count + 1)
+  }
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    catalogApi
       .wholeCatalog()
       .then((listed) => {
         if (isLatest()) {
@@ -68,6 +80,11 @@ function CatalogPage() {
     load()
   }
 
+  function adjusted(message: string, changes: CatalogPriceChange[]) {
+    notePrices(changes)
+    reloaded(message)
+  }
+
   function close() {
     const at = editing
     setEditing(null)
@@ -82,9 +99,12 @@ function CatalogPage() {
     }
     const { item, place } = editing
     try {
-      const saved = item ? await api.updateCatalogItem(item.id, input) : await api.createCatalogItem(input)
+      const saved = item ? await catalogApi.updateCatalogItem(item.id, input) : await catalogApi.createCatalogItem(input)
       const savedPlace = desk ? 'desk' : item && !place.startsWith('trade-') ? place : tradePlace(saved)
       const known = items.some(({ id }) => id === saved.id)
+      if (item) {
+        notePrices([movedPrice(item, saved)])
+      }
       setItems((current) => (known ? current.map((one) => (one.id === saved.id ? saved : one)) : [saved, ...current]))
       setMark({ id: saved.id, place: savedPlace, text: item ? '已儲存' : '已加入' })
       setToggled((current) => (savedPlace === tradePlace(saved) ? { ...current, [catalogGroupKey(saved)]: true } : current))
@@ -108,8 +128,9 @@ function CatalogPage() {
 
   const saveInPlace: SaveCatalogItem = async (id, input) => {
     try {
-      const saved = await api.updateCatalogItem(id, input)
+      const saved = await catalogApi.updateCatalogItem(id, input)
       startRequest()
+      notePrices(items.filter((one) => one.id === id).map((before) => movedPrice(before, saved)))
       setItems((current) => current.map((one) => (one.id === id ? saved : one)))
       return { saved }
     } catch (failure) {
@@ -119,7 +140,7 @@ function CatalogPage() {
 
   async function handleDelete(id: number) {
     try {
-      await api.deleteCatalogItem(id)
+      await catalogApi.deleteCatalogItem(id)
       startRequest()
       setItems((current) => current.filter((item) => item.id !== id))
       setEditing(null)
@@ -131,7 +152,7 @@ function CatalogPage() {
 
   async function deleteUnpriced() {
     try {
-      const { deleted } = await api.deleteUnpricedCatalog()
+      const { deleted } = await catalogApi.deleteUnpricedCatalog()
       setConfirmingBulk(false)
       setOnlyUnpriced(false)
       reloaded(`已刪除 ${deleted} 個未定價項目`)
@@ -171,7 +192,7 @@ function CatalogPage() {
   }
 
   const findRow = (
-    <div className="catalog-find">
+    <div className="library-find">
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => search(e.target.value)} />
       <button ref={addButton} type="button" className="button button--secondary" onClick={() => setEditing({ item: null, place: '' })}>
         ＋ 新增項目
@@ -204,11 +225,12 @@ function CatalogPage() {
   const tools = (
     <>
       <QuoteBundleManager />
-      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={reloaded} />}
+      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={adjusted} />}
       {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
       <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
     </>
   )
+  const priceNews = !editing && <PriceNewsBar key={priceEdits} />
   const sheet = editing && (
     <CatalogItemSheet
       key={editing.item?.id ?? 'new'}
@@ -253,6 +275,7 @@ function CatalogPage() {
             }}
           />
         )}
+        {priceNews}
         {sheet}
         <AppNav />
       </main>
@@ -265,7 +288,7 @@ function CatalogPage() {
       <LibrarySwitch />
       {findRow}
       {unpriced.length > 0 && (
-        <div className="chip-row" role="group" aria-label="篩選項目庫">
+        <div className="chip-strip" role="group" aria-label="篩選項目庫">
           <button
             type="button"
             className={`chip-link${filtering ? ' chip-link--active' : ''}`}
@@ -311,6 +334,7 @@ function CatalogPage() {
       <div className="stack catalog-tools" hidden={searching || filtering}>
         {tools}
       </div>
+      {priceNews}
       {sheet}
       <AppNav />
     </main>

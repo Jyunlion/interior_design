@@ -4,14 +4,15 @@ import { Link } from 'react-router'
 type Props = {
   title: string
   backTo?: string
+  backState?: object
   actions?: ReactNode
 }
 
-function PageHeader({ title, backTo, actions }: Props) {
+function PageHeader({ title, backTo, backState, actions }: Props) {
   return (
     <header className="page-header">
       {backTo && (
-        <Link className="page-header__back" to={backTo} aria-label="返回">
+        <Link className="page-header__back" to={backTo} state={backState} aria-label="返回">
           ‹
         </Link>
       )}

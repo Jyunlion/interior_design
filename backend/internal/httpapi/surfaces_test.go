@@ -133,7 +133,7 @@ func TestSurfaceChoicesFollowTheSelectionPlace(t *testing.T) {
 
 	place.Spec = "柚木"
 	third := tc.addSelection(caseID, place)
-	assertChoice("asked again", store.SurfaceChoice{ID: third.ID, Spec: "柚木", Options: 1, Status: store.SurfaceChoiceWaiting})
+	assertChoice("asked again", store.SurfaceChoice{ID: second.ID, Spec: "胡桃", Options: 1, Status: store.SurfaceChoiceConfirmed})
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", third.ID), nil, http.StatusNoContent, nil)
 	assertChoice("asked again and taken away", store.SurfaceChoice{ID: second.ID, Spec: "胡桃", Options: 1, Status: store.SurfaceChoiceConfirmed})
 }

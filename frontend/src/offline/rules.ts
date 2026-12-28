@@ -16,6 +16,8 @@ export const caseParts = [
   'appointments',
   'design-overview',
   'site-logs',
+  'site-visit',
+  'showroom-trip',
   'photo-spots',
   'plan-spots',
   'inspirations',
@@ -23,10 +25,14 @@ export const caseParts = [
   'punch-items',
   'punch-rooms',
   'repairs',
+  'defect-reports',
   'outlets',
   'cabinets',
+  'lights',
   'surfaces',
   'measurements',
+  'photo-dimensions',
+  'rooms',
   'client-items',
 ]
 
@@ -50,7 +56,7 @@ export function endsLogin(pathname: string): boolean {
   return pathname.startsWith('/api/auth/log')
 }
 
-const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo'])
+const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo', 'seenAtShop'])
 
 export function withoutCosts(json: string): string {
   return JSON.stringify(JSON.parse(json, (key, value: unknown) => (costs.has(key) ? undefined : value)))

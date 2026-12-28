@@ -21,7 +21,7 @@ func TestStopDaysAreDedupedByDateAndShared(t *testing.T) {
 	tc.do(http.MethodPost, logsPath, store.SiteLogInput{LogDate: "2026-11-20", Summary: "下雨", StopReason: "typhoon"}, http.StatusBadRequest, nil)
 	var stopped store.SiteLog
 	tc.do(http.MethodPost, logsPath, store.SiteLogInput{LogDate: "2026-11-20", StopReason: store.StopWeather}, http.StatusCreated, &stopped)
-	if stopped.Summary != "今日停工（天候）" || stopped.StopReason != store.StopWeather {
+	if stopped.Summary != "停工（天候）" || stopped.StopReason != store.StopWeather {
 		t.Fatalf("stopped log = %+v", stopped)
 	}
 	tc.do(http.MethodPost, logsPath, store.SiteLogInput{LogDate: "2026-11-20", Summary: "等業主決定磁磚", StopReason: store.StopClientChange}, http.StatusCreated, nil)

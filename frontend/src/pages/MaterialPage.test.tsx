@@ -125,6 +125,62 @@ describe('MaterialPage', () => {
   })
 })
 
+describe('materials on a phone', () => {
+  const wood: Material = { ...tile, id: 7, name: '木地板', spec: '橡木', trade: '木作', photoIds: [], price: 0 }
+  const oak: Material = { ...wood, id: 8, name: '木皮', spec: '橡木皮' }
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('scrollTo', vi.fn())
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const shownNames = () => screen.getAllByRole('listitem').map((item) => item.textContent)
+
+  it('shows the thumbnail and the price without the vendor line, and a sample card when there is no photo', async () => {
+    stubApi([tile, wood])
+    open('/catalog/materials')
+    const photographed = await screen.findByRole('link', { name: /地磚/ })
+    expect(photographed.querySelector('img')).toHaveAttribute('src', '/api/material-photos/9?size=thumb')
+    expect(photographed.querySelector('.material-card__price')).toHaveTextContent('NT$ 1,800／坪')
+    const bare = screen.getByRole('link', { name: /木地板/ })
+    expect(bare.querySelector('.material-card__photo--sample')).toHaveTextContent('木地板')
+    expect(bare.querySelector('.material-card__price')).toBeNull()
+  })
+
+  it('returns to the same search, trade, order and height after a material is opened', async () => {
+    const list = [tile, wood, oak]
+    stubApi(list)
+    open('/catalog/materials')
+    fireEvent.click(await screen.findByRole('button', { name: '木作（2）' }))
+    fireEvent.change(screen.getByLabelText('搜尋材料庫'), { target: { value: '橡木' } })
+    const before = shownNames()
+    vi.stubGlobal('scrollY', 640)
+    fireEvent.click(screen.getByRole('link', { name: /木皮/ }))
+    await screen.findByLabelText(/^名稱/)
+    list.reverse()
+    vi.stubGlobal('scrollY', 0)
+    vi.stubGlobal('scrollTo', vi.fn())
+    fireEvent.click(screen.getByRole('link', { name: '返回' }))
+    await screen.findByRole('link', { name: /木皮/ })
+    expect(shownNames()).toEqual(before)
+    expect(screen.getByLabelText('搜尋材料庫')).toHaveValue('橡木')
+    expect(screen.getByRole('button', { name: '木作（2）' })).toHaveAttribute('aria-pressed', 'true')
+    expect(window.scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts from the top with every material after a new one is saved', async () => {
+    stubApi([tile, wood])
+    open('/catalog/materials')
+    fireEvent.click(await screen.findByRole('button', { name: '木作（1）' }))
+    fireEvent.click(screen.getByRole('link', { name: '＋ 新增材料' }))
+    fireEvent.change(await screen.findByLabelText(/^名稱/), { target: { value: '壁磚' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByRole('link', { name: /地磚/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '木作（1）' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
 describe('materials on a laptop', () => {
   const wood: Material = { ...tile, id: 7, name: '木地板', trade: '木作', photoIds: [] }
 

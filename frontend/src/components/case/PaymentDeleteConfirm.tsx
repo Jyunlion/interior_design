@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { MilestonePayment, PaymentMilestone } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { maxPaymentDeleteReasonLength, paymentDeleteEffects } from '../../lib/payments.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { paymentsApi } from '../../api/payments.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = {
   milestone: PaymentMilestone
@@ -22,7 +23,7 @@ function PaymentDeleteConfirm({ milestone, payment, onDeleted, onCancel, onError
     event.preventDefault()
     setDeleting(true)
     try {
-      const updated = await api.deletePaymentRecord(payment.id, reason.trim())
+      const updated = await paymentsApi.deletePaymentRecord(payment.id, reason.trim())
       onError('')
       onDeleted(updated)
     } catch (failure) {

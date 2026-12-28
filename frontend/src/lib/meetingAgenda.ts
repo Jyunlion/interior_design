@@ -1,11 +1,12 @@
 import type { AgendaLine, AgendaLineInput, AgendaOption, AgendaOutcome, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
 import { agendaRecordPath, viaAgendaPath } from './agendaPath.ts'
-import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
-import { listPath } from './clientList.ts'
-import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
+import { appointmentWhen } from './appointments.ts'
 import { isAvoided } from './needs.ts'
-import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
-import { formatDay } from './schedule.ts'
+import { finalKindNames, neededText, recordScreen, gapScreen } from './finalDesign.ts'
+import { formatDay } from './dateText.ts'
+import { listPath } from './casePlaces.ts'
+import { appointmentDayLabel } from './appointmentDays.ts'
+import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
 
 export const agendaTitleLimit = 200
 export const agendaDecisionLimit = 300
@@ -97,6 +98,7 @@ function kindGroupOf(line: AgendaLine): AgendaGroupKey {
     case 'needs':
     case 'outlets':
     case 'cabinets':
+    case 'lights':
     case 'sizes':
       return 'lists'
     case 'need':
@@ -129,7 +131,7 @@ function gapStatus(gap: ReadinessGap): string {
     case 'selection_options':
       return '業主都不喜歡，要看新選項'
     case 'selection_price':
-      return '價差還沒做成變更單'
+      return gap.beforeSigning ? '價差還沒放進報價' : '價差還沒做成變更單'
     case 'sizes':
       return '業主還沒填'
     case 'proposal':
@@ -139,6 +141,7 @@ function gapStatus(gap: ReadinessGap): string {
     case 'needs_review':
     case 'outlets_review':
     case 'cabinets_review':
+    case 'lights_review':
       return `業主補充或寫了備註 ${gap.count ?? 0} 項`
     default:
       if (gap.edited) {
@@ -222,13 +225,14 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     case 'need':
     case 'needs':
     case 'outlets':
-    case 'cabinets': {
+    case 'cabinets':
+    case 'lights': {
       const kind = line.kind === 'need' ? 'needs' : line.kind
       return { to: viaAgendaPath(listPath(kind, caseId)), label: `去${finalKindNames[kind]}` }
     }
     default: {
       const kind: FinalKind = line.kind
-      return { to: viaAgendaPath(recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')), label: `去${finalKindNames[kind]}` }
+      return { to: viaAgendaPath(line.gap?.kind === 'selection_price' ? gapScreen(caseId, line.gap, 'selections') : recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')), label: `去${finalKindNames[kind]}` }
     }
   }
 }

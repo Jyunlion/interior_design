@@ -25,13 +25,8 @@ func (s *Store) setCaseArchived(ctx context.Context, id int64, query, now string
 	return s.GetCase(ctx, id)
 }
 
-type deleteStep struct {
-	query string
-	args  []any
-}
-
-func caseDeleteSteps(id int64) []deleteStep {
-	return []deleteStep{
+func caseDeleteSteps(id int64) []statement {
+	return []statement{
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)`, []any{ownerQuote, id}},
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)`, []any{ownerChangeOrder, id}},
 		{`DELETE FROM share_links WHERE case_id = ?`, []any{id}},
@@ -42,10 +37,12 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM handover_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM stop_notice_sends WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM stop_notice_cases WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM family_opinions WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM design_proposals WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM plan_pins WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM weekly_reports WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM plan_pin_holds WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM photo_dimensions WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM photos WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM photo_spots WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM punch_dispatches WHERE case_id = ?`, []any{id}},
@@ -54,6 +51,7 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM case_surfaces WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM material_selections WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_expenses WHERE case_id = ?`, []any{id}},
+		{dropEmptyLaborReceipts, nil},
 		{`DELETE FROM case_deposits WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_todos WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_appointments WHERE case_id = ?`, []any{id}},
@@ -68,6 +66,8 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM crew_shifts WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_moves WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM signatures WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM defect_reports WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM cancelled_acceptances WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM settlements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM repair_requests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_requests WHERE case_id = ?`, []any{id}},
@@ -77,6 +77,8 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM meeting_agenda_lines WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM first_meeting_answers WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM meeting_notes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_phone_agreements WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_keys WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_work_orders WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_assignments WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
@@ -86,6 +88,9 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM case_estimates WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_content_views WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_list_asks WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_light_confirmations WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_light_lists WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_lights WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_cabinet_confirmations WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_cabinet_lists WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_cabinets WHERE case_id = ?`, []any{id}},
@@ -126,10 +131,8 @@ func deleteCaseRows(ctx context.Context, tx *Tx, id int64) (fileNames []string, 
 	if fileNames, err = casePhotoFiles(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	for _, step := range caseDeleteSteps(id) {
-		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return nil, fmt.Errorf("delete case data: %w", err)
-		}
+	if err := tx.execTogether(ctx, caseDeleteSteps(id)); err != nil {
+		return nil, fmt.Errorf("delete case data: %w", err)
 	}
 	return fileNames, nil
 }

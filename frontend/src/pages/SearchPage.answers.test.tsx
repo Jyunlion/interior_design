@@ -64,6 +64,15 @@ describe('answers on the search page', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/cases/5/spaces/主臥')
   })
 
+  it('answers who agreed with the record of that case', async () => {
+    replies['王小姐 簽名'] = { answers: [answerOf(5, '中山案', { kind: 'history' })] }
+    open()
+    type('王小姐 簽名')
+    const [first] = await answerLinks()
+    expect(first).toHaveTextContent('確認紀錄')
+    expect(first).toHaveAttribute('href', '/cases/5/history')
+  })
+
   it('opens the first result as soon as it arrives when Enter comes early, but not while choosing a character', async () => {
     replies['主臥'] = { answers: [bedroomOf(5, '中山案')] }
     held = []

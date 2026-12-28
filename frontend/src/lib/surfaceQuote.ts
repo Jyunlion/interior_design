@@ -1,4 +1,3 @@
-import { surfacesApi } from '../api/client.ts'
 import type { CatalogItem, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
@@ -7,8 +6,9 @@ import type { ListCount, ListedForQuote, QuoteChange, QuoteList } from './listQu
 import { catalogWork, type MeasureBasis } from './measuredLines.ts'
 import { unitKind } from './measurements.ts'
 import { guessTrade } from './selectionTrades.ts'
-import { type FinishView, quoteTenths, quoteText, quoteUnit, scheduleRooms, surfaceKeys, surfaceLabels, type SurfaceView } from './surfaces.ts'
+import { type FinishView, quoteTenths, quoteText, quoteUnit, scheduleRooms, surfaceKeys, surfaceLabels, type SurfaceView, undeductedText } from './surfaces.ts'
 import { sameTrade } from './tradeKey.ts'
+import { casePageApi } from '../api/casePage.ts'
 
 const maxTitle = 100
 const maxNamed = 6
@@ -53,7 +53,11 @@ export function surfacesForQuote(schedule: SurfaceSchedule): ListedForQuote {
     groups.set(foldText(kind), { ...group, count: group.count + view.amount, spaces: [...group.spaces, { space, count: view.amount, wastePercent: view.finish?.wastePercent ?? 0 }] })
   }
   const bySurface = (count: ListCount) => surfaceKeys.indexOf(surfaceOfKind(count.kind))
-  const notes = [leftOut('還沒量', chosen.filter(({ view }) => view.amount === null)), leftOut('還沒選材料', placed.filter(({ view }) => view.state === 'unchosen'))]
+  const undeducted = schedule.rooms.flatMap((room) => {
+    const counted = chosen.find(({ surface, view }) => surface.space === room.name && view.amount && undeductedText([room], surface.surface))
+    return counted ? [`${room.name}的${undeductedText([room], counted.surface.surface)}。`] : []
+  })
+  const notes = [...undeducted, leftOut('還沒量', chosen.filter(({ view }) => view.amount === null)), leftOut('還沒選材料', placed.filter(({ view }) => view.state === 'unchosen'))]
   return { counts: [...groups.values()].sort((a, b) => bySurface(a) - bySurface(b)), note: notes.filter(Boolean).join('') }
 }
 
@@ -114,5 +118,5 @@ export const surfaceQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, quoted, unit, next }) => `${kind} ${quoted} ${unit}改成 ${next} ${unit}`,
-  load: async (caseId) => surfacesForQuote(await surfacesApi.get(caseId)),
+  load: async (caseId) => surfacesForQuote(await casePageApi.getSurfaces(caseId)),
 }

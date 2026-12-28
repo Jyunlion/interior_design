@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { thumbUrl } from '../../api/client.ts'
 import { maxSpaceLength, spaceChips } from '../../lib/beforeAfter.ts'
 import { coverOf, type DraftPhoto, moved, pairChoices, photoKey, refUrl, type WorkDraft, withoutPair, withPair } from '../../lib/portfolioDraft.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
@@ -7,6 +6,7 @@ import { type UndoableRemoval, useUndoableRemoval } from '../../lib/useUndoableR
 import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/chip-strip.css'
 import '../../styles/inspirations.css'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = {
   draft: WorkDraft

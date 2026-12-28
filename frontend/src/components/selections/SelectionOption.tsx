@@ -1,18 +1,27 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { api, photoUrl } from '../../api/client.ts'
-import type { Selection } from '../../api/types.ts'
+import type { FamilyOpinion, Selection } from '../../api/types.ts'
+import { likedBy, whoSaid } from '../../lib/family.ts'
 import { leadTimeText } from '../../lib/materialWall.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
-import { priceDeltaText } from '../../lib/selectionPrice.ts'
-import { selectionAnchor, selectionTitle } from '../../lib/selections.ts'
+import type { SwapQuantity } from '../../lib/selectionSwap.ts'
+import { priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
+import { selectionAnchor } from '../../lib/selections.ts'
+import { seenText, specMissing } from '../../lib/shopTag.ts'
+import FamilyNames from '../FamilyNames.tsx'
 import AddSelectionPhoto from './AddSelectionPhoto.tsx'
 import SelectionForm, { type TradeNeeds } from './SelectionForm.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
 import { useOptionMenu } from './useOptionMenu.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
+
+const TagEditor = lazy(() => import('../showroom/TagEditor.tsx'))
 
 export type OptionActions = TradeNeeds & {
   taxRate: number
+  signed: boolean
   run: Run
   onSaved: (id: number, text: string) => void
   onChoose: (selection: Selection, chosen: boolean) => void
@@ -23,18 +32,23 @@ type Props = OptionActions & {
   selection: Selection
   label: string
   compared: { price: boolean; lead: boolean }
+  family: FamilyOpinion[]
   saved: string
   below: HTMLElement | null
+  swap?: { original: Selection } & SwapQuantity
   onView: (photoId: number) => void
 }
 
 function Photo({ selection, title, onView, onAdded }: { selection: Selection; title: string; onView: (photoId: number) => void; onAdded: () => void }) {
-  const { photoIds, spec, item, status } = selection
+  const { photoIds, spec, status } = selection
+  if (photoIds.length === 0 && status !== 'draft') {
+    return null
+  }
   if (photoIds.length === 0) {
     return (
-      <div className="option__photo option__photo--card">
-        <span aria-hidden="true">{item}</span>
-        {status === 'draft' && <AddSelectionPhoto selection={selection} onAdded={onAdded} />}
+      <div className="option__bare">
+        <span className="muted">沒有照片</span>
+        <AddSelectionPhoto selection={selection} onAdded={onAdded} />
       </div>
     )
   }
@@ -46,13 +60,15 @@ function Photo({ selection, title, onView, onAdded }: { selection: Selection; ti
   )
 }
 
-function SelectionOption({ selection, label, compared, saved, below, taxRate, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
+function SelectionOption({ selection, label, compared, family, saved, below, swap, taxRate, signed, scheduled, suggest, tradeNeeds, run, onSaved, onChoose, onDeleted, onView }: Props) {
   const [editing, setEditing] = useState(false)
+  const [tagging, setTagging] = useState(false)
   const { id, status, spec, note } = selection
   const draft = status === 'draft'
   const title = selectionTitle(selection)
-  const price = priceDeltaText(selection.priceDelta)
+  const price = swap ? swapPriceText(swap.original, selection) : priceDeltaText(selection.priceDelta)
   const lead = leadTimeText(selection.leadDays)
+  const seen = seenText(selection.seenAtShop)
   function edit() {
     onSaved(id, '')
     setEditing(true)
@@ -66,13 +82,15 @@ function SelectionOption({ selection, label, compared, saved, below, taxRate, sc
         <SelectionForm
           caseId={selection.caseId}
           taxRate={taxRate}
+          signed={signed}
           initial={selection}
+          swap={swap}
           submitLabel="儲存"
           scheduled={scheduled}
           suggest={suggest}
           tradeNeeds={tradeNeeds}
           onCancel={() => setEditing(false)}
-          onSubmit={(input) => run(() => api.updateSelection(id, input))}
+          onSubmit={(input) => run(() => selectionsApi.updateSelection(id, input))}
           onDone={() => {
             setEditing(false)
             onSaved(id, '已儲存')
@@ -90,9 +108,29 @@ function SelectionOption({ selection, label, compared, saved, below, taxRate, sc
         {menu}
       </div>
       <p className="option__spec">{spec}</p>
+      {seen && <p className="muted">店家標價 {seen}</p>}
+      {specMissing(selection) && !tagging && (
+        <button type="button" className="button button--secondary button--small" aria-label={`補型號：${title}`} onClick={() => setTagging(true)}>
+          補型號
+        </button>
+      )}
+      {tagging && (
+        <Suspense fallback={null}>
+          <TagEditor
+            selection={selection}
+            stops={[]}
+            onCancel={() => setTagging(false)}
+            onSaved={() => {
+              setTagging(false)
+              void run(() => Promise.resolve())
+            }}
+          />
+        </Suspense>
+      )}
       {(price || compared.price) && <p className={price ? 'selection-price' : 'muted'}>{price || '沒寫價差'}</p>}
       {(lead || compared.lead) && <p className={lead ? undefined : 'muted'}>{lead || '沒填交期'}</p>}
       {note && <p className="muted pre-wrap">{note}</p>}
+      <FamilyNames text={likedBy(whoSaid(family, { selectionId: id }))} />
       {saved && (
         <p className="selection-saved" role="status">
           ✓ {saved}

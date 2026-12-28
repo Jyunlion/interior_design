@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { cabinetsApi } from '../api/client.ts'
 import type { Cabinet, CabinetInput, CabinetLine, CabinetList } from '../api/types.ts'
 import CabinetComposer from '../components/CabinetComposer.tsx'
 import PlanSpots from '../components/plan/PlanSpots.tsx'
@@ -13,13 +12,16 @@ import ListCopy from '../components/ListCopy.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
-import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsReminderMessage, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
+import { cabinetsReminderMessage } from '../lib/listReminders.ts'
+import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
 import { cabinetGaps, sharedCabinetSpecs } from '../lib/sheetSummaries.ts'
-import { spaceChoices } from '../lib/clientList.ts'
+import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { cabinetsApi } from '../api/clientLists.ts'
 
 async function cabinetsOf(caseId: number): Promise<CabinetInput[]> {
-  const { cabinets } = await cabinetsApi.list(caseId)
+  const { cabinets } = await casePageApi.listCabinets(caseId)
   return cabinets.filter((cabinet) => !isRequested(cabinet)).map(cabinetInputOf)
 }
 

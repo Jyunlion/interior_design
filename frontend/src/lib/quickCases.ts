@@ -1,7 +1,7 @@
 import type { Appointment, Case, CrewAssignment } from '../api/types.ts'
-import { isFields, load, store } from './localDrafts.ts'
 import { lastCaseKey } from './quickDraftKeys.ts'
-import { scheduledCrewsOnDay } from './schedule.ts'
+import { scheduledCrewsOnDay } from './crewsOnDay.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type QuickCase = { id: number; name: string; today: string }
 

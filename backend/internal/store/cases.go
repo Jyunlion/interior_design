@@ -70,6 +70,7 @@ type CaseSummary struct {
 	ExpenseTotal         int64   `json:"expenseTotal,omitempty"`
 	OverdueTodos         int     `json:"overdueTodos,omitempty"`
 	OpenRepairs          int     `json:"openRepairs,omitempty"`
+	OpenDefectReports    int     `json:"openDefectReports,omitempty"`
 	ChangeReplyOverdue   int     `json:"changeReplyOverdue,omitempty"`
 	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
 	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
@@ -130,12 +131,18 @@ type CaseSummary struct {
 	ProposalsAsked    []int64     `json:"proposalsAsked,omitempty"`
 
 	CabinetRemindsDue int `json:"cabinetRemindsDue,omitempty"`
+	LightsToReview    int `json:"lightsToReview,omitempty"`
+	LightRemindsDue   int `json:"lightRemindsDue,omitempty"`
 	SizesToReview     int `json:"sizesToReview,omitempty"`
 
 	CrewPricesBack   int   `json:"crewPricesBack,omitempty"`
 	CrewPricesOpenIn int64 `json:"crewPricesOpenIn,omitempty"`
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned,omitempty"`
+
+	CrewReschedules []CrewRescheduleAsk `json:"crewReschedules,omitempty"`
+	StandInAnswers  []StandInAnswer     `json:"standInAnswers,omitempty"`
+	CrewDatesUntold []UntoldCrewDates   `json:"crewDatesUntold,omitempty"`
 
 	AddedAfterDone       []domain.TradeToSchedule `json:"addedAfterDone,omitempty"`
 	OutdatedCreditQuotes []int64                  `json:"outdatedCreditQuotes,omitempty"`
@@ -153,6 +160,7 @@ type CaseSummary struct {
 
 	SelectionsToOrder  []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
 	SelectionDecisions []OpenDecision      `json:"selectionDecisions,omitempty"`
+	SelectionPrices    []SelectionToPrice  `json:"selectionPrices,omitempty"`
 
 	DesignStepsDue []DueDesignStep `json:"designStepsDue,omitempty"`
 
@@ -170,7 +178,11 @@ type CaseSummary struct {
 	OutletsEdited           bool    `json:"-"`
 	CabinetsUnsent          bool    `json:"-"`
 	CabinetsEdited          bool    `json:"-"`
+	LightsUnsent            bool    `json:"-"`
+	LightsEdited            bool    `json:"-"`
 	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
+
+	KeysToCollect []KeysToCollect `json:"keysToCollect,omitempty"`
 
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`
 	UnpaidLaborScheduleID int64 `json:"unpaidLaborScheduleId,omitempty"`
@@ -180,6 +192,8 @@ type CaseSummary struct {
 	ProfitDrop *ProfitDrop `json:"profitDrop,omitempty"`
 
 	WaitingSince map[string]string `json:"waitingSince,omitempty"`
+
+	FirstReportedMilestoneID int64 `json:"firstReportedMilestoneId,omitempty"`
 
 	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
@@ -425,6 +439,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM client_need_confirmations nc WHERE nc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_outlet_confirmations oc WHERE oc.case_id = cases.id) +
 	(SELECT COUNT(*) FROM case_cabinet_confirmations kc WHERE kc.case_id = cases.id) +
+	(SELECT COUNT(*) FROM case_light_confirmations lc WHERE lc.case_id = cases.id) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL AND s.in_person_at IS NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
@@ -432,6 +447,7 @@ var caseSummaryColumns = `
 	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id AND NOT e.reimbursable), 0),
 	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?),
 	(SELECT COUNT(*) FROM repair_requests r WHERE r.case_id = cases.id AND r.status = ?),
+	(SELECT COUNT(*) FROM defect_reports d WHERE d.case_id = cases.id AND d.status = ?),
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?),
 	COALESCE((SELECT SUM(amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
 	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
@@ -448,7 +464,7 @@ var caseSummaryColumns = `
 	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END,
 	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
 	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?),
-	(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
+	(SELECT COUNT(*) FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
 		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL)),
 	COALESCE((SELECT tax FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
 	COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
@@ -457,8 +473,8 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,` + weeklyReportColumn + `,
-	EXISTS (SELECT 1 FROM crew_assignments ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,` + weeklyReportColumn + `,` + keyLedgerColumn + `,
+	EXISTS (SELECT 1 FROM ` + siteVisits + ` ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 
@@ -531,7 +547,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, today, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, SelectionDraft,
-		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen,
+		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, DefectReportOpen,
 		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, ClientRequestReceived, ShareQuote, ClientRequestReceived, ShareDesignAgreement, ClientRequestReceived, ShareConstructionContract, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, CrewIssueOpen, CrewIssueOpen, AppointmentReplyReschedule, CrewClaimPending,
 		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed,
 		formatTime(taipeiDayStart(now, -(FeedbackAskAfterDays - 1))), formatTime(taipeiDayStart(now, -FeedbackAskWithinDays)),
@@ -551,14 +567,14 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		var summary CaseSummary
 		var coverPhotoID int64
 		var crewCame bool
-		var quoteSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport sql.NullString
+		var quoteSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport, keyMoves sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt,
-			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
+			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs, &summary.OpenDefectReports,
 			&summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.OpenQuoteQuestions, &summary.OpenAgreementQuestions, &summary.OpenContractQuestions, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &weeklyReport, &crewCame)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &weeklyReport, &keyMoves, &crewCame)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
@@ -569,7 +585,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		c.Warranty = warrantyOf(c, now)
 		summary.WarrantyCheckinDue = c.warrantyCheckinDue()
 		summary.DelayRisks = delayRisks(c, parseOpenCrewEntries(openCrew), today)
-		if err := summary.addPendingFollowUps(followUps); err != nil {
+		if err := summary.addPendingFollowUps(followUps, today); err != nil {
 			return nil, err
 		}
 		if summary.DesignStepsDue, err = parseDueDesignSteps(designSteps); err != nil {
@@ -584,9 +600,17 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		if summary.WeeklyReport, err = weeklyReportState(weeklyReport, c, now); err != nil {
 			return nil, err
 		}
-		work, err := parseUpcomingWork(upcoming)
+		work, err := parseUpcomingWork(upcoming, today)
 		if err != nil {
 			return nil, err
+		}
+		keys, err := parseKeyLedger(keyMoves)
+		if err != nil {
+			return nil, err
+		}
+		summary.KeysToCollect = keys.toCollect(today)
+		if work != nil {
+			work.keys = keys
 		}
 		updates, err := parseDrawingUpdates(drawingChanges)
 		if err != nil {
@@ -662,6 +686,9 @@ func (s *Store) withOverduePayments(ctx context.Context, scope caseScope, cases 
 		}
 		if r.TransferReported {
 			summary.PendingTransferReports += pending.count(r.transferBatch)
+			if summary.FirstReportedMilestoneID == 0 {
+				summary.FirstReportedMilestoneID = r.MilestoneID
+			}
 		}
 		if r.DaysOverdue == 0 {
 			continue
@@ -716,8 +743,6 @@ func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {
 	if tx.forSample {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID); err != nil {
-		return fmt.Errorf("touch case: %w", err)
-	}
+	tx.later(`UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID)
 	return nil
 }

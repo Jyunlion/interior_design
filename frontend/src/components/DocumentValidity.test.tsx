@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays } from '../lib/schedule.ts'
 import DocumentValidity from './DocumentValidity.tsx'
+import { addDays } from '../lib/dateText.ts'
 
 function Expired() {
   const [document, setDocument] = useState({ validUntil: addDays(todayInTaipei(), -1), expired: true })

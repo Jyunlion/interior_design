@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, signatureUrl } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
 import { daysWaitingSince, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -19,6 +19,9 @@ import {
 } from '../../lib/handover.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { siteKeysAnchor } from '../../lib/casePlaces.ts'
+import { keyTotals, notYetBack } from '../../lib/siteKeys.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
@@ -29,6 +32,11 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { casesApi } from '../../api/cases.ts'
+import { punchApi } from '../../api/punch.ts'
+import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case }
 
@@ -141,7 +149,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
     subject: label,
     bare: true,
     actions: [{ label: '編輯', onSelect: () => setEditing(true) }],
-    remove: { label, consequence: '業主的點交清單也不會再列出。', onDelete: deleteThenReload(run, () => api.deleteHandoverItem(item.id)) },
+    remove: { label, consequence: '業主的點交清單也不會再列出。', onDelete: deleteThenReload(run, () => punchApi.deleteHandoverItem(item.id)) },
   })
 
   if (editing) {
@@ -153,7 +161,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateHandoverItem(item.id, input))
+            const saved = await run(() => punchApi.updateHandoverItem(item.id, input))
             if (saved) {
               setEditing(false)
             }
@@ -187,10 +195,11 @@ function CaseHandover({ caseData }: Props) {
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
   const loaded = data !== null
+  const keys = useLoaded(`keys:${caseData.id}`, () => casePageApi.listCaseKeys(caseData.id))
 
   const { load, changed } = useFreshLoad(
     caseData.id,
-    () => api.caseHandover(caseData.id),
+    () => casePageApi.caseHandover(caseData.id),
     (result) => {
       setData(result)
       setError('')
@@ -216,15 +225,15 @@ function CaseHandover({ caseData }: Props) {
     }
   }
 
-  async function quickAdd(name: string) {
+  async function quickAdd(name: string, quantity = 1) {
     setAdding(name)
-    await run(() => api.createHandoverItem(caseData.id, { ...emptyHandoverItem, name }))
+    await run(() => punchApi.createHandoverItem(caseData.id, { ...emptyHandoverItem, name, quantity }))
     setAdding('')
   }
 
   const createLink = useGuardedSend(async () => {
     try {
-      const { token } = await api.handoverLink(caseData.id)
+      const { token } = await punchApi.handoverLink(caseData.id)
       setData((current) => current && { ...current, token })
       changed()
       setLinkCreated(true)
@@ -252,7 +261,11 @@ function CaseHandover({ caseData }: Props) {
   const received = receivedCount(data.items)
   const pending = data.items.length - received
   const waitingDays = data.sharedAt ? daysWaitingSince(data.sharedAt, todayInTaipei()) : 0
-  const choices = quickAddChoices(data.items)
+  const registered = keyTotals(keys.value ?? [])
+  const listedNames = data.items.map(({ name }) => name.trim())
+  const keysToAdd = locked ? [] : registered.filter(({ name }) => !listedNames.includes(name))
+  const choices = quickAddChoices(data.items).filter((name) => !keysToAdd.some((key) => key.name === name))
+  const keysOut = locked ? '' : notYetBack(keys.value ?? [])
 
   return (
     <section ref={section} id={handoverAnchor} className="card stack" aria-labelledby="case-handover-title">
@@ -296,6 +309,23 @@ function CaseHandover({ caseData }: Props) {
       )}
       {!locked && (
         <>
+          {keysOut && (
+            <p className="notice notice--warning">
+              {keysOut}。<Link to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>去收回</Link>
+            </p>
+          )}
+          {keysToAdd.length > 0 && (
+            <div className="stack">
+              <p className="hint">工地鑰匙（照登記的數量帶入）</p>
+              <div className="chip-row">
+                {keysToAdd.map(({ name, quantity }) => (
+                  <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name, quantity)}>
+                    ＋ {handoverItemLabel({ name, quantity })}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {choices.length > 0 && (
             <div className="stack">
               <p className="hint">常用品項</p>
@@ -310,7 +340,7 @@ function CaseHandover({ caseData }: Props) {
           )}
           {writing ? (
             <OpenedForm label="自己填品項">
-              <HandoverForm keepsOpen caseId={caseData.id} submitLabel="加入點交清單" onCancel={() => setWriting(false)} onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
+              <HandoverForm keepsOpen caseId={caseData.id} submitLabel="加入點交清單" onCancel={() => setWriting(false)} onSubmit={(input) => run(() => punchApi.createHandoverItem(caseData.id, input))} />
             </OpenedForm>
           ) : (
             <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
@@ -324,7 +354,7 @@ function CaseHandover({ caseData }: Props) {
                 token={data.token}
                 title="點交連結"
                 message={handoverMessage(caseData, data.items)}
-                onShared={() => void run(() => api.recordShareLinkSent(data.token))}
+                onShared={() => void run(() => casesApi.recordShareLinkSent(data.token))}
               />
             ) : (
               <button type="button" className="button button--secondary" onClick={() => createLink()}>

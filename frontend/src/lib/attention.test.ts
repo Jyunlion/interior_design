@@ -76,6 +76,7 @@ describe('caseCardPath', () => {
     ['a proposal the client asked to change', { proposalsAsked: [6] }, 'proposals'],
     ['a list the client asked to change', { listsAsked: ['outlets'] }, 'design'],
     ['an open repair', { openRepairs: 1 }, 'punch'],
+    ['a spot the client circled', { openDefectReports: 1 }, 'punch'],
     ['an overdue deposit', { overdueDeposits: 1 }, 'deposits'],
     ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],
     ['retention ready to bill', { retentionDue: 1 }, 'payments'],

@@ -28,13 +28,17 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認驗收完成' }).click()
     await expect(clientPage.getByText(/簡美玲 已於 .+簽認驗收完成/)).toBeVisible()
+    await clientPage.getByRole('link', { name: '看保固與報修' }).click()
+    await expect(clientPage.getByRole('heading', { name: '保固卡' })).toBeInViewport()
+    await expect(clientPage.getByRole('button', { name: '我要報修' })).toBeInViewport()
   })
 
   await test.step('progress link now offers feedback and the client gives 4 stars with only the photo consent', async () => {
     await clientPage.goto(`/s/${progress.token}`)
     const card = clientPage.getByRole('region', { name: '完工回饋' })
     await expect(card).toBeVisible()
-    await clientPage.getByRole('region', { name: /待您處理/ }).getByRole('link', { name: /留下完工回饋/ }).click()
+    await expect(clientPage.getByText(/想請您(處理|決定)/)).toHaveCount(0)
+    await card.getByRole('heading', { name: '完工回饋' }).click()
     const submit = card.getByRole('button', { name: '送出回饋' })
     await expect(submit).toBeDisabled()
     await card.getByRole('button', { name: '4 星' }).click()

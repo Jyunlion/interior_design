@@ -43,6 +43,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoNeeds:           store.ShareNeeds,
 	todoOutlets:         store.ShareOutlets,
 	todoCabinets:        store.ShareCabinets,
+	todoLights:          store.ShareLights,
 }
 
 type linkOpenKey struct {
@@ -123,6 +124,9 @@ func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithS
 	for i := range cases {
 		todos := waitingForClient(buildClientTodos(today, *sources[cases[i].ID]))
 		noteUnsentShares(&cases[i].Summary, todos)
+		if cases[i].AcceptedAt != nil {
+			cases[i].Summary.ListsAsked, cases[i].Summary.ProposalsAsked = nil, nil
+		}
 		cases[i].Summary.DrawingsWaiting = countWaitingDrawings(todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
 		reminds := countRemindsDue(withoutBlocked(todos, &cases[i].Summary), today)
@@ -133,6 +137,7 @@ func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithS
 		cases[i].Summary.SelectionRemindsDue = reminds.selections
 		cases[i].Summary.OutletRemindsDue = reminds.outlets
 		cases[i].Summary.CabinetRemindsDue = reminds.cabinets
+		cases[i].Summary.LightRemindsDue = reminds.lights
 		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 		cases[i].Summary.StillDesigning = stillDesigning(cases[i], *sources[cases[i].ID])
@@ -155,6 +160,7 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.UnsentEdits++
 			summary.OutletsEdited = summary.OutletsEdited || todo.Kind == todoOutlets
 			summary.CabinetsEdited = summary.CabinetsEdited || todo.Kind == todoCabinets
+			summary.LightsEdited = summary.LightsEdited || todo.Kind == todoLights
 		}
 		switch {
 		case !todo.unsent && !todo.edited:
@@ -166,6 +172,8 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.OutletsUnsent = true
 		case todo.Kind == todoCabinets:
 			summary.CabinetsUnsent = true
+		case todo.Kind == todoLights:
+			summary.LightsUnsent = true
 		default:
 			summary.OtherUnsentShares++
 		}
@@ -195,24 +203,38 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 	return total, overdue
 }
 
+type unsignedQuote struct {
+	store.QuoteVersion
+	Total int64 `json:"total"`
+}
+
 type caseDetail struct {
 	store.CaseWithSummary
 	store.ConstructionScope
 	Stage       *shareStage        `json:"stage"`
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 	DesignStage *designStage       `json:"designStage,omitempty"`
+
+	UnsignedQuote *unsignedQuote `json:"unsignedQuote,omitempty"`
+	ClientLimit   int64          `json:"clientLimit,omitempty"`
+
+	NeverConfirmed []designerClientTodo `json:"neverConfirmed,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
 	var assignments []store.CrewAssignment
-	var budgetQuote *store.BudgetQuote
+	var latestQuote, budgetQuote *store.BudgetQuote
 	readAssignments := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
 		assignments, err = a.store.AssignmentsOfCases(ctx, []int64{id})
 		return err
 	}
 	readBudgetQuote := func(ctx context.Context, cases []store.CaseWithSummary) (err error) {
-		if len(cases) == 1 && cases[0].Budget > 0 {
-			budgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		if len(cases) != 1 {
+			return nil
+		}
+		latestQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		if cases[0].Budget > 0 {
+			budgetQuote = latestQuote
 		}
 		return err
 	}
@@ -235,8 +257,14 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		return caseDetail{}, err
 	}
 	today := a.store.Now().In(taipei)
-	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
-	detail.Stage = progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
+	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote, ClientLimit: facts.ClientLimit}
+	for _, todo := range neverConfirmedTodos(today.Format(time.DateOnly), *sources) {
+		detail.NeverConfirmed = append(detail.NeverConfirmed, designerTodo(todo, dateOnlyIn(today)))
+	}
+	if version := latestQuote.Unsigned(); version != nil && !sources.ConfirmedQuote() {
+		detail.UnsignedQuote = &unsignedQuote{QuoteVersion: *version, Total: latestQuote.Total}
+	}
+	detail.Stage = progressStage(c.Case, assignments, scope, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
 	facts.Building = constructionBegan(detail.Stage)
 	design := designStageOf(facts, *sources, c.Summary.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly))
 	if c.AcceptedAt == nil && !sources.ConfirmedQuote() {

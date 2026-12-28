@@ -1,5 +1,4 @@
-import { slashDate } from './dateText.ts'
-import { addDays } from './schedule.ts'
+import { slashDate, addDays } from './dateText.ts'
 
 export const quoteValidDays = 30
 export const maxQuoteValidDaysAway = 365

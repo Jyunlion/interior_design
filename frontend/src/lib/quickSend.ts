@@ -1,4 +1,3 @@
-import { api, ApiError, errorMessage, isRetryableError, photoUrl } from '../api/client.ts'
 import { quickApi } from '../api/quick.ts'
 import type { QuickRecord } from '../api/types.ts'
 import { payeeTrade } from './crews.ts'
@@ -10,6 +9,10 @@ import { contentToSend, describeDraft, recordPath } from './quickContent.ts'
 import { dropQuickDraft, listQuickDrafts, loadQuickDraft, opensInForm, photoIdsOf, photoScopeOf, saveQuickDraft, sendsByItself, withPhotoIds, type QuickDraft } from './quickDrafts.ts'
 import { announceRecorded } from './recorded.ts'
 import { currentLogin } from './sessionHint.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { photosApi } from '../api/photos.ts'
+import { photoUrl } from '../api/fileUrls.ts'
+import { ApiError, errorMessage, isRetryableError } from '../api/request.ts'
 
 class Refused extends Error {}
 class NoLongerWanted extends Error {}
@@ -50,7 +53,7 @@ export async function deliver(draft: QuickDraft, keep: Keep, wanted: () => boole
     if (!wanted()) {
       throw new NoLongerWanted()
     }
-    const photo = await api.uploadPhoto(current.caseId, file)
+    const photo = await photosApi.uploadPhoto(current.caseId, file)
     return { id: photo.id, photoCases: { ...current.photoCases, [photo.id]: current.caseId } }
   }
 
@@ -76,7 +79,7 @@ export async function deliver(draft: QuickDraft, keep: Keep, wanted: () => boole
   }
   const expense = current.kind === 'expense' ? (current.value as ExpenseDraft) : null
   if (expense?.tradePending && expense.input.trade.trim() === '') {
-    const trade = payeeTrade(await api.listCrewContacts(), expense.input.payee, '') ?? ''
+    const trade = payeeTrade(await casePageApi.listCrewContacts(), expense.input.payee, '') ?? ''
     update({ value: { ...expense, input: { ...expense.input, trade }, tradePending: false } })
   }
 

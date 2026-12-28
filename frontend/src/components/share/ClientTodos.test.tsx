@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientTodo, ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { SharedSignerFieldContext, useClientSignerFieldState } from '../../lib/signerName.ts'
 import { renderInRouter as render } from '../../test/router.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 function Signed({ children }: { children: ReactNode }) {
   return <SharedSignerFieldContext.Provider value={useClientSignerFieldState('', '王先生')}>{children}</SharedSignerFieldContext.Provider>
@@ -158,7 +158,7 @@ describe('ClientTodos', () => {
     ]
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'selections', title: '選材確認', count: 4, overdue: false, token: 's1', decisions }]} />)
     const link = screen.getByRole('link')
-    expect(link).toHaveTextContent('客浴・地磚還有 3 項要先訂貨，麻煩您先選這項日期提前了，1/12（二）改成 1/8（五）')
+    expect(link).toHaveTextContent('客浴・地磚還有 3 項要先訂貨，麻煩您先選這項›')
     expect(link).not.toHaveTextContent(/木地板|窗簾|影響進度/)
     expect(link).not.toHaveTextContent(/逾期|NT\$/)
     vi.setSystemTime(new Date('2027-01-05T04:00:00Z'))

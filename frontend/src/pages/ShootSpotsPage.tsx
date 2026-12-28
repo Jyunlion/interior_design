@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router'
-import { thumbUrl } from '../api/client.ts'
 import type { SpotCase } from '../api/photoSpots.ts'
 import type { PhotoSpot } from '../api/types.ts'
 import CameraView from '../components/spots/CameraView.tsx'
@@ -16,6 +15,7 @@ import { usePhotoRatio } from '../lib/usePhotoRatio.ts'
 import { usePreloadedPhotos } from '../lib/usePreloadedPhotos.ts'
 import { useShot } from '../lib/useShot.ts'
 import { siteTabPath, useGoBack, useSpotCase } from '../lib/useSpotCase.ts'
+import { thumbUrl } from '../api/fileUrls.ts'
 
 type RoundProps = { target: SpotCase; spots: PhotoSpot[]; backTo: string }
 

@@ -79,7 +79,7 @@ const crewPhotoItemsColumn = `
 func photosWaitingOf(caseID string) string {
 	return `
 		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', ` + crewEntryDayOf("pa") + `, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names, 'reason', missing.reason) ORDER BY pa.starts_on, pa.id)
-			FROM crew_assignments pa JOIN (
+			FROM ` + siteVisits + ` pa JOIN (
 				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names,
 					CASE WHEN bool_and(COALESCE(` + crewPhotoItemAnswer + `, '') <> '') THEN MAX(i.missing_answer) ELSE '' END AS reason FROM crew_photo_items i
 				WHERE i.case_id = ` + caseID + ` AND ` + crewPhotoItemUnphotographed + `
@@ -445,26 +445,17 @@ func (s *Store) AskCrewForPhotosAgain(ctx context.Context, assignmentID int64) (
 }
 
 func rememberMissingAnswers(ctx context.Context, tx *Tx, assignmentID int64, reason string) error {
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE crew_photo_items i SET missing_answer = CASE WHEN `+crewPhotoItemUnphotographed+` THEN CAST(? AS TEXT) ELSE '' END, missing_asked_at = NULL WHERE i.crew_assignment_id = ?`, reason, assignmentID); err != nil {
-		return fmt.Errorf("remember missing photo answers: %w", err)
-	}
+	tx.later(`UPDATE crew_photo_items i SET missing_answer = CASE WHEN `+crewPhotoItemUnphotographed+` THEN CAST(? AS TEXT) ELSE '' END, missing_asked_at = NULL WHERE i.crew_assignment_id = ?`, reason, assignmentID)
 	return nil
 }
 
-func missingPhotosReason(ctx context.Context, tx *Tx, assignmentID int64, reason string) (string, error) {
+func missingPhotosReason(missing bool, reason string) (string, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > maxMissingPhotosReason {
 		return "", fmt.Errorf("%w: missing photos reason is too long", ErrInvalid)
 	}
-	var missing int
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM crew_photo_items i WHERE i.crew_assignment_id = ? AND i.waived_at IS NULL AND NOT EXISTS (SELECT 1 FROM photos p WHERE p.crew_photo_item_id = i.id)`,
-		assignmentID).Scan(&missing); err != nil {
-		return "", fmt.Errorf("count missing crew photos: %w", err)
-	}
 	switch {
-	case missing == 0:
+	case !missing:
 		return "", nil
 	case reason == "":
 		return "", fmt.Errorf("%w: concealed work photos are missing", ErrWrongState)

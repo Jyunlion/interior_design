@@ -104,7 +104,7 @@ func (a *api) returnCrewClaim(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) uploadCrewClaimPhoto(w http.ResponseWriter, r *http.Request) {
-	_, assignment, ok := a.crewAssignment(w, r)
+	_, assignment, ok := a.crewAssignmentToPay(w, r)
 	if !ok {
 		return
 	}
@@ -126,7 +126,7 @@ func (a *api) uploadCrewClaimPhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) submitCrewClaim(w http.ResponseWriter, r *http.Request) {
-	link, assignment, ok := a.crewAssignment(w, r)
+	link, assignment, ok := a.crewAssignmentToPay(w, r)
 	if !ok {
 		return
 	}
@@ -143,7 +143,7 @@ func (a *api) submitCrewClaim(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) withdrawCrewClaim(w http.ResponseWriter, r *http.Request) {
-	link, assignment, ok := a.crewAssignment(w, r)
+	link, assignment, ok := a.crewAssignmentToPay(w, r)
 	if !ok {
 		return
 	}

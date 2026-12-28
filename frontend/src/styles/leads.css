@@ -304,14 +304,25 @@
   align-self: flex-start;
 }
 
-.prospect-history {
+.prospect-history + .prospect-history {
+  margin-top: 12px;
+}
+
+.prospect-history__title {
+  margin: 0 0 2px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.prospect-history ol {
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.9375rem;
 }
 
-.prospect-history > li {
+.prospect-history li {
   display: grid;
   grid-template-columns: 6em minmax(0, 1fr);
   gap: 12px;

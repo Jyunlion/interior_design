@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { errorMessage, workOrdersApi } from '../../api/client.ts'
 import type { CrewWorkItem, ShareCrew, ShareWorkOrder } from '../../api/types.ts'
 import { extraPayText } from '../../lib/crewWork.ts'
-import { lineTitle, quantityText } from '../../lib/crewPrices.ts'
 import { formatShortDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
-import { crewOrderWaiting, materialsText, workOrderChanges, workOrderTitle } from '../../lib/workOrders.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import ErrorText from '../ErrorText.tsx'
 import WorkOrderContent from '../WorkOrderContent.tsx'
@@ -16,6 +13,9 @@ import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
+import { lineTitle, quantityText, crewOrderWaiting, workOrderTitle, materialsText, workOrderChanges } from '../../lib/workOrderText.ts'
 
 type OrderProps = UpdateProps & { crew: ShareCrew; order: ShareWorkOrder; main: boolean; justAnswered: boolean; onAnswered: () => void }
 
@@ -34,7 +34,7 @@ function ObjectionForm({ token, order, onUpdated, onAnswered, onCancel }: Pick<O
     }
     setBusy(true)
     try {
-      const view = await workOrdersApi.object(token, order.id, { name: field.name.trim(), reason: reason.trim() })
+      const view = await crewShareApi.objectToWorkOrder(token, order.id, { name: field.name.trim(), reason: reason.trim() })
       field.remember(field.name)
       onAnswered()
       onUpdated(view)
@@ -165,7 +165,7 @@ function OpenOrder({ token, crew, order, main, justAnswered, onAnswered, onUpdat
             compactName
             second={!main || order.objectedAt !== null}
             hint="確認後，內容和工錢就照這份。"
-            onConfirm={(name) => workOrdersApi.confirm(token, order.id, name)}
+            onConfirm={(name) => crewShareApi.confirmWorkOrder(token, order.id, name)}
             onUpdated={(view) => {
               onAnswered()
               onUpdated(view)

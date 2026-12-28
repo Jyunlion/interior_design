@@ -84,7 +84,7 @@ func TestTaskSnoozesLetOtherTasksWaitAsLongAsTheFrontendOffers(t *testing.T) {
 	tc.login()
 	nextMondayAtMost := tc.clock.In(domain.Taipei).AddDate(0, 0, 8).Format(time.DateOnly)
 	limited := append(frontendSnoozeKeys(t, "neverSnoozedKeys"), frontendSnoozeKeys(t, "tomorrowOnlyKeys")...)
-	for _, key := range frontendStringArray(t, "todayTasks.ts", "todayTaskOrder") {
+	for _, key := range frontendStringArray(t, "taskOrder.ts", "todayTaskOrder") {
 		if !slices.Contains(limited, key) {
 			tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "x", Until: nextMondayAtMost}, http.StatusNoContent, nil)
 		}

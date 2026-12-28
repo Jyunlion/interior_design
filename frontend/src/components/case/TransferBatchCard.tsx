@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { TransferBatchDismissal, TransferBatchReceipt } from '../../api/types.ts'
 import { formatMoney, parseMoney } from '../../lib/format.ts'
 import { transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { transferBatchAnchor } from '../../lib/sharedTransfer.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import MoneyField from '../MoneyField.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
+import { paymentsApi } from '../../api/payments.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type Props = {
   batch: TransferBatch
@@ -52,7 +54,7 @@ function TransferBatchCard({ batch, onRecorded, onDismissed, onError }: Props) {
     setBusy(true)
     try {
       const input = { amount: corrected, paidOn: values.paidOn, accountLast5: values.accountLast5, parts: parts.map((part, index) => ({ reportId: part.report.id, amount: amounts[index] })) }
-      onRecorded((await api.recordTransferBatch(batch.batchId, input)).receipts)
+      onRecorded((await paymentsApi.recordTransferBatch(batch.batchId, input)).receipts)
     } catch (failure) {
       onError(errorMessage(failure))
     } finally {
@@ -62,7 +64,7 @@ function TransferBatchCard({ batch, onRecorded, onDismissed, onError }: Props) {
 
   async function dismiss(reason: string) {
     try {
-      onDismissed(await api.dismissTransferBatch(batch.batchId, reason))
+      onDismissed(await paymentsApi.dismissTransferBatch(batch.batchId, reason))
     } catch (failure) {
       onError(errorMessage(failure))
     }

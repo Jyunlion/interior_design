@@ -1,10 +1,12 @@
 import { Suspense, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ClientRequest } from '../../api/types.ts'
-import { type DocumentKind, questionTitle } from '../../lib/clientRequests.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { RequestItem } from './lazyTabs.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import type { DocumentKind } from '../../lib/clientRequestNames.ts'
+import { questionTitle } from '../../lib/clientRequestNames.ts'
 
 type Props = {
   caseId: number
@@ -29,7 +31,7 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
 
   const { load } = useFreshLoad(
     `${caseId}:${kind}:${askedOn}`,
-    () => api.listClientRequests(caseId),
+    () => casePageApi.listClientRequests(caseId),
     (listed) => {
       const documentIds = askedOn.split(',').map(Number)
       const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))

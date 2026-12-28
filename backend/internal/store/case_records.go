@@ -48,16 +48,22 @@ type CaseRecords struct {
 
 	Cabinets             []Cabinet             `json:"cabinets"`
 	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
+	Lights               []Light               `json:"lights"`
+	LightConfirmations   []LightConfirmation   `json:"lightConfirmations"`
 	Surfaces             []SurfaceFinish       `json:"surfaces"`
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
 	PhotoSpots     []PhotoSpot         `json:"photoSpots"`
-	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
+
+	PhotoDimensions []PhotoDimensions `json:"photoDimensions"`
+
+	DrawingViews []CrewDrawingView `json:"drawingViews"`
 
 	SelectionTakeBacks []SelectionTakeBack `json:"selectionTakeBacks"`
 
 	CrewPrices []CrewPriceRequest `json:"crewPrices"`
+	VisitAsks  []CaseVisitAsk     `json:"visitAsks"`
 
 	ConstructionContracts []ConstructionContract `json:"constructionContracts"`
 
@@ -66,6 +72,12 @@ type CaseRecords struct {
 	FirstMeetingAnswers []FirstMeetingRecord `json:"firstMeetingAnswers"`
 
 	WeeklyReports []WeeklyReport `json:"weeklyReports"`
+
+	CancelledAcceptances []CancelledAcceptance `json:"cancelledAcceptances"`
+
+	DefectReports []DefectReport `json:"defectReports"`
+
+	FamilyOpinions []FamilyOpinion `json:"familyOpinions"`
 }
 
 type caseRecordSets struct {
@@ -114,17 +126,25 @@ type caseRecordSets struct {
 
 	cabinets             byCase[Cabinet]
 	cabinetConfirmations byCase[CabinetConfirmation]
+	lights               byCase[Light]
+	lightConfirmations   byCase[LightConfirmation]
 	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
 	photoSpots           byCase[PhotoSpot]
+	photoDimensions      byCase[PhotoDimensions]
 	drawingViews         byCase[CrewDrawingView]
 
 	selectionTakeBacks byCase[SelectionTakeBack]
 	crewPrices         byCase[CrewPriceRequest]
+	visitAsks          byCase[CaseVisitAsk]
 	meetingAgenda      byCase[AgendaEdit]
 	firstMeeting       byCase[FirstMeetingRecord]
 	weeklyReports      byCase[WeeklyReport]
+
+	cancelledAcceptances byCase[CancelledAcceptance]
+	defectReports        byCase[DefectReport]
+	familyOpinions       byCase[FamilyOpinion]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -193,6 +213,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
 		func() (err error) { sets.beforeAfter, err = s.listBeforeAfterPairs(ctx, scope); return err },
 		func() (err error) { sets.photoSpots, err = s.listPhotoSpots(ctx, scope); return err },
+		func() (err error) { sets.photoDimensions, err = s.listPhotoDimensions(ctx, scope); return err },
 		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
 		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
 		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
@@ -208,11 +229,14 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.outlets, err = s.listOutlets(ctx, scope); return err },
 		func() (err error) { sets.outletConfirmations, err = s.listOutletConfirmations(ctx, scope); return err },
 		func() (err error) { sets.crewPrices, err = s.listCrewPrices(ctx, scope); return err },
+		func() (err error) { sets.visitAsks, err = s.listVisitAsks(ctx, scope); return err },
 		func() (err error) { sets.cabinets, err = s.listCabinets(ctx, scope); return err },
 		func() (err error) {
 			sets.cabinetConfirmations, err = s.listCabinetConfirmations(ctx, scope)
 			return err
 		},
+		func() (err error) { sets.lights, err = s.listLights(ctx, scope); return err },
+		func() (err error) { sets.lightConfirmations, err = s.listLightConfirmations(ctx, scope); return err },
 		func() (err error) { sets.surfaces, err = s.listSurfaceFinishes(ctx, scope); return err },
 		func() (err error) { sets.listAsks, err = s.listClientListAsks(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
@@ -221,6 +245,12 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.meetingAgenda, err = s.listAgendaEdits(ctx, scope); return err },
 		func() (err error) { sets.firstMeeting, err = s.listFirstMeetingAnswers(ctx, scope); return err },
 		func() (err error) { sets.weeklyReports, err = s.listWeeklyReports(ctx, scope); return err },
+		func() (err error) { sets.defectReports, err = s.listDefectReports(ctx, scope); return err },
+		func() (err error) { sets.familyOpinions, err = s.listFamilyOpinions(ctx, scope); return err },
+		func() (err error) {
+			sets.cancelledAcceptances, err = s.listCancelledAcceptances(ctx, scope)
+			return err
+		},
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -276,14 +306,18 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 
 		Cabinets:             sets.cabinets.of(caseID),
 		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
+		Lights:               sets.lights.of(caseID),
+		LightConfirmations:   sets.lightConfirmations.of(caseID),
 		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
 		PhotoSpots:           sets.photoSpots.of(caseID),
+		PhotoDimensions:      sets.photoDimensions.of(caseID),
 		DrawingViews:         sets.drawingViews.of(caseID),
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 		CrewPrices:         sets.crewPrices.of(caseID),
+		VisitAsks:          sets.visitAsks.of(caseID),
 		MeetingAgenda:      sets.meetingAgenda.of(caseID),
 
 		FirstMeetingAnswers: sets.firstMeeting.of(caseID),
@@ -291,5 +325,9 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		ConstructionContracts: sets.contracts.of(caseID),
 
 		WeeklyReports: sets.weeklyReports.of(caseID),
+
+		CancelledAcceptances: sets.cancelledAcceptances.of(caseID),
+		DefectReports:        sets.defectReports.of(caseID),
+		FamilyOpinions:       sets.familyOpinions.of(caseID),
 	}
 }

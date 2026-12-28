@@ -1,6 +1,8 @@
 import type { PunchItem, PunchItemInput, PunchRecheckInput, PunchRoom, PunchRoomInput } from '../api/types.ts'
-import { spaceNames } from './measurements.ts'
+import { openItemsByTrade } from './punch.ts'
+import { itemsByPlace } from './punchPlaces.ts'
 import type { QuickDraft } from './quickDrafts.ts'
+import { roomsToInspect } from './roomOffers.ts'
 
 export type RecheckDraft = PunchRecheckInput & { what: string }
 
@@ -11,7 +13,6 @@ export type ThisVisit = { found: Record<string, number>; clear: Record<string, b
 type Round = { rooms: PunchRoom[]; items: PunchItem[]; drafts: QuickDraft[]; visit?: ThisVisit; extra?: string; now?: number }
 
 const pauseMs = 3 * 60 * 60 * 1000
-const fewRooms = 3
 
 export const looked = ({ found, clear }: WalkRoom) => clear || found > 0
 
@@ -30,7 +31,7 @@ export function punchDrafts(drafts: QuickDraft[], caseId: number): QuickDraft[] 
 
 function placesToWalk(rooms: PunchRoom[], extra: string): { name: string; known: boolean }[] {
   const known = rooms.filter(({ kind }) => kind === 'room').map(({ name }) => name)
-  const guessed = known.length < fewRooms ? spaceNames.filter((name) => !known.includes(name)) : []
+  const guessed = roomsToInspect(known).filter((name) => !known.includes(name))
   const added = extra && ![...known, ...guessed].includes(extra) ? [extra] : []
   return [...known.map((name) => ({ name, known: true })), ...[...guessed, ...added].map((name) => ({ name, known: false }))]
 }
@@ -70,12 +71,8 @@ const noPlace = '沒填位置'
 export function itemsByRoom(items: PunchItem[], rooms: PunchRoom[]): ItemGroup[] {
   const groups = rooms.map(({ name, itemIds }) => ({ name: name || noPlace, items: items.filter(({ id }) => itemIds.includes(id)) }))
   const placed = new Set(rooms.flatMap(({ itemIds }) => itemIds))
-  const others = new Map<string, PunchItem[]>()
-  for (const item of items.filter(({ id }) => !placed.has(id))) {
-    const name = item.location.trim() || noPlace
-    others.set(name, [...(others.get(name) ?? []), item])
-  }
-  return [...groups, ...[...others].map(([name, own]) => ({ name, items: own }))].filter((group) => group.items.length > 0)
+  const others = items.filter(({ id }) => !placed.has(id))
+  return [...groups, ...itemsByPlace(others, noPlace)].filter((group) => group.items.length > 0)
 }
 
 export function toRecheck(items: PunchItem[], rooms: PunchRoom[], drafts: QuickDraft[]): PunchItem[] {
@@ -91,9 +88,54 @@ export function sentBack(items: PunchItem[], now = Date.now()): PunchItem[] {
   return items.filter(({ status, fixReport, recheck }) => status === 'open' && !fixReport && since(recheck?.at, start))
 }
 
-export function foundThisRound(items: PunchItem[], rooms: PunchRoom[], now = Date.now()): PunchItem[] {
-  const start = roundStart([...itemMoments(items), ...rooms.map(({ clearedAt }) => clearedAt)], now)
-  return items.filter(({ createdAt }) => since(createdAt, start))
+export type RecheckResult = { passed: number; failed: number }
+
+export function recheckResult(items: PunchItem[], drafts: QuickDraft[], now = Date.now()): RecheckResult {
+  const start = roundStart([...itemMoments(items), ...items.map(({ fixedAt }) => fixedAt)], now)
+  const passed = new Set(items.filter(({ status, fixReport, fixedAt }) => status === 'fixed' && fixReport && since(fixedAt, start)).map(({ id }) => id))
+  const failed = new Set(sentBack(items, now).map(({ id }) => id))
+  for (const { kind, value, refused } of drafts) {
+    const answer = kind === 'recheck' && refused === '' ? (value as RecheckDraft | null) : null
+    if (answer) {
+      ;(answer.passed ? passed : failed).add(answer.itemId)
+    }
+  }
+  return { passed: passed.size, failed: failed.size }
+}
+
+export function recheckResultText({ passed, failed }: RecheckResult): string {
+  return [passed > 0 && `通過 ${passed} 項`, failed > 0 && `還要改 ${failed} 項`].filter(Boolean).join('，')
+}
+
+export type LeftToFix = { total: number; rooms: { name: string; count: number; items: PunchItem[] }[] }
+
+export function leftToFix(items: PunchItem[], rooms: PunchRoom[], drafts: QuickDraft[]): LeftToFix {
+  const saved = itemsByRoom(
+    openItemsByTrade(items).flatMap((group) => group.items),
+    rooms,
+  )
+  const waiting = drafts.filter(({ kind, refused }) => kind === 'punch' && refused === '').map(({ value }) => (value as PunchItemInput | null)?.location.trim() || noPlace)
+  const names = [...new Set([...saved.map(({ name }) => name), ...waiting])]
+  const left = names.map((name) => {
+    const own = saved.find((group) => group.name === name)?.items ?? []
+    return { name, items: own, count: own.length + waiting.filter((place) => place === name).length }
+  })
+  return { total: left.reduce((sum, { count }) => sum + count, 0), rooms: left }
+}
+
+export function walkEndTitle(total: number, recorded: number): { title: string; detail: string } {
+  if (total === 0) {
+    return { title: '走完了', detail: '' }
+  }
+  if (recorded >= total) {
+    return { title: `這次記下 ${total} 項`, detail: '' }
+  }
+  return { title: `還有 ${total} 項要改`, detail: recorded > 0 ? `這次記下 ${recorded} 項，之前記的 ${total - recorded} 項` : '' }
+}
+
+export function recordedOnWalk(state: unknown): number {
+  const recorded = typeof state === 'object' && state !== null ? (state as Record<string, unknown>).recorded : undefined
+  return typeof recorded === 'number' ? recorded : 0
 }
 
 export function stillSending(drafts: QuickDraft[]): number {

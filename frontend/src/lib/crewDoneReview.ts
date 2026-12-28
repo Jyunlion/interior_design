@@ -1,5 +1,5 @@
 import type { CrewAssignment, CrewRework } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 
 export type CrewReviewState = 'none' | 'pending' | 'rework' | 'confirmed'
 
@@ -30,11 +30,9 @@ export function openPunchConfirmText(openPunchItems: number | undefined): string
 type Recipient = Pick<CrewAssignment, 'crewName' | 'caseName' | 'trade'>
 
 export function crewDoneConfirmedMessage(crew: Recipient, link: string): string {
-  const greeting = crewGreeting(crew.crewName, '師傅您好')
-  return `${greeting}，「${crew.caseName}」${crew.trade}我看過了，確認完工，辛苦了！\n${link}`
+  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}我看過了，確認完工，辛苦了！\n${link}`)
 }
 
 export function crewReworkMessage(crew: Recipient, note: string, link: string): string {
-  const greeting = crewGreeting(crew.crewName, '師傅您好')
-  return `${greeting}，「${crew.caseName}」${crew.trade}還有地方要麻煩補做：\n${note}\n照片在連結裡，補好後請在連結按「補做完成回報」：${link}`
+  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}還有地方要麻煩補做：\n${note}\n照片在連結裡，補好後請在連結按「補做完成回報」：${link}`)
 }

@@ -1,0 +1,177 @@
+.sheet-stage__dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.sheet-dot {
+  position: absolute;
+  width: 12px;
+  height: 19px;
+  transform: translate(-50%, -100%);
+}
+
+.sheet-dot::before {
+  position: absolute;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  height: 9px;
+  background: currentcolor;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 85%);
+  content: '';
+}
+
+.sheet-dot::after {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: currentcolor;
+  box-shadow: 0 0 0 1px rgb(28 43 45 / 45%);
+  content: '';
+}
+
+.sheet-dot.plan-mark--cabinet::after,
+.sheet-dot.plan-mark--note::after {
+  border-radius: 1px;
+}
+
+.sheet-dot.plan-mark--selection::after {
+  border-radius: 1px;
+  rotate: 45deg;
+}
+
+.sheet-dot--before::after {
+  border-color: currentcolor;
+  background: #fff;
+}
+
+.sheet-dot--after::after {
+  box-shadow: 0 0 0 3px var(--tape), 0 0 0 4px var(--ink);
+}
+
+.sheet-dot--selected {
+  z-index: 1;
+}
+
+.sheet-dot--selected::after {
+  left: -2px;
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 3px var(--tape), 0 0 0 4px var(--ink);
+}
+
+.sheet-label {
+  --shift: 0%;
+
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: min(280px, calc(100% - 16px));
+  transform: translate(var(--shift), calc(-100% - 32px));
+}
+
+.sheet-label--below {
+  transform: translate(var(--shift), 12px);
+}
+
+.sheet-label__card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-inline: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--ink), 0 4px 12px rgb(28 43 45 / 25%);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.sheet-label .plan-mark {
+  flex: none;
+  width: 26px;
+}
+
+.sheet-label__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet-label__text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sheet-pins__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sheet-pins__row > .chip-link {
+  flex: none;
+}
+
+.sheet-pins__row > .plan-layers {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.sheet-pins > p {
+  margin: 6px 0 0;
+}
+
+.sheet-track {
+  scroll-margin-top: var(--header-height);
+}
+
+.pin-changes > h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.pin-changes .plan-mark {
+  flex: none;
+  width: 28px;
+}
+
+.pin-changes__verb {
+  flex: none;
+  width: 2.5em;
+}
+
+.pin-changes .plan-row[aria-pressed='true'] {
+  background: var(--tape-soft);
+}
+
+.pin-changes .plan-row {
+  padding-inline: 8px;
+}
+
+@media screen and (min-width: 1024px) {
+  .sheet-pins__row,
+  .sheet-pins__row > .plan-layers {
+    flex-wrap: wrap;
+  }
+
+  .sheet-pins__row > .plan-layers {
+    flex: none;
+    max-width: 100%;
+  }
+}

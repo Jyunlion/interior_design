@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { errorMessage, intakeApi } from '../../api/client.ts'
+import { Link } from 'react-router'
+import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
 import { intakeMessage, intakeStatus } from '../../lib/clientIntakes.ts'
 import { mapHref, telHref } from '../../lib/contactLinks.ts'
 import { formatNearDate, formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
+import { halfYearPath } from '../../lib/halfYear.ts'
 import type { LeadActionView } from '../../lib/leadActions.ts'
-import { profileGroups, type Prospect, prospectDetails, prospectHistory, prospectStage, prospectSteps, stepsDone } from '../../lib/prospects.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { rowKey, tryNextCasePath } from '../../lib/nextCase.ts'
+import { profileGroups, type Prospect, type ProspectEvent, prospectDetails, prospectHistory, prospectStage, prospectSteps, stepsDone } from '../../lib/prospects.ts'
 import { copyText, shareUrl } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -17,6 +19,8 @@ import MeetingAnswers from './MeetingAnswers.tsx'
 import ProspectFacts from './ProspectFacts.tsx'
 import ProspectPhotos from './ProspectPhotos.tsx'
 import { useProspectActions } from './useProspectActions.tsx'
+import { errorMessage } from '../../api/request.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 function StepTape({ lead }: { lead: Lead }) {
   const done = stepsDone(lead)
@@ -101,6 +105,25 @@ function eventDay(at: string): string {
   return at.endsWith('T00:00:00+08:00') ? formatNearDate(at) : formatNearDateTime(at)
 }
 
+function HistoryPart({ title, events }: { title: string; events: ProspectEvent[] }) {
+  if (events.length === 0) {
+    return null
+  }
+  return (
+    <section className="prospect-history" aria-label={title}>
+      <h4 className="prospect-history__title">{title}</h4>
+      <ol>
+        {events.map(({ at, text }) => (
+          <li key={`${at}-${text}`}>
+            <time dateTime={at}>{eventDay(at)}</time>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 type Props = { prospect: Prospect; headed: boolean; onChanged: () => void }
 
 function ProspectProfile({ prospect, headed, onChanged }: Props) {
@@ -135,6 +158,23 @@ function ProspectProfile({ prospect, headed, onChanged }: Props) {
       {message}
       <LineText step={step} />
       {intake && <ProspectPhotos key={intake.id} intake={intake} />}
+      {lead && lead.step !== 'intake_waiting' && (
+        <ul className="group prospect-fit" aria-label="接得下嗎">
+          {[
+            { to: halfYearPath(rowKey(lead)), ask: '這位想幾月開工？看那幾個月滿不滿' },
+            { to: tryNextCasePath(rowKey(lead)), ask: '接了這案，現金撐得住嗎？' },
+          ].map(({ to, ask }) => (
+            <li key={to}>
+              <Link className="group__link" to={to}>
+                <span className="group__title">{ask}</span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {groups.map(({ title, facts }) => (
         <section key={title} aria-label={title}>
           <h3 className="section-title">{title}</h3>
@@ -158,17 +198,11 @@ function ProspectProfile({ prospect, headed, onChanged }: Props) {
           {caseId !== null && <MeetingAnswers caseId={caseId} />}
         </section>
       )}
-      {history.length > 0 && (
+      {history.agreed.length + history.happened.length > 0 && (
         <section aria-label="往來紀錄">
           <h3 className="section-title">往來紀錄</h3>
-          <ol className="prospect-history">
-            {history.map(({ at, text }) => (
-              <li key={`${at}-${text}`}>
-                <time dateTime={at}>{eventDay(at)}</time>
-                <span>{text}</span>
-              </li>
-            ))}
-          </ol>
+          <HistoryPart title="約定" events={history.agreed} />
+          <HistoryPart title="發生" events={history.happened} />
         </section>
       )}
       {lead?.kind === 'intake' && intake && <SurveyLink intake={intake} sentByMain={lead.action.kind === 'send_intake'} onChanged={onChanged} />}

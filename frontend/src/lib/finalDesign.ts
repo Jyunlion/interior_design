@@ -1,9 +1,11 @@
 import type { FinalDesign, FinalGroup, FinalKind, FinalRecord, OpenFinalItem, ReadinessGap } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
-import { itemSizesPath } from './itemSizes.ts'
 import { type ListEntry, listFromFinal } from './listEntry.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { itemSizesPath } from './casePlaces.ts'
+import { selectionPath } from './selections.ts'
 
 export const finalKindNames: Record<FinalKind, string> = {
   quote: '報價單',
@@ -13,21 +15,23 @@ export const finalKindNames: Record<FinalKind, string> = {
   drawings: '圖面',
   selections: '選材',
   outlets: '開關插座表',
+  lights: '燈具表',
   cabinets: '櫃體表',
   sizes: '家電家具尺寸',
 }
 
-const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', cabinets: '確認', sizes: '填寫' }
+const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', cabinets: '確認', sizes: '填寫' }
 
 const units: Partial<Record<FinalKind, string>> = { change_orders: '張', drawings: '份', selections: '項', sizes: '項' }
 
-const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'cabinets']
+const clientPageKinds: FinalKind[] = ['drawings', 'selections', 'outlets', 'lights', 'cabinets']
 
 export function kindScreen(caseId: number, kind: FinalKind, from: ListEntry): string {
   switch (kind) {
     case 'needs':
     case 'outlets':
     case 'cabinets':
+    case 'lights':
       return listFromFinal(kind, caseId, from)
     case 'proposal':
       return `/cases/${caseId}?tab=proposals`
@@ -64,6 +68,8 @@ const gapKinds: Partial<Record<ReadinessGap['kind'], FinalKind>> = {
   outlets_review: 'outlets',
   cabinets: 'cabinets',
   cabinets_review: 'cabinets',
+  lights: 'lights',
+  lights_review: 'lights',
   drawing: 'drawings',
   sizes: 'sizes',
   sizes_changed: 'sizes',
@@ -74,6 +80,9 @@ export function gapKind({ kind }: Pick<ReadinessGap, 'kind'>): FinalKind {
 }
 
 export function gapScreen(caseId: number, gap: ReadinessGap, from: ListEntry): string {
+  if (gap.kind === 'selection_price' && gap.beforeSigning && gap.id) {
+    return selectionPath(caseId, gap.id)
+  }
   return recordScreen(caseId, gapKind(gap), { id: gap.id ?? 0 }, from)
 }
 
@@ -109,7 +118,7 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
   return unsigned.length > 0 ? '請業主確認的都定了' : '都定案了'
 }
 
-export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
+export const startableKinds: FinalKind[] = ['needs', 'outlets', 'lights', 'cabinets', 'sizes']
 
 export type SettledText = { title: string; version: string; note: string; day: string }
 
@@ -153,5 +162,5 @@ export function finalDesignMessage(caseData: MessageCase, design: FinalDesign, l
     .filter(({ kind }) => clientPageKinds.includes(kind))
     .map((group) => (units[group.kind] ? groupTitle(group) : listTitle(group)))
   const later = design.open.length > 0 ? '還沒定的，等您確認後也會出現在同一頁。' : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」目前定案的內容整理好了：${parts.join('、')}。每個空間選了什麼、做多大都在這一頁，可以列印留存。${later}\n${link}`
+  return toCaseClient(caseData, `「${caseData.name}」目前定案的內容整理好了：${parts.join('、')}。每個空間選了什麼、做多大都在這一頁，可以列印留存。${later}\n${link}`)
 }

@@ -1,13 +1,14 @@
-import type { SearchHit, SearchKind } from '../api/types.ts'
+import type { PhoneAgreementKind, SearchGroup, SearchHit, SearchKind } from '../api/types.ts'
 import { agendaPath, meetingAnchor } from './agendaPath.ts'
-import { listPath } from './clientList.ts'
-import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
+import { crewIssueStatusLabels } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { isNeedStatus, needStatusLabel } from './needs.ts'
+import { phoneAgreementLabels } from './phoneAgreements.ts'
 import { quotePath } from './quoteLinks.ts'
 import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
+import { listPath, schedulePath, crewIssuesPath } from './casePlaces.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',
@@ -35,7 +36,9 @@ export const searchKindLabels: Record<SearchKind, string> = {
   need: '需求清單',
   outlet: '開關插座表',
   cabinet: '櫃體表',
+  light: '燈具表',
   surface: '面材表',
+  phone_agreement: '電話講好的',
 }
 
 export const quoteStatusLabels: Record<string, string> = {
@@ -97,6 +100,9 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'appointment') {
     return appointmentReplyLabels[hit.status] ?? hit.status
   }
+  if (kind === 'phone_agreement') {
+    return phoneAgreementLabels[hit.status as PhoneAgreementKind] ?? hit.status
+  }
   if (kind === 'deposit') {
     return depositStatusLabels[hit.status] ?? hit.status
   }
@@ -152,10 +158,17 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `${listPath('outlets', hit.caseId)}?item=${hit.id}`
     case 'cabinet':
       return `${listPath('cabinets', hit.caseId)}?item=${hit.id}`
+    case 'light':
+      return `${listPath('lights', hit.caseId)}?item=${hit.id}`
     case 'surface':
       return `${surfacesPath(hit.caseId)}?item=${hit.id}`
     case 'material':
       return materialPath(hit.id)
+    case 'phone_agreement':
+      if (hit.caseId === 0) {
+        return `/crews/${hit.parentId}`
+      }
+      return hit.parentId ? schedulePath(hit.caseId, hit.parentId) : `/cases/${hit.caseId}/history?kind=phone`
   }
 }
 
@@ -175,4 +188,11 @@ export function highlightParts(text: string, terms: string[]): HighlightPart[] {
     .split(pattern)
     .filter(Boolean)
     .map((part) => ({ text: part, match: needles.some((needle) => new RegExp(`^${needle}$`, 'i').test(part)) }))
+}
+
+const sampleWords = ['範例', '示範', '教學', '試用']
+
+export function offersSample(query: string, groups: SearchGroup[]): boolean {
+  const sampleFound = groups.some(({ kind, hits }) => kind === 'case' && hits.some(({ caseName, title }) => (title || caseName).startsWith('範例')))
+  return !sampleFound && sampleWords.some((word) => query.includes(word))
 }

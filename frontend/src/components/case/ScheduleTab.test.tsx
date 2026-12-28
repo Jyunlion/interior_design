@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { heldServer } from '../../test/heldServer.ts'
 import { findRowMenu, openRowMenu } from '../../test/rowMenu.ts'
+import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 
 const caseData = { id: 7, name: '陳宅', summary: {} } as Case
 const crews: Crew[] = [{ name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' }]
@@ -58,6 +59,31 @@ describe('ScheduleTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /^拆除・阿忠/ }))
     fireEvent.click(screen.getByRole('button', { name: '取消確認' }))
     expect(screen.getByRole('button', { name: /^做完了/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('says the site cannot work today and how many days are done, as home does', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: '2026-01-01T00:00:00Z', confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const visits = [{ ...base, id: 2, trade: '拆除', crewName: '阿忠', startsOn: addDays(today, -4), endsOn: addDays(today, 1) }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? visits : []))))
+    render(<ScheduleTab caseData={{ ...caseData, workCalendar: { offWeekdays: [], offDates: [{ date: today, reason: '行憲紀念日' }] } }} />, { wrapper: MemoryRouter })
+    expect(await screen.findByRole('heading', { name: '今天不能施工 行憲紀念日' })).toBeInTheDocument()
+    expect(screen.queryByText(/今天在場|今天沒有人在場/)).toBeNull()
+    expect(screen.getByText('已做 4 天，共 5 天')).toBeInTheDocument()
+  })
+
+  it('counts crews that have not answered once, without a second total', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const visits = [
+      { ...base, id: 2, trade: '拆除', crewName: '阿忠', startsOn: addDays(today, 1), endsOn: addDays(today, 1) },
+      { ...base, id: 3, trade: '水電', crewName: '阿明', startsOn: addDays(today, 2), endsOn: addDays(today, 2) },
+    ]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? visits : []))))
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const [line] = within(await screen.findByRole('region', { name: '工地要處理的事' })).getAllByRole('button')
+    expect(line.textContent).toMatch(/^2 組師傅還沒回覆/)
+    expect(line.textContent).not.toMatch(/共 \d+ 件/)
   })
 
   it('warns about expired accident insurance and copies the crew roster for the building office', async () => {
@@ -350,6 +376,24 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
+  it('shows on the visit itself that the crew also works elsewhere on those days', async () => {
+    const booked = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
+    const elsewhere = { ...booked, id: 9, caseId: 2, caseName: '林辦公室', startsOn: '2099-12-16', endsOn: '2099-12-17' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(jsonResponse(url.includes('/schedule?from=') ? [booked, elsewhere] : url.endsWith('/cases/7/schedule') ? [booked] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('撞期：12/16（三）也排在林辦公室')).toBeInTheDocument()
+  })
+
   it('lets the designer take the dates a crew asked for and reply on LINE', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
     const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
@@ -368,7 +412,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
@@ -419,7 +463,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices') || url.includes('/schedule?from=')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices') || url.includes('/schedule?from=')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(saved.length > 0 ? [moved] : [pending]))
@@ -455,7 +499,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/keys') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
@@ -490,6 +534,10 @@ describe('ScheduleTab', () => {
         calls.push({ method: init.method, body: init.body ? JSON.parse(String(init.body)) : {} })
         return Promise.resolve(init.method === 'DELETE' ? new Response(null, { status: 204 }) : jsonResponse({ ...visitWithReports(), shareToken: '' }))
       }
+      if (url.endsWith('/leftover-visits/call-off')) {
+        calls.push({ method: 'POST', body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(jsonResponse({ coming: [], calledOff: [] }))
+      }
       return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [visitWithReports()] : url.endsWith('/crew-contacts') ? contacts : []))
     }))
     render(
@@ -510,13 +558,19 @@ describe('ScheduleTab', () => {
     await chooseFromMenu('刪除')
     const asked = screen.getByRole('alertdialog', { name: '刪除磁磚・阿強 的排程' })
     expect(asked).toHaveFocus()
-    expect(asked).toHaveTextContent('師傅手上的進場連結會失效，他在連結回報的內容也會一起刪除，包括請款 NT$ 20,000。已經記成支出的不會刪。拍照清單的照片會留在案件。')
+    expect(asked).toHaveTextContent('師傅手上的進場連結會失效，他在連結回報的內容也會一起刪除，包括請款 NT$ 20,000。已經記成支出的不會刪。只是不用他再來，請改選「不用再進場」，這些都會留著。拍照清單的照片會留在案件。')
     fireEvent.click(within(asked).getByRole('button', { name: '不刪除' }))
     expect(screen.getByRole('button', { name: /^更多/ })).toHaveFocus()
     expect(calls).toEqual([])
     await chooseFromMenu('刪除')
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     await vi.waitFor(() => expect(calls.map((call) => call.method)).toEqual(['DELETE']))
+  })
+
+  it('calls a visit off from its menu without deleting it', async () => {
+    const calls = renderVisit()
+    await chooseFromMenu('不用再進場')
+    await vi.waitFor(() => expect(calls).toEqual([{ method: 'POST', body: { visitIds: [4] } }]))
   })
 
   async function renameCrew(name: string) {
@@ -704,7 +758,7 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/5/link']))
     expect(await screen.findByText('傳給下一個工種：木作')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：')
+    expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情請看連結：')
     expect(line).toContain('/s/nexttoken')
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
   })

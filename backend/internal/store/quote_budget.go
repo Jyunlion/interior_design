@@ -18,6 +18,13 @@ type BudgetQuote struct {
 	BudgetText         string `json:"budgetText,omitempty"`
 }
 
+func (q *BudgetQuote) Unsigned() *QuoteVersion {
+	if q == nil || q.Status != string(QuoteDraft) && q.Status != string(QuoteSent) {
+		return nil
+	}
+	return &QuoteVersion{ID: q.QuoteID, Version: q.Version, Status: QuoteStatus(q.Status)}
+}
+
 func (s *Store) LatestBudgetQuote(ctx context.Context, caseID int64) (*BudgetQuote, error) {
 	var quote BudgetQuote
 	err := s.db.QueryRowContext(ctx,

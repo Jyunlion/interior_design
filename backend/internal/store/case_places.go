@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -16,6 +17,7 @@ const (
 	placeNeed      placeSource = "need"
 	placeOutlet    placeSource = "outlet"
 	placeCabinet   placeSource = "cabinet"
+	placeLight     placeSource = "light"
 	placeSurface   placeSource = "surface"
 	placeSelection placeSource = "selection"
 	placeBoard     placeSource = "board"
@@ -49,6 +51,7 @@ func placesQuery(scope caseScope) (string, []any) {
 		placesFrom(placeNeed, "client_needs", "0", "space", "''"),
 		placesFrom(placeOutlet, "case_outlets", "0", "space", "purpose"),
 		placesFrom(placeCabinet, "case_cabinets", "0", "space", "name"),
+		placesFrom(placeLight, "case_lights", "0", "space", "purpose"),
 		placesFrom(placeSurface, "case_surfaces", "0", "space", "''"),
 		fmt.Sprintf(placeColumns, placeSelection, "case_id", "id", "location", "item", "status", "COALESCE(confirmed_at, rejected_at)", `CASE WHEN status = 'draft' THEN 0 ELSE 1 END`, "id") +
 			`FROM material_selections WHERE `,
@@ -71,8 +74,29 @@ func quotedPlacesQuery(scope caseScope) (string, []any) {
 		JOIN line_items li ON li.owner_kind = '` + string(ownerQuote) + `' AND li.owner_id = q.id WHERE li.space <> ''`, args
 }
 
+func (s *Store) CaseRooms(ctx context.Context, caseID int64) ([]string, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	return s.roomsNamedInCase(ctx, caseID)
+}
+
+func (s *Store) roomsNamedInCase(ctx context.Context, caseID int64) ([]string, error) {
+	found := newSpaceSources()
+	if err := s.readPlacesWithQuotes(ctx, oneCase(caseID), found); err != nil {
+		return nil, err
+	}
+	rooms := []string{}
+	for _, sheet := range found.spacesOf(Case{ID: caseID}).Spaces {
+		if sheet.Kind == SpaceRoom && !slices.Contains(rooms, sheet.Name) {
+			rooms = append(rooms, sheet.Name)
+		}
+	}
+	return rooms, nil
+}
+
 func newSpaceSources() *spaceSources {
-	return &spaceSources{rooms: byCase[Measurement]{}, needs: byCase[Need]{}, outlets: byCase[Outlet]{}, cabinets: byCase[Cabinet]{}, surfaces: byCase[SurfaceFinish]{}, selections: byCase[Selection]{},
+	return &spaceSources{rooms: byCase[Measurement]{}, needs: byCase[Need]{}, outlets: byCase[Outlet]{}, cabinets: byCase[Cabinet]{}, lights: byCase[Light]{}, surfaces: byCase[SurfaceFinish]{}, selections: byCase[Selection]{},
 		items: byCase[ClientItem]{}, punches: byCase[PunchItem]{}, spots: byCase[PhotoSpot]{}, boards: byCase[SpaceBoard]{}, lines: byCase[domain.LineItem]{}}
 }
 
@@ -110,6 +134,8 @@ func (found *spaceSources) addPlace(named placeRow) {
 		found.outlets.add(caseID, Outlet{OutletSpec: OutletSpec{Space: place, Purpose: detail}})
 	case placeCabinet:
 		found.cabinets.add(caseID, Cabinet{CabinetSpec: CabinetSpec{Space: place, Name: detail}})
+	case placeLight:
+		found.lights.add(caseID, Light{LightSpec: LightSpec{Space: place, Purpose: detail}})
 	case placeSurface:
 		found.surfaces.add(caseID, SurfaceFinish{Space: place})
 	case placeSelection:

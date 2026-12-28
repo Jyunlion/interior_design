@@ -34,10 +34,10 @@ test('a case with many alerts keeps its tabs on the first screen, leads with wha
   const alerts = page.getByRole('region', { name: '這個案件要處理的事' })
   const titles = alerts.locator('.case-alert__title')
 
-  await test.step('the waiting crew comes first, then what is overdue or due by tomorrow, and the button says how much is folded', async () => {
+  await test.step('the waiting crew comes first, then what stops the site by the day after tomorrow, then what is overdue, and the button says how much is folded', async () => {
     await page.goto(`/cases/${caseId}`)
     await expect(alerts.getByRole('button', { name: /^還有 6 件/ })).toBeVisible()
-    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會'])
+    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', 'PVC 管（2 支）', '待辦：問磁磚花色'])
     await page.waitForLoadState('networkidle')
     await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
     await expectNoSidewaysScroll(page)
@@ -46,7 +46,7 @@ test('a case with many alerts keeps its tabs on the first screen, leads with wha
   await test.step('one tap shows the rest by date, and a row opens where it is handled', async () => {
     await alerts.getByRole('button', { name: /^還有 6 件/ }).click()
     await expect(titles).toHaveText([
-      '師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會', 'PVC 管（2 支）', '師傅請款 2 筆', '等業主簽變更單', '待辦：訂燈具', '矽利康（2 支）', '等業主付款 1 筆',
+      '師傅停下來等你回覆 1 件', 'PVC 管（2 支）', '待辦：問磁磚花色', '待辦：約管委會', '師傅請款 2 筆', '等業主簽變更單', '待辦：訂燈具', '矽利康（2 支）', '等業主付款 1 筆',
     ])
     await alerts.getByRole('button', { name: /^PVC 管/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })

@@ -33,9 +33,12 @@ export function hasMaterialContent(form: MaterialForm): boolean {
   return form.photoIds.length > 0 || [form.name, form.spec, form.price, form.leadDays ?? '', form.note].some((text) => text.trim() !== '')
 }
 
+export function materialPrice({ price, unit }: Pick<Material, 'price' | 'unit'>): string {
+  return price > 0 ? [formatMoney(price), unit].filter(Boolean).join('／') : ''
+}
+
 export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'> & { leadDays?: number }): string {
-  const price = material.price > 0 ? [formatMoney(material.price), material.unit].filter(Boolean).join('／') : ''
-  return [material.vendor, price, material.leadDays ? `交期 ${material.leadDays} 天` : ''].filter(Boolean).join('・')
+  return [material.vendor, materialPrice(material), material.leadDays ? `交期 ${material.leadDays} 天` : ''].filter(Boolean).join('・')
 }
 
 export type TradeFilter = { trade: string; count: number }
@@ -57,7 +60,11 @@ export function tradeChoices(materials: Pick<Material, 'trade'>[]): string[] {
   return [...used, ...materialTradeChoices.filter((trade) => !used.some((other) => sameTrade(other, trade)))].slice(0, 8)
 }
 
-export function filterMaterials(materials: Material[], query: string, trade: string): Material[] {
+export type MaterialFind = { query: string; trade: string }
+
+export const everyMaterial: MaterialFind = { query: '', trade: '' }
+
+export function filterMaterials(materials: Material[], { query, trade }: MaterialFind): Material[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return materials.filter((material) => {
     const text = [material.trade, material.name, material.spec, material.vendor, material.vendorContact, material.note].join('\n').toLowerCase()

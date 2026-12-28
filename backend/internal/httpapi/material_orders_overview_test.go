@@ -57,6 +57,32 @@ func TestOpenMaterialOrdersListAllCasesByUrgency(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/material-orders", nil, http.StatusUnauthorized, nil)
 }
 
+func TestOpenMaterialOrdersShowTheFirstPhotoOfTheOrderedSelection(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	first, second := tc.uploadPhoto(caseID), tc.uploadPhoto(caseID)
+	var pictured, plain store.Selection
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Item: "地磚", Spec: "霧面灰", PhotoIDs: []int64{first.ID, second.ID}}, http.StatusCreated, &pictured)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Item: "壁磚", Spec: "亮面白"}, http.StatusCreated, &plain)
+	tc.materialOrder(caseID, store.MaterialOrderInput{Item: "地磚", SelectionID: &pictured.ID})
+	tc.materialOrder(caseID, store.MaterialOrderInput{Item: "壁磚", SelectionID: &plain.ID})
+	tc.materialOrder(caseID, store.MaterialOrderInput{Item: "矽利康"})
+
+	var listed openMaterialOrders
+	tc.do(http.MethodGet, "/api/material-orders", nil, http.StatusOK, &listed)
+	photos := map[string]int64{}
+	for _, order := range listed.Orders {
+		if order.PhotoID != nil {
+			photos[order.Item] = *order.PhotoID
+		}
+	}
+	if len(listed.Orders) != 3 || len(photos) != 1 || photos["地磚"] != first.ID {
+		t.Fatalf("photos = %v of %d orders, want only the tile with %d", photos, len(listed.Orders), first.ID)
+	}
+}
+
 func TestOpenMaterialOrdersQueryCountDoesNotGrowWithCases(t *testing.T) {
 	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)

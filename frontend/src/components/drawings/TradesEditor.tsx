@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CaseDocument } from '../../api/types.ts'
 import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { designApi } from '../../api/design.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { document: CaseDocument; scheduled: string[]; onClose: () => void; onSaved: () => void }
 
@@ -17,7 +18,7 @@ function TradesEditor({ document, scheduled, onClose, onSaved }: Props) {
   async function store(): Promise<boolean> {
     setBusy(true)
     try {
-      await api.setDocumentTrades(document.id, { trades: tradesOf(tags) })
+      await designApi.setDocumentTrades(document.id, { trades: tradesOf(tags) })
       onSaved()
       return true
     } catch (failure) {

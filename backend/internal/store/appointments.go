@@ -34,6 +34,7 @@ type Appointment struct {
 	IntakeID    int64             `json:"intakeId,omitempty"`
 	CaseName    string            `json:"caseName"`
 	CaseAddress string            `json:"-"`
+	IntakePhone string            `json:"-"`
 	StartsOn    string            `json:"startsOn"`
 	StartsAt    string            `json:"startsAt"`
 	Title       string            `json:"title"`

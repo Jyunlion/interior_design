@@ -1,10 +1,11 @@
 import type { CaseClientTodo, MeetingNote } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { meetingTodoMeeting, meetingWaitingDays } from './clientReminders.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
 import { canRemindTodo, remindedRecently } from './clientTodoReminders.ts'
-import { formatDay } from './schedule.ts'
 import { firstDecideDay } from './selectionDecisions.ts'
+import { formatDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export function reminderList(waiting: CaseClientTodo[], today: string): CaseClientTodo[] {
   const named = waiting.filter((todo) => (todo.signFrom ?? '') <= today && !remindedRecently(todo, today))
@@ -25,6 +26,7 @@ function reminderLine(todo: CaseClientTodo, today: string): string {
     case 'needs':
     case 'outlets':
     case 'cabinets':
+    case 'lights':
       return action
     case 'selections':
       return `${action}：${todo.count ?? 0} 項待選${decideText(todo, today)}`
@@ -40,12 +42,12 @@ function reminderLine(todo: CaseClientTodo, today: string): string {
 }
 
 export function combinedReminderMessage(caseData: MessageCase, todos: CaseClientTodo[], link: string, today: string): string {
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」還有 ${todos.length} 件等您看過，麻煩有空時點連結一件一件確認：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」還有 ${todos.length} 件等您看過，麻煩有空時點連結一件一件確認：`,
     ...todos.map((todo, at) => `${at + 1}. ${reminderLine(todo, today)}`),
     '想調整或有疑問都歡迎跟我說，謝謝！',
     link,
-  ].join('\n')
+  ].join('\n'), 'waiting')
 }
 
 export function meetingTodo(note: MeetingNote, today: string): CaseClientTodo {

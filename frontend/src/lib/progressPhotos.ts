@@ -1,7 +1,7 @@
 import type { ClientPhoto, ShareDesignStep, SiteLog, WeeklyReport, WeeklyReportPhoto } from '../api/types.ts'
 import { clientStepDate, currentStepIndex } from './designSchedule.ts'
 import type { SpreadPhoto } from './proposalSpread.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 const stripLength = 10
 

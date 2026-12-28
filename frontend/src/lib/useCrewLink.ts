@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Actions = { make: () => Promise<unknown>; revoke: () => Promise<unknown>; onChanged: () => void }
 

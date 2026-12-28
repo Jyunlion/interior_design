@@ -28,7 +28,7 @@ var outletList = clientList[Outlet, OutletLine]{
 	columns: `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
 	scan:    scanOutlet,
 	restore: restoreOutlet,
-	insert:  insertOutlet,
+	insert:  insertOutlets,
 }
 
 type OutletSpec struct {
@@ -189,7 +189,7 @@ func (s *Store) outletsAfter(ctx context.Context, caseID int64, err error) (Outl
 	if err != nil {
 		return OutletList{}, err
 	}
-	return s.CaseOutlets(ctx, caseID)
+	return answer(s, OutletList{}, func() (OutletList, error) { return s.CaseOutlets(ctx, caseID) })
 }
 
 func (s *Store) AddOutlets(ctx context.Context, caseID int64, input OutletsInput) (OutletList, error) {
@@ -204,14 +204,12 @@ func (s *Store) AddOutlets(ctx context.Context, caseID int64, input OutletsInput
 	return s.outletsAfter(ctx, caseID, addListLines(ctx, s, outletList, caseID, lines))
 }
 
-func insertOutlet(ctx context.Context, tx *Tx, caseID int64, line OutletLine, now string) (int64, error) {
-	var id int64
-	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, added_by_client, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, line.Space, line.Kind, line.Quantity, line.HeightCm, line.Purpose, line.Note, line.AddedByClient, line.AddedByClient, now).Scan(&id); err != nil {
-		return 0, fmt.Errorf("insert outlet: %w", err)
+func insertOutlets(ctx context.Context, tx *Tx, caseID int64, lines []OutletLine, now string) ([]int64, error) {
+	rows := make([][]any, len(lines))
+	for i, line := range lines {
+		rows[i] = []any{caseID, line.Space, line.Kind, line.Quantity, line.HeightCm, line.Purpose, line.Note, line.AddedByClient, line.AddedByClient, now}
 	}
-	return id, nil
+	return addRows(ctx, tx, "outlets", `case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, added_by_client, needs_review, created_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
 }
 
 func restoreOutlet(ctx context.Context, tx *Tx, caseID int64, line OutletLine, now string) error {

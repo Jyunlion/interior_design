@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { api } from '../api/client.ts'
 import type { CrewContact, CrewInsuranceInput } from '../api/types.ts'
 import { insuranceSourceLine, insuranceStatus, insuranceStatusLabel } from '../lib/crewInsurance.ts'
 import { fullDate } from '../lib/dateText.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import CrewInsuranceForm from './CrewInsuranceForm.tsx'
 import '../styles/crew-book.css'
+import { crewsApi } from '../api/crews.ts'
 
 type Props = { contact: CrewContact; onSaved: () => void }
 
@@ -18,7 +18,7 @@ function CrewInsuranceCard({ contact, onSaved }: Props) {
   const source = insuranceSourceLine(insurance)
 
   async function save(input: CrewInsuranceInput) {
-    await api.setCrewInsurance(contact.id, input)
+    await crewsApi.setCrewInsurance(contact.id, input)
     setEditing(false)
     onSaved()
   }

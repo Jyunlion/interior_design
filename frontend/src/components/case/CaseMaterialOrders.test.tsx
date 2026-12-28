@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, MaterialOrder, Selection } from '../../api/types.ts'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
-import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
+import { pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const tile: MaterialOrder = {
   id: 1,
@@ -65,7 +65,7 @@ function stubApi(orders: MaterialOrder[]) {
       if (method === 'DELETE') {
         return Promise.resolve(new Response(null, { status: 204 }))
       }
-      return json(tile)
+      return json(url.endsWith('/asked') ? { orders } : tile)
     }),
   )
   return calls
@@ -78,6 +78,10 @@ function renderOrders(onChanged = vi.fn()) {
     </MemoryRouter>,
   )
   return onChanged
+}
+
+function openRow(row: HTMLElement) {
+  fireEvent.click(within(row).getByRole('button', { expanded: false }))
 }
 
 describe('CaseMaterialOrders', () => {
@@ -96,24 +100,53 @@ describe('CaseMaterialOrders', () => {
     expect(await screen.findByText(/向廠商訂的磁磚/)).toBeInTheDocument()
   })
 
+  it('shows who was already asked and lets the designer take it back', async () => {
+    const calls = stubApi([{ ...tile, crewStartsOn: '2026-12-25', expectedOn: '2026-12-28', warnings: ['late_for_crew'], askedOn: '2026-12-18' }])
+    renderOrders()
+    const row = (await screen.findByText('霧面灰地磚')).closest('li') as HTMLElement
+    expect(within(row).getByText('12/18 問過')).toBeInTheDocument()
+    expect(within(row).queryByRole('link', { name: 'LINE 問廠商：霧面灰地磚' })).toBeNull()
+    openRow(row)
+    fireEvent.click(within(row).getByRole('link', { name: 'LINE 問廠商：霧面灰地磚' }))
+    await vi.waitFor(() => expect(calls.at(-1)).toMatchObject({ url: '/api/material-orders/asked', body: '{"orders":[{"id":1,"askedOn":"2026-12-19"}]}' }))
+    await within(row).findByText('✓ 記下今天問過')
+    pickFromRowMenu('取消「12/18 問過」', { within: row })
+    await vi.waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'PUT', body: '{"orders":[{"id":1,"askedOn":""}]}' }))
+  })
+
   it('shows warnings, the vendor LINE message and one-tap arrival', async () => {
     const calls = stubApi([tile, faucet])
     const onChanged = renderOrders()
     expect(await screen.findByRole('heading', { name: /材料下訂\s*1 項未到/ })).toBeInTheDocument()
     const row = screen.getByText('霧面灰地磚').closest('li') as HTMLElement
-    expect(within(row).getByText('逾期未到 3 天')).toBeInTheDocument()
-    expect(within(row).getByText('到貨晚於進場：泥作 12/15（二）進場')).toBeInTheDocument()
-    const line = within(row).getByRole('link', { name: 'LINE 問廠商' })
+    expect(within(row).getByText('泥作 12/15（二）進場，已經晚 4 天')).toBeInTheDocument()
+    const line = within(row).getByRole('link', { name: 'LINE 問廠商：霧面灰地磚' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('大同建材您好，想確認「林宅」訂的 霧面灰地磚（40 箱） 預計到貨日。')
+    openRow(row)
     fireEvent.click(within(row).getByRole('button', { name: '已到貨：霧面灰地磚' }))
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/material-orders/1/arrived'))).toBe(true)
 
     const arrivedRow = screen.getByText('龍頭').closest('li') as HTMLElement
-    expect(within(arrivedRow).getByText('12/18（五）到貨')).toBeInTheDocument()
-    expect(within(arrivedRow).queryByRole('link', { name: 'LINE 問廠商' })).toBeNull()
+    expect(within(arrivedRow).getByText(/^12\/18（五）到貨/)).toBeInTheDocument()
+    expect(within(arrivedRow).queryByRole('link', { name: /LINE 問廠商/ })).toBeNull()
+    openRow(arrivedRow)
     pickFromRowMenu('改回未到', { within: arrivedRow })
     await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/material-orders/2/reopen'))).toBe(true))
+  })
+
+  it('fills in a missing arrival day from the closed row and keeps the row in place', async () => {
+    const calls = stubApi([{ ...tile, expectedOn: '', crewStartsOn: '2027-01-08', warnings: [] }])
+    const onChanged = renderOrders()
+    const row = (await screen.findByText('霧面灰地磚')).closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '填到貨日：霧面灰地磚' }))
+    expect(within(row).getByRole('link', { name: 'LINE 問廠商：霧面灰地磚' })).toBeInTheDocument()
+    fireEvent.change(within(row).getByLabelText('預計到貨日'), { target: { value: '2027-01-05' } })
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
+    const put = calls.find(({ method }) => method === 'PUT')
+    expect(put?.url).toMatch(/material-orders\/1$/)
+    expect(JSON.parse(put?.body ?? '{}')).toEqual({ item: '霧面灰地磚', vendor: '大同建材', note: '40 箱', trade: '泥作', orderedOn: '2026-12-15', expectedOn: '2027-01-05', selectionId: null })
+    expect(calls.filter(({ url, method }) => method === 'GET' && url.endsWith('/material-orders'))).toHaveLength(1)
   })
 
   it('records an arrived order as a prefilled expense and shows the linked amount', async () => {
@@ -126,7 +159,7 @@ describe('CaseMaterialOrders', () => {
     expect(within(recordedRow).queryByRole('button', { name: /記成支出/ })).toBeNull()
     const row = screen.getByText('霧面灰地磚').closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '記成支出：霧面灰地磚' }))
-    expect(within(row).getByLabelText('付給誰')).toHaveValue('大同建材')
+    expect(await within(row).findByLabelText('付給誰')).toHaveValue('大同建材')
     expect(within(row).getByLabelText('工種（選填）')).toHaveValue('泥作')
     expect(within(row).getByLabelText('備註（選填）')).toHaveValue('霧面灰地磚（40 箱）')
     expect(within(row).getByLabelText('日期')).toHaveValue('2026-12-18')
@@ -183,6 +216,7 @@ describe('CaseMaterialOrders', () => {
     renderOrders()
     expect(await screen.findByText('業主改選「白色亮面」，要跟廠商改單')).toBeInTheDocument()
     expect(screen.getByText('業主還在重選這項，先跟廠商說暫緩')).toBeInTheDocument()
+    openRow(screen.getByText('霧面灰地磚').closest('li') as HTMLElement)
     pickFromRowMenu('編輯', { about: '霧面灰地磚' })
     fireEvent.change(await screen.findByRole('combobox', { name: /^對應的選材/ }), { target: { value: '5' } })
     expect(screen.getByRole('textbox', { name: '品項' })).toHaveValue('壁磚 白色亮面')
@@ -194,7 +228,7 @@ describe('CaseMaterialOrders', () => {
   it('asks before deleting an order', async () => {
     const calls = stubApi([tile])
     renderOrders()
-    await findRowMenu('霧面灰地磚')
+    openRow((await screen.findByText('霧面灰地磚')).closest('li') as HTMLElement)
     pickFromRowMenu('編輯')
     fireEvent.click(screen.getByRole('button', { name: '刪除' }))
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)

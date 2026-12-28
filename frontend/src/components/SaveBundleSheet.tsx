@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { QuoteBundle } from '../api/types.ts'
 import { toLineItems, type DraftItem } from '../lib/items.ts'
 import ErrorText from './ErrorText.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 const maxBundleItems = 60
 
@@ -71,7 +72,7 @@ function SaveBundleSheet({ items, onSaved, onClose }: Props) {
     }
     setBusy(true)
     try {
-      onSaved(await api.createQuoteBundle({ name: name.trim(), items: lineItems }))
+      onSaved(await catalogApi.createQuoteBundle({ name: name.trim(), items: lineItems }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)

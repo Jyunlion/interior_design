@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, Case } from '../../api/types.ts'
 import { agendaPath, bookMeetingPath } from '../../lib/agendaPath.ts'
-import { appointmentDayLabel, appointmentWhen, upcomingAppointments } from '../../lib/appointments.ts'
+import { appointmentWhen } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { appointmentDayLabel, upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 function NextMeeting({ caseData }: { caseData: Case }) {
   const [visits, setVisits] = useState<Appointment[] | null>(null)
@@ -15,7 +17,7 @@ function NextMeeting({ caseData }: { caseData: Case }) {
 
   useFreshLoad(
     caseData.id,
-    () => api.listCaseAppointments(caseData.id),
+    () => casePageApi.listCaseAppointments(caseData.id),
     ({ appointments }) => {
       setVisits(upcomingAppointments(appointments, today))
       setError('')

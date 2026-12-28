@@ -213,7 +213,7 @@ func (a *api) buildCrewScheduleFeed(r *http.Request, token string) (*calendarFee
 	window := &calendarWindow{from: today.AddDate(0, 0, -crewFeedPastDays), to: today.AddDate(0, 0, calendarFutureDays), events: []ical.Event{}}
 	for _, visit := range schedule.Visits {
 		event := crewScheduleEvent(visit, r)
-		event.Busy = true
+		event.Busy = !visit.CalledOff
 		window.add(event)
 	}
 	calendar := ical.Calendar{Name: crewScheduleCalendarName(studio, schedule.CrewName), TimeZone: "Asia/Taipei", Stamp: now, Events: window.events}
@@ -232,6 +232,9 @@ func crewScheduleEvent(visit store.CrewScheduleVisit, r *http.Request) ical.Even
 	summary := fmt.Sprintf("進場｜%s（%s）", visit.Trade, visit.CaseName)
 	status := "尚未確認進場"
 	switch {
+	case visit.CalledOff:
+		summary += "（不用進場了）"
+		status = "設計師說這次不用進場了"
 	case visit.Done:
 		summary += "（已完工）"
 		status = "已回報完工"

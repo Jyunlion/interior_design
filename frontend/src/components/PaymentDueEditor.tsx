@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { todayInTaipei } from '../lib/format.ts'
 import { maxPaymentDueDaysAway, paymentDuePresets } from '../lib/paymentDue.ts'
-import { addDays } from '../lib/schedule.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import '../styles/payment-due.css'
+import { addDays } from '../lib/dateText.ts'
 
 type Props = {
   name: string

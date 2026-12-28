@@ -1,7 +1,7 @@
-import { shareDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
 import { formatDate } from '../../lib/format.ts'
+import { shareDocumentUrl } from '../../api/shareUrls.ts'
 
 function DocumentView({ token, document }: { token: string; document: CaseDocument }) {
   const url = shareDocumentUrl(token)

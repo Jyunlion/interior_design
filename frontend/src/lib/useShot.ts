@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { shrinkPhoto } from './photoResize.ts'
 import { type Shot, shotKeeper, takeShot } from './spotShots.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Keeper = { for: string; keep: () => Promise<void> }
 

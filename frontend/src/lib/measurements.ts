@@ -85,7 +85,15 @@ export function wallCm2(m: SpaceSizes): number | null {
 }
 
 export function doorWidthsCm(m: SpaceSizes): number {
-  return (m.openings ?? []).reduce((sum, opening) => sum + (opening.kind === 'door' ? opening.widthCm * opening.count : 0), 0)
+  return (m.openings ?? []).reduce((sum, opening) => sum + (opening.kind === 'door' && opening.heightCm > 0 ? opening.widthCm * opening.count : 0), 0)
+}
+
+export function openingGap({ kind, widthCm, heightCm }: Pick<MeasurementOpeningInput, 'kind' | 'widthCm' | 'heightCm'>): string {
+  return widthCm > 0 && heightCm > 0 ? '' : `${openingLabels[kind]}還缺${widthCm > 0 ? '高度' : '寬度'}`
+}
+
+export function openingGaps(m: Pick<SpaceSizes, 'openings'>, kinds: OpeningKind[] = ['door', 'window']): string {
+  return [...new Set((m.openings ?? []).filter(({ kind }) => kinds.includes(kind)).map(openingGap))].filter(Boolean).join('、')
 }
 
 export function skirtingCm(m: SpaceSizes): number {
@@ -113,12 +121,16 @@ export type MeasuredSum = {
   tenths: number
   parts: { name: string; tenths: number }[]
   withoutHeight: string[]
+  undeducted: string[]
 }
+
+const wallKinds: readonly MeasurementKind[] = ['wall', 'wallPing', 'floorWall', 'floorWallPing']
 
 export function sumMeasurements(spaces: Measurement[], kind: MeasurementKind): MeasuredSum {
   const { raw, divisor } = conversions[kind]
   const parts: MeasuredSum['parts'] = []
   const withoutHeight: string[] = []
+  const undeducted: string[] = []
   let total = 0
   for (const space of spaces) {
     const value = raw(space)
@@ -128,8 +140,12 @@ export function sumMeasurements(spaces: Measurement[], kind: MeasurementKind): M
     }
     total += value
     parts.push({ name: space.name, tenths: tenths(value / divisor) })
+    const gaps = wallKinds.includes(kind) ? openingGaps(space) : ''
+    if (gaps) {
+      undeducted.push(`${space.name}的${gaps}`)
+    }
   }
-  return { tenths: tenths(total / divisor), parts, withoutHeight }
+  return { tenths: tenths(total / divisor), parts, withoutHeight, undeducted }
 }
 
 export function sumFormula(sum: MeasuredSum, unit: string): string {
@@ -142,8 +158,8 @@ export function sumFormula(sum: MeasuredSum, unit: string): string {
   return `${sum.parts.map((part) => `${part.name}：${formatTenths(part.tenths)}`).join('＋')}＝${total}${rounded}`
 }
 
-export function withoutHeightText(sum: MeasuredSum): string {
-  return sum.withoutHeight.length > 0 ? `${sum.withoutHeight.join('、')}沒填天花高，沒算進去` : ''
+export function leftOutText({ withoutHeight, undeducted }: MeasuredSum): string {
+  return [withoutHeight.length > 0 && `${withoutHeight.join('、')}沒填天花高，沒算進去`, undeducted.length > 0 && `${undeducted.join('、')}，還沒扣`].filter(Boolean).join('；')
 }
 
 export function measurementMetrics(m: SpaceSizes): MeasurementMetrics {
@@ -226,8 +242,8 @@ export function measurementDrafts(items: Measurement[]): MeasurementDraft[] {
     openings: (m.openings ?? []).map((opening) => ({
       key: newKey(),
       kind: opening.kind,
-      width: String(opening.widthCm),
-      height: String(opening.heightCm),
+      width: opening.widthCm > 0 ? String(opening.widthCm) : '',
+      height: opening.heightCm > 0 ? String(opening.heightCm) : '',
       count: String(opening.count),
     })),
   }))
@@ -238,11 +254,20 @@ function centimeters(text: string): number | null {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : null
 }
 
+function sizeOrBlank(text: string): number | null {
+  return text.trim() === '' ? 0 : centimeters(text) || null
+}
+
+export function draftOpeningGap(draft: OpeningDraft): string {
+  const opening = draftOpening(draft)
+  return opening ? openingGap(opening) : ''
+}
+
 function draftOpening(draft: OpeningDraft): MeasurementOpeningInput | null {
-  const widthCm = centimeters(draft.width)
-  const heightCm = centimeters(draft.height)
-  const count = centimeters(draft.count)
-  return widthCm && heightCm && count ? { kind: draft.kind, widthCm, heightCm, count } : null
+  const widthCm = sizeOrBlank(draft.width)
+  const heightCm = sizeOrBlank(draft.height)
+  const count = centimeters(draft.count.trim() || '1')
+  return widthCm === null || heightCm === null || !count || widthCm + heightCm === 0 ? null : { kind: draft.kind, widthCm, heightCm, count }
 }
 
 export function draftMeasurement(draft: MeasurementDraft): MeasurementInput | null {
@@ -271,6 +296,9 @@ function openingError(label: string, opening: OpeningDraft): { error: string; ke
     { field: 'count', name: '數量', limit: maxOpeningCount, unit: '' },
   ] as const
   for (const { field, name, limit, unit } of checks) {
+    if (opening[field].trim() === '') {
+      continue
+    }
     const value = centimeters(opening[field])
     if (value === null || value < 1 || value > limit) {
       return { error: `${label}的${openingLabels[opening.kind]}${name}請填 1 到 ${limit} 的整數${unit}`, key: opening.key, field }

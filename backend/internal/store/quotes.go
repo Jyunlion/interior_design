@@ -281,7 +281,7 @@ func (s *Store) CreateQuote(ctx context.Context, caseID int64, source QuoteCopy)
 	if err != nil {
 		return Quote{}, err
 	}
-	return s.loadQuote(ctx, id)
+	return answer(s, Quote{ID: id}, func() (Quote, error) { return s.loadQuote(ctx, id) })
 }
 
 func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, source QuoteCopy) (int64, error) {
@@ -326,7 +326,7 @@ func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, sourc
 	if err != nil {
 		return 0, fmt.Errorf("insert quote: %w", err)
 	}
-	if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+	if err := addItems(ctx, tx, ownerQuote, id, items); err != nil {
 		return 0, err
 	}
 	areaCheck, err := copiedAreaCheck(ctx, tx, source.FromQuoteID, items)
@@ -366,6 +366,7 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 	if err != nil {
 		return Quote{}, err
 	}
+	var total int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
@@ -378,54 +379,61 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		if err != nil {
 			return err
 		}
-		var oldTotal int64
-		var taxRate int
-		var creditWanted bool
-		if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted); err != nil {
-			return fmt.Errorf("load quote total: %w", err)
-		}
-		if update.TaxRate != nil {
-			if !domain.ValidTaxRate(*update.TaxRate) {
-				return fmt.Errorf("%w: tax rate must be 0 or %d", ErrInvalid, domain.BusinessTaxPercent)
-			}
-			taxRate = *update.TaxRate
-		}
-		if update.ApplyDesignCredit != nil {
-			creditWanted = *update.ApplyDesignCredit
-		}
-		credit, err := quoteDesignCredit(ctx, tx, caseID, creditWanted)
-		if err != nil {
-			return err
-		}
-		amounts := domain.QuoteAmountsOf(items, discount, credit.agreed, taxRate)
-		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
-			amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id); err != nil {
-			return fmt.Errorf("update quote total: %w", err)
-		}
-		if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
-			return err
-		}
-		if terms != nil {
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET terms = ? WHERE id = ?`, *terms, id); err != nil {
-				return fmt.Errorf("update quote terms: %w", err)
-			}
-		}
-		if err := saveExclusions(ctx, tx, id, exclusions); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, s.timestamp())
+		update.Items, update.Terms, update.Exclusions = items, terms, exclusions
+		total, err = s.writeQuoteItems(ctx, tx, id, caseID, discount, update)
+		return err
 	})
 	if err != nil {
 		return Quote{}, err
 	}
-	return s.loadQuote(ctx, id)
+	return answer(s, Quote{ID: id, Total: total}, func() (Quote, error) { return s.loadQuote(ctx, id) })
+}
+
+func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discount int64, update QuoteUpdate) (int64, error) {
+	var oldTotal int64
+	var taxRate int
+	var creditWanted bool
+	if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted); err != nil {
+		return 0, fmt.Errorf("load quote total: %w", err)
+	}
+	if update.TaxRate != nil {
+		if !domain.ValidTaxRate(*update.TaxRate) {
+			return 0, fmt.Errorf("%w: tax rate must be 0 or %d", ErrInvalid, domain.BusinessTaxPercent)
+		}
+		taxRate = *update.TaxRate
+	}
+	if update.ApplyDesignCredit != nil {
+		creditWanted = *update.ApplyDesignCredit
+	}
+	credit, err := quoteDesignCredit(ctx, tx, caseID, creditWanted)
+	if err != nil {
+		return 0, err
+	}
+	amounts := domain.QuoteAmountsOf(update.Items, discount, credit.agreed, taxRate)
+	items, err := s.placeSelectionPrices(ctx, tx, caseID, id, update.Items)
+	if err != nil {
+		return 0, err
+	}
+	if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+		return 0, err
+	}
+	tx.later(`UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
+		amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id)
+	if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
+		return 0, err
+	}
+	if update.Terms != nil {
+		tx.later(`UPDATE quotes SET terms = ? WHERE id = ?`, *update.Terms, id)
+	}
+	if err := saveExclusions(ctx, tx, id, update.Exclusions); err != nil {
+		return 0, err
+	}
+	return amounts.Total, touchCase(ctx, tx, caseID, s.timestamp())
 }
 
 func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
-	content, err := s.quoteClientContent(ctx, id)
+	var token string
+	content, err := s.contentIfWithdrawnBefore(ctx, id)
 	if err != nil {
 		return Quote{}, err
 	}
@@ -459,16 +467,12 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ?,
+			tx.later(`UPDATE quotes SET sent_at = ?, valid_until = ?,
 				   content_changed_at = CASE WHEN withdrawn_content NOT IN ('', ?) THEN ? ELSE content_changed_at END WHERE id = ?`,
-				now, s.daysFromToday(days), content, now, id); err != nil {
-				return fmt.Errorf("record quote sent time: %w", err)
-			}
+				now, s.daysFromToday(days), content, now, id)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteSent, id); err != nil {
-			return fmt.Errorf("mark quote sent: %w", err)
-		}
-		if _, err := ensureShareLink(ctx, tx, caseID, ShareQuote, id, now); err != nil {
+		tx.later(`UPDATE quotes SET status = ? WHERE id = ?`, QuoteSent, id)
+		if token, err = ensureShareLink(ctx, tx, caseID, ShareQuote, id, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -476,7 +480,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 	if err != nil {
 		return Quote{}, err
 	}
-	return s.loadQuote(ctx, id)
+	return answer(s, Quote{ID: id, ShareToken: token}, func() (Quote, error) { return s.loadQuote(ctx, id) })
 }
 
 func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
@@ -519,17 +523,8 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 		return Quote{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		caseID, status, err := quoteState(ctx, tx, id)
+		caseID, err := s.lockQuoteToConfirm(ctx, tx, id)
 		if err != nil {
-			return err
-		}
-		if status == QuoteSuperseded {
-			return fmt.Errorf("%w: the quote is being replaced by a newer version", ErrContentChanged)
-		}
-		if status != QuoteSent {
-			return fmt.Errorf("%w: quote is not awaiting confirmation", ErrWrongState)
-		}
-		if err := s.ensureQuoteValid(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := ensureDesignCreditCurrent(ctx, tx, id); err != nil {
@@ -545,12 +540,8 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 			return err
 		}
 		now := s.timestamp()
-		_, err = tx.ExecContext(ctx,
-			`UPDATE quotes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+		tx.later(`UPDATE quotes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
 			QuoteConfirmed, now, name, by.IP, by.UserAgent, id)
-		if err != nil {
-			return fmt.Errorf("confirm quote: %w", err)
-		}
 		if err := saveSignature(ctx, tx, SignQuote, id, caseID, by.Signature, now); err != nil {
 			return err
 		}
@@ -559,7 +550,7 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 	if err != nil {
 		return Quote{}, err
 	}
-	return s.loadQuote(ctx, id)
+	return answer(s, Quote{ID: id}, func() (Quote, error) { return s.loadQuote(ctx, id) })
 }
 
 func quoteState(ctx context.Context, tx *Tx, id int64) (int64, QuoteStatus, error) {
@@ -617,10 +608,10 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source Q
 	}
 	if source.WithApprovedChanges {
 		scope, err := loadFinalScope(ctx, tx, sourceCaseID, source.FromQuoteID)
-		return withoutListSources(scope.items), scope.quoteID, err
+		return copiedElsewhere(scope.items), scope.quoteID, err
 	}
 	items, err := loadItems(ctx, tx, ownerQuote, source.FromQuoteID)
-	return withoutListSources(items), source.FromQuoteID, err
+	return copiedElsewhere(items), source.FromQuoteID, err
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
@@ -644,10 +635,8 @@ func copiedTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQu
 	case latestID.Valid:
 		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE id = ?`, latestID.Int64).Scan(&terms)
 	default:
-		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE terms <> '' ORDER BY created_at DESC, id DESC LIMIT 1`).Scan(&terms)
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.DefaultQuoteTerms, nil
-		}
+		next, err := newCaseTerms(ctx, tx)
+		return next.Terms, err
 	}
 	if err != nil {
 		return "", fmt.Errorf("load starting terms: %w", err)
@@ -669,6 +658,9 @@ type QuoteSource struct {
 	ApprovedChangeOrders int   `json:"approvedChangeOrders"`
 	FinalTotal           int64 `json:"finalTotal"`
 	FinalItemCount       int   `json:"finalItemCount"`
+
+	HouseType IntakeHouseType `json:"houseType"`
+	Rank      int             `json:"rank"`
 }
 
 const maxQuoteSources = 30
@@ -701,6 +693,9 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate quote sources: %w", err)
+	}
+	if err := s.rankQuoteSources(ctx, excludeCaseID, sources); err != nil {
+		return nil, err
 	}
 	return sources, s.addFinalScopes(ctx, sources)
 }

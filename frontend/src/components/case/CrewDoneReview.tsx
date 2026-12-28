@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, photoUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
 import {
   crewDoneConfirmedMessage,
@@ -20,11 +19,16 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import CrewMemoForm from '../crews/CrewMemoForm.tsx'
+import SavedLine from '../SavedLine.tsx'
 import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
 import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -48,7 +52,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
       return
     }
     setBusy(true)
-    const ok = await run(() => api.requestCrewRework(assignment.id, { note: trimmed, photoIds }))
+    const ok = await run(() => visitsApi.requestCrewRework(assignment.id, { note: trimmed, photoIds }))
     setBusy(false)
     if (ok) {
       onSent(trimmed)
@@ -122,6 +126,7 @@ function CrewDoneReview({ assignment, run }: Props) {
   const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
   const [unprepared, setUnprepared] = useState<Omit<Reply, 'token'> | null>(null)
+  const [memo, setMemo] = useState<{ text: string; saved: boolean } | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
     return null
@@ -130,11 +135,12 @@ function CrewDoneReview({ assignment, run }: Props) {
   function clearReply() {
     setReply(null)
     setUnprepared(null)
+    setMemo(null)
   }
 
   async function showReply(title: string, message: (link: string) => string) {
     setUnprepared(null)
-    const link = await api.crewAssignmentLink(assignment.id).catch(() => null)
+    const link = await casePageApi.crewAssignmentLink(assignment.id).catch(() => null)
     if (link) {
       setReply({ title, message, token: link.token })
     } else {
@@ -179,27 +185,32 @@ function CrewDoneReview({ assignment, run }: Props) {
 
   async function confirm() {
     setAsking(null)
-    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))) {
+    let written = ''
+    const store = async () => {
+      written = (await visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: true })).crewMemo ?? ''
+    }
+    if (await run(store)) {
       setReworking(false)
+      setMemo(assignment.crewName ? { text: written, saved: false } : null)
       await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
     }
   }
 
   async function undo() {
     clearReply()
-    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
+    await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
   }
 
   async function reopenForRework() {
     clearReply()
-    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
+    if (await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
       setReworking(true)
     }
   }
 
   async function acceptChange() {
     clearReply()
-    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
+    await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
   }
 
   const change = assignment.doneChange
@@ -292,6 +303,10 @@ function CrewDoneReview({ assignment, run }: Props) {
       {reply && (
         <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
       )}
+      {memo && !memo.saved && state === 'confirmed' && (
+        <CrewMemoForm assignmentId={assignment.id} crewName={assignment.crewName} initial={memo.text} skipLabel="不用" onSaved={(text) => setMemo({ text, saved: true })} onSkip={() => setMemo(null)} />
+      )}
+      <SavedLine text={memo?.saved ? '記下了，下次選師傅時會看到' : ''} />
       {unprepared && <LoadRetryNotice text={`「${unprepared.title}」的訊息沒準備好，還沒傳給師傅。`} onRetry={() => void showReply(unprepared.title, unprepared.message)} />}
     </section>
   )

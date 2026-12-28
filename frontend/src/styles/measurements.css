@@ -123,3 +123,17 @@
 .page--picking.page--with-bar:has(.action-bar__status:not(:empty)) {
   padding-bottom: calc(var(--bar-height) + 200px + env(safe-area-inset-bottom));
 }
+
+.measure-opening__gap {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.measure-filled {
+  max-width: var(--content-width);
+  margin: 0 auto 10px;
+}
+
+.page--with-bar:has(.measure-filled) {
+  padding-bottom: calc(var(--bar-height) + 120px + env(safe-area-inset-bottom));
+}

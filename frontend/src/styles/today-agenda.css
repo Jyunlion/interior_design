@@ -7,7 +7,7 @@
 }
 
 .today-agenda__head > .section-title {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: 1.0625rem;
 }
 
@@ -35,4 +35,38 @@
 
 .today-agenda__main {
   flex: 1;
+}
+
+.today-agenda__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 0;
+}
+
+.today-agenda__next > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.today-agenda__wrap-up {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.today-agenda__wrap-up strong {
+  margin-right: 8px;
+  color: var(--primary);
+  font-size: 1rem;
 }

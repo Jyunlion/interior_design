@@ -1,4 +1,3 @@
-import { api } from '../api/client.ts'
 import { quickApi } from '../api/quick.ts'
 import { todayInTaipei } from './format.ts'
 import { savePendingPhoto } from './pendingPhotos.ts'
@@ -8,6 +7,7 @@ import { dropQuickDraft, loadQuickDraft, newQuickDraft, photoScopeOf, saveQuickD
 import { canSendLater, sendWaitingDrafts } from './quickSend.ts'
 import { announceRecorded } from './recorded.ts'
 import { currentLogin } from './sessionHint.ts'
+import { photosApi } from '../api/photos.ts'
 
 type Target = { id: number; name: string }
 
@@ -38,7 +38,7 @@ export function shotKeeper(target: Target, spot: { id: number; name: string }, {
       return
     }
     if (value.photoIds.length === 0) {
-      value.photoIds = [(await api.uploadPhoto(target.id, file)).id]
+      value.photoIds = [(await photosApi.uploadPhoto(target.id, file)).id]
     }
     const content = contentToSend({ ...draft, value })
     if (content) {

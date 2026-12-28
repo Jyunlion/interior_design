@@ -1,20 +1,27 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { todayInTaipei } from '../../lib/format.ts'
+import { newPhotoPath } from '../../lib/caseDimensions.ts'
+import { handOverPhoto } from '../../lib/measureHandoff.ts'
+import { lastCaseKey } from '../../lib/quickDraftKeys.ts'
 import { newQuickDraft, quickKinds, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
 import { useQuickCases } from '../../lib/useQuickCases.ts'
+import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import QuickCaseBar from './QuickCaseBar.tsx'
 import QuickMenu from './QuickMenu.tsx'
 import QuickStep, { type QuickRecord } from './QuickStep.tsx'
 import '../../styles/quick-capture.css'
+import { errorMessage } from '../../api/request.ts'
+import { store } from '../../lib/deviceStore.ts'
 
 export type QuickCaptureSheetProps = {
   opener: RefObject<HTMLElement | null>
   pageCase?: { id: number; name: string }
+  start?: QuickDraft
   onClose: () => void
   onLeave: () => void
 }
@@ -23,12 +30,14 @@ type Step = { draft: QuickDraft; files: File[] }
 
 const titles: Record<QuickKind, string> = { ...quickKinds, log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失' }
 
-function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureSheetProps) {
+function QuickCaptureSheet({ opener, pageCase, start: unfinished, onClose, onLeave }: QuickCaptureSheetProps) {
   const [today] = useState(todayInTaipei)
   const { cases, chosen, phase, choose, reload } = useQuickCases(pageCase)
-  const [step, setStep] = useState<Step | null>(null)
+  const [step, setStep] = useState<Step | null>(unfinished ? { draft: unfinished, files: [] } : null)
   const [record, setRecord] = useState<QuickRecord | null>(null)
   const [picking, setPicking] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
   const sheet = useRef<HTMLDivElement>(null)
   const target = chosen ?? (step && { id: step.draft.caseId, name: step.draft.caseName, today: '' }) ?? undefined
   useKeyboardInset(sheet)
@@ -45,6 +54,22 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
     if (chosen) {
       show({ draft: newQuickDraft(kind, chosen, today), files })
     }
+  }
+
+  async function measure(photo: File) {
+    if (!chosen) {
+      return
+    }
+    setError('')
+    try {
+      await handOverPhoto(chosen, photo)
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return
+    }
+    store(lastCaseKey, { id: chosen.id })
+    onLeave()
+    void navigate(newPhotoPath(chosen.id), { replace: true })
   }
 
   function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
@@ -117,12 +142,14 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
                   chosen={chosen}
                   today={today}
                   onStart={start}
+                  onMeasure={(photo) => void measure(photo)}
                   onContinue={(draft) => {
                     choose(draft.caseId)
                     show({ draft, files: [] })
                   }}
                 />
               )}
+              <ErrorText message={error} reveal />
             </div>
           </>
         )}

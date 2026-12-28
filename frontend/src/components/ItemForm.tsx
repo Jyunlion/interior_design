@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CatalogItem, Measurement } from '../api/types.ts'
-import { grossMargin, withPercent } from '../lib/expenses.ts'
+import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { fieldIssue } from '../lib/itemIssues.ts'
 import { draftMargin, type DraftItem, type ItemField } from '../lib/items.ts'
@@ -14,6 +14,7 @@ import MeasurementPicker from './MeasurementPicker.tsx'
 import Money from './Money.tsx'
 import MoneyField from './MoneyField.tsx'
 import MoneyReading from './MoneyReading.tsx'
+import { grossMargin } from '../lib/profitDrop.ts'
 
 export type FieldAlert = { key: string; field: ItemField; seq: number }
 

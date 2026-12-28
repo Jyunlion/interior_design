@@ -1,7 +1,6 @@
 import type { ScheduledCrew, WorkCalendar } from '../api/types.ts'
 import { bookingConflicts } from './crews.ts'
-import { monthName } from './dateText.ts'
-import { addDays, formatDayRange } from './schedule.ts'
+import { monthName, addDays, formatDayRange } from './dateText.ts'
 import { type BoardDay, type BoardVisit, bookCrewPath, canExtend, canMove, extendedDates, movedDates, type VisitDates } from './scheduleBoard.ts'
 import { crewCalendar, offReason, workingDaysBetween } from './workCalendar.ts'
 
@@ -68,7 +67,7 @@ export function proposedSpan({ crew, dates }: ProposedVisit, calendar: WorkCalen
   if (days.length === 0) {
     return null
   }
-  const own = crewCalendar(calendar, crew.sundayWork)
+  const own = crewCalendar(calendar, crew.sundayWork, crew.coveredDays)
   return {
     start: board.indexOf(days[0]),
     span: days.length,
@@ -107,7 +106,7 @@ export function datesWithLength({ startsOn, endsOn }: VisitDates, workDays: numb
 }
 
 export function workDaysOf(crew: ScheduledCrew, calendar: WorkCalendar | undefined, { startsOn, endsOn }: VisitDates): number {
-  return workingDaysBetween(crewCalendar(calendar, crew.sundayWork), startsOn, endsOn)
+  return workingDaysBetween(crewCalendar(calendar, crew.sundayWork, crew.coveredDays), startsOn, endsOn)
 }
 
 export type MonthSpan = { label: string; start: number; span: number }

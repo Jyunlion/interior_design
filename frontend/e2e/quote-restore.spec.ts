@@ -2,13 +2,16 @@ import { expect, test } from './fixtures.ts'
 import { addBlankItem, logIn } from './designer.ts'
 import { failedApiCalls, uniqueSuffix } from './journey.ts'
 
-test('adding a blank item reuses the untouched first row, and a restored draft opens no row until saving stops at the unnamed one', async ({ page }) => {
+test('an empty quote starts without a row, adding a blank item reuses the untouched one, and a restored draft opens no row until saving stops at the unnamed one', async ({ page }) => {
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const created = await (await page.request.post('/api/cases', { data: { name: `E2E 還原報價 ${uniqueSuffix()}`, clientName: '林小姐', clientPhone: '0912-345-678', address: '' } })).json()
   const quote = await (await page.request.post(`/api/cases/${created.id}/quotes`)).json()
 
   await page.goto(`/quotes/${quote.id}`)
+  await expect(page.getByRole('heading', { name: '這份報價從哪裡開始？' })).toBeVisible()
+  await expect(page.locator('.item-row')).toHaveCount(0)
+  await page.getByRole('button', { name: '從空白開始' }).click()
   await expect(page.getByLabel('項目名稱')).toBeVisible()
   await page.getByLabel(/備註與條款/).fill('付款三期')
   await addBlankItem(page)

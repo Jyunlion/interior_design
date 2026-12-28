@@ -1,14 +1,13 @@
-import { shareProgressSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, Quote, ShareAgreedProposal, ShareConfirmedList, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
-import { changeAmountText } from '../../lib/clientMessages.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatDate, changeAmountText } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import QuoteView from './QuoteView.tsx'
 import ShareFold from './ShareFold.tsx'
+import { shareProgressSignatureUrl } from '../../api/shareUrls.ts'
 
 type Progress = NonNullable<ShareView['progress']>
 

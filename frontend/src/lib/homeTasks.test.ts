@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
-import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, urgentTasks, type HomePlace } from './homeTasks.ts'
-import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
+import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, totalTitle, urgentTasks, type HomePlace } from './homeTasks.ts'
+import { addDays } from './dateText.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { todayTaskOrder } from './taskOrder.ts'
 
 const today = '2026-12-22'
 
@@ -16,12 +18,19 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary> = {}, 
 
 const lin = (summary: Partial<CaseSummary>, extra: Partial<Case> = {}) => makeCase(7, '林宅', summary, extra)
 
+const visit = { trade: '水電', crewName: '阿明' }
+const asked = (startsOn: string, wantsStartsOn: string, assignmentId = 3) => ({ ...visit, assignmentId, startsOn, endsOn: startsOn, wantsStartsOn })
+const untold = (startsOn: string, knownStartsOn: string, assignmentId = 3) => ({ ...visit, assignmentId, startsOn, endsOn: startsOn, knownStartsOn })
+
 type Expected = [group: TaskGroup, place: HomePlace, title: string, c: Case]
 
 const oneCase: Expected[] = [
   ['crewIssuesWaiting', 'now', '師傅停下來等你回覆 1 件', lin({ openCrewIssues: 1, waitingCrewIssues: 1 })],
   ['crewChangeDrafts', 'now', '草稿還沒傳給業主，師傅停工中 1 張', lin({ crewChangeDrafts: [4] })],
   ['crewResults', 'now', '業主已回覆，還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
+  ['crewReschedules', 'now', '水電 阿明 要改期：12/26（六）想改到 1/4（一）', lin({ crewReschedules: [asked('2026-12-26', '2027-01-04')] })],
+  ['standInAnswers', 'now', '水電 12/26（六）：阿土可以，要改到 1/4（一）', lin({ standInAnswers: [{ assignmentId: 3, trade: '水電', crewName: '阿土', startsOn: '2026-12-26', endsOn: '2026-12-26', answer: 'other_dates', answerStartsOn: '2027-01-04' }] })],
+  ['crewDatesUntold', 'prepare', '還沒告訴水電 阿明：12/25（五）改到 1/4（一）', lin({ crewDatesUntold: [untold('2027-01-04', '2026-12-25')] })],
   ['overduePayments', 'now', '請款逾期 12 天（2 筆）', lin({ overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2 })],
   ['transferReports', 'now', '業主已回報匯款，待確認 1 筆', lin({ pendingTransferReports: 1 })],
   ['transferReports', 'now', '業主已回報匯款，待確認 1 筆', lin({ overduePaymentsCount: 1, overdueTransferReported: 1 })],
@@ -41,13 +50,14 @@ const oneCase: Expected[] = [
   ['workOrders', 'now', '師傅說發包單不對 1 份', lin({ workOrdersQuestioned: [8] })],
   ['addedWork', 'prepare', '做完又追加，還沒排師傅 1 項', lin({ addedAfterDone: [{ trade: '木作', changeOrders: [2] }] })],
   ['crewDone', 'reply', '師傅完工待確認 1 項', lin({ crewDoneToConfirm: 1 })],
+  ['defectReports', 'now', '業主圈了要修的地方 2 處', lin({ openDefectReports: 2 })],
   ['repairs', 'reply', '業主報修 1 項', lin({ openRepairs: 1 })],
   ['delayRisk', 'prepare', '林宅・可能延誤', lin({ delayRisks: [{ kind: 'finishSoon', finishOn: '2026-12-30', workdaysLeft: 6, unfinished: 2 }] })],
   ['crewReadiness', 'prepare', '林宅・進場前還缺東西', lin({ crewReadiness: [{ assignmentId: 3, trade: '泥作', startsOn: '2026-12-26', gaps: [{ kind: 'selections', names: ['地磚'], sent: true }] }] })],
   ['drawingUpdates', 'prepare', '施工內容改了，師傅還沒看過 1 組', lin({ unseenCrewChanges: [{ assignmentId: 3, trade: '木作', startsOn: '2026-12-26', sections: ['standards'] }] as unknown as CaseSummary['unseenCrewChanges'] })],
   ['selectionsToOrder', 'prepare', '選材該下訂：地磚', lin({ selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: '2027-01-08', orderBy: '2026-12-25' }] })],
   ['selectionsToRedo', 'now', '業主都不喜歡，要補新選項 1 項', lin({ selectionsToRedo: 1 })],
-  ['selectionsToPrice', 'send', '業主選的有價差，還沒開變更單 1 項', lin({ selectionsToPrice: 1 })],
+  ['selectionsToPrice', 'send', '業主選的比報價貴，還沒放進報價 1 項', lin({ selectionsToPrice: 1, selectionPrices: [{ id: 9, owed: 18000 }] })],
   ['changeDrafts', 'send', '變更單草稿還沒傳給業主 1 張', lin({ changeDrafts: [5] })],
   ['changeTotal', 'send', '追加減已超過原報價 20%', lin({ changeOrderWarning: true })],
   ['quoteCredit', 'send', '設計費折抵變了，報價要更新才能簽 1 份', lin({ outdatedCreditQuotes: [6], clientTodos: 1 })],
@@ -60,6 +70,7 @@ const oneCase: Expected[] = [
   ['punch', 'other', '驗收缺失 3 項', lin({ openPunchItems: 3 })],
   ['warrantyCheckin', 'other', '保固 10 天後到期：林宅', lin({ warrantyCheckinDue: 1 }, { warranty: { startsOn: '2026-01-01', endsOn: '2027-01-01', daysLeft: 10, status: 'expiring' } })],
   ['crewInsurance', 'other', '師傅意外險快到期 1 位', lin({ crewInsuranceDue: 1 })],
+  ['keysToCollect', 'other', '該收回的鑰匙：王師傅的大門鑰匙', lin({ keysToCollect: [{ holder: { kind: 'crew', name: '王師傅' }, names: ['大門鑰匙'], quantity: 1 }] })],
   ['weeklyReport', 'send', '本週進度還沒傳 1 案', lin({ weeklyReport: { due: true } })],
   ['feedback', 'other', '驗收滿 7 天還沒留回饋 1 案', lin({ feedbackDue: 1 })],
   ['invoiceReady', 'other', '可以開發票了：1 筆收款已有業主發票資訊', lin({ invoiceReady: 1 })],
@@ -82,7 +93,7 @@ describe('every kind of reminder has a place on home', () => {
   it.each(oneCase)('%s goes to %s as %s', (group, place, title, c) => {
     const tasks = homeTasks({ cases: [c] }, today)
     expect(tasks.map((task) => [task.group, task.place, task.items[0].title])).toEqual([[group, place, title]])
-    expect(tasks[0].items[0].to).toMatch(/^\/(cases\/7|change-orders\/\d|quotes\/6|money)/)
+    expect(tasks[0].items[0].to).toMatch(/^\/(cases\/7|schedule\/3\/stand-in|change-orders\/\d|quotes\/6|money)/)
   })
 
   it('late finish day, to-dos, payables, refunds, notices and leads too', () => {
@@ -95,16 +106,38 @@ describe('every kind of reminder has a place on home', () => {
         overpayments: [{ caseId: 7, caseName: '林宅', amount: 4000 }],
         notices: [notice(2, '2026-12-30'), resuming],
         leads: [lead],
+        weekCrews: ['阿木', '阿水'],
       },
       today,
     )
     const places = Object.fromEntries(all.map(({ group, place }) => [group, place]))
-    expect(places).toEqual({ payables: 'now', todos: 'now', lateFinish: 'now', overpayments: 'other', stopNotice: 'other', resume: 'other', leads: 'other' })
+    expect(places).toEqual({ payables: 'now', todos: 'now', lateFinish: 'now', overpayments: 'other', stopNotice: 'other', resume: 'other', leads: 'other', crewWeek: 'prepare' })
     expect(all.find(({ group }) => group === 'lateFinish')?.items[0].title).toBe('超過預計完工 9 天')
   })
 
+  it('names the crews without next week\'s plan, first thing on Sunday', () => {
+    const planOn = (day: string) => homeTasks({ cases: [], weekCrews: ['阿木', '阿水', '阿漆'] }, day)[0]
+    expect(planOn('2026-12-18')).toMatchObject({ place: 'prepare', task: { label: '下週行程還有 3 位師傅沒傳', detail: '阿木、阿水 等 3 位', to: '/schedule/week' } })
+    expect(planOn('2026-12-20').place).toBe('now')
+  })
+
+  it('names the vendors whose samples are due, late ones together with what is due today', () => {
+    const due = [
+      { vendor: '冠軍建材', count: 3, returnOn: addDays(today, -2) },
+      { vendor: '森木', count: 1, returnOn: addDays(today, 2) },
+    ]
+    const [both] = homeTasks({ cases: [], samples: due }, today)
+    expect(both).toMatchObject({ place: 'now', unit: '家', task: { label: '該還樣品 2 家', detail: '冠軍建材、森木', to: '/catalog/materials/samples' } })
+    expect(both.items.map(({ title, detail, dueOn }) => [title, detail, dueOn])).toEqual([
+      ['該還 冠軍建材 的樣品 3 件', '逾期 2 天', today],
+      ['該還 森木 的樣品 1 件', expect.stringContaining('要還'), addDays(today, 2)],
+    ])
+    const [later] = keepItems([both], (_, { key }) => key === 'samples-森木', { cases: [], samples: due }, today)
+    expect(later).toMatchObject({ place: 'other', task: { label: '該還 森木 的樣品 1 件' } })
+  })
+
   it('leaves no kind without a sample here', () => {
-    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads'])
+    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek', 'samplesDue'])
     expect([...covered].sort()).toEqual([...todayTaskOrder].sort())
     expect(Object.keys(taskPlaces).sort()).toEqual([...todayTaskOrder].sort())
   })
@@ -132,8 +165,9 @@ describe('what is due by tomorrow comes first', () => {
     expect(place(summary)).toBe('now')
   })
 
-  it('leaves what is due the day after in its group', () => {
-    expect(place({ openCrewRequests: 1, nextCrewRequest: { item: '矽利康', neededOn: '2026-12-24' } })).toBe('reply')
+  it('leaves what is due the day after in its group, unless work on site needs it', () => {
+    expect(place({ openCrewRequests: 1, nextCrewRequest: { item: '矽利康', neededOn: '2026-12-24' } })).toBe('now')
+    expect(place({ openCrewRequests: 1, nextCrewRequest: { item: '矽利康', neededOn: '2026-12-25' } })).toBe('reply')
     expect(place({ designStepsDue: [{ name: '提案', dueOn: '2026-12-24' }] })).toBe('send')
     expect(place({ clientRemindsDue: 1, quoteExpiresInDays: 2 })).toBe('client')
     expect(homeTasks({ cases: [], notices: [notice(2, '2026-12-23')] }, today)[0].place).toBe('now')
@@ -164,6 +198,69 @@ describe('several cases with the same thing', () => {
       ['待辦：約管委會（逾期 2 天）', '/cases/7#case-todos'],
       ['待辦：訂燈具（今天）', '/cases/7#case-todos'],
     ])
+  })
+})
+
+describe('what stops work within two days comes before what has waited long', () => {
+  const old = { openClientRequests: 1, waitingSince: { clientReplies: '2026-11-10' } }
+  const groups = (summary: Partial<CaseSummary>, todos: Todo[] = []) => homeTasks({ cases: [lin({ ...old, ...summary })], todos }, today).map(({ group }) => group)
+  const missing = (startsOn: string) => ({ crewReadiness: [{ assignmentId: 5, trade: '泥作', startsOn, gaps: [{ kind: 'material' as const, names: ['水泥'] }] }] })
+
+  it('a crew that wants another day outranks a client who has waited 42 days, and leads to the visit', () => {
+    const tasks = homeTasks({ cases: [lin({ ...old, crewReschedules: [asked('2026-12-23', '2026-12-28')], waitingSince: { ...old.waitingSince, crewReschedules: today } })], todos: [todo(1, '約管委會', '2026-12-01')] }, today)
+    expect(tasks.map(({ group }) => group)).toEqual(['crewReschedules', 'todos', 'clientReplies'])
+    expect(tasks[0].items[0]).toMatchObject({ to: '/cases/7?tab=schedule#schedule-3', detail: '林宅', dueOn: '2026-12-23' })
+    expect(groups({ crewReschedules: [asked('2026-12-26', '2027-01-04')] }, [todo(1, '約管委會', today)])).toEqual(['todos', 'crewReschedules', 'clientReplies'])
+    expect(groups({ crewReschedules: [asked('2027-01-20', '2027-01-25')] })).toEqual(['clientReplies', 'crewReschedules'])
+  })
+
+  it('orders the requests by how soon the visit is, whichever of the two days comes first', () => {
+    const cases = [makeCase(1, '林宅', { crewReschedules: [asked('2026-12-28', '2026-12-30')] }), makeCase(2, '陳宅', { crewReschedules: [asked('2026-12-31', '2027-01-05', 8), asked('2026-12-24', '2027-01-05', 9)] }), makeCase(3, '王宅', { crewReschedules: [asked('2027-01-10', '2026-12-23')] })]
+    const [task] = homeTasks({ cases }, today)
+    expect(task.items.map(({ caseId, title }) => [caseId, title])).toEqual([
+      [3, '水電 阿明 要改期：1/10（日）想改到 12/23（三）'],
+      [2, '水電 阿明 要改期：12/24（四）想改到 1/5（二）（共 2 組）'],
+      [1, '水電 阿明 要改期：12/28（一）想改到 12/30（三）'],
+    ])
+    expect(task.items[1].to).toBe('/cases/2?tab=schedule#schedule-9')
+  })
+
+  it('missing material, a changed date nobody told and things asked for by the day after tomorrow too', () => {
+    expect(groups(missing('2026-12-24'))).toEqual(['crewReadiness', 'clientReplies'])
+    expect(groups(missing('2026-12-25'))).toEqual(['clientReplies', 'crewReadiness'])
+    expect(groups({ crewDatesUntold: [untold('2027-01-04', '2026-12-23')] })).toEqual(['crewDatesUntold', 'clientReplies'])
+    expect(groups({ openCrewRequests: 1, nextCrewRequest: { item: '矽利康', neededOn: '2026-12-24' } })).toEqual(['crewRequests', 'clientReplies'])
+    expect(groups({ crewDatesUntold: [untold('2027-01-12', '2027-01-04')] })).toEqual(['clientReplies'])
+  })
+
+  it('still keeps a standstill first and what a crew on site lacks behind the answers', () => {
+    expect(groups({ ...missing('2026-12-10'), openCrewIssues: 1, waitingCrewIssues: 1, crewReschedules: [asked(today, '2026-12-28')] })).toEqual(['crewIssuesWaiting', 'crewReschedules', 'clientReplies', 'crewReadiness'])
+  })
+
+  it('does not also ask to confirm a visit whose date is being changed', () => {
+    const waits = { crewReadiness: [{ assignmentId: 3, trade: '水電', startsOn: '2026-12-24', gaps: [{ kind: 'crew' as const, sent: true }] }] }
+    expect(groups(waits)).toEqual(['crewReadiness', 'clientReplies'])
+    expect(groups({ ...waits, crewReschedules: [asked('2026-12-24', '2026-12-28')] })).toEqual(['crewReschedules', 'clientReplies'])
+    expect(groups({ ...waits, crewDatesUntold: [untold('2026-12-24', '2026-12-28')] })).toEqual(['crewDatesUntold', 'clientReplies'])
+  })
+})
+
+describe('the title of a row that stands for several cases', () => {
+  const title = (...summaries: Partial<CaseSummary>[]) => totalTitle(homeTasks({ cases: summaries.map((summary, index) => makeCase(index + 1, `${index + 1}宅`, summary)) }, today)[0])
+
+  it('says the total, not the count of the first case', () => {
+    expect(title({ pendingCrewClaims: 1 }, { pendingCrewClaims: 10 }, { pendingCrewClaims: 10 })).toBe('師傅請款待核對 21 筆')
+    expect(title({ billingReady: 1 }, { billingReady: 2, retentionDue: 1 })).toBe('可以請款 4 期')
+    expect(title({ clientRemindsDue: 2 }, { clientRemindsDue: 3 })).toBe('該提醒業主 5 件')
+    expect(title({ invoiceReady: 1 }, { invoiceReady: 2 })).toBe('可以開發票了：3 筆收款已有業主發票資訊')
+    expect(title({ weeklyReport: { due: true } }, { weeklyReport: { due: true } })).toBe('本週進度還沒傳')
+  })
+
+  it('keeps a title that names one thing, and a row of one case', () => {
+    expect(title({ pendingCrewClaims: 3 })).toBeUndefined()
+    expect(title({ crewReschedules: [asked('2026-12-26', '2027-01-04')] }, { crewReschedules: [asked('2026-12-27', '2027-01-04'), asked('2026-12-28', '2027-01-04')] })).toBeUndefined()
+    expect(title({ openCrewRequests: 10, nextCrewRequest: { item: '矽利康', quantity: '2 支', neededOn: today } }, { openCrewRequests: 1 })).toBeUndefined()
+    expect(title({ paymentOverdueDays: 9, paymentOverdueCount: 2 }, { paymentOverdueDays: 3 })).toBeUndefined()
   })
 })
 
@@ -211,6 +308,19 @@ describe('keepItems', () => {
     expect(row(kept, 'designSteps')).toMatchObject({ place: 'send', task: { label: '設計步驟到期：施工圖' }, items: [{ caseId: 2 }] })
     expect(row(kept, 'payables')?.task.label).toContain('阿德')
     expect(keepItems(all, () => false, sources, today)).toEqual([])
+  })
+
+  it('puts a reported transfer before other money and opens the installment it belongs to', () => {
+    const tasks = homeTasks({ cases: [lin({ paymentOverdueDays: 30, billingReady: 1 }), makeCase(8, '陳宅', { pendingTransferReports: 1, firstReportedMilestoneId: 21, waitingSince: { transferReports: '2026-12-20T02:00:00Z' } })] }, today)
+    expect(tasks.map(({ group }) => group)).toEqual(['transferReports', 'overduePayments', 'billing'])
+    expect(tasks[0]).toMatchObject({ place: 'now', items: [{ to: '/cases/8?tab=payments#payment-21', waitingDays: 2 }] })
+  })
+
+  it('puts a to-do that is due before answers that have waited long, but after a standstill', () => {
+    const waiting = lin({ openClientRequests: 1, crewResultsToTell: [5], pendingTransferReports: 1, waitingSince: { clientReplies: '2026-11-20', transferReports: '2026-12-20' } })
+    const groups = (dueOn: string) => homeTasks({ cases: [waiting], todos: [todo(1, '約管委會', dueOn)] }, today).map(({ group }) => group)
+    expect(groups(today)).toEqual(['crewResults', 'todos', 'clientReplies', 'transferReports'])
+    expect(groups('2026-12-20')).toEqual(['crewResults', 'todos', 'clientReplies', 'transferReports'])
   })
 
   it('puts who waited longest first within the same urgency, whatever kind of answer is missing', () => {

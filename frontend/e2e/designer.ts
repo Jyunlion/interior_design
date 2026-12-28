@@ -20,10 +20,13 @@ export async function openHome(page: Page): Promise<Locator> {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   const today = page.getByRole('region', { name: '今天要做的事' })
-  const closed = today.locator('button[aria-expanded="false"]').filter({ hasNotText: '已延後' })
-  while ((await closed.count()) > 0) {
-    await closed.first().click()
-  }
+  await today.evaluateAll(async (regions) => {
+    const closed = () => regions.flatMap((region) => [...region.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]')]).find((button) => !button.textContent.includes('已延後'))
+    for (let button = closed(); button; button = closed()) {
+      button.click()
+      await new Promise((done) => setTimeout(done))
+    }
+  })
   return today
 }
 
@@ -47,7 +50,7 @@ export async function todayCrew(page: Page, crewName: string): Promise<Locator> 
 }
 
 export function homeTask(page: Page, about: string, text: RegExp | string): Locator {
-  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasText: about }).filter({ hasText: text })
+  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasNotText: '先看' }).filter({ hasText: about }).filter({ hasText: text })
 }
 
 export async function skipStudioGateIfShown(page: Page, done: Locator) {
@@ -98,7 +101,7 @@ export async function openDrawing(page: Page, title: string) {
 }
 
 export async function openAddItems(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: '＋ 加項目' }).click()
+  await page.getByRole('button', { name: /^(＋ 加項目|從項目庫挑)$/ }).click()
   const sheet = page.getByRole('dialog', { name: '加項目' })
   await expect(sheet).toBeVisible()
   return sheet

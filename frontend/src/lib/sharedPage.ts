@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
-import { api, ApiError } from '../api/client.ts'
 import type { ShareView } from '../api/types.ts'
+import { shareApi } from '../api/share.ts'
+import { ApiError } from '../api/request.ts'
 
 type SharedPage = {
   fingerprint?: string
@@ -25,7 +26,7 @@ export function useSeenContent(): string[] {
 
 export function useShareConfirm(token: string): (name: string, signature?: string) => Promise<ShareView> {
   const seen = useSeenContent()
-  return (name, signature) => api.confirmShare(token, name, { signature, seen })
+  return (name, signature) => shareApi.confirmShare(token, name, { signature, seen })
 }
 
 export function useReloadWhenChanged(): (failure: unknown) => Promise<boolean> {

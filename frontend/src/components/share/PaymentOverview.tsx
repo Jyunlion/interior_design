@@ -3,11 +3,12 @@ import { fullDate } from '../../lib/dateText.ts'
 import { formatMoney, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { dueNow, moneyCardId } from '../../lib/dueNow.ts'
 import { agreedBreakdowns, agreedLine, deadlineText, estimateNote, fullyReported, hasEstimate, lineState, nextToBill, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
-import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import ShareFold from './ShareFold.tsx'
+import { installmentLabel } from '../../lib/installments.ts'
+import { dismissedReportBrief, transferPendingText, changeOrderNotes } from '../../lib/paymentText.ts'
 
 function reportedPending(lines: ShareMoneyLine[]): number {
   return lines.filter(fullyReported).reduce((sum, line) => sum + (line.reportedAmount || outstanding(line)), 0)

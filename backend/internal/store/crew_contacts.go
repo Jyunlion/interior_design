@@ -69,6 +69,7 @@ type CrewContact struct {
 	CaseCount    int    `json:"caseCount"`
 	CrewContactInput
 	Insurance CrewInsurance `json:"insurance"`
+	Track     *CrewTrack    `json:"track,omitempty"`
 }
 
 type CrewContactAssignment struct {
@@ -101,6 +102,7 @@ type CrewContactDetail struct {
 	Claims      []CrewContactClaim      `json:"claims"`
 	LastPays    []CrewLastPay           `json:"lastPays"`
 	WorkPhotos  []CrewWorkPhoto         `json:"workPhotos"`
+	Record      CrewRecord              `json:"record"`
 
 	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
 
@@ -110,6 +112,10 @@ type CrewContactDetail struct {
 
 	ScheduleToken        string     `json:"scheduleToken"`
 	ScheduleLastOpenedAt *time.Time `json:"scheduleLastOpenedAt"`
+
+	BankAccount *CrewBankAccount `json:"bankAccount"`
+
+	PhoneAgreements []PlacedPhoneAgreement `json:"phoneAgreements"`
 }
 
 type CrewImportResult struct {
@@ -198,7 +204,7 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id),
 		        k.insurance_expires_on, k.insurance_note, k.insurance_updated_at, k.insurance_updated_by
-		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id AND `+notOfSample("a.case_id")+`) ON m.contact_id = k.id
+		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN `+siteVisits+` a ON a.id = m.assignment_id AND `+notOfSample("a.case_id")+`) ON m.contact_id = k.id
 		 WHERE `+where+`
 		 GROUP BY k.id
 		 ORDER BY COALESCE(MAX(a.ends_on), '') DESC, k.name, k.id`, args...)
@@ -227,7 +233,16 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 }
 
 func (s *Store) ListCrewContacts(ctx context.Context) ([]CrewContact, error) {
-	return s.queryCrewContacts(ctx, `TRUE`)
+	var contacts []CrewContact
+	var history crewWorkHistory
+	err := s.Together(ctx,
+		readInto(&contacts, func(ctx context.Context) ([]CrewContact, error) { return s.queryCrewContacts(ctx, `TRUE`) }),
+		readInto(&history, s.allCrewWork))
+	if err != nil {
+		return nil, err
+	}
+	history.addTracks(contacts)
+	return contacts, nil
 }
 
 func (s *Store) getCrewContact(ctx context.Context, id int64) (CrewContact, error) {
@@ -381,14 +396,19 @@ func (s *Store) AddCrewAlias(ctx context.Context, id int64, alias CrewAliasInput
 }
 
 func (s *Store) DeleteCrewContact(ctx context.Context, id int64) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM crew_contacts WHERE id = ?`, id)
-	if err != nil {
-		return fmt.Errorf("delete crew contact: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM crew_phone_agreements WHERE crew_contact_id = ? AND case_id IS NULL`, id); err != nil {
+			return fmt.Errorf("delete phone agreements of a crew: %w", err)
+		}
+		result, err := tx.ExecContext(ctx, `DELETE FROM crew_contacts WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("delete crew contact: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContactDetail, error) {
@@ -403,11 +423,12 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		readOf(&detail.LastPays, id, s.crewContactLastPays),
 		readOf(&detail.Payments, id, s.crewContactPayments),
 		readOf(&detail.WorkPhotos, id, s.crewContactPhotos),
-		readOf(&detail.StatementToken, id, s.CrewStatementToken),
+		readOf(&detail.Record, id, s.crewRecord),
 		readOf(&detail.StatementOpens, id, s.crewStatementOpens),
 		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),
-		readOf(&detail.ScheduleToken, id, s.CrewScheduleToken),
-		readOf(&detail.ScheduleLastOpenedAt, id, s.CrewScheduleLastOpened),
+		func(ctx context.Context) error { return s.readCrewLinks(ctx, id, &detail) },
+		readOf(&detail.BankAccount, id, s.crewBankAccount),
+		readOf(&detail.PhoneAgreements, id, s.contactPhoneAgreements),
 		func(ctx context.Context) (err error) {
 			detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames())
 			return err
@@ -427,10 +448,21 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 	return detail, nil
 }
 
+func (s *Store) readCrewLinks(ctx context.Context, id int64, detail *CrewContactDetail) error {
+	var statement, schedule, lastOpened sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT statement_token, schedule_token, schedule_last_opened_at FROM crew_contacts WHERE id = ?`, id).
+		Scan(&statement, &schedule, &lastOpened)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	detail.StatementToken, detail.ScheduleToken, detail.ScheduleLastOpenedAt = statement.String, schedule.String, parseTime(lastOpened)
+	return nil
+}
+
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at, c.archived_at IS NOT NULL, a.confirmed_at IS NOT NULL
-		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
+		 FROM crew_contacts k JOIN `+siteVisits+` a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
 		 LIMIT ?`, id, maxCrewContactHistory)

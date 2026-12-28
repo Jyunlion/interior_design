@@ -29,6 +29,12 @@ export function mainPhotoOf({ photoIds, mark }: Pick<PunchItem, 'photoIds' | 'ma
   return mark?.photoId ?? photoIds[0]
 }
 
+export function originalPhotoOf(item: Pick<PunchItem, 'photoIds' | 'mark' | 'recheck'>): number | undefined {
+  const main = mainPhotoOf(item)
+  const latest = item.recheck?.photoId
+  return latest && main === latest ? item.photoIds.find((id) => id !== latest) : main
+}
+
 export function markOn({ mark }: Pick<PunchItem, 'mark'>, photoId: number | undefined): MarkSpot | undefined {
   return mark && mark.photoId === photoId ? mark : undefined
 }

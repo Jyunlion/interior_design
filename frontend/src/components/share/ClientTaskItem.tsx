@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ClientTodo } from '../../api/types.ts'
 import { clientTodoDueText } from '../../lib/clientTodoList.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
@@ -7,6 +6,9 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxClientTaskReplyLength = 200
 const maxClientTaskPhotos = 3
@@ -32,7 +34,7 @@ function ClientTaskItem({ token, todo, onUpdated, onSent }: Props) {
     setBusy(true)
     try {
       signer.remember(name)
-      const view = await api.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim(), photoIds })
+      const view = await shareApi.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim(), photoIds })
       onSent(`已告訴設計師：「${todo.title}」完成了。`)
       onUpdated(view)
       setError('')
@@ -67,7 +69,7 @@ function ClientTaskItem({ token, todo, onUpdated, onSent }: Props) {
           </label>
           <PhotoUploader
             onPendingChange={setPhotosPending}
-            upload={(file) => api.uploadSharePhoto(token, file)}
+            upload={(file) => shareApi.uploadSharePhoto(token, file)}
             srcFor={(id) => sharePhotoUrl(token, id)}
             photoIds={photoIds}
             onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxClientTaskPhotos))}

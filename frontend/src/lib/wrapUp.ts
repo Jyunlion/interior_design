@@ -1,0 +1,204 @@
+import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
+import { appointmentWhen } from './appointments.ts'
+import { schedulePath } from './casePlaces.ts'
+import { scheduledCrewsOnDay } from './crewsOnDay.ts'
+import { addDays, formatDayRange } from './dateText.ts'
+import { appointmentReminderKey, crewReminderKey } from './dayReminders.ts'
+import { formatNearDateTime } from './format.ts'
+import { opensInForm, photoCount, quickKinds, sendsByItself, type QuickDraft } from './quickDrafts.ts'
+import { photoOnlySummary } from './quickLog.ts'
+import { crewPrefillLines } from './schedule.ts'
+import { stillUncovered, visitGroups } from './siteVisit.ts'
+import type { Ticks } from './siteVisitTicks.ts'
+
+export type HalfDoneVisit = { caseId: number; visit: SiteVisit; ticks: Ticks }
+
+export type LogSite = { caseId: number; caseName: string; day: string; crews: string[]; trades: string[]; photoIds: number[]; log: SiteLog | null; needsWords: boolean }
+
+type Row = { key: string; forTomorrow: boolean; title: string; detail: string; skipLabel: string }
+
+export type WrapUpItem = Row &
+  (
+    | { kind: 'visit'; to: string }
+    | { kind: 'crew'; crew: CrewReminder }
+    | { kind: 'appointment'; appointment: AppointmentReminder }
+    | { kind: 'agreement'; agreement: WrapUpAgreement; needsLine: boolean; needsDates: boolean }
+    | { kind: 'log'; site: LogSite }
+    | { kind: 'draft'; draft: QuickDraft }
+    | { kind: 'delivery'; delivery: WrapUpDelivery }
+  )
+
+export type WrapUpSources = {
+  wrapUp: DayWrapUp
+  reminders: DayReminders
+  schedule: CrewAssignment[]
+  visits: HalfDoneVisit[]
+  drafts: QuickDraft[]
+  reminded: string[]
+}
+
+const leaveIt = '今天先略過'
+const namesListed = 2
+const loggedElsewhere = 'progress'
+
+const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join('・')
+
+export const datesKey = (agreementId: number) => `dates-${agreementId}`
+
+function visitItems({ visits, drafts }: WrapUpSources): WrapUpItem[] {
+  return visits.flatMap(({ caseId, visit, ticks }): WrapUpItem[] => {
+    const sources = { caseId, visit, ticks, drafts }
+    const lines = visitGroups(sources).flatMap(({ sections }) => sections.flatMap((section) => section.lines)).filter(({ key }) => key !== loggedElsewhere)
+    const open = lines.filter(({ done }) => !done)
+    if (visit.archived || visit.sample || open.length === 0 || open.length === lines.length) {
+      return []
+    }
+    const row = { key: `visit-${caseId}`, kind: 'visit' as const, to: `/cases/${caseId}/site-visit`, skipLabel: leaveIt }
+    const uncovered = stillUncovered(sources)
+    if (uncovered) {
+      return [{ ...row, forTomorrow: true, title: `${uncovered.names.slice(0, namesListed).join('、')}還沒拍`, detail: joined(visit.caseName, `${uncovered.by}就蓋住`) }]
+    }
+    return [{ ...row, forTomorrow: false, title: `到場清單還差 ${open.length} 件`, detail: joined(visit.caseName, open.slice(0, namesListed).map(({ title }) => title).join('、')) }]
+  })
+}
+
+function crewItem(crew: CrewReminder): WrapUpItem {
+  const asked = crew.sentAt ? `${formatNearDateTime(crew.sentAt)} 傳過，還沒回` : '還沒回覆能不能來'
+  return {
+    key: `crew-${crew.id}`,
+    kind: 'crew',
+    forTomorrow: true,
+    title: [crew.trade, crew.crewName].filter(Boolean).join(' '),
+    detail: joined(`明天進場 ${crew.caseName}`, crew.reschedule ? `想改到 ${formatDayRange(crew.reschedule.startsOn, crew.reschedule.endsOn)}` : asked),
+    skipLabel: leaveIt,
+    crew,
+  }
+}
+
+function appointmentItem(appointment: AppointmentReminder): WrapUpItem {
+  const { intakeId, caseName, startsAt, title, place, reply } = appointment
+  const waiting = intakeId ? '還沒跟對方確認' : reply ? `業主想改到 ${appointmentWhen(reply)}` : '業主還沒回覆'
+  return {
+    key: appointmentReminderKey(appointment),
+    kind: 'appointment',
+    forTomorrow: true,
+    title: [`明天 ${startsAt}`.trim(), intakeId ? `見${caseName || '新客'}` : title].join(' '),
+    detail: joined(!intakeId && caseName, place, waiting),
+    skipLabel: '不用再確認',
+    appointment,
+  }
+}
+
+function agreementItem(agreement: WrapUpAgreement, skips: string[], tomorrow: string): WrapUpItem | null {
+  const { id, kind, text, crewName, toldAt, datesSettled, visit } = agreement
+  const needsLine = !toldAt
+  const needsDates = kind === 'date' && visit !== null && !datesSettled && !skips.includes(datesKey(id))
+  if (!needsLine && !needsDates) {
+    return null
+  }
+  return {
+    key: `agreement-${id}`,
+    kind: 'agreement',
+    forTomorrow: kind === 'date' && visit !== null && visit.startsOn <= tomorrow,
+    title: `「${text}」`,
+    detail: joined(`和${crewName.trim() || '師傅'}電話講好的`, visit && `${visit.caseName} ${visit.trade.trim()}`),
+    skipLabel: leaveIt,
+    agreement,
+    needsLine,
+    needsDates,
+  }
+}
+
+function logText({ log, needsWords, photoIds, crews }: LogSite): string {
+  const photos = photoIds.length > 0 && `今天拍了 ${photoIds.length} 張`
+  if (!log) {
+    return joined('還沒寫日誌', crews.length > 0 && `${crews.join('、')}在場`, photos)
+  }
+  return needsWords ? `日誌只有 ${log.photoIds.length + photoIds.length} 張照片，還沒寫說明` : `日誌寫好了，${photoIds.length} 張照片還沒放進去`
+}
+
+function wroteWords({ summary, captions }: SiteLog): boolean {
+  return summary.trim() !== photoOnlySummary || Object.values(captions ?? {}).some(Boolean)
+}
+
+function logItems({ wrapUp: { day, sites }, schedule, drafts }: WrapUpSources): WrapUpItem[] {
+  const onSite = scheduledCrewsOnDay(schedule, day)
+  const names = new Map([...onSite.map(({ caseId, caseName }) => [caseId, caseName] as const), ...sites.map(({ caseId, caseName }) => [caseId, caseName] as const)])
+  const written = new Set(drafts.filter(({ kind, day: draftDay }) => kind === 'log' && draftDay === day).map(({ caseId }) => caseId))
+  return [...names].flatMap(([caseId, caseName]): WrapUpItem[] => {
+    const known = sites.find((site) => site.caseId === caseId)
+    const log = known?.log ?? null
+    const needsWords = !log || !wroteWords(log)
+    const photoIds = known?.photoIds ?? []
+    if (written.has(caseId) || (!needsWords && photoIds.length === 0)) {
+      return []
+    }
+    const crews = onSite.filter((crew) => crew.caseId === caseId)
+    const site: LogSite = { caseId, caseName, day, crews: crewPrefillLines(crews, day), trades: [...new Set(crews.map(({ trade }) => trade))], photoIds, log, needsWords }
+    return [{ key: `log-${caseId}`, kind: 'log', forTomorrow: false, title: caseName, detail: logText(site), skipLabel: log ? '這樣就好' : '今天不用寫日誌', site }]
+  })
+}
+
+function draftItem(draft: QuickDraft): WrapUpItem {
+  const { id, kind, caseName, value } = draft
+  const photos = photoCount(draft)
+  const withoutAmount = kind === 'expense' && !String(value?.amount ?? '').trim()
+  return {
+    key: `draft-${id}`,
+    kind: 'draft',
+    forTomorrow: false,
+    title: withoutAmount ? '支出還沒打金額' : `${quickKinds[kind]}寫到一半，還沒存`,
+    detail: joined(caseName, photos > 0 && `${photos} 張照片`, '只在這台裝置'),
+    skipLabel: leaveIt,
+    draft,
+  }
+}
+
+function deliveryItem(delivery: WrapUpDelivery): WrapUpItem {
+  return { key: `delivery-${delivery.id}`, kind: 'delivery', forTomorrow: false, title: delivery.item, detail: joined('到貨了，還沒記多少錢', delivery.caseName, delivery.vendor), skipLabel: '不用記支出', delivery }
+}
+
+const confirmed = ({ reply, agreed }: Appointment) => agreed || reply?.status === 'ok'
+
+export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem[] {
+  const { wrapUp, reminders, drafts, reminded } = sources
+  const tomorrow = addDays(wrapUp.day, 1)
+  const agreements = wrapUp.agreements.map((agreement) => agreementItem(agreement, skips, tomorrow)).filter((item) => item !== null)
+  const items = [
+    ...visitItems(sources),
+    ...reminders.crews.filter((crew) => (crew.confirmedAt === null || crew.reschedule !== null) && !reminded.includes(crewReminderKey(crew))).map(crewItem),
+    ...reminders.appointments.filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
+    ...agreements,
+    ...logItems(sources),
+    ...drafts.filter((draft) => opensInForm(draft.kind) && !sendsByItself(draft)).map(draftItem),
+    ...wrapUp.deliveries.map(deliveryItem),
+  ]
+  return [...items.filter(({ forTomorrow }) => forTomorrow), ...items.filter(({ forTomorrow }) => !forTomorrow)]
+}
+
+export type FirstThing = { time: string; what: string; place: string; to: string }
+
+export type Tomorrow = { day: string; first: FirstThing | null; others: { key: string; text: string; to: string }[] }
+
+export function tomorrowPlan(visits: AppointmentReminder[], schedule: CrewAssignment[], day: string): Tomorrow {
+  const meetings = visits.filter(({ startsOn }) => startsOn === day).sort((a, b) => (a.startsAt || '99').localeCompare(b.startsAt || '99'))
+  const crews = scheduledCrewsOnDay(schedule, day).sort((a, b) => Number(b.startsOn === day) - Number(a.startsOn === day))
+  const things = [
+    ...meetings.map(({ id, intakeId, caseId, caseName, caseAddress, title, startsAt, place }) => ({
+      key: intakeId ? `intake-${intakeId}` : `visit-${id}`,
+      time: startsAt,
+      what: intakeId ? `見${caseName || '新客'}` : `${caseName}・${title}`,
+      place: place || caseAddress,
+      to: intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule`,
+    })),
+    ...crews.map((crew) => ({
+      key: `crew-${crew.id}`,
+      time: '',
+      what: `${crew.caseName}・${[crew.trade, crew.crewName].filter(Boolean).join(' ')}${crew.startsOn === day ? '進場' : '施工'}${crew.workHours ? `（可施工 ${crew.workHours}）` : ''}`,
+      place: crew.caseAddress,
+      to: schedulePath(crew.caseId, crew.id),
+    })),
+  ]
+  const [first = null, ...rest] = things
+  return { day, first, others: rest.map(({ key, time, what, to }) => ({ key, text: [time, what].filter(Boolean).join(' '), to })) }
+}

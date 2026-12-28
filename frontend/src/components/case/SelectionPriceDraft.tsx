@@ -1,23 +1,30 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
-import { priceDeltaText, signedMoney, sumPrices, untaxedNote } from '../../lib/selectionPrice.ts'
-import { earlierChangeOrder, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
+import { signedMoney, untaxedNote } from '../../lib/selectionPrice.ts'
+import { earlierChangeOrder, priceOwed, unbilledDifferences } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
-type Props = { caseId: number; selections: Selection[]; taxRate: number; quoteConfirmed: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> }
+type Props = { caseId: number; selections: Selection[]; taxRate: number; unsignedQuote: boolean; signed: boolean; onOpen: (selection: Selection) => void; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
-function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }: Props & { priced: Selection[] }) {
+function PriceDraft({ caseId, selections, taxRate, unsignedQuote, signed, onOpen, run, priced }: Props & { priced: Selection[] }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const total = sumPrices(priced)
+  const hint = signed
+    ? '草稿你看過再傳給業主簽。價差已算進報價或不收，就按「不用另開變更單」。'
+    : unsignedQuote
+      ? '放進去之前會先列出改哪一項、總計變多少。'
+      : '還沒有報價。建立報價後，再從這裡把價差放進去。'
+  const total = priced.reduce((sum, selection) => sum + priceOwed(selection), 0)
 
   async function createDraft() {
     setBusy(true)
     try {
-      const order = await api.selectionChangeOrder(
+      const order = await selectionsApi.selectionChangeOrder(
         caseId,
         priced.map((selection) => selection.id),
       )
@@ -31,7 +38,7 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
   async function settle() {
     setBusy(true)
     await run(() =>
-      api.settleSelectionPrices(
+      selectionsApi.settleSelectionPrices(
         caseId,
         priced.map((selection) => selection.id),
         true,
@@ -54,23 +61,34 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
             <li key={selection.id}>
               <div className="row">
                 <span>{selectionTitle(selection)}</span>
-                <span className="selection-price">{priceDeltaText(selection.priceDelta)}</span>
+                <span className="selection-price">{signedMoney(priceOwed(selection))}</span>
               </div>
-              {earlier && <p className="text-danger">這項之前的價差已開在變更單 #{earlier}，草稿的金額要扣掉重複的部分。</p>}
+              {unsignedQuote && (
+                <button type="button" className="button button--secondary button--small" aria-label={`放進報價：${selectionTitle(selection)}`} onClick={() => onOpen(selection)}>
+                  放進報價
+                </button>
+              )}
+              {!unsignedQuote && Boolean(selection.priceCovered) && (
+                <p className="muted">
+                  之前那款{signedMoney(selection.priceCovered ?? 0)}，{earlier ? `已開在變更單 #${earlier}` : '另外處理了'}，這次只開差額。
+                </p>
+              )}
             </li>
           )
         })}
       </ul>
       <ErrorText message={error} />
       <div className="button-row">
-        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void createDraft()}>
-          做成變更單草稿
-        </button>
+        {!unsignedQuote && (
+          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void createDraft()}>
+            做成變更單草稿
+          </button>
+        )}
         <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle()}>
-          不用另開變更單
+          {signed ? '不用另開變更單' : '都不用算進報價'}
         </button>
       </div>
-      <p className="hint">草稿你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}價差已算進報價或不收，就按「不用另開變更單」。</p>
+      <p className="hint">{hint}</p>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { appointmentDayLabel, appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime, upcomingAppointments } from './appointments.ts'
+import { appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime } from './appointments.ts'
+import { appointmentDayLabel, upcomingAppointments } from './appointmentDays.ts'
 
 const base = { startsOn: '2026-12-19', startsAt: '', title: '丈量', place: '', note: '', agreed: false }
 

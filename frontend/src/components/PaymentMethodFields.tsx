@@ -1,5 +1,5 @@
 import type { PaymentMethod } from '../api/types.ts'
-import { paymentMethods } from '../lib/payments.ts'
+import { paymentMethods } from '../lib/paymentText.ts'
 
 type Props = {
   method: PaymentMethod

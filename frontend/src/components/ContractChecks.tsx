@@ -8,7 +8,7 @@ type Props = { caseId: number; input: ConstructionContractInput; facts: Contract
 
 function placePath(place: Exclude<MissingPlace, 'clientAddress'>, caseId: number): string {
   if (place === 'studio') {
-    return studioLink(window.location.pathname)
+    return studioLink(window.location.pathname, 'contract')
   }
   return place === 'case' ? `/cases/${caseId}/edit?return=${encodeURIComponent(window.location.pathname)}` : `/cases/${caseId}?tab=payments`
 }

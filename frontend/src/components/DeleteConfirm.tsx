@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import { revealMessage } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/delete-confirm.css'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   label: string

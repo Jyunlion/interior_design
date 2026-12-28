@@ -1,9 +1,10 @@
 import { Link } from 'react-router'
 import type { CrewDoneChange, ListWaiting } from '../../api/types.ts'
-import { type ListKind, listPath } from '../../lib/clientList.ts'
 import { doneChangeLines, doneChangeTitle } from '../../lib/crewChanges.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import '../../styles/needs.css'
+import type { ListKind } from '../../lib/casePlaces.ts'
+import { listPath } from '../../lib/casePlaces.ts'
 
 type WaitingProps = { caseId: number; kind: ListKind; name: string; waiting?: ListWaiting }
 
@@ -31,6 +32,7 @@ function CrewDoneChangeNotice({ caseId, change }: { caseId: number; change: Crew
       <ListChanges changes={doneChangeLines(change)} />
       {change.outlets && <p>封牆前補做最省事，封起來就要敲牆。</p>}
       <WaitingLine caseId={caseId} kind="outlets" name="開關插座表" waiting={change.outletsWaiting} />
+      <WaitingLine caseId={caseId} kind="lights" name="燈具表" waiting={change.lightsWaiting} />
       <WaitingLine caseId={caseId} kind="cabinets" name="櫃體表" waiting={change.cabinetsWaiting} />
     </div>
   )

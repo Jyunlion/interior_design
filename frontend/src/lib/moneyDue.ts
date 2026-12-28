@@ -1,10 +1,10 @@
 import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
-import { billingDuePath } from './billingTrigger.ts'
-import { monthDay } from './dateText.ts'
 import { formatMoney, formatNearDate } from './format.ts'
-import { billingByCase, overdueNudgeMessage, paymentMessage, paymentShortfall } from './payments.ts'
-import { shareUrl } from './share.ts'
+import { billingByCase, overdueNudgeMessage, paymentMessage } from './payments.ts'
+import { messageWithLink } from './share.ts'
 import { daysBetween } from './todos.ts'
+import { billingDuePath } from './casePlaces.ts'
+import { paymentShortfall } from './paymentText.ts'
 
 export type BillableInstallment = Pick<BillingReadyMilestone, 'milestoneId' | 'caseId' | 'caseName' | 'name' | 'amount'> & { clientName: string }
 
@@ -22,13 +22,8 @@ export function reportedAmount(receivable: Pick<Receivable, 'amount' | 'reported
   return receivable.reportedAmount || receivable.amount
 }
 
-function agreedDay({ dueAgreed, dueOn }: Receivable): string {
-  return dueAgreed === false ? '' : (dueOn ?? '')
-}
-
 function byDeadline(a: Receivable, b: Receivable): number {
-  const [dayOfA, dayOfB] = [agreedDay(a), agreedDay(b)]
-  return dayOfA && dayOfB ? dayOfA.localeCompare(dayOfB) : Number(!dayOfA) - Number(!dayOfB) || a.requestedAt.localeCompare(b.requestedAt)
+  return a.dueOn.localeCompare(b.dueOn) || a.requestedAt.localeCompare(b.requestedAt)
 }
 
 export function owedGroups(receivables: Receivable[]): OwedGroup[] {
@@ -45,25 +40,11 @@ export function isLate({ daysOverdue = 0 }: Pick<Receivable, 'daysOverdue'>): bo
 }
 
 export function howLongText(receivable: Receivable, today: string): string {
-  const due = agreedDay(receivable)
   if (isLate(receivable)) {
     return `逾期 ${receivable.daysOverdue} 天`
   }
-  if (!due) {
-    return receivable.daysOutstanding > 0 ? `請款 ${receivable.daysOutstanding} 天` : ''
-  }
-  const left = daysBetween(today, due)
+  const left = daysBetween(today, receivable.dueOn)
   return left <= 0 ? '今天到期' : `剩 ${left} 天`
-}
-
-export function deadlineText(receivable: Receivable): string {
-  const due = agreedDay(receivable)
-  return due ? `${monthDay(due)} 到期` : `${formatNearDate(receivable.requestedAt)} 請款，沒寫期限`
-}
-
-export function shortDeadline(receivable: Receivable): string {
-  const due = agreedDay(receivable)
-  return due ? monthDay(due) : '沒寫'
 }
 
 export function lastContactLines(receivable: Receivable): string[] {
@@ -84,8 +65,8 @@ export function receivableReminder(receivable: Receivable, studio: Studio | null
     return overdueNudgeMessage(receivable, studio)
   }
   const { caseName, clientName = '', name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' } = receivable
-  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn: agreedDay(receivable) && dueOn, status, requestedAt })
-  return `${text}\n${shareUrl(shareToken)}`
+  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt })
+  return messageWithLink(text, shareToken)
 }
 
 export function afterPayment(overview: ReceivablesOverview, paid: Pick<PaymentMilestone, 'id' | 'amount' | 'paidAmount' | 'status'>): ReceivablesOverview {

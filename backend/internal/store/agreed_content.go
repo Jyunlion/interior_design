@@ -78,13 +78,6 @@ func ensureSeen(seen []string, current, baseline string) error {
 	return nil
 }
 
-func setLinkBaseline(ctx context.Context, tx *Tx, token string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE share_links l SET content_baseline = `+linkFingerprint+` WHERE l.token = ? AND l.kind = ANY(?)`, token, guardedShareKinds); err != nil {
-		return fmt.Errorf("set shared content baseline: %w", err)
-	}
-	return nil
-}
-
 var (
 	fillLinkBaselines      = `UPDATE share_links l SET content_baseline = ` + linkFingerprint + ` WHERE l.content_baseline = '' AND l.revoked_at IS NULL AND l.kind = ANY(?)`
 	fillStatementBaselines = `UPDATE crew_contacts k SET statement_baseline = ` + statementFingerprint + ` WHERE k.statement_baseline = '' AND k.statement_token IS NOT NULL`

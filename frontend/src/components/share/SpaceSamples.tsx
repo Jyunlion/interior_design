@@ -1,7 +1,8 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { QuoteSample } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { sampleLabel, sampleNote } from '../../lib/quoteBook.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { token: string; space: string; samples: QuoteSample[]; named: boolean; onOpen: (photoId: number) => void }
 

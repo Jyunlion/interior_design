@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client.ts'
 import type { CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { askMessage, changedWords, changeMessage, lineTitle, type PricedOld, quantityText, type RankedQuote } from '../lib/crewPrices.ts'
+import { askMessage, changedWords, changeMessage, type PricedOld, type RankedQuote } from '../lib/crewPrices.ts'
 import { formatMoney, formatShortDate, formatShortDateTime } from '../lib/format.ts'
 import { newWorkOrderPath } from '../lib/workOrders.ts'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
+import { casesApi } from '../api/cases.ts'
+import { lineTitle, quantityText } from '../lib/workOrderText.ts'
 
 type Props = {
   caseId: number
@@ -50,7 +51,7 @@ function QuotedLines({ request, quote }: { request: CrewPriceRequest; quote: Cre
               <span>
                 {lineTitle(line)}
                 <span className="muted">　{quantityText(line.quantityMilli, line.unit)}</span>
-                {priced?.quantityChanged && <span className="text-warning">　報價時是 {quantityText(priced.pricedQuantityMilli, priced.pricedUnit)}</span>}
+                {priced?.quantityChanged && priced.pricedUnit && <span className="text-warning">　{quote.pasted ? '師傅算' : '報價時是'} {quantityText(priced.pricedQuantityMilli, priced.pricedUnit)}</span>}
                 {line.material && <span className="crew-price-quote__material muted">{line.material}</span>}
                 {priced?.materialChanged && <span className="crew-price-quote__material text-warning">報價時是 {priced.pricedMaterial || '沒有帶材料'}</span>}
               </span>
@@ -80,7 +81,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
   const incomplete = result !== null && result.unpriced > 0
 
   async function recordSent() {
-    await api.recordShareLinkSent(quote.shareToken).catch(() => undefined)
+    await casesApi.recordShareLinkSent(quote.shareToken).catch(() => undefined)
     onShared()
   }
 
@@ -99,10 +100,11 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
       {answer && result && (
         <>
           <p className="muted">
-            {[answer.withMaterials ? '含料' : '不含料', answer.mode === 'lump' ? '報總價' : '報單價', answer.validUntil && (expired ? `${formatShortDate(answer.validUntil)} 已過期` : `${formatShortDate(answer.validUntil)} 前有效`), quote.submittedAt && `${formatShortDateTime(quote.submittedAt)} 送出`].filter(Boolean).join('・')}
+            {[answer.withMaterials ? '含料' : '不含料', answer.mode === 'lump' ? '報總價' : '報單價', answer.validUntil && (expired ? `${formatShortDate(answer.validUntil)} 已過期` : `${formatShortDate(answer.validUntil)} 前有效`), quote.submittedAt && `${formatShortDateTime(quote.submittedAt)} ${quote.pasted ? '貼上' : '送出'}`].filter(Boolean).join('・')}
           </p>
           {incomplete && <p className="text-warning">少 {result.unpriced} 項沒有價錢，總價不能直接比。</p>}
-          {result.outdated && <p className="text-warning">這個{answer.mode === 'lump' ? '總價' : '價錢'}是照舊的{changedWords({ quantity: answer.mode === 'lump' && changed?.quantity === true, material: changed?.material === true })}報的。</p>}
+          {result.outdated && !changed && <p className="text-warning">這個{answer.mode === 'lump' ? '總價' : '價錢'}不含後來加的項目。</p>}
+          {result.outdated && changed && <p className="text-warning">這個{answer.mode === 'lump' ? '總價' : '價錢'}是照舊的{changedWords({ quantity: answer.mode === 'lump' && changed.quantity, material: changed.material })}報的。</p>}
           {quote.changedAfterUse && (
             <p className="text-warning">
               帶入成本時是 {formatMoney(quote.usedTotal)}，師傅後來改成 {formatMoney(result.total)}，成本還是舊的。
@@ -110,6 +112,12 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
           )}
           {answer.remark && <p className="pre-wrap">「{answer.remark}」</p>}
           <QuotedLines request={request} quote={quote} />
+          {quote.sourceText && (
+            <details className="crew-price-quote__lines">
+              <summary>{quote.pasted ? '看師傅傳的原文' : '看之前貼上的原文'}</summary>
+              <p className="pre-wrap">{quote.sourceText}</p>
+            </details>
+          )}
         </>
       )}
       <div className="crew-price-quote__actions">
@@ -119,7 +127,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
           </button>
         ) : (
           <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onRenewLink}>
-            連結已停用，重新產生
+            {quote.pasted ? '傳連結請他確認' : '連結已停用，重新產生'}
           </button>
         )}
         {result && onUse && (!quote.used || quote.changedAfterUse) && result.lines.some((line) => line.state === 'priced' || line.state === 'lump') && (

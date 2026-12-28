@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import { defaultUnitCandidates, defaultUnitListLimit, defaultUnitMatches } from './defaultUnit.ts'
 import type { DraftItem } from './items.ts'
 import { loadWithin } from './loadWithin.ts'
+import { catalogApi } from '../api/catalog.ts'
 
 async function loadCatalog(query: string): Promise<CatalogItem[]> {
-  const found = await api.listCatalog(query)
+  const found = await catalogApi.listCatalog(query)
   return Array.isArray(found) ? found : []
 }
 

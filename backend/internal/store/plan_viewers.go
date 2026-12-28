@@ -26,7 +26,7 @@ type planViewerReads struct {
 func (s *Store) crewsSeeingPins(ctx context.Context, caseID int64) ([]crewSeeingPins, error) {
 	crews, listed := []crewSeeingPins{}, map[string]bool{}
 	err := eachRow(ctx, s.db, "crews seeing pins",
-		`SELECT a.trade, `+crewSeesPinsLive+` FROM crew_assignments a WHERE a.case_id = ? ORDER BY a.starts_on, a.id`, []any{caseID},
+		`SELECT a.trade, `+crewSeesPinsLive+` FROM `+siteVisits+` a WHERE a.case_id = ? ORDER BY a.starts_on, a.id`, []any{caseID},
 		func(row rowScanner) error {
 			var crew crewSeeingPins
 			var content string

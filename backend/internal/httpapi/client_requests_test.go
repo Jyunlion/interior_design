@@ -155,11 +155,27 @@ func TestDeclinedClientRequestCanBeReopened(t *testing.T) {
 	reopenPath := fmt.Sprintf("/api/client-requests/%d/reopen", socket.ID)
 	tc.do(http.MethodPost, reopenPath, nil, http.StatusConflict, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/client-requests/%d/decline", socket.ID), map[string]string{"reply": "不做"}, http.StatusOK, nil)
+	handled := func() map[string]bool {
+		t.Helper()
+		var activities []store.Activity
+		tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+		byDetail := map[string]bool{}
+		for _, activity := range activities {
+			byDetail[activity.Detail] = activity.Handled
+		}
+		return byDetail
+	}
+	if got := handled(); !got["加插座"] || got["改櫃子"] || len(got) != 2 {
+		t.Fatalf("handled after declining the socket: %v", got)
+	}
 	client.do(http.MethodPost, reopenPath, nil, http.StatusUnauthorized, nil)
 	var reopened store.ClientRequest
 	tc.do(http.MethodPost, reopenPath, nil, http.StatusOK, &reopened)
 	if reopened.Status != store.ClientRequestReceived || reopened.Reply != "" || reopened.ResolvedAt != nil {
 		t.Fatalf("reopened: %+v", reopened)
+	}
+	if handled()["加插座"] {
+		t.Fatal("a reopened request still counts as handled")
 	}
 	var summary store.CaseWithSummary
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &summary)

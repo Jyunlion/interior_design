@@ -18,12 +18,14 @@ type CrewSelection struct {
 	Surfaces []string
 
 	PriceUnsigned bool
+	Changing      bool
 }
 
 type CrewSelectionCount struct {
 	Confirmed int `json:"confirmed"`
 	Waiting   int `json:"waiting"`
 	Unsigned  int `json:"unsigned"`
+	Changing  int `json:"changing,omitempty"`
 }
 
 func (s *Store) CrewSelections(ctx context.Context, caseID int64, trade string) ([]CrewSelection, error) {
@@ -92,6 +94,8 @@ func countCrewSelections(selections []CrewSelection) CrewSelectionCount {
 		switch {
 		case selection.Waiting:
 			count.Waiting++
+		case selection.Changing:
+			count.Changing++
 		case selection.PriceUnsigned:
 			count.Unsigned++
 		default:
@@ -102,7 +106,7 @@ func countCrewSelections(selections []CrewSelection) CrewSelectionCount {
 }
 
 func crewSelectionsOf(selections []Selection, trade string) []CrewSelection {
-	waiting, unsigned, confirmed := []CrewSelection{}, []CrewSelection{}, []CrewSelection{}
+	waiting, changing, unsigned, confirmed := []CrewSelection{}, []CrewSelection{}, []CrewSelection{}, []CrewSelection{}
 	places := selectionProgressByPlace(selections)
 	listed := map[selectionPlace]bool{}
 	for _, selection := range selections {
@@ -121,13 +125,16 @@ func crewSelectionsOf(selections []Selection, trade string) []CrewSelection {
 		}
 		listed[place] = true
 		if latest := progress.confirmed; latest != nil && domain.SameTrade(latest.Trade, trade) {
-			shown := CrewSelection{Location: latest.Location, Item: latest.Item, Spec: latest.Spec, Note: latest.Note, PhotoIDs: latest.PhotoIDs, PriceUnsigned: latest.priceUnsigned()}
-			if shown.PriceUnsigned {
+			shown := CrewSelection{Location: latest.Location, Item: latest.Item, Spec: latest.Spec, Note: latest.Note, PhotoIDs: latest.PhotoIDs, PriceUnsigned: latest.priceUnsigned(), Changing: progress.changing()}
+			switch {
+			case shown.Changing:
+				changing = append(changing, shown)
+			case shown.PriceUnsigned:
 				unsigned = append(unsigned, shown)
-			} else {
+			default:
 				confirmed = append(confirmed, shown)
 			}
 		}
 	}
-	return slices.Concat(waiting, unsigned, confirmed)
+	return slices.Concat(waiting, changing, unsigned, confirmed)
 }

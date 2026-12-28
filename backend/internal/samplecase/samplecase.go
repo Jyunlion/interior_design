@@ -63,10 +63,17 @@ type story struct {
 	client    store.Requester
 	signature string
 	pictures  map[string]int64
+	chosen    map[string]int64
+	crews     map[string]int64
+	placed    map[planItem]int64
+	drawings  map[string]store.CaseDocument
+	needIDs   map[string]int64
+	payments  []store.PaymentMilestone
 }
 
 func newStory(sample *store.SampleCase, days workDays) *story {
-	return &story{SampleCase: sample, days: days, client: store.Requester{Name: clientName}, pictures: map[string]int64{}}
+	return &story{SampleCase: sample, days: days, client: store.Requester{Name: clientName}, pictures: map[string]int64{},
+		chosen: map[string]int64{}, crews: map[string]int64{}, placed: map[planItem]int64{}, drawings: map[string]store.CaseDocument{}, needIDs: map[string]int64{}}
 }
 
 func (s *story) tell(ctx context.Context) error {
@@ -79,10 +86,12 @@ func (s *story) tell(ctx context.Context) error {
 		name string
 		tell func(context.Context) error
 	}{
-		{"pictures", s.takePictures}, {"needs", s.listNeeds}, {"measurements", s.measure}, {"proposal", s.propose}, {"quote", s.quote},
-		{"outlets", s.listOutlets}, {"cabinets", s.listCabinets}, {"materials", s.chooseMaterials}, {"crews", s.schedule},
-		{"billing", s.billByProgress}, {"meeting", s.meet}, {"change order", s.changeOrder}, {"second installment", s.requestSecondInstallment},
+		{"pictures", s.takePictures}, {"needs", s.listNeeds}, {"measurements", s.measure}, {"proposal", s.propose}, {"arranged needs", s.arrangeNeeds},
+		{"item sizes", s.askItemSizes}, {"drawings", s.drawPlans}, {"quote", s.quote},
+		{"outlets", s.listOutlets}, {"cabinets", s.listCabinets}, {"lights", s.listLights}, {"materials", s.chooseMaterials}, {"surfaces", s.finishSurfaces}, {"design steps", s.planDesign}, {"crews", s.schedule},
+		{"billing", s.billByProgress}, {"meeting", s.meet}, {"change order", s.changeOrder}, {"new layout", s.redrawLayout}, {"second installment", s.requestSecondInstallment},
 		{"site logs", s.logSite}, {"defect", s.findDefect}, {"weekly report", s.reportWeek},
+		{"counters", s.offerCounters}, {"plan marks", s.markPlans}, {"handover", s.promiseHandover}, {"keys", s.handOutKeys},
 	}
 	for _, chapter := range chapters {
 		if err := chapter.tell(ctx); err != nil {
@@ -126,9 +135,10 @@ func (s *story) sendAndOpen(ctx context.Context, kind store.ShareKind, targetID 
 	if err != nil {
 		return err
 	}
-	if err := s.RecordShareLinkSent(ctx, token); err != nil {
-		return err
-	}
-	_, err = s.RecordShareOpen(ctx, token)
+	return s.open(ctx, token)
+}
+
+func (s *story) open(ctx context.Context, token string) error {
+	_, err := s.RecordShareOpen(ctx, token)
 	return err
 }

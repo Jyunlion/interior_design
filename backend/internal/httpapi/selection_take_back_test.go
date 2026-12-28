@@ -125,14 +125,14 @@ func TestTakingBackADislikeKeepsATraceAfterTheOptionsAreGone(t *testing.T) {
 	if summary := sc.caseSummary(); summary.SelectionsToRedo != 0 || summary.PendingSelections != 1 {
 		t.Fatalf("summary = %+v", summary)
 	}
-	if activity := sc.latestActivity(); activity.Title != "主臥 地板的「都不喜歡」" {
+	if activity := sc.latestActivity(); activity.Title != "主臥 地板的「維持原本的」" {
 		t.Fatalf("activity = %+v", activity)
 	}
 	for _, id := range []int64{walnut.ID, ash.ID} {
 		sc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", id), nil, http.StatusNoContent, nil)
 	}
 	record := sc.takeBacks()[0]
-	if record.SelectionID != nil || record.Location != "主臥" || record.Item != "地板" || record.Answer != store.SelectionRejected || record.Spec != "胡桃木、梣木" || record.Comment != "太深" || record.PriceDelta != nil {
+	if record.SelectionID != nil || record.Location != "主臥" || record.Item != "地板" || record.Answer != store.SelectionDeclined || record.Spec != "胡桃木、梣木" || record.Comment != "太深" || record.PriceDelta != nil {
 		t.Fatalf("history = %+v", record)
 	}
 	var export caseExport
@@ -240,5 +240,23 @@ func TestTakeBackStaysInsideItsCaseAndLink(t *testing.T) {
 	}
 	if len(sc.takeBacks()) != 1 {
 		t.Fatalf("history = %+v", sc.takeBacks())
+	}
+}
+
+func TestTakingBackADislikeOfTheFirstOptionsSaysSo(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	walnut := sc.addSelection(sc.caseID, store.SelectionInput{Location: "主臥", Item: "地板", Spec: "胡桃木"})
+	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true, Comment: "太深"}}})
+	*sc.clock = sc.clock.Add(time.Minute)
+	sc.takeBack(walnut.ID)
+	if status := sc.selections()[walnut.ID].Status; status != store.SelectionDraft {
+		t.Fatalf("status = %s", status)
+	}
+	if activity := sc.latestActivity(); activity.Title != "主臥 地板的「都不喜歡」" {
+		t.Fatalf("activity = %+v", activity)
+	}
+	if record := sc.takeBacks()[0]; record.Answer != store.SelectionRejected || record.Comment != "太深" {
+		t.Fatalf("history = %+v", record)
 	}
 }

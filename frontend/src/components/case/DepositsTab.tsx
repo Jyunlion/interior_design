@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
 import { formatMoney, formatNearDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
@@ -16,6 +15,9 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import '../../styles/case-money.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { expensesApi } from '../../api/expenses.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -31,7 +33,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
 
   const { load } = useFreshLoad(
     caseData.id,
-    () => api.listDeposits(caseData.id),
+    () => casePageApi.listDeposits(caseData.id),
     (result) => {
       setDeposits(result)
       setLoaded(true)
@@ -76,7 +78,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           <DepositForm
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await api.createDeposit(caseData.id, input)).id, '已記下'))
+              const saved = await run(async () => savedRow.mark((await expensesApi.createDeposit(caseData.id, input)).id, '已記下'))
               if (saved) {
                 setAdding(false)
               }
@@ -122,13 +124,13 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
     subject: `${deposit.payee} ${formatMoney(deposit.amount)}`,
     bare: true,
     actions: [
-      ...(deposit.refundedOn ? [{ label: '取消已退', onSelect: () => void run(() => api.undoDepositRefund(deposit.id)) }] : []),
+      ...(deposit.refundedOn ? [{ label: '取消已退', onSelect: () => void run(() => expensesApi.undoDepositRefund(deposit.id)) }] : []),
       { label: '編輯', onSelect: () => setEditing(true) },
     ],
     remove: {
       label: `${deposit.payee} ${formatMoney(deposit.amount)}`,
       consequence: deposit.expenseId ? '已經記成支出的部分不會刪。' : '',
-      onDelete: deleteThenReload(run, () => api.deleteDeposit(deposit.id)),
+      onDelete: deleteThenReload(run, () => expensesApi.deleteDeposit(deposit.id)),
     },
   })
 
@@ -145,7 +147,7 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
           minAmount={deposit.refundedOn ? deposit.refundedAmount : 1}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateDeposit(deposit.id, input))
+            const saved = await run(() => expensesApi.updateDeposit(deposit.id, input))
             if (saved) {
               setEditing(false)
             }
@@ -201,7 +203,7 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
             submitLabel="記成支出"
             onCancel={() => setExpensing(false)}
             onSubmit={async (input) => {
-              const saved = await run(() => api.createDepositExpense(deposit.id, input))
+              const saved = await run(() => expensesApi.createDepositExpense(deposit.id, input))
               if (saved) {
                 setExpensing(false)
               }
@@ -215,7 +217,7 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
           deposit={deposit}
           onCancel={() => setRefunding(false)}
           onSubmit={async (refundedOn, refundedAmount) => {
-            const saved = await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))
+            const saved = await run(() => expensesApi.refundDeposit(deposit.id, { refundedOn, refundedAmount }))
             if (saved) {
               setRefunding(false)
               setOfferingExpense(refundedAmount < deposit.amount)

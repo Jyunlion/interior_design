@@ -1,6 +1,5 @@
 import MoneyField from './MoneyField.tsx'
 import { useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { CrewAgreedPaySaved, CrewAssignment } from '../api/types.ts'
 import { parseClaimAmount } from '../lib/crewClaims.ts'
 import { parseDayRate } from '../lib/crewLabor.ts'
@@ -11,6 +10,8 @@ import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import { useAgreedPay } from '../lib/useAgreedPay.ts'
 import LookupNote from './LookupNote.tsx'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   crew: AgreedPayCrew & Pick<CrewAssignment, 'id' | 'caseId'>
@@ -55,7 +56,7 @@ function PayForm({ crew, who, onStored, onCancel }: FormProps) {
     }
     setBusy(true)
     try {
-      onStored(await (byDay ? api.setCrewAgreedPay(crew.id, null, amount) : api.setCrewAgreedPay(crew.id, amount)))
+      onStored(await (byDay ? visitsApi.setCrewAgreedPay(crew.id, null, amount) : visitsApi.setCrewAgreedPay(crew.id, amount)))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

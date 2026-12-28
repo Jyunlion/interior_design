@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { drawing } from '../test/drawings.ts'
 import { groupDocuments } from './documents.ts'
-import { categoryOfFile, pickedFiles, sameDrawing } from './fileMatches.ts'
+import { categoryOfFile, pickedFiles, renamed, sameDrawing } from './fileMatches.ts'
 
 const groups = groupDocuments([drawing(1, '平面配置圖'), drawing(2, '3D 客廳'), drawing(3, 'A-01 立面圖'), drawing(4, '2樓平面圖')])
 const match = (name: string) => sameDrawing(name, groups)?.id
@@ -24,12 +24,19 @@ describe('sameDrawing', () => {
 
 describe('pickedFiles', () => {
   it('offers the next version to the first match only, and guesses contracts from the name', () => {
-    const picked = pickedFiles(['平面配置圖 v2.pdf', '平面配置圖 v3.pdf', '工程合約.pdf'].map((name) => new File([''], name)), groups)
+    const picked = pickedFiles(['平面配置圖 v2.pdf', '平面配置圖 v3.pdf', '工程合約.pdf'].map((name) => new File([''], name)), groups, [])
     expect(picked.map(({ title, category, revises }) => [title, category, revises])).toEqual([
       ['平面配置圖 v2', 'drawing', true],
       ['平面配置圖 v3', 'drawing', false],
       ['工程合約', 'contract', false],
     ])
     expect(categoryOfFile('冷氣報價單.pdf')).toBe('other')
+  })
+
+  it('guesses the trades from the name until the designer picks them', () => {
+    const [file] = pickedFiles([new File([''], 'IMG_0412.pdf')], groups, [])
+    expect(file.tags.picked).toEqual([])
+    expect(renamed(file, '插座配置圖', groups, []).tags?.picked).toEqual(['水電'])
+    expect(renamed({ ...file, tagged: true }, '插座配置圖', groups, []).tags?.picked).toEqual([])
   })
 })

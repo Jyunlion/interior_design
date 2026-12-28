@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { useLocation } from 'react-router'
-import { api, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewAssignment, CrewPhotoItem } from '../../api/types.ts'
 import { maxPhotosPerItem, missingPhotoItems, photoListAnchor } from '../../lib/photoLists.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import PhotoUploader from '../PhotoUploader.tsx'
 import CrewPhotoAnswer from './CrewPhotoAnswer.tsx'
 import '../../styles/crew-photo-list.css'
+import { photosApi } from '../../api/photos.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -31,8 +33,8 @@ function ChecklistRow({ caseId, item, run }: RowProps) {
   const taken = item.photoIds.length
 
   async function upload(file: File) {
-    const photo = await api.uploadPhoto(caseId, file)
-    await api.addPhotoItemPhotos(item.id, [photo.id])
+    const photo = await photosApi.uploadPhoto(caseId, file)
+    await visitsApi.addPhotoItemPhotos(item.id, [photo.id])
     return photo
   }
 
@@ -52,13 +54,13 @@ function ChecklistRow({ caseId, item, run }: RowProps) {
               <a href={photoUrl(id)} target="_blank" rel="noreferrer">
                 <img src={thumbUrl(photoUrl(id))} alt={`${item.name}照片`} loading="lazy" />
               </a>
-              <ProposalDelete label={`${item.name}照片`} action="移除" actionLabel={`移除${item.name}照片`} onDelete={deleteThenReload(run, () => api.removePhotoItemPhoto(item.id, id))} />
+              <ProposalDelete label={`${item.name}照片`} action="移除" actionLabel={`移除${item.name}照片`} onDelete={deleteThenReload(run, () => visitsApi.removePhotoItemPhoto(item.id, id))} />
             </figure>
           ))}
         </div>
       )}
       {taken === 0 && (
-        <button type="button" className="button button--quiet button--small crew-photo-item__waive" aria-label={`${item.waived ? '改回要拍' : '不用拍'}：${item.name}`} onClick={() => void run(() => api.setPhotoItemWaived(item.id, !item.waived))}>
+        <button type="button" className="button button--quiet button--small crew-photo-item__waive" aria-label={`${item.waived ? '改回要拍' : '不用拍'}：${item.name}`} onClick={() => void run(() => visitsApi.setPhotoItemWaived(item.id, !item.waived))}>
           {item.waived ? '改回要拍' : '不用拍'}
         </button>
       )}

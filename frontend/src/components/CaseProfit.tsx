@@ -1,15 +1,16 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { api } from '../api/client.ts'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
 import { committedCost, committedText, marginFigure, missingCostsText, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, type SinceSigning } from '../lib/caseProfit.ts'
-import { caseProfitAnchor, expectedMargin, quotedMarginName } from '../lib/expenses.ts'
+import { expectedMargin, quotedMarginName } from '../lib/expenses.ts'
 import { tapeRatio, unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import '../styles/money-fold.css'
 import '../styles/case-money.css'
 import '../styles/case-profit.css'
 import Money from './Money.tsx'
+import { expensesApi } from '../api/expenses.ts'
+import { caseProfitAnchor } from '../lib/casePlaces.ts'
 
 export type Spending = { spent: number; unpaidCost: number; unpaid: number }
 
@@ -31,7 +32,7 @@ function CaseProfit({ caseId, profit, spending, onSeen, children }: Props) {
 
   useEffect(() => {
     if (open && level !== seenLevel) {
-      api.seeCaseProfit(caseId).then(onSeen).catch(() => undefined)
+      expensesApi.seeCaseProfit(caseId).then(onSeen).catch(() => undefined)
     }
   }, [caseId, open, level, seenLevel, onSeen])
 

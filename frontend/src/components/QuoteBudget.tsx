@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { budgetGap, budgetVerdict, topTrades, type BudgetGap } from '../lib/budgetGap.ts'
+import { Link } from 'react-router'
+import { budgetGap, budgetVerdict, topTrades, type BudgetGap, type TradeShare } from '../lib/budgetGap.ts'
 import Money from './Money.tsx'
 
 const stateLabels: Record<BudgetGap['state'], string> = {
@@ -16,10 +17,25 @@ type Props = {
   quoteLabel: string
   items?: { trade: string; amount: number }[]
   note?: string
+  trialPath?: (trade: string) => string
   action?: ReactNode
 }
 
-function QuoteBudget({ budget, budgetText, total, quoteLabel, items, note, action }: Props) {
+function TradeRow({ trade: { trade, amount, percent }, to }: { trade: TradeShare; to?: string }) {
+  const figures = (
+    <>
+      <span>{trade}</span>
+      <span>
+        <Money amount={amount} />
+        <span className="muted">（佔 {percent}%）</span>
+        {to && <span aria-hidden="true"> ›</span>}
+      </span>
+    </>
+  )
+  return to ? <Link to={to}>{figures}</Link> : figures
+}
+
+function QuoteBudget({ budget, budgetText, total, quoteLabel, items, note, trialPath, action }: Props) {
   const gap = budgetGap(budget, total)
   if (!gap) {
     return null
@@ -40,15 +56,11 @@ function QuoteBudget({ budget, budgetText, total, quoteLabel, items, note, actio
       {note && <p className="muted budget-gap__note">{note}</p>}
       {trades.length > 0 && (
         <details className="budget-gap__trades">
-          <summary>超出最多的工種</summary>
+          <summary>金額最大的 {trades.length} 個工種</summary>
           <ol>
             {trades.map((trade) => (
               <li key={trade.trade}>
-                <span>{trade.trade}</span>
-                <span>
-                  <Money amount={trade.amount} />
-                  <span className="muted">（佔 {trade.percent}%）</span>
-                </span>
+                <TradeRow trade={trade} to={trialPath?.(trade.trade)} />
               </li>
             ))}
           </ol>

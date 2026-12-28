@@ -152,6 +152,20 @@ test('designer pins outlets on the drawing, checks them after a new version, and
     await expect(page.getByText(/圖上新增/)).toHaveCount(0)
   })
 
+  await test.step('the drawing opens with its pins, and comparing says which one is new', async () => {
+    await page.goto(`/cases/${caseId}/drawings/${drawing.groupId}`)
+    await expect(page.locator('[data-dot]')).toHaveCount(3)
+    const dot = await page.locator('[data-dot]').first().boundingBox()
+    await page.mouse.click((dot?.x ?? 0) + 6, (dot?.y ?? 0) + 6)
+    await expect(page.getByRole('link', { name: /雙插/ })).toBeVisible()
+    await page.getByRole('button', { name: '比較兩版' }).click()
+    await page.getByRole('region', { name: '圖釘的差別' }).getByRole('button', { name: /新增.*廚房 單插/ }).click()
+    await expect(page.locator('[data-dot]')).toHaveCount(1)
+    await expect(page.locator('.sheet-label')).toContainText('新增')
+    await accessibilityChecker(page).check('比較兩版圖釘')
+    await expectNoSidewaysScroll(page)
+  })
+
   expect(failures).toEqual([])
 })
 

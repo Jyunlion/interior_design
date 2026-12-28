@@ -1,5 +1,5 @@
 import { formatMoney } from './format.ts'
-import { groupByTrade } from './items.ts'
+import { groupByTrade } from './tradeGroups.ts'
 
 export type BudgetState = 'unpriced' | 'within' | 'slightlyOver' | 'over'
 

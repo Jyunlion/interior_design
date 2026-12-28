@@ -174,6 +174,24 @@ func TestOnlyTheElectricianIsToldAboutOutlets(t *testing.T) {
 	f.assertQuiet("a carpenter")
 }
 
+func TestHomeKeepsTheOutletsOfEachCaseApart(t *testing.T) {
+	t.Parallel()
+	f := newCrewContentFixture(t)
+	otherCase := f.tc.newCase("李宅")
+	f.tc.addOutlets(f.caseID, outletSpec("廚房", "專用迴路", 1, 110, "電鍋"))
+	f.tc.addOutlets(otherCase, outletSpec("主臥", "雙插", 2, 60, "床頭"))
+	otherVisit := f.tc.assign(otherCase, f.input)
+	f.open()
+	f.crew.shareView(f.tc.assignmentLink(otherVisit))
+	f.assertQuiet("both crews saw their own outlets")
+	f.tc.addOutlets(otherCase, outletSpec("主臥", "網路", 1, 30, "書桌"))
+	f.assertQuiet("only the other case changed")
+	unseen := f.tc.listedCases()[otherCase].UnseenCrewChanges
+	if len(unseen) != 1 || unseen[0].AssignmentID != otherVisit || !slices.Equal(unseen[0].Sections, []store.CrewContentSection{store.CrewSectionOutlets}) {
+		t.Fatalf("the other case reminds about %+v", unseen)
+	}
+}
+
 func TestFinishedAndArchivedSchedulesStayQuiet(t *testing.T) {
 	t.Parallel()
 	f := newCrewContentFixture(t)

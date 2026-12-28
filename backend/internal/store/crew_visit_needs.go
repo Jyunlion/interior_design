@@ -121,7 +121,7 @@ func (s *Store) readCrewVisitLinks(ctx context.Context, token, today string, lin
 		        (SELECT COALESCE(SUM(d.workers), 0) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id),
 		        (SELECT COALESCE(SUM(e.amount), 0) FROM crew_contacts k JOIN case_expenses e ON e.case_id = a.case_id AND btrim(e.trade) = btrim(a.trade) AND `+crewPayeeMatch+`
 		           WHERE k.schedule_token = ? AND NOT EXISTS (SELECT 1 FROM crew_claims cl WHERE cl.expense_id = e.id))
-		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE `+scheduleOwnerVisit,
+		 FROM `+siteVisits+` a JOIN cases c ON c.id = a.case_id WHERE `+scheduleOwnerVisit,
 		[]any{ShareCrew, CrewClaimReturned, returnedSince, token, today, token},
 		func(row rowScanner) error {
 			var id int64
@@ -144,7 +144,7 @@ func (s *Store) readNewestOfTrade(ctx context.Context, caseIDs []int64, newest m
 	}
 	taken := map[tradeInCase]bool{}
 	return eachRow(ctx, s.db, "newest crews of trades",
-		`SELECT id, case_id, trade FROM crew_assignments WHERE case_id = ANY(?) ORDER BY starts_on DESC, id DESC`, []any{caseIDs},
+		`SELECT id, case_id, trade FROM `+siteVisits+` WHERE case_id = ANY(?) ORDER BY starts_on DESC, id DESC`, []any{caseIDs},
 		func(row rowScanner) error {
 			var id, caseID int64
 			var trade string

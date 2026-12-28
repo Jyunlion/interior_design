@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 const items = [{ trade: '木作', name: '系統櫃', unit: '式', quantity: 1, unitPrice: 300000 }]
 
@@ -141,4 +141,50 @@ test('the completion percentage waits for the signature and the designer, on bot
   await page.goto(`/cases/${caseId}`)
   await expect(page.getByRole('group', { name: '工程階段' })).toContainText('約 75%')
   await client.close()
+})
+
+test('the client reads when to move in once the designer shows it, and what moved later', async ({ page, browser }) => {
+  const caseName = `E2E 搬進來 ${uniqueSuffix()}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, items, '', worksEveryDay)
+  const visit = (trade: string, from: number, to: number) => ({ trade, crewName: '阿明', crewPhone: '', startsOn: taipeiDaysFromToday(from), endsOn: taipeiDaysFromToday(to), note: '', sundayWork: true })
+  const add = (trade: string, from: number, to: number) => apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, visit(trade, from, to))
+  await add('木作', 1, 5)
+  const paint = await add('油漆', 6, 10)
+  await add('清潔', 30, 30)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await clientPage.setViewportSize({ width: 360, height: 640 })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+
+  await test.step('nothing shows before the designer looked at it', async () => {
+    await clientPage.goto(`/s/${token}`)
+    await expect(clientPage.getByRole('heading', { name: '接下來 7 天' })).toBeVisible()
+    await expect(clientPage.getByRole('heading', { name: '哪天可以搬進來' })).toHaveCount(0)
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByRole('heading', { name: '業主哪天可以搬進來' }).click()
+    await page.getByRole('button', { name: '給業主看', exact: true }).click()
+    await expect(page.getByRole('button', { name: '不給業主看' })).toBeVisible()
+    await accessibilityChecker(page).check('案件排程的搬進來日期')
+  })
+
+  const internet = clientPage.getByRole('region', { name: '哪天可以搬進來' }).getByRole('listitem').filter({ hasText: '網路裝機' })
+  await test.step('the section address opens it with the reason and what to book first', async () => {
+    await clientPage.goto('about:blank')
+    await clientPage.goto(`/s/${token}#move-in-title`)
+    await expect(internet).toContainText('之後')
+    await expect(internet).toContainText('現在就可以先約')
+    await expect(internet).toContainText('油漆排到')
+    await accessibilityChecker(clientPage).check('業主進度頁的搬進來日期')
+  })
+
+  await test.step('a later paint job says so on the client page', async () => {
+    await apiCall(page, 'PUT', `/schedule/${paint.id}`, visit('油漆', 6, 14))
+    await clientPage.reload()
+    await expect(internet).toContainText('晚了一點，原本說')
+  })
+
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
 })

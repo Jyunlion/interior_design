@@ -1,8 +1,8 @@
-import { thumbUrl } from '../../api/client.ts'
 import type { SharedPortfolioWork } from '../../api/types.ts'
 import { earlierPhotos } from '../../lib/portfolio.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import PhotoViewer from '../present/PhotoViewer.tsx'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { work: SharedPortfolioWork; photoSrc: (id: number) => string }
 

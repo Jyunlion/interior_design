@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
 import type { DraftItem } from '../lib/items.ts'
@@ -7,6 +6,7 @@ import { applyPlans, countPlans, countText, groupWorks, matchesWork, measuredWor
 import ErrorText from './ErrorText.tsx'
 import MeasuredWorkRow from './MeasuredWorkRow.tsx'
 import SpaceChips from './SpaceChips.tsx'
+import { catalogApi } from '../api/catalog.ts'
 
 type Props = {
   spaces: Measurement[]
@@ -32,7 +32,7 @@ function MeasuredItemsSheet({ spaces, items, onApply, onClose }: Props) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
+    catalogApi
       .listCatalog('')
       .then(setCatalog)
       .catch(() => {

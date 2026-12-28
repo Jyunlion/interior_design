@@ -181,7 +181,7 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			list.Rooms, err = s.measuredRooms(ctx, caseID)
+			list.Rooms, err = s.roomsNamedInCase(ctx, caseID)
 			return err
 		})...)
 	if err != nil {

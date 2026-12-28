@@ -20,7 +20,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
     await openHome(page)
     const today = page.getByRole('region', { name: '今天要做的事' })
     const rows = today.getByRole('link', { name: /^可以請款 \d 期(?!，)/ })
-    await expect(rows).toHaveCount(3)
+    await expect(rows).toHaveCount(4)
 
     const second = today.getByRole('button', { name: new RegExp(`^稍後再提醒：.*${names[1]}`) })
     expect((await second.boundingBox())?.height).toBeGreaterThanOrEqual(44)
@@ -28,7 +28,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
     await today.screenshot({ path: `/tmp/wt84/snooze-one-${viewport.width}.png` })
     await today.getByRole('button', { name: new RegExp(`^明天 .*${names[1]}`) }).click()
     await expect(today.getByRole('link', { name: new RegExp(names[1]) })).toHaveCount(0)
-    await expect(today.getByRole('button', { name: /^還有 1 案：可以請款 4 期/ })).toBeVisible()
+    await expect(today.getByRole('button', { name: /^共 2 案：可以請款 4 期/ })).toBeVisible()
 
     await page.goto('/')
     await expect(rows).toHaveCount(1)

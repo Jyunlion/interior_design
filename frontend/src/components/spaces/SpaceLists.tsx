@@ -1,11 +1,9 @@
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CaseSpaces, PhotoSpot } from '../../api/types.ts'
 import { isRequested, makingText, sizeText } from '../../lib/cabinets.ts'
-import { clientItemsAnchor, clientItemStatusLabels } from '../../lib/clientItems.ts'
-import { listPath } from '../../lib/clientList.ts'
+import { clientItemStatusLabels } from '../../lib/clientItems.ts'
 import { formatMoney, formatQuantity, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
-import { gapsText, itemSizesPath, specText } from '../../lib/itemSizes.ts'
+import { gapsText, specText } from '../../lib/itemSizes.ts'
 import { isAvoided, needBadge, needStatusLabel } from '../../lib/needs.ts'
 import { heightText, heightUndecided, outletCount, requestedKind } from '../../lib/outlets.ts'
 import { photoDay } from '../../lib/photoSpots.ts'
@@ -15,10 +13,14 @@ import { quotePath } from '../../lib/quoteLinks.ts'
 import { quoteStatusLabels } from '../../lib/search.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
+import { amountText, isRequestedLight, lengthMissing, lightAmountText, powerText } from '../../lib/lights.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
+import DimensionedImage from '../DimensionedImage.tsx'
 import SpaceRow from './SpaceRow.tsx'
 import SpaceSection from './SpaceSection.tsx'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { listPath, itemSizesPath, clientItemsAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { caseId: number; view: SpaceView }
 
@@ -109,6 +111,22 @@ function Outlets({ caseId, view: { sheet } }: Props) {
   )
 }
 
+function Lights({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="燈具" aside={lightAmountText(sheet.lights)}>
+      {sheet.lights.map((light) => (
+        <SpaceRow
+          key={light.id}
+          to={fromSpace(`${listPath('lights', caseId)}?item=${light.id}`, sheet.name)}
+          title={isRequestedLight(light) ? light.purpose : light.kind}
+          detail={isRequestedLight(light) ? [] : [light.purpose, amountText(light), powerText(light)]}
+          state={isRequestedLight(light) ? '業主想加' : lengthMissing(light) ? '長度沒定' : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
 function Items({ caseId, view: { sheet } }: Props) {
   return (
     <SpaceSection title="家電家具與自備品">
@@ -183,7 +201,7 @@ function SpotCard({ caseId, space, spot, today }: { caseId: number; space: strin
       <span className="space-spot__photos">
         {shown.map((photo) => (
           <span key={photo.id}>
-            <img src={thumbUrl(photoUrl(photo.id))} alt="" loading="lazy" />
+            <DimensionedImage photoId={photo.id} src={thumbUrl(photoUrl(photo.id))} alt="" loading="lazy" />
             <span className="space-spot__day">{photoDay(photo, today)}</span>
           </span>
         ))}
@@ -216,7 +234,7 @@ function Photos({ caseId, view: { sheet }, site, onOpen }: PhotosProps) {
         <div className="space-site">
           {site.map(({ item, label }, index) => (
             <button key={index} type="button" aria-label={`看大圖：${label}`} onClick={() => onOpen(index)}>
-              <img src={thumbUrl(photoUrl(item.photoId))} alt="" draggable={false} loading="lazy" />
+              <DimensionedImage photoId={item.photoId} src={thumbUrl(photoUrl(item.photoId))} alt="" draggable={false} loading="lazy" />
             </button>
           ))}
         </div>
@@ -232,6 +250,7 @@ function SpaceLists({ quote, ...props }: PhotosProps & Pick<CaseSpaces, 'quote'>
       <Needs {...props} />
       <Cabinets {...props} />
       <Outlets {...props} />
+      <Lights {...props} />
       <Items {...props} />
       <QuoteLines {...props} quote={quote} />
       <Punches {...props} />

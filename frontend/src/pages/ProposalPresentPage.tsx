@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
 import type { Proposal, ProposalItem, ProposalReaction } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -12,6 +11,9 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import { useWakeLock } from '../lib/useWakeLock.ts'
 import '../styles/photo-slides.css'
 import '../styles/proposal-present.css'
+import { casePageApi } from '../api/casePage.ts'
+import { designApi } from '../api/design.ts'
+import { errorMessage } from '../api/request.ts'
 
 const savingPatience = 3000
 
@@ -19,9 +21,9 @@ function ProposalPresentPage() {
   const proposalId = Number(useParams().proposalId)
   const navigate = useNavigate()
   const openedInside = useLocation().key !== 'default'
-  const loaded = useLoaded(`proposal:${proposalId}`, () => api.getProposal(proposalId))
+  const loaded = useLoaded(`proposal:${proposalId}`, () => designApi.getProposal(proposalId))
   const caseId = loaded.value?.caseId
-  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => api.getCase(caseId ?? 0))
+  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => casePageApi.getCase(caseId ?? 0))
   const [changed, setChanged] = useState<Proposal | null>(null)
   const [at, setAt] = useState(0)
   const [listing, setListing] = useState(false)

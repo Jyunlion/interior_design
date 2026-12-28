@@ -3,12 +3,12 @@ import { Link, useLocation } from 'react-router'
 import type { Case, PaymentMilestone, Payments } from '../../api/types.ts'
 import { tapeRatio } from '../../lib/format.ts'
 import { whenBillableText } from '../../lib/installmentFold.ts'
-import { installmentLabel } from '../../lib/payments.ts'
-import { installmentAnchor } from '../../lib/billingTrigger.ts'
 import { lateDaysOf, owedNow, sumAmounts, type TapeStage, tapeStages } from '../../lib/paymentStory.ts'
-import { netReceived, refundedNote } from '../../lib/settlement.ts'
 import Money from '../Money.tsx'
 import '../../styles/case-money.css'
+import { installmentAnchor } from '../../lib/casePlaces.ts'
+import { netReceived, refundedNote } from '../../lib/refundText.ts'
+import { installmentLabel } from '../../lib/installments.ts'
 
 const narrowestNumbered = 5
 

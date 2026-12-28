@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { to: string; label?: string; title: string; detail?: (string | false | null | undefined)[]; state?: string; done?: string; photo?: number | null; amount?: string }
 

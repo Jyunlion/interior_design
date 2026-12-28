@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { CrewContact, CrewContactInput } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
+import { crewsApi } from '../../api/crews.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type HintProps = {
   contact: CrewContactInput
@@ -37,7 +38,7 @@ function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
           className="button button--primary button--small"
           disabled={busy}
           aria-label={`把${contact.name}加入師傅通訊錄`}
-          onClick={() => act(async () => onAdded(await api.createCrewContact(contact)))}
+          onClick={() => act(async () => onAdded(await crewsApi.createCrewContact(contact)))}
         >
           加入
         </button>
@@ -47,7 +48,7 @@ function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
           disabled={busy}
           aria-label={`${contact.name}不用加入師傅通訊錄`}
           onClick={() => act(async () => {
-            await api.dismissCrewName(contact.name)
+            await crewsApi.dismissCrewName(contact.name)
             onDismissed(contact.name)
           })}
         >

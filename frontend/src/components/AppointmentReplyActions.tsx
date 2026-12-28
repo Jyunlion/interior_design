@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { Appointment } from '../api/types.ts'
 import { appointmentReplyMessage, appointmentWhen } from '../lib/appointments.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
+import { visitsApi } from '../api/visits.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   appointment: Appointment
@@ -19,7 +20,7 @@ function AppointmentReplyActions({ appointment, onResolved }: Props) {
   async function resolve(accept: boolean) {
     setBusy(true)
     try {
-      const updated = await api.resolveAppointmentReschedule(appointment.id, accept)
+      const updated = await visitsApi.resolveAppointmentReschedule(appointment.id, accept)
       setError('')
       if (accept) {
         setAccepted(updated)

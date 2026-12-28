@@ -1,0 +1,28 @@
+.library-find {
+  position: sticky;
+  top: calc(var(--header-height) + env(safe-area-inset-top));
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: var(--paper);
+}
+
+.library-find > .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.library-find > .button {
+  flex: none;
+}
+
+.sheet > .library-find {
+  top: -8px;
+  box-shadow: 0 -2px var(--paper);
+}
+
+.sheet > :is(.library-find, .chip-strip) {
+  flex: none;
+}

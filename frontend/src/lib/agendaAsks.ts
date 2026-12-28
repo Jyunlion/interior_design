@@ -1,8 +1,9 @@
 import type { AgendaLine, MeetingAgenda } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
-import { clientRequestSourceName } from './clientRequests.ts'
 import { agendaWhen } from './meetingAgenda.ts'
 import { shareUrl } from './share.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
+import { clientRequestSourceName } from './clientRequestNames.ts'
 
 export type AgendaAsk = { text: string; link: string }
 
@@ -23,6 +24,8 @@ function askOf(line: AgendaLine): { lead: string; name: string } {
       return { lead: `${seen ? '請先看看' : '一起看'}需求清單，有沒有漏掉的`, name: '' }
     case 'outlets':
       return { lead: `${seen ? '請先想想' : '一起看'}插座和開關夠不夠用、位置順不順手`, name: '' }
+    case 'lights':
+      return { lead: `${seen ? '請先想想' : '一起看'}每個空間的燈夠不夠亮、喜歡黃光還是白光`, name: '' }
     case 'cabinets':
       return { lead: `${seen ? '請先想想' : '一起看'}櫃子要收哪些東西、夠不夠放`, name: '' }
     case 'sizes':
@@ -62,9 +65,9 @@ export function agendaAsks(lines: AgendaLine[]): AgendaAsk[] {
 
 export function agendaMessage(caseData: MessageCase, next: MeetingAgenda['next'], asks: AgendaAsk[], today: string): string {
   const when = next ? `${agendaWhen(next, today)} 見面` : '這次見面'
-  return [
-    `${clientGreeting(caseData)}，「${caseData.name}」${when}想跟您談這幾件事：`,
+  return toCaseClient(caseData, [
+    `「${caseData.name}」${when}想跟您談這幾件事：`,
     ...asks.flatMap(({ text, link }, index) => [`${index + 1}. ${text}`, ...(link ? [link] : [])]),
     '您有別的想談，直接回我就好。',
-  ].join('\n')
+  ].join('\n'))
 }

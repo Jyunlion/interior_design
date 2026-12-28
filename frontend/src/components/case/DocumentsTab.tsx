@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api } from '../../api/client.ts'
 import type { Case, CaseDocument } from '../../api/types.ts'
 import { filesBesideDrawings, needsFilter, type SheetKind, sheetGroups, sheetsInOrder } from '../../lib/drawingGroups.ts'
 import { type CrewNews, sheetStatus, waitingLines } from '../../lib/drawingStatus.ts'
 import { drawingAnchor, drawingPath, groupInAnchor } from '../../lib/drawingUpdates.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { useLinkOpens } from '../../lib/linkOpens.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
 import { useCaseDrawings } from '../../lib/useCaseDrawings.ts'
+import { useDrawingSet } from '../../lib/useDrawingSet.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
 import ActionBar from '../ActionBar.tsx'
+import DrawingSetCheck from '../drawings/DrawingSetCheck.tsx'
 import FileRow from '../drawings/FileRow.tsx'
 import SheetTile from '../drawings/SheetTile.tsx'
 import UploadForm from '../drawings/UploadForm.tsx'
@@ -21,12 +21,15 @@ import RowEditor from '../RowEditor.tsx'
 import '../../styles/chip-strip.css'
 import '../../styles/drawing-cabinet.css'
 import '../../styles/drawing-updates.css'
+import { designApi } from '../../api/design.ts'
+import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
 type Props = { caseData: Case; anchor?: string; onChanged?: () => void }
 
 function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
   const navigate = useNavigate()
   const { groups, loaded, crews, crewViews, error, reload } = useCaseDrawings(caseData.id)
+  const needed = useDrawingSet(caseData.id)
   const uploads = useRowEditors()
   const [uploaded, setUploaded] = useState<number[]>([])
   const { state } = useLocation()
@@ -76,11 +79,12 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
 
   function reloadAll() {
     reload()
+    needed.reload()
     onChanged?.()
   }
 
   async function remove(document: CaseDocument) {
-    await api.deleteDocument(document.id)
+    await designApi.deleteDocument(document.id)
     reloadAll()
   }
 
@@ -100,7 +104,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
+      <ErrorText message={error || needed.error} />
       {[undefined, ...revisable].map((revising) => {
         const row = revising?.groupId ?? 'new'
         return (
@@ -125,6 +129,18 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
             </Link>
           ))}
         </p>
+      )}
+      {needed.set && loaded && !caseData.archivedAt && !caseData.acceptedAt && !uploads.anyOpen && (
+        <DrawingSetCheck
+          caseId={caseData.id}
+          set={needed.set}
+          groups={groups}
+          onSet={(set) => {
+            needed.show(set)
+            onChanged?.()
+          }}
+          onUploaded={reloadAll}
+        />
       )}
       {many && (
         <div className="chip-strip" role="group" aria-label="看哪一類圖面">

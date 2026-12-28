@@ -1,7 +1,9 @@
-import type { CaseProfit, ProfitDrop, TradeProfit } from '../api/types.ts'
-import { grossMargin, type Margin, quotedMarginName } from './expenses.ts'
-import { formatMoney, unbrokenMoney } from './format.ts'
+import type { CaseProfit, TradeProfit } from '../api/types.ts'
+import { quotedMarginName } from './expenses.ts'
+import { unbrokenMoney } from './format.ts'
 import { siteStage } from './items.ts'
+import type { Margin } from './profitDrop.ts'
+import { grossMargin } from './profitDrop.ts'
 
 const untradedLabel = '未分工種'
 
@@ -92,8 +94,4 @@ export function profitLevelText({ level, targetPercent }: CaseProfit): string {
     return ''
   }
   return level === 'loss' ? '照現在的成本會虧錢' : `低於目標 ${targetPercent}%`
-}
-
-export function profitDropText({ level, profit, revenue, targetPercent, atMost }: ProfitDrop): string {
-  return level === 'loss' ? `照現在的成本${atMost ? '至少' : ''}會虧 ${formatMoney(-profit)}` : `預估毛利${atMost ? '最多' : ''}剩 ${grossMargin(revenue, revenue - profit).percent}%，低於目標 ${targetPercent}%`
 }

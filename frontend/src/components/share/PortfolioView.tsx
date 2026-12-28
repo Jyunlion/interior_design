@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { thumbUrl } from '../../api/client.ts'
 import { sharePortfolioPhotoUrl } from '../../api/portfolio.ts'
 import type { PortfolioShare, SharedPortfolioWork } from '../../api/types.ts'
 import { usePageTitle } from '../../lib/pageTitle.ts'
@@ -11,6 +10,7 @@ import StudioFooter from '../StudioFooter.tsx'
 import ShareTopBar from './ShareTopBar.tsx'
 import '../../styles/proposal-hero.css'
 import '../../styles/portfolio-share.css'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 const workAnchor = (id: number) => `work-${id}`
 const workLink = (id: number) => `?w=${id}`

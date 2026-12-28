@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	annualMonthHeader  = []string{"月份", "收款", "已付支出", "現金毛利", "其中代墊款收回", "其中幫業主代墊"}
+	annualMonthHeader  = []string{"月份", "收款", "已付支出", "現金毛利", "其中代墊款收回", "其中幫業主代墊", "工作室開銷", "扣掉工作室開銷後"}
 	annualMethodHeader = []string{"收款方式", "筆數", "金額"}
 	annualCaseHeader   = []string{"案件", "合約金額（含稅）", "本年收款", "本年已付支出", "本年現金毛利"}
 )
@@ -46,9 +46,9 @@ func csvMoney(amount int64) string {
 func writeAnnualMonths(writer *csv.Writer, summary store.AnnualSummary) {
 	_ = writeAnnualRow(writer, annualMonthHeader...)
 	for _, month := range summary.Months {
-		_ = writeAnnualRow(writer, month.Month, csvMoney(month.Received), csvMoney(month.Spent), csvMoney(month.Net), csvMoney(month.AdvanceIn), csvMoney(month.AdvanceOut))
+		_ = writeAnnualRow(writer, month.Month, csvMoney(month.Received), csvMoney(month.Spent), csvMoney(month.Net), csvMoney(month.AdvanceIn), csvMoney(month.AdvanceOut), csvMoney(month.StudioCosts), csvMoney(month.AfterStudioCosts))
 	}
-	_ = writeAnnualRow(writer, summary.Year+" 合計", csvMoney(summary.Received), csvMoney(summary.Spent), csvMoney(summary.Net), csvMoney(summary.AdvanceIn), csvMoney(summary.AdvanceOut))
+	_ = writeAnnualRow(writer, summary.Year+" 合計", csvMoney(summary.Received), csvMoney(summary.Spent), csvMoney(summary.Net), csvMoney(summary.AdvanceIn), csvMoney(summary.AdvanceOut), csvMoney(summary.StudioCosts), csvMoney(summary.AfterStudioCosts))
 }
 
 func writeAnnualMethods(writer *csv.Writer, summary store.AnnualSummary) {

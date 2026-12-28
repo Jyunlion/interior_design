@@ -33,7 +33,7 @@ function DrawingTradesField({
         })}
       </div>
       <input id={inputId} className="input" value={value.other} maxLength={60} placeholder="其他工種直接打，例：弱電、空調" onChange={(e) => onChange({ ...value, other: e.target.value })} />
-      <p className="hint">{hint}</p>
+      {hint && <p className="hint">{hint}</p>}
     </div>
   )
 }

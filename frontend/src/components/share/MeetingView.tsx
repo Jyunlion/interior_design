@@ -1,4 +1,3 @@
-import { api } from '../../api/client.ts'
 import type { MeetingNote } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
@@ -6,6 +5,7 @@ import ClientStatusBadge from './ClientStatusBadge.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
 
 function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: MeetingNote }) {
   return (
@@ -25,7 +25,7 @@ function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: Mee
         <ConfirmForm
           label="我確認以上內容"
           hint="確認後這份紀錄就不能再修改；內容有誤請直接 LINE 告訴設計師。"
-          onConfirm={(name) => api.confirmShare(token, name)}
+          onConfirm={(name) => shareApi.confirmShare(token, name)}
           onUpdated={onUpdated}
         />
       )}

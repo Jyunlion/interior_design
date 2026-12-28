@@ -57,7 +57,8 @@ describe('prospects', () => {
     expect(profileGroups({ lead, intake }).map(({ title, facts }) => [title, facts.map(({ title: name }) => name)])).toEqual([
       ['房子', ['地址', '坪數', '屋況']], ['預算與時間', ['預算', '希望完工']], ['空間與生活', ['空間需求', '同住成員']], ['風格', ['喜歡的風格']],
     ])
-    const events = prospectHistory({ lead, intake: { ...intake, meetingOn: '2026-12-10', meetingAt: '14:00', lastRemindedAt: '2026-12-01T10:00:00Z', remindCount: 1 } }, today)
-    expect(events.map(({ text }) => text)).toEqual(['約好見面', '填好需求調查', '用 LINE 提醒，共 1 次', '產生需求調查連結'])
+    const { agreed, happened } = prospectHistory({ lead, intake: { ...intake, meetingOn: '2026-12-10', meetingAt: '14:00', lastRemindedAt: '2026-12-01T10:00:00Z', remindCount: 1 } }, today)
+    expect(agreed).toEqual([{ at: '2026-12-10T14:00:00+08:00', text: '見面' }])
+    expect(happened.map(({ text }) => text)).toEqual(['填好需求調查', '用 LINE 提醒，共 1 次', '產生需求調查連結'])
   })
 })

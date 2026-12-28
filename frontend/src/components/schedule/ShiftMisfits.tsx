@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { ShiftedAppointment, ShiftedDelivery } from '../../api/types.ts'
 import { appointmentName, deliveryName, deliveryNowText, tradeNowText } from '../../lib/crewShift.ts'
-import { materialOrdersAnchor } from '../../lib/materialOrders.ts'
+import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
 
 type Props = { appointments: ShiftedAppointment[]; deliveries: ShiftedDelivery[]; caseId?: number }
 

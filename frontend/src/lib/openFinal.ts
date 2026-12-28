@@ -1,11 +1,11 @@
 import type { CaseClientTodo, CaseSummary, ClientTodoKind, OpenFinalItem, ReadinessGap } from '../api/types.ts'
 import { expiryLabel } from './attention.ts'
-import { listNames } from './clientList.ts'
 import { remindedOnText } from './clientReminders.ts'
 import { isExpired } from './clientTodoList.ts'
 import { todoExpiresIn } from './clientTodoReminders.ts'
 import { startsSoon } from './crewReadiness.ts'
 import { groupByCrew, type OpenGroup } from './finalDesign.ts'
+import { listNames } from './clientListNames.ts'
 
 type GapKind = ReadinessGap['kind']
 
@@ -15,6 +15,7 @@ const todoKinds: Partial<Record<GapKind, ClientTodoKind>> = {
   needs: 'needs',
   outlets: 'outlets',
   cabinets: 'cabinets',
+  lights: 'lights',
   proposal: 'proposal',
   drawing: 'drawing',
   selections: 'selections',
@@ -86,6 +87,9 @@ function titleOf({ kind, names = [] }: ReadinessGap): string {
     case 'cabinets':
     case 'cabinets_review':
       return listNames.cabinets
+    case 'lights':
+    case 'lights_review':
+      return listNames.lights
     case 'change_order':
       return `變更單 ${names[0]}`
     default:
@@ -106,10 +110,12 @@ function designerNote(gap: ReadinessGap, todo: CaseClientTodo | undefined, block
     case 'needs':
     case 'outlets':
     case 'cabinets':
+    case 'lights':
       return unsentText(gap, '確認')
     case 'needs_review':
     case 'outlets_review':
     case 'cabinets_review':
+    case 'lights_review':
       return `業主補充或寫了備註，${gap.count ?? 0} 項還沒看過`
     case 'change_order':
     case 'drawing':
@@ -121,7 +127,7 @@ function designerNote(gap: ReadinessGap, todo: CaseClientTodo | undefined, block
     case 'selection_options':
       return '業主都不喜歡，要補新選項'
     case 'selection_price':
-      return '有價差，還沒做成變更單'
+      return gap.beforeSigning ? '有價差，還沒放進報價' : '有價差，還沒做成變更單'
     case 'sizes':
       return '家電家具尺寸・業主還沒填'
     case 'sizes_changed':

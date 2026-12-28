@@ -44,11 +44,11 @@ describe('design overview', () => {
     expect(groups.map(({ title, rows }) => [title, ...rows.map((row) => row.title)])).toEqual([
       ['見面與約定', '第一次見面要問的', '會議紀錄', '設計委託', '設計時程'],
       ['需求與提案', '需求清單', '丈量尺寸', '設計提案'],
-      ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '開關插座表', '櫃體表', '定案總覽'],
+      ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '開關插座表', '燈具表', '櫃體表', '定案總覽'],
     ])
     expect(groups.flatMap(({ rows }) => rows.map(({ opens }) => Object.values(opens)[0]))).toEqual([
       '/cases/7/first-meeting', 'meetings', 'design-agreement', 'design-steps', '/cases/7/needs', '/cases/7/measurements', 'proposals',
-      '/cases/7/spaces', 'documents', 'selections', '/cases/7/surfaces', '/cases/7/outlets', '/cases/7/cabinets', '/cases/7/final',
+      '/cases/7/spaces', 'documents', 'selections', '/cases/7/surfaces', '/cases/7/outlets', '/cases/7/lights', '/cases/7/cabinets', '/cases/7/final',
     ])
   })
 

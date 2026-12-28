@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../api/client.ts'
 import type { AgendaLine, AgendaLineInput, AgendaOption, AgendaOutcome } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { agendaDecisionLimit, chosenOption, isDiscussed, isWritten, lineDetail, lineInShort, lineResult, lineScreen, withOutcome, withTyped } from '../lib/meetingAgenda.ts'
 import AgendaOptions from './AgendaOptions.tsx'
+import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 type Props = {
   caseId: number

@@ -1,0 +1,30 @@
+.work-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-left > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.work-left__state {
+  font-weight: 700;
+}
+
+.work-left__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.signed-acceptance__cancel {
+  align-self: flex-start;
+}

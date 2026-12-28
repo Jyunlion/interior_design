@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react'
-import { crewPricesApi, errorMessage } from '../../api/client.ts'
 import type { CrewPriceLine, CrewPriceMode, CrewPriceSheet, ShareView } from '../../api/types.ts'
 import { blankPrices, crewPriceForm, type CrewPriceForm, crewPriceProblem, crewPriceReply } from '../../lib/crewPriceForm.ts'
-import { lineTitle, quantityText } from '../../lib/crewPrices.ts'
 import { formatShortDateTime, lineAmount, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { revealField, revealMessage } from '../../lib/reveal.ts'
@@ -11,6 +9,9 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoneyField from '../MoneyField.tsx'
 import '../../styles/crew-price-share.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
+import { lineTitle, quantityText } from '../../lib/workOrderText.ts'
 
 type Props = { token: string; sheet: CrewPriceSheet; onUpdated: (view: ShareView) => void }
 
@@ -108,7 +109,7 @@ function CrewPriceView({ token, sheet, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      onUpdated(await crewPricesApi.reply(token, crewPriceReply(form, sheet.lines, submit, seen)))
+      onUpdated(await crewShareApi.replyCrewPrice(token, crewPriceReply(form, sheet.lines, submit, seen)))
       setError('')
       setAsking(false)
       setNotice(submit ? '已送給設計師，謝謝。' : '已經存好，還沒送給設計師。下次打開同一個連結接著填。')

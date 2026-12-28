@@ -1,5 +1,5 @@
-import { ApiError, forgetSharedRequests } from '../api/client.ts'
 import { networkErrorMessage } from './network.ts'
+import { ApiError, forgetSharedRequests } from '../api/request.ts'
 
 export const loadLimitMs = 15_000
 

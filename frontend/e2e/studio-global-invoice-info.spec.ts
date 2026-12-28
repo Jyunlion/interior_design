@@ -17,7 +17,7 @@ test('client fills invoice info on the payment link and the designer copies the 
 
   try {
     await test.step('studio turns on 我會開立發票', async () => {
-      await page.goto('/studio')
+      await page.goto('/studio/quote')
       const toggle = page.getByRole('checkbox', { name: '我會開立發票' })
       await expect(toggle).toBeVisible()
       await toggle.check()

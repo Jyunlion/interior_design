@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { studioLogoUrl } from '../../api/client.ts'
 import type { StudioLogo } from '../../api/types.ts'
 import { logoAlt } from '../../lib/logoAlt.ts'
 import LargeTextToggle from './LargeTextToggle.tsx'
 import '../../styles/studio-logo.css'
+import { studioLogoUrl } from '../../api/fileUrls.ts'
 
 function ShareTopBar({ logo, studioName, namesStudio }: { logo?: StudioLogo; studioName?: string; namesStudio?: boolean }) {
   const [broken, setBroken] = useState(false)

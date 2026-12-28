@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { AgreedDesign as Agreed, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AgreedDesign from '../components/share/AgreedDesign.tsx'
@@ -10,6 +9,8 @@ import StudioFooter from '../components/StudioFooter.tsx'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
 import { useStudioLook } from '../lib/useStudioLook.ts'
+import { shareApi } from '../api/share.ts'
+import { errorMessage } from '../api/request.ts'
 
 function AgreedDesignPage() {
   const token = useParams().token ?? ''
@@ -20,7 +21,7 @@ function AgreedDesignPage() {
   useStudioLook(view?.color)
 
   useEffect(() => {
-    Promise.all([api.getShare(token), api.getShareFinal(token)])
+    Promise.all([shareApi.getShare(token), shareApi.getShareFinal(token)])
       .then(([shared, found]) => {
         if (shared.kind !== 'progress' || !shared.progress) {
           throw new Error('這個連結沒有定案內容')

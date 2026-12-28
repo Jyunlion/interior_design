@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   onAdded: (notice: string) => void
@@ -17,7 +18,7 @@ function StarterCatalogButton({ onAdded, onError, prominent = false }: Props) {
   async function add() {
     setBusy(true)
     try {
-      const result = await api.addStarterCatalog()
+      const result = await catalogApi.addStarterCatalog()
       onAdded(starterNotice(result.added))
     } catch (failure) {
       onError(errorMessage(failure))

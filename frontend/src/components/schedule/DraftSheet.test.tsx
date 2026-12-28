@@ -44,6 +44,9 @@ describe('a schedule drafted from the quote', () => {
         if (url.endsWith('/cases/7/schedule')) {
           return json(created.map((visit, index) => ({ ...visit, id: index + 1, caseId: 7, caseName: '陳宅', confirmedAt: null, doneAt: null, reschedule: null, unfinished: [], photoIds: [], claimedPay: 0, nextTrade: null, draftKey: 'd1' })))
         }
+        if (url.endsWith('/cases/7/move-in')) {
+          return json({ shown: false, items: [], progressToken: '' })
+        }
         if (url.includes('/schedule?from=')) {
           return json([{ id: 90, caseId: 9, caseName: '林宅', trade: '水電', crewName: '阿明', startsOn: '2026-12-28', endsOn: '2026-12-28', doneAt: null, reschedule: null }])
         }

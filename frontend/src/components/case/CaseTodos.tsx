@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { dueTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { bulkResultMessage } from '../../lib/todoTemplates.ts'
 import { ackLabel, caseTodosAnchor, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
@@ -15,6 +13,10 @@ import TodoTemplateSheet from './TodoTemplateSheet.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { addDays } from '../../lib/dateText.ts'
 
 const dueClass: Record<DueState, string> = {
   overdue: 'text-danger',
@@ -49,7 +51,7 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
 
   const load = useCallback(() => {
     const isLatest = startRequest()
-    api
+    casePageApi
       .listTodos(caseId)
       .then((result) => {
         if (isLatest()) {
@@ -154,7 +156,7 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
           {shown.map((todo) => (
             <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}${acking.includes(todo.id) ? ' todo--acking' : ''}`}>
               <label className="checkbox todo__check">
-                <input type="checkbox" checked={Boolean(todo.doneAt)} onChange={(e) => run(() => api.setTodoDone(todo.id, e.target.checked))} />
+                <input type="checkbox" checked={Boolean(todo.doneAt)} onChange={(e) => run(() => casePageApi.setTodoDone(todo.id, e.target.checked))} />
                 <span className="todo__text">
                   <span className="todo__title">{todo.title}</span>
                   {todo.forClient && !todo.clientDoneBy && <span className="todo__client">給業主・進度連結「待您處理」</span>}
@@ -178,7 +180,7 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
                   type="button"
                   className="button button--quiet button--small"
                   aria-label={`${todo.forClient ? '收回' : '給業主'}：${todo.title}`}
-                  onClick={() => run(() => api.updateTodo(todo.id, { title: todo.title, dueOn: todo.dueOn, forClient: !todo.forClient }))}
+                  onClick={() => run(() => casePageApi.updateTodo(todo.id, { title: todo.title, dueOn: todo.dueOn, forClient: !todo.forClient }))}
                 >
                   {todo.forClient ? '收回' : '給業主'}
                 </button>
@@ -193,14 +195,14 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
                 action="刪除"
                 actionLabel={`刪除待辦：${todo.title}`}
                 consequence={todo.clientDoneBy ? '業主回覆的內容也會一起刪除。' : todo.forClient ? '業主的進度連結也不會再列出。' : ''}
-                onDelete={deleteThenReload(run, () => api.deleteTodo(todo.id))}
+                onDelete={deleteThenReload(run, () => casePageApi.deleteTodo(todo.id))}
               />
               {acking.includes(todo.id) && (
                 <AckForm
                   title={todo.title}
                   onCancel={() => stopAcking(todo.id)}
                   onSubmit={async (note) => {
-                    if (await run(() => api.acknowledgeTodo(todo.id, { note }))) {
+                    if (await run(() => casePageApi.acknowledgeTodo(todo.id, { note }))) {
                       stopAcking(todo.id)
                     }
                   }}
@@ -215,7 +217,7 @@ function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: lis
           today={today}
           onCancel={() => setAdding(false)}
           onSubmit={async (title, dueOn, forClient) => {
-            const saved = await run(() => api.createTodo(caseId, { title, dueOn, forClient }))
+            const saved = await run(() => casePageApi.createTodo(caseId, { title, dueOn, forClient }))
             if (saved) {
               setAdding(false)
             }

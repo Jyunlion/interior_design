@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import FileButton from '../components/FileButton.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { siteLogsApi } from '../api/siteLogs.ts'
+import { errorMessage } from '../api/request.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -66,7 +69,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     setBusy(true)
     setError('')
     try {
-      const result = await api.importLine(caseId, chatName.trim(), text)
+      const result = await siteLogsApi.importLine(caseId, chatName.trim(), text)
       setNotice(importSummary(result))
       setText('')
       setFileName('')
@@ -86,10 +89,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     <form ref={form} className="card stack" onSubmit={submit}>
       <strong>匯入 LINE 對話</strong>
       <p className="hint">在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後選取。重複匯入會自動略過。</p>
-      <label className="field">
-        <span>聊天記錄檔（.txt）</span>
-        <input className="input" type="file" accept=".txt,text/plain" onChange={(e) => void handleFile(e.target.files?.[0])} />
-      </label>
+      <FileButton label={fileName ? '換一個檔案' : '選聊天記錄檔（.txt）'} accept=".txt,text/plain" onPick={([file]) => void handleFile(file)} />
       {fileName && <p className="muted">已選取：{fileName}</p>}
       <label className="field">
         <span>或貼上對話</span>
@@ -122,7 +122,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
     setBusy(true)
     setError('')
     try {
-      await api.generateDigest(caseId, day.date)
+      await siteLogsApi.generateDigest(caseId, day.date)
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -137,7 +137,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
       return
     }
     try {
-      setMessages(await api.listLineMessages(caseId, day.date))
+      setMessages(await siteLogsApi.listLineMessages(caseId, day.date))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -153,7 +153,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
 
   async function addTodo(line: string) {
     try {
-      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
+      await casePageApi.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
       setAddedTodos((current) => [...current, line])
       setError('')
     } catch (failure) {
@@ -263,7 +263,7 @@ function LineChatPage() {
 
   const { load: reload } = useFreshLoad(
     caseId,
-    () => api.listLineDays(caseId),
+    () => casePageApi.listLineDays(caseId),
     (result) => {
       setDays(result)
       if (result.length === 0) {

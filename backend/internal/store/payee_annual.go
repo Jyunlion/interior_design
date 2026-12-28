@@ -22,6 +22,8 @@ type PayeeAnnualExpense struct {
 	Note      string `json:"note"`
 	Amount    int64  `json:"amount"`
 	Advance   bool   `json:"advance"`
+
+	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 }
 
 type PayeeAnnualRow struct {
@@ -123,15 +125,18 @@ func (s *Store) payeeCrewsByName(ctx context.Context) (map[string]*payeeCrew, er
 func (s *Store) payeeAnnualExpenses(ctx context.Context, from, to time.Time) ([]PayeeAnnualExpense, error) {
 	expenses := []PayeeAnnualExpense{}
 	err := eachRow(ctx, s.db, "payee annual expenses",
-		`SELECT e.id, c.id, c.name, e.paid_on, e.payee, e.trade, e.note, e.amount, e.reimbursable
+		`SELECT e.id, c.id, c.name, e.paid_on, e.payee, e.trade, e.note, e.amount, e.reimbursable, e.invoice_no, `+laborReceiptColumns("e.id")+`
 		 FROM case_expenses e JOIN `+realCases+` c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?
 		 ORDER BY e.paid_on, e.spent_on, e.id`, []any{from.Format(time.DateOnly), to.Format(time.DateOnly)},
 		func(row rowScanner) error {
 			var e PayeeAnnualExpense
-			if err := row.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.PaidOn, &e.Payee, &e.Trade, &e.Note, &e.Amount, &e.Advance); err != nil {
+			var invoiceNo string
+			var receipt LaborReceiptMark
+			if err := row.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.PaidOn, &e.Payee, &e.Trade, &e.Note, &e.Amount, &e.Advance, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
 				return err
 			}
+			e.LaborReceipt = receipt.of(e.Payee, invoiceNo, true)
 			expenses = append(expenses, e)
 			return nil
 		})

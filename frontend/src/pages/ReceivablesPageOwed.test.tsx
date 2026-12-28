@@ -8,7 +8,7 @@ import { completeStudio } from '../test/studio.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
-const late: Receivable = { milestoneId: 2, caseId: 1, caseName: '王宅', clientName: '王太太', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue', dueOn: '2026-12-08', dueAgreed: true, daysOverdue: 12, shareToken: 'pay2' }
+const late: Receivable = { milestoneId: 2, caseId: 1, caseName: '王宅', clientName: '王太太', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue', dueOn: '2026-12-08', daysOverdue: 12, shareToken: 'pay2' }
 const soon: Receivable = { ...late, milestoneId: 3, caseId: 2, caseName: '林宅', name: '訂金', amount: 50000, status: 'requested', dueOn: '2999-12-20', daysOverdue: 0, shareToken: 'pay3' }
 
 function overviewOf(receivables: Receivable[]): ReceivablesOverview {
@@ -138,14 +138,14 @@ describe('ReceivablesPage, who owes me', () => {
     expect(screen.getByRole('link', { name: /12 月支出/ })).toHaveAttribute('href', '/money/report?month=2026-12')
   })
 
-  it('shows a table with case, installment, amount, due, late and last contact on a laptop', async () => {
+  it('shows a table with case, installment, amount, due and last contact on a laptop', async () => {
     stubScreenWidth(1280)
     heldServer({ 'GET /receivables': { body: overviewOf([late, soon]) }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
     open()
     const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['案件', '期別', '金額', '期限', '逾期', '最近聯絡'])
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['案件', '期別', '金額', '期限', '最近聯絡'])
     const row = within(table).getByRole('row', { name: /王宅/ })
-    expect(row).toHaveTextContent('王宅第 2 期NT$ 400,00012/812 天業主還沒打開連結還沒催過')
+    expect(row).toHaveTextContent('王宅第 2 期NT$ 400,000逾期 12 天12/8業主還沒打開連結還沒催過')
     expect(await within(row).findByRole('link', { name: '傳催款訊息：王宅 第 2 期' })).toHaveTextContent('催款')
     fireEvent.click(within(row).getByRole('button', { name: '記收款：王宅 第 2 期' }))
     expect(within(table).getByRole('form', { name: '王宅 第 2 期收款' })).toBeInTheDocument()

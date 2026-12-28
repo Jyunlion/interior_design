@@ -10,6 +10,7 @@ import Money from './Money.tsx'
 type Props = {
   caseId: number
   milestones: PaymentMilestone[]
+  note?: string
   isRevision: boolean
   quoteGap?: string
   pendingChange?: { from: number; to: number }
@@ -18,7 +19,7 @@ type Props = {
   onPreset: (preset: SplitPreset) => void
 }
 
-function QuoteMilestones({ caseId, milestones, isRevision, quoteGap, pendingChange, presetsRef, busy, onPreset }: Props) {
+function QuoteMilestones({ caseId, milestones, note, isRevision, quoteGap, pendingChange, presetsRef, busy, onPreset }: Props) {
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   return (
     <section className="card stack" aria-labelledby="quote-milestones-title">
@@ -30,6 +31,7 @@ function QuoteMilestones({ caseId, milestones, isRevision, quoteGap, pendingChan
       </div>
       {milestones.length > 0 ? (
         <>
+          {note && <p className="notice">{note}</p>}
           {pendingChange && (
             <p className="notice notice--warning" role="status">
               總計改成 {formatMoney(pendingChange.to)} 了。下面還是照 {formatMoney(pendingChange.from)} 排的金額，按「儲存」後各期會一起更新。

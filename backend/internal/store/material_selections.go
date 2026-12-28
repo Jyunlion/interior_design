@@ -44,10 +44,14 @@ func (s *Store) SaveSelectionAsMaterial(ctx context.Context, selectionID int64) 
 		return SavedMaterial{}, err
 	}
 	spec := selection.Spec
-	if spec == sameAsProposalPhoto {
+	if spec == sameAsProposalPhoto || spec == specOnTag {
 		spec = ""
 	}
-	return s.saveCasePhotosAsMaterial(ctx, MaterialInput{Trade: selection.Trade, Name: selection.Item, Spec: spec},
+	input := MaterialInput{Trade: selection.Trade, Name: selection.Item, Spec: spec}
+	if selection.Seen != nil {
+		input.Vendor, input.Price, input.Unit = selection.Seen.Vendor, selection.Seen.Price, selection.Seen.Unit
+	}
+	return s.saveCasePhotosAsMaterial(ctx, input,
 		`SELECT id, file_name, content_type FROM photos WHERE selection_id = ? ORDER BY id LIMIT ?`, selectionID, MaxMaterialPhotos)
 }
 

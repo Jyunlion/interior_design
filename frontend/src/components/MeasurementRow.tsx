@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { draftMeasurement, formatTenths, measurementMetrics, metricsText, type MeasurementDraft, type OpeningDraft, type OpeningKind, openingsProblem, typedHeight } from '../lib/measurements.ts'
 import { measuredSizeText } from '../lib/measureEntry.ts'
 import type { UndoableRemoval } from '../lib/useUndoableRemoval.ts'
@@ -16,6 +17,8 @@ type Props = {
   onAddOpening: (kind: OpeningKind) => void
   onUpdateOpening: (key: string, patch: Partial<OpeningDraft>) => void
   removal: UndoableRemoval<MeasurementDraft>
+  photoCount?: number
+  photos?: ReactNode
 }
 
 const sizes = [
@@ -28,7 +31,7 @@ function removedName(draft: MeasurementDraft): string {
   return draft.name.trim() || (draft.length || draft.width || typedHeight(draft) ? '沒有名稱的空間' : '')
 }
 
-function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpening, onUpdateOpening, removal }: Props) {
+function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpening, onUpdateOpening, removal, photoCount = 0, photos }: Props) {
   const measured = draftMeasurement(draft)
   const warning = measured ? openingsProblem(measured) : ''
   return (
@@ -41,6 +44,7 @@ function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpe
         {!open && (
           <span className={measured ? 'sheet-row__note sheet-row__note--one-line' : 'sheet-row__note text-warning'}>
             {measuredSizeText(draft)}
+            {photoCount > 0 && `・${photoCount} 張照片`}
             {draft.note.trim() && `・${draft.note.trim()}`}
           </span>
         )}
@@ -81,6 +85,7 @@ function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpe
           <MeasurementOpenings spaceName={draft.name || '這個空間'} openings={draft.openings} bind={bind} onAdd={onAddOpening} onChange={onUpdateOpening} onReplace={(openings) => onUpdate({ openings })} />
           {warning && <p className="hint text-warning">{warning}</p>}
           <ErrorText message={error} />
+          {photos}
           <label className="field">
             <span>備註（選填）</span>
             <input className="input" value={draft.note} maxLength={100} placeholder="例：含走道、扣柱子" {...bind(draft.key, 'note')} onChange={(e) => onUpdate({ note: e.target.value })} />

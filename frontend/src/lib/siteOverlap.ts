@@ -3,12 +3,12 @@ import { shortRange } from './crewDateChange.ts'
 import { daysText, type VisitDates } from './scheduleBoard.ts'
 import { crewCalendar, datesBetween, offReason } from './workCalendar.ts'
 
-type SiteVisit = Pick<CrewAssignment, 'id' | 'trade' | 'startsOn' | 'endsOn' | 'doneAt' | 'sundayWork'>
+type SiteVisit = Pick<CrewAssignment, 'id' | 'trade' | 'startsOn' | 'endsOn' | 'doneAt' | 'sundayWork' | 'coveredDays'>
 
-type Moved = VisitDates & { id?: number; sundayWork?: boolean }
+type Moved = VisitDates & { id?: number; sundayWork?: boolean } & Pick<CrewAssignment, 'coveredDays'>
 
-function workDays({ startsOn, endsOn, sundayWork }: Omit<Moved, 'id'>, calendar: WorkCalendar | undefined): string[] {
-  const own = crewCalendar(calendar, sundayWork)
+function workDays({ startsOn, endsOn, sundayWork, coveredDays }: Omit<Moved, 'id'>, calendar: WorkCalendar | undefined): string[] {
+  const own = crewCalendar(calendar, sundayWork, coveredDays)
   return datesBetween(startsOn, endsOn || startsOn).filter((day) => !offReason(own, day))
 }
 

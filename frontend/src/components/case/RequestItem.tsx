@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
-import { clientRequestOutcome, clientRequestSourceName, clientRequestTitle, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
+import { clientRequestOutcome, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
 import { daysWaitingSince } from '../../lib/clientReminders.ts'
 import { formatNearDate, todayInTaipei } from '../../lib/format.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
@@ -12,6 +11,10 @@ import StatusBadge from '../StatusBadge.tsx'
 import RequestPhotos from './RequestPhotos.tsx'
 import '../../styles/quote-change.css'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { quotesApi } from '../../api/quotes.ts'
+import { errorMessage } from '../../api/request.ts'
+import { clientRequestSourceName, clientRequestTitle } from '../../lib/clientRequestNames.ts'
 
 const maxReply = 200
 
@@ -33,7 +36,7 @@ function DeclinedReply({ request, context, initialToken, onChanged }: DeclinedRe
 
   async function share() {
     try {
-      setProgressToken((await api.progressLink(context.caseId)).token)
+      setProgressToken((await casePageApi.progressLink(context.caseId)).token)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -43,7 +46,7 @@ function DeclinedReply({ request, context, initialToken, onChanged }: DeclinedRe
   async function reopen() {
     setBusy(true)
     try {
-      await api.reopenClientRequest(request.id)
+      await quotesApi.reopenClientRequest(request.id)
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -114,8 +117,8 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
     }
     setBusy(true)
     try {
-      await api.declineClientRequest(request.id, reply.trim())
-      const link = request.sourceToken ? { token: request.sourceToken } : await api.progressLink(request.caseId).catch(() => ({ token: '' }))
+      await quotesApi.declineClientRequest(request.id, reply.trim())
+      const link = request.sourceToken ? { token: request.sourceToken } : await casePageApi.progressLink(request.caseId).catch(() => ({ token: '' }))
       onDone(link.token)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -166,7 +169,7 @@ function RequestItem({ request, context, title = clientRequestTitle(request), on
   async function convert() {
     setBusy(true)
     try {
-      const converted = await api.convertClientRequest(request.id)
+      const converted = await quotesApi.convertClientRequest(request.id)
       onChanged()
       if (converted.changeOrderId) {
         navigate(`/change-orders/${converted.changeOrderId}`)

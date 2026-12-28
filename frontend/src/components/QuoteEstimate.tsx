@@ -1,7 +1,7 @@
 import type { ComparedState, EstimateComparison } from '../lib/estimateCompare.ts'
-import { rangeText } from '../lib/estimates.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import '../styles/estimate.css'
+import { rangeText } from '../lib/estimateStatus.ts'
 
 const stateLabels: Record<ComparedState, string> = {
   above: '高於概算',

@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewLabor } from '../../api/types.ts'
 import { laborDayLabel, laborReportDates, laborTotals, maxLaborNote } from '../../lib/crewLabor.ts'
 import { monthDay } from '../../lib/dateText.ts'
@@ -10,6 +9,8 @@ import LaborStepper from './LaborStepper.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { errorMessage } from '../../api/request.ts'
 
 function reportedOn(labor: ShareCrewLabor, workOn: string) {
   return labor.days.find((day) => day.workOn === workOn)
@@ -50,7 +51,7 @@ function CrewLabor({ token, crew, main = true, onUpdated }: UpdateProps & { crew
     }
     setBusy(true)
     try {
-      const view = await api.reportCrewLaborDay(token, { name, workOn, workers, note: note.trim() })
+      const view = await crewShareApi.reportCrewLaborDay(token, { name, workOn, workers, note: note.trim() })
       signer.remember(name)
       setError('')
       onUpdated(view)

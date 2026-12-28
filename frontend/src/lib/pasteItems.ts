@@ -79,7 +79,7 @@ function onlyFirst(fields: PasteField[]): PasteField[] {
 }
 
 const otherUnits = ['盞', '支', '只', '個', '套', '口', '迴', '車', '天', '工', '間', '面', '座', '扇', '月', '米', '公尺', 'cm', 'm', 'm2', '㎡', '平方公尺', '平方米', '層', '塊', '條', '桶', '件', '張', '門', '戶', '趟', '次', '人', '具', '顆', '孔', '樓', '盒', '箱', '才數', '台尺', '呎', '批', '全', '組/套']
-const knownUnits = new Set<string>([...commonUnits, ...otherUnits])
+export const knownUnits = new Set<string>([...commonUnits, ...otherUnits])
 
 const nearlyNumber = /^[約~±]?\s*\d[\d.,]*\s*[^\w\s]{0,2}$/
 

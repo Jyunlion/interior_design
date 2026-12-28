@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { ClientFeedbackInput, ShareFeedback } from '../../api/types.ts'
 import {
   clientFeedbackAnchor,
@@ -15,6 +14,8 @@ import {
 import ErrorText from '../ErrorText.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = UpdateProps & { feedback: ShareFeedback | null | undefined }
 
@@ -51,7 +52,7 @@ function FeedbackForm({ token, initial, submitLabel, onUpdated, onCancel }: Upda
     event.preventDefault()
     setBusy(true)
     try {
-      onUpdated(await api.submitFeedback(token, { ...input, comment: input.comment.trim(), displayName: input.displayName.trim() }))
+      onUpdated(await shareApi.submitFeedback(token, { ...input, comment: input.comment.trim(), displayName: input.displayName.trim() }))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

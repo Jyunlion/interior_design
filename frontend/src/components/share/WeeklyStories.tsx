@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { WeeklyReport } from '../../api/types.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { isFresh, weekName } from '../../lib/weekStory.ts'
 import WeekStory from './WeekStory.tsx'
 import '../../styles/week-story.css'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { token: string; reports: WeeklyReport[]; today: string; accepted: boolean; onOpen: (photoId: number) => void }
 

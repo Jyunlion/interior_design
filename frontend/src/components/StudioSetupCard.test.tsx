@@ -27,7 +27,7 @@ describe('StudioSetupCard', () => {
     stubStudio(empty)
     const first = renderCard()
     expect(await screen.findByText('先填工作室資料，業主連結才會有抬頭與匯款帳號。')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F')
+    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F&need=payment')
     fireEvent.click(screen.getByRole('button', { name: '不再提醒' }))
     expect(screen.queryByRole('status')).toBeNull()
     first.unmount()

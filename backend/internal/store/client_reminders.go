@@ -138,7 +138,7 @@ func (s *Store) RecordSelectionsReminder(ctx context.Context, caseID int64) (Sel
 			`UPDATE cases SET selections_reminded_at = ?, selections_remind_count = selections_remind_count + 1 WHERE id = ?`, s.timestamp(), caseID); err != nil {
 			return fmt.Errorf("record selections reminder: %w", err)
 		}
-		return nil
+		return askAllSelections(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return SelectionsReminder{}, err
@@ -148,9 +148,7 @@ func (s *Store) RecordSelectionsReminder(ctx context.Context, caseID int64) (Sel
 }
 
 func clearSelectionsReminder(ctx context.Context, tx *Tx, caseID int64) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET selections_reminded_at = NULL, selections_remind_count = 0 WHERE id = ?`, caseID); err != nil {
-		return fmt.Errorf("clear selections reminder: %w", err)
-	}
+	tx.later(`UPDATE cases SET selections_reminded_at = NULL, selections_remind_count = 0 WHERE id = ?`, caseID)
 	return nil
 }
 

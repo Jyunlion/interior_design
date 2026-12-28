@@ -57,6 +57,6 @@ func (a *api) progressBodyWithoutVisit(w http.ResponseWriter, r *http.Request) (
 		return nil, false
 	}
 	body = append(body, '\n')
-	a.shareCache.store(link.Token, body, stamp, time.Time{}, view.unseenDecideDays...)
+	a.shareCache.store(link.Token, body, stamp, time.Time{}, view.unseen)
 	return body, true
 }

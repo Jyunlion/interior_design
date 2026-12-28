@@ -1,5 +1,4 @@
 import { useContext, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
@@ -8,6 +7,9 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import DefectPhotos from './DefectPhotos.tsx'
 import ShareFold from './ShareFold.tsx'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 3
 
@@ -125,7 +127,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
     }
     setBusy(true)
     try {
-      const view = await api.reportPunchFix(token, item.id, { name: name.trim(), note: note.trim(), photoIds })
+      const view = await crewShareApi.reportPunchFix(token, item.id, { name: name.trim(), note: note.trim(), photoIds })
       shared?.remember(name)
       setError('')
       setBusy(false)
@@ -140,7 +142,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
     <form className="stack no-print" onSubmit={handleSubmit} aria-label="回報已改善">
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadPunchFixPhoto(token, item.id, file)}
+        upload={(file) => crewShareApi.uploadPunchFixPhoto(token, item.id, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}

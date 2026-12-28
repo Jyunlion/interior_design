@@ -1,27 +1,28 @@
 import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
-import { billingDuePath } from './billingTrigger.ts'
-import type { CaseAlert } from './caseAlerts.ts'
+import { alertTiming, type CaseAlert } from './caseAlerts.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
+import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
+import { standInAnswersDay } from './standInAnswers.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
 import { unseenByCrews, unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
-import { listNames, listPath } from './clientList.ts'
-import { itemSizesPath } from './itemSizes.ts'
-import { needsPath } from './needs.ts'
 import { permitNotice } from './permit.ts'
 import { finishOverdueDays } from './plannedDates.ts'
-import { addDays, formatDay } from './schedule.ts'
-import { dueSelectionTitle } from './selectionOrders.ts'
-import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
-import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
+import { pressingDay } from './taskRank.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
 import { waitedDays, waitedText } from './waitingSince.ts'
-import { warrantyCheckinAnchor } from './warranty.ts'
+import { formatDay, addDays } from './dateText.ts'
+import { listPath, itemSizesPath, needsPath, crewClaimsAnchor, billingDuePath, transferReportPath, clientRefundsPath, warrantyCheckinAnchor } from './casePlaces.ts'
+import { listNames } from './clientListNames.ts'
+import { dueSelectionTitle } from './selectionDecisions.ts'
+import { overpaymentLabel } from './refundText.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import type { TodayFocus } from './caseFocus.ts'
+import { remindCount, drawingRemindCount, focusPath, focusCounts, focusLabels, focusReason } from './caseFocus.ts'
 
 type AlertSource = (caseData: Case, today: string) => CaseAlert[]
 
@@ -114,12 +115,12 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
     .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
 }
 
-function transferReportsAlert({ summary }: Case): CaseAlert[] {
+function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
   const transfers = summary.pendingTransferReports ?? 0
   return onlyWhen(transfers, () => ({
     key: 'transfers',
     title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
-    opens: { tab: 'payments' },
+    opens: pathTarget(id, transferReportPath({ id, summary })),
     like: 'transferReports',
   }))
 }
@@ -169,6 +170,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你看過',
     })),
+    ...onlyWhen(summary.lightsToReview, () => ({
+      key: 'lightsToReview',
+      title: `業主補充了燈具表 ${summary.lightsToReview} 項`,
+      opens: { to: listPath('lights', id) },
+      like: 'clientReplies',
+      timing: '等你看過',
+    })),
     ...onlyWhen(summary.sizesToReview, () => ({
       key: 'sizesToReview',
       title: `業主改了已用在圖上的家電尺寸 ${summary.sizesToReview} 項`,
@@ -195,7 +203,7 @@ function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
       like: 'drawingUpdates',
       dueOn: working ? today : soonest,
       timing: working ? '施工中' : `${formatDay(soonest)}進場`,
-      onSite: working,
+      siteDay: pressingDay(unseen.map(({ startsOn }) => startsOn), today),
     },
   ]
 }
@@ -217,8 +225,15 @@ function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
     like: 'crewReadiness',
     dueOn: crews[0].startsOn,
     timing: enteringText(crews[0].startsOn, today),
-    onSite: crews[0].startsOn <= today,
+    siteDay: pressingDay(crews.map(({ startsOn }) => startsOn), today),
   }))
+}
+
+function crewDayAlert(focus: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold', dayOf: typeof rescheduleDay): AlertSource {
+  return (caseData, today) => {
+    const day = dayOf(caseData.summary, today)
+    return countedAlert(focus, { dueOn: day, siteDay: day })(caseData, today).map((alert) => ({ ...alert, timing: alertTiming(alert, today) }))
+  }
 }
 
 function delayRiskAlert(caseData: Case): CaseAlert[] {
@@ -248,7 +263,7 @@ function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
       like: 'selectionsToOrder',
       dueOn: orderBy || crewStartsOn,
       timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
-      onSite: due.some((selection) => selection.crewStartsOn <= today),
+      siteDay: pressingDay(due.map((selection) => selection.crewStartsOn), today),
     },
   ]
 }
@@ -340,6 +355,9 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewIssuesWaiting: countedAlert('crewIssuesWaiting'),
   crewChangeDrafts: countedAlert('crewChangeDrafts'),
   crewResults: countedAlert('crewResults'),
+  crewReschedules: crewDayAlert('crewReschedules', rescheduleDay),
+  standInAnswers: crewDayAlert('standInAnswers', standInAnswersDay),
+  crewDatesUntold: crewDayAlert('crewDatesUntold', untoldDatesDay),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,
   billing: billingReadyAlert,
@@ -357,6 +375,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   quoteCredit: countedAlert('quoteCredit'),
   designSteps: designStepAlerts,
   leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },
+  crewWeek: { notOnCasePage: '一位師傅跨好幾案只傳一則，到「傳下週行程」一次處理' },
   clientItems: waitingClientAlert('clientItems'),
   materialOrders: materialOrdersAlert,
   crewClaims: crewClaimsAlert,
@@ -366,10 +385,12 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewDone: countedAlert('crewDone'),
   unpaidLabor: unpaidLaborAlert,
   clientReplies: clientReplyAlerts,
+  samplesDue: { notOnCasePage: '樣品按廠商還，一家可能有好幾案的，到「借來的樣品」一次處理' },
   stopNotice: { notOnCasePage: '停工公告一次通知所有案件，在公告頁處理；案件頁的停工日另有一列' },
   resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
   warrantyCheckin: warrantyAlerts,
   crewInsurance: countedAlert('crewInsurance'),
+  keysToCollect: countedAlert('keysToCollect'),
   weeklyReport: (caseData, today) => countedAlert('weeklyReport', { note: weeklySentText(caseData.summary) || undefined })(caseData, today),
   feedback: countedAlert('feedback'),
   invoiceReady: invoiceAlert,
@@ -379,6 +400,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   todos: overdueTodosAlert,
   crewRequests: crewRequestsAlert,
   crewReports: crewReportsAlert,
+  defectReports: countedAlert('defectReports', { timing: '等你回覆' }),
   repairs: repairAlert,
   punch: punchAlert,
   lateFinish: lateFinishAlert,
@@ -398,6 +420,7 @@ function crewRequestsAlert({ summary }: Case): CaseAlert[] {
     key: 'crewRequests',
     title: `師傅要的東西 ${summary.openCrewRequests} 項`,
     opens: { section: crewRequestsAnchor },
+    siteDay: summary.nextCrewRequest?.neededOn,
     like: 'crewRequests',
     until: crewRequestsAnchor,
   }))

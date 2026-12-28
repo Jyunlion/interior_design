@@ -1,98 +1,33 @@
-import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
-import { caseStage, designStepsText, expiryLabel, waitingClientAnchor } from './attention.ts'
-import { clientItemsAnchor } from './clientItems.ts'
-import { itemSizesPath } from './itemSizes.ts'
-import { openRequestTab } from './clientRequests.ts'
-import { caseFeedbackAnchor } from './clientFeedback.ts'
-import { addDays, formatDay, formatDayRange, scheduleAnchor } from './schedule.ts'
+import { selectionPricesLabel } from './selectionPrices.ts'
+import type { BorrowedDue, Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import { caseStage } from './attention.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
-import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
 import { unsentDetail, unsentInSummaries, unsentTitle } from './unsentShares.ts'
-import { warrantyCheckinAnchor } from './warranty.ts'
 import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
-import { billingDuePath } from './billingTrigger.ts'
-import { quotePath } from './quoteLinks.ts'
-import { type ListKind, listPath } from './clientList.ts'
-import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
-import { profitDropText } from './caseProfit.ts'
-import { caseMarginPath } from './expenses.ts'
-import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
-import { crewPricesAnchor } from './crewPrices.ts'
-import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
+import { borrowedPath } from './borrowedPath.ts'
+import { delayRiskCount, delayRiskSummary } from './delayRisk.ts'
+import { crewWeekPath } from './crewWeek.ts'
 import { permitNotice } from './permit.ts'
 import { finishOverdueDays } from './plannedDates.ts'
-import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
-import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
-import { dueDecisionText } from './selectionDecisions.ts'
-import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './selectionOrders.ts'
-import { clientRefundsPath } from './settlement.ts'
-import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
-
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
+import { homeReadiness, readinessCaseList, readinessDetail, readinessPath } from './crewReadiness.ts'
+import { dueSelectionTitle, dueSelectionTiming } from './selectionDecisions.ts'
+import { unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
+import { formatDay, formatDayRange } from './dateText.ts'
+import { materialOrdersPagePath, billingDuePath, clientRefundsPath } from './casePlaces.ts'
+import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNoticeStatus.ts'
+import { materialOrderAlertCount } from './summaryCounts.ts'
+import type { TaskGroup } from './taskOrder.ts'
+import { todayTaskOrder } from './taskOrder.ts'
+import type { TodayFocus } from './caseFocus.ts'
+import { clientReplyCount, crewClaimCount, clientItemsDueCount, transferReportCount, laterDecisions, drawingRemindCount, materialChaseCount, unpaidLaborCount, warrantyCheckinDueCount, crewInsuranceDueCount, designStepsDueCount, selectionsToOrderCount, crewDoneToConfirmCount, singleCasePaths, focusCounts, focusLabels, focusUnits, warrantyLeftText, focusReason } from './caseFocus.ts'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
 }
-
-export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
-
-export const todayTaskOrder: readonly TaskGroup[] = [
-  'crewIssuesWaiting',
-  'crewChangeDrafts',
-  'crewResults',
-  'delayRisk',
-  'payables',
-  'overduePayments',
-  'transferReports',
-  'billing',
-  'todos',
-  'clientLate',
-  'overpayments',
-  'overdueDeposits',
-  'crewIssues',
-  'drawingUpdates',
-  'crewReadiness',
-  'selectionsToOrder',
-  'workOrders',
-  'addedWork',
-  'quoteCredit',
-  'unsentShares',
-  'remind',
-  'drawings',
-  'selectionsToRedo',
-  'selectionsToPrice',
-  'changeDrafts',
-  'designSteps',
-  'leads',
-  'clientItems',
-  'materialOrders',
-  'crewRequests',
-  'crewReports',
-  'crewClaims',
-  'crewPrices',
-  'crewDone',
-  'unpaidLabor',
-  'clientReplies',
-  'repairs',
-  'profitDrop',
-  'stopNotice',
-  'resume',
-  'lateFinish',
-  'punch',
-  'warrantyCheckin',
-  'crewInsurance',
-  'weeklyReport',
-  'feedback',
-  'invoiceReady',
-  'permit',
-  'depositDates',
-  'changeTotal',
-]
 
 export function taskGroup(key: TodayTask['key']): TaskGroup {
   if (key.startsWith('stopNotice-')) {
@@ -120,270 +55,9 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
   return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} ${unit}` : names.join('、')
 }
 
-export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.sizesToReview ?? 0)
-}
-
-export function crewClaimCount(summary: CaseSummary): number {
-  return summary.pendingCrewClaims ?? 0
-}
-
-export function clientItemsDueCount(summary: CaseSummary): number {
-  return summary.clientItemsDue ?? 0
-}
-
-export function remindCount(summary: CaseSummary): number {
-  const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
-  const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
-  const cabinets = readinessCovers(summary, 'cabinets') ? (summary.cabinetRemindsDue ?? 0) : 0
-  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets)
-}
-
-function transferReportCount(summary: CaseSummary): number {
-  return Math.max(summary.pendingTransferReports ?? 0, summary.overdueTransferReported ?? 0)
-}
-
-function overduePaymentCount(summary: CaseSummary): number {
-  return summary.paymentOverdueDays ? Math.max(1, summary.paymentOverdueCount ?? 0) : 0
-}
-
-function unreportedCrewCount(summary: CaseSummary): number {
-  return (summary.delayRisks ?? []).some((risk) => risk.kind === 'unreported') ? 0 : (summary.overdueCrewReports ?? 0)
-}
-
-function clientDeadlines(summary: CaseSummary, today: string): { count: number; text: string }[] {
-  const expired = summary.clientRemindsExpired ?? 0
-  const lateChanges = summary.changeReplyOverdue ?? 0
-  const quoteLeft = summary.outdatedCreditQuotes?.length ? null : (summary.quoteExpiresInDays ?? null)
-  const decideBy = summary.selectionDecisions?.[0]?.by
-  const decideNow = Boolean(decideBy) && (decideBy ?? '') <= addDays(today, 1)
-  const decision = decideNow ? decisionsToRemind(summary, today) : ''
-  return [
-    { count: expired, text: `${expired} 份已過期，先延長期限` },
-    { count: lateChanges, text: `變更單超過回覆期限 ${lateChanges} 張` },
-    { count: quoteLeft !== null && quoteLeft <= 1 ? 1 : 0, text: expiryLabel('報價', quoteLeft ?? 0) },
-    { count: decision ? 1 : 0, text: decision },
-  ].filter(({ count }) => count > 0)
-}
-
-export function clientLateCount(summary: CaseSummary, today = todayInTaipei()): number {
-  return Math.min(remindCount(summary), clientDeadlines(summary, today).reduce((sum, { count }) => sum + count, 0))
-}
-
-function laterDecisions(summary: CaseSummary, today: string): string {
-  return clientDeadlines(summary, today).some(({ text }) => text === decisionsToRemind(summary, today)) ? '' : decisionsToRemind(summary, today)
-}
-
-function decisionsToRemind(summary: CaseSummary, today: string): string {
-  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections') ? dueDecisionText(summary.selectionDecisions, today) : ''
-}
-
 function drawingsWaitingText(drawings: CaseCount[]): string {
   const waiting = drawings.reduce((sum, { c }) => sum + (c.summary.drawingsWaiting ?? 0), 0)
   return waiting > total(drawings) ? `・共 ${waiting} 份在等業主` : ''
-}
-
-export function drawingRemindCount(summary: CaseSummary): number {
-  return Math.max(0, (summary.drawingRemindsDue ?? 0) - (summary.drawingRemindsBlocking ?? 0))
-}
-
-export function materialChaseCount(summary: CaseSummary): number {
-  return Math.max(0, materialOrderAlertCount(summary) - (summary.materialOrdersBlocking ?? 0))
-}
-
-export function unpaidLaborCount(summary: CaseSummary): number {
-  return summary.unpaidLabor ?? 0
-}
-
-export function feedbackDueCount(summary: CaseSummary): number {
-  return summary.feedbackDue ?? 0
-}
-
-export function warrantyCheckinDueCount(summary: CaseSummary): number {
-  return summary.warrantyCheckinDue ?? 0
-}
-
-export function crewInsuranceDueCount(summary: CaseSummary): number {
-  return summary.crewInsuranceDue ?? 0
-}
-
-export function designStepsDueCount(summary: CaseSummary): number {
-  return summary.designStepsDue?.length ?? 0
-}
-
-export function selectionsToOrderCount(summary: CaseSummary): number {
-  return summary.selectionsToOrder?.length ?? 0
-}
-
-export function crewDoneToConfirmCount(summary: CaseSummary): number {
-  return summary.crewDoneToConfirm ?? 0
-}
-
-function unpaidLaborPath(c: Case): string {
-  const path = `/cases/${c.id}?tab=schedule`
-  return c.summary.unpaidLabor === 1 && c.summary.unpaidLaborScheduleId ? `${path}#${scheduleAnchor(c.summary.unpaidLaborScheduleId)}` : path
-}
-
-function clientReplyPath({ id, summary }: Case): string {
-  if (summary.appointmentRequests) {
-    return `/cases/${id}?tab=schedule`
-  }
-  if (summary.openClientRequests) {
-    return `/cases/${id}?tab=${openRequestTab(summary)}`
-  }
-  if (summary.listsAsked?.length) {
-    return listPath(summary.listsAsked[0], id)
-  }
-  if (summary.proposalsAsked?.length) {
-    return `/proposals/${summary.proposalsAsked[0]}`
-  }
-  const listReplies: [ListKind, number | undefined][] = [
-    ['needs', summary.needsToReview],
-    ['outlets', summary.outletsToReview],
-    ['cabinets', summary.cabinetsToReview],
-  ]
-  const replied = listReplies.find(([, count]) => count)
-  if (replied) {
-    return listPath(replied[0], id)
-  }
-  return summary.sizesToReview ? itemSizesPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
-}
-
-function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
-  return orderIds?.length === 1 ? `/change-orders/${orderIds[0]}` : fallback
-}
-
-const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
-  crewIssuesWaiting: (c) => crewIssuesPath(c.id),
-  crewIssues: (c) => crewIssuesPath(c.id),
-  drawingUpdates: (c) => unseenChangesPath(c.id, c.summary),
-  crewChangeDrafts: (c) => changeOrderPath(c.summary.crewChangeDrafts, crewIssuesPath(c.id)),
-  crewResults: (c) => changeOrderPath(c.summary.crewResultsToTell, crewIssuesPath(c.id)),
-  unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
-  selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
-  selectionsToPrice: (c) => `/cases/${c.id}?tab=selections`,
-  changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
-  quoteCredit: (c) => (c.summary.outdatedCreditQuotes?.length === 1 ? quotePath(c.summary.outdatedCreditQuotes[0], c.id) : `/cases/${c.id}?tab=quotes`),
-  delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
-  crewReadiness: (c) => readinessPath(c.id, homeReadiness(c.summary)),
-  warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
-  remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
-  drawings: (c) => `/cases/${c.id}?tab=documents`,
-  crewClaims: (c) => `/cases/${c.id}?tab=expenses#${crewClaimsAnchor}`,
-  crewPrices: (c) => (c.summary.crewPricesOpenIn ? `${quotePath(c.summary.crewPricesOpenIn, c.id)}#${crewPricesAnchor}` : `/cases/${c.id}?tab=quotes`),
-  workOrders: (c) => `/cases/${c.id}?tab=schedule#${scheduleAnchor(c.summary.workOrdersQuestioned?.[0] ?? 0)}`,
-  addedWork: (c) => `/cases/${c.id}?tab=schedule`,
-  unpaidLabor: unpaidLaborPath,
-  weeklyReport: (c) => `/cases/${c.id}/weekly`,
-  feedback: (c) => `/cases/${c.id}?tab=punch#${caseFeedbackAnchor}`,
-  clientReplies: clientReplyPath,
-  clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
-  materialOrders: (c) => `/cases/${c.id}?tab=selections#${materialOrdersAnchor}`,
-  crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
-  crewDone: (c) => `/cases/${c.id}?tab=schedule`,
-  designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
-  selectionsToOrder: (c) => selectionOrdersPath(c.id),
-  overduePayments: (c) => `/cases/${c.id}?tab=payments`,
-  transferReports: (c) => `/cases/${c.id}?tab=payments`,
-  clientLate: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
-  crewRequests: (c) => `/cases/${c.id}#${crewRequestsAnchor}`,
-  crewReports: (c) => `/cases/${c.id}?tab=schedule`,
-  repairs: (c) => `/cases/${c.id}?tab=punch`,
-  punch: (c) => `/cases/${c.id}?tab=punch`,
-  overdueDeposits: (c) => `/cases/${c.id}?tab=deposits`,
-  depositDates: (c) => `/cases/${c.id}?tab=deposits`,
-  changeTotal: (c) => `/cases/${c.id}?tab=changes`,
-  profitDrop: (c) => caseMarginPath(c.id, false),
-}
-
-export function focusPath(c: Case, focus: TodayFocus): string {
-  return singleCasePaths[focus](c)
-}
-
-export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: string) => number> = {
-  crewIssuesWaiting: waitingCrewIssues,
-  crewIssues: otherOpenCrewIssues,
-  drawingUpdates: unseenCrewCount,
-  crewChangeDrafts: (summary) => summary.crewChangeDrafts?.length ?? 0,
-  crewResults: (summary) => summary.crewResultsToTell?.length ?? 0,
-  unsentShares: (summary) => summary.unsentShares ?? 0,
-  selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
-  selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
-  changeDrafts: (summary) => summary.changeDrafts?.length ?? 0,
-  quoteCredit: (summary) => summary.outdatedCreditQuotes?.length ?? 0,
-  delayRisk: delayRiskCount,
-  crewReadiness: (summary, today) => homeReadiness(summary, today).length,
-  warrantyCheckin: warrantyCheckinDueCount,
-  remind: (summary, today) => remindCount(summary) - clientLateCount(summary, today),
-  drawings: drawingRemindCount,
-  crewClaims: crewClaimCount,
-  crewPrices: (summary) => summary.crewPricesBack ?? 0,
-  workOrders: (summary) => summary.workOrdersQuestioned?.length ?? 0,
-  addedWork: (summary) => summary.addedAfterDone?.length ?? 0,
-  unpaidLabor: unpaidLaborCount,
-  weeklyReport: ({ weeklyReport }) => (weeklyReport?.due ? 1 : 0),
-  feedback: feedbackDueCount,
-  clientReplies: clientReplyCount,
-  clientItems: clientItemsDueCount,
-  materialOrders: materialChaseCount,
-  crewInsurance: crewInsuranceDueCount,
-  crewDone: crewDoneToConfirmCount,
-  designSteps: designStepsDueCount,
-  selectionsToOrder: selectionsToOrderCount,
-  overduePayments: overduePaymentCount,
-  transferReports: transferReportCount,
-  clientLate: clientLateCount,
-  crewRequests: (summary) => summary.openCrewRequests ?? 0,
-  crewReports: unreportedCrewCount,
-  repairs: (summary) => summary.openRepairs ?? 0,
-  punch: (summary) => summary.openPunchItems,
-  overdueDeposits: (summary) => summary.overdueDeposits ?? 0,
-  depositDates: (summary) => summary.depositsMissingRefundDate ?? 0,
-  changeTotal: (summary) => (summary.changeOrderWarning ? 1 : 0),
-  profitDrop: (summary) => (summary.profitDrop ? 1 : 0),
-}
-
-export const focusLabels: Record<TodayFocus, string> = {
-  crewIssuesWaiting: '師傅停下來等你回覆',
-  crewIssues: '師傅回報現場問題',
-  drawingUpdates: '圖面或施工內容改了，師傅還沒看過',
-  crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
-  crewResults: '業主已回覆，還沒告訴師傅',
-  unsentShares: '連結或修改還沒傳給業主',
-  selectionsToRedo: '業主都不喜歡，要補新選項',
-  selectionsToPrice: '業主選的有價差，還沒開變更單',
-  changeDrafts: '變更單草稿還沒傳給業主',
-  quoteCredit: '設計費折抵變了，報價要更新才能簽',
-  delayRisk: '可能延誤',
-  crewReadiness: '進場前還缺東西',
-  warrantyCheckin: '保固快到期',
-  remind: '該提醒業主',
-  drawings: '圖面該提醒業主確認',
-  crewClaims: '師傅請款待核對',
-  crewPrices: '師傅報價回來了',
-  workOrders: '師傅說發包單不對',
-  addedWork: '做完又追加，還沒排師傅',
-  unpaidLabor: '點工還沒記工資',
-  weeklyReport: '本週進度還沒傳',
-  feedback: '驗收滿 7 天還沒留回饋',
-  clientReplies: '業主回覆待看',
-  clientItems: '業主自備品快到期',
-  materialOrders: '材料到貨要追',
-  crewInsurance: '師傅意外險快到期',
-  crewDone: '師傅完工待確認',
-  designSteps: '設計步驟到期',
-  selectionsToOrder: '選材該下訂',
-  overduePayments: '請款逾期',
-  transferReports: '業主已回報匯款，待確認',
-  clientLate: '業主的期限到了',
-  crewRequests: '師傅要的東西',
-  crewReports: '師傅沒回報完工',
-  repairs: '業主報修',
-  punch: '驗收缺失',
-  overdueDeposits: '押金到期未退',
-  depositDates: '押金未填退還日',
-  changeTotal: '追加減已超過原報價 20%',
-  profitDrop: '預估毛利變低',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -392,119 +66,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
-
-const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal' | 'profitDrop'>, string> = {
-  crewIssuesWaiting: '件',
-  crewIssues: '件',
-  drawingUpdates: '組',
-  crewChangeDrafts: '張',
-  crewResults: '件',
-  unsentShares: '份',
-  selectionsToRedo: '項',
-  selectionsToPrice: '項',
-  changeDrafts: '張',
-  quoteCredit: '份',
-  drawings: '份',
-  crewClaims: '筆',
-  crewPrices: '份',
-  workOrders: '份',
-  addedWork: '項',
-  unpaidLabor: '位',
-  clientItems: '項',
-  crewInsurance: '位',
-  crewDone: '項',
-  overduePayments: '筆',
-  transferReports: '筆',
-  crewRequests: '項',
-  crewReports: '組',
-  repairs: '項',
-  punch: '項',
-  overdueDeposits: '筆',
-  depositDates: '筆',
-}
-
-export function warrantyLeftText(daysLeft: number): string {
-  return daysLeft === 0 ? '保固今天到期' : `保固 ${daysLeft} 天後到期`
-}
-
-function joinCounts(parts: [number | undefined, string, string][]): string {
-  return parts
-    .filter(([count]) => count)
-    .map(([count, label, unit]) => `${label} ${count} ${unit}`)
-    .join('、')
-}
-
-function crewRequestReason({ openCrewRequests = 0, nextCrewRequest: next }: CaseSummary, today: string): string {
-  if (!next) {
-    return `${focusLabels.crewRequests} ${openCrewRequests} ${focusUnits.crewRequests}`
-  }
-  const item = requestSummary({ item: next.item, quantity: next.quantity ?? '' })
-  const when = next.neededOn ? `，${neededText(next.neededOn, today)}` : ''
-  return `師傅要的：${item}${when}${openCrewRequests > 1 ? `（共 ${openCrewRequests} 項）` : ''}`
-}
-
-function neededText(neededOn: string, today: string): string {
-  const label = dueLabel(neededOn, today)
-  return neededOn < today ? label : `${label}要`
-}
-
-export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei()): string {
-  const { summary } = c
-  switch (focus) {
-    case 'drawingUpdates':
-      return `${unseenCrewsLabel([summary])} ${unseenCrewCount(summary)} ${focusUnits.drawingUpdates}`
-    case 'delayRisk':
-      return delayRiskSummary(summary.delayRisks ?? [])
-    case 'crewReadiness':
-      return readinessDetail(homeReadiness(summary, today))
-    case 'warrantyCheckin':
-      return warrantyLeftText(c.warranty?.daysLeft ?? 0)
-    case 'remind':
-      return [`${focusLabels.remind} ${focusCounts.remind(summary, today)} 件`, laterDecisions(summary, today)].filter(Boolean).join('，')
-    case 'clientLate':
-      return clientDeadlines(summary, today).map(({ text }) => text).join('，')
-    case 'overduePayments': {
-      const count = overduePaymentCount(summary)
-      return `${focusLabels.overduePayments} ${summary.paymentOverdueDays ?? 0} 天${count > 1 ? `（${count} 筆）` : ''}`
-    }
-    case 'crewRequests':
-      return crewRequestReason(summary, today)
-    case 'changeTotal':
-      return focusLabels.changeTotal
-    case 'profitDrop':
-      return summary.profitDrop ? profitDropText(summary.profitDrop) : ''
-    case 'clientReplies':
-      return joinCounts([
-        [summary.openClientRequests, '業主提問或調整', '項'],
-        [summary.appointmentRequests, '業主想改到場時間', '個'],
-        [summary.listsAsked?.length, '業主請你修改', '份清單'],
-        [summary.proposalsAsked?.length, '業主請你修改', '份設計提案'],
-        [summary.needsToReview, '需求清單的補充', '項'],
-        [summary.outletsToReview, '開關插座表的補充', '項'],
-        [summary.cabinetsToReview, '櫃體表的補充', '項'],
-        [summary.sizesToReview, '已用的家電尺寸有改', '項'],
-      ])
-    case 'materialOrders':
-      return joinCounts([
-        [summary.materialOrdersOverdue, '材料逾期未到', '項'],
-        [summary.materialOrdersLate, '材料到貨晚於進場', '項'],
-      ])
-    case 'unsentShares':
-      return unsentTitle(unsentInSummaries([summary]))
-    case 'weeklyReport':
-    case 'feedback':
-      return focusLabels[focus]
-    case 'designSteps':
-      return designStepsText(summary.designStepsDue ?? [])
-    case 'selectionsToOrder':
-      return summary.selectionsToOrder?.length ? `${dueSelectionTitle(summary.selectionsToOrder)}，${dueSelectionTiming(summary.selectionsToOrder, today)}` : ''
-    case 'unpaidLabor':
-      return `${focusLabels.unpaidLabor} ${unpaidLaborCount(summary)} 位・${formatMoney(summary.unpaidLaborAmount ?? 0)}`
-    default:
-      return `${focusLabels[focus]} ${focusCounts[focus](summary)} ${focusUnits[focus]}`
-  }
-}
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
 
 function lateText(dueOn: string | undefined, today: string): string {
   const late = dueOn ? daysBetween(dueOn, today) : 0
@@ -594,6 +156,15 @@ export function dueTodosTask(todos: Todo[], today: string): TodayTask {
   return { key: 'todos', label: `到期的待辦 ${todos.length} 項`, detail: caseNames(todos.map((todo) => ({ name: todo.title })), '項') }
 }
 
+export function samplesTask(due: BorrowedDue[], today: string): TodayTask {
+  if (due.length === 1) {
+    const [{ vendor, count, returnOn }] = due
+    const when = dueLabel(returnOn, today)
+    return { key: 'samplesDue', label: `該還 ${vendor} 的樣品 ${count} 件`, detail: returnOn < today ? when : `${when}要還`, to: borrowedPath }
+  }
+  return { key: 'samplesDue', label: `該還樣品 ${due.length} 家`, detail: caseNames(due.map(({ vendor }) => ({ name: vendor })), '家'), to: borrowedPath }
+}
+
 export function permitDue(c: Case): string {
   const stage = caseStage(c)
   const notice = permitNotice(c.permitStage, stage === 'building', stage === 'done')
@@ -622,7 +193,7 @@ function permitTasks(cases: Case[]): TodayTask[] {
   return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: `/cases/${only.id}/edit` } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
 }
 
-function reasonTask(key: 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
+function reasonTask(key: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
   const entries = countsBy(cases, (summary) => focusCounts[key](summary, today))
   if (entries.length === 0) {
     return []
@@ -638,6 +209,8 @@ export function todayTasks(
   overpayments: OpenOverpayment[] = [],
   staleLeads: StaleLead[] = [],
   todos: Todo[] = [],
+  weekCrews: string[] = [],
+  samples: BorrowedDue[] = [],
 ): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
@@ -659,6 +232,12 @@ export function todayTasks(
   if (todos.length > 0) {
     tasks.push(dueTodosTask(todos, today))
   }
+  if (samples.length > 0) {
+    tasks.push(samplesTask(samples, today))
+  }
+  tasks.push(...reasonTask('crewReschedules', cases, '組', today))
+  tasks.push(...reasonTask('standInAnswers', cases, '位', today))
+  tasks.push(...reasonTask('crewDatesUntold', cases, '組', today))
   tasks.push(...reasonTask('overduePayments', cases, '筆', today))
   tasks.push(...reasonTask('clientLate', cases, '件', today))
   tasks.push(...reasonTask('crewRequests', cases, '項', today))
@@ -671,7 +250,8 @@ export function todayTasks(
   for (const key of countedTasks) {
     const counted = countsBy(cases, focusCounts[key])
     if (counted.length > 0) {
-      tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${focusUnits[key]}`))
+      const label = key === 'selectionsToPrice' ? selectionPricesLabel(counted.map(({ c }) => c.summary)) : focusLabels[key]
+      tasks.push(caseTask(key, counted, `${label} ${total(counted)} ${focusUnits[key]}`))
     }
   }
   const unsent = countsBy(cases, focusCounts.unsentShares)
@@ -740,6 +320,9 @@ export function todayTasks(
       to: leadsPath,
     })
   }
+  if (weekCrews.length > 0) {
+    tasks.push({ key: 'crewWeek', label: `下週行程還有 ${weekCrews.length} 位師傅沒傳`, detail: caseNames(weekCrews.map((name) => ({ name })), '位'), to: crewWeekPath })
+  }
   const clientItems = countsBy(cases, clientItemsDueCount)
   if (clientItems.length > 0) {
     tasks.push(caseTask('clientItems', clientItems, `${focusLabels.clientItems} ${total(clientItems)} 項`))
@@ -762,6 +345,10 @@ export function todayTasks(
   if (insurance.length > 0) {
     const crewCount = new Set(insurance.flatMap((entry) => entry.c.summary.crewInsuranceContactIds ?? [])).size
     tasks.push(caseTask('crewInsurance', insurance, `${focusLabels.crewInsurance} ${crewCount || total(insurance)} 位`))
+  }
+  const keysOut = countsBy(cases, focusCounts.keysToCollect)
+  if (keysOut.length > 0) {
+    tasks.push(caseTask('keysToCollect', keysOut, keysOut.length === 1 ? focusReason(keysOut[0].c, 'keysToCollect') : `${focusLabels.keysToCollect} ${total(keysOut)} 位`))
   }
   const labor = countsBy(cases, unpaidLaborCount)
   if (labor.length > 0) {

@@ -6,6 +6,11 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
+type confirmedCrewDone struct {
+	store.CrewAssignment
+	CrewMemo string `json:"crewMemo"`
+}
+
 func (a *api) setCrewDoneConfirmed(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -16,7 +21,25 @@ func (a *api) setCrewDoneConfirmed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.SetCrewDoneConfirmed(r.Context(), id, input)
-	respond(w, http.StatusOK, assignment, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	memo, err := a.store.CrewMemoOf(r.Context(), id)
+	respond(w, http.StatusOK, confirmedCrewDone{CrewAssignment: assignment, CrewMemo: memo.Memo}, err)
+}
+
+func (a *api) setCrewMemo(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewMemoInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	memo, err := a.store.SetCrewMemo(r.Context(), id, input)
+	respond(w, http.StatusOK, memo, err)
 }
 
 func (a *api) requestCrewRework(w http.ResponseWriter, r *http.Request) {

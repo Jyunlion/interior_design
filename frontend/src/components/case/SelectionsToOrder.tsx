@@ -1,15 +1,18 @@
 import { useEffect, useId, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
 import type { SelectionOrders, SelectionToOrder } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { defaultChoice, groupByVendor, maxLeadDays, orderDay, parseLeadDays, selectionOrdersAnchor, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
-import { selectionTitle } from '../../lib/selections.ts'
+import { defaultChoice, groupByVendor, maxLeadDays, orderDay, parseLeadDays, submitLabel, vendorNames, type OrderChoice } from '../../lib/selectionOrders.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import '../../styles/selection-orders.css'
+import { casePageApi } from '../../api/casePage.ts'
+import { selectionsApi } from '../../api/selections.ts'
+import { errorMessage } from '../../api/request.ts'
+import { selectionOrdersAnchor } from '../../lib/casePlaces.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Edit = { choice?: OrderChoice; vendor?: string; note?: string }
 
@@ -27,7 +30,7 @@ function LeadDaysForm({ selection, vendor, onSaved }: { selection: SelectionToOr
     }
     setBusy(true)
     try {
-      await api.setSelectionLeadDays(selection.selectionId, { leadDays, vendor })
+      await selectionsApi.setSelectionLeadDays(selection.selectionId, { leadDays, vendor })
       onSaved()
       return true
     } catch (failure) {
@@ -99,6 +102,7 @@ function OrderRow({ selection, choice, vendor, note, vendorList, onEdit, onLeadD
           <strong>{title}</strong>
           <span>{selection.spec}</span>
           <span className={day.urgent ? 'text-danger' : 'muted'}>{day.text}</span>
+          {selection.changing && <span className="text-warning">業主想換這一項，選定再訂</span>}
           {selection.priceUnsigned && <span className="text-warning">價差還沒簽，簽好再訂比較保險</span>}
           {selection.previouslyItem && <span className="text-warning">這項訂過「{selection.previouslyItem}」，先跟廠商改單</span>}
         </span>
@@ -163,7 +167,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
 
   const { load } = useFreshLoad(
     `${caseId}:${refresh}`,
-    () => api.listSelectionOrders(caseId),
+    () => casePageApi.listSelectionOrders(caseId),
     (next) => {
       const listed = Array.isArray(next?.toOrder) && Array.isArray(next.crewSupplied) ? next : { toOrder: [], crewSupplied: [] }
       setData(listed)
@@ -206,7 +210,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
 
   function create() {
     const orders = picked.map((selection) => ({ selectionId: selection.selectionId, vendor: vendorOf(selection), note: noteOf(selection) }))
-    void run(() => api.createSelectionOrders(caseId, { orders, crewSupplied: crew.map((selection) => selection.selectionId) }), orders.length > 0)
+    void run(() => selectionsApi.createSelectionOrders(caseId, { orders, crewSupplied: crew.map((selection) => selection.selectionId) }), orders.length > 0)
   }
 
   return (
@@ -248,7 +252,7 @@ function SelectionsToOrder({ caseId, refresh, open, onClose, onLoaded, onChanged
           </button>
         </>
       )}
-      {crewSupplied.length > 0 && <CrewSupplied selections={crewSupplied} busy={busy} onUndo={(id) => void run(() => api.setSelectionsCrewSupplied(caseId, [id], false), false)} />}
+      {crewSupplied.length > 0 && <CrewSupplied selections={crewSupplied} busy={busy} onUndo={(id) => void run(() => selectionsApi.setSelectionsCrewSupplied(caseId, [id], false), false)} />}
       <ErrorText message={error} />
     </section>
   )

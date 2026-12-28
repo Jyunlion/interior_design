@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome, pickFromMore } from './designer.ts'
-import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
+import { apiCall, failedApiCalls, openOrder, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('designer records a material order that arrives after the crew, sees it on home, then marks it arrived', async ({ page }) => {
   const suffix = uniqueSuffix()
@@ -21,9 +21,8 @@ test('designer records a material order that arrives after the crew, sees it on 
     await section.getByLabel('預計到貨日（選填）').fill(taipeiDaysFromToday(3))
     await section.getByRole('button', { name: '儲存' }).click()
     const row = section.getByRole('listitem').filter({ hasText: item })
-    await expect(row.getByText('已下訂', { exact: true })).toBeVisible()
-    await expect(row.getByText(/到貨晚於進場：泥作/)).toBeVisible()
-    await expect(row.getByRole('link', { name: 'LINE 問廠商' })).toHaveAttribute('href', /line\.me/)
+    await expect(row.getByText(/泥作 .*進場，晚 1 天到/)).toBeVisible()
+    await expect(row.getByRole('link', { name: `LINE 問廠商：${item}` })).toHaveAttribute('href', /line\.me/)
   })
 
   await test.step('home gathers the order with what the tiler still lacks', async () => {
@@ -35,11 +34,12 @@ test('designer records a material order that arrives after the crew, sees it on 
   await test.step('designer marks it arrived and the warning clears', async () => {
     await page.goto(`/cases/${created.id}?tab=selections`)
     const row = section.getByRole('listitem').filter({ hasText: item })
+    await openOrder(row, item)
     await row.getByRole('button', { name: `已到貨：${item}` }).click()
     await expect(row.getByText('已到貨', { exact: true })).toBeVisible()
-    await expect(section.getByText(/到貨晚於進場/)).toHaveCount(0)
+    await expect(section.getByText(/晚 1 天到/)).toHaveCount(0)
     await pickFromMore(row, '改回未到')
-    await expect(row.getByText('已下訂', { exact: true })).toBeVisible()
+    await expect(row.getByText(/晚 1 天到/)).toBeVisible()
   })
 
   expect(failures).toEqual([])
@@ -63,6 +63,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
     await section.getByLabel('廠商（選填）').fill('大同建材')
     await section.getByRole('button', { name: '儲存' }).click()
     await expect(row.getByRole('button', { name: `記成支出：${item}`, exact: true })).toHaveCount(0)
+    await openOrder(row, item)
     await row.getByRole('button', { name: `已到貨：${item}` }).click()
     await expect(row.getByText('已到貨', { exact: true })).toBeVisible()
   })

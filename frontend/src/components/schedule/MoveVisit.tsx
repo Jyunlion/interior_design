@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
 import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
@@ -8,7 +8,6 @@ import { sameDates } from '../../lib/crewDateChange.ts'
 import { rescheduleConflictNotice } from '../../lib/crews.ts'
 import type { VisitDates } from '../../lib/scheduleBoard.ts'
 import { canChange, changedDates, isAllowed, isChanged, unchanged, type VisitChange, type VisitEdge } from '../../lib/scheduleDrag.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
@@ -16,6 +15,10 @@ import { useSettledLoad } from '../../lib/useSettledLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import LookupNote from '../LookupNote.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { visitsApi } from '../../api/visits.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 export type DeskChange = { start?: VisitChange; onPropose: (dates: VisitDates | null) => void }
 
@@ -40,7 +43,7 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
   const changed = isChanged(change)
   const later = change.moved > 0 || change.extended > 0
   const conflicts = useBookingConflicts({ crewName: changed ? crew.crewName : '', ...dates, sundayWork: crew.sundayWork }, calendar, crew.id)
-  const siblings = useSettledLoad(changed ? `site-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
+  const siblings = useSettledLoad(changed ? `site-visits:${crew.id}` : null, () => casePageApi.listCaseSchedule(crew.caseId))
   const shiftable = (later && siblings.phase === 'failed') || canShiftLater(siblings.value ?? [], crew, dates, calendar, today)
   const alongside = changed ? siteOverlapText(siblings.value ?? [], { ...crew, ...dates }, calendar) : ''
   const checking = conflicts.phase === 'loading' || siblings.phase === 'loading'
@@ -58,13 +61,13 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
     setBusy(true)
     setError('')
     try {
-      const fresh = (await api.listCaseSchedule(crew.caseId)).find((visit) => visit.id === crew.id)
+      const fresh = (await casePageApi.listCaseSchedule(crew.caseId)).find((visit) => visit.id === crew.id)
       if (!fresh || !sameDates(fresh, crew) || fresh.doneAt !== null || fresh.reschedule !== null) {
         setError('這筆排程剛剛改過，還沒存。關閉後再看一次最新的日期。')
         onMoved()
         return
       }
-      const saved = await api.updateCrewAssignment(crew.id, { ...fresh, ...dates })
+      const saved = await visitsApi.updateCrewAssignment(crew.id, { ...fresh, ...dates })
       setMoved({ dates, news: newsAfterSaving(fresh, saved), before: fresh, undoKey: saved.undoKey })
       onMoved(saved)
     } catch (failure) {
@@ -104,9 +107,18 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
         </p>
         <ErrorText message={error} />
         {moved.news ? (
-          <ShareActions token={moved.news.token} title={crewNewsTitle(moved.news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(moved.news, shareUrl(moved.news.token))} onShared={() => setMoved({ ...moved, undoKey: undefined })} />
+          <ShareActions
+            token={moved.news.token}
+            title={crewNewsTitle(moved.news)}
+            previewLabel="預覽師傅畫面"
+            message={crewNewsMessage(moved.news, shareUrl(moved.news.token))}
+            onShared={() => {
+              rememberDatesTold({ id: crew.id, ...moved.dates })
+              setMoved({ ...moved, undoKey: undefined })
+            }}
+          />
         ) : (
-          <p className="muted">還沒傳連結給師傅，到這筆排程按「傳給師傅」。</p>
+          <p className="muted">{moved.before.dateChange ? '師傅知道的就是這個日期，不用再傳。' : '還沒告訴過師傅日期，到這筆排程按「傳給師傅」。'}</p>
         )}
       </>
     )

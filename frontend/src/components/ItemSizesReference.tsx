@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import type { ClientItem } from '../api/types.ts'
-import { askedItems, dimensionsText, gapsText, itemSizesPath, missingSizes, voltageText } from '../lib/itemSizes.ts'
+import { askedItems, dimensionsText, gapsText, missingSizes, voltageText } from '../lib/itemSizes.ts'
 import ErrorText from './ErrorText.tsx'
 import '../styles/item-sizes.css'
+import { casePageApi } from '../api/casePage.ts'
+import { errorMessage } from '../api/request.ts'
+import { itemSizesPath } from '../lib/casePlaces.ts'
 
 function factsText({ size }: ClientItem): string {
   return [dimensionsText(size), voltageText(size.voltage), size.gaps.length > 0 && gapsText(size.gaps, size), size.changed && '業主改過'].filter(Boolean).join('・')
@@ -16,7 +18,7 @@ function ItemSizesReference({ caseId }: { caseId: number }) {
 
   useEffect(() => {
     let active = true
-    api
+    casePageApi
       .listClientItems(caseId)
       .then((found) => active && setItems(askedItems(found.items).sort((a, b) => a.id - b.id)))
       .catch((failure) => active && setError(errorMessage(failure)))

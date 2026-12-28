@@ -31,6 +31,7 @@ type selectionOutcome struct {
 	confirmed []answeredSelection
 	declined  []answeredSelection
 	rejected  []answeredSelection
+	kept      []answeredSelection
 }
 
 func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester, answers SelectionAnswers) error {
@@ -54,22 +55,19 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 			return err
 		}
 		now := s.timestamp()
-		for _, option := range outcome.confirmed {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
-				SelectionConfirmed, now, name, by.IP, by.UserAgent, option.comment, option.answer, option.id); err != nil {
-				return fmt.Errorf("confirm selection: %w", err)
-			}
-		}
-		for _, option := range outcome.declined {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, answer_id = ? WHERE id = ?`, SelectionDeclined, option.answer, option.id); err != nil {
-				return fmt.Errorf("decline selection: %w", err)
-			}
-		}
-		for _, option := range outcome.rejected {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, rejected_at = ?, rejected_by = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
-				SelectionRejected, now, name, option.comment, option.answer, option.id); err != nil {
-				return fmt.Errorf("reject selection: %w", err)
+		turnedDown := `status = ?, rejected_at = ?, rejected_by = ?, client_comment = answered.comment`
+		for _, group := range []struct {
+			options []answeredSelection
+			columns string
+			args    []any
+		}{
+			{outcome.confirmed, `status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = answered.comment`, []any{SelectionConfirmed, now, name, by.IP, by.UserAgent}},
+			{outcome.declined, `status = ?`, []any{SelectionDeclined}},
+			{outcome.rejected, turnedDown, []any{SelectionRejected, now, name}},
+			{outcome.kept, turnedDown, []any{SelectionDeclined, now, name}},
+		} {
+			if err := saveSelectionAnswers(ctx, tx, group.options, group.columns, group.args); err != nil {
+				return err
 			}
 		}
 		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
@@ -79,9 +77,24 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 	})
 }
 
+func saveSelectionAnswers(ctx context.Context, tx *Tx, options []answeredSelection, columns string, args []any) error {
+	if len(options) == 0 {
+		return nil
+	}
+	ids, answers, comments := make([]int64, len(options)), make([]int64, len(options)), make([]string, len(options))
+	for i, option := range options {
+		ids[i], answers[i], comments[i] = option.id, option.answer, option.comment
+	}
+	tx.later(`UPDATE material_selections SET `+columns+`, answer_id = answered.answer
+		 FROM unnest(CAST(? AS BIGINT[]), CAST(? AS BIGINT[]), CAST(? AS TEXT[])) answered(id, answer, comment) WHERE material_selections.id = answered.id`,
+		append(args, ids, answers, comments)...)
+	return nil
+}
+
 type draftSelectionItem struct {
 	fingerprint string
 	options     []int64
+	changing    bool
 }
 
 func draftSelectionItems(ctx context.Context, tx *Tx, caseID int64) ([]*draftSelectionItem, error) {
@@ -96,7 +109,7 @@ func draftSelectionItems(ctx context.Context, tx *Tx, caseID int64) ([]*draftSel
 	for i := range selections {
 		selections[i].PhotoIDs = photos[selections[i].ID]
 	}
-	fingerprints := draftFingerprints(selections)
+	fingerprints, places := draftFingerprints(selections), selectionProgressByPlace(selections)
 	items, byPlace := []*draftSelectionItem{}, map[selectionPlace]*draftSelectionItem{}
 	for _, selection := range selections {
 		if selection.Status != SelectionDraft {
@@ -104,7 +117,7 @@ func draftSelectionItems(ctx context.Context, tx *Tx, caseID int64) ([]*draftSel
 		}
 		item := byPlace[selection.place()]
 		if item == nil {
-			item = &draftSelectionItem{fingerprint: fingerprints[selection.place()]}
+			item = &draftSelectionItem{fingerprint: fingerprints[selection.place()], changing: places[selection.place()].changing()}
 			byPlace[selection.place()] = item
 			items = append(items, item)
 		}
@@ -131,17 +144,18 @@ func resolveSelectionAnswers(items []*draftSelectionItem, answers SelectionAnswe
 		if !slices.Contains(answers.Seen, item.fingerprint) {
 			continue
 		}
-		if err := outcome.add(item.options, answers); err != nil {
+		if err := outcome.add(item, answers); err != nil {
 			return outcome, err
 		}
 	}
-	if len(outcome.confirmed)+len(outcome.rejected) == 0 {
+	if len(outcome.confirmed)+len(outcome.rejected)+len(outcome.kept) == 0 {
 		return outcome, fmt.Errorf("%w: selections changed since the client opened them", ErrWrongState)
 	}
 	return outcome, nil
 }
 
-func (outcome *selectionOutcome) add(options []int64, answers SelectionAnswers) error {
+func (outcome *selectionOutcome) add(item *draftSelectionItem, answers SelectionAnswers) error {
+	options := item.options
 	chosen := []int64{}
 	for _, id := range options {
 		if slices.Contains(answers.Choices, id) {
@@ -165,8 +179,12 @@ func (outcome *selectionOutcome) add(options []int64, answers SelectionAnswers) 
 	case len(replies) > 1 || len(chosen) > 1 || reply.None == (len(chosen) == 1):
 		return fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
 	case reply.None:
+		answered := &outcome.rejected
+		if item.changing {
+			answered = &outcome.kept
+		}
 		for _, id := range options {
-			outcome.rejected = append(outcome.rejected, answeredSelection{id: id, answer: options[0], comment: reply.Comment})
+			*answered = append(*answered, answeredSelection{id: id, answer: options[0], comment: reply.Comment})
 		}
 	default:
 		for _, id := range options {

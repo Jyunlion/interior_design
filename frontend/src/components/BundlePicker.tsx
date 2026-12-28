@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import { catalogApi } from '../api/catalog.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   known: QuoteBundle[] | null
@@ -19,7 +20,7 @@ function BundlePicker({ known, onPick, onClose }: Props) {
     if (known) {
       return
     }
-    api
+    catalogApi
       .listQuoteBundles()
       .then(setBundles)
       .catch((failure) => {
@@ -31,7 +32,7 @@ function BundlePicker({ known, onPick, onClose }: Props) {
   async function pick(bundle: QuoteBundle) {
     setBusyId(bundle.id)
     try {
-      onPick(bundle, await api.quoteBundleItems(bundle.id))
+      onPick(bundle, await catalogApi.quoteBundleItems(bundle.id))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusyId(null)

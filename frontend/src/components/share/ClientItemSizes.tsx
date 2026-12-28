@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { errorMessage, itemSizesApi, api, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareClientItem } from '../../api/types.ts'
-import { answeredByClient, gapsText, itemSizesAnchor, sharedSizedItems, specText, type SharedSizedItem } from '../../lib/itemSizes.ts'
+import { answeredByClient, gapsText, sharedSizedItems, specText, type SharedSizedItem } from '../../lib/itemSizes.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
@@ -9,6 +8,10 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import { useSizeDraft } from '../useSizeDraft.ts'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { itemSizesAnchor } from '../../lib/casePlaces.ts'
 
 type FormProps = UpdateProps & { item: SharedSizedItem; onDone: () => void }
 
@@ -28,7 +31,7 @@ function SizeForm({ token, item, onUpdated, onDone }: FormProps) {
     }
     setBusy(true)
     try {
-      onUpdated(await itemSizesApi.reply(token, item.id, { ...spec, photoIds, seen: item.size.revision }))
+      onUpdated(await shareApi.replyItemSize(token, item.id, { ...spec, photoIds, seen: item.size.revision }))
       onDone()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -43,7 +46,7 @@ function SizeForm({ token, item, onUpdated, onDone }: FormProps) {
       <ItemSizeFields name={item.name} form={form}>
         <PhotoUploader
           onPendingChange={setPhotosPending}
-          upload={(file) => api.uploadSharePhoto(token, file)}
+          upload={(file) => shareApi.uploadSharePhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, 1))}

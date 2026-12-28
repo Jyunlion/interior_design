@@ -1,11 +1,12 @@
 import DeleteConfirm from './DeleteConfirm.tsx'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { SiteLogPhrase } from '../api/types.ts'
 import { groupPhrases, pickTrade, tradeLabel, tradesToday } from '../lib/phrases.ts'
 import { sameTrade } from '../lib/tradeKey.ts'
 import ErrorText from './ErrorText.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { siteLogsApi } from '../api/siteLogs.ts'
+import { errorMessage } from '../api/request.ts'
 
 type Props = {
   preferredTrades: string[]
@@ -25,7 +26,7 @@ function PhrasePicker({ preferredTrades, onPick, onTrade }: Props) {
   const [removing, setRemoving] = useState<SiteLogPhrase | null>(null)
 
   useEffect(() => {
-    api
+    siteLogsApi
       .listSiteLogPhrases()
       .then(setPhrases)
       .catch(() => setPhrases(null))
@@ -57,7 +58,7 @@ function PhrasePicker({ preferredTrades, onPick, onTrade }: Props) {
     setBusy(true)
     setError('')
     try {
-      const added = await api.createSiteLogPhrase({ trade: newTrade, phrase: newPhrase })
+      const added = await siteLogsApi.createSiteLogPhrase({ trade: newTrade, phrase: newPhrase })
       setPhrases((current) => [...(current ?? []), added])
       setChosenTrade(added.trade)
       setNewTrade(added.trade)
@@ -72,7 +73,7 @@ function PhrasePicker({ preferredTrades, onPick, onTrade }: Props) {
   }
 
   async function removePhrase(phrase: SiteLogPhrase) {
-    await api.deleteSiteLogPhrase(phrase.id)
+    await siteLogsApi.deleteSiteLogPhrase(phrase.id)
     setError('')
     setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
     setRemoving(null)

@@ -12,7 +12,7 @@
 | `DATA_DIR` | `./data` | 本機照片資料夾的上層目錄 |
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
-| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁與該種連結畫面程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex） |
+| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（`assets/` 優先送打包好的 Brotli，其餘文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁與該種連結畫面程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex；設計師頁面也依網址加上 `modulepreload`） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
 | `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
 | `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |
@@ -39,12 +39,19 @@
 |------|------|
 | 功能變更 | 各自的分支 → PR 到 `develop` → 本機跑過相關檢查、GitHub CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
 | 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（repo 會自動刪除已合併的來源分支，所以不用 `develop` 當來源）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
-| CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端測試 `backend-test` 分三份、檢查 `backend-lint`，由 `backend` 彙總；端對端 `e2e-test` 分四份：`main` 兩份、`studio-global`、WebKit，由 `e2e` 彙總；彙總的任一份失敗它就失敗。Go 編譯與瀏覽器快取由 `warm-cache.yml` 準備。另有前端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
+| CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端測試 `backend-test` 分三份、檢查 `backend-lint`，PR 到 `main` 時再加升級演練 `backend-upgrade`，由 `backend` 彙總；端對端 `e2e-test` 分四份：`main` 兩份、`studio-global`、WebKit，由 `e2e` 彙總；彙總的任一份失敗它就失敗。Go 編譯與瀏覽器快取由 `warm-cache.yml` 準備。另有前端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
 | 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
 | Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
 | Ruleset `protect-main` | 禁止刪除與 force push；只能透過 PR 合併，且 `backend`、`frontend` 檢查要通過 |
 | Fork PR | 外部人士從 fork 開的 PR 要你核准後才會跑 Actions |
 | 安全掃描 | CodeQL、Secret scanning、Dependabot alerts 已開啟；警示由 AI 當成待修問題處理。`.gitignore` 排除 `data/`、`.env`、本機資料庫檔、匯出的 zip 與 CSV |
+
+## 上線前的升級演練（`backend/cmd/rehearse`）
+
+PR 到 `main` 時由 CI 自動執行：正式版建資料 → 換新版 → 退回正式版並寫入 → 再換新版並寫入 → 再退回，每一步比對回應，最後用新版還原正式版的備份。沒過就不能合併。規則見[計畫](plans/2026-12-26-upgrade-rehearsal.md)。
+
+- 本機執行（約 1～2 分鐘，只接受本機的 PostgreSQL，用完會刪掉自己建的資料庫）：`cd backend && TEST_DATABASE_URL=<本機 postgres> go run ./cmd/rehearse`。預設拿 `origin/main` 和目前的程式比；`-old`、`-new` 可改成其他 ref 或原始碼資料夾。上線前先 `git fetch origin main`。
+- 欄位增加不算問題。欄位不見、值變了、少一筆或多一筆都會列出來。確定是故意改的，就在 `backend/cmd/rehearse/expected.go` 加一條，寫明正式版的 commit、欄位和原因；正式版換了以後那一條自動失效，可以刪掉。
 
 ## 第一次上線（只做一次）
 
@@ -95,7 +102,7 @@ rm key.json
 
 ### 每日自動備份
 
-- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料」按「下載最近的自動備份」能下載。
+- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 用量：50 個案件一份約 0.2～2 MB，30 份約 6～60 MB，遠低於 Cloud Storage 免費額度。
@@ -187,7 +194,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 設計師的手機會裝一支 Service Worker（`/sw.js`），沒網路也能打開 App（規則見 [open-offline](plans/2026-12-24-open-offline.md)）。
 
-- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App 時，手機上的 Service Worker 與它存的資料會一起移除，之後和以前一樣要連線才能打開。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
+- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App，或把開著的 App 切回畫面、恢復連線時，手機上的 Service Worker 與它存的資料會在幾秒內一起移除，之後和以前一樣要連線才能打開；還沒送出的草稿與照片不受影響。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
 - **再打開**：拿掉這個變數，下次打開會重新安裝。
 - **退回沒有 `/sw.js` 的舊版**：不用做任何事。連線時一律拿伺服器上的版本，手機留著的那支只在沒網路時出現。要連它也移除，部署有這個開關的版本並設成 `off`。
 

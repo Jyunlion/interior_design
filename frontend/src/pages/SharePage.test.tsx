@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 import { heldServer } from '../test/heldServer.ts'
-import '../test/loadedShareViews.ts'
 
 const quote: Quote = {
   id: 1,
@@ -35,9 +34,9 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderShare() {
+function renderShare(place = '') {
   render(
-    <MemoryRouter initialEntries={['/s/abc']}>
+    <MemoryRouter initialEntries={[`/s/abc${place}`]}>
       <Routes>
         <Route path="/s/:token" element={<SharePage />} />
       </Routes>
@@ -604,6 +603,27 @@ describe('SharePage', () => {
     expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['working', '工程還在進行，全部完成後可以在這裡簽認驗收。'],
+    ['not_started', '還沒開工，全部完成後可以在這裡簽認驗收。'],
+  ] as const)('shows only the progress while the work is %s', async (unfinished, words) => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '', signed: false, unfinished } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認驗收完成' })).not.toBeInTheDocument()
+  })
+
+  it('asks for a new signature after the designer cancelled the last one', async () => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '', signed: false, cancelledAt: '2026-12-25T02:00:00Z' } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(/^您先前的驗收簽名已在 .+ 取消，全部完成後請再簽一次。$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
+  })
+
   it('tells the client what happens after signing acceptance', async () => {
     const acceptance = { items: [], acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '王小姐', signed: false, warrantyEndsOn: '2027-12-20' }
     const view: ShareView = { kind: 'acceptance', case: sentView.case, progressToken: 'prog', acceptance }
@@ -613,7 +633,7 @@ describe('SharePage', () => {
     const next = await screen.findByRole('region', { name: '接下來' })
     expect(next).toHaveTextContent('設計師會用 LINE 傳連結給您')
     expect(next).toHaveTextContent('保固到 2027/12/20')
-    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog')
+    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog#warranty-card-title')
   })
 
   it('shows trades coming on site in the next two weeks on the progress link', async () => {
@@ -1296,6 +1316,62 @@ describe('SharePage', () => {
     const section = await screen.findByRole('region', { name: '驗收缺失' })
     expect(within(section).getByText('天花板裂縫')).toBeInTheDocument()
     expect(within(section).getByRole('img', { name: '缺失照片' })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/3'))
+  })
+
+  it('puts the defects before the entry information only on the link of a defect message', async () => {
+    const crew = { trade: '油漆', crewName: '李師傅', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '慢慢刷', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] },
+      punchItems: [{ id: 6, location: '主臥', description: '天花板裂縫', photoIds: [], fixReport: null, createdAt: '2026-12-01T00:00:00Z' }] }
+    let shown: ShareView = { kind: 'crew', case: { name: '林宅', address: '台北市大安區', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(shown))))
+    const order = async () => {
+      const entry = await screen.findByRole('region', { name: '進場資訊' })
+      const defects = screen.queryByRole('region', { name: '驗收缺失' })
+      return defects && entry.compareDocumentPosition(defects) & Node.DOCUMENT_POSITION_PRECEDING ? 'defects first' : 'entry first'
+    }
+
+    renderShare('#defects')
+    expect(await order()).toBe('defects first')
+    expect(screen.getByText('驗收缺失改善')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '要改善的缺失（1 項）' })).toBeInTheDocument()
+    expect(screen.getByLabelText('注意事項')).toHaveTextContent('慢慢刷')
+    expect(screen.getAllByRole('region', { name: '驗收缺失' })).toHaveLength(1)
+    cleanup()
+
+    renderShare()
+    expect(await order()).toBe('entry first')
+    expect(screen.getByText('進場通知')).toBeInTheDocument()
+    cleanup()
+
+    shown = { ...shown, crew: { ...crew, punchItems: [] } }
+    renderShare('#defects')
+    expect(await order()).toBe('entry first')
+    expect(screen.getByText('進場通知')).toBeInTheDocument()
+  })
+
+  it('groups what the client has to accept by space and says what the crew already fixed', async () => {
+    const item = (id: number, location: string, patch: Partial<PunchItem> = {}): PunchItem => ({ id, caseId: 1, location, trade: '油漆', description: `缺失${id}`, photoIds: [], status: 'open', createdAt: '2026-12-01T00:00:00Z', fixedAt: null, ...patch })
+    const items = [item(1, '主臥', { reportedFixed: true }), item(2, '客廳'), item(3, ''), item(4, '主臥', { status: 'fixed' })]
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items, acceptedAt: null, acceptedBy: '', signed: false } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('共 4 項，已改善 1 項，1 項師傅說改好了，等設計師檢查')).toBeInTheDocument()
+    const bedroom = within(screen.getByRole('region', { name: '主臥' }))
+    expect(bedroom.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['油漆師傅說改好了缺失1', '油漆已改善缺失4'])
+    expect(screen.getByRole('region', { name: '客廳' })).toHaveTextContent('待改善')
+    expect(screen.getByRole('region', { name: '其他' })).toHaveTextContent('缺失3')
+    expect(screen.getByText('還有 2 項待改善，另外 1 項等設計師檢查，全部完成後可以在這裡簽認驗收。')).toBeInTheDocument()
+    cleanup()
+
+    const passed = item(5, '客廳', { status: 'fixed', photoIds: [51], fixedPhotoIds: [61, 62] })
+    const later: ShareView = { ...view, acceptance: { ...view.acceptance!, items: [items[0], passed] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(later))))
+    renderShare()
+    expect(await screen.findByText('1 項師傅說改好了，等設計師檢查，都通過後可以在這裡簽認驗收。')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '缺失5 原本' }).getAttribute('src')).toContain('/photos/51')
+    expect(screen.getByRole('img', { name: '缺失5 改好' }).getAttribute('src')).toContain('/photos/61')
+    fireEvent.click(screen.getByRole('button', { name: '看大圖：缺失5 改好第 2 張' }))
+    expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('改好')
   })
 
   it('can load again on the same page after the connection failed', async () => {

@@ -21,7 +21,7 @@ func (s *Store) ListScheduleSites(ctx context.Context, from, to string) ([]Sched
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, name, NOT EXISTS (SELECT 1 FROM crew_assignments a WHERE a.case_id = cases.id), `+workCalendarColumns+` FROM `+realCases+` cases
 		 WHERE archived_at IS NULL AND (
-		   EXISTS (SELECT 1 FROM crew_assignments a WHERE a.case_id = cases.id AND a.starts_on <= ? AND a.ends_on >= ?)
+		   EXISTS (SELECT 1 FROM `+siteVisits+` a WHERE a.case_id = cases.id AND a.starts_on <= ? AND a.ends_on >= ?)
 		   OR (accepted_at IS NULL AND construction_finished_at IS NULL AND (
 		     (start_on <> '' AND start_on <= ?) OR EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) OR EXISTS (SELECT 1 FROM crew_assignments a WHERE a.case_id = cases.id))))
 		 ORDER BY id`, to, from, to, QuoteConfirmed)

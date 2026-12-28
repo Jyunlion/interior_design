@@ -23,7 +23,7 @@ func (s *Store) needsAfter(ctx context.Context, caseID int64, err error) (NeedLi
 	if err != nil {
 		return NeedList{}, err
 	}
-	return s.CaseNeeds(ctx, caseID)
+	return answer(s, NeedList{}, func() (NeedList, error) { return s.CaseNeeds(ctx, caseID) })
 }
 
 func (s *Store) changeNeed(ctx context.Context, id int64, change func(tx *Tx, state *clientListState[Need, NeedLine]) error) (NeedList, error) {
@@ -42,7 +42,7 @@ func (s *Store) AddNeeds(ctx context.Context, caseID int64, input NeedsInput) (N
 }
 
 func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inputs []NeedInput, now string) error {
-	known := slices.Clone(existing)
+	known, added := slices.Clone(existing), []NeedInput{}
 	for _, input := range inputs {
 		input, err := input.normalized()
 		if err != nil {
@@ -53,28 +53,28 @@ func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inp
 		}) {
 			continue
 		}
-		if _, err := insertNeed(ctx, tx, caseID, len(known), input, false, now); err != nil {
-			return err
-		}
+		added = append(added, input)
 		known = append(known, Need{Space: input.Space, Text: input.Text, SourceKey: input.SourceKey})
 	}
-	return nil
+	if len(added) == 0 {
+		return nil
+	}
+	_, err := insertNeedRows(ctx, tx, caseID, len(existing), added, false, now)
+	return err
 }
 
-func insertNeed(ctx context.Context, tx *Tx, caseID int64, listed int, input NeedInput, byClient bool, now string) (int64, error) {
-	if byClient && input.Priority == NeedFact {
-		return 0, fmt.Errorf("%w: unknown need priority", ErrInvalid)
+func insertNeedRows(ctx context.Context, tx *Tx, caseID int64, listed int, inputs []NeedInput, byClient bool, now string) ([]int64, error) {
+	if listed+len(inputs) > maxListItems {
+		return nil, fmt.Errorf("%w: too many list items", ErrInvalid)
 	}
-	if listed >= maxListItems {
-		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
+	rows := make([][]any, len(inputs))
+	for i, input := range inputs {
+		if byClient && input.Priority == NeedFact {
+			return nil, fmt.Errorf("%w: unknown need priority", ErrInvalid)
+		}
+		rows[i] = []any{caseID, input.Space, input.Text, input.Priority, byClient, NeedOpen, input.SourceKey, byClient, now}
 	}
-	var id int64
-	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO client_needs (case_id, space, text, priority, added_by_client, status, source_key, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.Space, input.Text, input.Priority, byClient, NeedOpen, input.SourceKey, byClient, now).Scan(&id); err != nil {
-		return 0, fmt.Errorf("insert need: %w", err)
-	}
-	return id, nil
+	return addRows(ctx, tx, "needs", `client_needs (case_id, space, text, priority, added_by_client, status, source_key, needs_review, created_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
 }
 
 func restoreNeed(ctx context.Context, tx *Tx, caseID int64, line NeedLine, now string) error {
@@ -104,35 +104,68 @@ func (s *Store) UpdateNeed(ctx context.Context, id int64, input NeedInput) (Need
 	})
 }
 
-func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInput) (NeedList, error) {
-	reason := strings.TrimSpace(input.Reason)
+func (input NeedStatusInput) normalized() (NeedStatusInput, error) {
+	input.Reason = strings.TrimSpace(input.Reason)
 	switch input.Status {
 	case NeedOpen, NeedPlanned:
-		reason = ""
+		input.Reason = ""
 	case NeedSkipped:
-		if reason == "" {
-			return NeedList{}, fmt.Errorf("%w: a skipped need needs a reason", ErrInvalid)
+		if input.Reason == "" {
+			return input, fmt.Errorf("%w: a skipped need needs a reason", ErrInvalid)
 		}
-		if tooLong(reason, maxNeedTextRunes) {
-			return NeedList{}, fmt.Errorf("%w: need is too long", ErrInvalid)
+		if tooLong(input.Reason, maxNeedTextRunes) {
+			return input, fmt.Errorf("%w: need is too long", ErrInvalid)
 		}
 	default:
-		return NeedList{}, fmt.Errorf("%w: unknown need status", ErrInvalid)
+		return input, fmt.Errorf("%w: unknown need status", ErrInvalid)
+	}
+	return input, nil
+}
+
+func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInput) (NeedList, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return NeedList{}, err
 	}
 	return s.changeNeed(ctx, id, func(tx *Tx, state *clientListState[Need, NeedLine]) error {
+		return saveNeedStatuses(ctx, tx, state, map[int64]NeedStatusInput{id: input})
+	})
+}
+
+func (s *Store) SetNeedStatuses(ctx context.Context, caseID int64, statuses map[int64]NeedStatusInput) (NeedList, error) {
+	err := needList.change(ctx, s, caseID, func(tx *Tx, state *clientListState[Need, NeedLine], _ string) error {
+		checked := map[int64]NeedStatusInput{}
+		for id, input := range statuses {
+			input, err := input.normalized()
+			if err != nil {
+				return err
+			}
+			if state.index(id) < 0 {
+				return ErrNotFound
+			}
+			checked[id] = input
+		}
+		return saveNeedStatuses(ctx, tx, state, checked)
+	})
+	return s.needsAfter(ctx, caseID, err)
+}
+
+func saveNeedStatuses(ctx context.Context, tx *Tx, state *clientListState[Need, NeedLine], statuses map[int64]NeedStatusInput) error {
+	ids, values, reasons := []int64{}, []string{}, []string{}
+	for id, input := range statuses {
 		if state.items[state.index(id)].Priority == NeedFact {
 			return fmt.Errorf("%w: a fact about the home has nothing to plan", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET status = ?, skip_reason = ?, needs_review = FALSE WHERE id = ?`, input.Status, reason, id); err != nil {
-			return fmt.Errorf("set need status: %w", err)
+		ids, values, reasons = append(ids, id), append(values, string(input.Status)), append(reasons, input.Reason)
+	}
+	tx.later(`UPDATE client_needs SET status = chosen.status, skip_reason = chosen.reason, needs_review = FALSE
+		 FROM unnest(CAST(? AS BIGINT[]), CAST(? AS TEXT[]), CAST(? AS TEXT[])) chosen(id, status, reason) WHERE client_needs.id = chosen.id`, ids, values, reasons)
+	for i, line := range state.sent {
+		if input, changed := statuses[line.ID]; changed {
+			state.sent[i].SkipReason = input.Reason
 		}
-		for i := range state.sent {
-			if state.sent[i].ID == id {
-				state.sent[i].SkipReason = reason
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func (s *Store) DeleteNeed(ctx context.Context, id int64) (NeedList, error) {
@@ -183,12 +216,15 @@ func addRequestedNeeds(ctx context.Context, tx *Tx, caseID int64, state *clientL
 		line := NeedLine{Space: input.Space, Text: input.Text, Priority: input.Priority, AddedByClient: true}
 		if index := slices.IndexFunc(state.items, func(need Need) bool { return input.sameAs(need.Space, need.Text) }); index >= 0 {
 			line.ID, line.AddedByClient, line.SkipReason = state.items[index].ID, false, state.items[index].SkipReason
-			err = needList.flagForReview(ctx, tx, line.ID)
+			if err := needList.flagForReview(ctx, tx, line.ID); err != nil {
+				return 0, err
+			}
 		} else {
-			line.ID, err = insertNeed(ctx, tx, caseID, max(len(state.items), len(state.sent)), input, true, now)
-		}
-		if err != nil {
-			return 0, err
+			ids, err := insertNeedRows(ctx, tx, caseID, max(len(state.items), len(state.sent)), []NeedInput{input}, true, now)
+			if err != nil {
+				return 0, err
+			}
+			line.ID = ids[0]
 		}
 		state.sent = append(state.sent, line)
 	}

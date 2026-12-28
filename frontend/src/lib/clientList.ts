@@ -1,5 +1,4 @@
 import type { ClientList, ListAsk, ListConfirmation, ListNoteInput } from '../api/types.ts'
-import { spaceNames } from './measurements.ts'
 
 export const wholeHome = '全室'
 export const maxListSpace = 20
@@ -19,10 +18,6 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
     groups.set(line.space, [...(groups.get(line.space) ?? []), line])
   }
   return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
-}
-
-export function spaceChoices(used: string[], rooms: string[] = []): string[] {
-  return [...new Set([...rooms, ...spaceNames, wholeHome, ...used])]
 }
 
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {
@@ -110,12 +105,4 @@ export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusF
     return { status: 'confirmed', label: '業主已確認' }
   }
   return sentAt ? { status: 'sent', label: '等業主確認' } : { status: 'draft', label: '還沒傳給業主' }
-}
-
-export type ListKind = 'needs' | 'outlets' | 'cabinets'
-
-export const listNames: Record<ListKind, string> = { needs: '需求清單', outlets: '開關插座表', cabinets: '櫃體表' }
-
-export function listPath(kind: ListKind, caseId: number): string {
-  return `/cases/${caseId}/${kind}`
 }

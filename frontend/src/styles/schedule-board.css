@@ -346,6 +346,16 @@
   font-weight: 700;
 }
 
+.visit-sheet__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.visit-sheet__actions > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .visit-sheet__status {
   align-self: flex-start;
 }

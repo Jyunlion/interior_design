@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
   name: 'claim-receipt.png',
@@ -33,12 +33,27 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     return new URL(href ?? '', page.url()).pathname
   })
 
+  await test.step('designer writes down what was agreed on the phone', async () => {
+    await page.reload()
+    const visit = page.getByRole('listitem').filter({ hasText: `水電・${crewName}` })
+    await visit.getByRole('button', { name: `更多：水電 ${crewName}` }).click()
+    await page.getByRole('menuitem', { name: '記下講好的' }).click()
+    await visit.getByLabel(`和${crewName}講好什麼？`).fill('加一個迴路 3000')
+    await expect(visit.getByRole('button', { name: '價錢' })).toHaveAttribute('aria-pressed', 'true')
+    await visit.getByRole('button', { name: '記下來' }).click()
+    await expect(visit.getByText('議定工錢還沒改')).toBeVisible()
+    await expect(visit.getByRole('link', { name: '傳 LINE 請他回一聲' })).toHaveAttribute('href', new RegExp(encodeURIComponent('加一個迴路 3000')))
+    await visit.getByRole('button', { name: '好了', exact: true }).click()
+    await expect(visit.getByRole('region', { name: '電話講好的' }).getByRole('listitem')).toContainText('加一個迴路 3000')
+  })
+
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const claims = crewPage.getByRole('region', { name: '請款', exact: true })
 
   await test.step('crew submits a claim with an amount and a receipt photo', async () => {
     await crewPage.goto(crewLink)
     await expect(crewPage.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await expect(crewPage.getByText('加一個迴路')).toHaveCount(0)
     await claims.getByText('請款', { exact: true }).click()
     await claims.getByRole('button', { name: '回報請款' }).click()
     const form = crewPage.getByRole('form', { name: '回報請款' })
@@ -59,7 +74,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   await test.step('designer sees the pending claim and records it as a paid expense', async () => {
     await openHome(page)
     await expect(homeTask(page, caseName, '師傅請款待核對 1 筆')).toBeVisible()
-    await expect(page.getByText(`${crewName} 請款`)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '業主與師傅最近的回覆' }).getByText(`${crewName} 請款`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })
@@ -67,6 +82,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
     await expect(claim.getByText(`水電・${crewName}`)).toBeVisible()
     await expect(claim.getByRole('img', { name: '師傅附的請款單據' })).toHaveCount(1)
+    await expect(claim.getByRole('group', { name: '電話講好的' })).toContainText('加一個迴路 3000')
     await claim.getByRole('button', { name: '記成支出' }).click()
     const form = claim.getByRole('form', { name: '記成支出' })
     await expect(form.getByLabel('金額（NT$）')).toHaveValue('36000')
@@ -87,18 +103,9 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(claims.getByText('已付款 1 筆')).toBeVisible()
   })
 
-  const statementLink = await test.step('designer imports the crew into contacts and generates the statement link', async () => {
+  const statementLink = await test.step('designer keeps the crew in contacts and generates the statement link', async () => {
+    await apiCall(page, 'POST', '/crew-contacts', { name: crewName, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
     await page.goto('/crews')
-    const importButton = page.getByRole('button', { name: '匯入師傅' })
-    const more = page.getByRole('button', { name: '更多：師傅通訊錄' })
-    await expect(importButton.or(more)).toBeVisible()
-    if (await more.isVisible()) {
-      await more.click()
-      await page.getByRole('menuitem', { name: '匯入師傅' }).click()
-    } else {
-      await importButton.click()
-    }
-    await expect(page.getByRole('status').filter({ hasText: '已從排程匯入' })).toBeVisible()
     await page.getByRole('link').filter({ hasText: crewName }).click()
     await expect(page).toHaveURL(/\/crews\/\d+$/)
     const statement = page.getByRole('region', { name: '師傅對帳單' })

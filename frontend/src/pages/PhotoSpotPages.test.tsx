@@ -41,6 +41,7 @@ const bedroom = (): PhotoSpot => ({ id: 6, caseId: 1, name: '主臥', photos: [{
 
 function answer(method: string, path: string, body: unknown): unknown {
   if (path === '/cases/1') return { ...theCase, archivedAt }
+  if (path === '/cases/1/rooms') return ['主臥']
   if (path === '/cases/1/photo-spots' && method === 'GET') return spots
   if (path === '/cases/1/photo-spots') return { id: 9, caseId: 1, pair: null, photos: [{ id: (body as { photoId: number }).photoId, takenOn: today }], name: (body as { name: string }).name }
   if (path === '/cases/1/photos') return { id: 31 }
@@ -124,6 +125,13 @@ describe('photos from the same angle', () => {
     vi.restoreAllMocks()
     Reflect.deleteProperty(navigator, 'mediaDevices')
     window.history.replaceState(null, '', '/')
+  })
+
+  it('leads from the bare address to the case place that lists the angles', async () => {
+    open('/cases/1/spots')
+    expect(await screen.findByRole('heading', { name: '同角度拍照' })).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search).toBe('/cases/1?tab=logs')
+    expect(window.history.state.usr).toEqual({ siteTool: 'spots' })
   })
 
   it('without a live camera shows the last photo beside a normal file input, then goes on to the next angle', async () => {
@@ -239,7 +247,7 @@ describe('photos from the same angle', () => {
     pick('選照片')
     const save = await screen.findByRole<HTMLButtonElement>('button', { name: '存成角度' })
     expect(save.disabled).toBe(true)
-    press('客廳 2')
+    fireEvent.click(await screen.findByRole('button', { name: '客廳 2' }))
     fireEvent.click(save)
     await screen.findByText('在 /cases/1?tab=logs')
     await waitFor(() => expect(records()).toEqual([{ spotId: 0, name: '客廳 2', photoId: 31, takenOn: today }]))

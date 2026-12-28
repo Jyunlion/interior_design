@@ -1,4 +1,5 @@
 import type { ShareView, Studio, Warranty } from '../../api/types.ts'
+import { warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { telHref } from '../../lib/contactLinks.ts'
 import { slashDate } from '../../lib/dateText.ts'
 import { longestWarranty } from '../../lib/warranty.ts'
@@ -71,9 +72,9 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
   const covered = uniqueTrades(trades)
   const expired = overall.status === 'expired'
   return (
-    <section className={`card stack warranty-card warranty-card--${overall.status}`} aria-labelledby="warranty-card-title">
+    <section className={`card stack warranty-card warranty-card--${overall.status}`} aria-labelledby={warrantyCardId}>
       <div className="row">
-        <h2 id="warranty-card-title">保固卡</h2>
+        <h2 id={warrantyCardId}>保固卡</h2>
         <span className={`badge badge--${label.badge}`}>{label.text}</span>
       </div>
       {itemized ? (

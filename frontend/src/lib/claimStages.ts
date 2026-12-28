@@ -3,7 +3,7 @@ import { crewClaimable } from './crewClaims.ts'
 import { unbrokenMoney } from './format.ts'
 import { countedPay } from './payBalance.ts'
 import { dueBy, momentOrder, stageLabel } from './payStages.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 type PaidCrew = Pick<ShareCrew, 'startsOn' | 'doneAt' | 'pay' | 'labor'>
 

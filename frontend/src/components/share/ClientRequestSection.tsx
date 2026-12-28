@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
-import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
+import { clientRequestOutcome } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { revealHeading } from '../../lib/reveal.ts'
@@ -13,6 +12,10 @@ import StatusBadge from '../StatusBadge.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
+import { clientRequestTitle } from '../../lib/clientRequestNames.ts'
 
 const outcomeText = {
   awaiting: '等您簽認',
@@ -57,7 +60,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
     setBusy(true)
     try {
       signer.remember(name)
-      onUpdated(await api.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
+      onUpdated(await shareApi.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -90,7 +93,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
       {!beforeSigning && (
         <PhotoUploader
           onPendingChange={setPhotosPending}
-          upload={(file) => api.uploadSharePhoto(token, file)}
+          upload={(file) => shareApi.uploadSharePhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}

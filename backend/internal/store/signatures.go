@@ -60,12 +60,8 @@ func saveSignature(ctx context.Context, tx *Tx, kind SignatureKind, targetID, ca
 	if image == "" {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx,
-		`INSERT INTO signatures (kind, target_id, case_id, image, signed_at) VALUES (?, ?, ?, ?, ?)`,
+	tx.later(`INSERT INTO signatures (kind, target_id, case_id, image, signed_at) VALUES (?, ?, ?, ?, ?)`,
 		kind, targetID, caseID, image, now)
-	if err != nil {
-		return fmt.Errorf("save signature: %w", err)
-	}
 	return nil
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickedTotalText, priceDeltaText, readPriceForm, toPriceForm } from './selectionPrice.ts'
+import { pickedTotalText, priceDeltaText, readPriceForm, swapPriceText, toPriceForm } from './selectionPrice.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
 
@@ -18,6 +18,12 @@ describe('selection price difference', () => {
     for (const amount of ['', '0', '-5', '1.5', 'abc']) {
       expect(readPriceForm({ choice: 'extra', amount })).toHaveProperty('error')
     }
+  })
+
+  it('compares a swap with the original instead of the quote', () => {
+    const against = (delta: number | null) => plain(swapPriceText({ priceDelta: 12000 }, { priceDelta: delta }))
+    expect([15000, 12000, 0, null].map(against)).toEqual(['比原本加 NT$ 3,000', '和原本同價', '比原本減 NT$ 12,000', ''])
+    expect(plain(pickedTotalText([{ priceDelta: -3000 }], 0, true))).toBe('您選的和原本相比，合計減 NT$ 3,000')
   })
 
   it('sums the picks in words', () => {

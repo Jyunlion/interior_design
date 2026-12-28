@@ -33,6 +33,7 @@ test('the studio logo shows on client links and their print, never on crew links
     dayRate: null,
   })
   const crew = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
+  await apiCall(page, 'PUT', `/cases/${caseId}/construction-finished`, { finished: true })
   await apiCall(page, 'POST', `/share/${encodeURIComponent(acceptance.token)}/confirm`, { name: '林美華' })
   const { client, clientPage } = await openClient(browser)
   const logo = clientPage.getByRole('img', { name: /標誌$/ })
@@ -44,7 +45,7 @@ test('the studio logo shows on client links and their print, never on crew links
 
   try {
     await test.step('designer uploads a wide transparent logo', async () => {
-      await page.goto('/studio')
+      await page.goto('/studio/brand')
       const input = page.getByLabel('上傳標誌')
       await expect(input).toBeEnabled()
       await input.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await drawWideLogo(page) })

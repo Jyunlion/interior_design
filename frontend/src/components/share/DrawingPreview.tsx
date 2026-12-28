@@ -1,6 +1,7 @@
-import { shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
 import { thumbOf } from '../../api/plans.ts'
 import { previewTypes } from '../../lib/crewDrawings.ts'
+import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 type Props = { token: string; documentId: number; contentType: string; preview?: string; className: string }
 

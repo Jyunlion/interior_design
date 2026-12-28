@@ -1,18 +1,18 @@
 import type { CaseDocument } from '../../api/types.ts'
-
-export type CompareView = 'old' | 'split' | 'new'
+import type { CompareView } from '../../lib/sheetPins.ts'
 
 type Props = {
   versions: CaseDocument[]
   shownId: number
   comparedId: number
   compareView: CompareView
+  lines: boolean
   onShow: (documentId: number) => void
   onCompare: (documentId: number) => void
   onCompareView: (view: CompareView) => void
 }
 
-function SheetStrip({ versions, shownId, comparedId, compareView, onShow, onCompare, onCompareView }: Props) {
+function SheetStrip({ versions, shownId, comparedId, compareView, lines, onShow, onCompare, onCompareView }: Props) {
   if (versions.length < 2) {
     return null
   }
@@ -34,7 +34,7 @@ function SheetStrip({ versions, shownId, comparedId, compareView, onShow, onComp
   }
   const views: { view: CompareView; label: string }[] = [
     { view: 'old', label: `第 ${compared.version} 版` },
-    { view: 'split', label: '左右對照' },
+    ...(lines ? [{ view: 'split' as const, label: '左右對照' }] : []),
     { view: 'new', label: `第 ${latest.version} 版` },
   ]
   return (

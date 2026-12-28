@@ -1,12 +1,12 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
 import { searchAnswers } from '../api/searchAnswers.ts'
 import type { SearchAnswer, SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import AnswerList from '../components/search/AnswerList.tsx'
+import SampleCaseButton from '../components/SampleCaseButton.tsx'
 import RecentList from '../components/search/RecentList.tsx'
 import { type AppFeature, findFeatures } from '../lib/appFeatures.ts'
 import { telHref } from '../lib/contactLinks.ts'
@@ -14,10 +14,12 @@ import { formatMoney } from '../lib/format.ts'
 import { isComposing } from '../lib/keyPress.ts'
 import { searchField } from '../lib/openSearch.ts'
 import { rememberSearch } from '../lib/recents.ts'
-import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
+import { highlightParts, offersSample, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
 import { halfTyped } from '../lib/searchAnswers.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/search.css'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
 
 const searchDelayMs = 150
 
@@ -45,7 +47,7 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   if (group.kind === 'crew_request' || group.kind === 'crew_issue' || group.kind === 'appointment') {
     return [hit.caseName, hit.date, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
-  if (group.kind === 'construction_contract' || group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'surface') {
+  if (group.kind === 'construction_contract' || group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'light' || group.kind === 'surface') {
     return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   return [hit.caseName, hit.date].filter(Boolean).join('・')
@@ -95,7 +97,7 @@ function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[]
               </Link>
               {hit.phone && (
                 <span className="crew-row__actions">
-                  <a className="button button--secondary button--small" href={telHref(hit.phone)} aria-label={`撥打給${hitTitle(group, hit)}`}>
+                  <a className="button button--secondary button--small" href={telHref(hit.phone)} data-call={group.kind === 'crew' ? `contact:${hit.id}` : undefined} aria-label={`撥打給${hitTitle(group, hit)}`}>
                     撥打
                   </a>
                 </span>
@@ -164,7 +166,7 @@ function SearchPage() {
         ({ answers }) => answers,
         () => [],
       )
-      Promise.all([api.search(trimmed), answered])
+      Promise.all([casesApi.search(trimmed), answered])
         .then(([matches, answers]) => {
           if (latest.current === trimmed) {
             setFound({ query: trimmed, results: matches, answers, error: '' })
@@ -234,6 +236,8 @@ function SearchPage() {
   const synonyms = shown?.results?.synonyms ?? []
   const answers = shown?.answers ?? []
   const features = findFeatures(shown?.query ?? trimmed)
+  const sampleOffered = shown?.results ? offersSample(shown.query, groups) : false
+  const nearby = features.length > 0 || sampleOffered
   const terms = [...(shown?.results?.terms ?? []), ...synonyms]
   return (
     <main className="page page--with-bar" onKeyDown={move}>
@@ -265,6 +269,7 @@ function SearchPage() {
         {answers.length > 0 && <AnswerList key={shown?.query} answers={answers} />}
         {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
         {features.length > 0 && <FeatureLinks features={features} />}
+        {sampleOffered && <SampleCaseButton />}
         {loading && !found?.results && (
           <p className="muted" role="status">
             搜尋中…
@@ -272,7 +277,7 @@ function SearchPage() {
         )}
         {shown?.results && groups.length === 0 && answers.length === 0 && (
           <p className="empty">
-            {features.length > 0 ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{features.length > 0 ? '' : '的紀錄'}。
+            {nearby ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{nearby ? '' : '的紀錄'}。
           </p>
         )}
         {groups.map((group) => (

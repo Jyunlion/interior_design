@@ -1,9 +1,10 @@
 import { type Ref, useState } from 'react'
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ClientPhoto, StudioLogo } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { clientPhotoCaption } from '../../lib/progressPhotos.ts'
 import ShareTopBar from './ShareTopBar.tsx'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type QuoteMasthead = { caseName: string; address: string; period: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
 

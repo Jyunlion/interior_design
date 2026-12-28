@@ -27,7 +27,7 @@ function StudioSetupCard({ onShown }: Props) {
     <div className="notice notice--warning stack" role="status">
       <p>{setupCardText}</p>
       <div className="button-row button-row--split">
-        <Link className="button button--secondary" to={studioLink('/')}>
+        <Link className="button button--secondary" to={studioLink('/', 'payment')}>
           填工作室資料
         </Link>
         <button

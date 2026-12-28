@@ -398,6 +398,14 @@
   text-align: left;
 }
 
+.crew-bank .crew-insurance__line {
+  padding: 6px 0;
+}
+
+.crew-bank__do {
+  padding-bottom: 12px;
+}
+
 .crew-album {
   display: flex;
   gap: 6px;

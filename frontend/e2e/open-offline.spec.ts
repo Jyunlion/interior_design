@@ -1,7 +1,7 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { designerPassword, logIn } from './designer.ts'
 import { expect, test as base } from './fixtures.ts'
-import { apiCall, uniqueSuffix, worksEveryDay } from './journey.ts'
+import { apiCall, drawnPhotos, uniqueSuffix, worksEveryDay } from './journey.ts'
 import { ownServer } from './ownServer.ts'
 
 type Own = Awaited<ReturnType<typeof ownServer>>
@@ -20,11 +20,13 @@ const test = base.extend<{ server: Own }>({
   serviceWorkers: 'allow',
 })
 
+const sitePhoto = { name: 'site.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
 const label = /^\d\d\/\d\d \d\d:\d\d 的資料/
 
 const cacheNames = (page: Page) => page.evaluate(async () => (await caches.keys()).sort())
 const keptPaths = (page: Page) => page.evaluate(async () => (await (await caches.open('kept-answers')).keys()).map(({ url }) => new URL(url).pathname))
-const entryOf = (page: Page) => page.locator('script[type="module"]').getAttribute('src')
+const workers = (page: Page) => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
+const entryOf = (page: Page) => page.locator('script[type="module"]:not([async])').getAttribute('src')
 const today = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 
 async function loseConnection(context: BrowserContext, server: Own) {
@@ -35,6 +37,17 @@ async function loseConnection(context: BrowserContext, server: Own) {
 async function regainConnection(context: BrowserContext, server: Own) {
   await server.start()
   await context.setOffline(false)
+}
+
+async function dragByTouch(page: Page, photo: Locator, [fromX, fromY]: [number, number], [toX, toY]: [number, number]) {
+  const box = (await photo.boundingBox())!
+  const at = (share: number) => ({ x: box.x + box.width * (fromX + (toX - fromX) * share), y: box.y + box.height * (fromY + (toY - fromY) * share) })
+  const touch = await page.context().newCDPSession(page)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] })
+  for (const share of [0.25, 0.5, 0.75, 1]) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(share)] })
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
 async function coldStart(context: BrowserContext, path: string): Promise<Page> {
@@ -50,6 +63,7 @@ test('the app opens without a connection, shows the case with the time of its da
   const { id: caseId } = await apiCall<{ id: number }>(first, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐', address: '台北市信義路 9 號' })
   await apiCall(first, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '主臥', kind: 'duplex', purpose: '床頭燈', quantity: 2, heightCm: 30, note: '' }] }).catch(() => undefined)
   await apiCall(first, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', crewPhone: '0912345678', startsOn: today(), endsOn: today(), note: '', agreedPay: null, sundayWork: true })
+  await apiCall(first, 'PUT', `/cases/${caseId}/showroom-trip`, { day: today(), stops: ['磁磚行'], items: [{ location: '客浴', item: '壁磚', stop: '磁磚行' }] })
   await first.goto(`/cases/${caseId}`)
   await expect.poll(() => keptPaths(first), { timeout: 30_000 }).toContain(`/api/cases/${caseId}/client-items`)
   await loseConnection(context, server)
@@ -66,6 +80,23 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(page.getByText('這裡要連線才看得到')).toBeVisible()
   })
 
+  await test.step('the list for today opens and a tick on it is still there after a reload', async () => {
+    const seen = page.getByRole('region', { name: '要看的' }).getByRole('checkbox').first()
+    await page.goto(`/cases/${caseId}/site-visit`)
+    await seen.check()
+    await page.reload()
+    await expect(seen).toBeChecked()
+  })
+
+  await test.step('a sample photographed in the shop is still on the list after a reload', async () => {
+    await page.goto(`/cases/${caseId}/showroom`)
+    await page.getByLabel('拍：客浴・壁磚').setInputFiles(sitePhoto)
+    await page.getByRole('region', { name: '剛拍的客浴・壁磚' }).getByRole('button', { name: '存好', exact: true }).click()
+    await expect(page.getByText('先留在手機，連上就存')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('img', { name: '還沒存好的客浴・壁磚' })).toBeVisible()
+  })
+
   await test.step('a page without kept data asks for a connection, and client links are left alone', async () => {
     await page.goto('/money')
     await expect(page.getByText('這裡要連線才看得到，連上後會自己打開。')).toBeVisible()
@@ -74,12 +105,26 @@ test('the app opens without a connection, shows the case with the time of its da
 
   await test.step('what is captured is stored after another cold start with a connection', async () => {
     const capture = await coldStart(context, `/cases/${caseId}`)
-    await capture.getByRole('button', { name: '快速新增', exact: true }).click()
+    await capture.getByRole('button', { name: /^快速新增/ }).click()
     const sheet = capture.getByRole('dialog')
     await sheet.getByRole('button', { name: '加待辦' }).click()
     await sheet.getByLabel('新增待辦').fill('補防水照片')
     await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
     await expect(sheet.getByText('待辦：補防水照片')).toBeVisible()
+    await sheet.getByRole('button', { name: '再記一筆' }).click()
+    const [wall] = await drawnPhotos(capture, 1)
+    await sheet.getByLabel('拍照標尺寸').setInputFiles(wall)
+    const editor = capture.getByRole('dialog', { name: '在照片上標尺寸' })
+    const photo = editor.getByRole('group', { name: /^照片/ }).locator('> img')
+    await expect(photo).toBeVisible()
+    await editor.getByRole('group', { name: '量的是哪個空間' }).getByRole('button', { name: '主臥' }).click()
+    await dragByTouch(capture, photo, [0.2, 0.5], [0.8, 0.5])
+    await expect(editor.getByRole('textbox', { name: /的長度（公分）$/ })).toBeFocused()
+    await capture.keyboard.type('385')
+    await editor.getByRole('button', { name: '長', exact: true }).click()
+    await editor.getByRole('button', { name: '完成' }).click()
+    await expect(capture.getByText('已帶入丈量：主臥 長 385')).toBeVisible()
+    await expect(capture.getByLabel('長 cm')).toHaveValue('385')
     await coldStart(context, 'about:blank')
     await regainConnection(context, server)
     const back = await coldStart(context, '/')
@@ -87,6 +132,17 @@ test('the app opens without a connection, shows the case with the time of its da
     await expect(back.getByRole('status').filter({ hasText: label })).toBeHidden()
     const todos = (await (await back.request.get(`/api/cases/${caseId}/todos`)).json()) as { title: string }[]
     expect(todos.map(({ title }) => title)).toEqual(['補防水照片'])
+    const candidates = async () => ((await (await back.request.get(`/api/cases/${caseId}/selections`)).json()) as { spec: string; photoIds: number[] }[]).map(({ spec, photoIds }) => [spec, photoIds.length])
+    await expect.poll(candidates).toEqual([['型號見照片', 1]])
+    const drawn = async () => ((await (await back.request.get(`/api/cases/${caseId}/photo-dimensions`)).json()) as { photos: { space: string; lines: { label: string; lengthCm: number }[] }[] }).photos.map(({ space, lines }) => [space, ...lines.map((line) => [line.label, line.lengthCm])])
+    await expect.poll(drawn).toEqual([['主臥', ['長', 385]]])
+    await back.goto(`/cases/${caseId}/measurements`)
+    await expect(back.getByText(/已還原 .+ 還沒儲存的丈量/)).toBeVisible()
+    await back.getByRole('button', { name: /^主臥/ }).click()
+    await back.getByLabel('寬 cm', { exact: true }).fill('360')
+    await back.getByRole('button', { name: '儲存丈量' }).click()
+    await expect(back.getByText('已儲存 1 個空間')).toBeVisible()
+    expect(await drawn()).toEqual([['主臥', ['長', 385]]])
   })
 
   await test.step('an open page refreshes itself when the connection returns', async () => {
@@ -162,6 +218,48 @@ test('a new build is used on the next open, a rollback without a worker still wo
     const opened = await coldStart(context, '/')
     await home(opened)
     await expect.poll(() => cacheNames(opened), { timeout: 30_000 }).toEqual([])
-    await expect.poll(() => opened.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0)
+    await expect.poll(() => workers(opened)).toBe(0)
+  })
+})
+
+test('switching it off also clears an app that stays open, and what waits to be sent is kept', async ({ page, context, server }) => {
+  await logIn(page)
+  const caseName = `關閉離線宅 ${uniqueSuffix()}`
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '林小姐' })
+  await page.goto(`/cases/${caseId}`)
+  await expect.poll(() => keptPaths(page), { timeout: 30_000 }).toContain(`/api/cases/${caseId}`)
+  const plus = page.getByRole('button', { name: /^快速新增/ })
+  const waiting = '快速新增，1 筆還沒存'
+
+  await test.step('a log with a photo is saved but does not reach the server', async () => {
+    await plus.click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('button', { name: '寫日誌' })).toBeEnabled()
+    await loseConnection(context, server)
+    await sheet.getByLabel('拍照記日誌').setInputFiles(sitePhoto)
+    await sheet.getByLabel('今日施工內容').fill('關閉前記的')
+    await sheet.getByRole('button', { name: `存到 ${caseName}` }).click()
+    await expect(sheet.getByText(`先記在手機，連上網路就自動存到 ${caseName}`)).toBeVisible()
+    await sheet.getByRole('button', { name: '關閉', exact: true }).click()
+    await expect(plus).toHaveAccessibleName(waiting)
+  })
+
+  await test.step('coming back to the open app removes the worker and its data, not what waits', async () => {
+    await context.route('**/api/**', (route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.continue()))
+    await server.start({ OFFLINE_APP: 'off' })
+    await context.setOffline(false)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toEqual([])
+    await expect.poll(() => workers(page)).toBe(0)
+    await expect(plus).toHaveAccessibleName(waiting)
+  })
+
+  await test.step('the log and its photo are stored on the next open', async () => {
+    await context.unroute('**/api/**')
+    await page.reload()
+    await expect(plus).toHaveAccessibleName('快速新增', { timeout: 30_000 })
+    const logs = (await (await page.request.get(`/api/cases/${caseId}/site-logs`)).json()) as { summary: string; photoIds: number[] }[]
+    expect(logs.map(({ summary, photoIds }) => [summary, photoIds.length])).toEqual([['關閉前記的', 1]])
+    await expect.poll(() => workers(page)).toBe(0)
   })
 })

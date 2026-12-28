@@ -1,7 +1,6 @@
 import type { Case, CrewInsurance, ScheduledCrew } from '../api/types.ts'
-import { fullDate } from './dateText.ts'
+import { fullDate, formatDay, formatDayRange } from './dateText.ts'
 import { formatShortDateTime } from './format.ts'
-import { formatDay, formatDayRange } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export const insuranceDueDays = 14

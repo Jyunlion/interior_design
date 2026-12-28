@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, OpenFinalItem } from '../../api/types.ts'
 import { recordTodoReminder, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { gapScreen, neededText, type OpenGroup } from '../../lib/finalDesign.ts'
@@ -10,6 +9,7 @@ import { countItems, designerRow, soonAndLater, todoOf, waitingRow } from '../..
 import ReadinessGapRow from '../case/ReadinessGapRow.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
+import { errorMessage } from '../../api/request.ts'
 
 type Around = { caseData: Case; todos: CaseClientTodo[]; from: ListEntry; onChanged: () => void }
 

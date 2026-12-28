@@ -249,6 +249,13 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 		if len(cabinets.Cabinets) != 15 || !cabinets.Awaiting || len(cabinets.Confirmations) != 2 || cabinets.ShareToken == "" {
 			t.Errorf("case %d cabinets: %d lines, awaiting %v, %d confirmations", c.ID, len(cabinets.Cabinets), cabinets.Awaiting, len(cabinets.Confirmations))
 		}
+		lights, err := dataStore.CaseLights(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(lights.Lights) != 20 || !lights.Awaiting || len(lights.Confirmations) != 2 || lights.ShareToken == "" {
+			t.Errorf("case %d lights: %d lines, awaiting %v, %d confirmations", c.ID, len(lights.Lights), lights.Awaiting, len(lights.Confirmations))
+		}
 		surfaces, err := dataStore.CaseSurfaces(ctx, c.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -286,5 +293,20 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 	}
 	if len(cases) == 0 || movedDates == 0 || drawingUpdates == 0 || contentChanges == 0 {
 		t.Fatalf("%d active cases, %d moved dates, %d drawing updates, %d content changes", len(cases), movedDates, drawingUpdates, contentChanges)
+	}
+}
+
+func TestSeededShareLinksOpenLikeRealOnes(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		token, err := dataStore.EnsureShareLink(ctx, caseID, store.ShareProgress, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview, err := dataStore.SharePreview(ctx, token)
+		if err != nil || preview.Kind != store.ShareProgress {
+			t.Fatalf("case %d progress link: preview %+v, error %v; without a kind the page does not preload its view", caseID, preview, err)
+		}
 	}
 }

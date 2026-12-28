@@ -15,11 +15,18 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/selections/{id}/in-person":      listInput(a.store.ChooseSelectionInPerson),
+		"PUT /api/selections/{id}/seen":            listInput(a.store.SetSelectionSeen),
+		"POST /api/selections/{id}/asked":          a.recordSelectionAsked,
+		"GET /api/selections/{id}/swap":            a.selectionSwap,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 
+		"GET /api/cases/{id}/showroom-trip": listAction(a.store.Showroom),
+		"PUT /api/cases/{id}/showroom-trip": listInput(a.store.PlanShowroomTrip),
+
 		"GET /api/cases/{id}/selection-decision":   a.previewSelectionDecision,
 		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,
+		"GET /api/cases/{id}/family-opinions":      a.listFamilyOpinions,
 
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
 		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,
@@ -33,6 +40,27 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+}
+
+func (a *api) selectionSwap(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	swap, err := a.store.SelectionSwap(r.Context(), id)
+	respond(w, http.StatusOK, swap, err)
+}
+
+func (a *api) recordSelectionAsked(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.RecordSelectionAsked(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) selectionsLink(w http.ResponseWriter, r *http.Request) {

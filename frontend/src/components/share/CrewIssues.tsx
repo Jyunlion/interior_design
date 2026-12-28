@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue } from '../../api/types.ts'
 import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -13,6 +12,9 @@ import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const issuesTitleId = 'crew-issues-title'
 
@@ -24,7 +26,7 @@ function WithdrawIssue({ token, issue, onUpdated }: UpdateProps & { issue: Share
   async function withdraw() {
     setBusy(true)
     try {
-      onUpdated(await api.withdrawCrewIssue(token, issue.id))
+      onUpdated(await crewShareApi.withdrawCrewIssue(token, issue.id))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -106,7 +108,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
     }
     setBusy(true)
     try {
-      onUpdated(await api.submitCrewIssue(token, { name: signer.name.trim(), description: description.trim(), waiting, photoIds }))
+      onUpdated(await crewShareApi.submitCrewIssue(token, { name: signer.name.trim(), description: description.trim(), waiting, photoIds }))
       signer.remember(signer.name)
       onClose()
     } catch (failure) {
@@ -135,7 +137,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
       <ErrorText id={field.errorId('description')} message={field.message('description')} />
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadCrewIssuePhoto(token, file)}
+        upload={(file) => crewShareApi.uploadCrewIssuePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxCrewIssuePhotos))}

@@ -169,32 +169,43 @@ func (s *Store) getHandoverItem(ctx context.Context, id int64) (HandoverItem, er
 }
 
 func (s *Store) CreateHandoverItem(ctx context.Context, caseID int64, input HandoverItemInput) (HandoverItem, error) {
-	input, err := input.normalized()
+	ids, err := s.CreateHandoverItems(ctx, caseID, []HandoverItemInput{input})
 	if err != nil {
 		return HandoverItem{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	return s.getHandoverItem(ctx, ids[0])
+}
+
+func (s *Store) CreateHandoverItems(ctx context.Context, caseID int64, inputs []HandoverItemInput) ([]int64, error) {
+	items := make([]HandoverItemInput, len(inputs))
+	for i, input := range inputs {
+		var err error
+		if items[i], err = input.normalized(); err != nil {
+			return nil, err
+		}
+	}
+	var ids []int64
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := lockOpenHandover(ctx, tx, caseID); err != nil {
 			return err
 		}
-		if err := checkHandoverPhoto(ctx, tx, caseID, input.PhotoID); err != nil {
-			return err
-		}
 		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO handover_items (case_id, position, name, quantity, note, photo_id, created_at)
-			 VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM handover_items WHERE case_id = ?), ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, caseID, input.Name, input.Quantity, input.Note, input.PhotoID, now).Scan(&id)
+		rows := make([][]any, len(items))
+		for i, item := range items {
+			if err := checkHandoverPhoto(ctx, tx, caseID, item.PhotoID); err != nil {
+				return err
+			}
+			rows[i] = []any{caseID, caseID, i + 1, item.Name, item.Quantity, item.Note, item.PhotoID, now}
+		}
+		var err error
+		ids, err = addRows(ctx, tx, "handover items", `handover_items (case_id, position, name, quantity, note, photo_id, created_at)`,
+			`(?, (SELECT COALESCE(MAX(position), 0) FROM handover_items WHERE case_id = ?) + ?, ?, ?, ?, ?, ?)`, rows)
 		if err != nil {
-			return fmt.Errorf("insert handover item: %w", err)
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
-	if err != nil {
-		return HandoverItem{}, err
-	}
-	return s.getHandoverItem(ctx, id)
+	return ids, err
 }
 
 func (s *Store) UpdateHandoverItem(ctx context.Context, id int64, input HandoverItemInput) (HandoverItem, error) {

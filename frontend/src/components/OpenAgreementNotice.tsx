@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { errorMessage } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
+import { errorMessage } from '../api/request.ts'
 
 function OpenAgreementNotice({ agreement, onStop }: { agreement: { id: number; version: number }; onStop: (id: number) => Promise<unknown> }) {
   const [stopped, setStopped] = useState(false)

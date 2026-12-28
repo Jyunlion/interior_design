@@ -1,26 +1,32 @@
 import { useState, type ReactNode } from 'react'
 import type { Case, Selection } from '../../api/types.ts'
-import { clientItemsAnchor } from '../../lib/clientItems.ts'
+import { siteMaterialsApi } from '../../api/siteMaterials.ts'
 import { remindedOnText, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { itemSizesAnchor } from '../../lib/itemSizes.ts'
-import { materialOrdersAnchor, materialOrderWarningLines, vendorDeliveryMessage } from '../../lib/materialOrders.ts'
+import { vendorDeliveryMessage } from '../../lib/materialOrders.ts'
 import { earliestOrderDay, orderSelectionNote } from '../../lib/selectionOrders.ts'
 import { reminderText, waitingText, type MissingTrade, type SelectionReminder } from '../../lib/selectionReminders.ts'
-import { selectionTitle } from '../../lib/selections.ts'
 import { shareUrl } from '../../lib/share.ts'
+import MaterialOrderAlert from '../MaterialOrderAlert.tsx'
+import VendorAskedNote from '../VendorAskedNote.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import SelectionPriceDraft from '../case/SelectionPriceDraft.tsx'
 import SelectionsToRedo from '../case/SelectionsToRedo.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
 import '../../styles/reminders.css'
+import { itemSizesAnchor, materialOrdersAnchor, clientItemsAnchor } from '../../lib/casePlaces.ts'
+import { selectionTitle } from '../../lib/selectionDecisions.ts'
 
 type Props = {
   caseData: Case
   selections: Selection[]
   reminders: SelectionReminder[]
   run: Run
+  unsignedQuote: boolean
+  signed: boolean
+  opened: boolean
   onAddOption: (selection: Selection) => void
+  onOpen: (selection: Selection) => void
   onSetTrade: (missing: MissingTrade) => void
   onOrder: () => void
   onAsk: () => void
@@ -37,7 +43,7 @@ function Head({ children, action }: { children: ReactNode; action?: ReactNode })
   )
 }
 
-function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTrade, onOrder, onAsk, onReminded, onJump }: Omit<Props, 'reminders'> & { reminder: SelectionReminder }) {
+function ReminderRow({ reminder, caseData, selections, run, unsignedQuote, signed, onAddOption, onOpen, onSetTrade, onOrder, onAsk, onReminded, onJump }: Omit<Props, 'reminders' | 'opened'> & { reminder: SelectionReminder }) {
   const today = todayInTaipei()
   const title = <strong>{reminderText(reminder)}</strong>
   const button = (label: string, onClick: () => void, name?: string) => (
@@ -57,13 +63,10 @@ function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTr
               <li key={order.id} className="row">
                 <span>
                   {order.item}
-                  {materialOrderWarningLines(order, today).map((line) => (
-                    <span key={line} className="reminders__late">
-                      {line}
-                    </span>
-                  ))}
+                  <MaterialOrderAlert order={order} today={today} className="reminders__late" />
+                  <VendorAskedNote order={order} today={today} />
                 </span>
-                <LineShareLink className="button button--secondary button--small" label={`LINE 問廠商：${order.item}`} message={vendorDeliveryMessage(caseData, order)}>
+                <LineShareLink className="button button--secondary button--small" label={`LINE 問廠商：${order.item}`} message={vendorDeliveryMessage(caseData, order)} onShared={() => void run(() => siteMaterialsApi.setAsked([{ id: order.id, askedOn: today }]))}>
                   LINE 問廠商
                 </LineShareLink>
               </li>
@@ -126,7 +129,7 @@ function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTr
     case 'redo':
       return <SelectionsToRedo selections={selections} onAddOption={onAddOption} />
     case 'price':
-      return <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={caseData.summary?.taxRate ?? 0} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} run={run} />
+      return <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={caseData.summary?.taxRate ?? 0} unsignedQuote={unsignedQuote} signed={signed} onOpen={onOpen} run={run} />
     case 'trade':
       return (
         <>
@@ -153,8 +156,8 @@ function ReminderRow({ reminder, caseData, selections, run, onAddOption, onSetTr
   }
 }
 
-function SelectionReminders({ reminders, ...shared }: Props) {
-  const [open, setOpen] = useState(false)
+function SelectionReminders({ reminders, opened, ...shared }: Props) {
+  const [open, setOpen] = useState(opened)
   if (reminders.length === 0) {
     return null
   }

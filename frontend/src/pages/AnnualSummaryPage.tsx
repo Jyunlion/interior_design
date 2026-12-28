@@ -1,17 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { annualSummaryExportUrl, api, errorMessage } from '../api/client.ts'
 import type { AnnualSummary } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
+import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { monthName } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
+import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { reportsApi } from '../api/reports.ts'
+import { annualSummaryExportUrl } from '../api/exportUrls.ts'
+import { errorMessage } from '../api/request.ts'
 
 function NetCell({ value }: { value: number }) {
   return (
@@ -63,6 +67,7 @@ function Summary({ summary }: { summary: AnnualSummary }) {
           <Money amount={summary.net} />
         </dd>
       </div>
+      <StudioCostSummary period="全年" total={summary.studioCosts ?? 0} after={summary.afterStudioCosts ?? summary.net} />
     </dl>
   )
 }
@@ -102,6 +107,43 @@ function MonthsTable({ summary }: { summary: AnnualSummary }) {
             <ReportAmount value={summary.spent} />
           </td>
           <NetCell value={summary.net} />
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+function StudioCostsTable({ summary }: { summary: AnnualSummary }) {
+  return (
+    <table className="report-table">
+      <thead>
+        <tr>
+          <th>月份</th>
+          <th className="num">現金毛利</th>
+          <th className="num">工作室開銷</th>
+          <th className="num">扣掉後</th>
+        </tr>
+      </thead>
+      <tbody>
+        {summary.months.map((month) => (
+          <tr key={month.month}>
+            <td>{monthName(month.month)}</td>
+            <NetCell value={month.net} />
+            <td className="num">
+              <ReportAmount value={month.studioCosts ?? 0} />
+            </td>
+            <NetCell value={month.afterStudioCosts ?? month.net} />
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>合計</th>
+          <NetCell value={summary.net} />
+          <td className="num">
+            <ReportAmount value={summary.studioCosts ?? 0} />
+          </td>
+          <NetCell value={summary.afterStudioCosts ?? summary.net} />
         </tr>
       </tfoot>
     </table>
@@ -209,6 +251,11 @@ function SummaryBody({ summary }: { summary: AnnualSummary }) {
       <Section title="每月收支" note="現金毛利 = 收款 − 已付支出">
         <MonthsTable summary={summary} />
       </Section>
+      {(summary.studioCosts ?? 0) > 0 && (
+        <Section title="工作室開銷" note="不算在任何案件裡">
+          <StudioCostsTable summary={summary} />
+        </Section>
+      )}
       {summary.receivedByMethod.length > 0 && (
         <Section title="收款依付款方式">
           <MethodsTable summary={summary} />
@@ -235,26 +282,15 @@ function AnnualSummaryPage() {
   const [summary, setSummary] = useState<AnnualSummary | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let active = true
-    api
-      .annualSummary(year)
-      .then((loaded) => {
-        if (active) {
-          setSummary(loaded)
-          setError('')
-        }
-      })
-      .catch((failure) => {
-        if (active) {
-          setSummary(null)
-          setError(errorMessage(failure))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [year])
+  useMoneyLoad(
+    year,
+    () => reportsApi.annualSummary(year),
+    (loaded) => {
+      setSummary(loaded)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = summary && summary.year === year ? summary : null
 

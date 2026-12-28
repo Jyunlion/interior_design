@@ -1,6 +1,5 @@
 import type { WeeklyReport, WeeklyReportPhoto } from '../api/types.ts'
-import { monthDay, taipeiDay } from './dateText.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { monthDay, taipeiDay, formatDay, addDays } from './dateText.ts'
 
 const freshDays = 10
 

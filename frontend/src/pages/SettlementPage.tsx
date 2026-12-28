@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, SettlementOverview } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ClientRefunds from '../components/ClientRefunds.tsx'
@@ -12,10 +12,15 @@ import ShareActions from '../components/ShareActions.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { openedLabel } from '../lib/linkOpens.ts'
 import { issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
 import { shareUrl } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { casePageApi } from '../api/casePage.ts'
+import { paymentsApi } from '../api/payments.ts'
+import { signatureUrl } from '../api/fileUrls.ts'
+import { errorMessage } from '../api/request.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 function SettlementStatus({ caseId, overview }: { caseId: number; overview: SettlementOverview }) {
   const latest = overview.latest
@@ -62,13 +67,13 @@ function SettlementPage() {
   const [busy, setBusy] = useState(false)
 
   const showFailure = (failure: unknown) => setError(errorMessage(failure))
-  useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, showFailure)
-  const { load: reloadSettlement, changed } = useFreshLoad(caseId, () => api.getSettlement(caseId), setOverview, showFailure)
+  useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, showFailure)
+  const { load: reloadSettlement, changed } = useFreshLoad(caseId, () => casePageApi.getSettlement(caseId), setOverview, showFailure)
 
   async function issue() {
     setBusy(true)
     try {
-      const record = await api.issueSettlement(caseId)
+      const record = await paymentsApi.issueSettlement(caseId)
       setOverview((current) => current && { ...current, latest: record })
       changed()
       setError('')

@@ -1,5 +1,6 @@
-import { clear, isFields, load, store } from './localDrafts.ts'
+import { clear } from './localDrafts.ts'
 import type { StyleMark, StyleOpinion, StylePhoto } from './stylePhotos.ts'
+import { isFields, load, store } from './deviceStore.ts'
 
 export type StylePhotosDraft = { photos: StylePhoto[]; marks: StyleMark[]; corrected: Record<string, StyleOpinion>; replace: boolean }
 

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { thumbUrl } from '../../api/client.ts'
 import type { WeeklyReportPhoto } from '../../api/types.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import { storyPhotoLabel } from '../../lib/weekStory.ts'
 import '../../styles/week-story.css'
+import { thumbUrl } from '../../api/fileUrls.ts'
+import { formatDay } from '../../lib/dateText.ts'
 
 type OneProps = { photo: WeeklyReportPhoto; photoSrc: (id: number) => string; onOpen: (photoId: number) => void }
 

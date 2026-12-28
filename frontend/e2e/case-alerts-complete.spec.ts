@@ -60,8 +60,14 @@ test('cases sharing a reminder open in place on home, and home, card and case pa
     await expectNoSidewaysScroll(page)
   }
   const [{ caseId, name }] = cases
+  const reply = homeTask(page, name, '業主回覆待看 1 件')
+  const group = page.getByRole('region', { name: '今天要做的事' }).getByRole('button', { name: /^共 \d+ 案：業主回覆待看/ })
+  await group.click()
+  await expect(reply).toHaveCount(0)
+  await group.click()
+  await expect(reply).toBeVisible()
   await expect(page.locator('.case-card').filter({ hasText: name }).getByText('等業主 1 件', { exact: true })).toBeVisible()
-  await homeTask(page, name, '業主回覆待看 1 件').click()
+  await reply.click()
   await expect(page).toHaveURL(new RegExp(`/cases/${caseId}\\?tab=quotes`))
   await page.goto(`/cases/${caseId}#waiting-client`)
   await expect(page.getByRole('heading', { name: '等業主處理 1', exact: true })).toBeVisible()

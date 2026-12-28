@@ -1,7 +1,7 @@
 import type { ShareOtherDue } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import '../../styles/other-due.css'
+import { formatDay } from '../../lib/dateText.ts'
 
 export type ThisBill = 'due' | 'partly-reported' | 'done'
 

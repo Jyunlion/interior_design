@@ -20,9 +20,7 @@ function answer(method: string, path: string, body: unknown): DrawingPlan {
     const { location, description } = body as { location: string; description: string }
     plan = { ...plan, items: [...plan.items, { kind: 'punch', id: 55, space: location, title: description }] }
     return { id: 55 } as unknown as DrawingPlan
-  } else if (path.endsWith('/needs')) {
-    return { needs: [] } as unknown as DrawingPlan
-  } else if (/\/cases\/5\/(measurements|punch-items|schedule)$/.test(path)) {
+  } else if (/\/cases\/5\/(rooms|punch-items|schedule)$/.test(path)) {
     return [] as unknown as DrawingPlan
   } else if (path.endsWith('/pins-checked')) {
     plan = { ...plan, unchecked: false }

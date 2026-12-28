@@ -22,6 +22,7 @@ type scopeQueryer interface {
 type finalScope struct {
 	quoteID int64
 	items   []domain.LineItem
+	quoted  []domain.LineItem
 }
 
 func loadFinalScope(ctx context.Context, q scopeQueryer, caseID, fallbackQuoteID int64) (finalScope, error) {
@@ -39,7 +40,7 @@ func loadFinalScope(ctx context.Context, q scopeQueryer, caseID, fallbackQuoteID
 	if err != nil {
 		return finalScope{}, err
 	}
-	scope.items = domain.FinalScope(quoteItems, changes)
+	scope.items, scope.quoted = domain.FinalScope(quoteItems, changes), quoteItems
 	return scope, nil
 }
 

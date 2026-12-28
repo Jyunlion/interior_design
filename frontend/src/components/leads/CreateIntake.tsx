@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { errorMessage, intakeApi } from '../../api/client.ts'
+import { intakeApi } from '../../api/intakes.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { intakeMessage, intakeTitle } from '../../lib/clientIntakes.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type Props = { onCreated: () => void; onClose?: () => void }
 

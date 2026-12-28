@@ -1,5 +1,5 @@
 import type { CrewAssignment, MissingPhotoItem } from '../api/types.ts'
-import { crewGreeting } from './greeting.ts'
+import { toCrew } from './myWords.ts'
 
 export type MissingPhotosCrew = Pick<CrewAssignment, 'id' | 'caseId' | 'caseName' | 'trade' | 'crewName'>
 
@@ -13,6 +13,5 @@ export function missingPhotosReasonText(items: MissingPhotoItem[]): string {
 }
 
 export function retakePhotosMessage(crew: MissingPhotosCrew, items: MissingPhotoItem[], link: string): string {
-  const greeting = crewGreeting(crew.crewName, '師傅您好')
-  return `${greeting}，「${crew.caseName}」${missingPhotosText(crew.trade, items)}。\n蓋上去之前麻煩補拍，在連結裡逐項按「拍照」就好：${link}\n拍不到的話跟我說一聲，謝謝！`
+  return toCrew(crew.crewName, `「${crew.caseName}」${missingPhotosText(crew.trade, items)}。\n蓋上去之前麻煩補拍，在連結裡逐項按「拍照」就好：${link}\n拍不到的話跟我說一聲，謝謝！`)
 }

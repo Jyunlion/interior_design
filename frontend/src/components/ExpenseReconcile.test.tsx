@@ -72,6 +72,16 @@ describe('ExpenseReconcile', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)).toEqual(['/api/bank-statements/match-expenses'])
   })
 
+  it('counts one transfer that paid several expenses as recorded and offers nothing to add', async () => {
+    const together = [recorded, { ...recorded, id: 9, caseName: '林宅', amount: 3000 }]
+    vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match-expenses' ? { ignoredLines: 1, lines: [{ ...firstMatch.lines[0], amount: 4200, recorded: null, together }, firstMatch.lines[1], firstMatch.lines[2]] } : [])))
+    await pasteStatement()
+    const line = screen.getByText(/已記錄，2 筆一起付/)
+    expect(within(line).getAllByRole('listitem')).toHaveLength(2)
+    expect(line).toHaveTextContent('林宅')
+    expect(within(line).queryByRole('button')).toBeNull()
+  })
+
   it('says who an alias belongs to and that a shared name is never picked', async () => {
     const aliased = { ...payable, payee: '阿明水電', trade: '水電', crewName: '陳大明' }
     vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match-expenses' ? { ignoredLines: 0, lines: [{ ...firstMatch.lines[1], contested: true, possible: [aliased] }] } : [])))
@@ -129,7 +139,7 @@ describe('ExpenseReconcile', () => {
     fireEvent.click(within(line).getByRole('button', { name: '補記支出 NT$ 8,800' }))
     expect(within(line).queryByLabelText('付給誰')).not.toBeInTheDocument()
     await within(line).findByRole('option', { name: '林宅' })
-    fireEvent.change(within(line).getByLabelText('記到哪個案件'), { target: { value: '2' } })
+    fireEvent.change(within(line).getByLabelText('記到哪裡'), { target: { value: '2' } })
     expect(await within(line).findByLabelText('付給誰')).toHaveValue('全國電子')
     expect(within(line).getByLabelText('金額（NT$）')).toHaveValue('8800')
     expect(within(line).getByLabelText('日期')).toHaveValue('2026-12-10')
@@ -138,5 +148,32 @@ describe('ExpenseReconcile', () => {
     expect(await within(line).findByText('✓ 已補記支出：林宅・全國電子')).toBeInTheDocument()
     const created = fetchMock.mock.calls.find(([url, init]) => url === '/api/cases/2/expenses' && init?.method === 'POST')
     expect(JSON.parse(String(created?.[1]?.body))).toMatchObject({ spentOn: '2026-12-10', payee: '全國電子', trade: '家電', amount: 8800, paid: true, paidOn: '2026-12-10' })
+  })
+
+  it('shows a line that is already a studio cost and records another one as a one-off cost', async () => {
+    const rent: ExpenseMatchCandidate = { ...recorded, id: 5, studioCostId: 5, caseId: 0, caseName: '', payee: '房租', amount: 35000, spentOn: '2026-12-05', paidOn: '2026-12-05', dayGap: 0 }
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/bank-statements/match-expenses') {
+          return json({ ...firstMatch, lines: [{ ...firstMatch.lines[0], amount: 35000, recorded: rent }, firstMatch.lines[1], firstMatch.lines[2]] })
+        }
+        if (url === '/api/studio-costs') {
+          posted.push(JSON.parse(String(init?.body)))
+          return json({ today: '2026-12-10', monthlyTotal: 0, savedId: 6, costs: [{ id: 6, name: '全國電子' }] }, 201)
+        }
+        return json(url === '/api/cases' ? [{ id: 1, name: '王宅' }] : [])
+      }),
+    )
+    await pasteStatement()
+    expect(screen.getByText(/已記錄：工作室開銷・房租（2026\/12\/5 付，同一天）/)).toBeInTheDocument()
+
+    const line = screen.getByRole('listitem', { name: /2026\/12\/10/ })
+    fireEvent.click(within(line).getByRole('button', { name: /補記支出/ }))
+    fireEvent.change(within(line).getByLabelText('記到哪裡'), { target: { value: 'studio' } })
+    fireEvent.click(within(line).getByRole('button', { name: '儲存' }))
+    expect(await within(line).findByText('✓ 已記工作室開銷：全國電子')).toBeInTheDocument()
+    expect(posted).toEqual([{ name: '全國電子', amount: 8800, day: 10, everyMonths: 0, fromMonth: '2026-12', lastMonth: '' }])
   })
 })

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesignDateChange } from '../../api/types.ts'
 import DesignDateChanges from './DesignDateChanges.tsx'
 
@@ -19,7 +19,18 @@ function stubFetch(status: number) {
 }
 
 describe('DesignDateChanges', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T04:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('does not show the client a new date that has already passed', () => {
+    render(<DesignDateChanges token="prog-1" changes={[{ stepId: 6, name: '平面圖', from: '2026-12-20', dueOn: '2026-12-22' }]} onUpdated={vi.fn()} onSent={vi.fn()} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('平面圖：日期有調整，新日期待設計師更新')
+  })
 
   it('sends back exactly the dates the client saw and reports it', async () => {
     const fetched = stubFetch(200)

@@ -7,8 +7,8 @@ import { clientTodosWaiting } from '../../lib/attention.ts'
 import { combineLines } from '../../lib/caseAlertLines.ts'
 import type { CaseAlert } from '../../lib/caseAlerts.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
+import { addDays } from '../../lib/dateText.ts'
 
 const caseData = { id: 7, name: '林宅', clientName: '', summary: {} } as Case
 

@@ -1,5 +1,5 @@
 import type { ShareCrewMaterial } from '../api/types.ts'
-import { formatDay } from './schedule.ts'
+import { formatDay } from './dateText.ts'
 
 export function crewMaterialStatus(material: Pick<ShareCrewMaterial, 'expectedOn' | 'arrivedOn'>): string {
   if (material.arrivedOn) {

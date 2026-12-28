@@ -13,7 +13,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
   test.slow()
   const failures = failedApiCalls(page)
   const suffix = uniqueSuffix()
-  const crewName = `阿明${suffix}`
+  const crewName = `阿明WMWM${suffix}`
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, `發包 ${suffix}`, items, '台北市信義區松仁路 100 號')
   const contact = await apiCall<Id>(page, 'POST', '/crew-contacts', { name: crewName, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })

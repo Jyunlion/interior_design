@@ -14,6 +14,8 @@ type studioLogoResponse struct {
 var shareKindsWithoutLogo = map[store.ShareKind]bool{
 	store.ShareCrew:      true,
 	store.ShareCrewPrice: true,
+	store.ShareCrewAsk:   true,
+	store.ShareSiteWall:  true,
 	store.SharePunch:     true,
 	store.SharePeer:      true,
 }

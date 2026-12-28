@@ -1,5 +1,5 @@
-import { formatDay, formatDayRange, namedDay } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
+import { formatDay, formatDayRange, namedDay } from '../../lib/dateText.ts'
 
 export type WeekAheadDay = { date: string; trades: string[]; offReason?: string }
 

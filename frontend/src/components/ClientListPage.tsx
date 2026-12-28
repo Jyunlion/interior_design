@@ -1,11 +1,9 @@
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
-import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListKind, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
+import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { SheetGap } from '../lib/sheetSummaries.ts'
-import type { MessageCase } from '../lib/clientMessages.ts'
-import { useLinkOpens } from '../lib/linkOpens.ts'
 import { crewNewsMessage, crewNewsTitle } from '../lib/crewChanges.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
@@ -30,6 +28,12 @@ import SheetNotices from './sheet/SheetNotices.tsx'
 import SpaceSection from './sheet/SpaceSection.tsx'
 import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
+import { casePageApi } from '../api/casePage.ts'
+import { casesApi } from '../api/cases.ts'
+import { errorMessage } from '../api/request.ts'
+import type { MessageCase } from '../lib/myWords.ts'
+import type { ListKind } from '../lib/casePlaces.ts'
+import { useLinkOpens } from '../lib/useLinkOpens.ts'
 
 const drawnKinds: Partial<Record<ListKind, 'outlet' | 'cabinet'>> = { outlets: 'outlet', cabinets: 'cabinet' }
 
@@ -66,6 +70,8 @@ type Props<S, I, L> = {
   beforeSend?: (list: S, run: RunChange<S>, send: () => void) => ReactNode
   crew?: { news: ListCrews; redo: string; held: boolean }
   quote?: (list: S) => ReactNode
+  spaceNote?: (space: string, list: S) => ReactNode
+  extraNotices?: (list: S) => SheetNotice[]
 }
 
 function ClientListPage<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: Props<S, I, L>) {
@@ -109,7 +115,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         }
       })
       .catch(fail)
-    api
+    casePageApi
       .getCase(caseId)
       .then((found) => active && setCaseData(found))
       .catch(fail)
@@ -159,7 +165,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
-    await api.recordShareLinkSent(token)
+    await casesApi.recordShareLinkSent(token)
     return calls.list(caseId)
   }
 
@@ -274,6 +280,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
     ...(changes.length > 0 && !overdue ? [changesNotice(list, changes, props.editedHint)] : []),
     ...(overdue ? [reminderNotice({ waiting, name, changes, message: props.reminder(messageCase, shareUrl(waiting.token ?? '')), sending: props.sharing || Boolean(crewNews), onRemind: props.onRemind })] : []),
     ...gapNotices(props.gaps(items), openRow),
+    ...(props.extraNotices?.(list) ?? []),
   ]
   const stack = <SheetNotices notices={mostUrgentFirst(notices)}>{props.quote?.(list)}</SheetNotices>
 
@@ -319,7 +326,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
         </div>
         {shared && <SharedSpecsCard name="共用規格" shared={shared} />}
         {groupBySpace(items).map((group) => (
-          <SpaceSection key={group.space} space={group.space} count={props.countOf(group.lines)}>
+          <SpaceSection key={group.space} space={group.space} count={props.countOf(group.lines)} note={props.spaceNote?.(group.space, list)}>
             {group.lines.map((item) =>
               props.row(
                 item,

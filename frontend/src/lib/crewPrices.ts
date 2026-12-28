@@ -1,10 +1,9 @@
 import type { CrewContact, CrewPriceLine, CrewPriceLineInput, CrewPriceQuantity, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { formatMoney, formatQuantity, lineAmount, parseQuantity } from './format.ts'
-import { crewGreeting } from './greeting.ts'
+import { formatMoney, lineAmount, parseQuantity } from './format.ts'
 import { draftAmount, type DraftItem } from './items.ts'
+import { toCrew } from './myWords.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
-
-export const crewPricesAnchor = 'crew-prices'
+import { lineTitle } from './workOrderText.ts'
 
 export const maxAskedLines = 60
 
@@ -97,7 +96,7 @@ export type PricedOld = { quantity: boolean; material: boolean }
 
 export function pricedOldContent(request: Pick<CrewPriceRequest, 'lines'>, quote: Pick<CrewPriceQuote, 'result'>): PricedOld {
   if (quote.result) {
-    const wanted = quote.result.lines.filter((line) => line.state !== 'declined')
+    const wanted = quote.result.lines.filter((line) => line.state !== 'declined' && line.pricedUnit !== '')
     return { quantity: wanted.some((line) => line.quantityChanged), material: wanted.some((line) => line.materialChanged) }
   }
   return {
@@ -108,14 +107,6 @@ export function pricedOldContent(request: Pick<CrewPriceRequest, 'lines'>, quote
 
 export function changedWords({ quantity, material }: PricedOld): string {
   return [quantity && '數量', material && '材料'].filter(Boolean).join('和')
-}
-
-export function quantityText(quantityMilli: number, unit: string): string {
-  return `${formatQuantity(quantityMilli)} ${unit}`
-}
-
-export function lineTitle(line: Pick<CrewPriceLine, 'name' | 'space'>): string {
-  return line.space ? `${line.space}・${line.name}` : line.name
 }
 
 export type RankedQuote = { quote: CrewPriceQuote; expired: boolean; complete: boolean; lowest: boolean }
@@ -136,48 +127,63 @@ export function rankQuotes(quotes: CrewPriceQuote[], today: string): RankedQuote
   return { quotes: ranked.map((entry) => ({ ...entry, lowest: entry.complete && entry.quote.result?.total === lowest })), mixedMaterials }
 }
 
-export type AppliedPrice = { drafts: DraftItem[]; count: number; total: number; skipped: string[] }
+export type CrewAmounts = ReadonlyMap<number, number>
+
+export type AppliedPrice = { drafts: DraftItem[]; count: number; total: number; skipped: string[]; byCrewAmounts: boolean }
 
 type Share = { draft: DraftItem; amount: number }
 
-function spreadLumpSum(lumpSum: number, covered: DraftItem[]): Share[] {
-  const amounts = covered.map((draft) => Math.max(0, draftAmount(draft)))
+function spreadLumpSum(lumpSum: number, covered: DraftItem[], crewAmounts: number[] | null): Share[] {
+  const amounts = crewAmounts ?? covered.map((draft) => Math.max(0, draftAmount(draft)))
   const weights = amounts.every((amount) => amount > 0) ? amounts : covered.map(() => 1)
   const all = weights.reduce((sum, weight) => sum + weight, 0)
   return covered.map((draft, index) => ({ draft, amount: (lumpSum * weights[index]) / all }))
 }
 
-export function applyCrewPrice(drafts: DraftItem[], request: CrewPriceRequest, quote: CrewPriceQuote): AppliedPrice {
+export function applyCrewPrice(drafts: DraftItem[], request: CrewPriceRequest, quote: CrewPriceQuote, crewAmounts: CrewAmounts = new Map()): AppliedPrice {
   const matched = draftsOfLines(request, drafts)
   const costs = new Map<string, number>()
   const skipped: string[] = []
   const covered: DraftItem[] = []
+  const spoken: number[] = []
   for (const line of request.lines) {
     const priced = quote.result?.lines.find((candidate) => candidate.lineId === line.id)
     const draft = matched.get(line.id)
     const sameUnit = priced?.pricedUnit === draft?.unit.trim()
     if (draft && hasQuantity(draft) && priced?.state === 'lump') {
       covered.push(draft)
+      spoken.push(crewAmounts.get(line.id) ?? 0)
     } else if (draft && priced?.state === 'priced' && sameUnit) {
       costs.set(draft.key, priced.unitPrice)
     } else {
       skipped.push(lineTitle(line))
     }
   }
+  const byCrewAmounts = spoken.length > 0 && spoken.every((amount) => amount > 0)
   if (quote.answer && covered.length > 0) {
-    for (const { draft, amount } of spreadLumpSum(quote.answer.lumpSum, covered)) {
+    for (const { draft, amount } of spreadLumpSum(quote.answer.lumpSum, covered, byCrewAmounts ? spoken : null)) {
       costs.set(draft.key, Math.max(1, Math.round((amount * 1000) / (parseQuantity(draft.quantity) ?? 1000))))
     }
   }
   const next = drafts.map((draft) => (costs.has(draft.key) ? { ...draft, unitCost: String(costs.get(draft.key)) } : draft))
   const total = next.reduce((sum, draft) => sum + (costs.has(draft.key) ? lineAmount(parseQuantity(draft.quantity) ?? 0, costs.get(draft.key) ?? 0) : 0), 0)
-  return { drafts: next, count: costs.size, total, skipped }
+  return { drafts: next, count: costs.size, total, skipped, byCrewAmounts }
+}
+
+export type CostFromCrew = { before: DraftItem[]; after: DraftItem[]; requestId: number; quote: CrewPriceQuote; replaced?: CrewPriceQuote; text: string }
+
+export function costFromCrew(drafts: DraftItem[], request: CrewPriceRequest, quote: CrewPriceQuote, before = drafts, crewAmounts?: CrewAmounts): CostFromCrew | null {
+  const applied = applyCrewPrice(drafts, request, quote, crewAmounts)
+  if (applied.count === 0) {
+    return null
+  }
+  return { before, after: applied.drafts, requestId: request.id, quote, replaced: request.quotes.find((other) => other.used && other.id !== quote.id && !other.changedAfterUse), text: appliedText(quote.crewName, quote, applied) }
 }
 
 export function appliedText(crewName: string, quote: CrewPriceQuote, applied: AppliedPrice): string {
   const parts = [`已把${crewName}的報價帶入 ${applied.count} 項成本，記得按「儲存」。`]
   if (quote.answer?.mode === 'lump') {
-    const spread = `總價 ${formatMoney(quote.answer.lumpSum)} 照各項金額比例分攤`
+    const spread = `總價 ${formatMoney(quote.answer.lumpSum)} ${applied.byCrewAmounts ? '照師傅各項價錢的比例分攤' : '照各項金額比例分攤'}`
     parts.push(applied.total === quote.answer.lumpSum ? `${spread}。` : `${spread}，四捨五入後成本合計 ${formatMoney(applied.total)}。`)
   }
   if (quote.answer?.withMaterials === false) {
@@ -191,10 +197,10 @@ export function appliedText(crewName: string, quote: CrewPriceQuote, applied: Ap
 
 export function askMessage(request: Pick<CrewPriceRequest, 'trade' | 'location' | 'lines'>, crewName: string): string {
   const where = request.location ? `（${request.location}）` : ''
-  return `${crewGreeting(crewName)}，想請您報${request.trade}的價${where}，共 ${request.lines.length} 項。點連結填單價，或直接報一個總價就好：`
+  return toCrew(crewName, `想請您報${request.trade}的價${where}，共 ${request.lines.length} 項。點連結填單價，或直接報一個總價就好：`, undefined, '')
 }
 
 export function changeMessage(request: Pick<CrewPriceRequest, 'trade'>, crewName: string, answered: boolean, changed: PricedOld): string {
   const what = changedWords(changed)
-  return `${crewGreeting(crewName)}，${request.trade}詢價的${what}有改，連結裡已經是新的${what}，${answered ? '價錢要改的話再送一次就好' : `麻煩照新的${what}報價`}：`
+  return toCrew(crewName, `${request.trade}詢價的${what}有改，連結裡已經是新的${what}，${answered ? '價錢要改的話再送一次就好' : `麻煩照新的${what}報價`}：`, undefined, '')
 }

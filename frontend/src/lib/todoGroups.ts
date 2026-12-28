@@ -1,7 +1,7 @@
 import type { ClientTodo, ClientTodoKind, ShareMoney } from '../api/types.ts'
 import { type ClientTodoEntry, isOptional } from './clientTodoList.ts'
 import { dueNow } from './dueNow.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { formatDay, addDays } from './dateText.ts'
 
 export type TodoGroups = { urgent: ClientTodoEntry[]; rest: ClientTodoEntry[] }
 

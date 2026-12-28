@@ -20,7 +20,24 @@ var closedDocumentNames = map[store.ShareKind]string{
 	store.ShareConstructionContract: "工程合約書",
 }
 
+const (
+	cancelledAcceptanceMessage = "先前的驗收簽名已由設計師取消，確認都完成後會再傳連結請您簽一次。"
+	resentAcceptanceMessage    = "這是舊的驗收連結，先前的簽名已取消，請打開 LINE 對話裡最新的驗收連結再簽一次。"
+)
+
 func closedLinkMessage(link store.ClosedShareLink) string {
+	if link.Kind == store.ShareAcceptance && link.Withdrawn {
+		if link.Resent {
+			return resentAcceptanceMessage
+		}
+		return cancelledAcceptanceMessage
+	}
+	if link.Kind == store.ShareCrewAsk {
+		return "這次已經不用麻煩您了，謝謝。"
+	}
+	if link.Kind == store.ShareSiteWall {
+		return "這張施工單的 QR code 停用了。現場如果有貼新的一張請掃新的，沒有的話請直接問設計師。"
+	}
 	name, ok := closedDocumentNames[link.Kind]
 	switch {
 	case !ok:

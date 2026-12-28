@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, fullExportUrl } from '../api/client.ts'
+import { api } from '../api/client.ts'
 import { autoBackupWarningText, backupReminderText, latestBackupAt } from '../lib/backup.ts'
+import { fullExportUrl } from '../api/exportUrls.ts'
 
 type Props = { onShown?: (shown: boolean) => void }
 
@@ -30,8 +31,8 @@ function BackupReminder({ onShown }: Props) {
       {autoWarning && (
         <div className="notice notice--warning notice--action" role="status">
           <span>{autoWarning}</span>
-          <Link className="button button--secondary button--small" to="/studio">
-            工作室資料
+          <Link className="button button--secondary button--small" to="/studio/backup">
+            看備份
           </Link>
         </div>
       )}

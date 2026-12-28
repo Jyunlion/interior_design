@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseDocument, DrawingReview, DrawingReviewItem } from '../../api/types.ts'
 import { taipeiDay } from '../../lib/dateText.ts'
 import { groupReviewItems, reviewClientMessage, reviewCrewMessage, reviewKindLabel } from '../../lib/drawingReviews.ts'
@@ -7,6 +6,8 @@ import { formatNearDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { designApi } from '../../api/design.ts'
+import { ApiError, errorMessage } from '../../api/request.ts'
 
 const disconnectedMessage = '連線中斷了，AI 可能還在檢查。先不要重送，過 1～2 分鐘重新整理這一頁看結果'
 
@@ -69,7 +70,7 @@ function ReviewForm({ document, previous, onCancel, onReviewed }: FormProps) {
     setBusy(true)
     setError('')
     try {
-      onReviewed(await api.reviewDrawing(document.id, { focus: focus.trim() }))
+      onReviewed(await designApi.reviewDrawing(document.id, { focus: focus.trim() }))
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'network' ? disconnectedMessage : errorMessage(failure))
       setBusy(false)
@@ -131,7 +132,7 @@ function ReviewResult({ caseData, review, onReviewed, onTodosAdded }: ResultProp
   async function addTodos() {
     setBusy(true)
     try {
-      onReviewed(await api.addDrawingReviewTodos(review.documentId, { itemIds: newTodos.map((item) => item.id) }))
+      onReviewed(await designApi.addDrawingReviewTodos(review.documentId, { itemIds: newTodos.map((item) => item.id) }))
       setNotice(`已加入 ${newTodos.length} 項待辦，在案件頁上方的「待辦」`)
       setError('')
       onTodosAdded()

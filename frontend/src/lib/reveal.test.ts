@@ -174,6 +174,22 @@ describe('revealWhenSettled', () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start', behavior: 'auto' })
   })
 
+  it('jumps back when going back in history cut the animation short, unless the user scrolls', () => {
+    vi.useFakeTimers()
+    const { element, scrollIntoView } = setup()
+    document.body.append(element)
+    element.getBoundingClientRect = () => ({ top: 2000, bottom: 2100 }) as DOMRect
+    revealWhenSettled(element)
+    vi.advanceTimersByTime(1000)
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+
+    revealWhenSettled(element)
+    window.dispatchEvent(new Event('touchstart'))
+    vi.advanceTimersByTime(1000)
+    expect(scrollIntoView).toHaveBeenCalledTimes(3)
+    element.remove()
+  })
+
   it('follows only the last thing revealed', () => {
     const { element, disconnect } = setup()
     revealWhenSettled(element)

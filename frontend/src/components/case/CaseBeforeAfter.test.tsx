@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BeforeAfterPair, Case, PairablePhoto } from '../../api/types.ts'
 import CaseBeforeAfter from './CaseBeforeAfter.tsx'
 
+vi.mock('../../lib/caseRooms.ts', () => ({ useCaseRooms: () => ({ rooms: ['主臥'], ready: true }) }))
+
 const caseData = { id: 3, name: '信義區 陳宅' } as Case
 
 function jsonResponse(body: unknown, status = 200) {

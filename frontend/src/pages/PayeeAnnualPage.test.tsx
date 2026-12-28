@@ -143,4 +143,18 @@ describe('PayeeAnnualPage', () => {
     expect(String(fetchMock.mock.calls.at(-1)?.[0 as never])).toBe('/api/reports/payees?year=2025')
     expect(screen.getByText('這一年沒有已付支出。')).toBeInTheDocument()
   })
+
+  it('shows which labor receipts are missing or not signed yet, and marks one as returned in place', async () => {
+    const [crew, supplier] = payees.payees
+    const marks = [{ id: 9, returned: false }, { id: 0, returned: false }, { id: 0, returned: false }]
+    const fetchMock = stub(() => ({ ...payees, payees: [{ ...crew, expenses: crew.expenses.map((expense, index) => ({ ...expense, laborReceipt: marks[index] })) }, supplier] }))
+    renderPage('/money/payees?year=2026&payee=crew:7')
+    expect(await screen.findByText('1 張勞報單還沒簽回')).toBeInTheDocument()
+    const list = within(screen.getByRole('region', { name: '陳大明 的勞務報酬單' }))
+    expect(list.getAllByRole('link', { name: /^開勞務報酬單/ }).map((link) => link.getAttribute('href'))).toEqual(['/money/labor-receipts/new?expense=2', '/money/labor-receipts/new?expense=3'])
+    fireEvent.click(list.getByRole('button', { name: /^簽回了/ }))
+    await vi.waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/reports/payees?year=2026', '/api/labor-receipts/9/returned', '/api/reports/payees?year=2026']))
+    fireEvent.click(screen.getByRole('button', { name: /^冠軍建材/ }))
+    expect(screen.queryByRole('region', { name: /勞務報酬單$/ })).toBeNull()
+  })
 })

@@ -1,6 +1,6 @@
-import { request } from './client.ts'
 import { crewShiftInput, crewShiftUndoInput, shiftNoticeInput } from './inputs.ts'
 import type { CrewDates, CrewShiftInput, CrewShiftPlan, ShiftNotice } from './types.ts'
+import { request } from './request.ts'
 
 export type ShiftQuery = CrewDates & { crewName?: string; sundayWork?: boolean; picked?: number[] }
 

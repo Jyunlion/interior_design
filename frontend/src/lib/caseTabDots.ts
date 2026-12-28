@@ -6,7 +6,7 @@ type Place = { tab: CaseTabKey; view: CaseTabTarget }
 const casePageLink = /^\/cases\/\d+\?tab=([a-z-]+)/
 
 const handledIn: [RegExp, CaseTabTarget][] = [
-  [/^\/(proposals|design-agreements)\/|^\/cases\/\d+\/(needs|outlets|cabinets|drawings)\b/, 'design'],
+  [/^\/(proposals|design-agreements)\/|^\/cases\/\d+\/(needs|outlets|lights|cabinets|drawings)\b/, 'design'],
   [/^\/quotes\//, 'quotes'],
   [/^\/cases\/\d+\/change-orders\//, 'changes'],
   [/^\/cases\/\d+\/settlement\b/, 'payments'],

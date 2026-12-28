@@ -1,0 +1,54 @@
+.report-photo {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: crosshair;
+}
+
+.report-photo .marked-photo {
+  border-radius: 6px;
+}
+
+.report-photo .marked-photo > img {
+  max-height: 52dvh;
+}
+
+.client-defect__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.client-defect__photo {
+  flex: 0 0 min(38%, 180px);
+}
+
+.client-defect__photo .marked-photo {
+  border-radius: 6px;
+}
+
+.client-defect__photo .photo-ring {
+  --ring: 40px;
+}
+
+.client-defect__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.client-defect__words > .button {
+  padding-left: 0;
+}
+
+.own-report__withdraw {
+  align-self: flex-end;
+}

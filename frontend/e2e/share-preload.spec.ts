@@ -72,3 +72,24 @@ test('the home and case pages preload only their own first chunk', async ({ page
     }
   }
 })
+
+test('a quote opened directly downloads its code in one wave and asks for the quote before the app runs', async ({ page }) => {
+  await logIn(page)
+  const { caseId } = await seedSentQuote(page, `直接開報價 ${uniqueSuffix()}`, [{ trade: '木作', name: '系統櫃', unit: '尺', quantity: 8, unitPrice: 6500 }])
+  const [quote] = (await (await page.request.get(`/api/cases/${caseId}/quotes`)).json()) as { id: number }[]
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+  await page.goto(`/quotes/${quote.id}?case=${caseId}`)
+  await expect(page.getByText('系統櫃').first()).toBeVisible()
+  const quoteReads = await page.evaluate((path) => performance.getEntriesByName(new URL(path, location.href).href).length, `/api/quotes/${quote.id}`)
+  expect(quoteReads).toBe(1)
+
+  const html = await (await page.request.get(`/quotes/${quote.id}`)).text()
+  const linked = [...html.matchAll(/(?:href|src)="(\/assets\/[^"]+\.js)"/g)].map(([, href]) => href)
+  expect(linked.some((href) => href.includes('/first-reads-'))).toBe(true)
+  const firstWave = await page.evaluate(() => {
+    const drawn = performance.getEntriesByName(`${location.origin}/api/auth/me`)[0].startTime
+    return performance.getEntriesByType('resource').filter(({ name, startTime }) => /\/assets\/.+\.js$/.test(name) && startTime < drawn).map(({ name }) => new URL(name).pathname)
+  })
+  expect(firstWave.filter((path) => !linked.includes(path))).toEqual([])
+})

@@ -20,6 +20,8 @@ type CrewBookVisit struct {
 	StartsOn  string `json:"startsOn"`
 	EndsOn    string `json:"endsOn"`
 	Confirmed bool   `json:"confirmed"`
+
+	calendar *domain.WorkCalendar
 }
 
 type CrewBookEntry struct {
@@ -79,15 +81,23 @@ func (s *Store) crewBookVisits(ctx context.Context) (map[int64][]CrewBookVisit, 
 	visits := map[int64][]CrewBookVisit{}
 	err := eachRow(ctx, s.db, "crew book visits",
 		`SELECT m.contact_id, a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.confirmed_at IS NOT NULL
-		 FROM `+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id JOIN `+realCases+` c ON c.id = a.case_id
+		 FROM `+crewAssignmentMatches+` m JOIN `+siteVisits+` a ON a.id = m.assignment_id JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE a.done_at IS NULL AND c.archived_at IS NULL AND a.ends_on >= ?
 		 ORDER BY a.starts_on, a.ends_on, a.id`, []any{s.taipeiToday()},
 		func(row rowScanner) error {
 			var contactID int64
 			var visit CrewBookVisit
-			if err := row.Scan(&contactID, &visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, scanEntryDay(&visit.StartsOn), &visit.EndsOn, &visit.Confirmed); err != nil {
+			var entry string
+			if err := row.Scan(&contactID, &visit.ID, &visit.CaseID, &visit.CaseName, &visit.Trade, &entry, &visit.EndsOn, &visit.Confirmed); err != nil {
 				return err
 			}
+			scan, err := decodeCrewEntry([]byte(entry))
+			if err != nil {
+				return err
+			}
+			calendar := scan.calendar().ForCrew(scan.SundayWork)
+			visit.calendar = &calendar
+			visit.StartsOn = visit.calendar.CrewEntersOn(scan.StartsOn, scan.EndsOn, false)
 			visits[contactID] = append(visits[contactID], visit)
 			return nil
 		})
@@ -119,7 +129,7 @@ func (s *Store) crewBookLastCases(ctx context.Context) (map[int64]string, error)
 	lastCases := map[int64]string{}
 	err := eachRow(ctx, s.db, "crew book last cases",
 		`SELECT DISTINCT ON (m.contact_id) m.contact_id, c.name
-		 FROM `+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id JOIN `+realCases+` c ON c.id = a.case_id
+		 FROM `+crewAssignmentMatches+` m JOIN `+siteVisits+` a ON a.id = m.assignment_id JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE a.done_at IS NOT NULL OR a.ends_on < ?
 		 ORDER BY m.contact_id, a.ends_on DESC, a.id DESC`, []any{s.taipeiToday()},
 		func(row rowScanner) error {

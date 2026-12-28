@@ -126,7 +126,7 @@ func (s *Store) crewInsuranceWhere(ctx context.Context, where string, args ...an
 
 const crewInsuranceDueColumn = `
 	(SELECT string_agg(CAST(k.id AS TEXT), ',' ORDER BY k.id) FROM crew_contacts k WHERE k.insurance_expires_on <> '' AND k.insurance_expires_on <= ?
-		AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.case_id = cases.id AND a.done_at IS NULL
+		AND EXISTS (SELECT 1 FROM ` + siteVisits + ` a WHERE a.case_id = cases.id AND a.done_at IS NULL
 			AND a.starts_on <= ? AND a.ends_on >= ? AND ` + crewContactMatch + `))`
 
 func crewInsuranceDueBy(now time.Time) string {

@@ -1,10 +1,10 @@
 import { type ReactNode, type RefObject, useState } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api } from '../../api/client.ts'
+import { rememberDatesTold } from '../../api/crewWeek.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import type { ShiftedCrewVisit, ShiftNotice } from '../../api/types.ts'
 import { sameDates, shortRange } from '../../lib/crewDateChange.ts'
 import { type CrewToTell, crewsToTell, withCurrentVisits } from '../../lib/crewShift.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { messageWithLink } from '../../lib/share.ts'
 import { clientRowText, shiftClientMessage } from '../../lib/shiftClientMessage.ts'
 import { crewShiftMessage } from '../../lib/shiftMessages.ts'
@@ -14,6 +14,9 @@ import { type Needed, useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
+import { casePageApi } from '../../api/casePage.ts'
+import { errorMessage } from '../../api/request.ts'
+import { formatDayRange } from '../../lib/dateText.ts'
 
 type Props = { notice: ShiftNotice; today: string; typing: RefObject<HTMLElement | null>; onChanged: () => void; onTold: () => void; onClose: () => void }
 
@@ -21,7 +24,7 @@ const notRecorded = '「已傳」沒記到，下次打開還會列出來。'
 
 function olderDatesNote(visits: ShiftedCrewVisit[]): string {
   const older = visits.find(({ dateChange, movedFrom }) => dateChange && !sameDates(dateChange, movedFrom))
-  return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅上次看的` : ''
+  return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅最後知道的日期` : ''
 }
 
 function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Props) {
@@ -33,7 +36,7 @@ function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Prop
   const [busy, setBusy] = useState('')
   const [undone, setUndone] = useState(false)
   const [error, setError] = useState('')
-  const current = useLoaded(`shift-visits:${caseId}:${notice.key}`, () => api.listCaseSchedule(caseId))
+  const current = useLoaded(`shift-visits:${caseId}:${notice.key}`, () => casePageApi.listCaseSchedule(caseId))
   const visits = (current.value ? withCurrentVisits(notice.visits, current.value) : notice.visits).map((visit) => ({ ...visit, shareToken: visit.shareToken || tokens[visit.id] || '' }))
   const crews = crewsToTell(visits)
   const left = leftToTell({ visits, finishChange: notice.finishChange, sent })
@@ -78,13 +81,13 @@ function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Prop
   const linkCrew = ({ key, visits: own }: CrewToTell) =>
     run(key, async () => {
       const missing = own.filter(({ shareToken }) => !shareToken)
-      const links = await Promise.all(missing.map(({ id }) => api.crewAssignmentLink(id)))
+      const links = await Promise.all(missing.map(({ id }) => casePageApi.crewAssignmentLink(id)))
       setTokens((known) => ({ ...known, ...Object.fromEntries(missing.map(({ id }, index) => [id, links[index].token])) }))
     })
 
   const prepareClient = () =>
     run(clientKey, async () => {
-      const [link, caseData, assignments, todos] = await Promise.all([api.progressLink(caseId), api.getCase(caseId), api.listCaseSchedule(caseId), api.clientTodos(caseId)])
+      const [link, caseData, assignments, todos] = await Promise.all([casePageApi.progressLink(caseId), casePageApi.getCase(caseId), casePageApi.listCaseSchedule(caseId), api.clientTodos(caseId)])
       const message = messageWithLink(shiftClientMessage({ caseData, notice, assignments, todos, today }), link.token)
       setPrepared(message)
       setClientMessage(message)
@@ -134,7 +137,10 @@ function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Prop
               lead={next === crew.key}
               busy={busy !== ''}
               onPrepare={() => void linkCrew(crew)}
-              onSent={() => markSent(crew.key)}
+              onSent={() => {
+                rememberDatesTold(...crew.visits)
+                markSent(crew.key)
+              }}
             />
           ))}
           <NotifyRow

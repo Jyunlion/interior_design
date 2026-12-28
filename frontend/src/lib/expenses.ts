@@ -1,9 +1,10 @@
 import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
-import { monthDay } from './dateText.ts'
+import { monthDay, formatDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
-import { crewGreeting } from './greeting.ts'
-import { formatDay } from './schedule.ts'
+import { toCrew } from './myWords.ts'
 import { daysBetween } from './todos.ts'
+import type { Margin } from './profitDrop.ts'
+import { grossMargin } from './profitDrop.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -35,14 +36,6 @@ export function advanceTotals(expenses: Expense[]): AdvanceTotals {
     }
   }
   return totals
-}
-
-export type Margin = { amount: number; percent: number | null }
-
-export function grossMargin(contractTotal: number, expenseTotal: number): Margin {
-  const amount = contractTotal - expenseTotal
-  const percent = contractTotal > 0 ? Math.round((amount / contractTotal) * 1000) / 10 : null
-  return { amount, percent }
 }
 
 export type ExpectedMargin = Margin & { atMost: boolean }
@@ -90,10 +83,10 @@ function payableLabel(item: Payable): string {
 
 export function payableMessage(dues: PayeeDues): string {
   const lines = dues.items.map((item) => `・${payableLabel(item)} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
-  return [`${crewGreeting(dues.payee)}，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
+  return toCrew(dues.payee, ['目前還沒付給您的款項整理如下：', ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n'), undefined, '')
 }
 
-export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[] }
+export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[]; byCash?: boolean }
 
 export function paidBatches(paid: Payable[]): PaidBatch[] {
   const groups = new Map<string, PaidBatch>()
@@ -138,7 +131,8 @@ export function paymentNotice(batch: PaidBatch): string {
   if (batch.items.length > shown.length) {
     lines.push(`…等 ${batch.items.length} 筆`)
   }
-  return [`${crewGreeting(batch.payee)}，以下款項已於 ${monthDay(batch.paidOn)} 匯出，共 ${formatMoney(batch.total)}：`, ...lines, '請查收，謝謝！'].join('\n')
+  const [paid, thanks] = batch.byCash ? ['付現金給您', '謝謝！'] : ['匯出', '請查收，謝謝！']
+  return toCrew(batch.payee, [`以下款項已於 ${monthDay(batch.paidOn)} ${paid}，共 ${formatMoney(batch.total)}：`, ...lines, thanks].join('\n'), undefined, '')
 }
 
 export function validPaidOn(value: string, today = todayInTaipei()): boolean {
@@ -176,12 +170,6 @@ function varianceRow(trade: string, estimatedCost: number, spent: number, missin
 }
 
 export const costVarianceAnchor = 'cost-variance'
-
-export const caseProfitAnchor = 'profit'
-
-export function caseMarginPath(caseId: number, completed: boolean): string {
-  return `/cases/${caseId}?tab=expenses#${completed ? costVarianceAnchor : caseProfitAnchor}`
-}
 
 export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'>[]): CostVariance {
   const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))

@@ -1,6 +1,7 @@
 import type { Case, CaseDocument, DocumentApproval, DocumentCategory } from '../api/types.ts'
-import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { monthDay, taipeiDay } from './dateText.ts'
+import type { MessageCase } from './myWords.ts'
+import { toCaseClient } from './myWords.ts'
 
 export const documentCategories: { key: DocumentCategory; label: string }[] = [
   { key: 'drawing', label: '圖面' },
@@ -47,7 +48,7 @@ export function documentLabel(document: Pick<CaseDocument, 'title' | 'version'>)
 }
 
 export function drawingApprovalMessage(caseData: MessageCase, document: Pick<CaseDocument, 'title' | 'version'>): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${documentLabel(document)}請您過目，確認沒問題的話麻煩在連結上打名字簽名，之後施工就照這一版進行：`
+  return toCaseClient(caseData, `「${caseData.name}」的${documentLabel(document)}請您過目，確認沒問題的話麻煩在連結上打名字簽名，之後施工就照這一版進行：`)
 }
 
 export function confirmedLabel(document: Pick<CaseDocument, 'version'>, approval: Pick<DocumentApproval, 'confirmedAt'>): string {

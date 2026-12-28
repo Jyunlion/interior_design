@@ -68,6 +68,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/activity":                                a.listActivity,
 		"GET /api/receivables":                             a.receivablesOverview,
 		"GET /api/studio":                                  a.getStudio,
+		"GET /api/studio/next-quote":                       a.nextQuoteTerms,
 		"GET /api/holiday-coverage":                        a.holidayCoverage,
 		"GET /api/export":                                  a.exportAll,
 		"GET /api/backup-status":                           a.backupStatus,
@@ -83,10 +84,18 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/reports/year-end":                        a.yearEndCheck,
 		"GET /api/reports/accepted-margins.csv":            a.exportAcceptedMargins,
 		"GET /api/cash-flow":                               a.cashFlow,
+		"GET /api/workload":                                a.workload,
+		"PUT /api/cash-balance":                            a.saveCashBalance,
+		"GET /api/studio-costs":                            a.listStudioCosts,
+		"POST /api/studio-costs":                           a.createStudioCost,
+		"PUT /api/studio-costs/{id}":                       listInput(a.store.UpdateStudioCost),
+		"DELETE /api/studio-costs/{id}":                    listAction(a.store.DeleteStudioCost),
+		"PUT /api/studio-costs/{id}/months/{month}":        a.setStudioCostMonth,
 		"POST /api/bank-statements/match":                  a.matchBankStatement,
 		"POST /api/bank-statements/match-expenses":         a.matchExpenseStatement,
 		"POST /api/auth/logout-all":                        a.logoutAll,
 		"PUT /api/studio":                                  a.saveStudio,
+		"PATCH /api/studio":                                a.updateStudio,
 		"POST /api/cases":                                  a.createCase,
 		"GET /api/cases/{id}":                              a.getCase,
 		"PUT /api/cases/{id}":                              a.updateCase,
@@ -100,6 +109,10 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
 		"PUT /api/cases/{id}/design-stage/skipped":         a.setDesignStageSkipped,
 		"GET /api/cases/{id}/design-overview":              listAction(a.store.CaseDesignOverview),
+		"GET /api/cases/{id}/history":                      listAction(a.store.CaseHistory),
+		"GET /api/cases/{id}/lookback":                     listAction(a.store.CaseLookback),
+		"POST /api/cases/{id}/lookback/learn":              listInput(a.store.LearnCosts),
+		"POST /api/cases/{id}/lookback/unlearn":            listInput(a.store.UnlearnCosts),
 		"GET /api/cases/{id}/cover":                        listAction(a.store.CaseCoverChoices),
 		"PUT /api/cases/{id}/cover":                        a.setCaseCover,
 		"GET /api/cases/{id}/client-photo":                 listAction(a.store.ClientPhotoChoices),
@@ -113,11 +126,14 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
 		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
 		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
+		"POST /api/catalog/price-check":                    inputAction(a.store.CheckCatalogPrices),
+		"POST /api/catalog/price-check/quotes":             inputAction(a.store.RepriceQuotes),
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
 		"DELETE /api/catalog/{id}":                         a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":                       a.listQuotes,
 		"POST /api/cases/{id}/quotes":                      a.createQuote,
 		"GET /api/cases/{id}/quote-sources":                a.listQuoteSources,
+		"GET /api/cases/{id}/quote-sources/{quoteId}":      a.getPastQuote,
 		"GET /api/quotes/{id}":                             a.getQuote,
 		"PUT /api/quotes/{id}":                             a.updateQuote,
 		"POST /api/quotes/{id}/send":                       a.sendQuote,
@@ -130,6 +146,10 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
 		"GET /api/quotes/{id}/usual-items":                 a.quoteUsualItems,
 		"POST /api/quotes/{id}/unneeded-items":             a.markQuoteItemsUnneeded,
+		"PUT /api/cases/{id}/client-limit":                 a.setClientLimit,
+		"GET /api/cases/{id}/later-items":                  a.laterItems,
+		"POST /api/cases/{id}/later-items":                 a.postponeItems,
+		"DELETE /api/cases/{id}/later-items/{key}":         a.dropLaterItem,
 		"GET /api/cases/{id}/change-orders":                a.listChangeOrders,
 		"GET /api/cases/{id}/change-order-billing-preview": a.previewChangeOrderBilling,
 		"POST /api/cases/{id}/change-orders":               a.createChangeOrder,
@@ -176,8 +196,12 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerAcceptance(mux)
+	a.registerLeftoverVisits(mux)
 	a.registerPeerShare(mux)
+	a.registerSiteWall(mux)
 	a.registerRepairs(mux)
+	a.registerDefectReports(mux)
 	a.registerClientRequests(mux)
 	a.registerCrewRequests(mux)
 	a.registerCrewIssues(mux)
@@ -186,6 +210,11 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerWorkStandards(mux)
 	a.registerCrewClaims(mux)
 	a.registerCrewPrices(mux)
+	a.registerCrewStandIns(mux)
+	a.registerPhoneAgreements(mux)
+	a.registerCaseKeys(mux)
+	a.registerMoveIn(mux)
+	a.registerDrawingSet(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
 	a.registerShareCalendar(mux)
@@ -202,7 +231,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerNeeds(mux)
 	a.registerOutlets(mux)
 	a.registerCabinets(mux)
+	a.registerLights(mux)
 	mux.HandleFunc("GET /api/cases/{id}/spaces", a.requireDesigner(listAction(a.store.CaseSpaces)))
+	mux.HandleFunc("GET /api/cases/{id}/rooms", a.requireDesigner(listAction(a.store.CaseRooms)))
 	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))
 	mux.HandleFunc("PUT /api/cases/{id}/surfaces", a.requireDesigner(listInput(a.store.SaveSurfaces)))
 	a.registerTodos(mux)
@@ -211,15 +242,21 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerMaterialOrders(mux)
 	a.registerMaterials(mux)
 	a.registerInspirations(mux)
+	a.registerBorrowedSamples(mux)
 	a.registerPortfolio(mux)
 	a.registerClientFeedback(mux)
 	a.registerHandover(mux)
 	a.registerInvoiceInfo(mux)
 	a.registerBeforeAfter(mux)
 	a.registerPhotoSpots(mux)
+	mux.HandleFunc("GET /api/cases/{id}/site-visit", a.requireDesigner(listAction(a.store.SiteVisit)))
+	a.registerPhotoDimensions(mux)
 	a.registerWeeklyReports(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)
+	a.registerPayouts(mux)
+	a.registerVendorChecks(mux)
+	a.registerLaborReceipts(mux)
 	a.registerQuickRecords(mux)
 	a.registerDeposits(mux)
 	a.registerSchedule(mux)
@@ -441,6 +478,19 @@ func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
 	}
 	sources, err := a.store.ListQuoteSources(r.Context(), id)
 	respond(w, http.StatusOK, sources, err)
+}
+
+func (a *api) getPastQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quoteID, ok := pathID(w, r, "quoteId")
+	if !ok {
+		return
+	}
+	past, err := a.store.PastQuote(r.Context(), id, store.QuoteCopy{FromQuoteID: quoteID, WithApprovedChanges: r.URL.Query().Get("changes") == "true"})
+	respond(w, http.StatusOK, past, err)
 }
 
 func (a *api) getQuote(w http.ResponseWriter, r *http.Request) {
@@ -998,7 +1048,11 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 var photoSizes = map[string]store.PhotoSize{"thumb": store.ThumbSize, "screen": store.ScreenSize}
 
 func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
-	if photoSize, ok := photoSizes[r.URL.Query().Get("size")]; ok {
+	photoSize, sized := photoSizes[r.URL.Query().Get("size")]
+	if photoUnchanged(w, r, photo.Version(photoSize)) {
+		return
+	}
+	if sized {
 		reader, size, err := a.store.OpenPhotoSized(r.Context(), photo, photoSize)
 		if err == nil {
 			writePhoto(w, r, reader, size, store.ThumbContentType, photoFileName(photo.ID, store.ThumbContentType))
@@ -1107,6 +1161,15 @@ func (a *api) saveStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	studio, err := a.store.SaveStudio(r.Context(), input)
+	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) updateStudio(w http.ResponseWriter, r *http.Request) {
+	var patch store.StudioPatch
+	if !decodeJSON(w, r, &patch) {
+		return
+	}
+	studio, err := a.store.UpdateStudio(r.Context(), patch)
 	respond(w, http.StatusOK, studio, err)
 }
 

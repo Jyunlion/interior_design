@@ -29,6 +29,7 @@ export type CrewBlock =
   | 'standards'
   | 'drawings'
   | 'outlets'
+  | 'lights'
   | 'cabinets'
   | 'punch'
   | 'selections'
@@ -150,6 +151,7 @@ const usualOrder: CrewBlock[] = [
   'standards',
   'drawings',
   'outlets',
+  'lights',
   'cabinets',
   'punch',
   'selections',
@@ -200,4 +202,8 @@ export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[
     return [...top, 'signer', ...main, ...rest]
   }
   return nothingToSign.includes(focus) ? [...top, ...main, ...rest, 'signer'] : [...top, ...main, 'signer', ...rest]
+}
+
+export function crewDefectsFirst(nameKnown: boolean): CrewBlock[] {
+  return nameKnown ? ['punch'] : ['signer', 'punch']
 }

@@ -2,10 +2,10 @@ import type { ReactElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewRequest, ShareView } from '../../api/types.ts'
-import { addDays } from '../../lib/schedule.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import CrewRequests from './CrewRequests.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 const crew: ShareCrew = {
   trade: '水電',

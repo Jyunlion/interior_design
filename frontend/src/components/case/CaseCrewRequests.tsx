@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
@@ -11,6 +10,9 @@ import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import { photoUrl } from '../../api/fileUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 const maxReply = 200
 
@@ -22,7 +24,7 @@ function ReplyToCrew({ request, label, className, onSent }: ReplyProps) {
 
   async function share() {
     try {
-      setToken((await api.crewAssignmentLink(request.crewAssignmentId)).token)
+      setToken((await casePageApi.crewAssignmentLink(request.crewAssignmentId)).token)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -72,7 +74,7 @@ function HandledConfirm({ handled, onDone, onSent }: { handled: Handled; onDone:
 
 async function crewLinkToken(assignmentId: number): Promise<{ token: string; linkError: string }> {
   try {
-    return { token: (await api.crewAssignmentLink(assignmentId)).token, linkError: '' }
+    return { token: (await casePageApi.crewAssignmentLink(assignmentId)).token, linkError: '' }
   } catch (failure) {
     return { token: '', linkError: errorMessage(failure) }
   }
@@ -91,7 +93,7 @@ function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleForm
     setBusy(true)
     const link = crewLinkToken(request.crewAssignmentId)
     try {
-      const updated = await api.handleCrewRequest(request.id, reply.trim())
+      const updated = await casePageApi.handleCrewRequest(request.id, reply.trim())
       onHandled(updated)
       setHandled({ request: updated, ...(await link) })
     } catch (failure) {
@@ -146,7 +148,7 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
 
   async function recordSent() {
     try {
-      update(await api.recordCrewRequestLineSent(request.id))
+      update(await casePageApi.recordCrewRequestLineSent(request.id))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -156,7 +158,7 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
   async function reopen() {
     setBusy(true)
     try {
-      await api.reopenCrewRequest(request.id)
+      await casePageApi.reopenCrewRequest(request.id)
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -218,7 +220,7 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
   const [requests, setRequests] = useState<CrewRequest[]>([])
   const [error, setError] = useState('')
 
-  const { load } = useFreshLoad(caseId, () => api.listCrewRequests(caseId), setRequests, (failure) => setError(errorMessage(failure)))
+  const { load } = useFreshLoad(caseId, () => casePageApi.listCrewRequests(caseId), setRequests, (failure) => setError(errorMessage(failure)))
   useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
   const waiting = openCount(requests)

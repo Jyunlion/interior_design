@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
+import { openQuote, priceCheck } from '../test/priceCheck.ts'
 import { stubScreenWidth } from '../test/wideScreen.ts'
 import CatalogPage from './CatalogPage.tsx'
 
@@ -20,7 +21,10 @@ function renderPage() {
 }
 
 describe('CatalogPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('adds a new item with a price', async () => {
     const stored: CatalogItem[] = []
@@ -93,6 +97,9 @@ describe('CatalogPage', () => {
       if (String(input).includes('/quote-bundles')) {
         return Promise.resolve(jsonResponse([]))
       }
+      if (String(input).endsWith('/price-check')) {
+        return Promise.resolve(jsonResponse(priceCheck()))
+      }
       if (init?.method === 'PUT') {
         return Promise.resolve(jsonResponse({ ...JSON.parse(String(init.body)), id: 1, useCount: 3 }))
       }
@@ -130,6 +137,9 @@ describe('CatalogPage', () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (!String(input).includes('/quote-bundles')) {
         return Promise.resolve(jsonResponse([]))
+      }
+      if (String(input).endsWith('/price-check')) {
+        return Promise.resolve(jsonResponse(priceCheck()))
       }
       if (init?.method === 'PUT') {
         return Promise.resolve(jsonResponse({ ...bundle, ...JSON.parse(String(init.body)) }))
@@ -223,7 +233,7 @@ describe('CatalogPage', () => {
     ]
     const listed = [...used, ...many]
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-      Promise.resolve(jsonResponse(init?.method === 'PUT' ? { ...JSON.parse(String(init.body)), id: 1, useCount: 3, lastUsedAt: used[0].lastUsedAt } : String(input).startsWith('/api/catalog') ? listed : [])),
+      Promise.resolve(jsonResponse(String(input).endsWith('/price-check') ? priceCheck({ open: [openQuote()] }) : init?.method === 'PUT' ? { ...JSON.parse(String(init.body)), id: 1, useCount: 3, lastUsedAt: used[0].lastUsedAt } : String(input).startsWith('/api/catalog') ? listed : [])),
     )
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
@@ -265,6 +275,36 @@ describe('CatalogPage', () => {
     expect(await recent.findByRole('status')).toHaveTextContent('已儲存')
     expect(recent.getByRole('button', { name: /^編輯 平釘天花板/ })).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('還沒簽的 1 份報價用到這些項目')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '看報價' })).toHaveAttribute('href', '/catalog/price-check')
+    fireEvent.click(screen.getByRole('button', { name: '先不管調價' }))
+    expect(screen.queryByText('還沒簽的 1 份報價用到這些項目')).toBeNull()
+  })
+
+  it('only says saved when no quote is affected, and asks nothing when no price moved', async () => {
+    const asked: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/price-check')) {
+          asked.push(JSON.parse(String(init?.body)))
+          return Promise.resolve(jsonResponse(priceCheck()))
+        }
+        return Promise.resolve(jsonResponse(init?.method === 'PUT' ? { ...ceiling, ...JSON.parse(String(init.body)) } : url.startsWith('/api/catalog') ? [ceiling] : []))
+      }),
+    )
+    renderPage()
+    for (const [label, value] of [['品牌型號（選填）', '永新'], ['單價（NT$）', '4200']]) {
+      fireEvent.click(await screen.findByRole('button', { name: /^編輯 平釘天花板/ }))
+      const sheet = within(screen.getByRole('dialog', { name: '編輯項目' }))
+      fireEvent.change(sheet.getByLabelText(label), { target: { value } })
+      fireEvent.click(sheet.getByRole('button', { name: '儲存' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    await waitFor(() => expect(asked).toEqual([{ items: [{ id: 1, price: 3800, cost: 0 }] }]))
+    expect(screen.getByText(/已儲存/)).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: '調價之後' })).toBeNull()
   })
 })
 
@@ -285,6 +325,9 @@ describe('CatalogPage on a laptop', () => {
           stored[at] = { ...stored[at], ...body }
           return Promise.resolve(jsonResponse(stored[at]))
         }
+        if (String(input).endsWith('/price-check')) {
+          return Promise.resolve(jsonResponse(priceCheck()))
+        }
         return Promise.resolve(jsonResponse(String(input).includes('/catalog') ? [...stored] : []))
       }),
     )
@@ -292,7 +335,10 @@ describe('CatalogPage on a laptop', () => {
   }
 
   beforeEach(() => stubScreenWidth(1280))
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   const cell = (name: string) => screen.findByRole('textbox', { name })
   const leaveRow = (input: HTMLElement) => fireEvent.blur(input, { relatedTarget: null })

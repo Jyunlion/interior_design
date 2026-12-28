@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { documentFileUrl } from '../api/client.ts'
 import { planImageUrl, plansApi } from '../api/plans.ts'
 import type { CaseDocument } from '../api/types.ts'
+import { documentFileUrl } from '../api/fileUrls.ts'
 
 export type Picture = { image: Blob; page: number; pages: number }
 

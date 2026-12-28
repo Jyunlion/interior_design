@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { RepairRequest, ShareView } from '../../api/types.ts'
+import { repairSectionId } from '../../lib/afterAcceptance.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
@@ -8,6 +8,9 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate } from '../../lib/format.ts'
 import SignerNameField from './SignerNameField.tsx'
+import { shareApi } from '../../api/share.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { errorMessage } from '../../api/request.ts'
 
 type RepairSectionProps = {
   token: string
@@ -43,7 +46,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
     try {
       signer.remember(name)
       onUpdated(
-        await api.reportRepair(token, {
+        await shareApi.reportRepair(token, {
           location: location.trim(),
           description: description.trim(),
           name: name.trim(),
@@ -75,7 +78,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
       </label>
       <PhotoUploader
         onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadSharePhoto(token, file)}
+        upload={(file) => shareApi.uploadSharePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, 5))}
@@ -126,7 +129,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
   const handled = repairs.filter((repair) => repair.status !== 'open')
   return (
     <>
-      <h2 id="repair-section">保固報修</h2>
+      <h2 id={repairSectionId}>保固報修</h2>
       {showForm && (
         <RepairForm
           token={token}

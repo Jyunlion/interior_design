@@ -67,7 +67,11 @@ describe('CaseDetailPage', () => {
   it('goes back to the agenda it was opened from, also after another tab', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))),
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/api/cases/1') ? caseData : url.endsWith('/material-orders') ? { orders: [], trades: [] } : url.endsWith('/client-items') ? { items: [], progressToken: '', trades: [] } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
     )
     render(
       <MemoryRouter initialEntries={['/cases/1?via=agenda&tab=selections']}>
@@ -145,6 +149,7 @@ describe('CaseDetailPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
     }
     expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
+    expect(screen.getByRole('link', { name: /^印施工單/ })).toHaveAttribute('href', `/cases/1/wall?from=${view}`)
   })
 
   it('compares the client budget with the latest quote and links to it', async () => {
@@ -487,12 +492,12 @@ describe('CaseDetailPage', () => {
       const alerts = await screen.findByRole('region', { name: '這個案件要處理的事' })
       const more = await within(alerts).findByRole('button', { name: /^還有 8 件，5 件要先處理/ })
       const titles = () => [...alerts.querySelectorAll('.case-alert__title')].map((title) => title.textContent)
-      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '等業主簽變更單', '待辦：問磁磚'])
+      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', 'PVC 管（20 支）', '待辦：問磁磚'])
       expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()
 
       fireEvent.click(more)
       expect(titles()).toHaveLength(11)
-      expect(titles().slice(3)).toEqual(['PVC 管（20 支）', '請款逾期未付 1 筆', '業主已回報匯款，待確認', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
+      expect(titles().slice(3)).toEqual(['業主已回報匯款，待確認', '等業主簽變更單', '請款逾期未付 1 筆', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
 
       fireEvent.click(within(alerts).getByRole('button', { name: /^PVC 管/ }))
       const requests = screen.getByRole('region', { name: '師傅要的東西' })
@@ -558,10 +563,16 @@ describe('CaseDetailPage', () => {
             ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
             : url.endsWith('/appointments')
               ? { appointments: [], progressToken: '' }
+              : url.endsWith('/move-in')
+                ? { shown: false, items: [], progressToken: '' }
+              : url.endsWith('/drawing-set')
+                ? { sheets: [], hasTrades: false }
               : url.endsWith('/client-items')
                 ? { items: [], progressToken: '', trades: [] }
                 : url.endsWith('/material-orders')
                   ? { orders: [], trades: [] }
+                  : url.endsWith('/acceptance')
+                  ? { holds: [], cancelled: [] }
                   : url.endsWith('/before-after')
                   ? { pairs: [], photos: [] }
                   : url.endsWith('/handover')

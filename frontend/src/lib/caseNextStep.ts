@@ -1,7 +1,7 @@
 import type { Payments } from '../api/types.ts'
-import { billingDuePath, billingReadyMilestones } from './billingTrigger.ts'
 import { formatMoney } from './format.ts'
-import { combinedPaymentTotal, installmentLabel } from './payments.ts'
+import { billingDuePath } from './casePlaces.ts'
+import { combinedPaymentTotal, installmentLabel, billingReadyMilestones } from './installments.ts'
 
 export type NextStep = { label: string; about?: string; to: string }
 

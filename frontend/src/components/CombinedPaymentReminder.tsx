@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentTotal, combinedReminderMessage, installmentLabel, paymentShortfall } from '../lib/payments.ts'
+import { combinedReminderMessage } from '../lib/payments.ts'
 import type { SendTone } from '../lib/activeSend.ts'
 import { formatMoney } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
+import { paymentsApi } from '../api/payments.ts'
+import { errorMessage } from '../api/request.ts'
+import { combinedPaymentTotal, installmentLabel } from '../lib/installments.ts'
+import { paymentShortfall } from '../lib/paymentText.ts'
 
 type Props = {
   caseName: string
@@ -32,7 +35,7 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded,
     setRecorded(true)
     try {
       for (const milestone of milestones) {
-        await api.recordPaymentReminder(milestone.id)
+        await paymentsApi.recordPaymentReminder(milestone.id)
       }
       setError('')
     } catch (failure) {

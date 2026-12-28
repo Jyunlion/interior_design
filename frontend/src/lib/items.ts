@@ -1,6 +1,7 @@
 import type { CatalogItem, LineItem } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { sameTrade, tradeKey as canonicalTrade } from './tradeKey.ts'
+import { tradeKey } from './tradeGroups.ts'
 
 export type ListQuoteSource = { kind: string; count: number; detail?: string }
 
@@ -16,9 +17,11 @@ export type DraftItem = {
   deduction: boolean
   unitCost?: string
   selectionId?: number
+  selectionPrice?: { delta: number; unitDelta: number; specBefore: string }
   space?: string
   outlet?: ListQuoteSource
   cabinet?: ListQuoteSource
+  light?: ListQuoteSource
   surface?: ListQuoteSource
 }
 
@@ -33,12 +36,8 @@ function listSource({ listDetail }: LineItem, kind: string, count = 0): ListQuot
   return { kind, count, ...(listDetail ? { detail: listDetail } : {}) }
 }
 
-export function listDetailOf({ outlet, cabinet, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'surface'>): string {
-  return outlet?.detail ?? cabinet?.detail ?? surface?.detail ?? ''
-}
-
-export function listDetailText(detail: string): string {
-  return `含：${detail.replace(/ (\d+(?:\.\d+)?) (cm|處|迴|坪|尺)(?=、|（|$)/g, '\u00a0$1\u00a0$2')}`
+export function listDetailOf({ outlet, cabinet, light, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'light' | 'surface'>): string {
+  return outlet?.detail ?? cabinet?.detail ?? light?.detail ?? surface?.detail ?? ''
 }
 
 export function toDraftItems(items: LineItem[]): DraftItem[] {
@@ -54,9 +53,11 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
+    ...(item.selectionDelta ? { selectionPrice: { delta: item.selectionDelta, unitDelta: item.selectionUnitDelta ?? 0, specBefore: item.selectionSpecBefore ?? '' } } : {}),
     ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
     ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
+    ...(item.lightKind ? { light: listSource(item, item.lightKind, item.lightAmount) } : {}),
     ...(item.surfaceKind ? { surface: listSource(item, item.surfaceKind, item.surfaceAmount) } : {}),
   }))
 }
@@ -147,9 +148,11 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
       ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
+      ...(draft.selectionId && draft.selectionPrice ? { selectionDelta: draft.selectionPrice.delta, selectionUnitDelta: draft.selectionPrice.unitDelta, selectionSpecBefore: draft.selectionPrice.specBefore } : {}),
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
+      ...(draft.light ? { lightKind: draft.light.kind, lightAmount: draft.light.count } : {}),
       ...(draft.surface ? { surfaceKind: draft.surface.kind, surfaceAmount: draft.surface.count } : {}),
       ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
     })
@@ -168,7 +171,7 @@ export function isUntouchedBlank(item: DraftItem): boolean {
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, surface: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, selectionPrice: undefined, outlet: undefined, cabinet: undefined, light: undefined, surface: undefined }
 }
 
 export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {
@@ -178,46 +181,6 @@ export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] 
     return saved
   }
   return ordered.map((item) => (isUntouchedBlank(item) ? item : { ...saved[filled.indexOf(item)], key: item.key }))
-}
-
-export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }
-
-export function groupByTrade<T extends { trade: string; amount: number }>(items: T[]): TradeGroup<T>[] {
-  const groups: TradeGroup<T>[] = []
-  for (const item of items) {
-    const trade = tradeKey(item.trade)
-    let group = groups.find((g) => g.trade === trade)
-    if (!group) {
-      group = { trade, items: [], subtotal: 0 }
-      groups.push(group)
-    }
-    group.items.push(item)
-    group.subtotal += item.amount
-  }
-  return groups
-}
-
-const chineseNumerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-
-export function sectionNumber(index: number): string {
-  const n = index + 1
-  if (n <= 10) {
-    return chineseNumerals[n - 1]
-  }
-  if (n < 20) {
-    return `十${chineseNumerals[n - 11]}`
-  }
-  return n === 20 ? '二十' : String(n)
-}
-
-export function tradeHeading(trade: string): string {
-  return trade.endsWith('工程') ? trade : `${trade}工程`
-}
-
-export const noTrade = '其他'
-
-function tradeKey(trade: string): string {
-  return trade.trim() || noTrade
 }
 
 export function sectionOf(item: { trade: string }): string {

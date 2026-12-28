@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrewPhotoItem } from '../../api/types.ts'
 import { answeredPhotoItems, maxPhotosPerItem, owedPhotoItems, ownAnswerText } from '../../lib/photoLists.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
@@ -8,6 +7,9 @@ import { crewPhotoListId } from '../../lib/openFold.ts'
 import ShareFold from './ShareFold.tsx'
 import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
 import '../../styles/crew-photo-list.css'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { thumbUrl } from '../../api/fileUrls.ts'
 
 function itemState(item: ShareCrewPhotoItem): string {
   if (item.photoIds.length > 0) {
@@ -44,7 +46,7 @@ function PhotoItemRow({ token, item, photos }: RowProps) {
         <span className={`crew-photo-item__state${taken > 0 ? ' crew-photo-item__state--taken' : ''}`}>{itemState(item)}</span>
       </span>
       <PhotoUploader
-        upload={(file) => api.uploadCrewPhotoItemPhoto(token, item.id, file)}
+        upload={(file) => crewShareApi.uploadCrewPhotoItemPhoto(token, item.id, file)}
         onUploaded={(photoId, placeIn) => photos.add(item.id, photoId, placeIn)}
         onPendingChange={trackPending}
         full={taken >= maxPhotosPerItem}

@@ -42,10 +42,10 @@ function Rows({ items, pastQuotes, onAdd, onSkip }: RowsProps) {
 function MissingItems({ missing, items, onChange, onFillQuantity }: Props) {
   const [added, setAdded] = useState<{ key: string; name: string } | null>(null)
   const [showAll, setShowAll] = useState(false)
-  const { usual, needed, main, details, title, skipped, error, box, mark, onSeen } = missing
+  const { usual, needed, lessons, main, details, title, skipped, error, box, mark, onSeen } = missing
   const line = added && items.find((item) => item.key === added.key)
   const waiting = line && !line.quantity.trim()
-  if (!usual || (needed.length + skipped.length === 0 && !line)) {
+  if (!usual || (needed.length + skipped.length + lessons.length === 0 && !line)) {
     return null
   }
   const shown = showAll ? main : main.slice(0, shownAtFirst)
@@ -80,6 +80,20 @@ function MissingItems({ missing, items, onChange, onFillQuantity }: Props) {
         </div>
       )}
       <ErrorText message={error} />
+      {lessons.length > 0 && (
+        <ul className="missing-items__list" aria-label="以前報少的工種">
+          {lessons.map((lesson) => (
+            <li key={lesson.keys[0]} className="missing-items__lesson">
+              <span>
+                <strong>{lesson.trade}</strong>：{lesson.text}
+              </span>
+              <button type="button" className="button button--quiet button--small" aria-label={`知道了：${lesson.trade}`} onClick={() => void mark(lesson, true)}>
+                知道了
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <Rows items={shown} pastQuotes={usual.quotes} onAdd={add} onSkip={(item) => void mark(item, true)} />
       {main.length > shown.length && (
         <button type="button" className="button button--quiet button--block" onClick={() => setShowAll(true)}>

@@ -3,11 +3,12 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { addDays } from '../../lib/schedule.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
+import { addDays } from '../../lib/dateText.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 vi.mock('./CaseCrewIssues.tsx', () => ({ default: () => null }))
 
 const startsOn = addDays(todayInTaipei(), 3)
@@ -55,6 +56,15 @@ describe('CrewReadinessGaps', () => {
     fireEvent.click(screen.getByRole('link', { name: '傳到 LINE' }))
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(calls).toContain('POST /api/cases/7/selections-reminded')
+  })
+
+  it('asks the crew who has the key to pass it on, and points to where the handover is recorded', async () => {
+    stubApi({})
+    renderGaps({ ...readinessWith({ kind: 'keys', id: 4, names: ['大門鑰匙'], holder: { kind: 'crew', name: '王師傅' } }), startsOn: addDays(todayInTaipei(), 1) })
+    fireEvent.click(screen.getByRole('button', { name: 'LINE 請他交接：大門鑰匙在王師傅那裡，請他交接過來' }))
+    expect(await screen.findByText('請王師傅交鑰匙')).toBeInTheDocument()
+    expect(lineText('傳到 LINE')).toContain('「林宅」明天阿泥師傅要進場，大門鑰匙在你那邊，麻煩交給他')
+    expect(screen.getByRole('link', { name: '交了就記一下 ›' })).toHaveAttribute('href', '#site-keys')
   })
 
   it('tells the crew about a changed drawing from the schedule', async () => {

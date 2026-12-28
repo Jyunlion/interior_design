@@ -17,7 +17,12 @@ function clientTodo(kind: CaseClientTodo['kind'], targetId: number, extra: Parti
 }
 
 describe('sortCaseAlerts', () => {
-  it('puts a standstill and people on site first, then what is late or due by tomorrow, then money, then the rest by date', () => {
+  it('puts the designer to-dos that are due before answers that have waited long, as home does', () => {
+    const alerts = [alert('reply', { like: 'clientReplies', waitingDays: 30 }), alert('todo-tomorrow', { like: 'todos', dueOn: '2026-12-16' }), alert('todo-today', { like: 'todos', dueOn: today }), alert('todo-late', { like: 'todos', overdue: true, dueOn: '2026-12-01' }), alert('standstill', { like: 'crewIssuesWaiting' })]
+    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'todo-late', 'todo-today', 'reply', 'todo-tomorrow'])
+  })
+
+  it('puts a standstill, a visit about to stall and people on site first, then what is late or due by tomorrow, then money, then the rest by date', () => {
     const alerts = [
       alert('undated'),
       alert('next-week', { dueOn: '2026-12-22' }),
@@ -27,15 +32,16 @@ describe('sortCaseAlerts', () => {
       alert('later-late', { dueOn: '2026-12-01' }),
       alert('overdue-money', { like: 'overduePayments', overdue: true, dueOn: '2026-11-01' }),
       alert('money', { like: 'billing' }),
-      alert('on-site', { onSite: true }),
+      alert('on-site', { siteDay: '2026-12-10' }),
+      alert('enters-in-two-days', { siteDay: '2026-12-17' }),
       alert('standstill', { like: 'crewIssuesWaiting' }),
     ]
-    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'on-site', 'later-late', 'late', 'today', 'tomorrow', 'overdue-money', 'money', 'next-week', 'undated'])
+    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'enters-in-two-days', 'on-site', 'later-late', 'late', 'today', 'tomorrow', 'overdue-money', 'money', 'next-week', 'undated'])
   })
 
   it('puts a crew waiting to know its pay above everything that is only late', () => {
     const late = Array.from({ length: 6 }, (_, index) => alert(`late-${index}`, { dueOn: '2026-12-01' }))
-    const { shown } = splitCaseAlerts([...late, alert('money', { like: 'payables', overdue: true }), alert('pay', { like: 'workOrders' }), alert('on-site', { like: 'crewReadiness', onSite: true })], today)
+    const { shown } = splitCaseAlerts([...late, alert('money', { like: 'payables', overdue: true }), alert('pay', { like: 'workOrders' }), alert('on-site', { like: 'crewReadiness', siteDay: '2026-12-10' })], today)
     expect(keys(shown).slice(0, 2)).toEqual(['pay', 'on-site'])
   })
 

@@ -92,7 +92,8 @@ describe('a list asked for before an edit that arrives after it', () => {
       },
     })
     const view = show(<CaseMaterialOrders caseData={caseData} refresh={0} onChanged={nothing} />)
-    const arrived = await screen.findByRole('button', { name: '已到貨：地磚' })
+    fireEvent.click(await screen.findByRole('button', { name: /^地磚/ }))
+    const arrived = screen.getByRole('button', { name: '已到貨：地磚' })
     const arrive = server.delayNext(list)
     view.rerender(<CaseMaterialOrders caseData={caseData} refresh={1} onChanged={nothing} />)
     fireEvent.click(arrived)

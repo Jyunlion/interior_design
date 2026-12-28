@@ -38,7 +38,7 @@
 - 表單沿用 `ExpenseForm`、`TodoForm`、`PunchForm`、`PhotoUploader`、`PhrasePicker`，用 `kept` 屬性接上手機草稿；支出在這裡先放金額、對象、收據，其餘收進「更多」。
 
 ## 技術設計
-- `components/quick/`：`QuickCaptureButton`（首頁、案件頁都載入）只有按鈕；面板 `QuickCaptureSheet` 延遲載入，登入後閒置時預載。
+- `components/quick/`：`QuickCaptureButton`（首頁、案件頁都載入）只有按鈕；面板 `QuickCaptureSheet` 延遲載入，眼前畫面到齊後預載。
 - `lib/quickDrafts.ts`（一筆一份草稿）、`quickCases.ts`（猜案件，案名與今天行程記在手機，沒網路也能開）、`quickLog.ts`（找當天日誌；併入在伺服器 `store/quick_records.go`）、`recorded.ts`（`useWhenRecorded`：存好後通知清單重讀）。
 - `PhotoUploader` 壓縮照片的期間也算「還沒傳完」；以前這一小段時間按儲存會漏掉照片。
 

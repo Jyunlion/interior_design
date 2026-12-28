@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { photoUrl, thumbUrl } from '../../api/client.ts'
 import { photoSpotsApi } from '../../api/photoSpots.ts'
 import type { Case, PhotoSpot } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -12,6 +11,7 @@ import { usePendingPhoto } from '../../lib/usePendingPhoto.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import '../../styles/photo-spots.css'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 
 const maxSpots = 30
 
