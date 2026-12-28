@@ -41,7 +41,11 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await page.getByRole('button', { name: '送給業主確認' }).click()
     const card = page.getByRole('region', { name: '業主連結' })
     const anyway = page.getByRole('button', { name: '照樣傳' })
-    await skipStudioGateIfShown(page, card.or(anyway))
+    const confirmed = page.getByRole('button', { name: '照這樣傳' })
+    await skipStudioGateIfShown(page, confirmed)
+    await expect(page.getByRole('alert')).toContainText('主臥衣櫃（之後再做）')
+    await confirmed.click()
+    await expect(card.or(anyway)).toBeVisible()
     if (await anyway.isVisible()) {
       await anyway.click()
     }
@@ -52,6 +56,10 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await clientPage.goto(`/s/${shareToken}`)
     await clientPage.getByRole('link', { name: '看第 2 版' }).click()
     await expect(clientPage.getByText('比上一版少 NT$ 92,000').first()).toBeVisible()
+    await expect(clientPage.getByRole('heading', { name: '不含的項目' }).locator('..').getByRole('listitem')).toHaveText(['新增主臥衣櫃（之後再做）'])
+    await clientPage.emulateMedia({ media: 'print' })
+    await expect(clientPage.getByRole('region', { name: '不含這些' })).toContainText('主臥衣櫃（之後再做）')
+    await clientPage.emulateMedia({ media: null })
     await expect(clientPage.getByRole('region', { name: '付款分期' }).getByText('共 3 期，合計 NT$ 140,000')).toBeVisible()
     await clientPage.getByLabel('您的姓名').last().fill('林小姐')
     await signOnPad(clientPage)

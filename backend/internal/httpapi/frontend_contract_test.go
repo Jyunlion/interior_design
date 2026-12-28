@@ -312,6 +312,7 @@ var frontendInputTypes = map[string]any{
 	"DrawingPickInput":            store.DrawingPickInput{},
 	"DrawingReminderInput":        store.DrawingReminderInput{},
 	"LaterItemInput":              store.LaterItemInput{},
+	"LeftOutItem":                 domain.LeftOutItem{},
 	"OutletInput":                 store.OutletSpec{},
 	"OutletsInput":                store.OutletsInput{},
 	"OutletAdditionInput":         store.OutletAddition{},

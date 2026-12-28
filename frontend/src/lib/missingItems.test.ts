@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
 import { blankItem, type DraftItem } from './items.ts'
-import { compactName, habitText, missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded } from './missingItems.ts'
+import { compactName, forgottenItems, habitText, missingItems, missingTitle, quotedWork, relevantLessons, splitDetails, splitUnneeded } from './missingItems.ts'
 
 const none: QuoteUsualItems = { quotes: 0, sameHouseType: false, trades: [], items: [], unneeded: [] }
 
@@ -123,6 +123,21 @@ describe('missing items by what the quote says', () => {
     expect(missing).toHaveLength(1)
     expect(missing[0]).toMatchObject({ keys: ['rule:waste', 'item:垃圾清運', 'trade:清運'], name: '垃圾清運', unitPrice: 6000, reason: '有拆除，沒有清運', quotes: 8 })
     expect(splitUnneeded(missing, ['trade:清運']).needed).toEqual([])
+  })
+})
+
+describe('items the trial just left out', () => {
+  const work = quotedWork([line('水電', '全室配線'), line('水電', '插座新增'), line('泥作', '浴室地磚')])
+  const forgotten = (...leftOut: DraftItem[]) => forgottenItems(usual, work, quotedWork(leftOut)).map(({ title }) => title)
+
+  it('are not called forgotten, while the rest still is', () => {
+    expect(forgotten()).toEqual(['浴室防水', '清潔'])
+    expect(forgotten(line('清潔', '細清'))).toEqual(['浴室防水'])
+    expect(forgotten(line('清潔', '細清'), line('防水', '浴室防水'))).toEqual([])
+  })
+
+  it('bring no reminders of their own', () => {
+    expect(forgotten(line('木作', '客廳天花板'))).toEqual(['浴室防水', '清潔'])
   })
 })
 

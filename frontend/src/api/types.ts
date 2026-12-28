@@ -356,6 +356,7 @@ export type Quote = {
   createdAt: string
   terms: string
   exclusions?: string[]
+  leftOut?: LeftOutItem[]
   signed: boolean
   areaCheck?: QuoteAreaCheck | null
   validUntil: string
@@ -5473,3 +5474,4 @@ export type KeyHandover = { id: number; quantity: number; from: KeyHolder; to: K
 export type KeyAmount = { id: number; quantity: number }
 export type KeyHandoverInput = { from: KeyHolder; to: KeyHolder; keys: KeyAmount[] }
 export type KeyHandoverIDs = { ids: number[] }
+export type LeftOutItem = { trade: string; name: string; space: string; how: 'later' | 'drop'; left: number; line: string; pending: boolean }

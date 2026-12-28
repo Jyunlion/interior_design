@@ -33,6 +33,7 @@ function TrialSummary({ result: { before, after, steps }, taxed }: { result: Tri
           <dd>{formatMoney(after.total)}</dd>
         </div>
       </dl>
+      {steps.some(({ kind }) => kind === 'drop' || kind === 'later') && <p className="hint">拿掉和之後再做的，會寫進報價的「不含這些」，傳出前讓你確認。</p>}
     </section>
   )
 }

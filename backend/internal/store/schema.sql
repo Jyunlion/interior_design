@@ -2330,3 +2330,4 @@ CREATE TABLE IF NOT EXISTS case_key_handovers (
 );
 CREATE INDEX IF NOT EXISTS case_key_handovers_key ON case_key_handovers (key_id, id);
 CREATE INDEX IF NOT EXISTS case_key_handovers_move ON case_key_handovers (move_id) WHERE move_id IS NOT NULL;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS left_out TEXT NOT NULL DEFAULT '[]';

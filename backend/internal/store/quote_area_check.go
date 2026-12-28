@@ -26,6 +26,7 @@ func (quote Quote) ForClient() Quote {
 	quote.AreaCheck = nil
 	quote.SignedDesignFee = nil
 	quote.ReplacedIDs = nil
+	quote.LeftOut = nil
 	quote.Newer = nil
 	quote.LastRemindedAt = nil
 	quote.RemindCount = 0

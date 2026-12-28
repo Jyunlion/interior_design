@@ -159,6 +159,15 @@ export function missingItems(usual: QuoteUsualItems, work: QuotedWork[]): Missin
   return [...merged, ...habits.filter((habit) => !certain.some(({ sameWork }) => sameWork.test(habit.name) || sameWork.test(habit.title)))]
 }
 
+export function forgottenItems(usual: QuoteUsualItems, work: QuotedWork[], leftOut: QuotedWork[]): MissingItem[] {
+  const missing = missingItems(usual, work)
+  if (leftOut.length === 0) {
+    return missing
+  }
+  const besides = new Set(missingItems(usual, [...work, ...leftOut]).flatMap(({ keys }) => keys))
+  return missing.filter(({ keys }) => keys.some((key) => besides.has(key)))
+}
+
 export function splitUnneeded(missing: MissingItem[], unneeded: string[]): { needed: MissingItem[]; skipped: MissingItem[] } {
   const skip = (item: MissingItem) => item.keys.some((key) => unneeded.includes(key))
   return { needed: missing.filter((item) => !skip(item)), skipped: missing.filter(skip) }

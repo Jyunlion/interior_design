@@ -104,6 +104,9 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	}
 	records.PhotoSpots = []store.PhotoSpot{}
 	records.PhotoDimensions = []store.PhotoDimensions{}
+	for i := range records.Quotes {
+		records.Quotes[i].LeftOut = nil
+	}
 	for i := range records.Selections {
 		records.Selections[i].Seen = nil
 	}
