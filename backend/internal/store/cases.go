@@ -194,6 +194,8 @@ type CaseSummary struct {
 
 	KeysToCollect []KeysToCollect `json:"keysToCollect,omitempty"`
 
+	NoticeOutdated bool `json:"noticeOutdated,omitempty"`
+
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`
 	UnpaidLaborScheduleID int64 `json:"unpaidLaborScheduleId,omitempty"`
 
@@ -487,7 +489,7 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,` + weeklyReportColumn + `,` + keyLedgerColumn + `,
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,` + weeklyReportColumn + `,` + keyLedgerColumn + `,` + givenNoticeColumn + `,
 	EXISTS (SELECT 1 FROM ` + siteVisits + ` ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
@@ -582,14 +584,14 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		var summary CaseSummary
 		var coverPhotoID int64
 		var crewCame bool
-		var quoteSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport, keyMoves sql.NullString
+		var quoteSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport, keyMoves, givenNotice sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.TodosDue, &summary.OpenRepairs, &summary.OpenDefectReports,
 			&summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.OpenQuoteQuestions, &summary.OpenAgreementQuestions, &summary.OpenContractQuestions, &summary.OpenSelectionQuestions, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &weeklyReport, &keyMoves, &crewCame)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &weeklyReport, &keyMoves, &givenNotice, &crewCame)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
@@ -626,6 +628,9 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		summary.KeysToCollect = keys.toCollect(today)
 		if work != nil {
 			work.keys = keys
+		}
+		if summary.NoticeOutdated, err = neighborNoticeOutdated(givenNotice, c, today); err != nil {
+			return nil, err
 		}
 		updates, err := parseDrawingUpdates(drawingChanges)
 		if err != nil {

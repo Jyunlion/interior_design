@@ -17,11 +17,12 @@ import { addDays } from './dateText.ts'
 import type { ListKind } from './casePlaces.ts'
 import { siteKeysAnchor, listPath, crewPricesAnchor, caseMarginPath, scheduleAnchor, schedulePath, itemSizesPath, materialOrdersAnchor, crewClaimsAnchor, transferReportPath, crewIssuesPath, selectionOrdersPath, clientItemsAnchor, warrantyCheckinAnchor, caseFeedbackAnchor } from './casePlaces.ts'
 import { profitDropText } from './profitDrop.ts'
+import { neighborNoticePath } from './neighborNoticePath.ts'
 import { keysOutText } from './keyPlace.ts'
 import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from './summaryCounts.ts'
 import { openRequestTab } from './clientRequestNames.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
 
 export function clientReplyCount(summary: CaseSummary): number {
   return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.airconsToReview ?? 0) + (summary.sizesToReview ?? 0)
@@ -208,6 +209,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   changeTotal: (c) => `/cases/${c.id}?tab=changes`,
   keysToCollect: (c) => `/cases/${c.id}?tab=schedule#${siteKeysAnchor}`,
   profitDrop: (c) => caseMarginPath(c.id, false),
+  noticeOutdated: (c) => neighborNoticePath(c.id),
 }
 
 export function focusPath(c: Case, focus: TodayFocus): string {
@@ -260,6 +262,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   changeTotal: (summary) => (summary.changeOrderWarning ? 1 : 0),
   keysToCollect: (summary) => summary.keysToCollect?.length ?? 0,
   profitDrop: (summary) => (summary.profitDrop ? 1 : 0),
+  noticeOutdated: (summary) => (summary.noticeOutdated ? 1 : 0),
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -308,6 +311,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   changeTotal: '追加減已超過原報價 20%',
   profitDrop: '預估毛利變低',
   keysToCollect: '師傅做完了，鑰匙還沒收回',
+  noticeOutdated: '日期改了，給鄰居的公告是舊的',
 }
 
 export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal' | 'profitDrop' | 'keysToCollect'>, string> = {
@@ -342,6 +346,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   punch: '項',
   overdueDeposits: '筆',
   depositDates: '筆',
+  noticeOutdated: '份',
 }
 
 export function warrantyLeftText(daysLeft: number): string {
@@ -397,7 +402,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
     case 'crewDatesUntold':
       return focusCounts.crewDatesUntold(summary, today) > 0 ? untoldText(untoldDates(summary, today)) : ''
     case 'changeTotal':
-      return focusLabels.changeTotal
+    case 'noticeOutdated':
+      return focusLabels[focus]
     case 'profitDrop':
       return summary.profitDrop ? profitDropText(summary.profitDrop) : ''
     case 'keysToCollect':

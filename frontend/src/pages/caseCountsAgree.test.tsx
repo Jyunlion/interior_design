@@ -84,6 +84,7 @@ const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' |
     { summary: { selectionsToOrder: [{ name: '客廳 沙發', trade: '軟裝', crewStartsOn: inDays(6), orderBy: '', placement: 'furniture' }] }, urgent: 0 },
   ],
   workOrders: [{ summary: { workOrdersQuestioned: [8] }, urgent: 1 }],
+  noticeOutdated: [{ summary: { noticeOutdated: true }, urgent: 0 }],
   addedWork: [{ summary: { addedAfterDone: [{ trade: '木作', changeOrders: [2] }] }, urgent: 0 }],
   quoteCredit: [{ summary: { outdatedCreditQuotes: [6], clientTodos: 1 }, urgent: 0 }],
   unsentShares: [{ summary: { unsentShares: 1 }, urgent: 0 }],

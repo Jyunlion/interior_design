@@ -9,7 +9,8 @@ import { amountText, lightDetails, lightPending, lightsTotalText, powerText } fr
 import { outletsTotalText } from '../../lib/outlets.ts'
 import { openLists, pinLabels, scanUrl } from '../../lib/siteWall.ts'
 import FittedSheet from './FittedSheet.tsx'
-import { SheetFoot, SheetHead, VisitDays, WorkTimes } from './SheetParts.tsx'
+import SheetHead from './SheetHead.tsx'
+import { SheetFoot, VisitDays, WorkTimes } from './SheetParts.tsx'
 
 type LabelOf = ReturnType<typeof pinLabels>
 

@@ -23,6 +23,12 @@ async function scan(page: Page, code: Locator): Promise<string | undefined> {
   return jsqr.default(new Uint8ClampedArray(data), width, height)?.data
 }
 
+async function rehearsePrinting(page: Page) {
+  await page.evaluate(() => {
+    window.print = () => {}
+  })
+}
+
 async function printedPages(page: Page): Promise<number> {
   const file = await page.pdf({ preferCSSPageSize: true })
   return file.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0
@@ -59,6 +65,50 @@ test('the site notice prints on one A4 and its code opens the latest dates witho
   await expectNoSidewaysScroll(clientPage)
   await accessibilityChecker(clientPage).check('掃 QR code 看到的施工單')
   await client.close()
+  expect(failures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
+
+test('the notice for the neighbours fits one A4, tells the client the noisy days and turns old when demolition moves', async ({ page, browser }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `鄰居公告 ${uniqueSuffix()}`, clientName: '林雅婷', address: '台北市大安區和平東路 1 號 A棟5樓之2', workHours: '09:00–17:00' })
+  const visit = (trade: string, from: number, to: number) => ({ trade, crewName: '阿明', startsOn: taipeiDaysFromToday(from), endsOn: taipeiDaysFromToday(to), sundayWork: true })
+  const { id: demolitionId } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, visit('拆除', 1, 4))
+  for (const [index, trade] of ['水電', '泥作', '木作', '油漆', '系統櫃'].entries()) {
+    await apiCall(page, 'POST', `/cases/${caseId}/schedule`, visit(trade, index * 5 + 6, index * 5 + 9))
+  }
+  await page.goto(`/cases/${caseId}?tab=schedule`)
+  await page.getByRole('link', { name: '鄰居公告' }).click()
+  const gate = page.getByRole('region', { name: '還不能印，先補這些' })
+  const paper = page.getByRole('article', { name: '給鄰居的施工公告' })
+  await expect(paper.or(gate)).toBeVisible()
+  await page.getByRole('textbox', { name: '聯絡電話' }).fill('02-27001234')
+  await expect(paper).toContainText('02-27001234')
+  await expect(paper).toContainText('5樓')
+  await expect(paper).not.toContainText(/林雅婷|和平東路|A棟|阿明/)
+  for (const trade of ['泥作', '木作', '油漆', '系統櫃']) {
+    await page.getByRole('checkbox', { name: trade }).check()
+  }
+  await expect(paper.getByRole('row')).toHaveCount(6)
+  await expectNoSidewaysScroll(page)
+  await accessibilityChecker(page).check('給鄰居的施工公告')
+  expect(await printedPages(page)).toBe(1)
+  await rehearsePrinting(page)
+  await page.getByRole('button', { name: '列印或存成 PDF' }).click()
+  await expect(page.getByText(/印過或傳過/)).toBeVisible()
+
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await clientPage.goto(`/s/${token}`)
+  await expect(clientPage.getByText('這幾天比較吵：')).toBeVisible()
+  await expectNoSidewaysScroll(clientPage)
+  await client.close()
+
+  await apiCall(page, 'PUT', `/schedule/${demolitionId}`, visit('拆除', 2, 5))
+  await page.goto(`/cases/${caseId}`)
+  await page.getByRole('link', { name: /給鄰居的公告是舊的/ }).click()
+  await expect(page.getByRole('region', { name: '貼出去的公告是舊的' })).toBeVisible()
   expect(failures).toEqual([])
   expect(clientFailures).toEqual([])
 })

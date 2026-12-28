@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { CaseTabTarget, SiteView } from '../../lib/caseTabs.ts'
 import { finalPath } from '../../lib/listEntry.ts'
+import { neighborNoticePath } from '../../lib/neighborNoticePath.ts'
 import { siteVisitPath } from '../../lib/siteVisitPath.ts'
 import { siteWallPath } from '../../lib/siteWallPath.ts'
 
@@ -20,6 +21,7 @@ function SiteShortcuts({ caseId, from, printable, onShowTab }: Props) {
         定案總覽
       </Link>
       {printable && <Link to={siteWallPath(caseId, from)}>印施工單</Link>}
+      {printable && <Link to={neighborNoticePath(caseId)}>鄰居公告</Link>}
     </div>
   )
 }

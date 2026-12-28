@@ -2461,3 +2461,4 @@ CREATE TABLE IF NOT EXISTS crew_take_overs (
     crew_issue_id BIGINT REFERENCES crew_issues(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS crew_take_overs_issue ON crew_take_overs (crew_issue_id) WHERE crew_issue_id IS NOT NULL;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS neighbor_notice TEXT NOT NULL DEFAULT '';

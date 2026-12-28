@@ -89,6 +89,7 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue'
   depositDates: { depositsMissingRefundDate: 1 },
   changeTotal: { changeOrderWarning: true },
   keysToCollect: { keysToCollect: [{ holder: { kind: 'crew', name: '王師傅' }, names: ['大門鑰匙'], quantity: 2 }] },
+  noticeOutdated: { noticeOutdated: true },
   profitDrop: { profitDrop: { level: 'below_target', profit: 15000, revenue: 100000, targetPercent: 20 } },
 }
 
@@ -147,6 +148,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   workOrdersQuestioned: homeSamples.workOrders,
   addedAfterDone: homeSamples.addedWork,
   keysToCollect: homeSamples.keysToCollect,
+  noticeOutdated: homeSamples.noticeOutdated,
   profitDrop: homeSamples.profitDrop,
   overdueCrewReports: { overdueCrewReports: 1 },
   clientItemsDue: homeSamples.clientItems,

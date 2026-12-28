@@ -14,6 +14,7 @@ type shareWeekDay struct {
 	Date      string   `json:"date"`
 	Trades    []string `json:"trades"`
 	OffReason string   `json:"offReason,omitempty"`
+	Noisy     bool     `json:"noisy,omitempty"`
 }
 
 func weekAhead(c store.Case, assignments []store.CrewAssignment, today time.Time) []shareWeekDay {
@@ -35,6 +36,17 @@ func weekAhead(c store.Case, assignments []store.CrewAssignment, today time.Time
 		days = append(days, day)
 	}
 	return days
+}
+
+func markNoisyDays(plan progressSchedule, c store.Case, notice store.NeighborNoticePlan) {
+	if len(plan.WeekAhead) == 0 {
+		return
+	}
+	noise := domain.NoisyTrades(caseWorkCalendar(c), store.NoticeVisits(plan.assignments), notice.Noise, plan.WeekAhead[0].Date)
+	coming := domain.ComingNoisyDays(noise)
+	for i := range plan.WeekAhead {
+		plan.WeekAhead[i].Noisy = slices.Contains(coming, plan.WeekAhead[i].Date)
+	}
 }
 
 func caseWorkCalendar(c store.Case) domain.WorkCalendar {

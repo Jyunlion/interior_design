@@ -36,6 +36,7 @@ var designerPageSources = map[string]string{
 	"/cases/{caseId}/spaces":                  "src/pages/SpacesPage.tsx",
 	"/cases/{caseId}/spaces/{space}":          "src/pages/SpacesPage.tsx",
 	"/cases/{caseId}/final":                   "src/pages/FinalDesignPage.tsx",
+	"/cases/{caseId}/notice":                  "src/pages/NeighborNoticePage.tsx",
 	"/cases/{caseId}/handbook":                "src/pages/HandbookPage.tsx",
 	"/cases/{caseId}/agenda":                  "src/pages/MeetingAgendaPage.tsx",
 	"/cases/{caseId}/first-meeting":           "src/pages/FirstMeetingPage.tsx",
