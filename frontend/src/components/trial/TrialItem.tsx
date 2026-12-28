@@ -5,6 +5,7 @@ import { changeOf, lineMargin, marginChange, withTax, type TrialChange, type Tri
 import { adjustPrice } from '../../lib/priceAdjust.ts'
 import MoneyField from '../MoneyField.tsx'
 import Money from '../Money.tsx'
+import TrialCost from './TrialCost.tsx'
 
 type Props = { line: TrialLine; open: boolean; taxRate: number; showMargin: boolean; onToggle: () => void; onEdit: (edit: TrialEdit | null, done: boolean) => void }
 
@@ -38,6 +39,18 @@ function savedText(amount: number, taxRate: number): string {
   return `${taxRate > 0 ? '含稅 ' : ''}${saved < 0 ? '+' : ''}${formatAmount(-saved)}`
 }
 
+function marginText(line: TrialLine): string {
+  const [before, after] = [lineMargin(line.item), lineMargin(line.result)]
+  if (after === null) {
+    return before === null ? '這項沒填成本，先不算毛利' : '成本還不知道，這項先不算毛利'
+  }
+  if (before === null) {
+    return line.result ? `調了之後毛利 ${formatMoney(after)}` : '這項沒填成本，不知道毛利'
+  }
+  const moved = marginChange(line)
+  return `這項毛利 ${formatMoney(before)}${moved ? `，調了之後 ${signedAmount(moved)}` : ''}`
+}
+
 function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props) {
   const panel = useId()
   const { item, edit, before, after, problem } = line
@@ -47,8 +60,6 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
   const whole = savedText(before, taxRate)
   const change = edit?.how === 'change' ? edit : null
   const saved = savedText(before - after, taxRate)
-  const margin = lineMargin(item)
-  const moved = marginChange(line)
   const price = parseMoney(item.unitPrice) ?? 0
 
   function update(patch: Partial<TrialChange>) {
@@ -105,17 +116,15 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
                   })}
                 </div>
               )}
+              {showMargin && <TrialCost name={name} item={item} change={change} invalid={problem?.field === 'unitCost'} onChange={update} />}
               <label className="field">
                 <span>換成什麼規格（選填）</span>
                 <input className="input" value={change.brandModel} onChange={(event) => update({ brandModel: event.target.value })} />
               </label>
-              {showMargin && <MoneyField label="成本單價（只有你看得到）" value={change.unitCost} aria-invalid={problem?.field === 'unitCost' || undefined} onChange={(unitCost) => update({ unitCost })} />}
             </div>
           )}
           {showMargin && (
-            <p className="trial-item__margin">
-              {margin === null ? '這項沒填成本，不知道毛利' : `這項毛利 ${formatMoney(margin)}${moved ? `，調了之後 ${signedAmount(moved)}` : ''}`}
-            </p>
+            <p className="trial-item__margin">{marginText(line)}</p>
           )}
           {edit && (
             <div className="trial-item__end">

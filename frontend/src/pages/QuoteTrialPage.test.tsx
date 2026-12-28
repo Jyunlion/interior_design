@@ -104,19 +104,52 @@ describe('QuoteTrialPage', () => {
     expect(gap()).toHaveTextContent('放得下，還剩 NT$ 19,000')
   })
 
-  it('says nothing about the margin until asked, and forgets it on the next visit', async () => {
+  it('says nothing about costs and margin before a change or while the client is sitting there, also on the next visit', async () => {
     serve()
     const first = show()
     await waitFor(() => expect(gap()).toBeInTheDocument())
-    expect(document.body).not.toHaveTextContent('毛利')
-    fireEvent.click(screen.getByRole('button', { name: '試算的其他動作' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: '看毛利（只給你看）' }))
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('毛利')
+    expect(document.body).not.toHaveTextContent(/毛利|成本/)
+    fireEvent.click(screen.getByRole('button', { name: '業主在旁邊' }))
+    choose(/^主臥衣櫃/, /^改便宜/)
+    fireEvent.click(screen.getByRole('button', { name: '8 折' }))
+    expect(document.body).not.toHaveTextContent(/毛利|成本/)
     first.unmount()
 
     show()
     await waitFor(() => expect(gap()).toBeInTheDocument())
-    expect(document.body).not.toHaveTextContent('毛利')
+    expect(document.body).not.toHaveTextContent(/毛利|成本/)
+    fireEvent.click(screen.getByRole('button', { name: '業主在旁邊' }))
+    expect(screen.getByRole('group', { name: '報價毛利' })).toHaveTextContent('1 項沒有成本，沒算進去：木作')
+  })
+
+  it('asks for the cost with the new price, shows the margin of the whole quote, and saves the answer', async () => {
+    const calls = serve()
+    show()
+    await waitFor(() => expect(gap()).toBeInTheDocument())
+    choose(/^主臥衣櫃/, /^改便宜/)
+    const margin = screen.getByRole('group', { name: '報價毛利' })
+    const cost = within(screen.getByRole('group', { name: '主臥衣櫃的成本' }))
+    expect(margin).toHaveTextContent('報價毛利（33.3%） NT$ 100,000原本 33.3%')
+    expect(cost.queryByRole('button', { name: '照原本毛利率估' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '8 折' }))
+    expect(cost.getByLabelText('單價改了，成本單價呢？（原本 7,000）')).toHaveValue('')
+    expect(margin).toHaveTextContent('報價毛利（35%） NT$ 70,000原本 33.3%1 項沒有成本，沒算進去：木作')
+
+    fireEvent.click(cost.getByRole('button', { name: '照原本毛利率估' }))
+    expect(cost.getByLabelText('成本單價（原本 7,000）')).toHaveValue('5600')
+    expect(margin).toHaveTextContent('報價毛利（33.6%） NT$ 94,000原本 33.3%，−NT$ 6,000')
+
+    fireEvent.change(cost.getByLabelText('成本單價（原本 7,000）'), { target: { value: '12500' } })
+    expect(margin).toHaveTextContent('報價毛利（8.9%）')
+    expect(margin).toHaveTextContent('低於目標 20%')
+
+    fireEvent.click(cost.getByRole('button', { name: '還不知道' }))
+    expect(margin).not.toHaveTextContent('低於目標')
+    fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
+    expect(await screen.findByText(/已照試算改好，少 NT\$ 21,000，1 項的成本還沒填/)).toBeInTheDocument()
+    const saved = calls.at(-1)?.body.items as LineItem[]
+    expect(saved.map(({ name, unitPrice, unitCost }) => [name, unitPrice, unitCost])).toEqual([['主臥衣櫃', 8_000, undefined], ['電視牆', 8_000, 5_000], ['全室油漆', 1_200, 800]])
   })
 
   it('asks for the total first when the case has no budget', async () => {

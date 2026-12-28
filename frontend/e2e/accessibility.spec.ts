@@ -222,8 +222,6 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: /^客廳造型天花板/ }).click()
     await page.getByRole('button', { name: /^改便宜/ }).click()
     await page.getByRole('button', { name: '9 折' }).click()
-    await page.getByRole('button', { name: '試算的其他動作' }).click()
-    await page.getByRole('menuitem', { name: /看毛利/ }).click()
     await designer.check('試算到預算內展開一項和毛利')
     await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
     await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
