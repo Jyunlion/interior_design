@@ -12,6 +12,12 @@ func TradeNeedsCrew(trade string) bool {
 	return TradeKey(trade) != "" && !slices.ContainsFunc(officeWorkWords, func(word string) bool { return strings.Contains(trade, word) })
 }
 
+var ownFeeWords = []string{"設計", "管理", "監工", "監造", "稅", "折扣", "優惠", "折讓"}
+
+func TradeIsOwnFee(trade string) bool {
+	return slices.ContainsFunc(ownFeeWords, func(word string) bool { return strings.Contains(trade, word) })
+}
+
 type AgreedTrade struct {
 	Trade    string
 	Net      int64

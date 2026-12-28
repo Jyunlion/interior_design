@@ -63,17 +63,23 @@ func (s *Store) ScheduleDraft(ctx context.Context, caseID int64) (ScheduleDraft,
 	if err != nil {
 		return draft, err
 	}
+	draft.Trades = history.usualOrder(work)
+	return draft, nil
+}
+
+func (h crewHistory) usualOrder(work constructionWork) []DraftTrade {
+	trades := []DraftTrade{}
 	for _, trade := range work.toSchedule() {
 		key := domain.TradeKey(trade.Trade)
 		amount := work.amountOf(key)
-		days, works := domain.LearntTradeDays(history.works[key], amount)
+		days, works := domain.LearntTradeDays(h.works[key], amount)
 		if works == 0 {
 			days = domain.UsualTradeDays(trade.Trade, amount)
 		}
-		draft.Trades = append(draft.Trades, DraftTrade{Trade: trade.Trade, Days: days, PastWorks: works, Crews: history.crewsFor(key)})
+		trades = append(trades, DraftTrade{Trade: trade.Trade, Days: days, PastWorks: works, Crews: h.crewsFor(key)})
 	}
-	slices.SortStableFunc(draft.Trades, func(a, b DraftTrade) int { return domain.InSiteOrder(a.Trade, b.Trade) })
-	return draft, nil
+	slices.SortStableFunc(trades, func(a, b DraftTrade) int { return domain.InSiteOrder(a.Trade, b.Trade) })
+	return trades
 }
 
 func readConstructionWork(ctx context.Context, q scopeQueryer, caseID int64) (constructionWork, error) {

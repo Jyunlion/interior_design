@@ -31,12 +31,23 @@ func EstimateBillingDays(plan []PlannedInstallment, startOn, finishOn string) []
 		case installment.Trigger == BillingTriggerAccepted:
 			on := ExpectedAcceptanceOn("", finishOn, lastWorkOn, "")
 			estimates[i] = BillingEstimate{On: on, Guessed: on != "" && finishOn == ""}
+		case installment.Trigger == BillingTriggerQuoteConfirmed:
+			on := signedInTimeFor(startOn)
+			estimates[i] = BillingEstimate{On: on, Guessed: on != ""}
 		case !scheduled:
 		default:
 			estimates[i] = BillingEstimate{On: days[i].Format(time.DateOnly), Guessed: installment.Trigger != BillingTriggerNone}
 		}
 	}
 	return estimates
+}
+
+func signedInTimeFor(startOn string) string {
+	start, err := time.Parse(time.DateOnly, startOn)
+	if err != nil {
+		return ""
+	}
+	return start.AddDate(0, 0, -PaymentDueDays).Format(time.DateOnly)
 }
 
 const (

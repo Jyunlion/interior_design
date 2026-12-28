@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone } from '../api/types.ts'
 import { milestoneSplitAnchor } from '../lib/billingTrigger.ts'
@@ -17,9 +17,10 @@ type Props = {
   presetsRef: Ref<HTMLDivElement>
   busy: boolean
   onPreset: (preset: SplitPreset) => void
+  children?: ReactNode
 }
 
-function QuoteMilestones({ caseId, milestones, note, isRevision, quoteGap, pendingChange, presetsRef, busy, onPreset }: Props) {
+function QuoteMilestones({ caseId, milestones, note, isRevision, quoteGap, pendingChange, presetsRef, busy, onPreset, children }: Props) {
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   return (
     <section className="card stack" aria-labelledby="quote-milestones-title">
@@ -61,6 +62,7 @@ function QuoteMilestones({ caseId, milestones, note, isRevision, quoteGap, pendi
               {isRevision ? '業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。' : '報價金額改了，各期照比例跟著調整。'}
             </p>
           )}
+          {children}
         </>
       ) : (
         <>

@@ -171,6 +171,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
 		"PUT /api/cases/{id}/payment-outlook":              a.setPaymentOutlook,
+		"GET /api/cases/{id}/cash-gap":                     a.caseCashGap,
+		"PUT /api/cases/{id}/installment-terms":            a.changeInstallmentTerms,
 		"POST /api/payments/{id}/request":                  a.requestPayment,
 		"PUT /api/payments/{id}/due-on":                    a.setPaymentDue,
 		"POST /api/payments/{id}/withdraw":                 a.withdrawPaymentRequest,

@@ -704,6 +704,7 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).getByText('30%')).toBeInTheDocument()
     expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments#milestone-split')
+    expect(within(section).getByRole('button', { name: '這份分期會不會要我先墊錢？' })).toBeInTheDocument()
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
   })
 
@@ -775,6 +776,7 @@ describe('QuotePage payment milestones', () => {
     stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)], 30000, quote, 'contract')
     renderPage()
     expect(await screen.findByText('業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '這份分期會不會要我先墊錢？' })).toBeNull()
   })
 
   it('sets milestones from a template on the quote page', async () => {

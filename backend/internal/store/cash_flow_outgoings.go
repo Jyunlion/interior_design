@@ -45,6 +45,7 @@ type payVisit struct {
 	terms       domain.WorkOrderTerms
 	split       domain.CrewPaySplit
 	claimDueOn  string
+	calledOff   bool
 	acceptance  expectedAcceptance
 }
 
@@ -101,21 +102,18 @@ func (s *Store) cashFlowOutgoings(ctx context.Context, _ time.Time, window cashF
 		readInto(&costs, func(ctx context.Context) ([]caseCosts, error) {
 			return s.listCaseCosts(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
 		}),
-		readInto(&visits, s.listPayVisits),
-		readInto(&arrivals, s.listOpenOrderArrivals))
+		readInto(&visits, func(ctx context.Context) (map[int64]payVisit, error) { return s.listPayVisits(ctx, everyRealCase) }),
+		readInto(&arrivals, func(ctx context.Context) (orderArrivals, error) { return s.listOpenOrderArrivals(ctx, everyRealCase) }))
 	if err != nil {
 		return nil, err
 	}
 	items := []CashFlowItem{}
 	for _, c := range costs {
 		for _, outgoing := range domain.CaseOutgoingsOf(c.input) {
-			trade := tradePayments{
+			items = append(items, tradePayments{
 				window: window, caseID: c.caseID, caseName: c.Name, outgoing: outgoing, visits: visits,
 				arrivals: arrivals[caseTrade{c.caseID, domain.TradeKey(outgoing.Trade)}],
-			}
-			items = append(items, trade.agreedItems()...)
-			items = append(items, trade.notAgreedItems(flow)...)
-			trade.reportMissing(flow)
+			}.items(flow)...)
 		}
 	}
 	return items, nil
@@ -128,6 +126,11 @@ type tradePayments struct {
 	outgoing domain.TradeOutgoing
 	visits   map[int64]payVisit
 	arrivals []string
+}
+
+func (t tradePayments) items(flow *CashFlow) []CashFlowItem {
+	t.reportMissing(flow)
+	return append(t.agreedItems(), t.notAgreedItems(flow)...)
 }
 
 func (t tradePayments) agreedItems() []CashFlowItem {
@@ -253,21 +256,22 @@ func (v *payVisit) setWorkOrders(raw string) error {
 	return nil
 }
 
-func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
+func (s *Store) listPayVisits(ctx context.Context, scope caseScope) (map[int64]payVisit, error) {
 	visits, lastWorkOn := map[int64]payVisit{}, map[int64]string{}
+	filter, args := scope.filter("a.case_id")
 	err := eachRow(ctx, s.db, "crew visits to pay",
 		`SELECT a.id, a.case_id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at, a.called_off_at IS NOT NULL,
 		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, `+workOrderPayments+`,
 		        (SELECT MIN(k.created_at) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = ?), c.accepted_at, c.finish_on
-		 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id WHERE c.archived_at IS NULL`, []any{CrewClaimPending},
+		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE c.archived_at IS NULL AND `+filter, append([]any{CrewClaimPending}, args...),
 		func(row rowScanner) error {
 			var id int64
 			var visit payVisit
 			var startsOn, endsOn, rawOrders string
-			var sundayWork, calledOff bool
+			var sundayWork bool
 			var doneAt, claimedAt, acceptedAt sql.NullString
 			var calendar crewCalendarScan
-			if err := row.Scan(&id, &visit.caseID, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt, &calledOff,
+			if err := row.Scan(&id, &visit.caseID, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt, &visit.calledOff,
 				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &rawOrders, &claimedAt, &acceptedAt, &visit.acceptance.finishOn); err != nil {
 				return err
 			}
@@ -281,7 +285,7 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			visit.workingDays = workCalendar.CrewWorkingDaysBetween(startsOn, endsOn, sundayWork)
 			visit.doneOn, visit.claimDueOn = daysAfter(doneAt, 0), daysAfter(claimedAt, crewClaimPayDueDays)
 			visit.acceptance.acceptedOn = daysAfter(acceptedAt, 0)
-			if !calledOff {
+			if !visit.calledOff {
 				lastWorkOn[visit.caseID] = max(lastWorkOn[visit.caseID], visit.finishedOn())
 			}
 			visits[id] = visit
@@ -302,11 +306,12 @@ func daysAfter(timestamp sql.NullString, days int) string {
 	return dateString(taipeiDay(*at).AddDate(0, 0, days))
 }
 
-func (s *Store) listOpenOrderArrivals(ctx context.Context) (orderArrivals, error) {
+func (s *Store) listOpenOrderArrivals(ctx context.Context, scope caseScope) (orderArrivals, error) {
 	arrivals := orderArrivals{}
+	filter, args := scope.filter("mo.case_id")
 	err := eachRow(ctx, s.db, "open material order arrivals",
 		`SELECT mo.case_id, mo.trade, CASE WHEN mo.arrived_on <> '' THEN mo.arrived_on ELSE mo.expected_on END
-		 FROM material_orders mo JOIN `+realCases+` c ON c.id = mo.case_id WHERE c.archived_at IS NULL AND mo.expense_id IS NULL ORDER BY mo.id`, nil,
+		 FROM material_orders mo JOIN cases c ON c.id = mo.case_id WHERE c.archived_at IS NULL AND mo.expense_id IS NULL AND `+filter+` ORDER BY mo.id`, args,
 		func(row rowScanner) error {
 			var key caseTrade
 			var arrivesOn string

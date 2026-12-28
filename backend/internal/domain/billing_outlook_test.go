@@ -22,7 +22,7 @@ func TestEstimateBillingDays(t *testing.T) {
 		want            []BillingEstimate
 	}{
 		{"schedule first, then acceptance on the finish day, the rest spread evenly", plan, "2026-12-01", "2027-01-30",
-			[]BillingEstimate{guess("2026-12-01"), estimate("2026-12-31"), guess("2026-12-31"), estimate("2027-01-15"), estimate("2027-01-30")}},
+			[]BillingEstimate{guess("2026-11-24"), estimate("2026-12-31"), guess("2026-12-31"), estimate("2027-01-15"), estimate("2027-01-30")}},
 		{"scheduled trades and the acceptance do not need a start day", plan, "", "2027-01-30",
 			[]BillingEstimate{{}, estimate("2026-12-31"), {}, {}, estimate("2027-01-30")}},
 		{"without a finish day acceptance is a guess after the last work", plan, "", "",
@@ -33,6 +33,9 @@ func TestEstimateBillingDays(t *testing.T) {
 		{"acceptance follows every trade on site, not only the ones that bill",
 			[]PlannedInstallment{{}, {Trigger: BillingTriggerAccepted, LastWorkOn: "2027-02-03"}}, "2026-12-01", "2027-01-30",
 			[]BillingEstimate{estimate("2026-12-01"), estimate("2027-02-04")}},
+		{"signing comes in time for the money to arrive by the start day, whenever the work ends",
+			[]PlannedInstallment{{Trigger: BillingTriggerQuoteConfirmed}, {}}, "2026-12-01", "",
+			[]BillingEstimate{guess("2026-11-24"), {}}},
 		{"nothing planned", nil, "2026-12-01", "2027-01-30", []BillingEstimate{}},
 	}
 	for _, tt := range tests {
