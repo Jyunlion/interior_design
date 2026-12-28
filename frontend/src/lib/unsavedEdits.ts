@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 import { useLatestCallback } from './useLatestCallback.ts'
 
 export type Save = () => Promise<boolean>
@@ -50,7 +50,7 @@ export function useUnsavedEdit(edit: UnsavedEdit): Save {
   const save = useOneAtATime(edit.save && (async () => complete(edit.element.current) && (await edit.save?.()) === true))
   const current = { ...edit, save }
   const latest = useRef(current)
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = current
   })
   useEffect(() => registry?.add(latest), [registry])

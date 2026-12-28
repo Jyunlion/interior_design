@@ -127,7 +127,7 @@ describe('StandInPage', () => {
     HTMLElement.prototype.scrollIntoView = scrolled
     show()
     expect(await screen.findByRole('group', { name: '阿土電話裡怎麼說' })).toBeInTheDocument()
-    expect(scrolled).toHaveBeenCalled()
+    await waitFor(() => expect(scrolled).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: '就請阿明' }))
     await waitFor(() => expect(calls.find(({ path }) => path.endsWith('/choose'))?.body).toEqual({ askId: 0, contactId: 1 }))
   })

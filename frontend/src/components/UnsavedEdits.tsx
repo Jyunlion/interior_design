@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { guardLeaving } from '../lib/leaving.ts'
 import { revealField, revealPanel } from '../lib/reveal.ts'
@@ -103,7 +103,7 @@ function UnsavedEdits({ children, page = false }: { children: ReactNode; page?: 
     }
   }, [page, dirtyOnes, open])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase && phase !== 'saving') {
       main.current?.focus({ preventScroll: true })
     }

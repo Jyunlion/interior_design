@@ -28,7 +28,7 @@
 - `httpapi/refuseShareRead` 共用給兩種行事曆網址。
 - `lib/useListDraft.ts` 記得儲存的是哪一份草稿，草稿還是那一份才清空。
 - `lib/reveal.ts` 的 `glideTo` 是頁面滑動的唯一入口。
-- `GuardedRouter` 在返回到新畫面出現之前，不接受舊畫面送出的 `replace`。
+- `GuardedRouter` 在返回到新畫面出現之前，不接受舊畫面送出的 `replace`；離開後才回來的轉址由 [#711](2026-12-28-steadier-under-load.md) 補上。
 - `domain.PayeeBook` 多讀排程上的電話（和通訊錄同一次查詢），`PersonKeyAt`、`HasNamesakes`、`SameByNameOnly` 是唯一規則。`PayoutPayee`、`Payout` 多 `nameOnly`、`namesakes`，`sameDay` 多 `nameOnly`。沒有改資料表。
 - `design-proposal` 端對端測試：慢在一個旅程有十段，每段都要等前一段。拆成三個獨立旅程，後兩個用 API 準備資料，內容不減。
 
