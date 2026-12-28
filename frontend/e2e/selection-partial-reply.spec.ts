@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
@@ -22,6 +22,21 @@ test('the client confirms two items, leaves the tiles for later and comes back',
   await clientPage.setViewportSize({ width: 360, height: 640 })
   const item = (name: string) => clientPage.getByRole('group', { name })
   const fitsScreen = () => expectNoSidewaysScroll(clientPage)
+
+  await test.step('the link sent from a showroom trip lists the same items as its text', async () => {
+    await apiCall(page, 'PUT', `/cases/${caseId}/showroom-trip`, { day: taipeiDaysFromToday(0), stops: ['磁磚行'], items: [{ location: '客浴', item: '淋浴間壁磚', stop: '磁磚行' }] })
+    await page.goto(`/cases/${caseId}/showroom`)
+    await page.getByRole('button', { name: '候選傳給業主' }).click()
+    await expect(page.getByRole('link', { name: '補價差：客浴・淋浴間壁磚' })).toBeVisible()
+    const text = decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
+    expect(text.match(/^・.*$/gm)).toEqual(['・客浴・淋浴間壁磚 2 款'])
+    await clientPage.goto(/\/s\/\S+/.exec(text)?.[0] ?? '')
+    await expect(clientPage.getByRole('group', { name: /・/ })).toHaveCount(1)
+    await expect(item('客浴・淋浴間壁磚').getByRole('radio', { name: /選項/ })).toHaveCount(2)
+    await clientPage.getByRole('button', { name: '看這個案子的全部選材' }).click()
+    await expect(clientPage.getByRole('group', { name: /・/ })).toHaveCount(4)
+    await clientPage.goto('about:blank')
+  })
 
   await test.step('nothing is preselected and missing photos are said out loud', async () => {
     await clientPage.goto(`/s/${token}`)

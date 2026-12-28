@@ -533,3 +533,34 @@ button.showroom-sample__label {
   justify-content: center;
   min-width: 44px;
 }
+
+.showroom-item__ordered {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--tape);
+  background: var(--tape-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.showroom-before {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.showroom-before p,
+.showroom-before ul {
+  margin: 0;
+}
+
+.showroom-before ul {
+  padding: 0;
+  list-style: none;
+}
+
+.showroom-before li > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}

@@ -40,7 +40,7 @@ describe('what may be kept on the phone', () => {
 
   it('drops costs and the client’s invoice details, and leaves what a site visit needs', () => {
     const kept = { id: 1, clientPhone: '0912', summary: { contractTotal: 9 } }
-    const answer = [{ ...kept, invoiceInfo: { taxId: '1' }, summary: { ...kept.summary, expenseTotal: 5, profitDrop: { from: 1 }, unpaidLabor: 1, unpaidLaborAmount: 3, unpaidLaborScheduleId: 4, payablesDue: 1, payablesDueAmount: 2, payablesDueOn: 'x' } }]
+    const answer = [{ ...kept, invoiceInfo: { taxId: '1' }, summary: { ...kept.summary, expenseTotal: 5, profitDrop: { from: 1 }, unpaidLabor: 1, unpaidLaborAmount: 3, unpaidLaborScheduleId: 4, payablesDue: 1, payablesDueAmount: 2, payablesDueOn: 'x' }, orderedFrom: '大地', seenAtShop: { vendor: '大地' } }]
     expect(JSON.parse(withoutCosts(JSON.stringify(answer)))).toEqual([kept])
   })
 })

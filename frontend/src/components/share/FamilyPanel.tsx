@@ -5,7 +5,7 @@ import type { Family } from '../../lib/useFamily.ts'
 import { FamilyProblemText } from './FamilyTalk.tsx'
 import '../../styles/family.css'
 
-type Props = { token: string; family: Family; what: string; why: string; howTo: string; onBecome?: (member: string) => void }
+type Props = { token: string; place?: string; family: Family; what: string; why: string; howTo: string; onBecome?: (member: string) => void }
 
 export const familyPanel = 'panel'
 
@@ -33,7 +33,7 @@ function OtherName({ onName }: { onName: (name: string) => void }) {
   )
 }
 
-function FamilyPanel({ token, family, what, why, howTo, onBecome = family.become }: Props) {
+function FamilyPanel({ token, place, family, what, why, howTo, onBecome = family.become }: Props) {
   const { member, opinions } = family
   const [choosing, setChoosing] = useState(false)
   const [typing, setTyping] = useState(false)
@@ -49,7 +49,7 @@ function FamilyPanel({ token, family, what, why, howTo, onBecome = family.become
     <section className="card family no-print" aria-label="家人一起選">
       <div className="family__head">
         <h2>家人一起選</h2>
-        <a className="button button--quiet button--small" href={lineShareUrl(familyInvitation(token, what))} target="_blank" rel="noreferrer">
+        <a className="button button--quiet button--small" href={lineShareUrl(familyInvitation(token, what, place))} target="_blank" rel="noreferrer">
           傳給家人一起看
         </a>
       </div>

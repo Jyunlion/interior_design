@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Selection, ShowroomTrip } from '../api/types.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 import { seenText, specMissing, specOnTag } from './shopTag.ts'
-import { type CandidateDraft, candidateToSend, leftText, ownRow, planRows, readPrice, showroomMessage, tripOf, tripTitle, walkGroups, walkItems } from './showroom.ts'
+import { type CandidateDraft, candidateToSend, leftText, orderedText, ownRow, planRows, readPrice, showroomMessage, tripCandidates, tripOf, tripTitle, walkGroups, walkItems } from './showroom.ts'
 
-const selection = (value: Partial<Selection>) => ({ id: 1, location: '客浴', item: '壁磚', spec: 'KT-1', status: 'draft', photoIds: [], ...value }) as Selection
+const selection = (value: Partial<Selection>) => ({ id: 1, location: '客浴', item: '壁磚', spec: 'KT-1', status: 'draft', photoIds: [], createdAt: '2026-12-26T03:00:00Z', priceDelta: 0, ...value }) as Selection
 const trip: ShowroomTrip = {
   day: '2026-12-26',
   stops: ['冠軍', '大地'],
@@ -75,6 +75,27 @@ describe('逛的時候', () => {
     const text = showroomMessage({ caseName: '林宅', clientName: '林小姐' }, items)
     expect(text).toContain('・客浴・壁磚 2 款')
     expect(text).not.toMatch(/木地板|320|冠軍/)
+  })
+
+  it('只傳這趟拍到新候選的，沒寫價差的另外提醒', () => {
+    const before = '2026-12-25T15:59:00Z'
+    const items = walkItems(trip, [selection({ createdAt: before }), selection({ id: 2, priceDelta: null }), selection({ id: 3, location: '客廳', item: '檯面', createdAt: before })], [])
+    const names = (list: { title: string }[]) => list.map(({ title }) => title)
+    const { sent, leftOut, unpriced } = tripCandidates(items, trip, '2026-12-27')
+    expect([sent, leftOut, unpriced].map(names)).toEqual([['客浴・壁磚'], ['客廳・檯面'], ['客浴・壁磚']])
+    expect(sent[0].options).toHaveLength(2)
+    expect(names(tripCandidates(items, { ...trip, day: '2026-12-27' }, '2026-12-26').sent)).toEqual(['客浴・壁磚'])
+  })
+
+  it('已經訂料的寫清楚是哪一款', () => {
+    const old = selection({ id: 8, spec: 'ASH', location: '主臥', item: '木地板', status: 'confirmed', confirmedAt: '2026-12-20T03:00:00Z' })
+    const now = { ...decided, confirmedAt: '2026-12-26T03:00:00Z' }
+    const text = (selections: Selection[], selectionId: number, arrived = false) => orderedText(walkItems(trip, selections, [], '', [{ selectionId, orderedFrom: '大地', arrived }])[1])
+    expect(text([old, now], 9)).toBe('這款已經訂料了（大地），業主想換要先問廠商')
+    expect(text([old, now], 8)).toBe('業主改選前的「ASH」已經訂料了（大地），要跟廠商改單')
+    expect(text([old, selection({ id: 10, location: '主臥', item: '木地板' })], 8, true)).toBe('原本的「ASH」已經到貨了（大地），換之前先問廠商')
+    expect(orderedText(walkItems(trip, [now], [], '', [{ selectionId: 9 }])[1])).toBe('這款已經訂料了，業主想換要先問廠商')
+    expect(text([now], 99)).toBe('')
   })
 })
 

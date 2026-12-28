@@ -159,3 +159,26 @@ func TestOnlySentSelectionsCountAsAsked(t *testing.T) {
 		t.Fatal("the client must not see whether an item was sent")
 	}
 }
+
+func TestOnlyTheCandidatesOfATripCountAsAsked(t *testing.T) {
+	t.Parallel()
+	qc := newQuotedCase(t)
+	add := func(item, spec string) int64 {
+		return qc.addSelection(qc.caseID, store.SelectionInput{Location: "客廳", Item: item, Spec: spec}).ID
+	}
+	oak, walnut, paint, lamp := add("地板", "海島型"), add("地板", "胡桃木"), add("油漆", "米白"), add("燈具", "嵌燈")
+	path := fmt.Sprintf("/api/cases/%d/selections-asked", qc.caseID)
+	qc.do(http.MethodPost, path, store.SelectionsAskedInput{SelectionIDs: []int64{oak, paint}}, http.StatusNoContent, nil)
+	listed := qc.selections()
+	if got := [4]bool{listed[oak].Unasked, listed[walnut].Unasked, listed[paint].Unasked, listed[lamp].Unasked}; got != [4]bool{false, false, false, true} {
+		t.Fatalf("unasked = %v", got)
+	}
+	qc.do(http.MethodPost, path, store.SelectionsAskedInput{}, http.StatusBadRequest, nil)
+	other := qc.newCase("別案")
+	qc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-asked", other), store.SelectionsAskedInput{SelectionIDs: []int64{lamp}}, http.StatusNoContent, nil)
+	if !qc.selections()[lamp].Unasked {
+		t.Fatal("another case marked it")
+	}
+	qc.do(http.MethodPost, "/api/cases/999999/selections-asked", store.SelectionsAskedInput{SelectionIDs: []int64{lamp}}, http.StatusNotFound, nil)
+	qc.anonymous().do(http.MethodPost, path, store.SelectionsAskedInput{SelectionIDs: []int64{lamp}}, http.StatusUnauthorized, nil)
+}

@@ -39,15 +39,22 @@ type ShowroomSample struct {
 	ReturnOn string `json:"returnOn"`
 }
 
+type OrderedSelection struct {
+	SelectionID int64  `json:"selectionId"`
+	Vendor      string `json:"orderedFrom"`
+	Arrived     bool   `json:"arrived,omitempty"`
+}
+
 type Showroom struct {
-	CaseName   string           `json:"caseName"`
-	ClientName string           `json:"clientName"`
-	Archived   bool             `json:"archived,omitempty"`
-	Day        string           `json:"day"`
-	Trip       *ShowroomTrip    `json:"trip"`
-	Selections []Selection      `json:"selections"`
-	Vendors    []string         `json:"vendors"`
-	Samples    []ShowroomSample `json:"samples"`
+	CaseName   string             `json:"caseName"`
+	ClientName string             `json:"clientName"`
+	Archived   bool               `json:"archived,omitempty"`
+	Day        string             `json:"day"`
+	Trip       *ShowroomTrip      `json:"trip"`
+	Selections []Selection        `json:"selections"`
+	Ordered    []OrderedSelection `json:"ordered"`
+	Vendors    []string           `json:"vendors"`
+	Samples    []ShowroomSample   `json:"samples"`
 }
 
 type SelectionSeen struct {
@@ -122,7 +129,7 @@ func (trip ShowroomTrip) normalized() (ShowroomTrip, error) {
 }
 
 func (s *Store) Showroom(ctx context.Context, caseID int64) (Showroom, error) {
-	room := Showroom{Day: s.today(), Samples: []ShowroomSample{}}
+	room := Showroom{Day: s.today(), Samples: []ShowroomSample{}, Ordered: []OrderedSelection{}}
 	var stored string
 	err := s.TogetherWithMain(ctx,
 		func(ctx context.Context) error {
@@ -137,6 +144,16 @@ func (s *Store) Showroom(ctx context.Context, caseID int64) (Showroom, error) {
 			}
 			return s.WithInPersonUndo(ctx, caseID, selections)
 		}),
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "materials already ordered",
+				`SELECT selection_id, vendor, arrived_on <> '' FROM material_orders WHERE case_id = ? AND selection_id IS NOT NULL ORDER BY id`, []any{caseID},
+				func(row rowScanner) error {
+					var ordered OrderedSelection
+					err := row.Scan(&ordered.SelectionID, &ordered.Vendor, &ordered.Arrived)
+					room.Ordered = append(room.Ordered, ordered)
+					return err
+				})
+		},
 		readInto(&room.Vendors, s.vendorsToBorrowFrom),
 		func(ctx context.Context) error {
 			return eachRow(ctx, s.db, "samples to take back",

@@ -319,7 +319,8 @@ describe('SelectionsView', () => {
     render(<SelectionsView token="tok" selections={[billed, ordered]} onUpdated={vi.fn()} />)
     const [first, second] = within(screen.getByRole('list', { name: '已確認的選材' })).getAllByRole('listitem')
     expect(first).toHaveTextContent('這一項的變更單已經傳給您，所以不能在這裡收回。要更改請直接跟設計師說。')
-    expect(second).toHaveTextContent('設計師已經照這個選擇往下安排，所以不能在這裡收回。')
+    expect(second).toHaveTextContent('設計師已經照這個選擇往下安排了。想換也可以，請直接跟設計師說，時間和費用有沒有影響會先跟您確認。')
+    expect(second).not.toHaveTextContent('不能在這裡收回')
     expect(screen.queryByText(/沒有「收回」按鈕/)).toBeNull()
   })
 
@@ -348,6 +349,20 @@ describe('SelectionsView', () => {
     fireEvent.click(screen.getByRole('button', { name: '確認這 2 項選材' }))
     const sent = (await screen.findByText('已送出，設計師會收到通知')).closest<HTMLElement>('[role=status]')!
     expect(sent).toHaveTextContent(`按錯了？其中 1 項 ${formatShortDateTime(until)} 前可以收回。`)
-    expect(sent).toHaveTextContent('「客浴・壁磚」：設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。')
+    expect(sent).toHaveTextContent('「客浴・壁磚」：設計師已經照這個選擇往下安排了。想換也可以，請直接跟設計師說，時間和費用有沒有影響會先跟您確認。')
+  })
+
+  it('lists only what the link was sent for, and the rest on request', () => {
+    window.location.hash = '#picks-2.3'
+    const old: Selection = { ...selection(9, '廚房', '檯面', '石英石'), ...answered }
+    render(<SelectionsView token="tok" selections={[selection(1, '主臥', '地板', '白橡木'), selection(2, '浴室', '壁磚', '霧面白'), selection(3, '浴室', '壁磚', '霧面灰'), old]} onUpdated={vi.fn()} />)
+    expect(screen.getByText(/^共 1 項待您確認/)).toBeInTheDocument()
+    expect(screen.getAllByRole('radio', { name: /選項/ })).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent(/主臥|廚房/)
+    expect(decodeURIComponent(screen.getByRole('link', { name: '傳給家人一起看' }).getAttribute('href')!)).toContain('/s/tok#picks-2.3')
+    fireEvent.click(screen.getByRole('button', { name: '看這個案子的全部選材' }))
+    expect(screen.getByText(/^共 2 項待您確認/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '看這個案子的全部選材' })).toBeNull()
+    window.location.hash = ''
   })
 })

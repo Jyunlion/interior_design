@@ -6,7 +6,7 @@ import { optionLetter } from '../../lib/format.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { seenText, specMissing } from '../../lib/shopTag.ts'
-import { type WalkItem } from '../../lib/showroom.ts'
+import { orderedText, type WalkItem } from '../../lib/showroom.ts'
 import CameraButton from './CameraButton.tsx'
 import TagEditor from './TagEditor.tsx'
 import WaitingCandidate from './WaitingCandidate.tsx'
@@ -68,6 +68,7 @@ function WalkItemCard({ item, caseId, stops, withSpace, busy, shooting, ready, o
           )}
         </div>
       )}
+      {item.ordered && <p className="showroom-item__ordered">{orderedText(item)}</p>}
       {shooting}
       {(options.length > 0 || waiting.length > 0) && (
         <ul className={`showroom-samples${options.length + waiting.length === 1 ? ' showroom-samples--one' : ''}`} aria-label={`${title}的候選`}>
