@@ -44,6 +44,8 @@ type SelectionDecision struct {
 	CrewStartsOn string         `json:"crewStartsOn,omitempty"`
 	CrewSupplied bool           `json:"crewSupplied,omitempty"`
 
+	Placement domain.MoveInKind `json:"placement,omitempty"`
+
 	seenOn, seenFrom string
 }
 
@@ -66,7 +68,11 @@ var openCrewStarts = `SELECT CAST(json_agg(json_build_object('caseId', ka.case_i
 var selectionDecisionColumns = `, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL,
 	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (PARTITION BY case_id ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN
 		(` + openCrewStarts + `material_selections.case_id) END,
-	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN CAST(` + libraryLeadTimes + ` AS TEXT) END`
+	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN CAST(` + libraryLeadTimes + ` AS TEXT) END,
+	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (PARTITION BY case_id ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN
+		(` + openPlacement + `material_selections.case_id) END`
+
+var openPlacement = `SELECT CAST(` + placementOf("placed") + ` AS TEXT) FROM cases placed WHERE placed.accepted_at IS NULL AND placed.id = `
 
 type decideRow struct {
 	set              sql.NullString
@@ -86,12 +92,12 @@ func newSelectionDecisions() *selectionDecisions {
 
 func (d *selectionDecisions) scan(row rowScanner) (Selection, error) {
 	var decide decideRow
-	var starts, materials sql.NullString
-	selection, err := scanSelection(row, &decide.set, &decide.leadDays, &decide.seenOn, &decide.seenFrom, &decide.crewSupplied, &starts, &materials)
+	var starts, materials, placement sql.NullString
+	selection, err := scanSelection(row, &decide.set, &decide.leadDays, &decide.seenOn, &decide.seenFrom, &decide.crewSupplied, &starts, &materials, &placement)
 	if err != nil {
 		return Selection{}, err
 	}
-	if err := d.addWork(starts, materials); err != nil {
+	if err := d.addWork(starts, materials, placement); err != nil {
 		return Selection{}, err
 	}
 	selection.decideSeenOn = decide.seenOn
@@ -99,7 +105,7 @@ func (d *selectionDecisions) scan(row rowScanner) (Selection, error) {
 	return selection, nil
 }
 
-func (d *selectionDecisions) addWork(starts, materials sql.NullString) error {
+func (d *selectionDecisions) addWork(starts, materials, placement sql.NullString) error {
 	if starts.Valid {
 		var open []caseCrewStart
 		if err := json.Unmarshal([]byte(starts.String), &open); err != nil {
@@ -111,6 +117,13 @@ func (d *selectionDecisions) addWork(starts, materials sql.NullString) error {
 		if err := json.Unmarshal([]byte(materials.String), &d.work.Materials); err != nil {
 			return fmt.Errorf("decode material lead times: %w", err)
 		}
+	}
+	if placement.Valid {
+		var placed casePlacement
+		if err := json.Unmarshal([]byte(placement.String), &placed); err != nil {
+			return err
+		}
+		d.work.Placements = append(d.work.Placements, placed)
 	}
 	return nil
 }
@@ -132,7 +145,7 @@ func (d *selectionDecisions) addTo(selections []Selection) {
 			places[selection.place()] = decision
 		}
 		row := d.rows[selection.ID]
-		order := d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays})
+		order := d.orderOf(*selection)
 		if order.LeadDays > 0 || order.InStock {
 			selection.LeadDays = &order.LeadDays
 		}
@@ -142,6 +155,11 @@ func (d *selectionDecisions) addTo(selections []Selection) {
 	for _, decision := range places {
 		decision.settle()
 	}
+}
+
+func (d *selectionDecisions) orderOf(selection Selection) SelectionToOrder {
+	return d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade,
+		LeadDays: d.rows[selection.ID].leadDays, clientBuys: selection.ClientBuys})
 }
 
 func (d *SelectionDecision) addOption(row decideRow, order SelectionToOrder) {
@@ -158,8 +176,9 @@ func (d *SelectionDecision) addOption(row decideRow, order SelectionToOrder) {
 	if d.CrewSupplied {
 		day = ""
 	}
-	if d.Trade == "" || (d.CrewStartsOn == "" && order.CrewStartsOn != "") || earlierDay(day, d.RuleDay) {
-		d.Trade, d.CrewStartsOn = order.Trade, order.CrewStartsOn
+	known := d.Trade != "" || d.CrewStartsOn != "" || d.Placement != ""
+	if !known || (d.CrewStartsOn == "" && order.CrewStartsOn != "") || earlierDay(day, d.RuleDay) {
+		d.Trade, d.CrewStartsOn, d.Placement = order.Trade, order.CrewStartsOn, order.Placement
 	}
 	if earlierDay(day, d.RuleDay) {
 		d.RuleDay = day
@@ -284,11 +303,11 @@ func (s *Store) PreviewSelectionDecision(ctx context.Context, caseID int64, quer
 		return SelectionDecision{}, err
 	}
 	decisions := newSelectionDecisions()
-	var starts, materials sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT (`+openCrewStarts+`?), CAST(`+libraryLeadTimes+` AS TEXT)`, caseID).Scan(&starts, &materials); err != nil {
+	var starts, materials, placement sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT (`+openCrewStarts+`?), CAST(`+libraryLeadTimes+` AS TEXT), (`+openPlacement+`?)`, caseID, caseID).Scan(&starts, &materials, &placement); err != nil {
 		return SelectionDecision{}, fmt.Errorf("load what a selection waits for: %w", err)
 	}
-	if err := decisions.addWork(starts, materials); err != nil {
+	if err := decisions.addWork(starts, materials, placement); err != nil {
 		return SelectionDecision{}, err
 	}
 	decisions.rows[planned.ID] = decideRow{leadDays: query.LeadDays}
@@ -310,6 +329,7 @@ func (s *Store) PreviewSelectionDecision(ctx context.Context, caseID int64, quer
 	for _, selection := range selections {
 		if selection.place() == planned.place() {
 			place = append(place, selection)
+			place[0].ClientBuys = selection.ClientBuys
 		}
 	}
 	decisions.addTo(place)

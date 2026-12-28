@@ -176,6 +176,7 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
             <SelectionForm
               caseId={caseId}
               initial={{ ...emptySelection, location, item, trade }}
+              clientBuys={() => Boolean(first.clientBuys)}
               swap={swap}
               taxRate={taxRate}
               signed={signed}

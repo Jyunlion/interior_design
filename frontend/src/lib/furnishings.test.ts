@@ -26,6 +26,19 @@ describe('what blocks the placement day', () => {
     ])
   })
 
+  it('says until when the client has to decide, the first day in front', () => {
+    const waiting = thing('沙發', { state: 'choosing', options: 2, decideBy: '2027-01-10', blocks: true })
+    const passed = thing('單椅', { state: 'unasked', decideBy: '2027-01-02', overdue: true, blocks: true })
+    expect(stateText(waiting)).toEqual({ text: '等業主選（2 款），1/10 前要決定', tone: 'wait' })
+    expect(stateText(passed)).toEqual({ text: '還沒請業主選，1/2 就該決定了', tone: 'late' })
+    expect(placementBlocks([{ name: '客廳', items: [waiting, passed] }], '2027-01-05').map(({ detail }) => detail)).toEqual(['1/2 就該決定了', '1/10 前要決定'])
+  })
+
+  it('takes what the client buys along to the form for its options', () => {
+    expect(new URLSearchParams(addStylePath(7, { space: '主臥', name: '床架', clientBuys: true, itemId: 4 }).split('?')[1]).get('clientItem')).toBe('4')
+    expect(addStylePath(7, { space: '主臥', name: '床架', clientBuys: false, itemId: 4 })).not.toContain('clientItem')
+  })
+
   it('says it is all there only once everything has arrived', () => {
     const summary = (...items: Furnishing[]) => placementSummary([{ name: '客廳', items }]).text
     expect(summary(thing('沙發', { blocks: true }), thing('地毯', { state: 'arrived' }))).toBe('擺場前還卡 1 件')

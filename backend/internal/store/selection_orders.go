@@ -42,16 +42,19 @@ type SelectionLeadDaysInput struct {
 }
 
 type SelectionToOrder struct {
-	SelectionID    int64  `json:"selectionId"`
-	Location       string `json:"location"`
-	Item           string `json:"item"`
-	Spec           string `json:"spec"`
-	Trade          string `json:"trade"`
-	Vendor         string `json:"vendor"`
-	LeadDays       int    `json:"leadDays"`
-	InStock        bool   `json:"inStock"`
-	CrewStartsOn   string `json:"crewStartsOn"`
-	OrderBy        string `json:"orderBy"`
+	SelectionID  int64  `json:"selectionId"`
+	Location     string `json:"location"`
+	Item         string `json:"item"`
+	Spec         string `json:"spec"`
+	Trade        string `json:"trade"`
+	Vendor       string `json:"vendor"`
+	LeadDays     int    `json:"leadDays"`
+	InStock      bool   `json:"inStock"`
+	CrewStartsOn string `json:"crewStartsOn"`
+	OrderBy      string `json:"orderBy"`
+
+	Placement domain.MoveInKind `json:"placement,omitempty"`
+
 	PriceUnsigned  bool   `json:"priceUnsigned"`
 	PreviouslyItem string `json:"previouslyItem"`
 	Changing       bool   `json:"changing"`
@@ -67,6 +70,8 @@ type DueSelectionOrder struct {
 	Trade        string `json:"trade"`
 	CrewStartsOn string `json:"crewStartsOn"`
 	OrderBy      string `json:"orderBy"`
+
+	Placement domain.MoveInKind `json:"placement,omitempty"`
 }
 
 type unorderedSelection struct {
@@ -82,6 +87,8 @@ type unorderedSelection struct {
 	PreviouslyItem string `json:"previouslyItem"`
 	Changing       bool   `json:"changing"`
 	SeenVendor     string `json:"seenVendor"`
+
+	clientBuys bool
 }
 
 type unorderedMaterial struct {
@@ -113,6 +120,7 @@ type orderingWork struct {
 	Selections []unorderedSelection `json:"selections"`
 	Starts     []caseCrewStart      `json:"starts"`
 	Materials  []unorderedMaterial  `json:"materials"`
+	Placements []casePlacement      `json:"placements"`
 }
 
 func samePlace(selection, compared string) string {
@@ -123,8 +131,7 @@ var selectionSamePlace = samePlace("other", "s")
 
 var selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other WHERE ` + selectionSamePlace + ` AND other.crew_supplied_at IS NOT NULL)`
 
-var awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + ` AND NOT ` + selectionBeingChanged + `
-	AND EXISTS (SELECT 1 FROM ` + siteVisits + ` ka WHERE ka.case_id = s.case_id AND ka.done_at IS NULL)`
+var awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + ` AND NOT ` + selectionBeingChanged
 
 const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
 			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m)`
@@ -149,6 +156,7 @@ var orderingWorkQuery = `WITH open_orders AS (
 			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item, 'changing', u.changing, 'seenVendor', u.seen_vendor) ORDER BY u.id) FROM unordered u),
 		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `))
 			FROM ` + siteVisits + ` ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
+		'placements', (SELECT json_agg(` + placementOf("placed") + `) FROM cases placed WHERE placed.id IN (SELECT case_id FROM unordered)),
 		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN ` + libraryLeadTimes + ` END) AS TEXT)`
 
 func (s *Store) loadOrderingWork(ctx context.Context, scope caseScope, extra string) (orderingWork, error) {
@@ -198,6 +206,9 @@ func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder 
 		order.LeadDays, order.InStock = *selection.LeadDays, *selection.LeadDays == 0
 	}
 	order.CrewStartsOn = work.firstStart(selection.CaseID, order.Trade)
+	if order.CrewStartsOn == "" {
+		order.CrewStartsOn, order.Placement = work.placedOn(selection, order.Trade)
+	}
 	order.OrderBy = domain.LatestOrderDay(order.CrewStartsOn, order.LeadDays)
 	if order.InStock {
 		order.OrderBy = order.CrewStartsOn
@@ -272,9 +283,13 @@ func (work orderingWork) addSelectionsToOrder(cases []CaseWithSummary, today str
 		sortByOrderDay(orders)
 		for _, order := range orders {
 			cases[i].Summary.SelectionsToOrder = append(cases[i].Summary.SelectionsToOrder, DueSelectionOrder{
-				Name: strings.TrimSpace(order.Location + " " + order.Item), Trade: order.Trade, CrewStartsOn: order.CrewStartsOn, OrderBy: order.OrderBy})
+				Name: strings.TrimSpace(order.Location + " " + order.Item), Trade: order.Trade, CrewStartsOn: order.CrewStartsOn, OrderBy: order.OrderBy, Placement: order.Placement})
 		}
 	}
+}
+
+func (work orderingWork) hasOpenVisit(caseID int64) bool {
+	return slices.ContainsFunc(work.Starts, func(start caseCrewStart) bool { return start.CaseID == caseID })
 }
 
 func (s *Store) CreateSelectionOrders(ctx context.Context, caseID int64, input SelectionOrdersInput) ([]MaterialOrder, error) {

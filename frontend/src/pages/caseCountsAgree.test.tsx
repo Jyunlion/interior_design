@@ -80,6 +80,8 @@ const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' |
   selectionsToOrder: [
     { summary: { selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: inDays(9), orderBy: inDays(1) }] }, urgent: 1 },
     { summary: { selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: inDays(9), orderBy: inDays(4) }] }, urgent: 0 },
+    { summary: { selectionsToOrder: [{ name: '客廳 沙發', trade: '', crewStartsOn: inDays(30), orderBy: inDays(1), placement: 'furniture' }] }, urgent: 1 },
+    { summary: { selectionsToOrder: [{ name: '客廳 沙發', trade: '軟裝', crewStartsOn: inDays(6), orderBy: '', placement: 'furniture' }] }, urgent: 0 },
   ],
   workOrders: [{ summary: { workOrdersQuestioned: [8] }, urgent: 1 }],
   addedWork: [{ summary: { addedAfterDone: [{ trade: '木作', changeOrders: [2] }] }, urgent: 0 }],

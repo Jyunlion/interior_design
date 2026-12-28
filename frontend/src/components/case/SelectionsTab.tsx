@@ -14,7 +14,7 @@ import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
 import { furnishingsPath } from '../../lib/casePlaces.ts'
-import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
+import { draftGroups, emptySelection, clientBuysAt, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
 import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -135,6 +135,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const { by, groups, change } = useWallGrouping(materialPlaces(selections, orders))
   const places = groups.flatMap((group) => group.places)
   const adding = params.get('add')
+  const clientItemId = Number(params.get('clientItem')) || undefined
   const linkedId = selections.find(({ id }) => hash === `#${selectionAnchor(id)}`)?.id ?? 0
   const place = adding === null ? placeOfSelection(places, Number(params.get('open')) || linkedId) : undefined
   const at = place ? places.indexOf(place) : -1
@@ -167,6 +168,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
     next.delete('add')
     next.delete('item')
     next.delete('trade')
+    next.delete('clientItem')
     Object.entries(extra).forEach(([key, value]) => next.set(key, value))
     return { pathname, search: `?${next}`, hash: anchor }
   }
@@ -384,6 +386,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               taxRate={taxRate}
               signed={signed}
               openItems={(location) => openItemsAt(selections, location)}
+              clientBuys={(at) => clientItemId !== undefined || clientBuysAt(selections, at)}
               submitLabel="加入選材"
               setsDeadline
               scheduled={scheduled}
@@ -392,7 +395,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               onCancel={close}
               onSubmit={(filled) =>
                 run(async () => {
-                  addedId.current = (await selectionsApi.createSelection(caseId, filled)).id
+                  addedId.current = (await selectionsApi.createSelection(caseId, { ...filled, clientItemId })).id
                 })
               }
               onDone={() => {

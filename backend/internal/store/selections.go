@@ -37,6 +37,8 @@ type NewSelectionInput struct {
 	SelectionInput
 	DecideBy *string `json:"decideBy"`
 	LeadDays *int    `json:"leadDays"`
+
+	ClientItemID int64 `json:"clientItemId"`
 }
 
 type SelectionTradeInput struct {
@@ -271,6 +273,11 @@ func (s *Store) CreateSelections(ctx context.Context, caseID int64, inputs []New
 			return err
 		}
 		for i, selection := range selections {
+			if selection.ClientItemID != 0 {
+				if err := letClientItemHaveOptions(ctx, tx, caseID, selection.ClientItemID, ids[i]); err != nil {
+					return err
+				}
+			}
 			if selection.DecideBy == nil {
 				continue
 			}
@@ -328,11 +335,18 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 		if err != nil {
 			return err
 		}
+		var before FurnishingRef
+		if err := tx.QueryRowContext(ctx, `SELECT location, item FROM material_selections WHERE id = ?`, id).Scan(&before.Space, &before.Name); err != nil {
+			return fmt.Errorf("read the name of a selection: %w", err)
+		}
 		dropLikesOfOtherSpec(tx, id, input.Spec)
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ?, quantity_milli = ?, unit = ? WHERE id = ?`,
 			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, input.QuantityMilli, input.Unit, id); err != nil {
 			return fmt.Errorf("update selection: %w", err)
+		}
+		if err := renameWish(ctx, tx, caseID, before, FurnishingRef{Space: input.Location, Name: input.Item}); err != nil {
+			return err
 		}
 		if err := detachSelectionPhotos(ctx, tx, id); err != nil {
 			return err

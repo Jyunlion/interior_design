@@ -56,7 +56,15 @@ export function furnishingTitle({ space, name }: Pick<Furnishing, 'space' | 'nam
   return [space, name].filter(Boolean).join(' ')
 }
 
+function decideText(day: string, passed: boolean): string {
+  return `${monthDay(day)} ${passed ? '就該決定了' : '前要決定'}`
+}
+
 function detailOf(kind: BlockKind, items: Furnishing[], today: string): string {
+  if (kind === 'unasked' || kind === 'choosing') {
+    const [first] = items.flatMap(({ decideBy }) => decideBy || []).sort()
+    return first ? decideText(first, first < today) : ''
+  }
   if (kind !== 'to_order') {
     return ''
   }
@@ -93,14 +101,15 @@ export function needsClientDates(rooms: FurnishingRoom[]): number {
 
 export type StateTone = 'open' | 'wait' | 'late' | 'done'
 
-export function stateText({ state, options = 0, orderBy, expectedOn, neededBy, late, overdue }: Furnishing): { text: string; tone: StateTone } {
+export function stateText({ state, options = 0, orderBy, decideBy, expectedOn, neededBy, late, overdue }: Furnishing): { text: string; tone: StateTone } {
+  const decide = decideBy ? `，${decideText(decideBy, Boolean(overdue))}` : ''
   switch (state) {
     case 'idea':
       return { text: '還沒找款式', tone: 'open' }
     case 'unasked':
-      return { text: options > 1 ? `${options} 款，還沒請業主選` : '還沒請業主選', tone: 'open' }
+      return { text: `${options > 1 ? `${options} 款，還沒請業主選` : '還沒請業主選'}${decide}`, tone: overdue ? 'late' : 'open' }
     case 'choosing':
-      return { text: options > 1 ? `等業主選（${options} 款）` : '等業主確認', tone: 'wait' }
+      return { text: `${options > 1 ? `等業主選（${options} 款）` : '等業主確認'}${decide}`, tone: overdue ? 'late' : 'wait' }
     case 'again':
       return { text: '要再找款式', tone: 'late' }
     case 'to_order':
@@ -211,15 +220,16 @@ export function namesToOffer(space: string, { rooms, lamps }: Pick<CaseFurnishin
   return [...new Set([...planned, ...usual])].filter((name) => !listed.has(name))
 }
 
-const curtain = /[窗捲紗]?簾$|窗紗$/u
+const curtain = /簾$|窗紗$|百葉窗$|木百葉$/u
 const wiredLamp = /(?:吊燈|壁燈)$/u
 
 export function furnishingTrade(name: string): string {
   return curtain.test(name) ? '窗簾' : wiredLamp.test(name) ? '' : '軟裝'
 }
 
-export function addStylePath(caseId: number, { space, name }: Pick<Furnishing, 'space' | 'name'>): string {
-  return `/cases/${caseId}?${new URLSearchParams({ tab: 'selections', add: space, item: name, trade: furnishingTrade(name) })}`
+export function addStylePath(caseId: number, { space, name, clientBuys, itemId }: Pick<Furnishing, 'space' | 'name' | 'itemId'> & { clientBuys?: boolean }): string {
+  const theirs: Record<string, string> = clientBuys && itemId ? { clientItem: String(itemId) } : {}
+  return `/cases/${caseId}?${new URLSearchParams({ tab: 'selections', add: space, item: name, trade: furnishingTrade(name), ...theirs })}`
 }
 
 export function optionsPath(caseId: number, selectionId: number): string {

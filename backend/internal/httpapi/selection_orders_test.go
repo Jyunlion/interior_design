@@ -235,7 +235,7 @@ func TestSummaryWarnsAboutSelectionsThatMustBeOrderedSoon(t *testing.T) {
 		t.Fatalf("four days before the latest day: %s", got)
 	}
 	*sc.clock = sc.clock.AddDate(0, 0, 1)
-	both := "[{客浴 地磚 泥作 2027-01-08 2026-12-25} {主燈 水電 2026-12-29 }]"
+	both := "[{客浴 地磚 泥作 2027-01-08 2026-12-25 } {主燈 水電 2026-12-29  }]"
 	if got := due(); got != both {
 		t.Fatalf("due = %s", got)
 	}

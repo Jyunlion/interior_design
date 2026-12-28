@@ -16,7 +16,7 @@ import { waitedDays, waitedText } from './waitingSince.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { listPath, itemSizesPath, needsPath, crewClaimsAnchor, billingDuePath, transferReportPath, clientRefundsPath, warrantyCheckinAnchor } from './casePlaces.ts'
 import { listNames } from './clientListNames.ts'
-import { dueSelectionTitle } from './selectionDecisions.ts'
+import { dueSelectionTitle, entryText } from './selectionDecisions.ts'
 import { overpaymentLabel } from './refundText.ts'
 import type { TaskGroup } from './taskOrder.ts'
 import type { TodayFocus } from './caseFocus.ts'
@@ -247,7 +247,8 @@ function selectionOrderAlert(caseData: Case): CaseAlert[] {
   if (due.length === 0) {
     return []
   }
-  const [{ orderBy, trade, crewStartsOn }] = due
+  const [first] = due
+  const { orderBy, crewStartsOn } = first
   return [
     {
       key: 'selectionsToOrder',
@@ -256,7 +257,7 @@ function selectionOrderAlert(caseData: Case): CaseAlert[] {
       opens: { to: focusPath(caseData, 'selectionsToOrder') },
       like: 'selectionsToOrder',
       dueOn: orderBy || crewStartsOn,
-      timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
+      timing: orderBy ? undefined : entryText(first, crewStartsOn),
     },
   ]
 }
