@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { leaveQuietly } from '../lib/leaving.ts'
@@ -154,5 +154,35 @@ describe('leaving a page with something typed', () => {
     type('先拆舊櫃')
     press('存好回首頁')
     expect(await screen.findByRole('link', { name: '開案件' })).toBeInTheDocument()
+  })
+})
+
+function LateAddressTidy() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const tidy = () => void navigate('/late', { replace: true })
+    window.addEventListener('popstate', tidy)
+    return () => window.removeEventListener('popstate', tidy)
+  }, [navigate])
+  return <p>晚一步載入的分頁</p>
+}
+
+describe('a page that tidies its address late', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+
+  it('does not take over the page the phone went back to', async () => {
+    render(
+      <GuardedRouter>
+        <Routes>
+          <Route path="/" element={<Link to="/late?visit=meet">約見面</Link>} />
+          <Route path="/late" element={<LateAddressTidy />} />
+        </Routes>
+      </GuardedRouter>,
+    )
+    fireEvent.click(screen.getByRole('link', { name: '約見面' }))
+    await screen.findByText('晚一步載入的分頁')
+    await phoneBack()
+    expect(await screen.findByRole('link', { name: '約見面' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
   })
 })

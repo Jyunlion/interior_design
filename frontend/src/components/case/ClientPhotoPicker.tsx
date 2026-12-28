@@ -10,6 +10,7 @@ import ClientCoverWords, { type CoverWords } from './ClientCoverWords.tsx'
 import '../../styles/client-photo.css'
 import { documentFileUrl, photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
+import { glideTo } from '../../lib/reveal.ts'
 
 const noPhoto = 0
 
@@ -65,7 +66,7 @@ function ClientPhotoPicker({ caseId }: { caseId: number }) {
       setTyped((before) => before && keep(before, after))
       setSaved(true)
       setError('')
-      preview.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      glideTo(preview.current, { block: 'center' })
       return true
     } catch (failure) {
       setError(errorMessage(failure))

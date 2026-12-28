@@ -193,6 +193,59 @@ func TestClaimsOfUnlistedCrewsWithOneNameSplitByPhone(t *testing.T) {
 	}
 }
 
+func (tc *testClient) visitWithPhone(caseID int64, trade, crewName, phone string) {
+	tc.t.Helper()
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: trade, CrewName: crewName, CrewPhone: phone, StartsOn: "2026-12-07", EndsOn: "2026-12-08"}, http.StatusCreated, nil)
+}
+
+func TestUnlistedCrewsOfOneNameAreNeverPaidInOneTransfer(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	lin, wang, chen := tc.newCase("林宅"), tc.newCase("王宅"), tc.newCase("陳宅")
+	first, second, third := tc.unpaidExpense(lin, "陳師傅", 12000, "2026-12-01"), tc.unpaidExpense(wang, "陳師傅", 9000, "2026-12-01"), tc.unpaidExpense(chen, "陳師傅", 500, "2026-12-01")
+
+	board := tc.payoutBoard()
+	if len(board.Payees) != 1 || !board.Payees[0].NameOnly || board.Payees[0].Namesakes {
+		t.Fatalf("only the name is known = %+v", board.Payees)
+	}
+	if said := tc.expenseNow(first).SameDay; said == nil || said.Total != 21500 || !said.NameOnly {
+		t.Fatalf("same day by name only = %+v", said)
+	}
+	if payout := tc.startPayouts(first, second).Payouts[0]; !payout.NameOnly {
+		t.Fatalf("transfer by name only = %+v", payout)
+	}
+
+	tc.visitWithPhone(lin, "水電", "陳師傅", "0911-111-111")
+	tc.visitWithPhone(chen, "水電", "陳師傅", "+886 911 111 111")
+	tc.visitWithPhone(wang, "水電", "陳師傅", "0922-222-222")
+	board = tc.payoutBoard()
+	if len(board.Payees) != 2 || !board.Payees[0].Namesakes || board.Payees[0].NameOnly || len(board.Payees[0].Items)+len(board.Payees[1].Items) != 3 {
+		t.Fatalf("two phones = %+v", board.Payees)
+	}
+	if said := tc.expenseNow(first).SameDay; said != nil {
+		t.Fatalf("same day of two people = %+v", said)
+	}
+	waiting := board.Payouts[0]
+	if !waiting.Changed || len(waiting.Items) != 1 {
+		t.Fatalf("the transfer started before the phones were known = %+v", waiting)
+	}
+	tc.payoutAction(waiting.ID, "paid", paidByTransfer, http.StatusConflict)
+	if payout := tc.payoutAction(waiting.ID, "refresh", nil, http.StatusOK).Payouts[0]; payout.Changed || payout.Total != 12000 {
+		t.Fatalf("refreshed = %+v", payout)
+	}
+	board = tc.startPayouts(first, second, third)
+	totals := []int64{}
+	for _, payout := range board.Payouts {
+		totals = append(totals, payout.Total)
+		tc.payoutAction(payout.ID, "paid", paidByTransfer, http.StatusOK)
+	}
+	if !slices.Equal(totals, []int64{12500, 9000}) {
+		t.Fatalf("transfers = %v", totals)
+	}
+	tc.expectUntold("two people", "陳師傅 12500", "陳師傅 9000")
+}
+
 func TestPayoutListMarksArchivedCases(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

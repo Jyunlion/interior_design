@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { Case, Warranty, WarrantyCheckin as WarrantyCheckinData } from '../../api/types.ts'
 import { formatNearDate } from '../../lib/format.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import { warrantyCheckinMessage } from '../../lib/warranty.ts'
@@ -23,7 +23,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
 
   useEffect(() => {
     if (targeted && loaded) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted, loaded])
 

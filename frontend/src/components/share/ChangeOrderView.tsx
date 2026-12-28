@@ -25,6 +25,7 @@ import { shareApi } from '../../api/share.ts'
 import { shareSignatureUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay } from '../../lib/dateText.ts'
+import { glideTo } from '../../lib/reveal.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
 
@@ -129,12 +130,12 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
   function handleDecided(view: ShareView) {
     setSubmitted(true)
     onUpdated(view)
-    top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    glideTo(top.current, { block: 'start' })
   }
 
   function startReject() {
     flushSync(() => setMode('reject'))
-    rejectForm.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    glideTo(rejectForm.current, { block: 'start' })
   }
 
   async function handleReject(event: FormEvent) {

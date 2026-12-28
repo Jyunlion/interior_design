@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AgendaLine } from '../api/types.ts'
 import { choosable } from '../lib/meetingAgenda.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
-import { scrollBehavior } from '../lib/reveal.ts'
+import { glideTo } from '../lib/reveal.ts'
 import { ownPurchaseText, priceDeltaText } from '../lib/selectionPrice.ts'
 import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../lib/viewerPhoto.ts'
@@ -28,7 +28,7 @@ function AgendaOptions({ line, busy, onChoose }: Props) {
 
   useEffect(() => {
     if (picked !== null) {
-      confirm.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'nearest' })
+      glideTo(confirm.current, { block: 'nearest' })
     }
   }, [picked])
 

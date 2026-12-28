@@ -26,7 +26,7 @@ import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SavedLine from '../SavedLine.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -350,7 +350,7 @@ function TradeCostVariance({ trades }: { trades: TradeProfit[] }) {
 
   useEffect(() => {
     if (targeted) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted])
 

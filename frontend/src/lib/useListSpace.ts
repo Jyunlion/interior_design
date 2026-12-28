@@ -13,7 +13,7 @@ export function useListSpace(text: string, spaces: string[], first: string | nul
     pick: (chosen: string) => setPicked(chosen),
     keep: () => {
       setLast(space)
-      setPicked(first)
+      setPicked((current) => (current === picked ? first : current))
     },
   }
 }

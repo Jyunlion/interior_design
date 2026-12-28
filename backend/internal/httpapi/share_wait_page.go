@@ -30,7 +30,7 @@ var (
 <main>
 <h1>請等一分鐘再試</h1>
 <p>` + messages["too many share reads"] + `。</p>
-<p>照片和檔案都還在，沒有壞掉。</p>
+<p>內容都還在，沒有壞掉。</p>
 <a href="">再試一次</a>
 </main>
 </body>

@@ -10,19 +10,21 @@ type SameDayPayments struct {
 	PayOn string `json:"payOn"`
 	Count int    `json:"count"`
 	Total int64  `json:"total"`
+
+	NameOnly bool `json:"nameOnly,omitempty"`
 }
 
 func (s *Store) uninvoicedPayments(ctx context.Context) ([]domain.UninvoicedPayment, error) {
 	payments := []domain.UninvoicedPayment{}
 	err := eachRow(ctx, s.db, "payments without an invoice",
-		`SELECT e.id, e.payee, e.amount, e.paid = 1, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
+		`SELECT e.id, e.case_id, e.trade, e.payee, e.amount, e.paid = 1, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
 		 FROM case_expenses e LEFT JOIN crew_claims k ON k.expense_id = e.id
 		 WHERE (e.paid = 0 OR e.paid_on = ?) AND btrim(e.invoice_no) = '' AND e.amount < ? AND `+notOfSample("e.case_id")+`
 		 ORDER BY e.id`, []any{s.today(), domain.AskBookkeeperFrom},
 		func(row rowScanner) error {
 			var payment domain.UninvoicedPayment
 			var expectedPayOn, claimRecordedAt string
-			if err := row.Scan(&payment.ExpenseID, &payment.Payee, &payment.Amount, &payment.Paid, &expectedPayOn, &claimRecordedAt); err != nil {
+			if err := row.Scan(&payment.ExpenseID, &payment.Place.CaseID, &payment.Place.Trade, &payment.Payee, &payment.Amount, &payment.Paid, &expectedPayOn, &claimRecordedAt); err != nil {
 				return err
 			}
 			if !payment.Paid {
@@ -39,7 +41,7 @@ func (s *Store) uninvoicedPayments(ctx context.Context) ([]domain.UninvoicedPaym
 func reachedSameDay(payments []domain.UninvoicedPayment, book domain.PayeeBook, today string) map[int64]*SameDayPayments {
 	reached := map[int64]*SameDayPayments{}
 	for id, day := range domain.ReachedTogether(payments, book, today) {
-		reached[id] = &SameDayPayments{PayOn: day.PayOn, Count: day.Count, Total: day.Total}
+		reached[id] = &SameDayPayments{PayOn: day.PayOn, Count: day.Count, Total: day.Total, NameOnly: day.NameOnly}
 	}
 	return reached
 }

@@ -122,6 +122,26 @@ describe('PayCrewsPage', () => {
     expect(screen.queryByText(/一次付 2 萬以上/)).toBeNull()
   })
 
+  it('warns before paying people merged by name only, and says so in the combined amount of a day', async () => {
+    const sameDay = { payOn: '2099-12-23', count: 2, total: 21000, nameOnly: true }
+    const items = [payableOf(1, '陳師傅', 12000, '2026-12-23', { mayWithhold: true, sameDay }), payableOf(2, '陳師傅', 3000, '2026-12-23', { caseId: 2, caseName: '林宅' })]
+    const { page } = open(boardOf({ payees: [payeeOf('陳師傅', items, { contactId: undefined, nameOnly: true })] }))
+    expect(await screen.findByText('不在通訊錄，只看名字算成同一位。不是同一位就點開分次付。')).toBeInTheDocument()
+    page.unmount()
+    open(boardOf({ payouts: [payoutOf(12, '陳師傅', items, { contactId: undefined, nameOnly: true })] }))
+    const card = await screen.findByRole('region', { name: '付給陳師傅' })
+    expect(card).toHaveTextContent('陳師傅不在通訊錄，這 2 筆只看名字算成同一位。不是同一位就先別轉')
+    expect(card).toHaveTextContent('（2 筆，只看名字算成同一位）')
+  })
+
+  it('does not store one account for two people of the same name', async () => {
+    open(boardOf({ payouts: [payoutOf(12, '陳師傅', chenItems, { contactId: undefined, namesakes: true })] }))
+    const card = await screen.findByRole('region', { name: '付給陳師傅' })
+    expect(card).toHaveTextContent('不只一位叫陳師傅')
+    expect(within(card).queryByRole('textbox')).toBeNull()
+    expect(within(card).getByRole('button', { name: /金額/ })).toBeInTheDocument()
+  })
+
   it('keeps claims that are not checked yet out of the choice and links to them', async () => {
     open({ ...choosing, pendingClaims: [{ id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000, person: 'name:阿國', personName: '阿國' }] })
     const claims = await screen.findByRole('region', { name: '師傅請款，還沒核對' })

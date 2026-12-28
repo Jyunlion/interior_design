@@ -18,7 +18,7 @@ import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { askClientMessage, furnishingTitle, keyedRooms, needsClientDates, placementBlocks, placementSummary, totalNotes, totals, totalText } from '../lib/furnishings.ts'
-import { scrollBehavior } from '../lib/reveal.ts'
+import { glideTo } from '../lib/reveal.ts'
 import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
@@ -126,7 +126,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
     if (!archived && !rows.isOpen(found.key)) {
       rows.open(found.key)
     }
-    document.getElementById(`furnishing-${found.key}`)?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+    glideTo(document.getElementById(`furnishing-${found.key}`), { block: 'center' })
   }
 
   const inputOf = ({ space, name, selectionId, itemId, clientBuys, budget }: Furnishing): FurnishingInput => ({ space, name, selectionId, itemId, clientBuys, budget })

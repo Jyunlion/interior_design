@@ -12,7 +12,7 @@ import SheetActionItem from '../components/sheet/SheetActionItem.tsx'
 import SheetActions from '../components/sheet/SheetActions.tsx'
 import SheetBar from '../components/sheet/SheetBar.tsx'
 import SurfaceRoom from '../components/SurfaceRoom.tsx'
-import { revealPanel, scrollBehavior } from '../lib/reveal.ts'
+import { revealPanel, glideTo } from '../lib/reveal.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
@@ -88,7 +88,7 @@ function SurfacesPage() {
     if (!editors.isOpen(surfaceRowKey(next))) {
       editors.open(surfaceRowKey(next))
     }
-    document.getElementById(`surface-${surfaceRowKey(next)}`)?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    glideTo(document.getElementById(`surface-${surfaceRowKey(next)}`), { block: 'start' })
   }
 
   const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />

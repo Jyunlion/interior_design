@@ -5179,9 +5179,11 @@ export type PhotoDimensionsCopyInput = { fromPhotoId: number }
 
 export type CrewBankAccount = { bankCode: string; bankName: string; accountNo: string; holder: string }
 
-export type PayoutPayee = { key: string; name: string; contactId?: number; bankAccount: CrewBankAccount | null; items: Payable[] }
+export type PayeeDoubts = { nameOnly?: boolean; namesakes?: boolean }
 
-export type Payout = {
+export type PayoutPayee = PayeeDoubts & { key: string; name: string; contactId?: number; bankAccount: CrewBankAccount | null; items: Payable[] }
+
+export type Payout = PayeeDoubts & {
   id: number
   name: string
   contactId?: number
@@ -5529,7 +5531,7 @@ export type UndoneCatalogAdjustment = { restored: CatalogPriceChange[]; kept: st
 
 export type PlacementKind = 'furniture' | 'curtain_install'
 
-export type SameDayPayments = { payOn: string; count: number; total: number }
+export type SameDayPayments = { payOn: string; count: number; total: number; nameOnly?: boolean }
 export type HandbookAudience = 'client' | 'crew'
 export type HandbookPart = 'photos' | 'materials' | 'cabinets' | 'doors' | 'aircons' | 'lights' | 'outlets' | 'furnishings' | 'sizes'
 export type HandbookChoices = { hiddenParts: HandbookPart[]; hiddenRooms: string[]; withOpen: boolean; withNeeds?: boolean }

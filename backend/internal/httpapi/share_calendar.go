@@ -24,8 +24,8 @@ func (a *api) registerShareCalendar(mux *http.ServeMux) {
 func (a *api) allowShareCalendarRead(w http.ResponseWriter, r *http.Request) bool {
 	allowed, wait := a.shareWrites.allow(limitKey{name: "share-ics-ip:" + clientIP(r), rule: calendarReadsPerIP})
 	if !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", messages["too many share writes"])
+		w.Header().Set("Cache-Control", "no-store")
+		refuseShareRead(w, r, wait)
 	}
 	return allowed
 }
