@@ -2481,3 +2481,4 @@ CREATE TABLE IF NOT EXISTS case_belongings (
     amounts TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS year_goal BIGINT NOT NULL DEFAULT 0;

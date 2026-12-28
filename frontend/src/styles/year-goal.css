@@ -1,0 +1,185 @@
+.year-goal > :is(.year-goal__side, .year-goal__main) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.year-story {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-block: 8px 0;
+}
+
+.year-story > p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.year-story > h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-story > h2 > span {
+  display: inline-block;
+}
+
+.year-tape {
+  margin: 0;
+}
+
+.year-tape__goal {
+  --goal: 100%;
+
+  display: block;
+  padding-right: calc(100% - var(--goal));
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: right;
+}
+
+.year-tape__goal--early {
+  padding-right: 0;
+  padding-left: var(--goal);
+  text-align: left;
+}
+
+.year-tape__track {
+  position: relative;
+  display: flex;
+  height: 36px;
+}
+
+.year-tape__track > span {
+  flex: none;
+}
+
+.year-tape__earned {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 11px, rgb(28 43 45 / 50%) 11px 12px) top / 100% 40% no-repeat,
+    var(--tape);
+}
+
+.year-tape__ahead {
+  background: var(--tape-soft);
+  border: 2px dashed var(--ink);
+  border-left: 0;
+}
+
+.year-tape__to-pay {
+  background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, var(--tape) 6px 14px);
+}
+
+.year-tape__gap {
+  display: flex;
+}
+
+.year-tape__gap > span {
+  flex: none;
+  border: 1.5px dashed var(--muted);
+  border-left-width: 0;
+}
+
+.year-tape__track > .year-tape__gap:first-child > span:first-child {
+  border-left-width: 1.5px;
+}
+
+.year-tape__track > .year-tape__line {
+  position: absolute;
+  inset-block: -4px;
+  width: 3px;
+  margin-left: -3px;
+  background: var(--ink);
+}
+
+.year-tape__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+}
+
+.year-tape__key {
+  padding-left: 20px;
+  position: relative;
+}
+
+.year-tape__key::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  background: var(--tape);
+}
+
+.year-tape__key--ahead::before {
+  background: var(--tape-soft);
+  border: 1.5px dashed var(--ink);
+}
+
+.year-tape__key--to-pay::before {
+  background: repeating-linear-gradient(-55deg, var(--ink) 0 3px, var(--tape) 3px 6px);
+}
+
+.year-tape__key--gap::before {
+  background: none;
+  border: 1.5px dashed var(--muted);
+}
+
+.year-tape__key dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.year-tape__key dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-goal-set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
+}
+
+.year-goal-set > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.year-goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 12px;
+  border-block: 1px solid var(--rule);
+}
+
+.year-goal-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.year-goal .group__aside {
+  margin-left: auto;
+}
+
+.year-goal div.group__item {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}

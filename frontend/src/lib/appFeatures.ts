@@ -27,6 +27,7 @@ const appFeatures: AppFeature[] = [
   { name: '對帳', to: '/money/reconcile', words: '銀行 網銀 匯款 收支' },
   { name: '月報', to: '/money/report', words: '每月 收支 報表' },
   { name: '現金流預估', to: '/money/cash-flow', words: '現金 收支 週轉 試算 再接一案 撐得住' },
+  { name: '今年賺到哪了', to: '/money/goal', words: '年度目標 目標 今年賺多少 想賺多少 還差幾案 要不要接 降價 年收入 賺多少' },
   { name: '工作室開銷', to: '/money/studio-costs', words: '固定開銷 房租 助理 薪水 勞健保 軟體 支出' },
   { name: '營業稅期別', to: '/money/tax', words: '發票 報稅 營業稅 401' },
   { name: '年度收支總表', to: '/money/year', words: '整年 收支 報表' },

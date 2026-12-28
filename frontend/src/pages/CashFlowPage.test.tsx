@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CashBalance, CashFlow, Workload } from '../api/types.ts'
+import type { CashBalance, CashFlow, Workload, YearGoal } from '../api/types.ts'
 import { announceRecorded } from '../lib/recorded.ts'
 import { keepTrial } from '../lib/useCashTrial.ts'
 import CashFlowPage from './CashFlowPage.tsx'
@@ -91,6 +91,25 @@ const workload: Workload = {
   habits: { costPercent: 80, costCases: 0, weeks: 12, weekCases: 0, installments: [], installmentCases: 0, materialPermille: 300, crewPaid: steady, materialPaid: steady, paidCases: 0 },
 }
 
+const year: YearGoal = {
+  year: '2026',
+  today: '2026-12-09',
+  goal: 1000000,
+  issuesInvoices: true,
+  earned: 700000,
+  byYearEnd: 800000,
+  studioCostsPaid: 0,
+  studioCostsAhead: 0,
+  newCaseWeeks: 12,
+  newCaseFinishOn: '2027-03-02',
+  designFees: { received: 0, asked: 0, unasked: 0 },
+  done: [],
+  inHand: [],
+  nextYear: [],
+  unsure: [],
+  usual: { profit: 0, cases: 0, finished: false },
+}
+
 function renderPage(path = '/money/cash-flow') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -114,6 +133,9 @@ describe('CashFlowPage', () => {
       const headers = { 'Content-Type': 'application/json' }
       if (url === '/api/workload') {
         return Promise.resolve(Response.json(workload))
+      }
+      if (url === '/api/year-goal') {
+        return Promise.resolve(Response.json(year))
       }
       if (url === '/api/cash-flow?days=182') {
         return longFails ? Promise.resolve(Response.json({ error: '伺服器忙碌' }, { status: 500 })) : Promise.resolve(Response.json({ ...longFlow, balance }))
@@ -314,12 +336,15 @@ describe('CashFlowPage', () => {
     expect(card).toHaveTextContent('成本占 70%，分 2 期 40/60')
     expect(card).toHaveTextContent('成本：你填的')
     expect(await within(card).findByText('1,200,000')).toBeInTheDocument()
+    expect(await within(card).findByText(/^這案 2027\/4\/2 才做完，大概賺 30\s萬，算明年的；今年還是大概留下 80\s萬。/)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: '今年賺到哪了 ›' })).toHaveAttribute('href', '/money/goal')
     expect(answer()).toHaveTextContent('不接的話，12/16 最多差 NT$ 50,000。')
     expect(screen.getByRole('img', { name: /^試算：未來 182 天.*2\/7 以後只看大概.*原本最低/ })).toBeInTheDocument()
     expect(screen.getByText('原本', { selector: '.cash-picture__key--original' })).toBeInTheDocument()
 
     fireEvent.click(within(card).getByRole('switch', { name: '把「張宅」算進來' }))
     expect(card).toHaveTextContent('先不算')
+    expect(within(card).queryByText(/算明年的/)).not.toBeInTheDocument()
     expect(answer()).not.toHaveTextContent('不接的話')
     fireEvent.click(within(card).getByRole('switch'))
     expect(answer()).toHaveTextContent('不接的話')

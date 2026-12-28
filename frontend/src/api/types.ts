@@ -5802,3 +5802,27 @@ export type DesignBoardEntry = {
 }
 
 export type DesignBoard = { cases: DesignBoardEntry[] }
+export type YearGoalInput = { amount: number }
+
+export type YearCaseUnsure = 'few_expenses' | 'no_costs' | 'no_finish' | 'no_acceptance' | 'no_quote'
+
+export type YearCase = { caseId: number; caseName: string; completed: boolean; on: string; profit: number; atMost: boolean; unsure?: YearCaseUnsure }
+
+export type YearGoal = {
+  year: string
+  today: string
+  goal: number
+  issuesInvoices: boolean
+  earned: number
+  byYearEnd: number
+  studioCostsPaid: number
+  studioCostsAhead: number
+  newCaseWeeks: number
+  newCaseFinishOn: string
+  designFees: { received: number; asked: number; unasked: number }
+  done: YearCase[]
+  inHand: YearCase[]
+  nextYear: YearCase[]
+  unsure: YearCase[]
+  usual: { profit: number; cases: number; finished: boolean }
+}

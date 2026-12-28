@@ -102,6 +102,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "驗收前", "forClient": true, "items": []string{"確認驗收時間"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/cash-balance", map[string]any{"amount": 200000}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/year-goal", map[string]any{"amount": 1200000}, http.StatusOK, nil)
 	rent := tc.addStudioCost(store.StudioCostInput{Name: "房租", Amount: 35000, Day: 5, EveryMonths: 1, FromMonth: "2026-11"})
 	tc.payStudioCost(rent, "2026-11", 30000)
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
@@ -521,6 +522,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["studio_profile"], "brand_color", "#27415e") {
 		t.Fatalf("seed data must include a studio colour, got %s", tables["studio_profile"])
+	}
+	if !strings.Contains(string(tables["studio_profile"]), `"year_goal":1200000`) {
+		t.Fatalf("seed data must include what the designer wants to earn, got %s", tables["studio_profile"])
 	}
 	if wording, err := json.Marshal(seededMessageStyle); err != nil || !anyRowContains(t, tables["studio_profile"], "message_style", string(wording)) {
 		t.Fatal("seed data must include the designer's own message wording")

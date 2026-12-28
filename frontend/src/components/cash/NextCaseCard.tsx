@@ -5,6 +5,7 @@ import { halfYearPath } from '../../lib/halfYear.ts'
 import { assumptionText, laterText, planText, type NextCase } from '../../lib/nextCase.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import PlanBasis from './PlanBasis.tsx'
+import YearEffect from './YearEffect.tsx'
 
 type Props = {
   change: TrialChange
@@ -46,6 +47,7 @@ function NextCaseCard({ change, plan, result: { flow, nextCase }, waiting, faile
           {later && <span className="muted">{later}</span>}
         </p>
       )}
+      {plan.on && <YearEffect plan={plan} />}
       <div className="next-case__actions">
         <Link to={halfYearPath()} state={{ back: '/money/cash-flow' }}>那幾個月會不會太滿 ›</Link>
         <button type="button" className="button button--quiet button--small" aria-label={`改「${plan.name}」的試算`} onClick={onEdit}>

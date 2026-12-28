@@ -68,6 +68,7 @@ var designerPageSources = map[string]string{
 	"/money/payees":                           "src/pages/PayeeAnnualPage.tsx",
 	"/money/year-end":                         "src/pages/YearEndCheckPage.tsx",
 	"/money/cash-flow":                        "src/pages/CashFlowPage.tsx",
+	"/money/goal":                             "src/pages/YearGoalPage.tsx",
 	"/money/studio-costs":                     "src/pages/StudioCostsPage.tsx",
 	"/money/reconcile":                        "src/pages/BankReconcilePage.tsx",
 	"/schedule":                               "src/pages/SchedulePage.tsx",

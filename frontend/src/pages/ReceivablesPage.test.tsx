@@ -848,6 +848,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     stubMoney(false)
     expect(await screen.findByRole('link', { name: '年度總表' })).toHaveAttribute('href', '/money/year')
     expect(screen.getByRole('link', { name: '付款對象' })).toHaveAttribute('href', '/money/payees')
+    expect(screen.getByRole('link', { name: '今年賺到哪了' })).toHaveAttribute('href', '/money/goal')
   })
 
   it('offers the year-end close check from November to February', async () => {

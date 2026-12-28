@@ -372,6 +372,7 @@ test('money, crew and studio pages have no serious or critical WCAG 2.2 AA viola
     await page.getByRole('button', { name: `編輯：房租${suffix}` }).click()
     await designer.check('編輯工作室開銷')
     await apiCall(page, 'DELETE', `/studio-costs/${rentId}`)
+    await designer.open('今年賺到哪了', '/money/goal')
     await designer.open('師傅通訊錄', '/crews')
     await designer.open('一位師傅', `/crews/${contact.id}`)
   })

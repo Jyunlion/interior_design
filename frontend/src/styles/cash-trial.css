@@ -344,3 +344,7 @@
   min-height: 44px;
   margin-top: 6px;
 }
+
+.next-case__year > a {
+  white-space: nowrap;
+}
