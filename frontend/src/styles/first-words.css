@@ -1,0 +1,25 @@
+.first-words {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.first-word {
+  display: flex;
+  gap: 8px;
+}
+
+.first-word__fields {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.first-word__fields > :first-child {
+  grid-column: 1 / -1;
+}

@@ -70,7 +70,7 @@ type CaseLead struct {
 	BudgetText       string
 	MovedAt          time.Time
 	MovedOn          string
-	OpenRequests     int
+	Replies          CaseSummary
 	OpenQuote        *Quote
 	Estimate         *EstimateBrief
 	DesignStage      DesignStageFacts
@@ -207,6 +207,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		     (SELECT MAX(lm.sent_date) FROM line_messages lm WHERE lm.case_id = c.id AND lm.sent_date <= ?)), ''),
 		   EXISTS (SELECT 1 FROM `+siteVisits+` ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
 		   (SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = c.id AND cr.status = ?),
+		   `+leadAppointmentRequests+`, `+leadReplies+`,
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
 		   `+quoteStatusBriefs+`, `+selectionStatusBriefs+`, `+givenEstimateBrief+`,
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
@@ -231,16 +232,20 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var lead CaseLead
 	var movedAt string
-	var openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
+	var openRequests, appointmentRequests int
+	var replies, openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
 	var stage designStageScan
 	var needs, outlets, cabinets, lights, doors, aircons listShareScan
-	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
+	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &openRequests, &appointmentRequests, &replies,
 		&openQuote, &proposals, &agreements, &quotes, &selections, &estimate, &appointment, &lead.NextDesignStepOn, &stepsDue}
 	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets(), lights.targets(), doors.targets(), aircons.targets())...)
 	if err != nil {
 		return CaseLead{}, err
 	}
 	lead.MovedAt = mustParseTime(movedAt)
+	if lead.Replies, err = repliesOf(replies, openRequests, appointmentRequests); err != nil {
+		return CaseLead{}, err
+	}
 	lead.Sources.NeedsShare, lead.Sources.OutletsShare, lead.Sources.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
 	lead.Sources.LightsShare = lights.share()
 	lead.Sources.DoorsShare = doors.share()

@@ -2886,6 +2886,8 @@ export type LeadActionKind =
   | 'remind_client'
   | 'answer_client'
 
+export type LeadReplyAbout = 'needs' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons' | 'item_sizes' | 'selections' | 'appointments'
+
 export type LeadKind = 'intake' | 'case'
 
 export type Lead = {
@@ -2902,7 +2904,7 @@ export type Lead = {
   budget?: number
   budgetText?: string
   estimate?: EstimateRange
-  action: { kind: LeadActionKind; targetId?: number }
+  action: { kind: LeadActionKind; targetId?: number; about?: LeadReplyAbout }
   nextStep?: DesignStageStep
   intakeAnswered?: boolean
   reminder?: CaseClientTodo
@@ -3920,6 +3922,7 @@ export type NeedList = {
   sentAt: string | null
   rooms: string[]
   intake: { spaces: string; lifestyle: IntakeLifestyle }
+  caseNotes?: string
   things?: LandingThing[]
 }
 

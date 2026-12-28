@@ -148,7 +148,7 @@ func boardEntryOf(c store.DesignBoardCase, day time.Time) (boardEntry, bool, err
 	} else if len(waiting) > 0 && !designerHasWork {
 		entry.WaitingFor = leadWaitsForClient
 	}
-	if clientReplied(c.Summary) {
+	if entry.Lead == nil && clientReplied(c.Summary) {
 		entry.WaitingFor = leadWaitsForDesigner
 	}
 	entry.countDays(c, waiting, day)

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -378,5 +379,33 @@ func TestFactsAboutTheHomeAreSharedButNeverPlanned(t *testing.T) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/needs/%d", tower.ID), needInput("客廳", "已經有貓跳台", store.NeedFact), http.StatusOK, nil)
 	if fact := tc.needNamed(caseID, "已經有貓跳台"); fact.Status != store.NeedOpen || fact.SkipReason != "" {
 		t.Fatalf("a need turned into a fact = %+v", fact)
+	}
+}
+
+func TestNeedsListBringsWhatWasWrittenWhenTheCaseWasMade(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	if list := tc.needs(caseID); list.CaseNotes != "" {
+		t.Fatalf("notes = %q", list.CaseNotes)
+	}
+	tc.updateCase(caseID, func(input *store.CaseInput) { input.Notes = "常下廚\n想要大餐桌、\"很多\"收納" })
+	if list := tc.needs(caseID); list.CaseNotes != "常下廚\n想要大餐桌、\"很多\"收納" {
+		t.Fatalf("notes = %q", list.CaseNotes)
+	}
+	first := needInput("餐廳", "大餐桌", store.NeedWant)
+	first.SourceKey = "case:想要大餐桌"
+	reworded := first
+	reworded.Text = "六人大餐桌"
+	tc.addNeeds(caseID, first)
+	tc.addNeeds(caseID, reworded)
+	if list := tc.needs(caseID); len(list.Needs) != 1 || list.Needs[0].Text != "大餐桌" {
+		t.Fatalf("tapping twice made %+v", list.Needs)
+	}
+	var raw json.RawMessage
+	tc.anonymous().do(http.MethodGet, "/api/share/"+tc.shareNeeds(caseID), nil, http.StatusOK, &raw)
+	if strings.Contains(string(raw), "常下廚") {
+		t.Fatal("the client link shows the case notes")
 	}
 }

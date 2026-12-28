@@ -69,7 +69,8 @@ describe('needs list', () => {
 
   it('words a dislike as something to avoid, never as something to have', () => {
     const dislike = need(5, { text: '不要開放式廚房' })
-    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '不要' })
+    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '一定不要' })
+    expect(needBadge({ ...dislike, priority: 'want' })).toEqual({ tone: 'avoid', label: '不要' })
     expect(needStatusLabel(dislike, 'planned')).toBe('已避開')
     expect(needStatusLabel(dislike, 'skipped')).toBe('避不開')
     expect(needBadge(need(1))).toEqual({ tone: 'must', label: '一定要' })
@@ -78,8 +79,20 @@ describe('needs list', () => {
     expect(needBadge({ text: '有預算再做的不鏽鋼檯面', priority: 'budget' }).label).toBe('有預算再做')
   })
 
+  it('keeps the chosen importance when a sentence starting with 不要 also asks for something', () => {
+    for (const text of ['不要電視牆，放大餐桌', '不要電視牆改放大餐桌', '不要電視牆 放大餐桌', '不要浴缸，要淋浴間', '不要浴缸要淋浴間', '不想要隔間，想要開放式', '不要忘記留掃地機器人的位置']) {
+      expect([text, needBadge({ text, priority: 'must' }).label, needBadge({ text, priority: 'want' }).label, needStatusLabel({ text, priority: 'must' }, 'planned')]).toEqual([text, '一定要', '想要', '已排進設計'])
+    }
+    for (const text of ['不要開放式廚房', '不要玻璃，怕小孩撞到', '不要大理石、不要亮面', '不要 IKEA 系統櫃', '避免直吹，不想對著床']) {
+      expect([text, needBadge({ text, priority: 'must' }).label, needStatusLabel({ text, priority: 'must' }, 'planned')]).toEqual([text, '一定不要', '已避開'])
+    }
+    expect(needBadge({ text: '不要浴缸', priority: 'budget' }).label).toBe('有預算再做')
+    expect(needStatusLabel({ text: '不要浴缸', priority: 'budget' }, 'planned')).toBe(needStatusLabel({ text: '不要浴缸', priority: 'want' }, 'planned'))
+    expect(needChanges([line(1, { text: '不要浴缸' })], [line(1, { text: '不要浴缸', priority: 'want' })])).toEqual(['「客廳：不要浴缸」從「一定不要」改成「不要」'])
+  })
+
   it('names what the open musts are', () => {
     const dislike = need(5, { text: '不要開放式廚房' })
-    expect([mustsText([need(1)]), mustsText([dislike]), mustsText([need(1), dislike])]).toEqual(['「一定要」', '「不要」', '「一定要」和「不要」'])
+    expect([mustsText([need(1)]), mustsText([dislike]), mustsText([need(1), dislike])]).toEqual(['「一定要」', '「一定不要」', '「一定要」和「一定不要」'])
   })
 })

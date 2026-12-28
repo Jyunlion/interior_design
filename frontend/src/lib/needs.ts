@@ -23,14 +23,25 @@ export function priorityLabel(priority: NeedPriority): string {
   return needKinds.find(({ key }) => key === priority)?.label ?? ''
 }
 
-const avoidedStart = /^(不要|不喜歡|不想|避免|討厭)/
+const avoidedStart = /^(?:不要(?!忘)|不喜歡|不想|避免|討厭)\s*/
+export const reasonStart = /^(?:因為|因|怕|會|太|很|容易|不好|不然|免得|以免|擔心|覺得)/
+const askInside = /.{2,}(?:\s(?:要|想|放|做|改|換|裝|留|加|用|希望|但)|改成|改放|改做|改用|改裝|改為|換成|換做|而是|但要|想要|希望|(?<![不需重主必只])要(?!求))/
 
-export function isAvoided({ text, priority }: Pick<NeedLine, 'text' | 'priority'>): boolean {
-  return (priority === 'must' || priority === 'want') && avoidedStart.test(text.trim())
+function onlyAvoids(text: string): boolean {
+  const [first, ...others] = text.trim().split(/[，,。；;！!\n]+/).map((part) => part.trim()).filter(Boolean)
+  const avoided = avoidedStart.test(first ?? '') && !askInside.test(first.replace(avoidedStart, ''))
+  return avoided && others.every((part) => avoidedStart.test(part) || reasonStart.test(part))
 }
 
+export function isAvoided({ text, priority }: Pick<NeedLine, 'text' | 'priority'>): boolean {
+  return priority !== 'fact' && onlyAvoids(text)
+}
+
+const avoidedLabels: Partial<Record<NeedPriority, string>> = { must: '一定不要', want: '不要' }
+
 export function needBadge(need: Pick<NeedLine, 'text' | 'priority'>): { tone: string; label: string } {
-  return isAvoided(need) ? { tone: 'avoid', label: '不要' } : { tone: need.priority, label: priorityLabel(need.priority) }
+  const avoidedLabel = isAvoided(need) && avoidedLabels[need.priority]
+  return avoidedLabel ? { tone: 'avoid', label: avoidedLabel } : { tone: need.priority, label: priorityLabel(need.priority) }
 }
 
 export function plannedLabel(need: Pick<NeedLine, 'text' | 'priority'>): string {
@@ -47,7 +58,7 @@ export function needStatusLabel(need: Pick<NeedLine, 'text' | 'priority'>, statu
 
 export function mustsText(musts: Pick<NeedLine, 'text' | 'priority'>[]): string {
   const avoided = musts.filter(isAvoided).length
-  return [avoided < musts.length && '「一定要」', avoided > 0 && '「不要」'].filter(Boolean).join('和')
+  return [avoided < musts.length && '「一定要」', avoided > 0 && '「一定不要」'].filter(Boolean).join('和')
 }
 
 type Placed = Pick<NeedLine, 'space' | 'text'>
@@ -104,7 +115,7 @@ function lineChanges(before: NeedLine, after: NeedLine): string[] {
     changes.push(`「${after.text}」從${before.space}移到${after.space}`)
   }
   if (before.priority !== after.priority) {
-    changes.push(`「${needTitle(after)}」從「${priorityLabel(before.priority)}」改成「${priorityLabel(after.priority)}」`)
+    changes.push(`「${needTitle(after)}」從「${needBadge({ ...after, priority: before.priority }).label}」改成「${needBadge(after).label}」`)
   }
   if (before.skipReason !== after.skipReason) {
     changes.push(after.skipReason ? `「${needTitle(after)}」${skippedLabel(after)}：${after.skipReason}` : `「${needTitle(after)}」改成會${isAvoided(after) ? '避開' : '做'}`)

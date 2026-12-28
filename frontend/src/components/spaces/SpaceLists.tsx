@@ -4,7 +4,7 @@ import { isRequested, makingText, sizeText } from '../../lib/cabinets.ts'
 import { clientItemStatusLabels } from '../../lib/clientItems.ts'
 import { formatMoney, formatQuantity, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { gapsText, specText } from '../../lib/itemSizes.ts'
-import { isAvoided, needBadge, needStatusLabel } from '../../lib/needs.ts'
+import { needBadge, needStatusLabel } from '../../lib/needs.ts'
 import { heightText, heightUndecided, outletCount, requestedKind } from '../../lib/outlets.ts'
 import { photoDay } from '../../lib/photoSpots.ts'
 import { itemPath } from '../../lib/planPins.ts'
@@ -70,7 +70,7 @@ function Needs({ caseId, view: { sheet } }: Props) {
         <SpaceRow
           key={need.id}
           to={fromSpace(`${listPath('needs', caseId)}?item=${need.id}`, sheet.name)}
-          label={need.priority === 'want' || isAvoided(need) ? '' : needBadge(need).label}
+          label={need.priority === 'want' ? '' : needBadge(need).label}
           title={need.text}
           detail={[need.clientNote]}
           state={isDecision(need) && need.status === 'open' ? needStatusLabel(need, 'open') : ''}

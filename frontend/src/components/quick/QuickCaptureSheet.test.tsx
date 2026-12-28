@@ -285,6 +285,37 @@ describe('quick capture', () => {
     expect(screen.queryByRole('button', { name: '記支出' })).toBeNull()
   })
 
+  it('still shows what was not saved when no case is open, and lets her finish it', async () => {
+    saveQuickDraft({ ...newQuickDraft('todo', { id: 9, name: '已封存的張宅' }, today), value: { title: '問磁磚顏色' } })
+    server.cases = []
+    openPage()
+    expect(plus()).toHaveAccessibleName('快速新增，1 筆還沒存')
+    fireEvent.click(plus())
+    expect(await screen.findByText('先新增案件，才能記日誌、支出和待辦。')).toBeInTheDocument()
+    const unsaved = within(screen.getByRole('region', { name: '還沒存進系統' }))
+    expect(unsaved.getByText('待辦・問磁磚顏色')).toBeInTheDocument()
+    fireEvent.click(unsaved.getByRole('button', { name: '繼續：已封存的張宅 待辦' }))
+    expect(await screen.findByLabelText('新增待辦')).toHaveValue('問磁磚顏色')
+    press('存到 已封存的張宅')
+    expect(await screen.findByText('✓ 已存到 已封存的張宅')).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject({ path: '/cases/9/quick-records' })
+    expect(plus()).toHaveAccessibleName('快速新增')
+  })
+
+  it('moves an unsaved record to the only open case when its own case is closed', async () => {
+    saveQuickDraft({ ...newQuickDraft('todo', { id: 9, name: '已封存的張宅' }, today), value: { title: '問磁磚顏色' } })
+    server.cases = [cases[0]]
+    openPage()
+    await openSheet()
+    press('繼續：已封存的張宅 待辦')
+    await screen.findByLabelText('新增待辦')
+    press(/換案件/)
+    fireEvent.click(within(screen.getByRole('list', { name: '選案件' })).getByRole('button', { name: '大安陳宅' }))
+    press('存到 大安陳宅')
+    await screen.findByText('✓ 已存到 大安陳宅')
+    expect(sent.at(-1)).toMatchObject({ path: '/cases/1/quick-records' })
+  })
+
   it('leads to the angles not photographed today, only in a case that has some', async () => {
     const angle = (id: number, name: string, takenOn: string) => ({ id, caseId: 1, name, photos: [{ id: id * 10, takenOn }], pair: null })
     server.spots = [angle(1, '客廳', '2020-01-02'), angle(2, '主臥', today), angle(3, '廚房', '2020-01-02')]

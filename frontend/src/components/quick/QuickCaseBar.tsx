@@ -40,14 +40,15 @@ export function CasePicker({ cases, chosen, onChoose }: Pick<Props, 'cases' | 'o
 
 function QuickCaseBar({ cases, chosen, picking, shortcuts, onPicking, onChoose }: Props) {
   const others = shortcuts && !picking ? cases.filter((c) => c.today && c.id !== chosen?.id).slice(0, shortcutsShown) : []
+  const canChange = cases.some((c) => c.id !== chosen?.id)
   return (
     <>
-      <button type="button" className="quick-case" aria-expanded={picking} disabled={cases.length < 2} onClick={() => onPicking(!picking)}>
+      <button type="button" className="quick-case" aria-expanded={picking} disabled={!canChange} onClick={() => onPicking(!picking)}>
         <span className="quick-case__main">
           <span className="muted">記到{chosen?.today && `（${chosen.today}）`}</span>
           <strong className="quick-case__name">{chosen?.name ?? '讀取案件…'}</strong>
         </span>
-        {cases.length > 1 && <span className="quick-case__change">{picking ? '收合' : '換案件'}</span>}
+        {canChange && <span className="quick-case__change">{picking ? '收合' : '換案件'}</span>}
       </button>
       {others.length > 0 && (
         <div className="quick-case__others" role="group" aria-label="今天的其他案件">

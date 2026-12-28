@@ -57,7 +57,16 @@ const (
 type leadAction struct {
 	Kind     leadActionKind `json:"kind"`
 	TargetID int64          `json:"targetId,omitempty"`
+	About    leadReplyAbout `json:"about,omitempty"`
 }
+
+type leadReplyAbout string
+
+const (
+	replyOnItemSizes    leadReplyAbout = "item_sizes"
+	replyOnSelections   leadReplyAbout = "selections"
+	replyOnAppointments leadReplyAbout = "appointments"
+)
 
 type lead struct {
 	Kind       store.LeadKind `json:"kind"`
@@ -227,10 +236,44 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	if step == leadQuoteSent && c.OpenQuote.DesignCreditOutdated {
 		result.WaitingFor, result.Action, result.Reminder = leadWaitsForDesigner, leadAction{Kind: leadOpenQuote, TargetID: c.OpenQuote.ID}, nil
 	}
-	if c.OpenRequests > 0 {
-		result.WaitingFor, result.Action, result.Reminder = leadWaitsForDesigner, leadAction{Kind: leadAnswerClient}, nil
+	if clientReplied(c.Replies) && (result.WaitingFor == leadWaitsForClient || clientWaitsForAnswer(c.Replies)) {
+		result.WaitingFor, result.Action, result.Reminder = leadWaitsForDesigner, answerClient(c.Replies), nil
 	}
 	return result.ranked(result.Reminder != nil, today)
+}
+
+func clientWaitsForAnswer(replies store.CaseSummary) bool {
+	return replies.OpenClientRequests+len(replies.ListsAsked) > 0
+}
+
+func answerClient(replies store.CaseSummary) leadAction {
+	if replies.OpenClientRequests > 0 {
+		return leadAction{Kind: leadAnswerClient}
+	}
+	if len(replies.ListsAsked) > 0 {
+		return leadAction{Kind: leadAnswerClient, About: leadReplyAbout(replies.ListsAsked[0])}
+	}
+	if len(replies.ProposalsAsked) > 0 {
+		return leadAction{Kind: leadOpenProposal, TargetID: replies.ProposalsAsked[0]}
+	}
+	for _, reply := range []struct {
+		waiting int
+		about   leadReplyAbout
+	}{
+		{replies.AppointmentRequests, replyOnAppointments},
+		{replies.NeedsToReview, leadReplyAbout(store.ShareNeeds)},
+		{replies.OutletsToReview, leadReplyAbout(store.ShareOutlets)},
+		{replies.CabinetsToReview, leadReplyAbout(store.ShareCabinets)},
+		{replies.LightsToReview, leadReplyAbout(store.ShareLights)},
+		{replies.DoorsToReview, leadReplyAbout(store.ShareDoors)},
+		{replies.AirconsToReview, leadReplyAbout(store.ShareAircons)},
+		{replies.SizesToReview, replyOnItemSizes},
+	} {
+		if reply.waiting > 0 {
+			return leadAction{Kind: leadAnswerClient, About: reply.about}
+		}
+	}
+	return leadAction{Kind: leadAnswerClient, About: replyOnSelections}
 }
 
 func (l lead) onDesignStage(stage designStage) lead {

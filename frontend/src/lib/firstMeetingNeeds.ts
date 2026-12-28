@@ -1,7 +1,7 @@
 import type { FirstMeeting, FirstMeetingAnswer, FirstMeetingFields, NeedInput, NeedPriority } from '../api/types.ts'
 import { wholeHome } from './clientList.ts'
 import {
-  budgetAmount, buildingOptions, childCareOptions, elderCareOptions, hasAnswer, intakeWithout, type MeetingAnswers, meetingQuestions, ownQuestion, peopleOf, pickedLabels, problemOptions, readArea,
+  answerText, budgetAmount, buildingOptions, childCareOptions, elderCareOptions, hasAnswer, intakeWithout, noneOfThese, type MeetingAnswers, meetingQuestions, ownQuestion, peopleOf, pickedLabels, problemOptions, readArea,
   spaceOptions, workHomeOptions,
 } from './firstMeeting.ts'
 import { formatBudget } from './intakeBudget.ts'
@@ -12,13 +12,16 @@ import { formatPlanDay } from './plannedDates.ts'
 
 const careSpaces: Record<string, string> = { rail: '浴室', slip: '浴室', desk: '小孩房' }
 const comfortProblems = ['dark', 'noise', 'sockets']
-const oneAnswerTopics = ['adults', 'children', 'elders', 'cooking', 'stylesLiked', 'stylesDisliked', 'workHome', 'building']
+const movingTexts: Record<string, string> = { newYear: '想在過年前搬進去', flexible: '不急著搬進去' }
+const oneAnswerTopics = ['adults', 'children', 'elders', 'cooking', 'stylesLiked', 'stylesDisliked', 'workHome', 'building', 'moveIn', 'handover']
 
 export type MeetingConflict = { what: string; listed: string; asked: string }
 
 export type MeetingFill = { field: keyof FirstMeetingFields; label: string; text: string; value: number | string }
 
-export type MeetingOutcome = { needs: NeedInput[]; fills: MeetingFill[]; conflicts: MeetingConflict[] }
+export type KeptAnswer = { ask: string; text: string }
+
+export type MeetingOutcome = { needs: NeedInput[]; fills: MeetingFill[]; conflicts: MeetingConflict[]; kept: KeptAnswer[] }
 
 function topicOf(sourceKey: string): string {
   return /^(?:intake|meeting):([^=]+)/.exec(sourceKey)?.[1] ?? ''
@@ -56,6 +59,8 @@ function meetingNeeds(meeting: FirstMeeting, answers: MeetingAnswers): NeedInput
   const buildingRules = building ? [...pickedLabels({ options: buildingOptions }, building), building.note.trim()].filter(Boolean).join('、') : ''
   const working = workHomeOptions.find(({ key }) => key !== 'never' && picked('workHome').includes(key))
 
+  const moving = movingTexts[picked('moveIn')[0]]
+
   return [
     ...(people.adults > 0 ? [needFrom('meeting', 'adults', wholeHome, `大人 ${people.adults} 位同住`, 'fact')] : []),
     ...lifestyleNeeds(
@@ -87,6 +92,9 @@ function meetingNeeds(meeting: FirstMeeting, answers: MeetingAnswers): NeedInput
     ...written('storage', () => 'want'),
     ...(working ? [needFrom('meeting', 'workHome', wholeHome, `${working.label}在家工作`, 'fact')] : []),
     ...written('workHome', () => 'want'),
+    ...(moving ? [needFrom('meeting', 'moveIn', wholeHome, moving, 'fact')] : []),
+    ...written('moveIn', fact),
+    ...(picked('handover').includes('living') ? [needFrom('meeting', 'handover', wholeHome, '現在住在裡面', 'fact')] : []),
     ...written('stylesLiked', () => 'want'),
     ...written('stylesDisliked', () => 'must'),
   ].map(withAnswerInKey)
@@ -128,6 +136,22 @@ function caseFills(meeting: FirstMeeting, answers: MeetingAnswers, today: string
   }
 }
 
+function answerParts(answer: FirstMeetingAnswer): FirstMeetingAnswer[] {
+  const nothing = { ...answer, picked: [], value: '', note: '' }
+  return [...answer.picked.filter((pick) => pick !== noneOfThese).map((pick) => ({ ...nothing, picked: [pick] })), { ...nothing, value: answer.value }, { ...nothing, note: answer.note }].filter(hasAnswer)
+}
+
+function keptAnswers(meeting: FirstMeeting, answers: MeetingAnswers, today: string): KeptAnswer[] {
+  const blankCase = { ...meeting, case: { ...meeting.case, budget: 0, areaPing: 0, startOn: '', finishOn: '' } }
+  const goesOn = (part: MeetingAnswers) => meetingNeeds(meeting, part).length + ownNeeds(meeting, part).length + caseFills(blankCase, part, today).fills.length > 0
+  return meetingQuestions(meeting, answers).flatMap((question) => {
+    const answer = answers[question.key]
+    const kept = hasAnswer(answer) ? answerParts(answer).filter((part) => !goesOn({ [question.key]: part })) : []
+    const text = kept.map((part) => answerText(question, part)).filter(Boolean).join('、')
+    return text ? [{ ask: question.ask, text }] : []
+  })
+}
+
 export function meetingOutcome(meeting: FirstMeeting, answers: MeetingAnswers, today: string): MeetingOutcome {
   const intake = intakeWithout(meeting.intake, answers)
   const relevant = meetingQuestions(meeting, answers).map(({ key }) => key)
@@ -145,7 +169,7 @@ export function meetingOutcome(meeting: FirstMeeting, answers: MeetingAnswers, t
   }
   const survey = needSuggestions({ needs: meeting.needs, rooms: meeting.rooms, intake })
   const { fills, conflicts: onCase } = caseFills(meeting, asked, today)
-  return { needs: notListed([...needs, ...survey], []), fills, conflicts: [...onCase, ...conflicts] }
+  return { needs: notListed([...needs, ...survey], []), fills, conflicts: [...onCase, ...conflicts], kept: keptAnswers(meeting, asked, today) }
 }
 
 export type ReviewChoices = { flipped: string[]; priorities: Record<string, NeedPriority>; dates: Partial<Record<keyof FirstMeetingFields, string>> }

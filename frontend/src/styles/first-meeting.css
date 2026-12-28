@@ -122,7 +122,8 @@
   width: 10.5rem;
 }
 
-.ask-conflicts {
+.ask-conflicts,
+.ask-kept {
   display: flex;
   flex-direction: column;
   gap: 8px;

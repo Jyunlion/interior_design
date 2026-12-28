@@ -223,6 +223,8 @@ const landingThingsQuery = `
 const (
 	landedRow LandingKind = "landed"
 	intakeRow LandingKind = "intake"
+
+	caseNotesRow LandingKind = "case_notes"
 )
 
 const landedNeedsQuery = `SELECT '` + string(landedRow) + `', l.id, json_build_object('id', l.id, 'needId', l.need_id, 'caseId', l.case_id, 'kind', l.kind, 'targetId', l.target_id, 'space', l.space, 'name', l.name,
@@ -230,6 +232,8 @@ const landedNeedsQuery = `SELECT '` + string(landedRow) + `', l.id, json_build_o
 
 const newestIntakeQuery = `SELECT '` + string(intakeRow) + `', 0, newest.answers FROM (SELECT json_build_object('spaces', spaces, 'lifestyle', CAST(lifestyle AS text)) AS answers
 		FROM client_intakes WHERE case_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 1) newest`
+
+const caseNotesQuery = `SELECT '` + string(caseNotesRow) + `', 0, to_json(notes) FROM cases WHERE id = ?`
 
 func decodedLanding[T any](raw []byte, landing func(T) LandingThing) ([]LandingThing, error) {
 	var stored T
@@ -255,6 +259,7 @@ type needSurroundings struct {
 	wishes     []FurnishingWish
 	landed     []landedNeed
 	intake     NeedIntake
+	caseNotes  string
 }
 
 func (found *needSurroundings) read(row rowScanner) error {
@@ -294,6 +299,8 @@ func (found *needSurroundings) read(row rowScanner) error {
 		err = json.Unmarshal(raw, &landed)
 		landed.CaseID = landed.CaseOf
 		found.landed = append(found.landed, landed)
+	case caseNotesRow:
+		err = json.Unmarshal(raw, &found.caseNotes)
 	case intakeRow:
 		var answers struct {
 			Spaces    string `json:"spaces"`
