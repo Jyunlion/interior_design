@@ -25,16 +25,11 @@ import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
 import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
-import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
-import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
-import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
-import ExclusionGateNotice from '../components/ExclusionGateNotice.tsx'
-import LeftOutGateNotice from '../components/LeftOutGateNotice.tsx'
+import QuoteSendCheck from '../components/quoteCheck/LoadQuoteSendCheck.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
 import QuoteLeftOut from '../components/share/QuoteLeftOut.tsx'
 import QuoteSpaceGaps from '../components/QuoteSpaceGaps.tsx'
-import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import QuoteTrialLink from '../components/QuoteTrialLink.tsx'
@@ -44,8 +39,6 @@ import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
 import SentDesignCreditNote from '../components/SentDesignCreditNote.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
-import StudioGateNotice from '../components/StudioGateNotice.tsx'
-import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WaitingQuestions from '../components/WaitingQuestions.tsx'
@@ -56,7 +49,7 @@ import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
 import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
 import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusions.ts'
-import { confirmLeftOut, pendingLines, wordingConflicts } from '../lib/leftOut.ts'
+import { confirmLeftOut } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney, unbrokenMoney } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
@@ -81,9 +74,8 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import { useSaveKey } from '../lib/useSaveKey.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import { isWideScreen } from '../lib/useWideScreen.ts'
-import { allLoaded, useWhenLoaded } from '../lib/useWhenLoaded.ts'
+import { useWhenLoaded } from '../lib/useWhenLoaded.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
-import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint, quotePath } from '../lib/quoteLinks.ts'
@@ -97,7 +89,6 @@ import { revealField } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
 import { useQuoteNote } from '../lib/useQuoteNote.ts'
-import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 import '../styles/quote-desk.css'
 import { casePageApi } from '../api/casePage.ts'
 import { casesApi } from '../api/cases.ts'
@@ -150,7 +141,6 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const caseHint = quoteCaseHint(params.get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
-  const needsGate = useNeedsGate(quote?.caseId ?? 0)
   const needSpaces = useNeedSpaces(quote?.caseId ?? 0, quote?.status === 'draft')
   const caseId = quote?.caseId
   const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => casePageApi.getCase(caseId ?? 0))
@@ -159,16 +149,12 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [terms, setTerms] = useState('')
   const [exclusions, setExclusions] = useState<string[]>([])
   const [leftOut, setLeftOut] = useState<LeftOutItem[]>([])
-  const [exclusionPrompt, setExclusionPrompt] = useState(false)
-  const [leftOutPrompt, setLeftOutPrompt] = useState(false)
   const exclusionBox = useRef<HTMLDivElement>(null)
   const [discount, setDiscount] = useState('')
   const [taxRate, setTaxRate] = useState(0)
   const [creditApplied, setCreditApplied] = useState(false)
-  const [creditPrompt, setCreditPrompt] = useState(false)
   const estimatesInfo = useLoaded(caseId ? `estimates:${caseId}` : null, () => casePageApi.listEstimates(caseId ?? 0).then((listed) => listed.estimates ?? []))
   const estimates = estimatesInfo.value ?? noEstimates
-  const [estimatePrompt, setEstimatePrompt] = useState(false)
   const estimateBox = useRef<HTMLDivElement>(null)
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(false)
@@ -192,6 +178,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const sending = useSingleRun()
   const revising = useSingleRun()
   const [sendTaps, setSendTaps] = useState(0)
+  const [check, setCheck] = useState<'off' | 'running' | 'asking'>('off')
   const noteBox = useRef<HTMLDivElement>(null)
   const [takenBack, setTakenBack] = useState(false)
   const [askingPrices, setAskingPrices] = useState(false)
@@ -200,9 +187,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const savedForExcel = useRef(false)
   const [settingMilestones, setSettingMilestones] = useState(false)
   const [milestoneNote, setMilestoneNote] = useState('')
-  const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
-  const unitGuard = useDefaultUnitGuard()
   const draftCaseId = quote?.status === 'draft' ? quote.caseId : 0
   const outletsListed = useListedForQuote(outletQuote, draftCaseId)
   const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
@@ -427,27 +412,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     await refreshPayments(caseId)
   }
 
-  const sendNow = useLatestCallback(() => {
+  function sendNow() {
     if (quote) {
+      setCheck('off')
       void sending.run(() => send(quote.caseId))
     }
-  })
-
-  const guardMilestones = useLatestCallback(() => {
-    if (knownMilestones(payments)?.length === 0) {
-      setMilestonePrompt(true)
-      return
-    }
-    sendNow()
-  })
-
-  const guardUnits = useLatestCallback(() => {
-    void unitGuard.guard(drafts, guardMilestones)
-  })
-
-  function sendDespiteUnits() {
-    unitGuard.close()
-    guardMilestones()
   }
 
   function comparedNow(estimate = estimateToCompare(estimates)) {
@@ -462,41 +431,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     })
   }
 
-  const guardNeeds = useLatestCallback(() => {
-    void needsGate.guard(guardExclusions)
-  })
-
-  const guardExclusions = useLatestCallback(() => {
-    if (wordingConflicts({ exclusions, leftOut }, drafts).length > 0) {
-      setExclusionPrompt(true)
-      return
-    }
-    guardLeftOut()
-  })
-
-  function sendDespiteExclusions() {
-    setExclusionPrompt(false)
-    guardLeftOut()
-  }
-
-  function guardLeftOut() {
-    if (pendingLines({ exclusions, leftOut }).length > 0) {
-      setLeftOutPrompt(true)
-      return
-    }
-    guardEstimate()
-  }
-
-  function sendWithLeftOut() {
-    setLeftOutPrompt(false)
-    setLeftOut(confirmLeftOut(leftOut))
-    guardEstimate()
-  }
-
-  function goFixExclusions() {
-    setExclusionPrompt(false)
-    setLeftOutPrompt(false)
-    revealField(exclusionBox.current)
+  function goTo(place: HTMLElement | null) {
+    setCheck('off')
+    revealField(place)
   }
 
   function changeWording(nextExclusions: string[], nextTerms: string, nextLeftOut: LeftOutItem[]) {
@@ -515,19 +452,29 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     setNotice(added.length > 0 ? `「不含這些」加了${added.join('、')}，業主會看到` : next.length >= maxExclusions ? `「不含這些」已經有 ${maxExclusions} 條，加不進去` : '「不含這些」裡本來就有了')
   }
 
-  const guardEstimate = useLatestCallback(() => {
-    if (payments?.splitBase?.basis !== 'contract' && (comparedNow()?.over ?? 0) > 0) {
-      setEstimatePrompt(true)
-      return
+  const saveFirst = useLatestCallback(async () => {
+    if (!dirty) {
+      return true
     }
-    guardCredit()
+    const saved = await save()
+    if (saved && quote) {
+      void refreshPayments(quote.caseId)
+    }
+    return saved
   })
 
+  async function openCheck() {
+    if (await saveFirst()) {
+      setCheck('running')
+    }
+  }
+
   const checks = [...studioGate.needs, estimatesInfo, paymentsInfo]
-  const checkThenSend = useWhenLoaded(checks, () => (allLoaded(studioGate.needs) ? studioGate.guard(guardNeeds) : guardNeeds()))
+  const checkThenSend = useWhenLoaded(checks, () => void sending.run(openCheck))
 
   function requestSend() {
     setSendTaps((taps) => taps + 1)
+    setCheck('off')
     if (!blockWrong()) {
       checkThenSend.start()
     }
@@ -537,49 +484,19 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     return [studioGate.needs.some(({ phase }) => phase === 'failed') && '工作室資料', estimatesInfo.phase === 'failed' && '概算', paymentsInfo.phase === 'failed' && '付款分期'].filter(Boolean).join('、')
   }
 
-  function sendDespiteEstimate() {
-    setEstimatePrompt(false)
-    guardCredit()
-  }
-
   function goSeeEstimate() {
-    setEstimatePrompt(false)
     estimateBox.current?.querySelector('details')?.setAttribute('open', '')
-    revealField(estimateBox.current)
-  }
-
-  function guardCredit() {
-    if (quote && agreedDesignCredit(quote) > 0 && !creditApplied) {
-      setCreditPrompt(true)
-      return
-    }
-    guardUnits()
+    goTo(estimateBox.current)
   }
 
   function changeCredit(applied: boolean) {
     setCreditApplied(applied)
-    setCreditPrompt(false)
     markEdited()
-  }
-
-  function sendWithoutCredit() {
-    setCreditPrompt(false)
-    guardUnits()
   }
 
   function applyUnit(key: string, match: CatalogItem) {
     setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, caseData?.areaPing ?? 0) : item)))
     markEdited()
-  }
-
-  function sendWithoutMilestones() {
-    setMilestonePrompt(false)
-    sendNow()
-  }
-
-  function goSetMilestones() {
-    setMilestonePrompt(false)
-    revealField(milestonePresets.current)
   }
 
   function unfinishedText(): string {
@@ -607,7 +524,6 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: unfilled.has(draft.key) ? Math.max(draftAmount(draft), 1) : draftAmount(draft) })))
       paymentsInfo.set(await paymentsApi.replacePayments(caseId, splitByPercents(current.splitBase?.total ?? 0, tradeSteps.steps)))
       await refreshVersionDiff()
-      setMilestonePrompt(false)
       setError('')
       const renamed = tradeSteps.renamed.length > 0 ? `報價裡沒有範本寫的工種，所以${renamedStepsText(tradeSteps.renamed)}。` : ''
       const waiting = dirty && unfinished ? `${unfinished}，報價還沒儲存` : ''
@@ -691,13 +607,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const milestones = knownMilestones(payments)
   const isRevision = payments?.splitBase?.basis === 'contract'
   const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
-  const handling = checkThenSend.waiting || studioGate.checking || needsGate.checking || unitGuard.checking || sending.busy
+  const handling = checkThenSend.waiting || check === 'running' || sending.busy
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
   const over = overLimitUnlessBudget(caseData, amounts.total)
   const comparison = comparedNow()
-  const conflicts = exclusionPrompt ? wordingConflicts({ exclusions, leftOut }, drafts) : []
-  const unconfirmed = leftOutPrompt ? pendingLines({ exclusions, leftOut }) : []
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   const pricesFirst = quote.status === 'draft' && itemsKept
@@ -956,26 +870,34 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       {quote.status === 'draft' && checkThenSend.failed && (
         <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
       )}
-      {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
-      {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardExclusions} />}
-      {quote.status === 'draft' && exclusionPrompt && conflicts.length > 0 && (
-        <ExclusionGateNotice key={sendTaps} conflicts={conflicts} onBack={goFixExclusions} onSkip={sendDespiteExclusions} />
-      )}
-      {quote.status === 'draft' && unconfirmed.length > 0 && <LeftOutGateNotice key={sendTaps} lines={unconfirmed} onBack={goFixExclusions} onSend={sendWithLeftOut} />}
-      {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
-        <EstimateGateNotice key={sendTaps} comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
-      )}
-      {quote.status === 'draft' && creditPrompt && (
-        <DesignCreditGateNotice key={sendTaps} agreed={agreedDesignCredit(quote)} onApply={() => changeCredit(true)} onSkip={sendWithoutCredit} />
-      )}
-      {quote.status === 'draft' && unitGuard.failed && (
-        <LoadRetryNotice key={sendTaps} text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />
-      )}
-      {quote.status === 'draft' && unitGuard.catalog && (
-        <DefaultUnitNotice key={sendTaps} drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
-      )}
-      {quote.status === 'draft' && milestonePrompt && milestones?.length === 0 && (
-        <MilestoneGateNotice key={sendTaps} onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
+      {quote.status === 'draft' && check !== 'off' && (
+        <QuoteSendCheck
+          key={sendTaps}
+          quote={quote}
+          drafts={drafts}
+          exclusions={exclusions}
+          leftOut={leftOut}
+          dirty={dirty}
+          lists={lists}
+          studioGate={studioGate}
+          comparison={comparison}
+          explained={explanation !== ''}
+          unusedCredit={creditApplied ? 0 : agreedDesignCredit(quote)}
+          milestones={milestones}
+          isRevision={isRevision}
+          missing={missingItems}
+          onItems={changeItems}
+          onUnit={applyUnit}
+          onConfirmWording={() => changeWording(exclusions, terms, confirmLeftOut(leftOut))}
+          onCredit={() => changeCredit(true)}
+          onInstallments={showInstallments}
+          onSetMilestones={() => goTo(milestonePresets.current)}
+          onFixWording={() => goTo(exclusionBox.current)}
+          onSeeEstimate={goSeeEstimate}
+          onSave={saveFirst}
+          onAsking={() => setCheck('asking')}
+          onSend={sendNow}
+        />
       )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar

@@ -10,7 +10,7 @@ async function loadCatalog(query: string): Promise<CatalogItem[]> {
   return Array.isArray(found) ? found : []
 }
 
-async function catalogFor(names: string[]): Promise<CatalogItem[]> {
+export async function catalogFor(names: string[]): Promise<CatalogItem[]> {
   const lists = await Promise.all(['', ...names.slice(0, defaultUnitListLimit)].map(loadCatalog))
   const merged = new Map<number, CatalogItem>()
   for (const item of lists.flat()) {

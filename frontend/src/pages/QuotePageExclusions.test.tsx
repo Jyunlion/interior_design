@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LeftOutItem, Quote } from '../api/types.ts'
+import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -33,6 +34,7 @@ function openQuote(exclusions: string[], leftOut: LeftOutItem[] = []) {
       return Promise.resolve(new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
+  serveEmptyLists()
   render(
     <MemoryRouter initialEntries={['/quotes/4']}>
       <Routes>
@@ -88,7 +90,7 @@ describe('QuotePage exclusions', () => {
     fireEvent.click(screen.getByRole('button', { name: '不寫：電視牆（這次不做）' }))
     fireEvent.click(screen.getByRole('button', { name: '復原「電視牆（這次不做）」' }))
     await send()
-    fireEvent.click(await screen.findByRole('button', { name: '照這樣傳' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(sent()).toBe(true))
   })
 

@@ -13,6 +13,7 @@ import SheetActions from '../components/sheet/SheetActions.tsx'
 import SheetBar from '../components/sheet/SheetBar.tsx'
 import SurfaceRoom from '../components/SurfaceRoom.tsx'
 import { revealPanel, glideTo } from '../lib/reveal.ts'
+import { quoteBackPath } from '../lib/quoteLinks.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
@@ -91,7 +92,7 @@ function SurfacesPage() {
     glideTo(document.getElementById(`surface-${surfaceRowKey(next)}`), { block: 'start' })
   }
 
-  const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
+  const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!schedule) {
     return (
       <main className="page">

@@ -108,5 +108,8 @@ export const lightQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, before, now }) => `${kind} ${quoted(kind, before)}改成 ${quoted(kind, now)}`,
-  load: async (caseId) => lightsForQuote((await casePageApi.listLights(caseId)).lights),
+  load: async (caseId) => {
+    const { lights } = await casePageApi.listLights(caseId)
+    return { ...lightsForQuote(lights), rows: { lights } }
+  },
 }

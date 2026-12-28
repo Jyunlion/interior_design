@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
+import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote = {
@@ -46,6 +47,7 @@ function renderQuote(basis: 'quote' | 'contract', status: Quote['status'] = 'dra
       return Promise.resolve(new Response(JSON.stringify(answer(path)), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
+  serveEmptyLists()
   render(
     <MemoryRouter initialEntries={['/quotes/4']}>
       <Routes>
@@ -75,9 +77,9 @@ describe('QuotePage estimate comparison', () => {
     const scroll = vi.fn()
     const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = scroll
-    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
     Element.prototype.scrollIntoView = original
-    expect(scroll).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(sent).toHaveLength(1))
   })

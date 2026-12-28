@@ -11,6 +11,8 @@ export type StudioGate = {
   kind: StudioGateKind
   guard: (action: () => void) => void
   gaps: string[]
+  unasked: string[]
+  dismiss: () => void
   asked: number
   skip: () => void
   needs: Needed[]
@@ -53,11 +55,15 @@ export function useStudioGate(kind: StudioGateKind): StudioGate {
     check.start()
   }
 
-  function skip() {
+  function dismiss() {
     skipGate(kind)
     setAsking(false)
+  }
+
+  function skip() {
+    dismiss()
     held.current()
   }
 
-  return { kind, guard, gaps: asking ? gaps : [], asked, skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
+  return { kind, guard, gaps: asking ? gaps : [], unasked: gateSkipped(kind) ? [] : gaps, dismiss, asked, skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
 }

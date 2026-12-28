@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote, TradeLesson } from '../api/types.ts'
+import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote = {
@@ -48,6 +49,7 @@ function renderQuote({ status = 'draft', markStatus = 200, lessons = [] as Trade
       return Promise.resolve(new Response(JSON.stringify(failed ? { error: 'x', message: '存不進去' } : answer(path)), { status: failed ? markStatus : 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
+  serveEmptyLists()
   render(
     <MemoryRouter initialEntries={['/quotes/4']}>
       <Routes>

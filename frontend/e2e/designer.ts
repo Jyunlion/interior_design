@@ -54,10 +54,15 @@ export function homeTask(page: Page, about: string, text: RegExp | string): Loca
 }
 
 export async function skipStudioGateIfShown(page: Page, done: Locator) {
-  const skip = page.getByRole('button', { name: '先不填，照樣傳' })
+  const skip = page.getByRole('button', { name: /^先不填/ })
   await expect(skip.or(done).first()).toBeVisible()
   if (await skip.isVisible()) {
     await skip.click()
+    const sendNow = page.getByRole('button', { name: '傳給業主', exact: true })
+    await expect(sendNow.or(done).first()).toBeVisible()
+    if (await sendNow.isVisible()) {
+      await sendNow.click()
+    }
   }
   await expect(done).toBeVisible()
 }

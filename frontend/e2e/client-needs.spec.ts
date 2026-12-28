@@ -129,10 +129,11 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(notice).not.toContainText('家裡有養貓')
     await expect(notice).not.toContainText('六人份洗碗機')
     await notice.getByRole('button', { name: '已排進設計：客廳：保留或沿用鋼琴' }).click()
-    const settled = page.getByRole('alert').filter({ hasText: '需求都處理好了' })
-    await expect(settled).toBeVisible()
-    await settled.getByRole('button', { name: '繼續傳' }).click()
-    await expect(settled).toHaveCount(0)
+    await expect(notice).toHaveCount(0)
+    const rest = page.getByRole('alert', { name: '傳之前對一次' })
+    await expect(rest).toContainText('還沒設付款分期')
+    await rest.getByRole('button', { name: '照樣傳' }).click()
+    await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
   })
 
   await test.step('editing a confirmed need asks the client again and shows the change', async () => {

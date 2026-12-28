@@ -99,5 +99,8 @@ export const cabinetQuote: QuoteList = {
   detailText: ({ spaces }) => spaces.map(({ space, count }) => `${space} 寬 ${count} cm`).join('、'),
   changeText,
   changeOrderLine: ({ kind, before, now, quoted, next, unit }) => `${kind} 寬 ${before} cm（${quoted} ${unit}）改成 ${now} cm（${next} ${unit}）`,
-  load: async (caseId) => measuredForQuote((await casePageApi.listCabinets(caseId)).cabinets),
+  load: async (caseId) => {
+    const { cabinets } = await casePageApi.listCabinets(caseId)
+    return { ...measuredForQuote(cabinets), rows: { cabinets } }
+  },
 }

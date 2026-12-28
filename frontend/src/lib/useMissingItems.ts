@@ -6,6 +6,8 @@ import { revealHeading } from './reveal.ts'
 import { quotesApi } from '../api/quotes.ts'
 import { errorMessage } from '../api/request.ts'
 
+const keysAtOnce = 20
+
 export function useMissingItems(quoteId: number, drafts: DraftItem[], leftOut: LeftOutItem[]) {
   const [usual, setUsual] = useState<QuoteUsualItems | null>(null)
   const [error, setError] = useState('')
@@ -47,15 +49,19 @@ export function useMissingItems(quoteId: number, drafts: DraftItem[], leftOut: L
     setKeys((current) => current.filter((key) => !keys.includes(key)))
   }
 
-  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean) {
+  async function mark({ keys }: Pick<MissingItem, 'keys'>, unneeded: boolean): Promise<boolean> {
     const [apply, undo] = unneeded ? [add, drop] : [drop, add]
     apply(keys)
     setError('')
     try {
-      await quotesApi.markQuoteItemsUnneeded(quoteId, { keys, unneeded })
+      for (let from = 0; from < keys.length; from += keysAtOnce) {
+        await quotesApi.markQuoteItemsUnneeded(quoteId, { keys: keys.slice(from, from + keysAtOnce), unneeded })
+      }
+      return true
     } catch (failure) {
       undo(keys)
       setError(errorMessage(failure))
+      return false
     }
   }
 

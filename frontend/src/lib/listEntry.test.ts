@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { finalPath, listBackPath, listFromFinal } from './listEntry.ts'
+import { backToQuote } from './quoteLinks.ts'
 import { fromSpace } from './spacePaths.ts'
 
 const back = (path: string) => listBackPath(new URL(path, 'https://a.test').searchParams, 7)
@@ -15,6 +16,11 @@ describe('list entry', () => {
   it('goes back to the space page it was opened from', () => {
     expect(back(fromSpace('/cases/7/outlets?item=3', '主臥 2'))).toBe(`/cases/7/spaces/${encodeURIComponent('主臥 2')}`)
     expect(fromSpace('/cases/7?tab=punch#punch-3', '主臥')).toBe(`/cases/7?tab=punch&space=${encodeURIComponent('主臥')}#punch-3`)
+  })
+
+  it('goes back to the quote that asked for the missing decision', () => {
+    expect(back(backToQuote('/cases/7/aircons', 4))).toBe('/quotes/4?case=7')
+    expect(back('/cases/7/aircons?quote=//evil')).toBe('/cases/7?tab=design')
   })
 
   it('goes back to the case when opened from elsewhere, ignoring unknown views', () => {
