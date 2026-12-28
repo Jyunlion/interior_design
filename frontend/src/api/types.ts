@@ -1818,6 +1818,7 @@ export type Selection = SelectionInput & {
   quoted?: SelectionQuoted
   leftQuote?: boolean
   unasked?: boolean
+  clientBuys?: boolean
   seenAtShop?: SelectionSeen
 }
 
@@ -3020,11 +3021,11 @@ export type CrewLaborReportInput = { name: string; workOn: string; workers: numb
 
 export type CrewLaborDayInput = { workers: number; note: string }
 export type ClientItemStatus = 'pending' | 'bought' | 'delivered'
-export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus; needsSize: boolean }
+export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus; needsSize: boolean; budget?: number }
 export type ClientItemStatusInput = { status: ClientItemStatus }
-export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string; size: ClientItemSize }
+export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string; size: ClientItemSize; selectionId?: number; chosenSpec?: string }
 export type CaseClientItems = { items: ClientItem[]; progressToken: string; trades: { trade: string; startsOn: string }[] }
-export type ShareClientItem = Omit<ClientItemInput, 'status' | 'needsSize'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean; sizeOnly?: boolean; size?: ShareClientItemSize }
+export type ShareClientItem = Omit<ClientItemInput, 'status' | 'needsSize' | 'budget'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean; sizeOnly?: boolean; size?: ShareClientItemSize }
 export type ClientItemPlan = '' | 'keep' | 'buy' | 'undecided'
 export type ClientItemVoltage = '' | '110' | '220' | 'unknown'
 export type ClientItemSizeGap = 'plan' | 'width' | 'depth' | 'height'
@@ -4420,6 +4421,7 @@ export type DesignOverview = {
   surfaceSpaces: number
   surfaceSpacesUnchosen: number
   spaces: number
+  furnishings: { total: number; ready: number; needsStyle: number }
 }
 
 export type InspirationInput = { room: string; styles: string[]; note: string; source: string; favourite: boolean }
@@ -4695,7 +4697,7 @@ export type SpotPair = { id: number; beforePhotoId: number; afterPhotoId: number
 
 export type PhotoSpot = { id: number; caseId: number; name: string; photos: SpotPhoto[]; pair: SpotPair | null }
 
-export type AgendaOption = Pick<Selection, 'id' | 'spec' | 'photoIds'> & { note?: string; priceDelta: number | null; chosen?: boolean }
+export type AgendaOption = Pick<Selection, 'id' | 'spec' | 'photoIds'> & { note?: string; priceDelta: number | null; chosen?: boolean; clientBuys?: boolean }
 
 export type SelectionInPersonInput = { chosen: boolean }
 
@@ -5429,3 +5431,40 @@ export type WrapUpMissingDrawings = { caseId: number; caseName: string; trades: 
 export type WrapUpUnseenChange = { caseId: number; caseName: string; assignmentId: number; trade: string; crewName: string; drawings: string[]; sections: UnseenCrewChange['sections'] }
 export type OrderedSelection = { selectionId: number; orderedFrom?: string; arrived?: boolean }
 export type SelectionsAskedInput = { selectionIds: number[] }
+
+export type FurnishingState = 'idea' | 'unasked' | 'choosing' | 'again' | 'to_order' | 'ordered' | 'arrived' | 'crew' | 'to_buy' | 'bought' | 'delivered' | 'kept'
+export type FurnishingRef = { space: string; name: string; selectionId?: number; itemId?: number }
+export type FurnishingsAddInput = { space: string; names: string[]; clientBuys: boolean }
+export type FurnishingInput = FurnishingRef & { clientBuys: boolean; budget: number }
+export type Furnishing = FurnishingRef & {
+  state: FurnishingState
+  clientBuys: boolean
+  quantity?: number
+  photoId?: number
+  spec: string
+  size?: string
+  options?: number
+  price: { min: number; max: number; unpriced?: number } | null
+  budget: number
+  light?: { quantity: number; watts?: number; kelvin?: number; model?: string }
+  orderId?: number
+  on?: string
+  orderBy?: string
+  expectedOn?: string
+  neededBy?: string
+  late?: boolean
+  overdue?: boolean
+  blocks?: boolean
+}
+export type FurnishingRoom = { name: string; items: Furnishing[] }
+export type FurnishingPlacement = { on: string; name: string; fixed?: boolean; estimateOn?: string; unconfirmed?: boolean; waiting?: string[]; shown?: boolean; hidden?: boolean }
+export type CaseFurnishings = {
+  caseName: string
+  clientName: string
+  archived?: boolean
+  placement: FurnishingPlacement
+  rooms: FurnishingRoom[]
+  lamps: { space: string; name: string; quantity: number }[]
+  others: { location: string; item: string; selectionIds: number[] }[]
+  spaces: string[]
+}

@@ -66,6 +66,19 @@ describe('SelectionsTab', () => {
     expect(screen.getByRole('link', { name: /主臥・地板/ })).not.toHaveAttribute('aria-current')
   })
 
+  it('starts a new item with the room, name and trade the furnishing list asks for', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(
+      <MemoryRouter initialEntries={[`/cases/7?${new URLSearchParams({ tab: 'selections', add: '主臥', item: '床架', trade: '軟裝' })}`]}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByDisplayValue('床架')).toBeTruthy()
+    expect(screen.getByDisplayValue('主臥')).toBeTruthy()
+    expect(screen.getByDisplayValue('軟裝')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /軟裝採購/ })).toHaveAttribute('href', '/cases/7/furnishings?from=selections')
+  })
+
   it('shows who in the family likes which option, on open and answered items', async () => {
     const at = '2026-12-25T01:00:00Z'
     const tile = { ...confirmed, id: 41, item: '壁磚', spec: '亮面白', status: 'draft', confirmedAt: null, confirmedBy: '' }

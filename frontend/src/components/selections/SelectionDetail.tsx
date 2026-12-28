@@ -35,7 +35,7 @@ import SelectionTradeEditor from './SelectionTradeEditor.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
-import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
+import { furnishingsPath, materialOrdersAnchor } from '../../lib/casePlaces.ts'
 
 const SelectionToQuote = lazy(() => import('./SelectionToQuote.tsx'))
 
@@ -243,6 +243,14 @@ function SelectionDetail({ caseData, place, linkedId, addAsked, missingTrade, ta
                   {place.trade ? '改工種' : untraded ? '其他工種' : '選工種'}
                 </button>
               )}
+            </Fact>
+          )}
+          {first.clientBuys && (
+            <Fact label="誰買">
+              業主自己買
+              <Link className="button button--quiet button--small" to={furnishingsPath(caseId, 'selections')}>
+                看軟裝採購
+              </Link>
             </Fact>
           )}
           {suppliedId !== undefined && (

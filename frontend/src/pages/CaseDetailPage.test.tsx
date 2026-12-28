@@ -56,6 +56,7 @@ const blankOverview = {
   measuredSpaces: 0,
   surfaceSpaces: 0,
   surfaceSpacesUnchosen: 0,
+  furnishings: { total: 0, ready: 0, needsStyle: 0 },
   spaces: 0,
 }
 

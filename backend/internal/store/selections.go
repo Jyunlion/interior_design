@@ -87,6 +87,8 @@ type Selection struct {
 
 	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
 
+	ClientBuys bool `json:"clientBuys,omitempty"`
+
 	Decision     *SelectionDecision `json:"decision,omitempty"`
 	LeadDays     *int               `json:"leadDays,omitempty"`
 	decideSeenOn string
@@ -181,7 +183,7 @@ var selectionColumns = `id, case_id, location, item, spec, note, status, confirm
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
 	COALESCE(answer_id, 0), taken_back_at, in_person_at, ` + coveredPriceOf("material_selections") + `, ` + coveredPriceUnsignedOf("material_selections") + `, quantity_milli, unit,
 	` + quotedLineOf("material_selections") + `, quoted_at IS NOT NULL, ` + selectionUnaskedOf("material_selections") + ` AS unasked,
-	seen_vendor, seen_price, seen_unit`
+	seen_vendor, seen_price, seen_unit, ` + clientBuysOf("material_selections")
 
 func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
@@ -195,7 +197,7 @@ func scanSelection(row rowScanner, also ...any) (Selection, error) {
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
 		&selection.AnswerID, &takenBackAt, &inPersonAt, &selection.PriceCovered, &selection.coveredUnsigned, &selection.QuantityMilli, &selection.Unit,
-		&quoted, &quotedBefore, &selection.Unasked, &seen.Vendor, &seen.Price, &seen.Unit}
+		&quoted, &quotedBefore, &selection.Unasked, &seen.Vendor, &seen.Price, &seen.Unit, &selection.ClientBuys}
 	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
@@ -374,6 +376,9 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 			return err
 		}
 		if err := keepPinsOfPlace(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := keepClientItemOfPlace(ctx, tx, id); err != nil {
 			return err
 		}
 		keepFamilyCommentsOfPlace(tx, id)

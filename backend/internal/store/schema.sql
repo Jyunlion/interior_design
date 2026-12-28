@@ -2313,3 +2313,7 @@ ALTER TABLE line_items ADD COLUMN IF NOT EXISTS price_set_at TEXT NOT NULL DEFAU
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS cost_set_at TEXT NOT NULL DEFAULT '';
 ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS price_set_at TEXT NOT NULL DEFAULT '';
 ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS cost_set_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS furnishing_plan TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS selection_id BIGINT REFERENCES material_selections(id) ON DELETE SET NULL;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS budget BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS client_supplied_items_selection ON client_supplied_items (selection_id) WHERE selection_id IS NOT NULL;

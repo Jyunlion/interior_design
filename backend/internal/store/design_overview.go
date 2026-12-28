@@ -44,6 +44,8 @@ type DesignOverview struct {
 	SurfaceSpaces   int                      `json:"surfaceSpaces"`
 
 	SurfaceSpacesUnchosen int `json:"surfaceSpacesUnchosen"`
+
+	Furnishings FurnishingCount `json:"furnishings"`
 }
 
 func (s *Store) CaseDesignOverview(ctx context.Context, caseID int64) (DesignOverview, error) {
@@ -52,17 +54,20 @@ func (s *Store) CaseDesignOverview(ctx context.Context, caseID int64) (DesignOve
 		return DesignOverview{}, err
 	}
 	overview := DesignOverview{}
-	places, schedule := newSpaceSources(), SurfaceSchedule{}
+	places, schedule, furnishings := newSpaceSources(), SurfaceSchedule{}, FurnishingSources{}
 	found, err := s.readFinalSources(ctx, c,
 		func(ctx context.Context) error { return s.readDesignOverview(ctx, caseID, &overview) },
 		func(ctx context.Context) error { return s.readPlaces(ctx, oneCase(caseID), places) },
 		func(ctx context.Context) error { return s.readSpacesQuote(ctx, caseID, places) },
-		readOf(&schedule.Rooms, caseID, s.ListMeasurements), readOf(&schedule.Finishes, caseID, s.surfaceFinishes))
+		readOf(&schedule.Rooms, caseID, s.ListMeasurements), readOf(&schedule.Finishes, caseID, s.surfaceFinishes),
+		readOf(&furnishings.Wishes, caseID, s.furnishingWishes), readOf(&furnishings.Orders, caseID, s.furnishingOrders))
 	if err != nil {
 		return DesignOverview{}, err
 	}
 	overview.Final = found.finalDesign()
 	overview.Spaces = len(places.spacesOf(c).Spaces)
+	furnishings.Rooms, furnishings.Selections, furnishings.Items = schedule.Rooms, found.selections, found.items
+	overview.Furnishings = furnishings.count()
 	overview.MeasuredSpaces = len(schedule.Rooms)
 	overview.SurfaceSpaces, overview.SurfaceSpacesUnchosen = schedule.withChoicesOf(found.selections).spacesBegunAndUnchosen()
 	return overview, nil

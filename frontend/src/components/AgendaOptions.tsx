@@ -3,7 +3,7 @@ import type { AgendaLine } from '../api/types.ts'
 import { choosable } from '../lib/meetingAgenda.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
-import { priceDeltaText } from '../lib/selectionPrice.ts'
+import { ownPurchaseText, priceDeltaText } from '../lib/selectionPrice.ts'
 import { usePhotoViewing } from '../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../lib/viewerPhoto.ts'
 import PhotoViewer from './present/PhotoViewer.tsx'
@@ -23,7 +23,7 @@ function AgendaOptions({ line, busy, onChoose }: Props) {
   const candidate = options.find(({ id }) => id !== chosenId && (single || id === picked))
   const letterOf = (id: number) => optionLetter(options.findIndex((option) => option.id === id))
   const nameOf = (id: number) => (single ? '' : ` ${letterOf(id)}`)
-  const photos = options.flatMap(({ id, spec, photoIds, priceDelta }) => photoIds.map((photoId) => viewerPhoto(photoId, spec, `${line.title}${nameOf(id)}`, spec, priceDeltaText(priceDelta))))
+  const photos = options.flatMap(({ id, spec, photoIds, priceDelta, clientBuys }) => photoIds.map((photoId) => viewerPhoto(photoId, spec, `${line.title}${nameOf(id)}`, spec, ownPurchaseText({ priceDelta, clientBuys }, '業主') || priceDeltaText(priceDelta))))
   const viewed = photos.findIndex(({ item }) => item.id === viewing.viewed)
 
   useEffect(() => {
@@ -41,7 +41,7 @@ function AgendaOptions({ line, busy, onChoose }: Props) {
   return (
     <>
       <ul className={`agenda-options${single ? ' agenda-options--single' : ''}`} aria-label={`${line.title}的選項`}>
-        {options.map(({ id, spec, note, photoIds, priceDelta }) => {
+        {options.map(({ id, spec, note, photoIds, priceDelta, clientBuys }) => {
           const isChosen = id === chosenId
           const marked = id === candidate?.id && !single
           const text = (
@@ -49,7 +49,7 @@ function AgendaOptions({ line, busy, onChoose }: Props) {
               <span className="agenda-option__spec">
                 {!single && <b>{letterOf(id)}</b>} {spec}
               </span>
-              <span className="agenda-option__price">{priceDeltaText(priceDelta)}</span>
+              <span className="agenda-option__price">{ownPurchaseText({ priceDelta, clientBuys }, '業主') || priceDeltaText(priceDelta)}</span>
               {note && <span className="agenda-option__note">{note}</span>}
               {isChosen && line.inPersonAt && <span className="agenda-option__chosen">✓ 當面選定</span>}
             </>

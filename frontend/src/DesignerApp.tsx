@@ -67,6 +67,7 @@ const InspirationAddPage = lazyPage(() => import('./pages/InspirationAddPage.tsx
 const PortfolioPages = lazyPage(() => import('./pages/PortfolioPages.tsx'))
 const PhotoSpotPages = lazyPage(() => import('./pages/PhotoSpotPages.tsx'))
 const PunchWalkPages = lazyPage(() => import('./pages/PunchWalkPages.tsx'))
+const FurnishingsPage = lazyPage(() => import('./pages/FurnishingsPage.tsx'))
 const SpacesPage = lazyPage(() => import('./pages/SpacesPage.tsx'))
 const WeeklyReportPage = lazyPage(() => import('./pages/WeeklyReportPage.tsx'))
 const CaseHistoryPage = lazyPage(() => import('./pages/CaseHistoryPage.tsx'))
@@ -77,7 +78,7 @@ const WrapUpPage = lazyPage(() => import('./pages/WrapUpPage.tsx'))
 const ShowroomPage = lazyPage(() => import('./pages/ShowroomPage.tsx'))
 const SiteMaterialsPage = lazyPage(() => import('./pages/SiteMaterialsPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, PriceCheckPage, SchedulePage, CrewWeekPage, HalfYearPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, LaborReceiptPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, CabinetsPage, SurfacesPage, SpacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, SiteVisitPage, WrapUpPage, ShowroomPage]
+const designerPages = [CaseFormPage, CatalogPage, PriceCheckPage, SchedulePage, CrewWeekPage, HalfYearPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, LaborReceiptPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, CabinetsPage, SurfacesPage, FurnishingsPage, SpacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, SiteVisitPage, WrapUpPage, ShowroomPage]
 
 export async function preloadDesignerPages() {
   void setUpOffline()
@@ -115,6 +116,7 @@ export const designerRoutes = (
           <Route path="/cases/:caseId/lights" element={<LightsPage />} />
           <Route path="/cases/:caseId/cabinets" element={<CabinetsPage />} />
           <Route path="/cases/:caseId/surfaces" element={<SurfacesPage />} />
+          <Route path="/cases/:caseId/furnishings" element={<FurnishingsPage />} />
           <Route path="/cases/:caseId/spaces/:space?" element={<SpacesPage />} />
           <Route path="/cases/:caseId/final" element={<FinalDesignPage />} />
           <Route path="/cases/:caseId/agenda" element={<MeetingAgendaPage />} />

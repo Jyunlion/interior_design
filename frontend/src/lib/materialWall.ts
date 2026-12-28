@@ -134,6 +134,9 @@ export function rememberGrouping(by: WallGrouping): void {
 }
 
 export function decidedPrice({ current: [first] }: Pick<MaterialPlace, 'current'>): { text: string; open: boolean } | null {
+  if (first.clientBuys) {
+    return first.status === 'confirmed' ? { text: '業主自己買', open: false } : null
+  }
   const owed = first.changeOrderId || first.priceSettled ? 0 : priceOwed(first)
   const amount = owed || (first.priceDelta ?? 0)
   return first.status === 'confirmed' && amount !== 0 ? { text: `${amount > 0 ? '+' : '−'}${formatAmount(Math.abs(amount))}`, open: owed !== 0 } : null

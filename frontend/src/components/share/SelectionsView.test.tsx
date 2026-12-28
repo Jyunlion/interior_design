@@ -109,6 +109,19 @@ describe('SelectionsView', () => {
     expect(total).toHaveTextContent('會寫進報價，等您簽名才算數')
   })
 
+  it('tells the client which prices they pay the shop themselves and leaves them out of the total', () => {
+    const own = { ...selection(5, '客廳', '沙發', '三人座'), priceDelta: 48000, clientBuys: true }
+    const { unmount } = render(<SelectionsView token="tok" selections={[own]} onUpdated={vi.fn()} />)
+    expect(screen.getByText('約 NT$ 48,000，您自己買')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    unmount()
+    render(<SelectionsView token="tok" selections={[own, { ...selection(6, '客廳', '地毯', '羊毛'), priceDelta: 9000 }]} onUpdated={vi.fn()} />)
+    for (const radio of screen.getAllByRole('radio', { name: /就用這個/ })) {
+      fireEvent.click(radio)
+    }
+    expect(screen.getByRole('status')).toHaveTextContent('合計加 NT$ 9,000')
+  })
+
   it('lets the client dislike every option of one item and confirm the others with a comment', async () => {
     const sent = stubConfirm()
     const onUpdated = vi.fn()

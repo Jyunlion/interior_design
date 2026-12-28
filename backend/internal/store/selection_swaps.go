@@ -46,11 +46,11 @@ func coveringSelectionOf(selection, column string) string {
 }
 
 func coveredPriceOf(selection string) string {
-	return `COALESCE(` + coveringSelectionOf(selection, `earlier.price_delta`) + `, 0)`
+	return `(CASE WHEN ` + clientBuysOf(selection) + ` THEN COALESCE(` + selection + `.price_delta, 0) ELSE COALESCE(` + coveringSelectionOf(selection, `earlier.price_delta`) + `, 0) END)`
 }
 
 func coveredPriceUnsignedOf(selection string) string {
-	return `COALESCE(` + coveringSelectionOf(selection, `earlier.price_settled_at IS NULL AND NOT EXISTS (SELECT 1 FROM change_orders signed WHERE signed.id = earlier.change_order_id AND signed.status = '`+string(ChangeOrderApproved)+`')`) + `, FALSE)`
+	return `(NOT ` + clientBuysOf(selection) + ` AND COALESCE(` + coveringSelectionOf(selection, `earlier.price_settled_at IS NULL AND NOT EXISTS (SELECT 1 FROM change_orders signed WHERE signed.id = earlier.change_order_id AND signed.status = '`+string(ChangeOrderApproved)+`')`) + `, FALSE))`
 }
 
 func markReplacedSpecs(selections []Selection) {

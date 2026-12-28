@@ -49,6 +49,17 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"choose 1 to 30 furnishings":                                 "一次可以列 1 到 30 樣",
+	"a furnishing needs a short name and room":                   "請寫要買什麼，最多 100 字；空間最多 60 字",
+	"the budget is out of range":                                 "預算請填 0 到 1 億元之間的整數",
+	"too many furnishings":                                       "一個案件最多列 150 樣",
+	"the client buys this selection":                             "這項是業主自己買，不用下訂。要改成你買，請到軟裝採購改",
+	"the client already buys this selection":                     "這項已經是業主自己買了，請重新整理",
+	"the selection is already ordered by the studio":             "這項你已經下訂了，不能改成業主自己買",
+	"the price of the selection is already billed to the client": "這項的價差已經在報價或變更單裡，先拿掉再改成業主自己買",
+	"the client already bought or answered about this item":      "業主已經買了或填過尺寸，不能改。要改請到「業主自備品」",
+	"the placement day is not known yet":                         "還不知道哪天擺場，先訂日期",
+
 	"the item library costs changed":                          "項目庫的成本剛改過，這次沒有存。重新整理後再看一次",
 	"choose the quotes to update":                             "請選要更新哪幾份報價",
 	"choose the costs to update":                              "請選要更新哪幾項",
