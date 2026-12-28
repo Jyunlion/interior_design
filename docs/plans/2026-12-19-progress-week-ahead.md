@@ -13,6 +13,7 @@
 
 ## 做法
 - 後端 `weekAhead`（`httpapi/share_week_ahead.go`）在 `caseSchedule` 用同一份 `ListCaseSchedule` 與已載入案件的 `WorkCalendar`（含國定假日、社區不施工日、停工公告）算出 `progress.weekAhead`：今天（台北）起 7 天，每天 `{ date, trades[], offReason? }`。不加查詢，進度連結查詢預算不變。
+- 同一天有「需要您到場」的約定也列出來，摘要行一併算（#720）；正在改時間的不列。
 - 某天要來的工種：排程區間涵蓋那天、還沒回報完工，且 `CrewOffDaysBetween(那天, 那天, 週日也上工)` 是空的（週日也上工的師傅週日照列；國定假日與停工公告仍不來）。同工種多組只列一次。
 - 沒有工種來時 `offReason` 取案件可施工日的原因（星期幾、假日名稱、停工公告標題、「不施工日」）；都沒有就是「沒有安排」。
 - 已驗收或沒有任何未完工且還沒結束的排程 → `weekAhead` 為空陣列，畫面不顯示。

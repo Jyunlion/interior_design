@@ -133,12 +133,13 @@ func (s *Store) readDateEvents(ctx context.Context, caseID int64, _ *historySour
 func (s *Store) readCrewDateEvents(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	const visit = ` FROM crew_assignments a WHERE a.case_id = ? AND `
 	now, known, wanted := `CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on`, `CAST(`+crewEntryDayBetween("a", "known_starts_on", "known_ends_on")+` AS TEXT), a.known_ends_on`, `CAST(`+crewEntryDayBetween("a", "reschedule_starts_on", "reschedule_ends_on")+` AS TEXT), a.reschedule_ends_on`
+	askedReason := `CASE WHEN a.reschedule_requested_at IS NULL AND a.reschedule_by <> '' AND a.reschedule_ends_on = a.ends_on AND a.reschedule_starts_on <= a.starts_on THEN a.reschedule_reason ELSE '' END`
 	never := `CAST(NULL AS TEXT), ''`
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "crew date events", `
 		SELECT 'date_confirmed', a.id, a.id, a.trade, a.crew_name, a.confirmed_by, a.confirmed_at, `+now+`, `+never+`, '', FALSE`+visit+`a.confirmed_at IS NOT NULL AND a.confirmed_by <> ''
 		UNION ALL
-		SELECT 'date_changed', a.id, a.id, a.trade, a.crew_name, '', a.dates_changed_at, `+known+`, `+now+`, '', a.known_confirmed`+visit+`a.dates_changed_at IS NOT NULL AND a.known_starts_on <> '' AND a.called_off_at IS NULL
+		SELECT 'date_changed', a.id, a.id, a.trade, a.crew_name, '', a.dates_changed_at, `+known+`, `+now+`, `+askedReason+`, a.known_confirmed`+visit+`a.dates_changed_at IS NOT NULL AND a.known_starts_on <> '' AND a.called_off_at IS NULL
 		UNION ALL
 		SELECT 'date_asked', a.id, a.id, a.trade, a.crew_name, a.reschedule_by, a.reschedule_requested_at, `+now+`, `+wanted+`, a.reschedule_reason, FALSE`+visit+`a.reschedule_requested_at IS NOT NULL AND a.reschedule_starts_on <> ''
 		UNION ALL
@@ -191,6 +192,9 @@ func (event *CaseEvent) describeCrewDates(source, crew string, from, to CrewDate
 	case "date_changed":
 		event.Who = byDesigner
 		event.What = fmt.Sprintf("改%s的進場日期：%s 改到 %s", crew, slashedDates(from), slashedDates(to))
+		if event.PrivateNote != "" {
+			event.Detail = crew + "要求改期"
+		}
 		if marked {
 			event.Unknown = "師傅原本確認過舊日期，確認的時間沒有留下。"
 		}

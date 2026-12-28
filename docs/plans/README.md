@@ -171,7 +171,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [warranty-expiry-checkin](2026-12-19-warranty-expiry-checkin.md) | 保固到期前邀業主檢查 | #341 |
 | [combined-payment-request](2026-12-19-combined-payment-request.md) | 同案多期一起請款 | #343 |
 | [bank-statement-match](2026-12-19-bank-statement-match.md) | 網銀對帳：收款與支出 | #348 |
-| [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」 | #346 |
+| [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」 | #346、#720 |
 | [share-large-text](2026-12-19-share-large-text.md) | 分享頁「字放大」 | #349、#455 |
 | [home-case-list-perf](2026-12-19-home-case-list-perf.md) | 首頁與案件列表效能 | #351 |
 | [site-log-crew-prefill](2026-12-19-site-log-crew-prefill.md) | 施工日誌帶入在場工班 | #352 |
@@ -366,7 +366,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [find-stand-in-crew](2026-12-25-find-stand-in-crew.md) | 師傅不能來時問同工種誰可以，選定後逐位通知 | #627 |
 | [cash-flow-what-if](2026-12-25-cash-flow-what-if.md) | 現金流試算晚收、先付或多一筆，不改紀錄 | #625 |
 | [home-summary-query](2026-12-25-home-summary-query.md) | 首頁案件摘要少讀七成資料 | #629 |
-| [case-history](2026-12-26-case-history.md) | 確認紀錄：哪天誰確認了什麼，可搜尋、分類、列印 | #630 |
+| [case-history](2026-12-26-case-history.md) | 確認紀錄：哪天誰確認了什麼，可搜尋、分類、列印 | #630、#721 |
 | [lighting-schedule](2026-12-26-lighting-schedule.md) | 燈具表：估亮度、和開關插座表對帳、業主確認、數量帶進報價 | #631 |
 | [pay-crews-in-one-go](2026-12-26-pay-crews-in-one-go.md) | 一頁選好這次要付的師傅，逐位轉帳記帳再通知 | #632 |
 | [site-wall-sheet](2026-12-26-site-wall-sheet.md) | 貼在工地牆上的 A4 施工單，掃 QR code 看最新日期 | #634 |
@@ -446,7 +446,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [leave-site-check](2026-12-28-leave-site-check.md) | 師傅離場前按一下確認水電門，沒人確認列進今天收尾 | #709 |
 | [before-moving-in](2026-12-28-before-moving-in.md) | 搬進來之前要辦的事：業主打勾，設計師可改 | #710 |
 | [steadier-under-load](2026-12-28-steadier-under-load.md) | 測試不看運氣；離開後不被上一頁帶走；同名師傅在收支也分開 | #711 |
-| [one-client-discount](2026-12-28-one-client-discount.md) | 殺價只算那位客人：降價不進項目庫、舊案帶平常價，試算與報價用同一個毛利 | #712 |
+| [one-client-discount](2026-12-28-one-client-discount.md) | 殺價只算那位客人：降價不進項目庫、舊案帶平常價，試算與報價用同一個毛利 | #712、#718 |
 | [ask-previous-crew-to-fix](2026-12-28-ask-previous-crew-to-fix.md) | 接手回報做壞了，一鍵請前一個工種回來補做，改好看過才算完 | #713 |
 | [undecided-stays-undecided](2026-12-28-undecided-stays-undecided.md) | 清單有沒定的項目不算定案，業主先確認定好的，也能只問不退回 | #714 |
 | [check-before-sending](2026-12-28-check-before-sending.md) | 送出報價前對一次：表上沒進報價的、沒定的、要先墊的列在同一處 | #715 |

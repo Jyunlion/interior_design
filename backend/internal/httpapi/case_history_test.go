@@ -162,6 +162,44 @@ func TestCaseHistoryOfMoneyRefusalsAndCrews(t *testing.T) {
 	}
 }
 
+func TestCaseHistoryKeepsWhyACrewAskedToMove(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]func(tc *testClient, visit int64){
+		"taking the crew's dates": func(tc *testClient, visit int64) {
+			tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/reschedule/accept", visit), nil, http.StatusOK, nil)
+		},
+		"moving the later trades along": func(tc *testClient, visit int64) {
+			var plan store.CrewShiftPlan
+			tc.do(http.MethodGet, fmt.Sprintf("/api/schedule/%d/shift?startsOn=2026-12-21&endsOn=2026-12-25", visit), nil, http.StatusOK, &plan)
+			tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/shift", visit), store.CrewShiftInput{StartsOn: "2026-12-21", EndsOn: "2026-12-25", Picked: []int64{}, Version: plan.Version}, http.StatusOK, nil)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tc := newTestClient(t)
+			tc.login()
+			caseID := tc.newCase("改期的案子")
+			token := tc.crewLink(caseID, "水電")
+			crew := tc.anonymous()
+			crew.do(http.MethodPost, "/api/share/"+token+"/confirm", confirmRequest{Name: "阿明", Seen: []string{tc.shownPage(token)}}, http.StatusOK, nil)
+			crew.do(http.MethodPost, "/api/share/"+token+"/reschedule", store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-21", EndsOn: "2026-12-25", Reason: "材料未到"}, http.StatusOK, nil)
+			var visits []store.CrewAssignment
+			tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &visits)
+			tc.later(time.Hour)
+			move(tc, visits[0].ID)
+			for _, event := range tc.history(caseID).Events {
+				if event.Kind == store.EventDateChanged {
+					if event.Detail != "水電師傅要求改期" || event.PrivateNote != "材料未到" {
+						t.Errorf("moved = %+v", event)
+					}
+					return
+				}
+			}
+			t.Error("the move is not in the history")
+		})
+	}
+}
+
 func TestCaseHistoryQueryCountDoesNotGrow(t *testing.T) {
 	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)

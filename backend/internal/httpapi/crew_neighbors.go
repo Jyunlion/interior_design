@@ -90,10 +90,11 @@ func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *next
 	if done.DoneAt == nil || done.ReworkOpen() {
 		return nil
 	}
+	finishedOn := finishedDay(done)
 	var next *store.CrewAssignment
 	for i, other := range schedule {
 		if other.ID == done.ID || other.CaseID != done.CaseID || other.DoneAt != nil ||
-			other.StartsOn < done.EndsOn || other.EndsOn <= done.EndsOn {
+			other.StartsOn < finishedOn || other.EndsOn <= finishedOn {
 			continue
 		}
 		if next == nil || scheduledBefore(other, *next) {
@@ -108,6 +109,10 @@ func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *next
 		DoneTrade: done.Trade, DoneOn: done.DoneAt.In(taipei).Format(time.DateOnly),
 		DoneAssignmentID: done.ID, DoneCrewName: done.CrewName, PhotosMissing: done.MissingPhotoItems(), CoverHolds: next.CoverHolds,
 	}
+}
+
+func finishedDay(done store.CrewAssignment) string {
+	return max(done.StartsOn, min(done.EndsOn, done.DoneAt.In(taipei).Format(time.DateOnly)))
 }
 
 func neighborStatus(assignment store.CrewAssignment) crewNeighborStatus {

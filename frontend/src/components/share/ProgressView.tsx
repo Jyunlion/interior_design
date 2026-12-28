@@ -283,7 +283,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
             {progress.siteLogs.length === 0 && logs}
             <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />
             {handedOver}
-            <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
+            <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} appointments={progress.appointments ?? []} />
             <MoveInDays items={progress.moveIn ?? []} today={today} />
             <MoveInArrangements token={token} arrangements={progress.arrangements ?? []} movingOn={movingDay(progress.moveIn ?? [])} today={today} onUpdated={onUpdated} />
             {visits}
