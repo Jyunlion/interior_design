@@ -90,6 +90,7 @@ import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
 import { MoveInCard } from './lazyMoveIn.ts'
+import { TakeOverLine } from './lazyTakeOver.ts'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
 import { assignmentInsuranceWarning, uninsuredCrewNames } from '../../lib/crewInsurance.ts'
@@ -1203,6 +1204,11 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
         </PhoneConfirm>
       ) : (
         status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>
+      )}
+      {assignment.takeOver && (
+        <Suspense fallback={null}>
+          <TakeOverLine taken={assignment.takeOver} />
+        </Suspense>
       )}
       {unseen && <p className="visit__news">{unseen}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}

@@ -2,15 +2,9 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
-	"unicode/utf8"
-
-	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
@@ -45,77 +39,22 @@ var DefaultWorkStandards = []WorkStandardList{
 	{Trade: "地板", Lines: []string{"靠牆留伸縮縫，用踢腳板蓋住", "拼貼方向先跟我確認"}},
 }
 
-func normalizeStandards(lines []string) ([]string, error) {
-	return distinctLines(lines, "work standard", maxStandards, maxStandardRune)
-}
+var workStandardBook = tradeLineBook{table: "studio_work_standards", what: "work standard", maxLines: maxStandards, defaults: DefaultWorkStandards}
 
-func (input WorkStandardListInput) normalized() (WorkStandardList, error) {
-	list := WorkStandardList{Trade: strings.TrimSpace(input.Trade)}
-	if domain.TradeKey(list.Trade) == "" {
-		return list, fmt.Errorf("%w: work standard trade is required", ErrInvalid)
-	}
-	if utf8.RuneCountInString(list.Trade) > maxStandardTradeRune {
-		return list, fmt.Errorf("%w: work standard trade is too long", ErrInvalid)
-	}
-	var err error
-	if list.Lines, err = normalizeStandards(input.Lines); err != nil {
-		return list, err
-	}
-	if len(list.Lines) == 0 {
-		return list, fmt.Errorf("%w: work standard list needs at least one line", ErrInvalid)
-	}
-	return list, nil
+func normalizeStandards(lines []string) ([]string, error) {
+	return distinctLines(lines, workStandardBook.what, maxStandards, maxStandardRune)
 }
 
 func (s *Store) ListWorkStandards(ctx context.Context) ([]WorkStandardList, error) {
-	var raw string
-	err := s.db.QueryRowContext(ctx, `SELECT lists FROM studio_work_standards WHERE id = 1`).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return DefaultWorkStandards, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get work standards: %w", err)
-	}
-	lists := []WorkStandardList{}
-	if err := json.Unmarshal([]byte(raw), &lists); err != nil {
-		return nil, fmt.Errorf("decode work standards: %w", err)
-	}
-	return lists, nil
+	return s.tradeLines(ctx, workStandardBook)
 }
 
 func (s *Store) ReplaceWorkStandards(ctx context.Context, inputs []WorkStandardListInput) ([]WorkStandardList, error) {
-	if len(inputs) > maxStandardLists {
-		return nil, fmt.Errorf("%w: too many work standard lists", ErrInvalid)
-	}
-	lists := make([]WorkStandardList, 0, len(inputs))
-	for _, input := range inputs {
-		list, err := input.normalized()
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(lists, func(other WorkStandardList) bool { return domain.SameTrade(other.Trade, list.Trade) }) {
-			return nil, fmt.Errorf("%w: work standard trade is duplicated", ErrInvalid)
-		}
-		lists = append(lists, list)
-	}
-	raw, err := json.Marshal(lists)
-	if err != nil {
-		return nil, fmt.Errorf("encode work standards: %w", err)
-	}
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO studio_work_standards (id, lists, updated_at) VALUES (1, ?, ?)
-		 ON CONFLICT (id) DO UPDATE SET lists = EXCLUDED.lists, updated_at = EXCLUDED.updated_at`,
-		string(raw), s.timestamp()); err != nil {
-		return nil, fmt.Errorf("save work standards: %w", err)
-	}
-	return lists, nil
+	return s.replaceTradeLines(ctx, workStandardBook, inputs)
 }
 
 func (s *Store) ResetWorkStandards(ctx context.Context) ([]WorkStandardList, error) {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM studio_work_standards WHERE id = 1`); err != nil {
-		return nil, fmt.Errorf("reset work standards: %w", err)
-	}
-	return DefaultWorkStandards, nil
+	return s.resetTradeLines(ctx, workStandardBook)
 }
 
 func encodedStandards(lines []string) *string {

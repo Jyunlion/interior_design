@@ -1,0 +1,15 @@
+.take-over-line summary {
+  display: list-item;
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.take-over-line p,
+.take-over-line ul {
+  margin: 0 0 6px;
+}
+
+.take-over-line ul {
+  padding-left: 1.4em;
+}

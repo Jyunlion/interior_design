@@ -43,6 +43,7 @@ const appFeatures: AppFeature[] = [
   { name: '登出所有裝置', to: '/studio/devices', words: '登出 裝置 手機不見 密碼' },
   { name: '保養與使用須知', to: '/studio/care-guides', words: '保養 保固 清潔 點交' },
   { name: '各工種的施工要求', to: '/studio/work-standards', words: '施工標準 工法 驗收' },
+  { name: '接手前要看的地方', to: '/studio/take-over-checks', words: '交接 接手 進場 工種 前一個工種 誰弄壞的' },
   { name: '封起來前要拍的照片', to: '/studio/photo-lists', words: '拍照清單 隱蔽工程' },
   { name: '待辦範本', to: '/studio/todo-templates', words: '待辦 範本 提醒' },
   { name: '已封存案件', to: '/?archived=true', words: '封存 完工 舊案' },

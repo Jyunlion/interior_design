@@ -43,6 +43,7 @@ const filterOf: Record<CaseEventKind, HistoryFilter> = {
   date_told: 'dates',
   crew_done: 'dates',
   phone_agreed: 'phone',
+  taken_over: 'dates',
 }
 
 export const historyLimits = [

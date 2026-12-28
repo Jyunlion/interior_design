@@ -1128,6 +1128,7 @@ export type ShareView = {
 }
 
 export type ShareCrew = {
+  takeOver?: ShareTakeOver
   trade: string
   crewName: string
   startsOn: string
@@ -1556,6 +1557,7 @@ export type CrewContactDetail = {
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
+  takeOver?: CrewTakeOver
   phoneAgreements?: PhoneAgreement[]
   id: number
   caseId: number
@@ -2648,6 +2650,7 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay'> & {
   changeOrderStatus: ChangeOrder['status'] | ''
   changeOrderParked?: boolean
   resultUntold?: boolean
+  takenOverFrom?: string
   handledAt: string | null
   lineSentAt: string | null
 }
@@ -5675,4 +5678,23 @@ export type ShareCrewAircons = {
   confirmedAt: string | null
   version?: number
   revising?: boolean
+}
+
+export type ShareTakeOver = {
+  afterTrade: string
+  lines: string[]
+  seen: string
+  answer?: { by: string; at: string; reported: boolean; withdrawn: boolean }
+}
+
+export type TakeOverInput = CrewIssueInput & { fine: boolean; seen: string }
+
+export type CrewTakeOver = {
+  afterTrade: string
+  lines: string[]
+  by: string
+  at: string
+  fine: boolean
+  issueId?: number
+  withdrawn?: boolean
 }

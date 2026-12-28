@@ -238,6 +238,7 @@ type shareCrew struct {
 	Standards     []store.CrewStandard     `json:"standards"`
 	ContentUpdate *store.CrewContentUpdate `json:"contentUpdate,omitempty"`
 	CoverHolds    []store.CoverHold        `json:"coverHolds,omitempty"`
+	TakeOver      *shareTakeOver           `json:"takeOver,omitempty"`
 	Plans         []store.SharedPlan       `json:"plans,omitempty"`
 	store.CrewDoneReview
 }
@@ -671,6 +672,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		undoablePhotos  []int64
 		stopNotices     []store.ShareStopNotice
 		pins            []store.PlanPin
+		takeOverChecks  []store.WorkStandardList
 	)
 	reads := append([]viewRead{
 		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
@@ -695,6 +697,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		readForCrew(&claims, assignment, a.shareCrewClaims),
 		readByID(&statement, assignment.ID, a.store.CrewStatementTokenForAssignment),
 		readForCrew(&materials, assignment, a.shareCrewMaterials),
+		readInto(&takeOverChecks, a.store.ListTakeOverChecks),
 		readInto(&stopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
 			return a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), assignment.SundayWork)
 		}),
@@ -711,7 +714,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Lights: lights, Doors: doors, Aircons: aircons, Claims: claims, Statement: statement, Pay: crewPay(assignment, c.AcceptedAt != nil), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
-		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
+		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, TakeOver: shareTakeOverOf(assignment, schedule, takeOverChecks, a.todayInTaipei()), CrewDoneReview: assignment.CrewDoneReview,
 		WorkHours: c.WorkHours, WorkCalendar: c.WorkCalendar,
 	}
 	if assignment.ByPhone {

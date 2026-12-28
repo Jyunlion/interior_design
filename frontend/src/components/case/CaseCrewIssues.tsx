@@ -207,7 +207,7 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
           <StatusBadge status={badge.badge} label={badge.text} />
         </div>
         <p className="site-issue__text pre-wrap">{issue.description}</p>
-        <span className="muted">{formatNearDateTime(issue.createdAt)} 回報</span>
+        <span className="muted">{formatNearDateTime(issue.createdAt)} {issue.takenOverFrom && `接手${issue.takenOverFrom}時`}回報</span>
         {!onView && <PhotoLinks ids={issue.photoIds} srcFor={photoUrl} alt={photoAlt} />}
         <IssueOutcome issue={issue} ownsOrderLink={draft && acting} />
         <ErrorText message={error} />

@@ -67,15 +67,16 @@ type CrewIssue struct {
 	HandledAt         *time.Time        `json:"handledAt"`
 	LineSentAt        *time.Time        `json:"lineSentAt"`
 	PhotoIDs          []int64           `json:"photoIds"`
+	TakenOverFrom     string            `json:"takenOverFrom,omitempty"`
 
 	changeOrderDecidedAt *time.Time
 }
 
 const crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
-	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at`
+	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, '')`
 
 const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
-	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id`
+	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id LEFT JOIN crew_take_overs k ON k.crew_issue_id = i.id`
 
 func (input CrewIssueInput) normalized() (CrewIssueInput, error) {
 	input.Description = strings.TrimSpace(input.Description)
@@ -101,7 +102,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	var createdAt string
 	var decidedAt, handledAt, lineSentAt sql.NullString
 	if err := row.Scan(&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
-		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt); err != nil {
+		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom); err != nil {
 		return CrewIssue{}, err
 	}
 	if todoID.Valid {
@@ -199,25 +200,8 @@ func (s *Store) CreateCrewIssue(ctx context.Context, assignment CrewAssignment, 
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
-		var total, open int
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*), COUNT(*) FILTER (WHERE status = ?) FROM crew_issues WHERE crew_assignment_id = ?`, CrewIssueOpen, assignment.ID).Scan(&total, &open); err != nil {
-			return fmt.Errorf("count crew issues: %w", err)
-		}
-		if total >= maxCrewIssuesPerVisit {
-			return fmt.Errorf("%w: too many crew issues on this link", ErrWrongState)
-		}
-		if open >= maxOpenCrewIssues {
-			return fmt.Errorf("%w: too many open crew issues", ErrWrongState)
-		}
 		now := s.timestamp()
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			assignment.CaseID, assignment.ID, input.Description, input.Waiting, input.Name, CrewIssueOpen, now).Scan(&id); err != nil {
-			return fmt.Errorf("insert crew issue: %w", err)
-		}
-		if err := claimCrewIssuePhotos(ctx, tx, assignment.ID, input.PhotoIDs, id); err != nil {
+		if id, err = insertCrewIssue(ctx, tx, assignment, input, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, assignment.CaseID, now)
@@ -226,6 +210,28 @@ func (s *Store) CreateCrewIssue(ctx context.Context, assignment CrewAssignment, 
 		return CrewIssue{}, err
 	}
 	return s.GetCrewIssue(ctx, id)
+}
+
+func insertCrewIssue(ctx context.Context, tx *Tx, assignment CrewAssignment, input CrewIssueInput, now string) (int64, error) {
+	var total, open int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE status = ?) FROM crew_issues WHERE crew_assignment_id = ?`, CrewIssueOpen, assignment.ID).Scan(&total, &open); err != nil {
+		return 0, fmt.Errorf("count crew issues: %w", err)
+	}
+	if total >= maxCrewIssuesPerVisit {
+		return 0, fmt.Errorf("%w: too many crew issues on this link", ErrWrongState)
+	}
+	if open >= maxOpenCrewIssues {
+		return 0, fmt.Errorf("%w: too many open crew issues", ErrWrongState)
+	}
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		assignment.CaseID, assignment.ID, input.Description, input.Waiting, input.Name, CrewIssueOpen, now).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert crew issue: %w", err)
+	}
+	return id, claimCrewIssuePhotos(ctx, tx, assignment.ID, input.PhotoIDs, id)
 }
 
 func claimCrewIssuePhotos(ctx context.Context, tx *Tx, assignmentID int64, photoIDs []int64, issueID int64) error {

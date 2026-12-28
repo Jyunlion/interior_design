@@ -281,6 +281,7 @@ func (tc *testClient) crewForms() []shareTextForm {
 	toConfirm, confirmedID := ordered("防水")
 	toQuestion, questionedID := ordered("泥作打底")
 	standIn := standInFixture{tc: tc, caseID: caseID, visitID: tc.newVisit(caseID, store.CrewAssignmentInput{Trade: "門窗", StartsOn: "2026-12-09"})}
+	takenOver := tc.siteToTakeOver()
 	return []shareTextForm{
 		{route: "POST /api/share/{token}/crew-ask", token: standIn.ask(contact)[0].ShareToken, input: store.VisitAnswerInput{Answer: store.VisitAskOtherDates, StartsOn: "2026-12-14", Note: "早上九點到"}},
 		{route: "POST /api/share/{token}/work-orders/{id}/confirm", token: toConfirm, id: confirmedID, input: workOrderConfirmRequest{Name: "阿明"}},
@@ -289,6 +290,7 @@ func (tc *testClient) crewForms() []shareTextForm {
 		{route: "POST /api/share/{token}/crew-price", token: priced, input: price},
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
 		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
+		{route: "POST /api/share/{token}/take-over", token: takenOver.token, ignored: []string{"seen"}, input: takenOver.problem("板縫裂開")},
 		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},
 		{route: "POST /api/share/{token}/done", token: tc.assignmentLink(covered.ID), input: store.CrewDoneInput{Name: "阿明", Note: "已試機", HandoffNote: "排水在左側", PhotosMissingReason: "已經封板"}},
 		{route: "POST /api/share/{token}/reschedule", token: crew("鐵件"), input: store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-10", EndsOn: "2026-12-12", Reason: "料還沒到"}},

@@ -181,6 +181,10 @@ var seedStatements = []string{
 	        CASE WHEN a.done_at IS NULL THEN 'open' ELSE 'handled' END, CASE WHEN a.done_at IS NULL THEN '' ELSE '往左移 10 公分' END, a.created_at, a.done_at
 	 FROM crew_assignments a WHERE a.id % 3 = 0`,
 
+	`INSERT INTO crew_take_overs (crew_assignment_id, after_trade, lines, taken_by, taken_at, fine, crew_issue_id)
+	 SELECT a.id, '木作', '["板子接縫有留縫，沒有翹起來","釘頭沒有凸出來","轉角平直，沒有撞凹"]', a.crew_name, a.created_at, i.id IS NULL, i.id
+	 FROM crew_assignments a LEFT JOIN crew_issues i ON i.crew_assignment_id = a.id WHERE a.done_at IS NOT NULL AND a.crew_name <> ''`,
+
 	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,

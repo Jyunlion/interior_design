@@ -25,6 +25,10 @@ func viewWorkStandard(list store.WorkStandardList) workStandardView {
 	return workStandardView{WorkStandardList: list, Example: store.IsExampleWorkStandard(list)}
 }
 
+func viewTakeOverCheck(list store.WorkStandardList) workStandardView {
+	return workStandardView{WorkStandardList: list, Example: store.IsExampleTakeOverCheck(list)}
+}
+
 func viewPhotoList(list store.PhotoList) photoListView {
 	return photoListView{PhotoList: list, Example: store.IsExamplePhotoList(list)}
 }

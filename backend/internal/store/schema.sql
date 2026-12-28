@@ -2446,3 +2446,18 @@ CREATE TABLE IF NOT EXISTS case_aircon_confirmations (
 );
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS aircon_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS aircon_count BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS studio_take_over_checks (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    lists TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS crew_take_overs (
+    crew_assignment_id BIGINT PRIMARY KEY REFERENCES crew_assignments(id) ON DELETE CASCADE,
+    after_trade TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    taken_by TEXT NOT NULL,
+    taken_at TEXT NOT NULL,
+    fine BOOLEAN NOT NULL,
+    crew_issue_id BIGINT REFERENCES crew_issues(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS crew_take_overs_issue ON crew_take_overs (crew_issue_id) WHERE crew_issue_id IS NOT NULL;
