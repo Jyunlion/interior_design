@@ -94,6 +94,25 @@ describe('NeighborNoticePage', () => {
     expect(sent[1][1]).toMatchObject({ noise: [{ trade: '拆除', on: false, days: 0 }] })
   })
 
+  it('keeps a trade ticked while an earlier tick is still being saved', async () => {
+    const noise = ['拆除', '泥作', '木作'].map((trade) => ({ ...neighborNotice.noise[0], key: trade, trade, on: false }))
+    open({ noise })
+    await paper()
+    const answers: ((saved: string[]) => void)[] = []
+    const answerWith = (saved: string[]) => new Response(JSON.stringify({ ...neighborNotice, noise: noise.map((noisy) => ({ ...noisy, on: saved.includes(noisy.key) })) }), { headers: { 'Content-Type': 'application/json' } })
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => answers.push((saved) => resolve(answerWith(saved)))))
+    fireEvent.click(screen.getByRole('checkbox', { name: '泥作' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '木作' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0](['泥作'])
+    await waitFor(() => expect(answers).toHaveLength(2))
+    expect(screen.getByRole('checkbox', { name: '泥作' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '木作' })).toBeChecked()
+    answers[1](['泥作', '木作'])
+    await waitFor(() => expect(printButton()).toBeEnabled())
+    expect(screen.getByRole('checkbox', { name: '木作' })).toBeChecked()
+  })
+
   it('saves the place by itself and prints only what was saved', async () => {
     const sent = open({}, { 'PUT ': { place: 'A棟5樓' } })
     const sheet = await paper()
