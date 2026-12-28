@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -27,6 +30,7 @@ type AgreedSpace struct {
 	Cabinets   []CabinetLine     `json:"cabinets"`
 	Outlets    []OutletLine      `json:"outlets"`
 	Lights     []LightLine       `json:"lights"`
+	Doors      []DoorLine        `json:"doors"`
 }
 
 type AgreedSize struct {
@@ -57,27 +61,19 @@ type AgreedDesign struct {
 func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) {
 	found := finalSources{ClientTodoSources: &ClientTodoSources{}}
 	var rooms []string
-	var outlets []OutletConfirmation
-	var cabinets []CabinetConfirmation
-	var lights []LightConfirmation
+	var outlets []OutletLine
+	var cabinets []CabinetLine
+	var lights []LightLine
+	var doors []DoorLine
 	var finishes []SurfaceFinish
-	const newest = `case_id = ? ORDER BY version DESC LIMIT 1`
 	err := s.Together(WithLoadedCase(ctx, c), append(s.finalReads(c.ID, &found),
 		func(ctx context.Context) (err error) {
 			rooms, err = s.measuredRooms(ctx, c.ID)
 			return err
 		},
-		func(ctx context.Context) (err error) {
-			outlets, err = outletList.queryConfirmations(ctx, s.db, newest, c.ID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			cabinets, err = cabinetList.queryConfirmations(ctx, s.db, newest, c.ID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			lights, err = lightList.queryConfirmations(ctx, s.db, newest, c.ID)
-			return err
+		func(ctx context.Context) error {
+			return s.newestConfirmedLines(ctx, c.ID, confirmedLines{outletList.confirmations, &outlets}, confirmedLines{cabinetList.confirmations, &cabinets},
+				confirmedLines{lightList.confirmations, &lights}, confirmedLines{doorList.confirmations, &doors})
 		},
 		readOf(&finishes, c.ID, s.surfaceFinishes))...)
 	if err != nil {
@@ -89,25 +85,46 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs, Surfaces: covered[selection.place()],
 			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Changing: selection.progress.changing() && found.SelectionsShare.SharedAt != nil, Reopened: selection.progress.hasDraft && !selection.progress.changing() && found.SelectionsShare.SharedAt != nil, InPerson: selection.InPersonAt != nil})
 	}
-	for _, confirmation := range cabinets {
-		for _, line := range confirmation.Lines {
-			space := spaces.at(line.Space)
-			space.Cabinets = append(space.Cabinets, line)
-		}
+	for _, line := range cabinets {
+		space := spaces.at(line.Space)
+		space.Cabinets = append(space.Cabinets, line)
 	}
-	for _, confirmation := range outlets {
-		for _, line := range confirmation.Lines {
-			space := spaces.at(line.Space)
-			space.Outlets = append(space.Outlets, line)
-		}
+	for _, line := range outlets {
+		space := spaces.at(line.Space)
+		space.Outlets = append(space.Outlets, line)
 	}
-	for _, confirmation := range lights {
-		for _, line := range confirmation.Lines {
-			space := spaces.at(line.Space)
-			space.Lights = append(space.Lights, line)
-		}
+	for _, line := range lights {
+		space := spaces.at(line.Space)
+		space.Lights = append(space.Lights, line)
+	}
+	for _, line := range doors {
+		space := spaces.at(line.Space)
+		space.Doors = append(space.Doors, line)
 	}
 	return AgreedDesign{Spaces: spaces.filled(), Sizes: agreedSizes(found.items), Documents: found.agreedDocuments()}, nil
+}
+
+type confirmedLines struct {
+	table string
+	into  any
+}
+
+func (s *Store) newestConfirmedLines(ctx context.Context, caseID int64, lists ...confirmedLines) error {
+	queries, args := make([]string, len(lists)), make([]any, len(lists))
+	for i, list := range lists {
+		queries[i], args[i] = fmt.Sprintf(`(SELECT %d, lines FROM %s WHERE case_id = ? ORDER BY version DESC LIMIT 1)`, i, list.table), caseID
+	}
+	return eachRow(ctx, s.db, "newest confirmed lists", strings.Join(queries, ` UNION ALL `), args, func(row rowScanner) error {
+		var list int
+		var lines string
+		if err := row.Scan(&list, &lines); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(lines), lists[list].into); err != nil {
+			return fmt.Errorf("decode list confirmation: %w", err)
+		}
+		return nil
+	})
 }
 
 type agreedSpaces struct {
@@ -127,7 +144,7 @@ func (spaces *agreedSpaces) at(name string) *AgreedSpace {
 	name = listSpace(domain.ItemSpace(name))
 	key := foldedText(name)
 	if spaces.byName[key] == nil {
-		spaces.byName[key] = &AgreedSpace{Space: name, Selections: []AgreedSelection{}, Cabinets: []CabinetLine{}, Outlets: []OutletLine{}, Lights: []LightLine{}}
+		spaces.byName[key] = &AgreedSpace{Space: name, Selections: []AgreedSelection{}, Cabinets: []CabinetLine{}, Outlets: []OutletLine{}, Lights: []LightLine{}, Doors: []DoorLine{}}
 		spaces.names = append(spaces.names, key)
 	}
 	return spaces.byName[key]
@@ -138,7 +155,7 @@ func (spaces *agreedSpaces) filled() []AgreedSpace {
 	for _, key := range spaces.names {
 		space := *spaces.byName[key]
 		switch {
-		case len(space.Selections)+len(space.Cabinets)+len(space.Outlets)+len(space.Lights) == 0:
+		case len(space.Selections)+len(space.Cabinets)+len(space.Outlets)+len(space.Lights)+len(space.Doors) == 0:
 		case space.Space == wholeHomeSpace:
 			whole = append(whole, space)
 		default:
@@ -172,7 +189,7 @@ func (found finalSources) agreedDocuments() []AgreedDocument {
 		kind  FinalKind
 		title string
 		share ListShare
-	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalLights, "燈具表", found.LightsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}} {
+	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalLights, "燈具表", found.LightsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}, {FinalDoors, "室內門表", found.DoorsShare}} {
 		if list.share.ConfirmedAt != nil {
 			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
 				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})

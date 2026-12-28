@@ -174,7 +174,7 @@ type benchTargets struct {
 	crewToken, statementToken, crewScheduleToken              string
 	intakeToken, proposalToken, agreementToken, estimateToken string
 	selectionsToken, drawingToken, needsToken, outletsToken   string
-	cabinetsToken, lightsToken                                string
+	cabinetsToken, lightsToken, doorsToken                    string
 }
 
 func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets, error) {
@@ -231,6 +231,9 @@ func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets,
 	if targets.lightsToken, err = shareToken("lights", `TRUE`); err != nil {
 		return targets, err
 	}
+	if targets.doorsToken, err = shareToken("doors", `TRUE`); err != nil {
+		return targets, err
+	}
 	err = db.QueryRowContext(ctx, `SELECT c.id, c.statement_token, c.schedule_token FROM crew_contacts c
 		 JOIN crew_assignments a ON a.crew_name = c.name GROUP BY c.id ORDER BY COUNT(*) DESC, c.id LIMIT 1`).
 		Scan(&targets.crewContactID, &targets.statementToken, &targets.crewScheduleToken)
@@ -251,7 +254,7 @@ func (t benchTargets) expand(path string) string {
 		"{change order}", t.changeToken, "{crew link}", t.crewToken, "{crew statement}", t.statementToken, "{crew schedule}", t.crewScheduleToken,
 		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken, "{estimate}", t.estimateToken,
 		"{selections}", t.selectionsToken, "{drawing approval}", t.drawingToken,
-		"{needs}", t.needsToken, "{outlets}", t.outletsToken, "{cabinets}", t.cabinetsToken, "{lights}", t.lightsToken).Replace(path)
+		"{needs}", t.needsToken, "{outlets}", t.outletsToken, "{cabinets}", t.cabinetsToken, "{lights}", t.lightsToken, "{doors}", t.doorsToken).Replace(path)
 }
 
 func (t benchTargets) shareLabels() *strings.Replacer {
@@ -261,7 +264,7 @@ func (t benchTargets) shareLabels() *strings.Replacer {
 		t.crewScheduleToken, "{crew schedule}", t.intakeToken, "{client intake}",
 		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}", t.estimateToken, "{estimate}",
 		t.selectionsToken, "{selections}", t.drawingToken, "{drawing approval}",
-		t.needsToken, "{needs}", t.outletsToken, "{outlets}", t.cabinetsToken, "{cabinets}", t.lightsToken, "{lights}")
+		t.needsToken, "{needs}", t.outletsToken, "{outlets}", t.cabinetsToken, "{cabinets}", t.lightsToken, "{lights}", t.doorsToken, "{doors}")
 }
 
 func benchPaths(t benchTargets) []string {
@@ -318,13 +321,13 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "inspirations", "portfolio-source", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "lights", "lights/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "plan-spots", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "crew-prices", "final-design", "meeting-agenda", "profit", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "inspirations", "portfolio-source", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "lights", "lights/sources", "doors", "doors/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "plan-spots", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "crew-prices", "final-design", "meeting-agenda", "profit", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
 	for _, token := range []string{t.progressToken, t.quoteToken, t.sentQuoteToken, t.paymentToken, t.changeToken, t.crewToken,
 		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.estimateToken, t.selectionsToken, t.drawingToken,
-		t.needsToken, t.outletsToken, t.cabinetsToken, t.lightsToken} {
+		t.needsToken, t.outletsToken, t.cabinetsToken, t.lightsToken, t.doorsToken} {
 		paths = append(paths, "/api/share/"+token)
 	}
 	return paths

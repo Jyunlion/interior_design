@@ -8,8 +8,9 @@ import { drawingUpdateMessage } from '../../lib/drawingUpdates.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
 import { cabinetsMessage } from '../../lib/cabinets.ts'
+import { doorsMessage } from '../../lib/doors.ts'
 import { lightsMessage } from '../../lib/lights.ts'
-import { cabinetsReminderMessage, lightsReminderMessage, outletsReminderMessage } from '../../lib/listReminders.ts'
+import { cabinetsReminderMessage, doorsReminderMessage, lightsReminderMessage, outletsReminderMessage } from '../../lib/listReminders.ts'
 import { finalPath } from '../../lib/listEntry.ts'
 import { needsMessage } from '../../lib/needs.ts'
 import { outletsMessage } from '../../lib/outlets.ts'
@@ -24,7 +25,7 @@ import { casePageApi } from '../../api/casePage.ts'
 import { casesApi } from '../../api/cases.ts'
 import { designApi } from '../../api/design.ts'
 import { selectionsApi } from '../../api/selections.ts'
-import { needsApi, outletsApi, cabinetsApi, lightsApi } from '../../api/clientLists.ts'
+import { needsApi, outletsApi, cabinetsApi, lightsApi, doorsApi } from '../../api/clientLists.ts'
 import { ApiError, errorMessage } from '../../api/request.ts'
 import { drawingSetPath, siteKeysAnchor, listPath, scheduleAnchor, crewIssuesAnchor } from '../../lib/casePlaces.ts'
 import { drawingsOnLineLabel, readinessGapText } from '../../lib/readinessGaps.ts'
@@ -61,6 +62,7 @@ const sharedLists = {
   outlets: { name: '開關插座表', calls: outletsApi, message: outletsMessage, reminder: outletsReminderMessage },
   cabinets: { name: '櫃體表', calls: cabinetsApi, message: cabinetsMessage, reminder: cabinetsReminderMessage },
   lights: { name: '燈具表', calls: lightsApi, message: lightsMessage, reminder: lightsReminderMessage },
+  doors: { name: '室內門表', calls: doorsApi, message: doorsMessage, reminder: doorsReminderMessage },
 }
 
 async function listShare(caseData: Case, kind: keyof typeof sharedLists, sent: boolean): Promise<Share> {
@@ -105,7 +107,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'needs':
     case 'outlets':
     case 'cabinets':
-    case 'lights': {
+    case 'lights':
+    case 'doors': {
       const { kind } = gap
       if (gap.asked && !gap.edited) {
         return { label: '去看', to: listPath(kind, caseData.id) }
@@ -136,6 +139,7 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'outlets_review':
     case 'cabinets_review':
     case 'lights_review':
+    case 'doors_review':
       return { label: '去看', to: screen }
     case 'sizes':
       return { label: '請業主填', to: screen }

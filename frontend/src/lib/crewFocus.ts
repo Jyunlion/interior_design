@@ -30,6 +30,7 @@ export type CrewBlock =
   | 'drawings'
   | 'outlets'
   | 'lights'
+  | 'doors'
   | 'cabinets'
   | 'punch'
   | 'selections'
@@ -152,6 +153,7 @@ const usualOrder: CrewBlock[] = [
   'drawings',
   'outlets',
   'lights',
+  'doors',
   'cabinets',
   'punch',
   'selections',

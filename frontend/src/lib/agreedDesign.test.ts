@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { doorOf } from '../test/spaces.ts'
 import type { AgreedDesign, AgreedSelection, CabinetLine, ClientTodo, OutletLine } from '../api/types.ts'
 import { settledDesign, spaceSummary } from './agreedDesign.ts'
 import { outletsTotalText } from './outlets.ts'
@@ -18,7 +19,7 @@ function selection(patch: Partial<AgreedSelection>): AgreedSelection {
 }
 
 function design(patch: Partial<AgreedDesign>, room: Partial<AgreedDesign['spaces'][number]> = {}): AgreedDesign {
-  return { spaces: [{ space: '客廳', selections: [], cabinets: [], lights: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
+  return { spaces: [{ space: '客廳', selections: [], cabinets: [], lights: [], doors: [], outlets: [], ...room }], sizes: [], documents: [], ...patch }
 }
 
 function todo(patch: Partial<ClientTodo>): ClientTodo {
@@ -44,6 +45,13 @@ describe('settledDesign', () => {
     const { agreed, open } = settledDesign(found, { todos: [], outlets: { title: '開關插座表', confirmedAt: at, token: 'o' } })
     expect(agreed.spaces[0].outlets.map(({ id }) => id)).toEqual([1, 3])
     expect(open).toMatchObject([{ title: '開關插座 2 項', names: '客廳 網路・電視（高度還沒定）、客廳 掃地機（設計師整理中）', token: 'o' }])
+  })
+
+  it('treats a door without a doorway size or a swing as open', () => {
+    const doors = [doorOf(1, '房間門', '往內推，鉸鏈在左', { quantity: 2 }), doorOf(2, '穀倉門', ''), doorOf(3, '浴室門', '往外拉，鉸鏈在右', { heightCm: null }), doorOf(4, '業主想加', '', { place: '想要拉門' })]
+    const { agreed, open } = settledDesign(design({}, { doors }), { todos: [], doors: { title: '室內門表', confirmedAt: at, token: 'd' } })
+    expect(spaceSummary(agreed.spaces[0])).toBe('室內門 2')
+    expect(open).toMatchObject([{ title: '室內門 3 項', names: '客廳 穀倉門（開向還沒定）、客廳 浴室門（尺寸還沒定）、客廳 想要拉門（設計師整理中）', token: 'd' }])
   })
 
   it('counts outlets by quantity, the way the outlet list does', () => {

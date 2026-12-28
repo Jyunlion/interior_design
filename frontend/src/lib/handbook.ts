@@ -1,15 +1,16 @@
-import type { Cabinet, CaseFurnishings, CaseSpaces, FinalDesign, Furnishing, HandbookAudience, HandbookChoices, HandbookPart, Light, Measurement, OpenFinalItem, Outlet, ProposalColor, SpaceChoice, SpaceSheet } from '../api/types.ts'
+import type { Cabinet, CaseFurnishings, CaseSpaces, Door, FinalDesign, Furnishing, HandbookAudience, HandbookChoices, HandbookPart, Light, Measurement, OpenFinalItem, Outlet, ProposalColor, SpaceChoice, SpaceSheet } from '../api/types.ts'
 import { cabinetDetails, makingText, sizeText } from './cabinets.ts'
 import { withoutPrices } from './boardText.ts'
 import { furnishingsPath } from './casePlaces.ts'
 import { finalKindNames, gapKind, gapScreen } from './finalDesign.ts'
+import { doorNameText, doorSizeText, swingText } from './doors.ts'
 import { specText } from './itemSizes.ts'
 import { amountText, powerText } from './lights.ts'
 import { heightText as outletHeightText } from './outlets.ts'
 import { isGenericTitle } from './proposalCaptions.ts'
 import { pingAndHeight } from './spaceFacts.ts'
 import { fromSpace } from './spacePaths.ts'
-import { cabinetUndecided, lightUndecided, outletUndecided, spacesAround, type SpacesAround, type SpaceView, viewSpace } from './spaceSheet.ts'
+import { cabinetUndecided, doorUndecided, lightUndecided, outletUndecided, spacesAround, type SpacesAround, type SpaceView, viewSpace } from './spaceSheet.ts'
 
 export const handbookTitle = '設計定案說明書'
 
@@ -17,6 +18,7 @@ export const handbookParts: { part: HandbookPart; name: string }[] = [
   { part: 'photos', name: '照片與配色' },
   { part: 'materials', name: '材料' },
   { part: 'cabinets', name: '櫃體' },
+  { part: 'doors', name: '室內門' },
   { part: 'lights', name: '燈具' },
   { part: 'outlets', name: '開關插座' },
   { part: 'furnishings', name: '軟裝' },
@@ -125,6 +127,11 @@ function lightLine(light: Light, words: Words): BookLine {
   return line(light.kind, joined([words(light.purpose), powerText(light), words(light.model), light.hole && `開孔 ${light.hole}`, words(light.note)]), amountText(light))
 }
 
+function doorLine(door: Door, words: Words): BookLine {
+  const { place, finish, lock, stopper, note } = door
+  return line(doorNameText(door), joined([words(place), swingText(door), words(finish), lock && `鎖 ${words(lock)}`, stopper && `門止 ${words(stopper)}`, words(note)]), doorSizeText(door))
+}
+
 function outletLine({ kind, purpose, quantity, heightCm, note }: Outlet, words: Words): BookLine {
   return line(words(purpose) || kind, joined([purpose && kind, words(note)]), joined([`×${quantity}`, heightCm !== null && outletHeightText(heightCm)]))
 }
@@ -166,6 +173,7 @@ function roomOf(view: SpaceView, furnishings: Furnishing[], words: Words): BookR
     materials: materialsOf(view, words),
     cabinets: { swatches: [], lines: sheet.cabinets.filter((cabinet) => !cabinetUndecided(cabinet)).map((cabinet) => cabinetLine(cabinet, words)) },
     lights: { swatches: [], lines: sheet.lights.filter((light) => !lightUndecided(light)).map((light) => lightLine(light, words)) },
+    doors: { swatches: [], lines: sheet.doors.filter((door) => !doorUndecided(door)).map((door) => doorLine(door, words)) },
     outlets: { swatches: [], lines: sheet.outlets.filter((outlet) => !outletUndecided(outlet)).map((outlet) => outletLine(outlet, words)) },
     furnishings: furnishingsOf(furnishings, words),
     sizes: { swatches: [], lines: sizesOf(sheet, furnishings, words) },
@@ -192,6 +200,9 @@ const paperGaps: Record<string, string> = {
   'outlet-asked': '想加裝，整理中',
   light: '長度還沒定',
   'light-asked': '想加裝，整理中',
+  door: '尺寸還沒定',
+  'door-swing': '開向還沒定',
+  'door-asked': '想加做，整理中',
   item: '尺寸還沒定',
 }
 
@@ -229,7 +240,7 @@ function withoutRoomSurfaces(sheet: SpaceSheet, sheets: SpaceSheet[]): SpaceShee
 }
 
 function blankSheet(name: string): SpaceSheet {
-  return { name, kind: name ? 'room' : 'unplaced', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [] }
+  return { name, kind: name ? 'room' : 'unplaced', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], doors: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [] }
 }
 
 type Furnished = { sheet: SpaceSheet; furnishings: Furnishing[] }

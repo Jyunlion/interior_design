@@ -34,6 +34,7 @@ const (
 	ShareOutlets         ShareKind = "outlets"
 	ShareCabinets        ShareKind = "cabinets"
 	ShareLights          ShareKind = "lights"
+	ShareDoors           ShareKind = "doors"
 	ShareCrewPrice       ShareKind = "crew_price"
 	ShareCrewAsk         ShareKind = "crew_ask"
 	ShareSiteWall        ShareKind = "site_wall"

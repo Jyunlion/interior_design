@@ -320,6 +320,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.seedConfirmedLights(caseID)
 	tc.addLights(caseID, lightSpec("陽台", "壁燈", 1, 8))
 	tc.editQuote(tc.newQuote(tc.newCase("燈具報價")).ID, 0, map[string]any{"items": []map[string]any{lightItem("嵌燈 9W", 12)}})
+	tc.seedConfirmedDoors(caseID)
+	tc.addDoors(caseID, doorSpec("儲藏室", "隱藏門", 75))
+	tc.editQuote(tc.newQuote(tc.newCase("門片報價")).ID, 0, map[string]any{"items": []map[string]any{doorItem("房間門", 4)}})
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
@@ -652,6 +655,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["case_lights"], "added_by_client") || !anyRowHas(t, tables["case_lights"], "length_cm") || !anyRowHas(t, tables["case_lights"], "watts") ||
 		!anyRowIsTrue(t, tables["case_light_lists"], "unsent") || !anyRowMatches(t, tables["case_light_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "light_kind", "嵌燈 9W") {
 		t.Fatal("seed data must include a light strip with a length, a light the client asked for, an unsent edit and a quote line counted from the list")
+	}
+	if !anyRowIsTrue(t, tables["case_doors"], "added_by_client") || !anyRowHas(t, tables["case_doors"], "width_cm") || !anyRowIsTrue(t, tables["case_door_lists"], "unsent") ||
+		!anyRowMatches(t, tables["case_door_confirmations"], "lines", filled) || !anyRowContains(t, tables["line_items"], "door_kind", "房間門") {
+		t.Fatal("seed data must include a door with a size, a door the client asked for, an unsent edit and a quote line counted from the list")
 	}
 	if !anyRowHas(t, tables["case_surfaces"], "selection_id") || !anyRowIsTrue(t, tables["case_surfaces"], "skipped") || !anyRowContains(t, tables["case_surfaces"], "part", "衣櫃後面") || !anyRowContains(t, tables["line_items"], "surface_kind", "主臥 牆面漆（牆面）") {
 		t.Fatal("seed data must include a surface with a selection, a part that is not covered and a quote line measured from the surfaces")

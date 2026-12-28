@@ -240,6 +240,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerOutlets(mux)
 	a.registerCabinets(mux)
 	a.registerLights(mux)
+	a.registerDoors(mux)
 	mux.HandleFunc("GET /api/cases/{id}/spaces", a.requireDesigner(listAction(a.store.CaseSpaces)))
 	mux.HandleFunc("GET /api/cases/{id}/rooms", a.requireDesigner(listAction(a.store.CaseRooms)))
 	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))

@@ -462,6 +462,19 @@ var seedStatements = []string{
 
 	`INSERT INTO case_light_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
+	`INSERT INTO case_doors (case_id, space, kind, place, quantity, width_cm, height_cm, opening, swing, finish, lock, stopper, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['主臥','次臥','浴室','書房'])[i % 4 + 1], (ARRAY['房間門','浴室門','推拉門'])[i % 3 + 1], '位置 ' || i, 1, 90, 210, (ARRAY['單開','單開','推拉'])[i % 3 + 1], '往內開，鉸鏈在左', '橡木皮染色', '水平把手鎖', '地面門擋',
+	        CASE WHEN i % 5 = 0 THEN '想要靜音' ELSE '' END, FALSE, i > 6 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 8) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_door_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT d.case_id, v, json_agg(json_build_object('id', d.id, 'space', d.space, 'kind', d.kind, 'place', d.place, 'quantity', d.quantity, 'widthCm', d.width_cm, 'heightCm', d.height_cm, 'opening', d.opening, 'swing', d.swing,
+	        'finish', d.finish, 'lock', d.lock, 'stopper', d.stopper, 'note', d.note, 'clientNote', d.client_note, 'addedByClient', d.added_by_client) ORDER BY d.id)::text, c.created_at, c.client_name
+	 FROM case_doors d JOIN cases c ON c.id = d.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR d.id % 8 < 6
+	 GROUP BY d.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_door_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
 	`UPDATE case_documents SET plan_file = 'plan-' || id || '.jpg', plan_page = 1 WHERE category = 'drawing' AND version = 2`,
 
 	`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, outlet_id, x, y, created_at, updated_at)
@@ -479,7 +492,7 @@ var seedStatements = []string{
 	        FROM crew_assignments a) seen`,
 
 	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
-	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets','cabinets','lights']) kind`,
+	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets','cabinets','lights','doors']) kind`,
 
 	`UPDATE share_links SET sent_at = created_at WHERE target_id % 10 <> 0`,
 

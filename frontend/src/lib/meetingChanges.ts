@@ -1,6 +1,7 @@
 import type { MeetingChanges, MeetingSize } from '../api/types.ts'
 import { cabinetChanges } from './cabinets.ts'
 import { listChanges } from './clientList.ts'
+import { doorChanges } from './doors.ts'
 import { lightChanges } from './lights.ts'
 import { needChanges } from './needs.ts'
 import { outletChanges } from './outlets.ts'
@@ -22,6 +23,7 @@ export function meetingChanges({ before, after, proposals }: MeetingChanges): st
     ['需求清單', needChanges(before.needs, after.needs)],
     ['開關插座表', outletChanges(before.outlets, after.outlets)],
     ['燈具表', lightChanges(before.lights, after.lights)],
+    ['室內門表', doorChanges(before.doors, after.doors)],
     ['櫃體表', cabinetChanges(before.cabinets, after.cabinets)],
     ['家電家具尺寸', sizeChanges(before.sizes, after.sizes)],
   ]

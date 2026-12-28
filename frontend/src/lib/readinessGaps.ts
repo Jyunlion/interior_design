@@ -95,6 +95,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return listGapText(listNames.cabinets, gap)
     case 'lights':
       return listGapText(listNames.lights, gap)
+    case 'doors':
+      return listGapText(listNames.doors, gap)
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':
@@ -134,6 +136,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return reviewText(listNames.cabinets, gap)
     case 'lights_review':
       return reviewText(listNames.lights, gap)
+    case 'doors_review':
+      return reviewText(listNames.doors, gap)
     case 'sizes':
       return `業主還沒填 ${names.length} 項家電家具尺寸：${nameList(names)}`
     case 'sizes_changed':

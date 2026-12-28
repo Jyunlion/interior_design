@@ -1,8 +1,8 @@
 import { request } from './request.ts'
-import type { LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
+import type { DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
 import { casePageApi } from './casePage.ts'
 import { api } from './client.ts'
-import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput } from './pageInputs.ts'
+import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, doorInput, doorsInput } from './pageInputs.ts'
 
 export const needsApi = {
   list: (caseId: number) => request<NeedList>('GET', `/cases/${caseId}/needs`),
@@ -52,6 +52,17 @@ export const lightsApi = {
   share: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/share`),
   markReviewed: (caseId: number) => request<LightList>('POST', `/cases/${caseId}/lights/reviewed`),
   recordReminder: api.recordLightsReminder,
+}
+
+export const doorsApi = {
+  list: casePageApi.listDoors,
+  add: (caseId: number, doors: DoorInput[]) => request<DoorList>('POST', `/cases/${caseId}/doors`, doorsInput({ doors })),
+  update: (id: number, input: DoorInput) => request<DoorList>('PUT', `/doors/${id}`, doorInput(input)),
+  remove: (id: number) => request<DoorList>('DELETE', `/doors/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/doors/sources`),
+  share: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/share`),
+  markReviewed: (caseId: number) => request<DoorList>('POST', `/cases/${caseId}/doors/reviewed`),
+  recordReminder: api.recordDoorsReminder,
 }
 
 export const surfacesApi = {

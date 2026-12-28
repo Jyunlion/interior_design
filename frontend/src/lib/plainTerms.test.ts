@@ -9,6 +9,11 @@ describe('plainTerms', () => {
     expect(found('電器高櫃', '同櫃型')).toEqual(['櫃型', '高櫃'])
   })
 
+  it('explains the door hardware, and a soft hinge only once', () => {
+    expect(found('往內推，鉸鏈在左', '地上門止')).toEqual(['鉸鏈', '門止'])
+    expect(found('緩衝鉸鏈')).toEqual(['緩衝鉸鏈'])
+  })
+
   it('says nothing about words everyone knows or model numbers that only look alike', () => {
     expect(found('米白壁磚', '型號 E10', '白 mrq1e1x', 'HE0 把手', '編號 A1B')).toEqual([])
   })

@@ -2,24 +2,26 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { SpaceSheet } from '../../api/types.ts'
 import { measuredArea } from '../../lib/brightness.ts'
+import { doorwaysIn } from '../../lib/doors.ts'
 import { addPath } from '../../lib/spacePaths.ts'
 import type { SpacePart } from '../../lib/spaceSheet.ts'
 import { useGuardedClose } from '../../lib/unsavedEdits.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import CabinetComposer from '../CabinetComposer.tsx'
+import DoorComposer from '../DoorComposer.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LightComposer from '../LightComposer.tsx'
 import NeedComposer from '../NeedComposer.tsx'
 import OutletComposer from '../OutletComposer.tsx'
 import { partLabels } from './partLabels.ts'
-import { needsApi, outletsApi, cabinetsApi, lightsApi } from '../../api/clientLists.ts'
+import { needsApi, outletsApi, cabinetsApi, lightsApi, doorsApi } from '../../api/clientLists.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; sheet: SpaceSheet; start: SpacePart | null; onAdded: () => void; onClose: () => void }
 
 type Listed = Exclude<SpacePart, 'material' | 'photo'>
 
-const isListed = (part: SpacePart | null): part is Listed => part === 'need' || part === 'cabinet' || part === 'outlet' || part === 'light'
+const isListed = (part: SpacePart | null): part is Listed => part === 'need' || part === 'cabinet' || part === 'outlet' || part === 'light' || part === 'door'
 
 function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
   const area = useRef<HTMLDivElement>(null)
@@ -57,7 +59,7 @@ function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
           </button>
         </div>
         <div className="chip-row" role="group" aria-label="加什麼">
-          {(['need', 'cabinet', 'outlet', 'light'] as const).map((listed) => (
+          {(['need', 'cabinet', 'outlet', 'light', 'door'] as const).map((listed) => (
             <button key={listed} type="button" className={`chip-link${part === listed ? ' chip-link--active' : ''}`} aria-pressed={part === listed} onClick={() => part !== listed && show(listed)}>
               {partLabels[listed]}
             </button>
@@ -74,6 +76,7 @@ function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
         {part === 'cabinet' && <CabinetComposer {...composer} cabinets={sheet.cabinets} onAdd={(cabinets) => add(cabinetsApi.add(caseId, cabinets))} />}
         {part === 'outlet' && <OutletComposer {...composer} outlets={sheet.outlets} onAdd={(outlets) => add(outletsApi.add(caseId, outlets))} />}
         {part === 'light' && <LightComposer {...composer} lights={sheet.lights} areaOf={() => measuredArea(sheet.rooms)} onAdd={(lights) => add(lightsApi.add(caseId, lights))} />}
+        {part === 'door' && <DoorComposer {...composer} doors={sheet.doors} doorways={doorwaysIn(sheet.rooms.map((room) => ({ ...room, name: sheet.name })))} onAdd={(doors) => add(doorsApi.add(caseId, doors))} />}
       </div>
     </>
   )

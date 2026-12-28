@@ -12,3 +12,7 @@ export function cabinetsReminderMessage(caseData: MessageCase, link: string): st
 export function lightsReminderMessage(caseData: MessageCase, link: string): string {
   return toCaseClient(caseData, `之前傳給您的燈具表，不知道您看過了嗎？天花板封好、開了孔以後，要加燈或換位置就得重做；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
 }
+
+export function doorsReminderMessage(caseData: MessageCase, link: string): string {
+  return toCaseClient(caseData, `之前傳給您的室內門表，不知道您看過了嗎？門框釘好、門訂做以後，要改大小或開的方向就得重做；沒問題的話麻煩按確認，謝謝！\n${link}`, 'waiting')
+}

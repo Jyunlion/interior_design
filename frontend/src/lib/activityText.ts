@@ -45,10 +45,12 @@ const verbs: Record<ActivityKind, string> = {
   outlets_confirmed: '確認了',
   cabinets_confirmed: '確認了',
   lights_confirmed: '確認了',
+  doors_confirmed: '確認了',
   needs_change_asked: '請你修改需求清單',
   outlets_change_asked: '請你修改開關插座表',
   cabinets_change_asked: '請你修改櫃體表',
   lights_change_asked: '請你修改燈具表',
+  doors_change_asked: '請你修改室內門表',
   proposal_change_asked: '請你修改提案',
   item_sizes_filled: '填了',
   crew_claim_withdrawn: '撤回請款',
@@ -95,10 +97,12 @@ const tabs: Record<ActivityKind, string> = {
   outlets_confirmed: '',
   cabinets_confirmed: '',
   lights_confirmed: '',
+  doors_confirmed: '',
   needs_change_asked: '',
   outlets_change_asked: '',
   cabinets_change_asked: '',
   lights_change_asked: '',
+  doors_change_asked: '',
   proposal_change_asked: 'proposals',
   item_sizes_filled: '',
   crew_claim_withdrawn: '',
@@ -119,10 +123,12 @@ const listOf: Partial<Record<ActivityKind, ListKind>> = {
   outlets_confirmed: 'outlets',
   cabinets_confirmed: 'cabinets',
   lights_confirmed: 'lights',
+  doors_confirmed: 'doors',
   needs_change_asked: 'needs',
   outlets_change_asked: 'outlets',
   cabinets_change_asked: 'cabinets',
   lights_change_asked: 'lights',
+  doors_change_asked: 'doors',
 }
 
 export function activityPath(activity: Activity): string {
@@ -195,6 +201,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'outlets_change_asked':
     case 'cabinets_change_asked':
     case 'lights_change_asked':
+    case 'doors_change_asked':
     case 'proposal_change_asked':
       return '留言'
     default:

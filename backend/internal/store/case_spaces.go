@@ -69,6 +69,7 @@ type SpaceSheet struct {
 	Cabinets   []Cabinet        `json:"cabinets"`
 	Outlets    []Outlet         `json:"outlets"`
 	Lights     []Light          `json:"lights"`
+	Doors      []Door           `json:"doors"`
 	Items      []ClientItem     `json:"items"`
 	QuoteLines []SpaceQuoteLine `json:"quoteLines"`
 	Subtotal   int64            `json:"subtotal"`
@@ -99,6 +100,7 @@ type spaceSources struct {
 	outlets    byCase[Outlet]
 	cabinets   byCase[Cabinet]
 	lights     byCase[Light]
+	doors      byCase[Door]
 	surfaces   byCase[SurfaceFinish]
 	selections byCase[Selection]
 	items      byCase[ClientItem]
@@ -131,6 +133,7 @@ func (s *Store) CaseSpaces(ctx context.Context, caseID int64) (CaseSpaces, error
 		func(ctx context.Context) (err error) { found.outlets, err = s.listOutlets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.cabinets, err = s.listCabinets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.lights, err = s.listLights(ctx, scope); return err },
+		func(ctx context.Context) (err error) { found.doors, err = s.listDoors(ctx, scope); return err },
 		func(ctx context.Context) (err error) {
 			found.surfaces, err = s.listSurfaceFinishes(ctx, scope)
 			return err
@@ -236,7 +239,7 @@ type spaceSheets struct {
 
 func newSpaceSheet(name string, kind SpaceKind) *SpaceSheet {
 	return &SpaceSheet{Name: name, Kind: kind, Names: []string{}, Rooms: []Measurement{}, Boards: []SpaceBoard{}, Needs: []Need{}, Surfaces: []SurfaceFinish{}, Choices: []int64{}, Cabinets: []Cabinet{},
-		Outlets: []Outlet{}, Lights: []Light{}, Items: []ClientItem{}, QuoteLines: []SpaceQuoteLine{}, Punches: []PunchItem{}, Spots: []PhotoSpot{}, SitePhotos: []SpaceSitePhoto{}}
+		Outlets: []Outlet{}, Lights: []Light{}, Doors: []Door{}, Items: []ClientItem{}, QuoteLines: []SpaceQuoteLine{}, Punches: []PunchItem{}, Spots: []PhotoSpot{}, SitePhotos: []SpaceSitePhoto{}}
 }
 
 func newSpaceSheets(rooms []Measurement) *spaceSheets {
@@ -315,7 +318,7 @@ func (sheet *SpaceSheet) addPhotos(log SiteLog) {
 }
 
 func (sheet *SpaceSheet) holdsSomething() bool {
-	return len(sheet.Rooms)+len(sheet.Boards)+len(sheet.Needs)+len(sheet.Surfaces)+len(sheet.Choices)+len(sheet.Cabinets)+len(sheet.Outlets)+len(sheet.Lights)+len(sheet.Items)+len(sheet.QuoteLines)+
+	return len(sheet.Rooms)+len(sheet.Boards)+len(sheet.Needs)+len(sheet.Surfaces)+len(sheet.Choices)+len(sheet.Cabinets)+len(sheet.Outlets)+len(sheet.Lights)+len(sheet.Doors)+len(sheet.Items)+len(sheet.QuoteLines)+
 		len(sheet.Punches)+len(sheet.Spots)+len(sheet.SitePhotos) > 0
 }
 
@@ -355,6 +358,10 @@ func (found spaceSources) spacesOf(c Case) CaseSpaces {
 	for _, light := range found.lights.of(caseID) {
 		sheet := sheets.named(light.Space)
 		sheet.Lights = append(sheet.Lights, light)
+	}
+	for _, door := range found.doors.of(caseID) {
+		sheet := sheets.named(door.Space)
+		sheet.Doors = append(sheet.Doors, door)
 	}
 	selections := found.selections.of(caseID)
 	choices := surfaceChoices(selections)

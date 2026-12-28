@@ -124,6 +124,8 @@ func markListSent(ctx context.Context, tx *Tx, kind ShareKind, caseID int64, now
 		return cabinetList.markSent(ctx, tx, caseID, now)
 	case ShareLights:
 		return lightList.markSent(ctx, tx, caseID, now)
+	case ShareDoors:
+		return doorList.markSent(ctx, tx, caseID, now)
 	}
 	return nil
 }
@@ -138,6 +140,8 @@ func (s *Store) sendOpenedList(ctx context.Context, kind ShareKind, caseID int64
 		return cabinetList.sendIfNeverSent(ctx, s, caseID)
 	case ShareLights:
 		return lightList.sendIfNeverSent(ctx, s, caseID)
+	case ShareDoors:
+		return doorList.sendIfNeverSent(ctx, s, caseID)
 	}
 	return nil
 }

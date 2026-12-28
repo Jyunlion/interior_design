@@ -21,7 +21,7 @@ const (
 	maxHandbookContent   = 64
 )
 
-var handbookParts = []string{"photos", "materials", "cabinets", "lights", "outlets", "furnishings", "sizes"}
+var handbookParts = []string{"photos", "materials", "cabinets", "doors", "lights", "outlets", "furnishings", "sizes"}
 
 type HandbookChoices struct {
 	HiddenParts []string `json:"hiddenParts"`
