@@ -107,6 +107,7 @@ var tableLabels = map[string]string{
 	"handover_items":             "交屋點交",
 	"case_keys":                  "工地鑰匙",
 	"case_key_moves":             "工地鑰匙交接紀錄",
+	"case_key_handovers":         "約好還沒拿到的鑰匙",
 	"materials":                  "材料庫",
 	"material_photos":            "材料庫照片紀錄",
 	"inspirations":               "靈感圖庫",

@@ -64,7 +64,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
   return [
-    ...gaps.filter((gap) => gap.kind === 'keys').map((gap) => `${(gap.names ?? []).join('、')}（在${keyPlace(gap.holder)}）`),
+    ...gaps.filter((gap) => gap.kind === 'keys').map((gap) => `${(gap.names ?? []).join('、')}（${gap.arranged ? '約好了還沒拿到' : `在${keyPlace(gap.holder)}`}）`),
     ...[missingDrawings(gaps)].filter(Boolean),
     ...counted.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`),
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),

@@ -70,6 +70,8 @@ type ReadinessGap struct {
 	BeforeSigning bool `json:"beforeSigning,omitempty"`
 
 	Holder domain.KeyHolder `json:"holder,omitzero"`
+
+	Arranged bool `json:"arranged,omitempty"`
 }
 
 type CrewReadiness struct {

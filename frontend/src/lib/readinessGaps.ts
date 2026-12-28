@@ -106,6 +106,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'drawing_update':
       return `圖面更新，師傅還沒按「我看過新版」：${nameList(names)}`
     case 'keys':
+      if (gap.arranged) {
+        return `${names.join('、')}在${keyPlace(gap.holder)}，約好了還沒拿到`
+      }
       return `${names.join('、')}在${keyPlace(gap.holder)}，${gap.holder?.kind === 'me' ? '還沒交給師傅' : gap.holder?.kind === 'client' ? '要先跟業主拿' : '請他交接過來'}`
     case 'crew':
       return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
