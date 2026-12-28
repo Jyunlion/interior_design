@@ -122,7 +122,7 @@ func matchAlikeLines(removed, added []string) map[int]int {
 }
 
 func wordingAlike(a, b string) float64 {
-	a, b = foldLine(a), foldLine(b)
+	a, b = foldLine(withoutLeftOutEnding(a)), foldLine(withoutLeftOutEnding(b))
 	inA, inB := runePairs(a), runePairs(b)
 	shared := 0
 	for pair, count := range inA {

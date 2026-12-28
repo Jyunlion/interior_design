@@ -1,4 +1,4 @@
-import type { MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { LeftOutItem, MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
@@ -6,7 +6,7 @@ import { isFields, load, store } from './deviceStore.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; crews?: string[]; captions?: PhotoCaptions; savedAt: string }
 
-export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; exclusions?: string[]; savedAt: string }
+export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; exclusions?: string[]; leftOut?: LeftOutItem[]; savedAt: string }
 
 export function clear(key: string): void {
   try {
@@ -72,6 +72,7 @@ export function loadLocalQuote(quote: Quote): LocalQuote | null {
       (v.taxRate === undefined || typeof v.taxRate === 'number') &&
       (v.designCreditApplied === undefined || typeof v.designCreditApplied === 'boolean') &&
       (v.exclusions === undefined || (Array.isArray(v.exclusions) && v.exclusions.every((line) => typeof line === 'string'))) &&
+      (v.leftOut === undefined || (Array.isArray(v.leftOut) && v.leftOut.every((item) => isFields(item) && typeof item.name === 'string' && typeof item.line === 'string'))) &&
       typeof v.savedAt === 'string' &&
       Array.isArray(v.drafts) &&
       v.drafts.every(isDraftItem),
@@ -83,7 +84,7 @@ export function loadLocalQuote(quote: Quote): LocalQuote | null {
   return { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
 }
 
-export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 'terms' | 'discount' | 'taxRate' | 'designCreditApplied' | 'exclusions'>, now = new Date()): void {
+export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 'terms' | 'discount' | 'taxRate' | 'designCreditApplied' | 'exclusions' | 'leftOut'>, now = new Date()): void {
   store(quoteKey(quote.id), { ...draft, basis: quoteBasis(quote), savedAt: now.toISOString() })
 }
 

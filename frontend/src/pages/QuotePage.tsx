@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
+import type { CatalogItem, Estimate, LeftOutItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -28,6 +28,7 @@ import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
 import ExclusionGateNotice from '../components/ExclusionGateNotice.tsx'
+import LeftOutGateNotice from '../components/LeftOutGateNotice.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
 import QuoteLeftOut from '../components/share/QuoteLeftOut.tsx'
 import QuoteSpaceGaps from '../components/QuoteSpaceGaps.tsx'
@@ -52,8 +53,8 @@ import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
 import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
-import { exclusionConflicts } from '../lib/exclusionConflicts.ts'
 import { filledExclusions } from '../lib/exclusions.ts'
+import { confirmLeftOut, pendingLines, wordingConflicts } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
@@ -144,7 +145,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
   const [exclusions, setExclusions] = useState<string[]>([])
+  const [leftOut, setLeftOut] = useState<LeftOutItem[]>([])
   const [exclusionPrompt, setExclusionPrompt] = useState(false)
+  const [leftOutPrompt, setLeftOutPrompt] = useState(false)
   const exclusionBox = useRef<HTMLDivElement>(null)
   const [discount, setDiscount] = useState('')
   const [taxRate, setTaxRate] = useState(0)
@@ -199,7 +202,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   ]
   const [waitingQuestions, setWaitingQuestions] = useState(0)
   const [adjusting, setAdjusting] = useState(false)
-  const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts)
+  const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts, leftOut)
 
   useEffect(() => {
     if (caseHint) {
@@ -215,6 +218,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           setDrafts(local.drafts)
           setTerms(local.terms)
           setExclusions(local.exclusions ?? loaded.exclusions ?? [])
+          setLeftOut(local.leftOut ?? loaded.leftOut ?? [])
           setDiscount(local.discount)
           setTaxRate(local.taxRate ?? loaded.taxRate ?? 0)
           setCreditApplied(local.designCreditApplied ?? loaded.designCreditApplied ?? false)
@@ -225,6 +229,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           setDrafts(toDraftItems(loaded.items))
           setTerms(loaded.terms)
           setExclusions(loaded.exclusions ?? [])
+          setLeftOut(loaded.leftOut ?? [])
           setDiscount(discountText(loaded.discount))
           setTaxRate(loaded.taxRate ?? 0)
           setCreditApplied(loaded.designCreditApplied ?? false)
@@ -246,11 +251,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       return
     }
     if (edited) {
-      saveLocalQuote(quote, { drafts, terms, discount, taxRate, designCreditApplied: creditApplied, exclusions })
+      saveLocalQuote(quote, { drafts, terms, discount, taxRate, designCreditApplied: creditApplied, exclusions, leftOut })
     } else {
       clearLocalQuote(quote.id)
     }
-  }, [quote, edited, drafts, terms, discount, taxRate, creditApplied, exclusions])
+  }, [quote, edited, drafts, terms, discount, taxRate, creditApplied, exclusions, leftOut])
 
   function apply(updated: Quote) {
     setQuote(updated)
@@ -260,6 +265,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     setDrafts(isWideScreen() ? withKeysOf(drafts, toDraftItems(updated.items)) : toDraftItems(updated.items))
     setTerms(updated.terms)
     setExclusions(updated.exclusions ?? [])
+    setLeftOut(updated.leftOut ?? [])
     setDiscount(discountText(updated.discount))
     setTaxRate(updated.taxRate ?? 0)
     setCreditApplied(updated.designCreditApplied ?? false)
@@ -308,7 +314,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     const typedBefore = typed.current
     try {
       const shown = shownAmounts(quote, drafts, discount, taxRate, creditApplied ? agreedDesignCredit(quote) : 0)
-      const updated = await quotesApi.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied, filledExclusions(exclusions))
+      const updated = await quotesApi.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied, filledExclusions(exclusions), leftOut)
       if (typed.current !== typedBefore) {
         setQuote(updated)
         setSaveState({ phase: 'saved', at: new Date() })
@@ -437,25 +443,41 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   })
 
   const guardExclusions = useLatestCallback(() => {
-    if (exclusionConflicts(exclusions, drafts).length > 0) {
+    if (wordingConflicts({ exclusions, leftOut }, drafts).length > 0) {
       setExclusionPrompt(true)
       return
     }
-    guardEstimate()
+    guardLeftOut()
   })
 
   function sendDespiteExclusions() {
     setExclusionPrompt(false)
+    guardLeftOut()
+  }
+
+  function guardLeftOut() {
+    if (pendingLines({ exclusions, leftOut }).length > 0) {
+      setLeftOutPrompt(true)
+      return
+    }
+    guardEstimate()
+  }
+
+  function sendWithLeftOut() {
+    setLeftOutPrompt(false)
+    setLeftOut(confirmLeftOut(leftOut))
     guardEstimate()
   }
 
   function goFixExclusions() {
     setExclusionPrompt(false)
+    setLeftOutPrompt(false)
     revealField(exclusionBox.current)
   }
 
-  function changeWording(nextExclusions: string[], nextTerms: string) {
+  function changeWording(nextExclusions: string[], nextTerms: string, nextLeftOut: LeftOutItem[]) {
     setExclusions(nextExclusions)
+    setLeftOut(nextLeftOut)
     setTerms(nextTerms)
     markEdited()
   }
@@ -641,7 +663,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
   const over = overLimitUnlessBudget(caseData, amounts.total)
   const comparison = comparedNow()
-  const conflicts = exclusionPrompt ? exclusionConflicts(exclusions, drafts) : []
+  const conflicts = exclusionPrompt ? wordingConflicts({ exclusions, leftOut }, drafts) : []
+  const unconfirmed = leftOutPrompt ? pendingLines({ exclusions, leftOut }) : []
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   const pricesFirst = quote.status === 'draft' && itemsKept
@@ -836,6 +859,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               <div ref={exclusionBox} tabIndex={-1}>
                 <QuoteExclusions
                   exclusions={exclusions}
+                  leftOut={leftOut}
                   terms={terms}
                   items={drafts}
                   sources={{ past: missingItems.usual?.exclusions, estimated: estimateToCompare(estimates)?.lines.filter((line) => !line.included).map((line) => line.name) }}
@@ -895,6 +919,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       {quote.status === 'draft' && exclusionPrompt && conflicts.length > 0 && (
         <ExclusionGateNotice key={sendTaps} conflicts={conflicts} onBack={goFixExclusions} onSkip={sendDespiteExclusions} />
       )}
+      {quote.status === 'draft' && unconfirmed.length > 0 && <LeftOutGateNotice key={sendTaps} lines={unconfirmed} onBack={goFixExclusions} onSend={sendWithLeftOut} />}
       {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
         <EstimateGateNotice key={sendTaps} comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
       )}

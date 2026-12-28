@@ -82,10 +82,15 @@ describe('QuoteTrialPage', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent('NT$ 126,000')
     fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
 
-    expect(await screen.findByText('報價頁 /quotes/5 已照試算改好，少 NT$ 189,000，1 項留在案件的「之後再做」')).toBeInTheDocument()
+    expect(await screen.findByText('報價頁 /quotes/5 已照試算改好，少 NT$ 189,000，1 項留在案件的「之後再做」，「不含這些」多了 2 條待確認')).toBeInTheDocument()
     expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /cases/7/later-items', 'POST /quotes/4/next-version', 'PUT /quotes/5'])
     expect(calls[0].body.items).toEqual([expect.objectContaining({ item: expect.objectContaining({ name: '主臥衣櫃', unitPrice: 10_000 }) })])
     expect((calls[2].body.items as LineItem[]).map(({ name }) => name)).toEqual(['全室油漆'])
+    expect(calls[2].body.exclusions).toEqual(['主臥衣櫃（之後再做）', '電視牆（這次不做）'])
+    expect(calls[2].body.leftOut).toEqual([
+      { trade: '木作', name: '主臥衣櫃', space: '', how: 'later', left: 0, line: '主臥衣櫃（之後再做）', pending: true },
+      { trade: '木作', name: '電視牆', space: '', how: 'drop', left: 0, line: '電視牆（這次不做）', pending: true },
+    ])
     expect(localStorage).toHaveLength(0)
   })
 

@@ -103,3 +103,13 @@ func TestEveryDifferenceAddsUpToTheTotal(t *testing.T) {
 		t.Errorf("rows add up to %d, total differs by %d", sum, diff.TotalDelta)
 	}
 }
+
+func TestLeftOutItemsAreComparedByNameNotByEnding(t *testing.T) {
+	previous := QuoteSide{Exclusions: []string{"主臥衣櫃（之後再做）", "書架（之後再做）"}}
+	current := QuoteSide{Exclusions: []string{"電視牆（之後再做）", "書架（這次不做）"}}
+	_, exclusions := diffWording(previous, current)
+	want := &TextLinesDiff{Added: []string{"電視牆（之後再做）"}, Removed: []string{"主臥衣櫃（之後再做）"}, Changed: []TextLineChange{{Before: "書架（之後再做）", After: "書架（這次不做）"}}}
+	if !reflect.DeepEqual(exclusions, want) {
+		t.Errorf("exclusions = %+v", exclusions)
+	}
+}

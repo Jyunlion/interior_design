@@ -22,6 +22,8 @@ type quoteItemsRequest struct {
 
 	ApplyDesignCredit *bool    `json:"applyDesignCredit"`
 	Exclusions        []string `json:"exclusions"`
+
+	LeftOut []domain.LeftOutItem `json:"leftOut"`
 }
 
 type paymentsRequest struct {
@@ -513,7 +515,7 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{
-		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit, Exclusions: request.Exclusions,
+		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit, Exclusions: request.Exclusions, LeftOut: request.LeftOut,
 	})
 	respond(w, http.StatusOK, quote, err)
 }

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import type { LeftOutItem } from '../api/types.ts'
 import QuoteExclusions from './QuoteExclusions.tsx'
 
 const kitchen = [
@@ -8,15 +9,15 @@ const kitchen = [
   { key: 'b', trade: '空調', name: '冷氣配管' },
 ]
 
-function Editor({ start, startTerms = '', onSeeItem }: { start: string[]; startTerms?: string; onSeeItem: (key: string) => void }) {
-  const [wording, setWording] = useState({ exclusions: start, terms: startTerms })
+function Editor({ start, startTerms = '', startLeftOut = [], onSeeItem }: { start: string[]; startTerms?: string; startLeftOut?: LeftOutItem[]; onSeeItem: (key: string) => void }) {
+  const [wording, setWording] = useState({ exclusions: start, terms: startTerms, leftOut: startLeftOut })
   return (
     <>
       <QuoteExclusions
         {...wording}
         items={kitchen}
         sources={{ past: [{ text: '鐵窗', quotes: 2 }] }}
-        onChange={(exclusions, terms) => setWording({ exclusions, terms })}
+        onChange={(exclusions, terms, leftOut) => setWording({ exclusions, terms, leftOut })}
         onSeeItem={onSeeItem}
       />
       <output aria-label="條款">{wording.terms}</output>
@@ -95,5 +96,27 @@ describe('QuoteExclusions', () => {
     const onSeeItem = renderEditor(['冷氣配管'])
     fireEvent.click(screen.getByRole('button', { name: '看項目：冷氣配管' }))
     expect(onSeeItem).toHaveBeenCalledWith('b')
+  })
+
+  const wardrobe: LeftOutItem = { trade: '木作', name: '主臥衣櫃', space: '', how: 'later', left: 0, line: '主臥衣櫃（之後再做）', pending: true }
+  const wall: LeftOutItem = { ...wardrobe, name: '電視牆', how: 'drop', line: '電視牆（這次不做）' }
+
+  it('asks about each line the trial proposed until it is kept, reworded or taken off', () => {
+    render(<Editor start={['窗簾', wardrobe.line, wall.line]} startLeftOut={[wardrobe, wall]} onSeeItem={vi.fn()} />)
+    expect(screen.getByText('試算時沒放進報價的 2 條，業主會看到')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: '不含第 2 條' }), { target: { value: '主臥衣櫃，明年再做' } })
+    fireEvent.click(screen.getByRole('button', { name: '這樣寫：主臥衣櫃，明年再做' }))
+    expect(screen.queryByRole('button', { name: /^這樣寫：主臥衣櫃/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '不寫：電視牆（這次不做）' }))
+    expect(lines()).toEqual(['窗簾', '主臥衣櫃，明年再做'])
+    fireEvent.click(screen.getByRole('button', { name: '復原「電視牆（這次不做）」' }))
+    expect(screen.getByRole('button', { name: '不寫：電視牆（這次不做）' })).toBeInTheDocument()
+  })
+
+  it('offers to take the line off once the item is back in the quote', () => {
+    render(<Editor start={['冷氣配管（這次不做）']} startLeftOut={[{ ...wall, name: '冷氣配管', line: '冷氣配管（這次不做）' }]} onSeeItem={vi.fn()} />)
+    expect(screen.getByText('報價裡有「冷氣配管」')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '拿掉不含：冷氣配管（這次不做）' }))
+    expect(lines()).toEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Quote } from '../api/types.ts'
+import type { LeftOutItem, Quote } from '../api/types.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -13,20 +13,22 @@ const quote: Quote = {
 const studio = { name: '小宅設計', phone: '0912345678', lineId: '', bankAccount: '' }
 const milestones = [{ id: 1, name: '簽約', amount: 30000, received: 0, status: 'pending' }]
 
-function openQuote(exclusions: string[]) {
-  const calls: { method: string; url: string; body: { exclusions?: string[] } }[] = []
+type Body = { exclusions?: string[]; leftOut?: LeftOutItem[] }
+
+function openQuote(exclusions: string[], leftOut: LeftOutItem[] = []) {
+  const calls: { method: string; url: string; body: Body }[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const body = init?.body ? (JSON.parse(String(init.body)) as { exclusions?: string[] }) : {}
+      const body = init?.body ? (JSON.parse(String(init.body)) as Body) : {}
       if (init?.method) {
         calls.push({ method: init.method, url, body })
       }
       const answer = url.endsWith('/studio') ? studio
         : url.endsWith('/payments') ? { milestones }
           : url.endsWith('/link-opens') ? []
-            : url.includes('/quotes/') ? { ...quote, exclusions: body.exclusions ?? exclusions }
+            : url.includes('/quotes/') ? { ...quote, exclusions: body.exclusions ?? exclusions, leftOut: body.leftOut ?? leftOut }
               : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
       return Promise.resolve(new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }))
     }),
@@ -70,6 +72,32 @@ describe('QuotePage exclusions', () => {
     await send()
     fireEvent.click(await screen.findByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(sent()).toBe(true))
+  })
+
+  const wall: LeftOutItem = { trade: '木作', name: '電視牆', space: '', how: 'drop', left: 0, line: '電視牆（這次不做）', pending: true }
+
+  it('shows what the trial left out before sending, and sends once confirmed', async () => {
+    const calls = openQuote(['窗簾', wall.line], [wall])
+    const sent = () => calls.some(({ url }) => url === '/api/quotes/4/send')
+    await send()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('電視牆（這次不做）')
+    expect(alert).not.toHaveTextContent('窗簾')
+    expect(sent()).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '回去改' }))
+    fireEvent.click(screen.getByRole('button', { name: '不寫：電視牆（這次不做）' }))
+    fireEvent.click(screen.getByRole('button', { name: '復原「電視牆（這次不做）」' }))
+    await send()
+    fireEvent.click(await screen.findByRole('button', { name: '照這樣傳' }))
+    await waitFor(() => expect(sent()).toBe(true))
+  })
+
+  it('asks nothing about a line already confirmed, and flags an item put back', async () => {
+    const calls = openQuote(['冷氣配管（之後再做）', wall.line], [{ ...wall, name: '冷氣配管', how: 'later', line: '冷氣配管（之後再做）', pending: false }, { ...wall, pending: false }])
+    await send()
+    expect(await screen.findByRole('alert')).toHaveTextContent('「不含這些」寫了「冷氣配管（之後再做）」，報價裡卻有「冷氣配管」')
+    fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
+    await waitFor(() => expect(calls.some(({ url }) => url === '/api/quotes/4/send')).toBe(true))
   })
 
   it('does not ask when nothing contradicts', async () => {
