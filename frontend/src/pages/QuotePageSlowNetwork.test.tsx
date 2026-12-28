@@ -5,6 +5,7 @@ import type { Quote } from '../api/types.ts'
 import { loadLimitMs } from '../lib/loadWithin.ts'
 import { heldServer } from '../test/heldServer.ts'
 import { settleEffects } from '../test/settle.ts'
+import { emptyListAnswers } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -29,7 +30,7 @@ function openQuote(over: Partial<Quote> = {}, milestones: unknown[] = []) {
     'GET /quotes/4': { body: current },
     'GET /cases/7/estimates': { body: estimates },
     [paymentsKey]: { body: paymentsOf(milestones) },
-    'GET /cases/7/needs': { body: { needs: [] } },
+    ...emptyListAnswers,
     'GET /cases/7/': { body: [] },
     'GET /cases/7': { body: { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 } },
     'GET /studio': { body: studio },

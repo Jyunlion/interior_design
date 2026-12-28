@@ -42,14 +42,9 @@ test('a sent quote is tried against the budget, sent as version 2, and a postpon
     await page.getByRole('button', { name: '送給業主確認' }).click()
     const card = page.getByRole('region', { name: '業主連結' })
     const anyway = page.getByRole('button', { name: '照樣傳' })
-    const confirmed = page.getByRole('button', { name: '照這樣傳' })
-    await skipStudioGateIfShown(page, confirmed)
+    await skipStudioGateIfShown(page, anyway)
     await expect(page.getByRole('alert')).toContainText('主臥衣櫃（之後再做）')
-    await confirmed.click()
-    await expect(card.or(anyway)).toBeVisible()
-    if (await anyway.isVisible()) {
-      await anyway.click()
-    }
+    await anyway.click()
     await expect(card).toBeVisible()
   })
 

@@ -118,5 +118,8 @@ export const surfaceQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, quoted, unit, next }) => `${kind} ${quoted} ${unit}改成 ${next} ${unit}`,
-  load: async (caseId) => surfacesForQuote(await casePageApi.getSurfaces(caseId)),
+  load: async (caseId) => {
+    const surfaces = await casePageApi.getSurfaces(caseId)
+    return { ...surfacesForQuote(surfaces), rows: { surfaces } }
+  },
 }

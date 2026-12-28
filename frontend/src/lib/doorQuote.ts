@@ -76,5 +76,8 @@ export const doorQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, before, now }) => `${kind} ${before} 樘改成 ${now} 樘`,
-  load: async (caseId) => doorsForQuote((await casePageApi.listDoors(caseId)).doors),
+  load: async (caseId) => {
+    const { doors } = await casePageApi.listDoors(caseId)
+    return { ...doorsForQuote(doors), rows: { doors } }
+  },
 }

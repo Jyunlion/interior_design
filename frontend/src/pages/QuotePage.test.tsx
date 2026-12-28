@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { InstallmentReconciliation, Quote } from '../api/types.ts'
 import { quoteBasis } from '../lib/localDrafts.ts'
+import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -242,6 +243,7 @@ describe('QuotePage studio profile reminder', () => {
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
+    serveEmptyLists()
     return posts
   }
 
@@ -253,7 +255,9 @@ describe('QuotePage studio profile reminder', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
     expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F&need=contact')
     expect(posts).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
+    fireEvent.click(screen.getByRole('button', { name: '先不填' }))
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/send']))
     first.unmount()
 
@@ -693,6 +697,7 @@ describe('QuotePage payment milestones', () => {
         return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
+    serveEmptyLists()
     return calls
   }
 
@@ -760,6 +765,7 @@ describe('QuotePage payment milestones', () => {
         return reply(url.endsWith('/studio') ? studio : url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 } : [])
       }),
     )
+    serveEmptyLists()
     renderPage()
     const section = await screen.findByRole('region', { name: '付款分期' })
     expect(section).toHaveTextContent('NT$ 31,500')
@@ -769,7 +775,7 @@ describe('QuotePage payment milestones', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
     await waitFor(() => expect(screen.getByRole('region', { name: '付款分期' })).toHaveTextContent('NT$ 63,000'))
     expect(screen.getByRole('region', { name: '付款分期' })).not.toHaveTextContent('NT$ 31,500')
-    expect(screen.getByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
   })
 
   it('explains what a revision does to periods that are not billed yet', async () => {
@@ -1010,6 +1016,7 @@ describe('QuotePage default unit reminder', () => {
         return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
+    serveEmptyLists()
     return calls
   }
 
@@ -1029,9 +1036,9 @@ describe('QuotePage default unit reminder', () => {
     expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
 
     fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('都已套用項目庫')
+    expect(screen.getByRole('alert')).toHaveTextContent('都對好了')
     expect(screen.getByText('4 處 × NT$ 1,500，國際牌')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+    fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
 
     await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
     const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/quotes/4')
@@ -1042,7 +1049,7 @@ describe('QuotePage default unit reminder', () => {
     const calls = stubCatalog(typed, [libraryItem])
     renderPage()
     await clickSend()
-    fireEvent.click(await screen.findByRole('button', { name: '照樣送出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
   })

@@ -28,6 +28,17 @@ vi.mock('../lib/deskPart.ts', async (importOriginal) => {
   }
 })
 
+vi.mock('../lib/lazyExtra.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../lib/lazyExtra.ts')>()
+  return {
+    ...original,
+    lazyExtra: (...[importer, instead]: Parameters<typeof original.lazyExtra>) => {
+      unloaded.add(importer)
+      return original.lazyExtra(importer, instead)
+    },
+  }
+})
+
 beforeAll(async () => {
   while (unloaded.size > 0) {
     const importers = [...unloaded]

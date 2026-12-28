@@ -1,4 +1,4 @@
-import type { CatalogItem } from '../api/types.ts'
+import type { Aircon, Cabinet, CatalogItem, Door, Light, Outlet, SurfaceSchedule } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
 import type { ChangeOrderDraft } from './drafts.ts'
@@ -7,7 +7,9 @@ import { insertInSiteOrder, blankItem, fromCatalog, type DraftItem, type ListQuo
 
 export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; count: number; wastePercent?: number }[]; trade?: string }
 
-export type ListedForQuote = { counts: ListCount[]; note: string }
+export type ListRows = { aircons?: Aircon[]; doors?: Door[]; lights?: Light[]; outlets?: Outlet[]; cabinets?: Cabinet[]; surfaces?: SurfaceSchedule }
+
+export type ListedForQuote = { counts: ListCount[]; note: string; rows?: ListRows }
 
 export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string; detail: string; detailOnly: boolean }
 

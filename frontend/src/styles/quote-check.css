@@ -1,0 +1,57 @@
+.quote-check__title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.quote-check__title:focus-visible {
+  outline-offset: 4px;
+}
+
+.quote-check__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-check__row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.quote-check__what {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.quote-check__row .hint {
+  margin: 0;
+}
+
+.quote-check__lines {
+  margin: 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+.quote-check__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quote-check__actions:empty {
+  display: none;
+}
+
+.quote-check__done {
+  background: var(--surface);
+}
+
+.quote-check__warning {
+  display: block;
+  margin-top: 4px;
+}

@@ -79,5 +79,8 @@ export const outletQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, unit, before, now }) => `${kind} ${before} ${unit}改成 ${now} ${unit}`,
-  load: async (caseId) => ({ counts: countOutlets((await casePageApi.listOutlets(caseId)).outlets), note: '' }),
+  load: async (caseId) => {
+    const { outlets } = await casePageApi.listOutlets(caseId)
+    return { counts: countOutlets(outlets), note: '', rows: { outlets } }
+  },
 }

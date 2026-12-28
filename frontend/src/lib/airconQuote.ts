@@ -70,5 +70,8 @@ export const airconQuote: QuoteList = {
   detailText,
   changeText,
   changeOrderLine: ({ kind, before, now }) => `${kind} ${before} 台改成 ${now} 台`,
-  load: async (caseId) => airconsForQuote((await casePageApi.listAircons(caseId)).aircons),
+  load: async (caseId) => {
+    const { aircons } = await casePageApi.listAircons(caseId)
+    return { ...airconsForQuote(aircons), rows: { aircons } }
+  },
 }

@@ -186,9 +186,3 @@
   border-left-color: var(--muted);
   background: none;
 }
-
-.exclusions__asked {
-  margin: 0;
-  padding-left: 1.2em;
-  overflow-wrap: anywhere;
-}
