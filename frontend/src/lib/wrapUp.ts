@@ -76,6 +76,8 @@ function changesItem(change: WrapUpUnseenChange): WrapUpItem {
   return { key: changesKey(change), kind: 'changes', forTomorrow: true, title: `${[change.trade, change.crewName].filter(Boolean).join(' ')}還沒看過修改`, detail: joined(changed, `明天進場 ${change.caseName}`), skipLabel: leaveIt, change }
 }
 
+export const needsNothing = ({ kind }: WrapUpItem) => kind === 'delivery'
+
 export function wrapUpConclusion(skipped: WrapUpItem[]): string {
   const unseen = skipped.filter(({ kind }) => kind === 'changes').length
   if (unseen > 0) {

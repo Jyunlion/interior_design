@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -40,6 +41,29 @@ func TestDesignerEditsCatalog(t *testing.T) {
 	tc.do(http.MethodGet, "/api/catalog?q=得利", nil, http.StatusOK, &found)
 	if len(found) != 1 || found[0].ID != paint.ID {
 		t.Fatalf("search = %+v", found)
+	}
+}
+
+func TestCatalogSearchPutsTheExactNameFirst(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	for _, name := range []string{"LED 燈", "平釘天花板", "造型天花板"} {
+		tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: name, Unit: "坪", UnitPrice: 100}, http.StatusCreated, nil)
+	}
+	for query, want := range map[string]int{"led 燈": 1, "平釘天花板": 1, "天花板": 2} {
+		var found []store.CatalogItem
+		tc.do(http.MethodGet, "/api/catalog?q="+url.QueryEscape(query), nil, http.StatusOK, &found)
+		if len(found) != want {
+			t.Errorf("%s found %d items, want %d", query, len(found), want)
+		}
+	}
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "天花板", Unit: "坪", UnitPrice: 100}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "弧形天花板", Unit: "坪", UnitPrice: 100}, http.StatusCreated, nil)
+	var found []store.CatalogItem
+	tc.do(http.MethodGet, "/api/catalog?q="+url.QueryEscape("天花板"), nil, http.StatusOK, &found)
+	if len(found) != 4 || found[0].Name != "天花板" {
+		t.Fatalf("天花板 = %+v", found)
 	}
 }
 

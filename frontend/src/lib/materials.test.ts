@@ -29,6 +29,12 @@ describe('library list', () => {
     expect(filterMaterials(all, { query: '橡木', trade: '泥作' })).toEqual([])
   })
 
+  it('puts the exact name first and keeps the order of the rest', () => {
+    const named = (id: number, name: string) => ({ ...tile, id, name })
+    const found = filterMaterials([named(1, '霧面地磚'), named(2, '地磚'), named(3, '地磚 60'), named(4, '地磚'), { ...tile, id: 5, name: '填縫', note: '配地磚' }], { query: ' 地磚 ', trade: '' })
+    expect(found.map(({ id }) => id)).toEqual([2, 4, 1, 3, 5])
+  })
+
   it('groups the trade chips and offers defaults that are not used yet', () => {
     expect(materialTrades(all)).toEqual([
       { trade: '泥作', count: 2 },

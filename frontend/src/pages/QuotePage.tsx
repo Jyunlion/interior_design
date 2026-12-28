@@ -22,6 +22,7 @@ import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
+import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
@@ -68,6 +69,7 @@ import { cabinetQuote } from '../lib/cabinetQuote.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote } from '../lib/surfaceQuote.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
+import { markupLines } from '../lib/costMarkup.ts'
 import { draftTrades } from '../lib/priceAdjust.ts'
 import { useListedForQuote } from '../lib/useListedForQuote.ts'
 import { useMissingItems } from '../lib/useMissingItems.ts'
@@ -211,6 +213,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   ]
   const [waitingQuestions, setWaitingQuestions] = useState(0)
   const [adjusting, setAdjusting] = useState(false)
+  const [markingUp, setMarkingUp] = useState(false)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts, leftOut)
 
   useEffect(() => {
@@ -687,7 +690,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   const pricesFirst = quote.status === 'draft' && itemsKept
   const crewPrices = (
-    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onExclude={excludeForClient} />
+    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onMarkUp={() => setMarkingUp(true)} onExclude={excludeForClient} />
   )
 
   return (
@@ -760,7 +763,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             </div>
           )}
           {quote.status === 'draft' && (
-            <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+            <>
+              <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+              <QuoteCostMarkup open={markingUp} drafts={drafts} onChange={changeItems} onClose={() => setMarkingUp(false)} />
+            </>
           )}
           {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
           {pricesFirst && crewPrices}
@@ -779,7 +785,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               onAreaPing={caseData ? saveAreaPing : undefined}
               caseId={quote.caseId}
               lists={lists}
-              menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
+              menu={[
+                ...(markupLines(drafts).length > 0 ? [{ label: '用成本定單價', onSelect: () => setMarkingUp(true) }] : []),
+                ...(draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []),
+              ]}
               deskNote={deskNote}
               bar={{ add: barAdd, note: deskNote }}
               onDiscount={() => revealField(discountInput.current)}

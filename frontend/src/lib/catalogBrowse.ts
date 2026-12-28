@@ -1,12 +1,16 @@
 import type { CatalogItem } from '../api/types.ts'
 import { foldText } from './clientList.ts'
+import { sameNameFirst } from './sameNameFirst.ts'
 
 export const catalogListLimit = 200
 const recentLimit = 6
 
 export function searchCatalog(catalog: CatalogItem[], query: string): CatalogItem[] {
   const wanted = foldText(query)
-  return catalog.filter(({ trade, name, brandModel }) => [trade, name, brandModel].some((text) => foldText(text).includes(wanted)))
+  return sameNameFirst(
+    catalog.filter(({ trade, name, brandModel }) => [trade, name, brandModel].some((text) => foldText(text).includes(wanted))),
+    query,
+  )
 }
 
 export function recentAndUsual(catalog: CatalogItem[]): { recent: CatalogItem[]; usual: CatalogItem[] } {

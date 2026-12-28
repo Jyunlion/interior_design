@@ -45,10 +45,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expectNoSidewaysScroll(page)
     })
 
-    await test.step('a period without a billing time asks first and can be left alone', async () => {
+    await test.step('a period whose name says when to bill asks first and can be left alone', async () => {
       await openInstallment(page, '工程款（油漆完工）')
       await page.getByRole('button', { name: '請款這期：工程款（油漆完工）' }).click()
-      await expect(page.getByRole('alert')).toContainText('工程款（油漆完工） 沒有設定請款時機，請先確認「油漆完工」到了再請款。')
+      await expect(page.getByRole('alert')).toContainText('工程款（油漆完工） 還沒到請款時機：油漆完工。')
       await page.getByRole('button', { name: '先不請款' }).click()
       expect(await requested()).toEqual(['pending', 'pending', 'paid', 'pending', 'pending'])
     })

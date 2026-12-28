@@ -1,6 +1,7 @@
 import type { CatalogItem } from '../api/types.ts'
 import { halfWidth } from './format.ts'
 import { siteStage } from './items.ts'
+import { sameNameFirst } from './sameNameFirst.ts'
 import { tradeKey } from './tradeKey.ts'
 
 export type CatalogGroup = { key: string; trade: string; items: CatalogItem[] }
@@ -11,10 +12,11 @@ const searchable = (text: string) => halfWidth(text).toLowerCase()
 
 export function searchCatalog(items: CatalogItem[], query: string): CatalogItem[] {
   const words = searchable(query).split(/\s+/).filter(Boolean)
-  return items.filter(({ trade, name, brandModel }) => {
+  const found = items.filter(({ trade, name, brandModel }) => {
     const text = searchable([trade, name, brandModel].join(' '))
     return words.every((word) => text.includes(word))
   })
+  return sameNameFirst(found, query)
 }
 
 export function recentlyUsed(items: CatalogItem[], count: number): CatalogItem[] {

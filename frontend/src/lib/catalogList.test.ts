@@ -20,6 +20,10 @@ describe('catalogList', () => {
     expect(searchCatalog(items, '')).toHaveLength(2)
   })
 
+  it('puts the exact name first', () => {
+    expect(searchCatalog([item(1, '木作', '平釘天花板'), item(2, '木作', '天花板')], '天花板').map(({ id }) => id)).toEqual([2, 1])
+  })
+
   it('lists only used items, the latest first', () => {
     const items = [item(1, '', 'a', { lastUsedAt: '2026-12-01T00:00:00Z' }), item(2, '', 'b'), item(3, '', 'c', { lastUsedAt: '2026-12-01T00:00:00.5Z' })]
     expect(recentlyUsed(items, 5).map(({ id }) => id)).toEqual([3, 1])

@@ -27,6 +27,7 @@ type Props = {
   asking: boolean
   onAskingChange: (asking: boolean) => void
   onChange: (drafts: DraftItem[]) => void
+  onMarkUp?: () => void
   onExclude: (texts: string[]) => void
 }
 
@@ -44,7 +45,7 @@ function AskRow({ uncosted, buttons }: { uncosted: number; buttons: ReactNode })
   )
 }
 
-function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange, onExclude }: Props) {
+function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange, onMarkUp, onExclude }: Props) {
   const arrived = useLocation().hash === `#${crewPricesAnchor}`
   const [prices, setPrices] = useState<CaseCrewPrices | null>(null)
   const [contacts, setContacts] = useState<CrewContact[]>([])
@@ -196,7 +197,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} onMarkUp={onMarkUp} />
       ))}
       {pasteForm || form || (
         <div className="crew-prices__more">

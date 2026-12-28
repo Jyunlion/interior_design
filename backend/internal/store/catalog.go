@@ -72,11 +72,12 @@ func (input CatalogInput) normalized() (CatalogInput, error) {
 }
 
 func (s *Store) ListCatalog(ctx context.Context, query string) ([]CatalogItem, error) {
-	pattern := "%" + strings.TrimSpace(query) + "%"
+	name := strings.TrimSpace(query)
+	pattern := "%" + name + "%"
 	return s.catalogItems(ctx,
 		`SELECT `+catalogColumns+` FROM catalog_items
 		 WHERE trade ILIKE ? OR name ILIKE ? OR brand_model ILIKE ?
-		 ORDER BY use_count DESC, updated_at DESC, id LIMIT ?`, pattern, pattern, pattern, suggestedCatalogLimit)
+		 ORDER BY lower(btrim(name)) = lower(?) DESC, use_count DESC, updated_at DESC, id LIMIT ?`, pattern, pattern, pattern, name, suggestedCatalogLimit)
 }
 
 func (s *Store) WholeCatalog(ctx context.Context) ([]CatalogItem, error) {

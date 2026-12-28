@@ -12,6 +12,10 @@ describe('catalog browsing', () => {
     expect(usual.map(({ name }) => name)).toEqual(['沒用過', '用過1', '用過2'])
   })
 
+  it('puts the exact name first', () => {
+    expect(searchCatalog([listed(1, '平釘天花板'), listed(3, '天花板')], '天花板').map(({ name }) => name)).toEqual(['天花板', '平釘天花板'])
+  })
+
   it('searches trade and name', () => {
     const catalog = [listed(1, '天花板'), listed(2, '插座')]
     expect(searchCatalog(catalog, '水電').map(({ name }) => name)).toEqual(['插座'])
