@@ -32,6 +32,8 @@ func TestDifferencesInJSONAnswers(t *testing.T) {
 		"new field":               {`{"a":1}`, `{"a":1,"b":2}`, []string{}},
 		"new field in a list":     {`[{"id":1}]`, `[{"id":1,"b":2}]`, []string{}},
 		"opened again":            {`{"openCount":1,"lastOpenedAt":"x"}`, `{"openCount":3,"lastOpenedAt":"y"}`, []string{}},
+		"history opened again":    {`{"events":[{"kind":"opened","times":1,"lastAt":"x"}]}`, `{"events":[{"kind":"opened","times":2,"lastAt":"y"}]}`, []string{}},
+		"history sent again":      {`{"events":[{"kind":"sent","lastAt":"x"}]}`, `{"events":[{"kind":"sent","lastAt":"y"}]}`, []string{"events[].lastAt 值變了"}},
 		"field gone":              {`{"a":{"b":false}}`, `{"a":{}}`, []string{"a.b 欄位不見了"}},
 		"value changed":           {`{"a":[{"id":7,"total":1000}]}`, `{"a":[{"id":7,"total":1001}]}`, []string{"a[].total 值變了"}},
 		"null became a list":      {`{"a":null}`, `{"a":[]}`, []string{"a 值變了"}},
