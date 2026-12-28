@@ -102,7 +102,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **結案檢討**：`/api/cases/{id}/lookback`（`learn`、`unlearn` 帶進項目庫與復原），總數沿用同一份毛利計算；`cases.learned_costs`（JSON）記帶進去的舊價與新價，不進任何連結；`unneeded_quote_items` 也存 `lesson:<工種>`。
 - **材料行月結對帳**：`vendor_checks`（一家一個月一張進行中的）、`vendor_check_lines`（勾選、帳單金額、付款當時的金額與預計付款日），寫入先鎖 `vendor_checks` 再鎖支出；記帳與復原和付師傅款共用 `store/pay_together.go`。對帳本身不進毛利與現金流，只有真的支出與付款會。
 - **勞務報酬單**：`labor_receipts`、`labor_receipt_expenses`（一筆支出只在一張，存開單當時的金額與文字），沒有明細的單由 `dropEmptyLaborReceipts` 清掉。各清單的 `laborReceipt`（沒有＝不用開、`id` 0＝還沒開）只由 `LaborReceiptMark.of` 決定；不進任何分享連結。
-- **一次付師傅款**：`crew_payouts`、`crew_payout_expenses` 記這次的名單與進度（一筆支出只在一份），寫入先鎖名單再鎖支出；`crew_bank_accounts` 的帳號只由師傅詳情與 `/api/payouts` 回傳，不進分享連結、通訊錄清單與案件匯出，整份備份有。
+- **一次付師傅款**：`crew_payouts`、`crew_payout_expenses` 記這次的名單與進度（一筆支出只在一份），寫入先鎖名單再鎖支出；付了款還沒通知的記在 `crew_pay_notices`，由今天收尾列出 7 天內的；`crew_bank_accounts` 的帳號只由師傅詳情與 `/api/payouts` 回傳，不進分享連結、通訊錄清單與案件匯出，整份備份有。
 
 ### 設計
 
@@ -112,7 +112,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **設計階段**：
   - 需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，四張清單都有，改過再傳時已讀歸零）。
   - 業主請設計師修改記在 `client_list_asks`（四張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
-  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體表與燈具表）。
+  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`、室內門表 `case_doors`、`case_door_confirmations`、`case_door_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體、燈具與門表）。
   - 面材表 `case_surfaces`（只存哪一面連到哪一項選材、自己寫的材料、損耗與分出來的塊；面積、狀態讀取時由丈量與選材算，不存）。
   - `design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）。
   - `construction_contracts`（工程合約書，每版一列；`content` 是可編輯的 JSON，`facts` 是傳送時的快照，`signable_from` 是審閱期後可以簽的日期）。鎖版本、收回、停用與提醒和委託單共用 `store/versioned_documents.go`。
@@ -174,7 +174,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ### 業主與分享連結
 
-- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（四張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
+- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、室內門表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（五張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
 - **封面照片**：`cases.client_photo_id` 是業主進度頁最上面的照片（空白時自動挑），和設計師自己看的封面分開；`photos.source_document_id` 記從 3D 圖存成的照片。業主看到的文字存 `cases.client_title`、`cases.client_words`、`photos.client_caption`；日期調整那一行讀 `crew_shifts.created_at`。
 - **新家週報**：`weekly_reports`（`sent_at` 空白是草稿，傳出後是當下的快照）→ `weekly_report_photos`（刪照片就跟著消失）；`cases.weekly_report_off` 關提醒。進度連結的 `weekly` 與封面同一次查詢。
 - **報價連結的 `quoteBook`**（封面照片、各空間照片）由 `store/quote_book.go` 組出，照片能不能開也用它判斷；頁尾用 `adoptedStyleSheets` 加 `@page`，因為 CSP 不允許行內 `<style>`。
