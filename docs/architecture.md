@@ -107,7 +107,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ### 設計
 
 - **設計階段清單**：不存，由 `httpapi/design_stage.go` 的 `designStageOf` 從現有資料算，案件頁與業主進度共用；只有「不需要」的步驟存在 `cases.design_steps_skipped`。洽談中的客人（`/api/leads`）建案後的下一步也用它，需要的狀態都加在 `caseLeads` 那一個查詢裡。
-- **設計總覽**：`GET /api/cases/{id}/design-overview` 一次讀完各列的狀態，和定案總覽共用平行讀取。封面 `cases.cover_photo_id`（null＝自動、0＝不放、其他＝選的照片）跟著案件列表一起回傳。
+- **設計總覽**：`GET /api/cases/{id}/design-overview` 一次讀完各列的狀態，和定案總覽共用平行讀取。設計定案說明書（`/api/cases/{id}/handbook`）也讀同一批資料，`cases.handbook`（JSON）只存選了哪些頁與版次。封面 `cases.cover_photo_id`（null＝自動、0＝不放、其他＝選的照片）跟著案件列表一起回傳。
 - **一個空間一頁**：`GET /api/cases/{id}/spaces`（`store/case_spaces.go`）平行讀各清單後依空間分組，不存資料；空間寫法的正規化在 `domain/space_places.go`（`SpaceBook`），之後要比對空間名稱請重用。
 - **設計階段**：
   - 需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，四張清單都有，改過再傳時已讀歸零）。
@@ -198,7 +198,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ## 寫入、離線與載入
 
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
-- **不用登入的端點**：新增時要登記在 `public_routes_test.go` 的 `publicRoutes` 並寫明靠什麼保護，否則測試失敗；連結上傳照片一律用 `receiveSharedPhoto`（共用上傳記憶體上限）。
+- **不用登入的端點**：新增時要登記在 `public_routes_test.go` 的 `publicRoutes` 並寫明靠什麼保護，否則測試失敗；連結上傳照片一律用 `receiveSharedPhoto`（共用上傳記憶體上限）。讀取只依 IP 限制，不依連結，免得一個人把全家擋在外面；沒存成東西的公開寫入不清分享快取（`store.WithWriteWatch`）。
 - **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；同一把鑰匙再送只回答先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；緊急關閉見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。

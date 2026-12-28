@@ -418,3 +418,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [soft-furnishing-deadlines](2026-12-28-soft-furnishing-deadlines.md) | 軟裝的決定期限與下訂日跟著擺場日 | #685 |
 | [stay-where-you-tapped](2026-12-28-stay-where-you-tapped.md) | 按完留在原處：開始挑從最上面、延後就地復原、件數馬上減 | #675 |
 | [new-lead-visit-and-move-in-search](2026-12-28-new-lead-visit-and-move-in-search.md) | 新客人的到場清單，搜尋冰箱、搬家找得到搬進來的日期 | #676 |
+| [steadier-server](2026-12-28-steadier-server.md) | 伺服器更不容易被拖垮，首頁與「還沒到場的料」查詢更快 | #689 |
+| [shorter-long-screens](2026-12-28-shorter-long-screens.md) | 報價編輯只留一列固定列與一個總額，工班排程同一句話只說一次，付款頁先列該付的 | #677 |
+| [small-daily-shortcuts](2026-12-28-small-daily-shortcuts.md) | 成本加成定單價、期名自動設請款時機、同名排第一、「不用記支出」算收好 | #684 |
+| [same-day-small-payments](2026-12-28-same-day-small-payments.md) | 同一天的幾筆小額合起來到 2 萬，付款前寫出合計 | #687 |
+| [design-handbook](2026-12-28-design-handbook.md) | 設計定案說明書：封面、每個空間、還沒定的，分業主版與師傅版，可列印或存 PDF | #688 |
