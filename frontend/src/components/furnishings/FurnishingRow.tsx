@@ -3,8 +3,8 @@ import { Link } from 'react-router'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import type { Furnishing } from '../../api/types.ts'
 import { clientItemsAnchor, materialOrderCasePath, selectionOrdersAnchor } from '../../lib/casePlaces.ts'
-import { parseMoney, unbrokenMoney } from '../../lib/format.ts'
-import { addStylePath, optionsPath, overBudget, priceParts, stateText } from '../../lib/furnishings.ts'
+import { parseMoney } from '../../lib/format.ts'
+import { addStylePath, optionsPath, overBudgetLines, priceParts, stateText } from '../../lib/furnishings.ts'
 import { kelvinText } from '../../lib/lights.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import type { RowEditors } from '../../lib/useRowEditors.ts'
@@ -133,7 +133,6 @@ type Props = Omit<EditorProps, 'onClose'> & { rowKey: string; rows: RowEditors; 
 function FurnishingRow({ rowKey, rows, archived, ...editor }: Props) {
   const { item } = editor
   const status = stateText(item)
-  const over = overBudget(item)
   const detail = detailText(item)
   const quantity = item.quantity || item.light?.quantity || 1
   const open = rows.isOpen(rowKey)
@@ -155,7 +154,11 @@ function FurnishingRow({ rowKey, rows, archived, ...editor }: Props) {
               <span key={part}>{part}</span>
             ))}
           </span>
-          {over > 0 && <span className="text-warning">比預算多 {unbrokenMoney(over)}</span>}
+          {overBudgetLines(item).map((line) => (
+            <span key={line} className="text-warning">
+              {line}
+            </span>
+          ))}
           <span className={`furnishing__state furnishing__state--${status.tone}`}>{status.text}</span>
         </span>
       </button>

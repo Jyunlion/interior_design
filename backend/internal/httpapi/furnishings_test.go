@@ -248,3 +248,42 @@ func TestAnOlderFormKeepsTheBudgetOfAClientItem(t *testing.T) {
 		t.Fatalf("row = %+v", row)
 	}
 }
+
+func TestOptionsOverTheBudgetAreNamedUntilTheClientTurnsThemDown(t *testing.T) {
+	t.Parallel()
+	c := newFurnishingCase(t)
+	c.addSelection(c.caseID, sofa("三人座", 38000))
+	dear := c.addSelection(c.caseID, sofa("L 型", 52000))
+	chair := c.addSelection(c.caseID, store.SelectionInput{Location: "客廳", Item: "單椅", Spec: "藤編", Trade: "軟裝", PriceDelta: delta(9000)})
+	row := rowOf(t, c.list(), "客廳", "沙發")
+	if row.Over != nil {
+		t.Fatalf("over without a budget = %+v", row.Over)
+	}
+	budgeted := func(row store.Furnishing, budget int64) store.Furnishing {
+		ref := store.FurnishingRef{Space: row.Space, Name: row.Name, SelectionID: row.SelectionID}
+		return rowOf(t, c.send(http.MethodPut, "", store.FurnishingInput{FurnishingRef: ref, Budget: budget}), "客廳", row.Name)
+	}
+	if row = budgeted(row, 40000); len(row.Over) != 1 || row.Over[0] != (store.FurnishingOver{Spec: "L 型", By: 12000}) {
+		t.Fatalf("over = %+v", row.Over)
+	}
+	if row = budgeted(rowOf(t, c.list(), "客廳", "單椅"), 9000); row.Over != nil {
+		t.Fatalf("exactly the budget = %+v", row.Over)
+	}
+	if row = budgeted(row, 5000); len(row.Over) != 1 {
+		t.Fatalf("chair = %+v", row.Over)
+	}
+	*c.clock = c.clock.Add(time.Minute)
+	c.answer(http.StatusOK, confirmRequest{Choices: []int64{dear.ID}, Replies: []store.SelectionReply{{SelectionID: chair.ID, None: true, Comment: "太硬了"}}})
+	view := c.list()
+	if row = rowOf(t, view, "客廳", "沙發"); row.State != store.FurnishingToOrder || len(row.Over) != 1 {
+		t.Fatalf("chosen = %+v", row)
+	}
+	if row = rowOf(t, view, "客廳", "單椅"); row.State != store.FurnishingAgain || row.Over != nil {
+		t.Fatalf("turned down = %+v", row)
+	}
+	for _, link := range []string{c.link, c.progressLink(c.caseID)} {
+		if status, body := c.anonymous().shareGet("/api/share/" + link); status != http.StatusOK || strings.Contains(body, "overBudget") || strings.Contains(body, "40000") {
+			t.Fatalf("client sees %d %s", status, body)
+		}
+	}
+}

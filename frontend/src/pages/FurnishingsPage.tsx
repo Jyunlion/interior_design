@@ -16,9 +16,8 @@ import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
-import { selectionsMessage } from '../lib/clientMessages.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { furnishingTitle, keyedRooms, needsClientDates, placementBlocks, placementSummary, totalNote, totals, totalText } from '../lib/furnishings.ts'
+import { askClientMessage, furnishingTitle, keyedRooms, needsClientDates, placementBlocks, placementSummary, totalNotes, totals, totalText } from '../lib/furnishings.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
 import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -45,7 +44,11 @@ function Totals({ list }: { list: CaseFurnishings }) {
               <dt>{label}</dt>
               <dd>
                 <strong>{totalText(total, own)}</strong>
-                {totalNote(total) && <span className="muted">{totalNote(total)}</span>}
+                {totalNotes(total).map((note) => (
+                  <span key={note} className="muted">
+                    {note}
+                  </span>
+                ))}
               </dd>
             </div>
           ),
@@ -149,7 +152,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
           reveal
           token={token}
           title="選材確認連結"
-          message={selectionsMessage({ name: list.caseName, clientName: list.clientName })}
+          message={askClientMessage(list, todayInTaipei())}
           onShared={() => void run(() => casesApi.recordShareLinkSent(token))}
           onClose={() => setToken('')}
         />
