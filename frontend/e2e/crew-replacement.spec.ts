@@ -81,7 +81,7 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
   })
 
   await test.step('a visit the crew already claimed for is handed over in one step, and its claim stays with that crew', async () => {
-    const claimed = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '磁磚', crewName: first, crewPhone: '', startsOn: taipeiDaysFromToday(20), endsOn: taipeiDaysFromToday(20), agreedPay: null, dayRate: null, photoList: [] })
+    const claimed = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '磁磚', crewName: first, crewPhone: '', startsOn: taipeiDaysFromToday(20), endsOn: taipeiDaysFromToday(20), agreedPay: null, dayRate: null, photoList: [], sundayWork: true })
     const link = await apiCall<{ token: string }>(page, 'POST', `/schedule/${claimed.id}/link`)
     await apiCall(page, 'POST', `/share/${link.token}/crew-claims`, { name: first, amount: 5000, description: '訂金', photoIds: [] })
     await page.goto(`/schedule/${claimed.id}/stand-in`)
