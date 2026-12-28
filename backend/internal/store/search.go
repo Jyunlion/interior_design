@@ -41,6 +41,7 @@ const (
 	SearchCabinet       SearchKind = "cabinet"
 	SearchLight         SearchKind = "light"
 	SearchDoor          SearchKind = "door"
+	SearchAircon        SearchKind = "aircon"
 	SearchSurface       SearchKind = "surface"
 
 	SearchPhoneAgreement SearchKind = "phone_agreement"
@@ -281,6 +282,12 @@ var searchSources = []searchSource{
 		kind: SearchDoor, from: `case_doors d JOIN cases c ON c.id = d.case_id`, id: `d.id`, cased: true,
 		title:  `d.space || ' ' || d.kind || ' ×' || d.quantity`,
 		body:   `concat_ws(E'\n', NULLIF(d.place, ''), d.width_cm || ' × ' || d.height_cm || ' cm', NULLIF(concat_ws(' ', NULLIF(d.opening, ''), NULLIF(d.swing, '')), ''), NULLIF(d.finish, ''), NULLIF(d.lock, ''), NULLIF(d.stopper, ''), NULLIF(d.note, ''), NULLIF(d.client_note, ''))`,
+		sortAt: `d.created_at`,
+	},
+	{
+		kind: SearchAircon, from: `case_aircons d JOIN cases c ON c.id = d.case_id`, id: `d.id`, cased: true,
+		title:  `d.space || ' ' || d.kind || ' ×' || d.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(d.place, ''), TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM (d.cooling_w / 1000.0)::numeric(6,3)::text)) || ' kW', NULLIF('室外機 ' || d.outdoor, '室外機 '), NULLIF(concat_ws(' ', NULLIF(d.drain, ''), NULLIF(d.power, '')), ''), NULLIF(d.also_cools, ''), NULLIF(d.note, ''), NULLIF(d.client_note, ''))`,
 		sortAt: `d.created_at`,
 	},
 	{

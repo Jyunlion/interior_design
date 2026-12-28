@@ -7,6 +7,7 @@ import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
 import { doorPending, doorTitle } from './doors.ts'
+import { airconPending, airconTitle } from './aircons.ts'
 import { lightPending, lightTitle } from './lights.ts'
 import { outletPending } from './outlets.ts'
 import { addDays } from './dateText.ts'
@@ -100,12 +101,25 @@ function pendingDoorHold({ doors }: ShareCrew): CrewHold[] {
   return pending.length > 0 ? [{ key: 'doors-pending', what: pending.map(doorTitle).join('、'), why: '尺寸或開向還沒定案，等設計師通知再做' }] : []
 }
 
+function airconHold({ aircons }: ShareCrew): CrewHold[] {
+  if (!aircons?.revising) {
+    return []
+  }
+  return [{ key: 'aircons', what: '冷氣', why: aircons.confirmedAt ? '設計師正在修改，先不要配管、拉冷氣的電' : '業主還沒確認冷氣的位置和大小，先不要配管、拉冷氣的電' }]
+}
+
+function pendingAirconHold({ aircons }: ShareCrew): CrewHold[] {
+  const pending = aircons && !aircons.revising ? aircons.lines.filter(airconPending) : []
+  return pending.length > 0 ? [{ key: 'aircons-pending', what: pending.map(airconTitle).join('、'), why: '還有沒定的地方，等設計師通知再做' }] : []
+}
+
 function holdsAfterDone(crew: ShareCrew): CrewHold[] {
   return [
     ...(crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []),
     ...(crew.cabinets?.confirmedAt ? cabinetHold(crew) : []),
     ...(crew.lights?.confirmedAt ? lightHold(crew) : []),
     ...(crew.doors?.confirmedAt ? doorHold(crew) : []),
+    ...(crew.aircons?.confirmedAt ? airconHold(crew) : []),
   ]
 }
 
@@ -133,6 +147,8 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...pendingLightHold(crew),
     ...doorHold(crew),
     ...pendingDoorHold(crew),
+    ...airconHold(crew),
+    ...pendingAirconHold(crew),
     ...cabinetHold(crew),
     ...pendingCabinetHold(crew),
     ...materialHold(crew),

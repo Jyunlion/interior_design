@@ -57,7 +57,7 @@ var SchemaFingerprint = sync.OnceValue(func() string {
 func dataFillStatements() []string {
 	return []string{
 		fillLinkBaselines, strings.Join(guardedShareKinds, ","), fillStatementBaselines,
-		needList.unfilledStates(), outletList.unfilledStates(), cabinetList.unfilledStates(), lightList.unfilledStates(), doorList.unfilledStates(),
+		needList.unfilledStates(), outletList.unfilledStates(), cabinetList.unfilledStates(), lightList.unfilledStates(), doorList.unfilledStates(), airconList.unfilledStates(),
 		fillOpenedCrewContent, fillCrewPinBaselines, fillCrewContentAtCompletion,
 	}
 }

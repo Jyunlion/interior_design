@@ -143,6 +143,10 @@ type listedThing struct {
 	Place      string `json:"place"`
 	Opening    string `json:"opening"`
 	Swing      string `json:"swing"`
+	CoolingW   *int   `json:"coolingW"`
+	Outdoor    string `json:"outdoor"`
+	Drain      string `json:"drain"`
+	Power      string `json:"power"`
 	Quantity   int    `json:"quantity"`
 	WidthCm    *int   `json:"widthCm"`
 	LengthCm   *int   `json:"lengthCm"`
@@ -165,6 +169,8 @@ func (thing listedThing) line(list string) EventLine {
 		text = thing.lightText()
 	case string(ShareDoors):
 		text = thing.doorText()
+	case string(ShareAircons):
+		text = thing.airconText()
 	case string(ShareCabinets):
 		text = placed(thing.Space, thing.Name)
 		if thing.WidthCm != nil {
@@ -205,6 +211,16 @@ func (thing listedThing) doorText() string {
 	return text
 }
 
+func (thing listedThing) airconText() string {
+	text := fmt.Sprintf("%s ×%d", placed(placed(thing.Space, thing.Kind), thing.Place), thing.Quantity)
+	for _, detail := range []string{coolingText(thing.CoolingW), labelled("室外機 ", thing.Outdoor), thing.Drain, thing.Power} {
+		if detail != "" {
+			text += "，" + detail
+		}
+	}
+	return text
+}
+
 func (s *Store) readListConfirmations(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "list confirmations", `
@@ -212,7 +228,8 @@ func (s *Store) readListConfirmations(ctx context.Context, caseID int64, _ *hist
 		UNION ALL SELECT 'outlets', id, version, confirmed_by, confirmed_at, lines FROM case_outlet_confirmations WHERE case_id = ?
 		UNION ALL SELECT 'cabinets', id, version, confirmed_by, confirmed_at, lines FROM case_cabinet_confirmations WHERE case_id = ?
 		UNION ALL SELECT 'lights', id, version, confirmed_by, confirmed_at, lines FROM case_light_confirmations WHERE case_id = ?
-		UNION ALL SELECT 'doors', id, version, confirmed_by, confirmed_at, lines FROM case_door_confirmations WHERE case_id = ?`, []any{caseID, caseID, caseID, caseID, caseID}, func(row rowScanner) error {
+		UNION ALL SELECT 'doors', id, version, confirmed_by, confirmed_at, lines FROM case_door_confirmations WHERE case_id = ?
+		UNION ALL SELECT 'aircons', id, version, confirmed_by, confirmed_at, lines FROM case_aircon_confirmations WHERE case_id = ?`, []any{caseID, caseID, caseID, caseID, caseID, caseID}, func(row rowScanner) error {
 		var event CaseEvent
 		var id int64
 		var list, at, lines string
@@ -337,7 +354,7 @@ func (event *CaseEvent) describeSelections(status SelectionStatus, answer string
 func (s *Store) readClientWords(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "client words", `
-		SELECT 'asked', list, case_id, id, '請設計師修改' || CASE list WHEN 'needs' THEN '需求清單' WHEN 'outlets' THEN '開關插座表' WHEN 'lights' THEN '燈具表' WHEN 'doors' THEN '室內門表' ELSE '櫃體表' END, asked_by, asked_at, message, '' FROM client_list_asks WHERE case_id = ?
+		SELECT 'asked', list, case_id, id, '請設計師修改' || CASE list WHEN 'needs' THEN '需求清單' WHEN 'outlets' THEN '開關插座表' WHEN 'lights' THEN '燈具表' WHEN 'doors' THEN '室內門表' WHEN 'aircons' THEN '冷氣配置表' ELSE '櫃體表' END, asked_by, asked_at, message, '' FROM client_list_asks WHERE case_id = ?
 		UNION ALL
 		SELECT 'asked', 'client_request', id, id, CASE source_kind WHEN 'quote' THEN '問了報價單的問題' WHEN 'design_agreement' THEN '問了設計委託單的問題' WHEN 'construction_contract' THEN '問了工程合約書的問題' WHEN 'selections' THEN '問了選材：' || location ELSE '說想調整' || CASE WHEN location = '' THEN '' ELSE '：' || location END END,
 		       requester, created_at, description, '' FROM client_requests WHERE case_id = ?

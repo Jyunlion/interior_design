@@ -1,4 +1,4 @@
-import type { AskDoorsChangeInput, ConfirmDoorsInput, DoorAdditionInput, AppointmentReplyInput, AskCabinetsChangeInput, AskLightsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, ClientFeedbackInput, ClientIntakeCreateInput, ClientIntakeInput, ClientItemSizeReplyInput, ClientItemStatusInput, ClientRequestInput, ClientTodoDoneInput, ConfirmCabinetsInput, ConfirmLightsInput, ConfirmNeedsInput, ConfirmOutletsInput, CrewChangesSeenInput, CrewClaimInput, CrewDoneInput, CrewIssueInput, CrewLaborReportInput, CrewLeftoverInput, CrewLinePriceInput, CrewPayAckInput, CrewPriceReplyInput, CrewRequestInput, CrewRescheduleInput, CrewReworkDoneInput, CrewScheduleLaborInput, CrewStatementReplyInput, CrewWorkOrderObjectionInput, DefectReportInput, DesignDatesSeenInput, DrawingViewInput, IntakeLifestyle, IntakeMeetingInput, LightAdditionInput, ListNoteInput, NeedAdditionInput, OutletAdditionInput, ProposalOpinionInput, ProposalReactionInput, ProposalReplyInput, PunchFixInput, RepairInput, SeenDesignDate, SelectionOpinionInput, SelectionReplyInput, SelectionTakeBackInput, TransferReportInput, VisitAnswerInput, WorkOrderConfirmInput } from './types.ts'
+import type { AskDoorsChangeInput, ConfirmDoorsInput, DoorAdditionInput, AskAirconsChangeInput, ConfirmAirconsInput, AirconAdditionInput, AppointmentReplyInput, AskCabinetsChangeInput, AskLightsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, ClientFeedbackInput, ClientIntakeCreateInput, ClientIntakeInput, ClientItemSizeReplyInput, ClientItemStatusInput, ClientRequestInput, ClientTodoDoneInput, ConfirmCabinetsInput, ConfirmLightsInput, ConfirmNeedsInput, ConfirmOutletsInput, CrewChangesSeenInput, CrewClaimInput, CrewDoneInput, CrewIssueInput, CrewLaborReportInput, CrewLeftoverInput, CrewLinePriceInput, CrewPayAckInput, CrewPriceReplyInput, CrewRequestInput, CrewRescheduleInput, CrewReworkDoneInput, CrewScheduleLaborInput, CrewStatementReplyInput, CrewWorkOrderObjectionInput, DefectReportInput, DesignDatesSeenInput, DrawingViewInput, IntakeLifestyle, IntakeMeetingInput, LightAdditionInput, ListNoteInput, NeedAdditionInput, OutletAdditionInput, ProposalOpinionInput, ProposalReactionInput, ProposalReplyInput, PunchFixInput, RepairInput, SeenDesignDate, SelectionOpinionInput, SelectionReplyInput, SelectionTakeBackInput, TransferReportInput, VisitAnswerInput, WorkOrderConfirmInput } from './types.ts'
 import { only } from './inputs.ts'
 
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
@@ -101,3 +101,14 @@ const askDoorsChangeFields = only<AskDoorsChangeInput>({ message: true, name: tr
 
 export const askDoorsChangeInput = (input: AskDoorsChangeInput) =>
   askDoorsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(doorAdditionInput) })
+
+const airconAdditionInput = only<AirconAdditionInput>({ space: true, place: true })
+const confirmAirconsFields = only<ConfirmAirconsInput>({ name: true, seen: true, notes: true, added: true })
+
+export const confirmAirconsInput = (input: ConfirmAirconsInput) =>
+  confirmAirconsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(airconAdditionInput) })
+
+const askAirconsChangeFields = only<AskAirconsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+
+export const askAirconsChangeInput = (input: AskAirconsChangeInput) =>
+  askAirconsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(airconAdditionInput) })

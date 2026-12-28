@@ -14,6 +14,11 @@ describe('plainTerms', () => {
     expect(found('緩衝鉸鏈')).toEqual(['緩衝鉸鏈'])
   })
 
+  it('explains the kinds of air conditioners and the drain pump', () => {
+    expect(found('吊隱式', '床尾上方', '排水器抽水', '220V 專用迴路')).toEqual(['吊隱式', '排水器', '專用迴路'])
+    expect(found('嵌入式', '自然排水')).toEqual(['嵌入式'])
+  })
+
   it('says nothing about words everyone knows or model numbers that only look alike', () => {
     expect(found('米白壁磚', '型號 E10', '白 mrq1e1x', 'HE0 把手', '編號 A1B')).toEqual([])
   })

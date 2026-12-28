@@ -28,6 +28,8 @@ function askOf(line: AgendaLine): { lead: string; name: string } {
       return { lead: `${seen ? '請先想想' : '一起看'}每個空間的燈夠不夠亮、喜歡黃光還是白光`, name: '' }
     case 'doors':
       return { lead: `${seen ? '請先想想' : '一起看'}每樘門往哪邊開才順手、材質和鎖喜歡哪一種`, name: '' }
+    case 'aircons':
+      return { lead: `${seen ? '請先想想' : '一起看'}每台冷氣裝在哪裡才不會直吹、室外機放哪裡`, name: '' }
     case 'cabinets':
       return { lead: `${seen ? '請先想想' : '一起看'}櫃子要收哪些東西、夠不夠放`, name: '' }
     case 'sizes':

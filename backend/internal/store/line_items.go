@@ -19,11 +19,11 @@ const (
 
 const maxListDetailRunes = maxListItems * 60
 
-const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before`
+const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before`
 
 func lineItemTargets(item *domain.LineItem) []any {
 	return []any{&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.Space,
-		&item.OutletKind, &item.OutletCount, &item.CabinetKind, &item.CabinetWidthCm, &item.SurfaceKind, &item.SurfaceAmount, &item.LightKind, &item.LightAmount, &item.DoorKind, &item.DoorCount, &item.ListDetail,
+		&item.OutletKind, &item.OutletCount, &item.CabinetKind, &item.CabinetWidthCm, &item.SurfaceKind, &item.SurfaceAmount, &item.LightKind, &item.LightAmount, &item.DoorKind, &item.DoorCount, &item.AirconKind, &item.AirconCount, &item.ListDetail,
 		&item.SelectionDelta, &item.SelectionUnitDelta, &item.SelectionSpecBefore}
 }
 
@@ -50,13 +50,14 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		item.OutletKind, item.CabinetKind, item.SurfaceKind = strings.TrimSpace(item.OutletKind), strings.TrimSpace(item.CabinetKind), strings.TrimSpace(item.SurfaceKind)
 		item.LightKind = strings.TrimSpace(item.LightKind)
 		item.DoorKind = strings.TrimSpace(item.DoorKind)
+		item.AirconKind = strings.TrimSpace(item.AirconKind)
 		if allowNegative {
 			item = item.WithoutListSource().WithChangeOrderSelection()
 		} else {
 			item = item.WithQuoteSelection()
 		}
 		item.ListDetail = strings.TrimSpace(item.ListDetail)
-		if item.OutletKind == "" && item.CabinetKind == "" && item.SurfaceKind == "" && item.LightKind == "" && item.DoorKind == "" {
+		if item.OutletKind == "" && item.CabinetKind == "" && item.SurfaceKind == "" && item.LightKind == "" && item.DoorKind == "" && item.AirconKind == "" {
 			item.ListDetail = ""
 		}
 		if item.OutletKind == "" {
@@ -74,6 +75,9 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		if item.DoorKind == "" {
 			item.DoorCount = 0
 		}
+		if item.AirconKind == "" {
+			item.AirconCount = 0
+		}
 		if tooLong(item.OutletKind, maxOutletKindRunes) || item.OutletCount < 0 || item.OutletCount > maxOutletQuantity*maxListItems {
 			return nil, fmt.Errorf("%w: item %d has an invalid outlet source", ErrInvalid, i+1)
 		}
@@ -88,6 +92,9 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		}
 		if tooLong(item.DoorKind, maxDoorGroupRunes) || item.DoorCount < 0 || item.DoorCount > maxDoorQuantity*maxListItems {
 			return nil, fmt.Errorf("%w: item %d has an invalid door source", ErrInvalid, i+1)
+		}
+		if tooLong(item.AirconKind, maxAirconGroupRunes) || item.AirconCount < 0 || item.AirconCount > maxAirconQuantity*maxListItems {
+			return nil, fmt.Errorf("%w: item %d has an invalid aircon source", ErrInvalid, i+1)
 		}
 		if tooLong(item.ListDetail, maxListDetailRunes) {
 			return nil, fmt.Errorf("%w: item %d has a list detail that is too long", ErrInvalid, i+1)
@@ -140,13 +147,13 @@ func addItems(tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem, kn
 const maxItemsPerInsert = 500
 
 func insertItems(tx *Tx, kind ownerKind, ownerID int64, from int, items []domain.LineItem, known knownPriceDates, now string) {
-	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{}
 	for i, item := range items {
 		dates := known.of(item, now)
-		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.DoorKind, item.DoorCount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore, dates.price, dates.cost)
+		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.DoorKind, item.DoorCount, item.AirconKind, item.AirconCount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore, dates.price, dates.cost)
 	}
-	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before, price_set_at, cost_set_at)
+	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before, price_set_at, cost_set_at)
 		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...)
 }
 

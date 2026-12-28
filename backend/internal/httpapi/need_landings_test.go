@@ -50,6 +50,7 @@ func TestANeedLandsInEveryKindOfDecision(t *testing.T) {
 	tc.addOutlets(caseID, store.OutletSpec{Space: "主臥", Kind: "插座", Quantity: 2, Purpose: "床頭", HeightCm: &height})
 	tc.addLights(caseID, store.LightSpec{Space: "主臥", Kind: "崁燈", Quantity: 4})
 	tc.addDoors(caseID, doorSpec("主臥", "房間門", 90))
+	tc.addAircons(caseID, airconSpec("主臥", 3600))
 	tc.newSelection(caseID, store.SelectionInput{Location: "主臥", Item: "床頭壁紙", Spec: "米色"})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), map[string]any{"name": "主臥 梳妝台", "quantity": 1, "status": "pending"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/furnishings", caseID), store.FurnishingsAddInput{Space: "主臥", Names: []string{"地毯"}}, http.StatusOK, nil)
@@ -63,7 +64,7 @@ func TestANeedLandsInEveryKindOfDecision(t *testing.T) {
 		tc.linkNeed(need.ID, thing, http.StatusOK)
 	}
 	slices.Sort(kinds)
-	if want := []store.LandingKind{"cabinet", "door", "drawing", "item", "light", "outlet", "selection", "wish"}; !slices.Equal(kinds, want) {
+	if want := []store.LandingKind{"aircon", "cabinet", "door", "drawing", "item", "light", "outlet", "selection", "wish"}; !slices.Equal(kinds, want) {
 		t.Fatalf("a need can land in %v, want %v", kinds, want)
 	}
 	linked := tc.needNamed(caseID, need.Text)

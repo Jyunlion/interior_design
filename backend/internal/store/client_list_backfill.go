@@ -18,7 +18,10 @@ func fillSentLists(ctx context.Context, tx *Tx) error {
 	if err := lightList.fillSent(ctx, tx); err != nil {
 		return err
 	}
-	return doorList.fillSent(ctx, tx)
+	if err := doorList.fillSent(ctx, tx); err != nil {
+		return err
+	}
+	return airconList.fillSent(ctx, tx)
 }
 
 func (list clientList[I, L]) unfilledStates() string {

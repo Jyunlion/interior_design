@@ -1,0 +1,85 @@
+import { type ReactNode, type Ref, useId, useState } from 'react'
+import '../styles/cabinets.css'
+
+export function Chip({ active, label, onPick, children }: { active: boolean; label?: string; onPick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className={`chip-link${active ? ' chip-link--active' : ''}`} aria-pressed={active} aria-label={label} onClick={onPick}>
+      {children}
+    </button>
+  )
+}
+
+export function Picks<T extends string>({ label, className = 'cabinet-picks', options, value, onPick }: { label: string; className?: string; options: T[]; value: string; onPick: (option: T) => void }) {
+  const id = useId()
+  return (
+    <>
+      <p id={id} className="cabinet-label">
+        {label}
+      </p>
+      <div className={className} role="group" aria-labelledby={id}>
+        {options.map((option) => (
+          <Chip key={option} active={value === option} onPick={() => onPick(option)}>
+            {option}
+          </Chip>
+        ))}
+      </div>
+    </>
+  )
+}
+
+type KindProps = { title: string; kinds: string[]; value: string; max: number; placeholder: string; onChange: (kind: string) => void }
+
+export function KindPicker({ title, kinds, value, max, placeholder, onChange }: KindProps) {
+  const titleId = useId()
+  const [custom, setCustom] = useState(!kinds.includes(value))
+
+  function pick(kind: string, typing: boolean) {
+    setCustom(typing)
+    onChange(kind)
+  }
+
+  return (
+    <>
+      <p id={titleId} className="cabinet-label">
+        {title}
+      </p>
+      <div className="cabinet-picks" role="group" aria-labelledby={titleId}>
+        {kinds.map((kind) => (
+          <Chip key={kind} active={!custom && value === kind} onPick={() => pick(kind, false)}>
+            {kind}
+          </Chip>
+        ))}
+        <Chip active={custom} label={`其他${title}`} onPick={() => pick('', true)}>
+          其他
+        </Chip>
+      </div>
+      {custom && <TextField label={`${title}名稱`} max={max} value={value} placeholder={placeholder} onChange={onChange} />}
+    </>
+  )
+}
+
+type TextProps = { label: string; value: string; placeholder: string; max: number; inputRef?: Ref<HTMLInputElement>; onChange: (text: string) => void }
+
+export function TextField({ label, value, placeholder, max, inputRef, onChange }: TextProps) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input ref={inputRef} className="input" maxLength={max} value={value} placeholder={placeholder} enterKeyHint="done" onChange={(event) => onChange(event.target.value)} />
+    </label>
+  )
+}
+
+export function CommonText({ options, name, ...field }: TextProps & { name: string; options: string[] }) {
+  return (
+    <>
+      <TextField {...field} />
+      <div className="cabinet-picks text-picks" role="group" aria-label={name}>
+        {options.map((option) => (
+          <Chip key={option} active={field.value === option} onPick={() => field.onChange(option)}>
+            {option}
+          </Chip>
+        ))}
+      </div>
+    </>
+  )
+}

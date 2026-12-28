@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
-import { cabinetOf, caseSpacesOf, doorOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
+import { cabinetOf, caseSpacesOf, doorOf, airconOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { coverOf, missingInShort, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
 const wood: SpaceChoice = { id: 1, location: '全室', item: '木地板', spec: '橡木', trade: '木作', options: 1, status: 'confirmed', photoIds: [91] }
@@ -37,7 +37,7 @@ describe('space sheet', () => {
     ])
     expect(settledText(view)).toBe('定了 6／13')
     expect(missingText(view)).toBe('牆面、壁燈、床頭櫃尺寸等 7 項')
-    expect(view.absent).toEqual(['light', 'door', 'photo'])
+    expect(view.absent).toEqual(['light', 'door', 'aircon', 'photo'])
     expect(view.surfaces[0].photo).toBe(91)
   })
 
@@ -51,6 +51,17 @@ describe('space sheet', () => {
       ['業主想加門', '想要拉門', '/cases/7/doors?item=74'],
     ])
     expect(missingText(view)).toBe('穀倉門開向、房間門尺寸、想要拉門')
+  })
+
+  it('counts an air conditioner as settled once nothing about it is missing', () => {
+    const aircons = [airconOf(71, '壁掛式', 3600), airconOf(72, '吊隱式', null, { place: '走道天花' }), airconOf(73, '窗型', 2200, { place: '窗戶', outdoor: '', drain: '' }), airconOf(74, '業主想加', null, { place: '書桌很熱' })]
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { aircons })]))
+    expect(settledText(view)).toBe('定了 2／4')
+    expect(view.gaps.map(({ label, names, to }) => [label, names.join('、'), to])).toEqual([
+      ['冷氣還沒定完', '吊隱式冷氣', '/cases/7/aircons?item=72'],
+      ['業主想加冷氣', '書桌很熱', '/cases/7/aircons?item=74'],
+    ])
+    expect(missingText(view)).toBe('吊隱式冷氣大小、書桌很熱')
   })
 
   it('keeps a number in a name apart and sums up several of one kind in short', () => {

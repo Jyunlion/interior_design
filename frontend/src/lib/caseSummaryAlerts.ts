@@ -184,6 +184,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你看過',
     })),
+    ...onlyWhen(summary.airconsToReview, () => ({
+      key: 'airconsToReview',
+      title: `業主補充了冷氣配置表 ${summary.airconsToReview} 項`,
+      opens: { to: listPath('aircons', id) },
+      like: 'clientReplies',
+      timing: '等你看過',
+    })),
     ...onlyWhen(summary.sizesToReview, () => ({
       key: 'sizesToReview',
       title: `業主改了已用在圖上的家電尺寸 ${summary.sizesToReview} 項`,

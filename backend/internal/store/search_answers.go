@@ -325,7 +325,7 @@ func (s *Store) readDecidedInSpaces(ctx context.Context, scope caseScope) (*spac
 		func(ctx context.Context) (err error) { found.outlets, err = s.listOutlets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.cabinets, err = s.listCabinets(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.lights, err = s.listLights(ctx, scope); return err },
-		func(ctx context.Context) (err error) { found.doors, err = s.listDoors(ctx, scope); return err },
+		func(ctx context.Context) error { return s.readDoorsAndAircons(ctx, scope, found) },
 		func(ctx context.Context) (err error) {
 			found.surfaces, err = s.listSurfaceFinishes(ctx, scope)
 			return err

@@ -101,7 +101,7 @@ function NeedLandings({ need, things, onLink, onUnlink, onChecked }: Props) {
           ))}
         </select>
       ) : (
-        landings.length === 0 && <p className="hint">列了選材、櫃體、插座、燈具、門、軟裝或圖面後，就能接到這裡。</p>
+        landings.length === 0 && <p className="hint">列了選材、櫃體、插座、燈具、門、冷氣、軟裝或圖面後，就能接到這裡。</p>
       )}
       {landings.length === 0 && groups.length > 0 && <p className="hint">接上就算排進設計，開會時直接看到做在哪。</p>}
     </section>

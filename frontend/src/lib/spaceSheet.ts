@@ -1,7 +1,9 @@
-import type { Cabinet, CaseSpaces, ClientItem, Door, Light, Need, Outlet, SpaceChoice, SpaceSheet, SurfaceFinish, SurfaceKey } from '../api/types.ts'
+import type { Cabinet, CaseSpaces, ClientItem, Door, Aircon, Light, Need, Outlet, SpaceChoice, SpaceSheet, SurfaceFinish, SurfaceKey } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
 import { itemPath } from './planPins.ts'
 import { doorSizeMissing, doorUnfinished, isRequestedDoor } from './doors.ts'
+import { airconMissing, airconUnfinished } from './aircons.ts'
+import { isRequestedAircon } from './airconUnits.ts'
 import { isRequestedLight, lengthMissing } from './lights.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { selectionPath } from './selections.ts'
@@ -23,7 +25,7 @@ export type SpaceView = {
   absent: SpacePart[]
 }
 
-export type SpacePart = 'need' | 'material' | 'cabinet' | 'outlet' | 'light' | 'door' | 'photo'
+export type SpacePart = 'need' | 'material' | 'cabinet' | 'outlet' | 'light' | 'door' | 'aircon' | 'photo'
 
 const settledStates: readonly FinishState[] = ['skipped', 'confirmed', 'own']
 
@@ -40,6 +42,10 @@ export const lightUndecided = (light: Light) => isRequestedLight(light) || lengt
 export const doorUndecided = (door: Door) => doorUnfinished(door)
 
 export const doorName = ({ place, kind }: Pick<Door, 'place' | 'kind'>) => place || kind
+
+export const airconUndecided = (aircon: Aircon) => airconUnfinished(aircon)
+
+export const airconName = ({ kind }: Pick<Aircon, 'kind'>) => (/冷氣/.test(kind) ? kind : `${kind}冷氣`)
 
 export const lightName = ({ purpose, kind }: Pick<Light, 'purpose' | 'kind'>) => purpose || kind
 
@@ -155,9 +161,14 @@ export function viewSpace(caseId: number, { choices, scheduled }: SpacesAround, 
       const [key, label, missing] = isRequestedDoor(door) ? ['door-asked', '業主想加門', ''] : doorSizeMissing(door) ? ['door', '門沒定尺寸', '尺寸'] : ['door-swing', '門沒定開向', '開向']
       return { key, label, name: doorName(door), brief: missing ? about(doorName(door), missing) : door.place, to: `${listPath('doors', caseId)}?item=${door.id}` }
     }),
+    ...sheet.aircons.filter(airconUndecided).map((aircon) => {
+      const requested = isRequestedAircon(aircon)
+      const missing = airconMissing(aircon).join('、')
+      return { key: requested ? 'aircon-asked' : 'aircon', label: requested ? '業主想加冷氣' : '冷氣還沒定完', name: requested ? aircon.place : airconName(aircon), brief: requested ? aircon.place : about(airconName(aircon), missing), to: `${listPath('aircons', caseId)}?item=${aircon.id}` }
+    }),
     ...sizedGaps(caseId, sized),
   ]
-  const total = surfaces.length + others.length + sheet.cabinets.length + sheet.outlets.length + sheet.lights.length + sheet.doors.length + sized.length + decisions.length
+  const total = surfaces.length + others.length + sheet.cabinets.length + sheet.outlets.length + sheet.lights.length + sheet.doors.length + sheet.aircons.length + sized.length + decisions.length
   const lists: [SpacePart, number][] = [
     ['need', sheet.needs.length],
     ['material', surfaces.filter(({ view }) => view.state !== 'unchosen').length + others.length],
@@ -165,6 +176,7 @@ export function viewSpace(caseId: number, { choices, scheduled }: SpacesAround, 
     ['outlet', sheet.outlets.length],
     ['light', sheet.lights.length],
     ['door', sheet.doors.length],
+    ['aircon', sheet.aircons.length],
     ['photo', sheet.spots.length + sheet.sitePhotos.length],
   ]
   return {
@@ -189,7 +201,7 @@ export function missingText(view: Pick<SpaceView, 'gaps' | 'surfaces'>, limit = 
   return names.length > limit ? `${names.slice(0, limit).join('、')}等 ${names.length} 項` : names.join('、')
 }
 
-const shortGaps: Record<string, string> = { cabinet: '櫃子尺寸', 'cabinet-asked': '業主想加的櫃子', outlet: '插座高度', 'outlet-asked': '業主想加的插座', light: '燈條長度', 'light-asked': '業主想加的燈', door: '門的尺寸', 'door-swing': '門的開向', 'door-asked': '業主想加的門', item: '家電家具尺寸', need: '需求' }
+const shortGaps: Record<string, string> = { cabinet: '櫃子尺寸', 'cabinet-asked': '業主想加的櫃子', outlet: '插座高度', 'outlet-asked': '業主想加的插座', light: '燈條長度', 'light-asked': '業主想加的燈', door: '門的尺寸', 'door-swing': '門的開向', 'door-asked': '業主想加的門', aircon: '冷氣的規格', 'aircon-asked': '業主想加的冷氣', item: '家電家具尺寸', need: '需求' }
 
 export function missingInShort(view: Pick<SpaceView, 'gaps' | 'surfaces'>): string {
   return view.gaps.flatMap((gap) => (gap.names.length > 1 && shortGaps[gap.key] ? [shortGaps[gap.key]] : briefOf(gap, view))).join('、')
@@ -204,8 +216,8 @@ export function decidedFirst(views: SpaceView[]): SpaceView[] {
   return [...views].sort((a, b) => Number(started(b)) - Number(started(a)))
 }
 
-export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, lights, doors, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {
-  return [boards, needs, surfaces, choices, cabinets, outlets, lights, doors, items, quoteLines, punches, spots, sitePhotos].reduce((sum, { length }) => sum + length, 0)
+export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, lights, doors, aircons, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {
+  return [boards, needs, surfaces, choices, cabinets, outlets, lights, doors, aircons, items, quoteLines, punches, spots, sitePhotos].reduce((sum, { length }) => sum + length, 0)
 }
 
 export function settledText({ sheet, settled, total }: Pick<SpaceView, 'sheet' | 'settled' | 'total'>): string {

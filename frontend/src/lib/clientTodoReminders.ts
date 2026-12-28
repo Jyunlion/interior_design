@@ -3,7 +3,7 @@ import { contractsApi } from '../api/contracts.ts'
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import { acceptanceReminderMessage, changeOrderReminderMessage, daysWaitingSince, designAgreementReminderMessage, drawingApprovalReminderMessage, meetingReminderMessage, meetingTodoMeeting, proposalReminderMessage, quoteReminderMessage, selectionsReminderMessage, settlementReminderMessage, waitedTooLong, sizesReminderMessage, needsReminderMessage } from './clientReminders.ts'
 import { handoverReminderMessage } from './handover.ts'
-import { cabinetsReminderMessage, doorsReminderMessage, lightsReminderMessage, outletsReminderMessage } from './listReminders.ts'
+import { cabinetsReminderMessage, doorsReminderMessage, airconsReminderMessage, lightsReminderMessage, outletsReminderMessage } from './listReminders.ts'
 import { contractReminderMessage } from './contractMessages.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { dueDecisions } from './selectionDecisions.ts'
@@ -13,7 +13,7 @@ import { itemSizesAnchor } from './casePlaces.ts'
 
 export const remindAgainDays = 3
 
-const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'construction_contract', 'needs', 'outlets', 'cabinets', 'lights', 'doors', 'item_sizes']
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'construction_contract', 'needs', 'outlets', 'cabinets', 'lights', 'doors', 'aircons', 'item_sizes']
 
 const expiringKinds: ClientTodoKind[] = ['quote', 'design_agreement']
 
@@ -81,6 +81,8 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
       return lightsReminderMessage(caseData, link)
     case 'doors':
       return doorsReminderMessage(caseData, link)
+    case 'aircons':
+      return airconsReminderMessage(caseData, link)
     case 'item_sizes':
       return sizesReminderMessage(caseData, todo.count ?? 0, shareUrlAt(todo.token ?? '', itemSizesAnchor))
     case 'design_agreement':
@@ -117,7 +119,8 @@ export async function recordTodoReminder(caseId: number, todo: CaseClientTodo): 
     case 'cabinets':
     case 'lights':
     case 'doors':
-      await { needs: api.recordNeedsReminder, outlets: api.recordOutletsReminder, cabinets: api.recordCabinetsReminder, lights: api.recordLightsReminder, doors: api.recordDoorsReminder }[todo.kind](caseId)
+    case 'aircons':
+      await { needs: api.recordNeedsReminder, outlets: api.recordOutletsReminder, cabinets: api.recordCabinetsReminder, lights: api.recordLightsReminder, doors: api.recordDoorsReminder, aircons: api.recordAirconsReminder }[todo.kind](caseId)
       return { lastRemindedAt: new Date().toISOString(), remindCount: (todo.remindCount ?? 0) + 1 }
     case 'item_sizes':
       return api.recordSizesAsked(caseId)

@@ -100,6 +100,7 @@ function kindGroupOf(line: AgendaLine): AgendaGroupKey {
     case 'cabinets':
     case 'lights':
     case 'doors':
+    case 'aircons':
     case 'sizes':
       return 'lists'
     case 'need':
@@ -144,6 +145,7 @@ function gapStatus(gap: ReadinessGap): string {
     case 'cabinets_review':
     case 'lights_review':
     case 'doors_review':
+    case 'aircons_review':
       return `業主補充或寫了備註 ${gap.count ?? 0} 項`
     default:
       if (gap.edited) {
@@ -229,7 +231,8 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     case 'outlets':
     case 'cabinets':
     case 'lights':
-    case 'doors': {
+    case 'doors':
+    case 'aircons': {
       const kind = line.kind === 'need' ? 'needs' : line.kind
       return { to: viaAgendaPath(listPath(kind, caseId)), label: `去${finalKindNames[kind]}` }
     }

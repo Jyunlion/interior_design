@@ -95,8 +95,10 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.CabinetConfirmations = []store.CabinetConfirmation{}
 	records.Lights = []store.Light{}
 	records.Doors = []store.Door{}
+	records.Aircons = []store.Aircon{}
 	records.LightConfirmations = []store.LightConfirmation{}
 	records.DoorConfirmations = []store.DoorConfirmation{}
+	records.AirconConfirmations = []store.AirconConfirmation{}
 	records.Surfaces = []store.SurfaceFinish{}
 	records.ListAsks = []store.CaseListAsk{}
 	records.CrewPrices = []store.CrewPriceRequest{}
@@ -143,8 +145,10 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.CabinetRemindsDue = 0
 	export.Case.Summary.LightsToReview = 0
 	export.Case.Summary.DoorsToReview = 0
+	export.Case.Summary.AirconsToReview = 0
 	export.Case.Summary.LightRemindsDue = 0
 	export.Case.Summary.DoorRemindsDue = 0
+	export.Case.Summary.AirconRemindsDue = 0
 	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.CrewPricesBack = 0
 	export.Case.Summary.CrewPricesOpenIn = 0

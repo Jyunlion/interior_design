@@ -66,6 +66,7 @@ import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { lightQuote } from '../lib/lightQuote.ts'
 import { doorQuote } from '../lib/doorQuote.ts'
+import { airconQuote } from '../lib/airconQuote.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote } from '../lib/surfaceQuote.ts'
@@ -206,11 +207,13 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
   const lightsListed = useListedForQuote(lightQuote, draftCaseId)
   const doorsListed = useListedForQuote(doorQuote, draftCaseId)
+  const airconsListed = useListedForQuote(airconQuote, draftCaseId)
   const surfacesListed = useListedForQuote(surfaceQuote, draftCaseId)
   const lists = [
     { list: outletQuote, listed: outletsListed },
     { list: lightQuote, listed: lightsListed },
     { list: doorQuote, listed: doorsListed },
+    { list: airconQuote, listed: airconsListed },
     { list: cabinetQuote, listed: cabinetsListed },
     { list: surfaceQuote, listed: surfacesListed },
   ]

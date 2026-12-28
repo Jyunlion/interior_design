@@ -4,7 +4,7 @@ import { needStatusLabel } from './needs.ts'
 
 type Thing = Pick<LandingThing, 'kind' | 'space' | 'name' | 'furnishing'>
 
-const kindNames: Record<LandingKind, string> = { selection: '選材', cabinet: '櫃體', outlet: '開關插座', light: '燈具', door: '室內門', item: '家電家具', wish: '軟裝', drawing: '圖面' }
+const kindNames: Record<LandingKind, string> = { selection: '選材', cabinet: '櫃體', outlet: '開關插座', light: '燈具', door: '室內門', aircon: '冷氣', item: '家電家具', wish: '軟裝', drawing: '圖面' }
 
 const mostLikely = 4
 const listedNames = 3
@@ -15,6 +15,7 @@ const topics: [RegExp, (thing: Thing) => boolean][] = [
   [/插座|插頭|充電|usb|網路|電源|電器/, ({ kind }) => kind === 'outlet'],
   [/燈|亮|暗|照明|光線/, ({ kind }) => kind === 'light'],
   [/隔音|隱私|關門|門片|拉門/, ({ kind }) => kind === 'door'],
+  [/冷氣|空調|悶熱|很熱|怕熱|直吹/, ({ kind }) => kind === 'aircon'],
   [/地板|地磚|磁磚|壁紙|牆面|油漆|顏色|耐磨|防滑|好清|好打掃|木紋/, ({ kind, furnishing }) => kind === 'selection' && !furnishing],
   [/沙發|床|餐桌|書桌|椅|窗簾|地毯|家具|冰箱|洗衣機|電視/, ({ kind, furnishing }) => kind === 'item' || kind === 'wish' || Boolean(furnishing)],
   [/動線|格局|隔間|中島|更衣室|開放式|多一間/, ({ kind }) => kind === 'drawing'],

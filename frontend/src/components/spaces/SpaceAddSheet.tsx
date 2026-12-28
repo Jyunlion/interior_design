@@ -9,19 +9,20 @@ import { useGuardedClose } from '../../lib/unsavedEdits.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import CabinetComposer from '../CabinetComposer.tsx'
 import DoorComposer from '../DoorComposer.tsx'
+import AirconComposer from '../AirconComposer.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LightComposer from '../LightComposer.tsx'
 import NeedComposer from '../NeedComposer.tsx'
 import OutletComposer from '../OutletComposer.tsx'
 import { partLabels } from './partLabels.ts'
-import { needsApi, outletsApi, cabinetsApi, lightsApi, doorsApi } from '../../api/clientLists.ts'
+import { needsApi, outletsApi, cabinetsApi, lightsApi, doorsApi, airconsApi } from '../../api/clientLists.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseId: number; sheet: SpaceSheet; start: SpacePart | null; onAdded: () => void; onClose: () => void }
 
 type Listed = Exclude<SpacePart, 'material' | 'photo'>
 
-const isListed = (part: SpacePart | null): part is Listed => part === 'need' || part === 'cabinet' || part === 'outlet' || part === 'light' || part === 'door'
+const isListed = (part: SpacePart | null): part is Listed => part === 'need' || part === 'cabinet' || part === 'outlet' || part === 'light' || part === 'door' || part === 'aircon'
 
 function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
   const area = useRef<HTMLDivElement>(null)
@@ -59,7 +60,7 @@ function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
           </button>
         </div>
         <div className="chip-row" role="group" aria-label="加什麼">
-          {(['need', 'cabinet', 'outlet', 'light', 'door'] as const).map((listed) => (
+          {(['need', 'cabinet', 'outlet', 'light', 'door', 'aircon'] as const).map((listed) => (
             <button key={listed} type="button" className={`chip-link${part === listed ? ' chip-link--active' : ''}`} aria-pressed={part === listed} onClick={() => part !== listed && show(listed)}>
               {partLabels[listed]}
             </button>
@@ -77,6 +78,7 @@ function SpaceAddSheet({ caseId, sheet, start, onAdded, onClose }: Props) {
         {part === 'outlet' && <OutletComposer {...composer} outlets={sheet.outlets} onAdd={(outlets) => add(outletsApi.add(caseId, outlets))} />}
         {part === 'light' && <LightComposer {...composer} lights={sheet.lights} areaOf={() => measuredArea(sheet.rooms)} onAdd={(lights) => add(lightsApi.add(caseId, lights))} />}
         {part === 'door' && <DoorComposer {...composer} doors={sheet.doors} doorways={doorwaysIn(sheet.rooms.map((room) => ({ ...room, name: sheet.name })))} onAdd={(doors) => add(doorsApi.add(caseId, doors))} />}
+        {part === 'aircon' && <AirconComposer {...composer} aircons={sheet.aircons} areas={sheet.rooms.map((room) => ({ space: sheet.name, areaCm2: room.lengthCm * room.widthCm, heightCm: room.heightCm }))} onAdd={(aircons) => add(airconsApi.add(caseId, aircons))} />}
       </div>
     </>
   )

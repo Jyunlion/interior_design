@@ -1,39 +1,13 @@
-import { type Ref, useId, useState } from 'react'
+import { type Ref, useState } from 'react'
 import type { CabinetInput } from '../api/types.ts'
 import { cabinetDetails, cabinetForms, cabinetKinds, cabinetSizeRules, commonHardware, formByHeight, maxCabinetName, maxCabinetNote, maxCabinetText } from '../lib/cabinets.ts'
 import SizeQuestions from './SizeQuestions.tsx'
+import { Picks, TextField } from './SpecPickers.tsx'
 import { useCmFields } from './useCmFields.ts'
 
 const sides = ['width', 'depth', 'height'] as const
 
 type Props = { value: CabinetInput; nameRef?: Ref<HTMLInputElement>; onChange: (value: CabinetInput) => void }
-
-function Picks<T extends string>({ label, options, value, onPick }: { label: string; options: T[]; value: string; onPick: (option: T) => void }) {
-  const id = useId()
-  return (
-    <>
-      <p id={id} className="cabinet-label">
-        {label}
-      </p>
-      <div className="cabinet-picks" role="group" aria-labelledby={id}>
-        {options.map((option) => (
-          <button key={option} type="button" className={`chip-link${value === option ? ' chip-link--active' : ''}`} aria-pressed={value === option} onClick={() => onPick(option)}>
-            {option}
-          </button>
-        ))}
-      </div>
-    </>
-  )
-}
-
-function TextField({ label, value, placeholder, max = maxCabinetText, onChange }: { label: string; value: string; placeholder: string; max?: number; onChange: (text: string) => void }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input className="input" maxLength={max} value={value} placeholder={placeholder} enterKeyHint="done" onChange={(event) => onChange(event.target.value)} />
-    </label>
-  )
-}
 
 function CabinetFields({ value, nameRef, onChange }: Props) {
   const [detailed] = useState(cabinetDetails(value).length > 0)
@@ -81,9 +55,9 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
       <details className="cabinet-more" open={detailed}>
         <summary>門板、板材、五金、內部用途（選填）</summary>
         <div className="stack">
-          <TextField label="門板或面材" value={value.door} placeholder="例：平光白、木紋對花" onChange={(door) => onChange({ ...value, door })} />
-          <TextField label="板材" value={value.board} placeholder="例：E1 塑合板、木心板" onChange={(board) => onChange({ ...value, board })} />
-          <TextField label="五金" value={value.hardware} placeholder="點下面的，或自己寫" onChange={(text) => onChange({ ...value, hardware: text })} />
+          <TextField label="門板或面材" max={maxCabinetText} value={value.door} placeholder="例：平光白、木紋對花" onChange={(door) => onChange({ ...value, door })} />
+          <TextField label="板材" max={maxCabinetText} value={value.board} placeholder="例：E1 塑合板、木心板" onChange={(board) => onChange({ ...value, board })} />
+          <TextField label="五金" max={maxCabinetText} value={value.hardware} placeholder="點下面的，或自己寫" onChange={(text) => onChange({ ...value, hardware: text })} />
           <div className="cabinet-picks" role="group" aria-label="常用五金">
             {commonHardware.map((item) => (
               <button key={item} type="button" className={`chip-link${hardware.includes(item) ? ' chip-link--active' : ''}`} aria-pressed={hardware.includes(item)} onClick={() => toggleHardware(item)}>
@@ -91,7 +65,7 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
               </button>
             ))}
           </div>
-          <TextField label="內部收什麼、怎麼分" value={value.interior} placeholder="例：吊桿、抽屜、棉被層" onChange={(interior) => onChange({ ...value, interior })} />
+          <TextField label="內部收什麼、怎麼分" max={maxCabinetText} value={value.interior} placeholder="例：吊桿、抽屜、棉被層" onChange={(interior) => onChange({ ...value, interior })} />
         </div>
       </details>
       <TextField label="備註（選填，業主和師傅都看得到）" value={value.note} max={maxCabinetNote} placeholder="例：避開總開關、留插座孔" onChange={(note) => onChange({ ...value, note })} />

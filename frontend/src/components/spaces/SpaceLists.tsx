@@ -14,6 +14,8 @@ import { quoteStatusLabels } from '../../lib/search.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
 import { doorAmountText, doorNameText, doorSizeMissing, doorSizeText, isRequestedDoor, swingMissing, swingText } from '../../lib/doors.ts'
+import { airconAmountText, airconMissing, airconNameText, coolingText } from '../../lib/aircons.ts'
+import { isRequestedAircon } from '../../lib/airconUnits.ts'
 import { amountText, isRequestedLight, lengthMissing, lightAmountText, powerText } from '../../lib/lights.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
@@ -138,6 +140,22 @@ function Doors({ caseId, view: { sheet } }: Props) {
           title={isRequestedDoor(door) ? door.place : doorNameText(door)}
           detail={isRequestedDoor(door) ? [] : [door.place, !doorSizeMissing(door) && doorSizeText(door), !swingMissing(door) && swingText(door), door.finish]}
           state={isRequestedDoor(door) ? '業主想加' : doorSizeMissing(door) ? '缺尺寸' : swingMissing(door) ? '開向沒定' : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
+function Aircons({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="冷氣" aside={airconAmountText(sheet.aircons)}>
+      {sheet.aircons.map((aircon) => (
+        <SpaceRow
+          key={aircon.id}
+          to={fromSpace(`${listPath('aircons', caseId)}?item=${aircon.id}`, sheet.name)}
+          title={isRequestedAircon(aircon) ? aircon.place : airconNameText(aircon)}
+          detail={isRequestedAircon(aircon) ? [] : [aircon.place, aircon.coolingW !== null && coolingText(aircon.coolingW), aircon.outdoor && `室外機在${aircon.outdoor}`, aircon.drain]}
+          state={isRequestedAircon(aircon) ? '業主想加' : airconMissing(aircon).length > 0 ? `${airconMissing(aircon)[0]}沒定` : ''}
         />
       ))}
     </SpaceSection>
@@ -269,6 +287,7 @@ function SpaceLists({ quote, ...props }: PhotosProps & Pick<CaseSpaces, 'quote'>
       <Outlets {...props} />
       <Lights {...props} />
       <Doors {...props} />
+      <Aircons {...props} />
       <Items {...props} />
       <QuoteLines {...props} quote={quote} />
       <Punches {...props} />
