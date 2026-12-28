@@ -49,7 +49,9 @@ type CaseRecords struct {
 	Cabinets             []Cabinet             `json:"cabinets"`
 	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
 	Lights               []Light               `json:"lights"`
+	Doors                []Door                `json:"doors"`
 	LightConfirmations   []LightConfirmation   `json:"lightConfirmations"`
+	DoorConfirmations    []DoorConfirmation    `json:"doorConfirmations"`
 	Surfaces             []SurfaceFinish       `json:"surfaces"`
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
@@ -127,7 +129,9 @@ type caseRecordSets struct {
 	cabinets             byCase[Cabinet]
 	cabinetConfirmations byCase[CabinetConfirmation]
 	lights               byCase[Light]
+	doors                byCase[Door]
 	lightConfirmations   byCase[LightConfirmation]
+	doorConfirmations    byCase[DoorConfirmation]
 	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
@@ -236,7 +240,9 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 			return err
 		},
 		func() (err error) { sets.lights, err = s.listLights(ctx, scope); return err },
+		func() (err error) { sets.doors, err = s.listDoors(ctx, scope); return err },
 		func() (err error) { sets.lightConfirmations, err = s.listLightConfirmations(ctx, scope); return err },
+		func() (err error) { sets.doorConfirmations, err = s.listDoorConfirmations(ctx, scope); return err },
 		func() (err error) { sets.surfaces, err = s.listSurfaceFinishes(ctx, scope); return err },
 		func() (err error) { sets.listAsks, err = s.listClientListAsks(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
@@ -307,7 +313,9 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Cabinets:             sets.cabinets.of(caseID),
 		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
 		Lights:               sets.lights.of(caseID),
+		Doors:                sets.doors.of(caseID),
 		LightConfirmations:   sets.lightConfirmations.of(caseID),
+		DoorConfirmations:    sets.doorConfirmations.of(caseID),
 		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),

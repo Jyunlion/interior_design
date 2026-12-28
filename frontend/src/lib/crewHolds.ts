@@ -6,6 +6,7 @@ import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
+import { doorPending, doorTitle } from './doors.ts'
 import { lightPending, lightTitle } from './lights.ts'
 import { outletPending } from './outlets.ts'
 import { addDays } from './dateText.ts'
@@ -87,11 +88,24 @@ function pendingLightHold({ lights }: ShareCrew): CrewHold[] {
   return pending.length > 0 ? [{ key: 'lights-pending', what: pending.map(lightTitle).join('、'), why: '還沒定案，等設計師通知再裝' }] : []
 }
 
+function doorHold({ doors }: ShareCrew): CrewHold[] {
+  if (!doors?.revising) {
+    return []
+  }
+  return [{ key: 'doors', what: '室內門', why: doors.confirmedAt ? '設計師正在修改，先不要做門框、訂門' : '業主還沒確認尺寸和開向，先不要做門框、訂門' }]
+}
+
+function pendingDoorHold({ doors }: ShareCrew): CrewHold[] {
+  const pending = doors && !doors.revising ? doors.lines.filter(doorPending) : []
+  return pending.length > 0 ? [{ key: 'doors-pending', what: pending.map(doorTitle).join('、'), why: '尺寸或開向還沒定案，等設計師通知再做' }] : []
+}
+
 function holdsAfterDone(crew: ShareCrew): CrewHold[] {
   return [
     ...(crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []),
     ...(crew.cabinets?.confirmedAt ? cabinetHold(crew) : []),
     ...(crew.lights?.confirmedAt ? lightHold(crew) : []),
+    ...(crew.doors?.confirmedAt ? doorHold(crew) : []),
   ]
 }
 
@@ -117,6 +131,8 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...pendingOutletHold(crew),
     ...lightHold(crew),
     ...pendingLightHold(crew),
+    ...doorHold(crew),
+    ...pendingDoorHold(crew),
     ...cabinetHold(crew),
     ...pendingCabinetHold(crew),
     ...materialHold(crew),

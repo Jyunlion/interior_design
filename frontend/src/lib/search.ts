@@ -37,6 +37,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   outlet: '開關插座表',
   cabinet: '櫃體表',
   light: '燈具表',
+  door: '室內門表',
   surface: '面材表',
   phone_agreement: '電話講好的',
 }
@@ -160,6 +161,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `${listPath('cabinets', hit.caseId)}?item=${hit.id}`
     case 'light':
       return `${listPath('lights', hit.caseId)}?item=${hit.id}`
+    case 'door':
+      return `${listPath('doors', hit.caseId)}?item=${hit.id}`
     case 'surface':
       return `${surfacesPath(hit.caseId)}?item=${hit.id}`
     case 'material':

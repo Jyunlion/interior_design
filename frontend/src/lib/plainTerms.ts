@@ -1,4 +1,4 @@
-import type { CabinetInput, LineItem } from '../api/types.ts'
+import type { CabinetInput, DoorInput, LineItem } from '../api/types.ts'
 
 export type PlainTerm = { term: string; meaning: string }
 
@@ -9,6 +9,9 @@ const terms: (PlainTerm & { found: RegExp })[] = [
   { term: '木心板', found: /木心板/, meaning: '中間是實木條、兩面貼薄板的板子，木作櫃常用' },
   { term: '發泡板', found: /發泡板/, meaning: '塑膠類的板子，不怕水，浴室櫃常用' },
   { term: '緩衝鉸鏈', found: /緩衝鉸[鏈鍊]/, meaning: '關門時會自己慢慢闔上的門片五金' },
+  { term: '鉸鏈', found: /(^|[^衝])鉸[鏈鍊]/, meaning: '把門接在門框上、讓門能轉的五金；裝在哪一側，門就繞著那一側轉' },
+  { term: '門止', found: /門止/, meaning: '擋住門、不讓它撞到牆的小五金，有些還能把門吸住' },
+  { term: '隱藏門', found: /隱藏門/, meaning: '關起來和牆面同一個平面、看不太出來的門' },
   { term: '系統櫃', found: /系統櫃/, meaning: '工廠裁好板子、到現場組裝的櫃子' },
   { term: '櫃型', found: /櫃型/, meaning: '櫃子的高矮：高櫃、半高櫃、矮櫃或吊櫃' },
   { term: '高櫃', found: /(^|[^半])高櫃/, meaning: '從地板做到約 180 公分以上，或一路到天花板' },
@@ -38,6 +41,10 @@ export function plainTerms(texts: string[]): PlainTerm[] {
 
 export function cabinetTexts({ name, kind, form, door, board, hardware, interior, note }: CabinetInput): string[] {
   return [name, kind, form, door, board, hardware, interior, note]
+}
+
+export function doorTexts({ kind, place, swing, finish, lock, stopper, note }: DoorInput): string[] {
+  return [kind, place, swing, finish, lock, stopper, note]
 }
 
 export function itemTexts({ name, brandModel, note, unit }: Pick<LineItem, 'name' | 'brandModel' | 'note' | 'unit'>): string[] {

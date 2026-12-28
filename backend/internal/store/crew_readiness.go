@@ -30,6 +30,7 @@ const (
 	GapOutlets        ReadinessGapKind = "outlets"
 	GapCabinets       ReadinessGapKind = "cabinets"
 	GapLights         ReadinessGapKind = "lights"
+	GapDoors          ReadinessGapKind = "doors"
 	GapDrawing        ReadinessGapKind = "drawing"
 	GapDrawingUpdate  ReadinessGapKind = "drawing_update"
 	GapDrawingMissing ReadinessGapKind = "drawing_missing"
@@ -51,6 +52,7 @@ const (
 	GapOutletsReview  ReadinessGapKind = "outlets_review"
 	GapCabinetsReview ReadinessGapKind = "cabinets_review"
 	GapLightsReview   ReadinessGapKind = "lights_review"
+	GapDoorsReview    ReadinessGapKind = "doors_review"
 )
 
 type ReadinessGap struct {
@@ -89,6 +91,7 @@ type upcomingWork struct {
 	Outlets        *upcomingList       `json:"outlets"`
 	Cabinets       *upcomingList       `json:"cabinets"`
 	Lights         *upcomingList       `json:"lights"`
+	Doors          *upcomingList       `json:"doors"`
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
@@ -164,6 +167,7 @@ var upcomingWorkColumn = `
 		'outlets', ` + upcomingListOf("case_outlet_lists", ShareOutlets) + `,
 		'cabinets', ` + upcomingListOf("case_cabinet_lists", ShareCabinets) + `,
 		'lights', ` + upcomingListOf("case_light_lists", ShareLights) + `,
+		'doors', ` + upcomingListOf("case_door_lists", ShareDoors) + `,
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -193,7 +197,7 @@ func crewReadinessUntil(scope caseScope, today string) string {
 
 func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
-		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareLights, ShareDrawingApproval, ShareDrawingApproval,
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareCabinets, ShareLights, ShareDoors, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
@@ -214,7 +218,7 @@ func parseUpcomingWork(raw sql.NullString, today string) (*upcomingWork, error) 
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
 	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
-		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent) + boolToInt(cases[i].Summary.LightsUnsent)
+		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent) + boolToInt(cases[i].Summary.CabinetsUnsent) + boolToInt(cases[i].Summary.LightsUnsent) + boolToInt(cases[i].Summary.DoorsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
@@ -250,6 +254,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
+		gaps = append(gaps, listGaps(GapDoors, work.Doors, hangsDoors(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
@@ -396,6 +401,10 @@ func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
 	if summary.LightsUnsent && hasGap(readiness, GapLights) {
 		summary.UnsentShares--
 		summary.UnsentEdits -= boolToInt(summary.LightsEdited)
+	}
+	if summary.DoorsUnsent && hasGap(readiness, GapDoors) {
+		summary.UnsentShares--
+		summary.UnsentEdits -= boolToInt(summary.DoorsEdited)
 	}
 	summary.UnsentSharesBlocking = unsent - summary.UnsentShares
 	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)

@@ -24,7 +24,7 @@ import { openRequestTab } from './clientRequestNames.ts'
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect'
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.sizesToReview ?? 0)
+  return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.sizesToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -40,7 +40,8 @@ export function remindCount(summary: CaseSummary, today = todayInTaipei()): numb
   const outlets = readinessCovers(summary, 'outlets', today) ? (summary.outletRemindsDue ?? 0) : 0
   const cabinets = readinessCovers(summary, 'cabinets', today) ? (summary.cabinetRemindsDue ?? 0) : 0
   const lights = readinessCovers(summary, 'lights', today) ? (summary.lightRemindsDue ?? 0) : 0
-  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets - lights)
+  const doors = readinessCovers(summary, 'doors', today) ? (summary.doorRemindsDue ?? 0) : 0
+  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets - lights - doors)
 }
 
 export function transferReportCount(summary: CaseSummary): number {
@@ -141,6 +142,7 @@ function clientReplyPath({ id, summary }: Case): string {
     ['outlets', summary.outletsToReview],
     ['cabinets', summary.cabinetsToReview],
     ['lights', summary.lightsToReview],
+    ['doors', summary.doorsToReview],
   ]
   const replied = listReplies.find(([, count]) => count)
   if (replied) {
@@ -408,6 +410,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.outletsToReview, '開關插座表的補充', '項'],
         [summary.cabinetsToReview, '櫃體表的補充', '項'],
         [summary.lightsToReview, '燈具表的補充', '項'],
+        [summary.doorsToReview, '室內門表的補充', '項'],
         [summary.sizesToReview, '已用的家電尺寸有改', '項'],
       ])
     case 'materialOrders':

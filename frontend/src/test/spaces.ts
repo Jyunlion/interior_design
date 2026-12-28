@@ -1,8 +1,8 @@
-import type { Cabinet, CaseSpaces, ClientItem, Measurement, Need, Outlet, SpaceSheet, SurfaceFinish } from '../api/types.ts'
+import type { Cabinet, CaseSpaces, ClientItem, Door, Measurement, Need, Outlet, SpaceSheet, SurfaceFinish } from '../api/types.ts'
 
 export function spaceOf(name: string, change: Partial<SpaceSheet> = {}): SpaceSheet {
   return {
-    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
+    name, kind: 'room', names: [name], rooms: [], boards: [], needs: [], surfaces: [], choices: [], cabinets: [], outlets: [], lights: [], doors: [], items: [], quoteLines: [], subtotal: 0, punches: [], spots: [], sitePhotos: [], ...change,
   }
 }
 
@@ -22,6 +22,10 @@ export const cabinetOf = (id: number, name: string, widthCm: number | null, chan
   ({ id, space: '主臥', name, kind: '木作', form: '矮櫃', widthCm, depthCm: 60, heightCm: 80, toCeiling: false, door: '', board: '', hardware: '', interior: '', note: '', ...change }) as Cabinet
 
 export const outletOf = (id: number, purpose: string, heightCm: number | null, change: Partial<Outlet> = {}) => ({ id, space: '主臥', kind: '雙插座', quantity: 1, heightCm, purpose, note: '', ...change }) as Outlet
+
+export const doorOf = (id: number, kind: string, swing: string, change: Partial<Door> = {}): Door => ({
+  id, space: '主臥', kind, place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing, finish: '木紋美耐板', lock: '', stopper: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '', ...change,
+})
 
 export const itemOf = (id: number, name: string, needsSize: boolean, gaps: ClientItem['size']['gaps'] = []) =>
   ({

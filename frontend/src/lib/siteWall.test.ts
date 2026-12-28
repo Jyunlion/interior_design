@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { SharedPlan, WorkCalendar } from '../api/types.ts'
+import type { SharedPlan, SiteWallTrade, WorkCalendar } from '../api/types.ts'
 import { wallTrade } from '../test/siteWall.ts'
-import { barsOf, closedDays, comingVisits, offDaysAhead, openDays, pinLabels, placeOnPaper, scanUrl } from './siteWall.ts'
+import { doorOf } from '../test/spaces.ts'
+import { barsOf, closedDays, comingVisits, offDaysAhead, openDays, openLists, pinLabels, placeOnPaper, scanUrl } from './siteWall.ts'
 
 const calendar = (offWeekdays: number[], offDates: WorkCalendar['offDates'] = []): WorkCalendar => ({ offWeekdays, offDates })
 const newYear = { date: '2027-01-01', reason: '元旦' }
@@ -59,5 +60,12 @@ describe('site wall', () => {
     expect(pinLabels([plan(1, 3)])('outlet', 5)).toBe('3')
     expect(pinLabels([plan(1, 3), plan(2, 4)])('outlet', 5)).toBe('1-3、2-4')
     expect(pinLabels([])('outlet', 5)).toBe('')
+  })
+
+  it('names a list that is still open, also when one door has no swing', () => {
+    const settled = doorOf(1, '房間門', '往內推，鉸鏈在左')
+    const doors = (...lines: SiteWallTrade['doors']) => openLists(wallTrade('木作', 1, '2026-12-28', '2026-12-30', { doors: lines }))
+    expect(doors(settled)).toBe('')
+    expect(doors(settled, { ...settled, id: 2, swing: '' })).toBe('室內門')
   })
 })

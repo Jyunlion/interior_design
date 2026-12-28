@@ -256,6 +256,13 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 		if len(lights.Lights) != 20 || !lights.Awaiting || len(lights.Confirmations) != 2 || lights.ShareToken == "" {
 			t.Errorf("case %d lights: %d lines, awaiting %v, %d confirmations", c.ID, len(lights.Lights), lights.Awaiting, len(lights.Confirmations))
 		}
+		doors, err := dataStore.CaseDoors(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(doors.Doors) != 8 || !doors.Awaiting || len(doors.Confirmations) != 2 || doors.ShareToken == "" {
+			t.Errorf("case %d doors: %d lines, awaiting %v, %d confirmations", c.ID, len(doors.Doors), doors.Awaiting, len(doors.Confirmations))
+		}
 		surfaces, err := dataStore.CaseSurfaces(ctx, c.ID)
 		if err != nil {
 			t.Fatal(err)

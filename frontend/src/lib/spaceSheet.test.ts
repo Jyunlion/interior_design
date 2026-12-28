@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
-import { cabinetOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
+import { cabinetOf, caseSpacesOf, doorOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { coverOf, missingInShort, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
 const wood: SpaceChoice = { id: 1, location: '全室', item: '木地板', spec: '橡木', trade: '木作', options: 1, status: 'confirmed', photoIds: [91] }
@@ -37,8 +37,20 @@ describe('space sheet', () => {
     ])
     expect(settledText(view)).toBe('定了 6／13')
     expect(missingText(view)).toBe('牆面、壁燈、床頭櫃尺寸等 7 項')
-    expect(view.absent).toEqual(['light', 'photo'])
+    expect(view.absent).toEqual(['light', 'door', 'photo'])
     expect(view.surfaces[0].photo).toBe(91)
+  })
+
+  it('counts a door as settled once its doorway and its swing are known', () => {
+    const doors = [doorOf(71, '房間門', '往內推，鉸鏈在左'), doorOf(72, '穀倉門', ''), doorOf(73, '房間門', '', { widthCm: null }), doorOf(74, '業主想加', '', { place: '想要拉門', opening: '' })]
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { doors })]))
+    expect(settledText(view)).toBe('定了 1／4')
+    expect(view.gaps.map(({ label, names, to }) => [label, names.join('、'), to])).toEqual([
+      ['門沒定開向', '穀倉門', '/cases/7/doors?item=72'],
+      ['門沒定尺寸', '房間門', '/cases/7/doors?item=73'],
+      ['業主想加門', '想要拉門', '/cases/7/doors?item=74'],
+    ])
+    expect(missingText(view)).toBe('穀倉門開向、房間門尺寸、想要拉門')
   })
 
   it('keeps a number in a name apart and sums up several of one kind in short', () => {

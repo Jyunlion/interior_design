@@ -13,6 +13,7 @@ import { quotePath } from '../../lib/quoteLinks.ts'
 import { quoteStatusLabels } from '../../lib/search.ts'
 import { selectionPath } from '../../lib/selections.ts'
 import { fromSpace } from '../../lib/spacePaths.ts'
+import { doorAmountText, doorNameText, doorSizeMissing, doorSizeText, isRequestedDoor, swingMissing, swingText } from '../../lib/doors.ts'
 import { amountText, isRequestedLight, lengthMissing, lightAmountText, powerText } from '../../lib/lights.ts'
 import { cabinetUndecided, isDecision, outletName, type SpaceView } from '../../lib/spaceSheet.ts'
 import { choiceSpec, quoteText, stateLabels } from '../../lib/surfaces.ts'
@@ -121,6 +122,22 @@ function Lights({ caseId, view: { sheet } }: Props) {
           title={isRequestedLight(light) ? light.purpose : light.kind}
           detail={isRequestedLight(light) ? [] : [light.purpose, amountText(light), powerText(light)]}
           state={isRequestedLight(light) ? '業主想加' : lengthMissing(light) ? '長度沒定' : ''}
+        />
+      ))}
+    </SpaceSection>
+  )
+}
+
+function Doors({ caseId, view: { sheet } }: Props) {
+  return (
+    <SpaceSection title="室內門" aside={doorAmountText(sheet.doors)}>
+      {sheet.doors.map((door) => (
+        <SpaceRow
+          key={door.id}
+          to={fromSpace(`${listPath('doors', caseId)}?item=${door.id}`, sheet.name)}
+          title={isRequestedDoor(door) ? door.place : doorNameText(door)}
+          detail={isRequestedDoor(door) ? [] : [door.place, !doorSizeMissing(door) && doorSizeText(door), !swingMissing(door) && swingText(door), door.finish]}
+          state={isRequestedDoor(door) ? '業主想加' : doorSizeMissing(door) ? '缺尺寸' : swingMissing(door) ? '開向沒定' : ''}
         />
       ))}
     </SpaceSection>
@@ -251,6 +268,7 @@ function SpaceLists({ quote, ...props }: PhotosProps & Pick<CaseSpaces, 'quote'>
       <Cabinets {...props} />
       <Outlets {...props} />
       <Lights {...props} />
+      <Doors {...props} />
       <Items {...props} />
       <QuoteLines {...props} quote={quote} />
       <Punches {...props} />

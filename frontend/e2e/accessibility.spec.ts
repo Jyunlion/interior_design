@@ -120,6 +120,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   const { shareToken: cabinetsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/cabinets/share`)
   await apiCall(page, 'POST', `/cases/${caseId}/lights`, { lights: [{ space: '主臥', kind: '嵌燈', quantity: 4, lengthCm: null, watts: 9, kelvin: 3000, purpose: '天花', model: '', hole: '9.5 公分', note: '' }, { space: '客廳', kind: '燈條', quantity: 1, lengthCm: 320, watts: 10, kelvin: 3000, purpose: '間接光', model: '', hole: '', note: '可調光' }] })
   const { shareToken: lightsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/lights/share`)
+  await apiCall(page, 'POST', `/cases/${caseId}/doors`, { doors: [{ space: '主臥', kind: '房間門', place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing: '往內推，鉸鏈在左', finish: '木紋美耐板', lock: '水平鎖', stopper: '地上門止', note: '' }, { space: '廚房', kind: '推拉門', place: '', quantity: 1, widthCm: 160, heightCm: 210, opening: '推拉', swing: '', finish: '', lock: '', stopper: '', note: '' }] })
+  const { shareToken: doorsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/doors/share`)
   await apiCall(page, 'POST', `/cases/${caseId}/client-items/ask-sizes`, { names: ['冰箱', '床'] })
 
   await test.step('outlet list', async () => {
@@ -130,6 +132,12 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('燈具表', `/cases/${caseId}/lights`)
     await page.getByRole('button', { name: /^燈條/ }).click()
     await designer.check('燈具表展開一項')
+  })
+
+  await test.step('door schedule', async () => {
+    await designer.open('室內門表', `/cases/${caseId}/doors`)
+    await page.getByRole('button', { name: /^推拉門/ }).click()
+    await designer.check('室內門表展開一項')
   })
 
   await test.step('cabinet table', async () => {
@@ -283,6 +291,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await clientPage.getByRole('button', { name: '寫備註：廚房：專用迴路（電鍋）' }).click()
     await shared.check('開關插座表寫備註')
     await openShared('燈具表分享頁', lightsToken)
+    await openShared('室內門表分享頁', doorsToken)
     await openShared('櫃體表分享頁', cabinetsToken)
     await openShared('師傅詢價分享頁', crewPriceToken)
     await openShared('請款分享頁', paymentToken)

@@ -3,9 +3,11 @@ import { useLocation } from 'react-router'
 import type { ShareSiteWall, SiteWallTrade } from '../../api/types.ts'
 import { groupBySpace } from '../../lib/clientList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { doorPending } from '../../lib/doors.ts'
 import { lightPending } from '../../lib/lights.ts'
 import { closedDays, comingVisits, offDaysAhead, openDays, openLists } from '../../lib/siteWall.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
+import DoorLineText from './DoorLineText.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import '../../styles/needs.css'
@@ -47,7 +49,7 @@ function TradeFold({ trade, opened }: { trade: SiteWallTrade; opened: boolean })
       <span className="wall-scan__days">{whenText(trade)}</span>
     </>
   )
-  if (trade.standards.length + trade.outlets.length + trade.lights.length + trade.cabinets.length === 0 && !open) {
+  if (trade.standards.length + trade.outlets.length + trade.lights.length + trade.doors.length + trade.cabinets.length === 0 && !open) {
     return <li className="wall-scan__row">{heading}</li>
   }
   return (
@@ -68,6 +70,7 @@ function TradeFold({ trade, opened }: { trade: SiteWallTrade; opened: boolean })
           {open && <p className="text-danger">{open}還有沒定案的，這裡沒寫的先不要做，問設計師。</p>}
           <Spaces title="開關插座" lines={trade.outlets} show={(line) => <OutletLineText line={line} />} />
           <Spaces title="燈具" lines={trade.lights.filter((line) => !lightPending(line))} show={(line) => <LightLineText line={line} />} />
+          <Spaces title="室內門" lines={trade.doors.filter((line) => !doorPending(line))} show={(line) => <DoorLineText line={line} />} />
           <Spaces
             title="櫃體"
             lines={trade.cabinets}

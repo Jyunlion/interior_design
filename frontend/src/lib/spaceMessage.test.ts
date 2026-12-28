@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SpaceChoice, SpaceSheet } from '../api/types.ts'
-import { cabinetOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
+import { cabinetOf, caseSpacesOf, doorOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { spaceMessage } from './spaceMessage.ts'
 import { spacesAround, viewSpace } from './spaceSheet.ts'
 
@@ -36,6 +36,12 @@ describe('spaceMessage', () => {
         '還在整理的\n・天花\n・主燈（再找別款給您看）\n・床頭櫃的尺寸\n・書桌的插座高度\n・要放跑步機',
       ].join('\n\n'),
     )
+  })
+
+  it('tells the size and the swing of a door, and what is missing on another', () => {
+    const sheet = spaceOf('主臥', { doors: [doorOf(1, '房間門', '往內推，鉸鏈在左'), doorOf(2, '推拉門', '', { place: '更衣室', opening: '推拉' }), doorOf(3, '業主想加', '', { place: '想要紗門' })] })
+    expect(messageFor(sheet)).toContain('已經定的\n・房間門：寬 90 × 高 210 cm，單開，往內推，鉸鏈在左')
+    expect(messageFor(sheet)).toContain('・更衣室的開向\n・想加的門：想要紗門')
   })
 
   it('leaves out prices, defects and quote lines', () => {

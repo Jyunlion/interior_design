@@ -23,6 +23,7 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   outlets_change_asked: ['clientReplies'],
   cabinets_change_asked: ['clientReplies'],
   lights_change_asked: ['clientReplies'],
+  doors_change_asked: ['clientReplies'],
   proposal_change_asked: ['clientReplies'],
   transfer_reported: ['transferReports'],
   defect_reported: ['defectReports'],

@@ -14,7 +14,7 @@ export type ListCrews = {
   tell: (crew: CaseCrewAssignment) => void
 }
 
-export function useListCrews(caseId: number, section: 'outlets' | 'lights' | 'cabinets', list: object | null): ListCrews {
+export function useListCrews(caseId: number, section: 'outlets' | 'lights' | 'doors' | 'cabinets', list: object | null): ListCrews {
   const [schedule, setSchedule] = useState<CaseCrewAssignment[]>([])
   const [told, setTold] = useState<{ crew: CaseCrewAssignment; token: string } | null>(null)
   const [busy, setBusy] = useState(false)

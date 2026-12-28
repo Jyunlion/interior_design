@@ -1,10 +1,11 @@
-import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewCabinetLine, CrewContentChange, CrewDates, CrewDrawingStatus, CrewLightLine, CrewOutletLine } from '../api/types.ts'
+import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewCabinetLine, CrewContentChange, CrewDates, CrewDoorLine, CrewDrawingStatus, CrewLightLine, CrewOutletLine } from '../api/types.ts'
 import { cabinetChanges, cabinetMakeup } from './cabinets.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { crewDateChangeMessage, sameDates, shortRange } from './crewDateChange.ts'
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
 import { formatShortDateTime } from './format.ts'
 import { payMessageLine } from './crewPay.ts'
+import { doorChanges } from './doors.ts'
 import { lightChanges } from './lights.ts'
 import { toCrew } from './myWords.ts'
 import { outletChanges } from './outlets.ts'
@@ -70,16 +71,17 @@ function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: (
   return after.length === 0 && before.length > listedOneByOne ? [`${before.length} ${unit}全部拿掉`] : each()
 }
 
-export function changeSections({ standards, note, outlets, lights, cabinets, pins = [] }: CrewContentChange): ChangeSection[] {
+export function changeSections({ standards, note, outlets, lights, doors, cabinets, pins = [] }: CrewContentChange): ChangeSection[] {
   const lines: Record<CrewContentSection, string[]> = {
     standards: standards ? wholeList(standards, '條', () => standardChanges(standards)) : [],
     note: note ? [noteChange(note)] : [],
     outlets: outlets ? wholeList<CrewOutletLine>(outlets, '項', () => outletChanges(outlets.before, outlets.after)) : [],
     lights: lights ? wholeList<CrewLightLine>(lights, '項', () => lightChanges(lights.before, lights.after)) : [],
+    doors: doors ? wholeList<CrewDoorLine>(doors, '項', () => doorChanges(doors.before, doors.after)) : [],
     cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after), cabinetMakeup(cabinets.after)) : [],
     pins: pinChangeLines(pins),
   }
-  return (['standards', 'note', 'outlets', 'lights', 'cabinets', 'pins'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
+  return (['standards', 'note', 'outlets', 'lights', 'doors', 'cabinets', 'pins'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
 }
 
 type Watched = Pick<CaseCrewAssignment, 'dateChange' | 'datesSeenAt' | 'startsOn' | 'endsOn' | 'contentChange' | 'drawingUpdates'>
@@ -173,7 +175,7 @@ function whatElseMatters(assignment: CaseCrewAssignment): string {
   if (!names || hold) {
     return `${names && `也改了${names}。`}${hold}`
   }
-  const caution = contentChange?.cabinets ? '，照舊尺寸下料的櫃子請先停' : contentChange?.lights ? '，照舊表開孔的燈請先停' : drawingUpdates?.length ? '，舊圖請不要再照著做' : movesOutlets(contentChange) ? '，等業主確認後再開槽' : ''
+  const caution = contentChange?.cabinets ? '，照舊尺寸下料的櫃子請先停' : contentChange?.doors ? '，照舊尺寸做的門請先停' : contentChange?.lights ? '，照舊表開孔的燈請先停' : drawingUpdates?.length ? '，舊圖請不要再照著做' : movesOutlets(contentChange) ? '，等業主確認後再開槽' : ''
   return `也改了${names}${caution}。`
 }
 
@@ -192,6 +194,7 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
     ...(movesOutlets(contentChange) ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
     ...(contentChange?.cabinets ? ['已經照舊尺寸下料的櫃子請先停下來，跟我對過再繼續。'] : []),
     ...(contentChange?.lights ? ['還沒開孔或裝上的燈，請照新的燈具表做。'] : []),
+    ...(contentChange?.doors ? ['已經照舊尺寸做的門框或訂的門請先停下來，跟我對過再繼續。'] : []),
     `請按連結看最新的內容：${link}`,
     '有問題再跟我說，謝謝！',
   ].join('\n'), 'visitChange')

@@ -16,6 +16,7 @@ const todoKinds: Partial<Record<GapKind, ClientTodoKind>> = {
   outlets: 'outlets',
   cabinets: 'cabinets',
   lights: 'lights',
+  doors: 'doors',
   proposal: 'proposal',
   drawing: 'drawing',
   selections: 'selections',
@@ -90,6 +91,9 @@ function titleOf({ kind, names = [] }: ReadinessGap): string {
     case 'lights':
     case 'lights_review':
       return listNames.lights
+    case 'doors':
+    case 'doors_review':
+      return listNames.doors
     case 'change_order':
       return `變更單 ${names[0]}`
     default:
@@ -111,11 +115,13 @@ function designerNote(gap: ReadinessGap, todo: CaseClientTodo | undefined, block
     case 'outlets':
     case 'cabinets':
     case 'lights':
+    case 'doors':
       return unsentText(gap, '確認')
     case 'needs_review':
     case 'outlets_review':
     case 'cabinets_review':
     case 'lights_review':
+    case 'doors_review':
       return `業主補充或寫了備註，${gap.count ?? 0} 項還沒看過`
     case 'change_order':
     case 'drawing':

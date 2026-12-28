@@ -2,9 +2,10 @@ import type { CaseSpaces, SurfaceChoice } from '../api/types.ts'
 import { withoutPrices } from './boardText.ts'
 import { isRequested, sizeText } from './cabinets.ts'
 import { specText } from './itemSizes.ts'
+import { doorSizeMissing, doorSizeText, isRequestedDoor, swingText } from './doors.ts'
 import { amountText, isRequestedLight } from './lights.ts'
 import { requestedKind } from './outlets.ts'
-import { cabinetUndecided, isDecision, lightName, lightUndecided, outletName, outletUndecided, type SpaceView } from './spaceSheet.ts'
+import { cabinetUndecided, doorName, doorUndecided, isDecision, lightName, lightUndecided, outletName, outletUndecided, type SpaceView } from './spaceSheet.ts'
 import { choiceSpec, type FinishState } from './surfaces.ts'
 import { toCaseClient } from './myWords.ts'
 
@@ -52,6 +53,7 @@ function linesOf({ sheet, surfaces, choices }: SpaceView): Line[] {
     ...sheet.outlets.filter(outletUndecided).map((outlet): Line => ({ part: 'open', text: outlet.kind === requestedKind ? `想加的插座：${outletName(outlet)}` : `${outletName(outlet)}的插座高度` })),
     ...(fixedLights.length > 0 ? [{ part: 'settled' as const, text: `燈具：${fixedLights.map((light) => `${lightName(light)} ${amountText(light)}`).join('、')}` }] : []),
     ...sheet.lights.filter(lightUndecided).map((light): Line => ({ part: 'open', text: isRequestedLight(light) ? `想加的燈：${light.purpose}` : `${lightName(light)}的燈條長度` })),
+    ...sheet.doors.map((door): Line => (doorUndecided(door) ? { part: 'open', text: isRequestedDoor(door) ? `想加的門：${door.place}` : `${doorName(door)}的${doorSizeMissing(door) ? '尺寸' : '開向'}` } : { part: 'settled', text: `${doorName(door)}：${doorSizeText(door)}，${swingText(door)}` })),
     ...sheet.items.filter(({ needsSize }) => needsSize).map(({ name, size }): Line => (size.gaps.length > 0 ? { part: 'asked', text: `${name}的尺寸` } : { part: 'settled', text: [name, specText(size)].filter(Boolean).join('：') })),
     ...planned.filter(({ status }) => status !== 'skipped').map(({ status, text }): Line => ({ part: status === 'planned' ? 'settled' : 'open', text })),
   ]

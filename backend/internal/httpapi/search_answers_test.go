@@ -156,7 +156,7 @@ func TestSearchFindsPhonesHoweverTheyAreWritten(t *testing.T) {
 
 func TestSearchAnswersAskAFixedNumberOfQueries(t *testing.T) {
 	t.Parallel()
-	const most = 12
+	const most = 13
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	queries := func() int64 {

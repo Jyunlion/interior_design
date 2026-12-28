@@ -40,6 +40,7 @@ const (
 	SearchOutlet        SearchKind = "outlet"
 	SearchCabinet       SearchKind = "cabinet"
 	SearchLight         SearchKind = "light"
+	SearchDoor          SearchKind = "door"
 	SearchSurface       SearchKind = "surface"
 
 	SearchPhoneAgreement SearchKind = "phone_agreement"
@@ -275,6 +276,12 @@ var searchSources = []searchSource{
 		title:  `l.space || ' ' || l.kind || CASE WHEN l.length_cm IS NULL THEN ' ×' || l.quantity ELSE ' ' || l.length_cm || ' cm' END`,
 		body:   `concat_ws(E'\n', l.watts || 'W', l.kelvin || 'K', NULLIF(l.purpose, ''), NULLIF(l.model, ''), NULLIF(l.hole, ''), NULLIF(l.note, ''), NULLIF(l.client_note, ''))`,
 		sortAt: `l.created_at`,
+	},
+	{
+		kind: SearchDoor, from: `case_doors d JOIN cases c ON c.id = d.case_id`, id: `d.id`, cased: true,
+		title:  `d.space || ' ' || d.kind || ' ×' || d.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(d.place, ''), d.width_cm || ' × ' || d.height_cm || ' cm', NULLIF(concat_ws(' ', NULLIF(d.opening, ''), NULLIF(d.swing, '')), ''), NULLIF(d.finish, ''), NULLIF(d.lock, ''), NULLIF(d.stopper, ''), NULLIF(d.note, ''), NULLIF(d.client_note, ''))`,
+		sortAt: `d.created_at`,
 	},
 	{
 		kind: SearchSurface, id: `f.id`, cased: true,
