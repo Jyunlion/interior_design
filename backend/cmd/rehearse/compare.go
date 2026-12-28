@@ -28,6 +28,11 @@ var volatileFields = map[string]bool{
 	"open_count":     true,
 }
 
+var volatileFieldsOfOpenedLink = map[string]bool{
+	"lastAt": true,
+	"times":  true,
+}
+
 type finding struct {
 	route   string
 	field   string
@@ -181,7 +186,7 @@ func (c comparison) values(field string, before, after any) {
 
 func (c comparison) objects(field string, before, after map[string]any) {
 	for _, name := range slices.Sorted(maps.Keys(before)) {
-		if volatileFields[name] {
+		if volatileFields[name] || (before["kind"] == "opened" && volatileFieldsOfOpenedLink[name]) {
 			continue
 		}
 		inner := strings.TrimPrefix(field+"."+name, ".")
