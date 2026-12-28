@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FamilyOpinion, Selection, ShareView } from '../../api/types.ts'
 import { selectionDifferences, selectionOpinion, toggledOpinion, withComment } from '../../lib/family.ts'
 import { formatDateTime, formatShortDateTime, optionLetter } from '../../lib/format.ts'
-import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
+import { hasPrice, ownPurchaseText, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
 import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
@@ -32,7 +32,7 @@ const shownConfirmed = 3
 
 function SelectionDetails({ token, selection, original, priceMissing = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean }) {
   const title = selectionTitle(selection)
-  const price = original ? swapPriceText(original, selection) : priceDeltaText(selection.priceDelta)
+  const price = ownPurchaseText(selection, '您') || (original ? swapPriceText(original, selection) : priceDeltaText(selection.priceDelta))
   return (
     <>
       <p className="selection-spec">
@@ -331,12 +331,12 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
   const selections = onlyPicked(all, picked)
   const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
-  const picks = items.flatMap(({ picked, group: { original } }): Priced[] => (picked ? [original ? { priceDelta: swapDelta(original, picked) } : picked] : []))
+  const picks = items.flatMap(({ picked, group: { original } }): Priced[] => (picked && !picked.clientBuys ? [original ? { priceDelta: swapDelta(original, picked) } : picked] : []))
   const swapping = items.some(({ picked, group }) => picked && group.original)
   const kept = items.filter(({ answer, group }) => answer.none && group.original).length
   const rejected = items.filter(({ answer }) => answer.none).length - kept
   const leftForLater = groups.filter((group) => !items.some((item) => item.group === group)).map((group) => group.title)
-  const showsPrice = groups.some((group) => group.options.some(hasPrice))
+  const showsPrice = groups.some((group) => group.options.some((option) => !option.clientBuys && hasPrice(option)))
   const confirmed = newestConfirmedFirst(selections)
   const redoing = rejectedPlaces(selections)
   const keeping = keptPlaces(selections)
@@ -457,7 +457,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
         </ul>
       )}
       {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} swapping={swapping} signed={signed} />}
-      {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
+      {groups.length === 0 && confirmed.some((selection) => !selection.clientBuys && selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的報價{signed && '或變更單'}為準。</p>
       )}
       {items.length > 0 && leftForLater.length > 0 && (

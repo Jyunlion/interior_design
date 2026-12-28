@@ -41,7 +41,7 @@ var (
 	floorWords     = []string{"地板"}
 	powerWords     = []string{"水電", "弱電", "配電", "燈"}
 	curtainWords   = []string{"窗簾"}
-	furnitureWords = []string{"家具", "傢俱", "軟裝"}
+	furnitureWords = []string{"家具", "傢俱", "軟裝", "擺場"}
 	applianceWords = []string{"家電", "電器"}
 	cleaningWords  = []string{"清潔", "細清"}
 	finishingWords = slices.Concat(paintWords, cabinetWords, floorWords)

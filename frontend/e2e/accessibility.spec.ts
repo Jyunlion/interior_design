@@ -146,6 +146,15 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('面材表展開一面')
   })
 
+  await apiCall(page, 'POST', `/cases/${caseId}/furnishings`, { space: '客廳', names: ['沙發', '地毯'], clientBuys: false })
+  await test.step('soft furnishings', async () => {
+    await designer.open('軟裝採購', `/cases/${caseId}/furnishings`)
+    await page.getByRole('button', { name: /^沙發/ }).click()
+    await designer.check('軟裝採購展開一件')
+    await page.getByRole('button', { name: '＋ 列要買的' }).click()
+    await designer.check('軟裝採購列要買的')
+  })
+
   await test.step('needs list', async () => {
     await designer.open('需求清單', `/cases/${caseId}/needs`)
     await page.getByRole('button', { name: /大收納櫃/ }).click()

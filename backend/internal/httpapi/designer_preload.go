@@ -30,6 +30,7 @@ var designerPageSources = map[string]string{
 	"/cases/{caseId}/lights":                  "src/pages/LightsPage.tsx",
 	"/cases/{caseId}/cabinets":                "src/pages/CabinetsPage.tsx",
 	"/cases/{caseId}/surfaces":                "src/pages/SurfacesPage.tsx",
+	"/cases/{caseId}/furnishings":             "src/pages/FurnishingsPage.tsx",
 	"/cases/{caseId}/spaces":                  "src/pages/SpacesPage.tsx",
 	"/cases/{caseId}/spaces/{space}":          "src/pages/SpacesPage.tsx",
 	"/cases/{caseId}/final":                   "src/pages/FinalDesignPage.tsx",

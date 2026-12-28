@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -156,7 +157,7 @@ func (a *api) markShareClientItem(w http.ResponseWriter, r *http.Request) {
 func shareClientItems(items []store.ClientItem, today string) []shareClientItem {
 	shared := make([]shareClientItem, len(items))
 	for i, item := range items {
-		shared[i] = shareClientItem{ID: item.ID, Name: item.Name, Quantity: item.Quantity, SpecNote: item.SpecNote, NeededBy: item.NeededBy,
+		shared[i] = shareClientItem{ID: item.ID, Name: item.Name, Quantity: item.Quantity, SpecNote: cmp.Or(item.SpecNote, item.ChosenSpec), NeededBy: item.NeededBy,
 			Trade: item.Trade, Status: item.Status, DueSoon: item.DueSoon(today), Overdue: clientItemOverdue(item, today), SizeOnly: item.SizeOnly(), Size: sharedItemSize(item)}
 	}
 	return shared

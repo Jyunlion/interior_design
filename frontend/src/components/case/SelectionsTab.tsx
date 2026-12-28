@@ -13,6 +13,7 @@ import { materialPlaces, placeOfSelection, rowsOf, type MaterialPlace } from '..
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
+import { furnishingsPath } from '../../lib/casePlaces.ts'
 import { draftGroups, emptySelection, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
 import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
@@ -164,6 +165,8 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
     const next = new URLSearchParams(params)
     next.delete('open')
     next.delete('add')
+    next.delete('item')
+    next.delete('trade')
     Object.entries(extra).forEach(([key, value]) => next.set(key, value))
     return { pathname, search: `?${next}`, hash: anchor }
   }
@@ -329,6 +332,13 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             />
           )}
           <SurfacesLink caseId={caseId} />
+          <Link className="group__link measure-link" to={furnishingsPath(caseId, 'selections')}>
+            <span className="group__main">
+              <span className="group__title">軟裝採購</span>
+              <span className="muted">家具、燈飾、布品，誰買、哪天擺場</span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
           {removed.length > 0 && (
             <section className="stack">
               <h3>選項已刪除，業主收回過的回覆</h3>
@@ -370,7 +380,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             <SelectionForm
               key={adding}
               caseId={caseId}
-              initial={{ ...emptySelection, location: adding }}
+              initial={{ ...emptySelection, location: adding, item: params.get('item') ?? '', trade: params.get('trade') ?? '' }}
               taxRate={taxRate}
               signed={signed}
               openItems={(location) => openItemsAt(selections, location)}

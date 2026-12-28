@@ -5,7 +5,7 @@ import { likedBy, whoSaid } from '../../lib/family.ts'
 import { leadTimeText } from '../../lib/materialWall.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import type { SwapQuantity } from '../../lib/selectionSwap.ts'
-import { priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
+import { ownPurchaseText, priceDeltaText, swapPriceText } from '../../lib/selectionPrice.ts'
 import { selectionAnchor } from '../../lib/selections.ts'
 import { seenText, specMissing } from '../../lib/shopTag.ts'
 import FamilyNames from '../FamilyNames.tsx'
@@ -66,7 +66,7 @@ function SelectionOption({ selection, label, compared, family, saved, below, swa
   const { id, status, spec, note } = selection
   const draft = status === 'draft'
   const title = selectionTitle(selection)
-  const price = swap ? swapPriceText(swap.original, selection) : priceDeltaText(selection.priceDelta)
+  const price = ownPurchaseText(selection, '業主') || (swap ? swapPriceText(swap.original, selection) : priceDeltaText(selection.priceDelta))
   const lead = leadTimeText(selection.leadDays)
   const seen = seenText(selection.seenAtShop)
   function edit() {

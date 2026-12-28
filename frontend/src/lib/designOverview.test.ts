@@ -16,6 +16,7 @@ const blank: DesignOverview = {
   measuredSpaces: 0,
   surfaceSpaces: 0,
   surfaceSpacesUnchosen: 0,
+  furnishings: { total: 0, ready: 0, needsStyle: 0 },
   spaces: 0,
 }
 
@@ -45,11 +46,11 @@ describe('design overview', () => {
     expect(groups.map(({ title, rows }) => [title, ...rows.map((row) => row.title)])).toEqual([
       ['見面與約定', '第一次見面要問的', '會議紀錄', '設計委託', '設計時程'],
       ['需求與提案', '需求清單', '丈量尺寸', '設計提案'],
-      ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '開關插座表', '燈具表', '櫃體表', '定案總覽'],
+      ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '軟裝採購', '開關插座表', '燈具表', '櫃體表', '定案總覽'],
     ])
     expect(groups.flatMap(({ rows }) => rows.map(({ opens }) => Object.values(opens)[0]))).toEqual([
       '/cases/7/first-meeting', 'meetings', 'design-agreement', 'design-steps', '/cases/7/needs', '/cases/7/measurements', 'proposals',
-      '/cases/7/spaces', 'documents', 'selections', '/cases/7/surfaces', '/cases/7/outlets', '/cases/7/lights', '/cases/7/cabinets', '/cases/7/final',
+      '/cases/7/spaces', 'documents', 'selections', '/cases/7/surfaces', '/cases/7/furnishings', '/cases/7/outlets', '/cases/7/lights', '/cases/7/cabinets', '/cases/7/final',
     ])
   })
 
@@ -111,5 +112,14 @@ describe('design overview', () => {
     [{ surfaceSpaces: 7, surfaceSpacesUnchosen: 0 }, 'done:7 個空間都選了'],
   ])('ticks the surface schedule only once every room is chosen (%j)', (rooms, state) => {
     expect(states({ measuredSpaces: 7, ...rooms }).surfaces).toBe(state)
+  })
+
+  it.each([
+    [{ total: 0, ready: 0, needsStyle: 0 }, 'none:還沒列'],
+    [{ total: 6, ready: 0, needsStyle: 4 }, 'started:6 項，4 項沒定'],
+    [{ total: 6, ready: 2, needsStyle: 0 }, 'started:2/6 項到了'],
+    [{ total: 6, ready: 6, needsStyle: 0 }, 'done:6 項都到了'],
+  ])('ticks the furnishings only once everything is there (%j)', (furnishings, state) => {
+    expect(states({ furnishings }).furnishings).toBe(state)
   })
 })

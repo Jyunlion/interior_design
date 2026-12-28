@@ -8,7 +8,7 @@ import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
 import type { ListKind } from './casePlaces.ts'
-import { listPath } from './casePlaces.ts'
+import { furnishingsPath, listPath } from './casePlaces.ts'
 import { materialOrderAlertCount } from './summaryCounts.ts'
 import { selectionsToOrderCount } from './caseFocus.ts'
 
@@ -149,6 +149,16 @@ export function surfacesState({ surfaceSpaces, surfaceSpacesUnchosen: unchosen }
   return unchosen > 0 ? started(`${unchosen} 間還沒選完`) : done(`${surfaceSpaces} 個空間都選了`)
 }
 
+export function furnishingsState({ furnishings: { total, ready, needsStyle } }: DesignOverview): RowState {
+  if (total === 0) {
+    return { text: '還沒列', mark: 'none' }
+  }
+  if (ready === total) {
+    return done(`${total} 項都到了`)
+  }
+  return started(needsStyle > 0 ? `${total} 項，${needsStyle} 項沒定` : `${ready}/${total} 項到了`)
+}
+
 export function spacesState({ spaces }: DesignOverview): RowState {
   return spaces > 0 ? started(`${spaces} 個空間`) : { text: '一間一間看', mark: 'none' }
 }
@@ -245,6 +255,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
         { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read(drawingsState) },
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
         { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
+        { key: 'furnishings', title: '軟裝採購', opens: { to: furnishingsPath(id) }, ...read(furnishingsState) },
         list('outlets', '開關插座表'),
         list('lights', '燈具表'),
         list('cabinets', '櫃體表'),

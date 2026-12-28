@@ -140,7 +140,7 @@ var orderingWorkQuery = `WITH open_orders AS (
 		COALESCE((SELECT mo.item FROM material_orders mo JOIN material_selections other ON other.id = mo.selection_id
 			WHERE ` + selectionSamePlace + ` ORDER BY mo.id DESC LIMIT 1), '') AS previously_item
 	FROM material_selections s JOIN cases c ON c.id = s.case_id
-	WHERE s.status = '` + string(SelectionConfirmed) + `' AND c.archived_at IS NULL AND NOT ` + selectionAnsweredAfter + `
+	WHERE s.status = '` + string(SelectionConfirmed) + `' AND c.archived_at IS NULL AND NOT ` + selectionAnsweredAfter + ` AND NOT ` + clientBuysOf("s") + `
 		AND NOT EXISTS (SELECT 1 FROM material_orders mo WHERE mo.selection_id = s.id) AND %s)
 	SELECT CAST(json_build_object(
 		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'vendor', oo.vendor, 'trade', oo.trade, 'expectedOn', oo.expected_on)
@@ -361,6 +361,9 @@ func orderableSelection(selections []Selection, places map[selectionPlace]select
 	progress := places[selections[i].place()]
 	if progress.undecided() || progress.confirmed == nil || progress.confirmed.ID != id {
 		return Selection{}, fmt.Errorf("%w: only the selection the client last confirmed can be ordered", ErrWrongState)
+	}
+	if selections[i].ClientBuys {
+		return Selection{}, fmt.Errorf("%w: the client buys this selection", ErrWrongState)
 	}
 	return selections[i], nil
 }

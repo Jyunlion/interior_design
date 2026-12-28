@@ -12,6 +12,7 @@ type AgendaOption struct {
 	PriceDelta *int64  `json:"priceDelta"`
 	PhotoIDs   []int64 `json:"photoIds"`
 	Chosen     bool    `json:"chosen,omitempty"`
+	ClientBuys bool    `json:"clientBuys,omitempty"`
 
 	settled bool
 }
@@ -23,7 +24,7 @@ type materialPlace struct {
 }
 
 func (s Selection) agendaOption() AgendaOption {
-	return AgendaOption{ID: s.ID, Spec: s.Spec, Note: s.Note, PriceDelta: s.PriceDelta, PhotoIDs: nonNilIDs(s.PhotoIDs), Chosen: s.Status == SelectionConfirmed,
+	return AgendaOption{ID: s.ID, Spec: s.Spec, Note: s.Note, PriceDelta: s.PriceDelta, PhotoIDs: nonNilIDs(s.PhotoIDs), Chosen: s.Status == SelectionConfirmed, ClientBuys: s.ClientBuys,
 		settled: s.PriceSettled || s.ChangeOrderStatus == ChangeOrderApproved}
 }
 
@@ -74,6 +75,9 @@ func (line AgendaLine) chosenInPerson() string {
 func (option AgendaOption) priceText() string {
 	if option.PriceDelta == nil || *option.PriceDelta == 0 {
 		return ""
+	}
+	if option.ClientBuys {
+		return "，約 NT$" + groupedAmount(max(*option.PriceDelta, 0)) + "，業主自己買"
 	}
 	text := "，加 NT$" + groupedAmount(*option.PriceDelta)
 	if *option.PriceDelta < 0 {

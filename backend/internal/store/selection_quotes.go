@@ -141,7 +141,7 @@ func ensureQuotable(ctx context.Context, tx *Tx, caseID int64, selections []Sele
 		}
 		progress := places[selection.place()]
 		current := progress.confirmed != nil && progress.confirmed.ID == selection.ID && !progress.undecided()
-		if signed || !current || selection.ChangeOrderID != nil {
+		if signed || !current || selection.ClientBuys || selection.ChangeOrderID != nil {
 			return fmt.Errorf("%w: only the client's current choice can go into an unsigned quote", ErrWrongState)
 		}
 	}
