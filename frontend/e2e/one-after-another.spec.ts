@@ -33,7 +33,7 @@ test('the designer goes from one task to the next without returning home', async
   await page.goto('/')
   await page.getByRole('region', { name: '今天要做的事' }).getByRole('link', { name: /打給林宅/ }).first().click()
   const bar = page.getByRole('complementary', { name: '今天要做的事' })
-  await expect(bar).toContainText('還有 2 件・下一件：陳宅')
+  await expect(bar).toContainText('還有 3 件・下一件：陳宅')
   await expectNoSidewaysScroll(page)
   for (const button of await bar.getByRole('button').all()) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
