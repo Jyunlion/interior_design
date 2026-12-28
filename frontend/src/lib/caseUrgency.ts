@@ -2,6 +2,7 @@ import type { Case, CaseSummary, CrewReadiness } from '../api/types.ts'
 import { focusCounts } from './caseFocus.ts'
 import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
 import { casePageReadiness, homeReadiness } from './crewReadiness.ts'
+import { crewFixDue, crewFixSiteDay } from './crewFixes.ts'
 import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
 import { permitWarning } from './permitWarning.ts'
@@ -22,6 +23,8 @@ export function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, 
       return standInAnswersDay(summary, today)
     case 'crewDatesUntold':
       return untoldDatesDay(summary, today)
+    case 'crewFixes':
+      return crewFixDue(summary, today)
     case 'delayRisk':
       return delayRiskDay(summary.delayRisks ?? [])
     case 'crewReadiness':
@@ -53,6 +56,8 @@ export function siteDay(group: TaskGroup, { summary }: Case, today: string, read
       return standInAnswersDay(summary, today)
     case 'crewDatesUntold':
       return untoldDatesDay(summary, today)
+    case 'crewFixes':
+      return crewFixSiteDay(summary, today)
     case 'crewReadiness':
       return pressingDay(readiness(summary, today).map(({ startsOn }) => startsOn), today)
     case 'drawingUpdates':

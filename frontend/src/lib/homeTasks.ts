@@ -17,6 +17,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewReschedules: 'now',
   standInAnswers: 'now',
   crewDatesUntold: 'prepare',
+  crewFixes: 'prepare',
   clientReplies: 'now',
   defectReports: 'now',
   workOrders: 'now',

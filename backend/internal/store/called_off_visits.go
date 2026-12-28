@@ -104,6 +104,9 @@ func callOffVisit(ctx context.Context, tx *Tx, id int64, now string) error {
 	if err := keepHeardDates(ctx, tx, id, now); err != nil {
 		return err
 	}
+	if err := reopenIssuesFixedBy(ctx, tx, id); err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx,
 		`UPDATE crew_assignments SET called_off_at = ?, called_off_told_at = NULL, called_off_before = ?, confirmed_at = NULL, confirmed_by = '', reschedule_requested_at = NULL WHERE id = ?`,
 		now, string(before), id)

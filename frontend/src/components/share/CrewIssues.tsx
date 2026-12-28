@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CrewIssueInput, ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
-import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
+import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabel, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -59,7 +59,7 @@ function WithdrawIssue({ token, issue, onUpdated }: UpdateProps & { issue: Share
 }
 
 function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewIssue }) {
-  const label = crewIssueProgressLabels[issue.progress]
+  const label = crewIssueProgressLabel(issue)
   const hint = crewIssueProgressHints[issue.progress]
   const open = issue.progress === 'waiting'
   const pay = issue.extraPay && crewIssuePayTexts[issue.extraPay]

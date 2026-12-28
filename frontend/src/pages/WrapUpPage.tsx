@@ -11,6 +11,8 @@ import ChangesActions from '../components/wrapUp/ChangesActions.tsx'
 import CrewActions from '../components/wrapUp/CrewActions.tsx'
 import DeliveryActions from '../components/wrapUp/DeliveryActions.tsx'
 import DrawingsActions from '../components/wrapUp/DrawingsActions.tsx'
+import FixActions from '../components/wrapUp/FixActions.tsx'
+import FixesAwaited from '../components/wrapUp/FixesAwaited.tsx'
 import LogActions from '../components/wrapUp/LogActions.tsx'
 import LeaveActions from '../components/wrapUp/LeaveActions.tsx'
 import PayNoticeActions, { NobodyNeedsNotice, type PayNoticeItem } from '../components/wrapUp/PayNoticeActions.tsx'
@@ -23,7 +25,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import type { QuickDraft } from '../lib/quickDrafts.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
 import { useWrapUp } from '../lib/useWrapUp.ts'
-import { needsNothing, stillOwed, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
+import { fixesAwaited, needsNothing, stillOwed, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
 import type { Settled } from '../lib/wrapUpLog.ts'
 import { loadSkips, skip, unskip } from '../lib/wrapUpSkips.ts'
 import '../styles/wrap-up.css'
@@ -144,6 +146,8 @@ function WrapUpPage() {
         return <DrawingsActions missing={item.missing} tools={tools} />
       case 'changes':
         return <ChangesActions change={item.change} today={today} tools={tools} />
+      case 'fix':
+        return <FixActions fix={item.fix} tools={tools} />
       case 'crew':
         return <CrewActions crew={item.crew} today={today} tools={tools} />
       case 'appointment':
@@ -213,6 +217,7 @@ function WrapUpPage() {
           </ul>
         </section>
       ))}
+      <FixesAwaited fixes={fixesAwaited(sources.wrapUp)} today={today} />
       <SetAside title={`不用記支出的 ${waived.length} 件`} items={waived} onRestore={restore} />
       <SetAside title={`今天略過的 ${skipped.length} 件`} items={skipped} onRestore={restore} />
       {left > 0 && tomorrow}

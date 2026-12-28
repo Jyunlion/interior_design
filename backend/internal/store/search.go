@@ -236,7 +236,7 @@ var searchSources = []searchSource{
 		kind: SearchCrewIssue, from: `crew_issues i JOIN cases c ON c.id = i.case_id JOIN crew_assignments a ON a.id = i.crew_assignment_id`, id: `i.id`, cased: true,
 		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), i.reporter)`,
 		body:   `concat_ws(E'\n', i.description, i.reply)`,
-		sortAt: `i.created_at`, status: `i.status`,
+		sortAt: `i.created_at`, status: `CASE WHEN i.fix_asked_at IS NOT NULL AND i.fix_done_at IS NULL THEN 'fixing' ELSE i.status END`,
 	},
 	{
 		kind: SearchPhoneAgreement, id: `said.id`, cased: true,

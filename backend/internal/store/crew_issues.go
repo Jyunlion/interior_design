@@ -68,12 +68,14 @@ type CrewIssue struct {
 	LineSentAt        *time.Time        `json:"lineSentAt"`
 	PhotoIDs          []int64           `json:"photoIds"`
 	TakenOverFrom     string            `json:"takenOverFrom,omitempty"`
+	Fix               *CrewIssueFix     `json:"fix,omitempty"`
+	Fixers            []CrewFixer       `json:"fixers,omitempty"`
 
 	changeOrderDecidedAt *time.Time
 }
 
-const crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
-	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, '')`
+var crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
+	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, ''), ` + crewIssueFixColumns
 
 const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
 	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id LEFT JOIN crew_take_overs k ON k.crew_issue_id = i.id`
@@ -99,10 +101,10 @@ func (input CrewIssueInput) normalized() (CrewIssueInput, error) {
 func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	var issue CrewIssue
 	var todoID, changeOrderID sql.NullInt64
-	var createdAt string
+	var createdAt, fix, visits string
 	var decidedAt, handledAt, lineSentAt sql.NullString
 	if err := row.Scan(&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
-		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom); err != nil {
+		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom, &fix, &visits); err != nil {
 		return CrewIssue{}, err
 	}
 	if todoID.Valid {
@@ -115,7 +117,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	issue.changeOrderDecidedAt = parseTime(decidedAt)
 	issue.HandledAt = parseTime(handledAt)
 	issue.LineSentAt = parseTime(lineSentAt)
-	return issue, nil
+	return issue, issue.setFix(fix, visits)
 }
 
 func (s *Store) ListCrewIssues(ctx context.Context, caseID int64) ([]CrewIssue, error) {

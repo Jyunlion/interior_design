@@ -83,6 +83,13 @@ describe('crewHolds', () => {
     ])
   })
 
+  it('holds the spot the previous trade was asked to fix until the designer has seen it, and says it once', () => {
+    const asked = (progress: ShareCrewIssue['progress']) => ({ ...crew, neighbors: [previous], issues: [{ ...issue, progress, fixTrade: '防水' }] })
+    expect(lines(asked('fixing'))).toEqual(['「浴室牆內漏水」：已請防水師傅回來改，這一處先不要蓋住'])
+    expect(lines(asked('fix_reported'))).toEqual(['「浴室牆內漏水」：防水師傅說改好了，等設計師看過，這一處先不要蓋住'])
+    expect(lines({ ...asked('fixed'), neighbors: [] })).toEqual([])
+  })
+
   it('leaves the drawing line out when the drawing itself is the thing to do', () => {
     const updated = { ...crew, drawingUpdates: [{ documentId: 3, title: '磁磚計畫', version: 2, updatedAt: at, contentType: 'image/png', changes: [], previous: null }] }
     expect(lines(updated, true)).toEqual([])

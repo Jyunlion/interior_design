@@ -41,6 +41,7 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 		{`DELETE FROM crew_date_sends WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM crew_take_overs WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM site_leave_checks WHERE crew_assignment_id = ?`, []any{id}},
+		{`UPDATE crew_issues SET fix_sent_at = NULL WHERE fix_assignment_id = ? AND fix_done_at IS NULL`, []any{id}},
 		{`UPDATE crew_drawing_views SET crew_assignment_id = NULL WHERE crew_assignment_id = ?`, []any{id}},
 	}); err != nil {
 		return input, fmt.Errorf("start over for replaced crew: %w", err)

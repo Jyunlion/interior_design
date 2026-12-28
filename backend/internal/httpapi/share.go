@@ -914,6 +914,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewPricesOpenIn = 0
 	summary.WorkOrdersQuestioned = nil
 	summary.CrewReschedules = nil
+	summary.CrewFixes = nil
 	summary.StandInAnswers = nil
 	summary.CrewDatesUntold = nil
 	summary.AddedAfterDone = nil

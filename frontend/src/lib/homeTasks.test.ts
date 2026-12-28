@@ -30,6 +30,8 @@ const oneCase: Expected[] = [
   ['crewResults', 'now', '業主已回覆，還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
   ['crewReschedules', 'now', '水電 阿明 要改期：12/26（六）想改到 1/4（一）', lin({ crewReschedules: [asked('2026-12-26', '2027-01-04')] })],
   ['standInAnswers', 'now', '水電 12/26（六）：阿土可以，要改到 1/4（一）', lin({ standInAnswers: [{ assignmentId: 3, trade: '水電', crewName: '阿土', startsOn: '2026-12-26', endsOn: '2026-12-26', answer: 'other_dates', answerStartsOn: '2027-01-04' }] })],
+  ['crewFixes', 'now', '水電師傅說改好了，等你看過', lin({ crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'reported' }] })],
+  ['crewFixes', 'prepare', '等水電 老陳回來改', lin({ crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', crewName: '老陳', forTrade: '木作', state: 'waiting', sentOn: '2026-12-24' }] })],
   ['crewDatesUntold', 'prepare', '還沒告訴水電 阿明：12/25（五）改到 1/4（一）', lin({ crewDatesUntold: [untold('2027-01-04', '2026-12-25')] })],
   ['overduePayments', 'now', '請款逾期 12 天（2 筆）', lin({ overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2 })],
   ['transferReports', 'now', '業主已回報匯款，待確認 1 筆', lin({ pendingTransferReports: 1 })],

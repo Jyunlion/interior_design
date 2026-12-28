@@ -14,7 +14,7 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   crew_issue: ['crewIssuesWaiting', 'crewIssues'],
   crew_done: ['crewDone'],
   crew_leftover_done: ['crewDone'],
-  crew_rework_done: ['crewDone'],
+  crew_rework_done: ['crewDone', 'crewFixes'],
   crew_reschedule: ['crewReschedules'],
   visit_answered: ['standInAnswers'],
   client_request: ['clientReplies'],

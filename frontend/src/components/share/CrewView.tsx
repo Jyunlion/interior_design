@@ -76,12 +76,12 @@ const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
 }
 
 function crewBadge(crew: ShareCrew, today: string): CrewBadge {
-  if (pastLastDay(crew, today)) {
-    return 'late'
-  }
   const review = crewReviewState(crew)
   if (review === 'rework') {
     return 'rework'
+  }
+  if (pastLastDay(crew, today)) {
+    return 'late'
   }
   return review === 'confirmed' ? 'accepted' : crew.confirmedByPhone && !crew.confirmedAt && !crew.doneAt ? 'phoned' : crewStage(crew)
 }

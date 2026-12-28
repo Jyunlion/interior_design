@@ -1,9 +1,12 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { CrewIssue } from '../../api/types.ts'
-import { answerOrder, changeOrderOutcome, crewIssueBadge, crewIssueMessage, draftUnsent, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
+import type { CrewFixer, CrewIssue } from '../../api/types.ts'
+import { answerOrder, changeOrderOutcome, crewFixMessage, crewIssueBadge, crewIssueMessage, draftUnsent, fixHoldsUp, fixOpen, maxCrewIssueReply, needsFollowUp, waitsForFix } from '../../lib/crewIssues.ts'
+import { fixerName, nextCrewText } from '../../lib/crewFixes.ts'
+import { monthDay } from '../../lib/dateText.ts'
+import { shareUrl } from '../../lib/share.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
-import { formatNearDateTime } from '../../lib/format.ts'
+import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { bringIntoView, revealWhenSettled } from '../../lib/reveal.ts'
 import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -23,7 +26,7 @@ import { casePageApi } from '../../api/casePage.ts'
 import { visitsApi } from '../../api/visits.ts'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
-import { crewIssuesAnchor } from '../../lib/casePlaces.ts'
+import { crewIssuesAnchor, schedulePath } from '../../lib/casePlaces.ts'
 
 type ReplyFormProps = { issue: CrewIssue; busy: boolean; onSubmit: (reply: string) => void; onCancel: () => void }
 
@@ -99,6 +102,40 @@ function IssueOutcome({ issue, ownsOrderLink }: { issue: CrewIssue; ownsOrderLin
   )
 }
 
+function FixProgress({ issue }: { issue: CrewIssue }) {
+  const { fix } = issue
+  if (!fix) {
+    return null
+  }
+  const who = fixerName(fix)
+  const today = todayInTaipei()
+  const { neededOn, doneAt, reportedAt, sentAt, assignmentId } = fix
+  const waiting = nextCrewText({ forTrade: issue.trade, neededOn }, today)
+  if (fix.state === 'done') {
+    return <p className="site-issue__reply">{who}改好了，{formatShortDateTime(doneAt ?? '')} 你看過了</p>
+  }
+  if (fix.state === 'reported') {
+    return (
+      <p>
+        {who} {formatShortDateTime(reportedAt ?? '')} 說改好了。
+        <Link to={schedulePath(issue.caseId, assignmentId)}>看師傅拍的照片 ›</Link>
+      </p>
+    )
+  }
+  if (fix.state === 'unsent') {
+    return <p>已記下請{who}回來改，傳給師傅才算通知</p>
+  }
+  return fixHoldsUp(issue, today) ? (
+    <p className="notice notice--warning">
+      {who}還沒回報改好，{waiting}。{formatShortDateTime(sentAt ?? '')} 傳過
+    </p>
+  ) : (
+    <p>
+      等{who}回來改{waiting && `，${waiting}`}・{formatShortDateTime(sentAt ?? '')} 傳過
+    </p>
+  )
+}
+
 const photoAlt = '師傅拍的現場問題'
 
 function IssuePhotos({ ids, onView }: { ids: number[]; onView: (photoId: number) => void }) {
@@ -113,18 +150,22 @@ function IssuePhotos({ ids, onView }: { ids: number[]; onView: (photoId: number)
   )
 }
 
-type ItemProps = { issue: CrewIssue; past?: boolean; onUpdated: (updated: CrewIssue) => void; onTodosAdded?: () => void; onNext?: () => void; onView?: (photoId: number) => void }
+type Panel = { to: 'reporter' | 'fixer'; token: string }
 
-function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onView }: ItemProps) {
+type ItemProps = { issue: CrewIssue; caseName: string; past?: boolean; onUpdated: (updated: CrewIssue) => void; onTodosAdded?: () => void; onNext?: () => void; onView?: (photoId: number) => void }
+
+function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onNext, onView }: ItemProps) {
   const [replying, setReplying] = useState(false)
-  const [token, setToken] = useState('')
+  const [panel, setPanel] = useState<Panel | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const badge = crewIssueBadge(issue)
   const open = issue.status === 'open'
   const draft = draftUnsent(issue)
   const who = [issue.trade.trim(), issue.reporter].filter(Boolean).join('・')
-  const acting = !token && !replying && issue.status !== 'withdrawn'
+  const fixing = fixOpen(issue)
+  const [fixer, ...otherFixers] = issue.status === 'withdrawn' || fixing ? [] : (issue.fixers ?? [])
+  const acting = !panel && !replying && issue.status !== 'withdrawn'
   const replyLabel = issue.reply ? '修改回覆' : '回覆師傅'
 
   async function run(action: () => Promise<unknown>) {
@@ -140,7 +181,35 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
   }
 
   async function share() {
-    setToken((await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token)
+    setPanel({ to: 'reporter', token: (await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token })
+  }
+
+  async function shareWithFixer(visitId: number) {
+    setPanel({ to: 'fixer', token: (await casePageApi.crewAssignmentLink(visitId)).token })
+  }
+
+  function askForFix(visitId: number) {
+    return run(async () => {
+      onUpdated(await visitsApi.askForCrewFix(issue.id, visitId))
+      setReplying(false)
+      await shareWithFixer(visitId)
+    })
+  }
+
+  const askAction = (asked: CrewFixer) => ({ label: `請${fixerName(asked)}回來改（${monthDay(asked.startsOn)} 進場）`, disabled: busy, onSelect: () => void askForFix(asked.assignmentId) })
+
+  const updateFix = (action: (id: number) => Promise<CrewIssue>) => void run(async () => onUpdated(await action(issue.id)))
+
+  function fixActions() {
+    const { fix } = issue
+    if (!fix || !fixing) {
+      return [...(fixer && !open ? [askAction(fixer)] : []), ...otherFixers.map(askAction)]
+    }
+    return [
+      ...(fix.state === 'unsent' ? [{ label: `已經跟${fix.trade}師傅說了`, disabled: busy, onSelect: () => updateFix(visitsApi.recordCrewFixSent) }] : [{ label: `LINE 告訴${issue.trade}師傅`, disabled: busy, onSelect: () => void run(share) }]),
+      ...(fix.state === 'reported' ? [] : [{ label: '看過了，已經改好', disabled: busy, onSelect: () => void handle(() => visitsApi.settleCrewFix(issue.id)) }]),
+      { label: `不用${fix.trade}改了`, disabled: busy, onSelect: () => updateFix(visitsApi.cancelCrewFix) },
+    ]
   }
 
   function handle(action: () => Promise<CrewIssue>) {
@@ -162,6 +231,7 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
   const { menu } = useRowMenu({
     subject: who,
     actions: [
+      ...fixActions(),
       ...(draft ? [{ label: 'LINE 回覆師傅', disabled: busy, onSelect: () => void run(share) }] : []),
       ...(open ? [] : [{ label: replyLabel, disabled: busy, onSelect: () => setReplying(true) }]),
       ...(issue.changeOrderId ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id)) }]),
@@ -172,11 +242,46 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
   })
 
   function finish() {
-    setToken('')
+    setPanel(null)
     onNext?.()
   }
 
+  function fixMainAction({ state, trade, assignmentId }: NonNullable<CrewIssue['fix']>) {
+    if (state === 'reported') {
+      return (
+        <>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => handle(() => visitsApi.settleCrewFix(issue.id))}>
+            看過了，改好了
+          </button>
+          <button type="button" className="button button--secondary" disabled={busy} onClick={() => askForFix(assignmentId)}>
+            還沒改好
+          </button>
+        </>
+      )
+    }
+    return (
+      <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--line' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
+        {state === 'unsent' ? `LINE 傳給${trade}師傅` : `LINE 再問${trade}師傅`}
+      </button>
+    )
+  }
+
   function mainAction() {
+    if (issue.fix && fixing) {
+      return fixMainAction(issue.fix)
+    }
+    if (open && fixer) {
+      return (
+        <>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => askForFix(fixer.assignmentId)}>
+            請{fixerName(fixer)}回來改
+          </button>
+          <button type="button" className="button button--secondary" disabled={busy} onClick={() => setReplying(true)}>
+            {replyLabel}
+          </button>
+        </>
+      )
+    }
     if (open) {
       return (
         <button type="button" className="button button--primary" disabled={busy} onClick={() => setReplying(true)}>
@@ -209,14 +314,37 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
         <p className="site-issue__text pre-wrap">{issue.description}</p>
         <span className="muted">{formatNearDateTime(issue.createdAt)} {issue.takenOverFrom && `接手${issue.takenOverFrom}時`}回報</span>
         {!onView && <PhotoLinks ids={issue.photoIds} srcFor={photoUrl} alt={photoAlt} />}
+        <FixProgress issue={issue} />
         <IssueOutcome issue={issue} ownsOrderLink={draft && acting} />
         <ErrorText message={error} />
-        {token && (
+        {panel?.to === 'fixer' && issue.fix && (
+          <div className="stack" role="status">
+            <ShareActions
+              reveal
+              token={panel.token}
+              message={crewFixMessage(issue.fix, caseName, issue.photoIds.length > 0, shareUrl(panel.token))}
+              title={`傳給${fixerName(issue.fix)}`}
+              previewLabel="預覽師傅畫面"
+              onShared={() => run(async () => onUpdated(await visitsApi.recordCrewFixSent(issue.id)))}
+            />
+            <div className="button-row">
+              {issue.fix.state === 'waiting' && !issue.lineSentAt && (
+                <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => run(share)}>
+                  也告訴{issue.trade}師傅 ›
+                </button>
+              )}
+              <button type="button" className="button button--quiet button--small" onClick={finish}>
+                {onNext ? '下一件 ›' : '完成'}
+              </button>
+            </div>
+          </div>
+        )}
+        {panel?.to === 'reporter' && (
           <div className="stack" role="status">
             <ShareActions
               reveal
               key={crewIssueMessage(issue)}
-              token={token}
+              token={panel.token}
               message={crewIssueMessage(issue)}
               title="傳 LINE 告訴師傅"
               previewLabel="預覽師傅畫面"
@@ -241,9 +369,9 @@ function IssueItem({ issue, past = false, onUpdated, onTodosAdded, onNext, onVie
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
-type Props = { caseId: number; onChanged?: () => void; onTodosAdded?: () => void }
+type Props = { caseId: number; caseName: string; visitsAsOf?: string; onFixChanged?: () => void; onChanged?: () => void; onTodosAdded?: () => void }
 
-function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
+function CaseCrewIssues({ caseId, caseName, visitsAsOf = '', onFixChanged, onChanged, onTodosAdded }: Props) {
   const [issues, setIssues] = useState<CrewIssue[]>([])
   const [handledHere, setHandledHere] = useState<Record<number, number>>({})
   const [shownId, setShownId] = useState(0)
@@ -255,7 +383,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
   const viewing = usePhotoViewing()
 
   const { changed } = useFreshLoad(
-    caseId,
+    `${caseId}${visitsAsOf}`,
     () => casePageApi.listCrewIssues(caseId),
     (listed) => setIssues(Array.isArray(listed) ? listed : []),
     (failure) => setError(errorMessage(failure)),
@@ -290,12 +418,17 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
     changed()
     setHandledHere((current) => ({ [issue.id]: answerOrder(before), ...current }))
     setShownId(issue.id)
+    if (issue.fix?.state !== before.fix?.state) {
+      onFixChanged?.()
+    }
     onChanged?.()
   }
 
   const rank = (issue: CrewIssue) => handledHere[issue.id] ?? answerOrder(issue)
   const isCurrent = (issue: CrewIssue) => needsFollowUp(issue) || issue.id in handledHere
-  const unanswered = issues.filter(needsFollowUp).length
+  const awaited = issues.filter(waitsForFix).length
+  const unanswered = issues.filter(needsFollowUp).length - awaited
+  const counts = [unanswered > 0 && `${unanswered} 件待處理`, awaited > 0 && `${awaited} 件等師傅回來改`].filter(Boolean).join('・')
   const current = issues.filter(isCurrent).sort((a, b) => rank(a) - rank(b))
   const past = issues.filter((issue) => !isCurrent(issue))
   const issue = current.find(({ id }) => id === shownId) ?? current.find(needsFollowUp)
@@ -307,7 +440,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
     <section ref={section} id={crewIssuesAnchor} tabIndex={-1} className="site-issues stack" aria-label="師傅回報的現場問題">
       <div className="row">
         <h3 className="section-title">
-          現場問題{unanswered > 0 && <span className="muted">（{unanswered} 件待處理）</span>}
+          現場問題{counts && <span className="muted">（{counts}）</span>}
         </h3>
         {current.length > 1 && (
           <div className="site-issues__turn" role="group" aria-label="換一件問題">
@@ -325,7 +458,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
       </div>
       {issue && (
         <ul className="group">
-          <IssueItem key={issue.id} issue={issue} onUpdated={updated} onTodosAdded={onTodosAdded} onNext={next && (() => goOn(next.id))} onView={viewing.open} />
+          <IssueItem key={issue.id} issue={issue} caseName={caseName} onUpdated={updated} onTodosAdded={onTodosAdded} onNext={next && (() => goOn(next.id))} onView={viewing.open} />
         </ul>
       )}
       {past.length > 0 && (
@@ -333,7 +466,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
           <summary className="muted">已處理 {past.length} 件</summary>
           <ul className="group">
             {past.map((handled) => (
-              <IssueItem key={handled.id} past issue={handled} onUpdated={updated} onTodosAdded={onTodosAdded} />
+              <IssueItem key={handled.id} past issue={handled} caseName={caseName} onUpdated={updated} onTodosAdded={onTodosAdded} />
             ))}
           </ul>
         </details>

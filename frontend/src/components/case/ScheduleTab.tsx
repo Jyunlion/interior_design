@@ -71,6 +71,7 @@ import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
+import { reworksAsOf } from '../../lib/crewIssues.ts'
 import CalledOffVisits from './CalledOffVisits.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
@@ -403,7 +404,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           const head = <VisitHead key={group} group={group} visits={visits.map(({ assignment }) => assignment)} today={today} restReason={visits.length > 0 ? restReason(visits[0].assignment, caseData.workCalendar, today) : ''} open={showsFinished} onToggle={() => setFinishedChoice({ visit: arrivedAt, open: !showsFinished })} idle={assignments !== null && grouped.length > finished.length && inGroup('resting').length === 0} />
           const issues = group === 'resting' && (
             <li key="issues" className="visits__issues">
-              <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
+              <CaseCrewIssues caseId={caseData.id} caseName={caseData.name} visitsAsOf={reworksAsOf(assignments ?? [])} onFixChanged={load} onChanged={onChanged} onTodosAdded={onTodosAdded} />
             </li>
           )
           return [

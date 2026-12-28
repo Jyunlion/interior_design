@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewIssue } from '../api/types.ts'
-import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesMeta } from './crewIssues.ts'
+import type { CrewIssue, CrewIssueFix } from '../api/types.ts'
+import { answerOrder, changeOrderOutcome, crewFixMessage, crewIssueBadge, crewIssueMessage, crewIssueProgressLabel, crewIssuesMeta, fixHoldsUp, fixNote, needsFollowUp, waitsForFix } from './crewIssues.ts'
 import { otherOpenCrewIssues } from './summaryCounts.ts'
 
 const issue: CrewIssue = {
@@ -24,6 +24,58 @@ const issue: CrewIssue = {
   lineSentAt: null,
   photoIds: [],
 }
+
+const fix: CrewIssueFix = { assignmentId: 12, trade: '水電', crewName: '老陳', state: 'waiting', note: '木作進場時看到：出線盒歪了', askedAt: '2026-12-13T02:00:00Z', sentAt: '2026-12-13T02:05:00Z', reportedAt: null, doneAt: null }
+
+describe('請前面的師傅回來改', () => {
+  const asked = (extra: Partial<CrewIssueFix> = {}): CrewIssue => ({ ...issue, trade: '木作', status: 'handled', fix: { ...fix, ...extra } })
+
+  it('傳給前面師傅的訊息帶著回報內容和連結，有照片才提照片', () => {
+    expect(crewFixMessage({ ...fix, note: fixNote('木作', '出線盒歪了') }, '林宅', true, 'https://x/s/t')).toBe(
+      '老陳師傅您好，「林宅」水電還有地方要麻煩補做：\n木作進場時看到：出線盒歪了\n照片在連結裡，補好後請在連結按「補做完成回報」：https://x/s/t',
+    )
+    expect(crewFixMessage(fix, '林宅', false, 'https://x/s/t')).not.toContain('照片')
+  })
+
+  it.each([
+    [{ state: 'unsent' }, '還沒傳給水電', true, false],
+    [{}, '等水電回來改', true, true],
+    [{ state: 'reported' }, '等你看改好沒', true, false],
+    [{ state: 'done' }, '水電改好了', false, false],
+  ] as [Partial<CrewIssueFix>, string, boolean, boolean][])('%o 標成「%s」', (extra, text, followUp, waits) => {
+    expect(crewIssueBadge(asked(extra)).text).toBe(text)
+    expect(needsFollowUp(asked(extra))).toBe(followUp)
+    expect(waitsForFix(asked(extra))).toBe(waits)
+  })
+
+  it('在等師傅的排在要自己動手的後面', () => {
+    const issues = [asked(), asked({ state: 'reported' }), issue]
+    expect([...issues].sort((a, b) => answerOrder(a) - answerOrder(b)).map((each) => each.fix?.state)).toEqual([undefined, 'reported', 'waiting'])
+  })
+
+  it('傳過隔天還沒改好，回報的師傅又在場才提醒', () => {
+    expect(fixHoldsUp(asked({ neededOn: '2026-12-13' }), '2026-12-13')).toBe(false)
+    expect(fixHoldsUp(asked({ neededOn: '2026-12-13' }), '2026-12-14')).toBe(true)
+    expect(fixHoldsUp(asked({ neededOn: '2026-12-20' }), '2026-12-14')).toBe(false)
+  })
+
+  it.each([
+    [{}, '我請水電師傅回來改，改好前這一處先不要蓋住或接著做。'],
+    [{ state: 'reported' }, '水電師傅說改好了，我看過再跟您說。'],
+    [{ state: 'done' }, '水電師傅改好了，可以繼續做。'],
+  ] as [Partial<CrewIssueFix>, string][])('告訴回報的師傅 %o，不寫前面師傅的名字', (extra, answer) => {
+    const message = crewIssueMessage(asked(extra))
+    expect(message).toContain(answer)
+    expect(message).not.toContain('老陳')
+  })
+
+  it('回報的師傅在自己的連結看到進度', () => {
+    expect(crewIssueProgressLabel({ progress: 'fixing', fixTrade: '水電' }).text).toBe('已請水電師傅回來改')
+    expect(crewIssueProgressLabel({ progress: 'fix_reported', fixTrade: '水電' }).text).toBe('水電師傅說改好了，等設計師看過')
+    expect(crewIssueProgressLabel({ progress: 'fixed', fixTrade: '水電' }).text).toBe('水電師傅改好了')
+    expect(crewIssuesMeta([{ progress: 'fixing' }, { progress: 'fixed' }])).toBe('1 件處理中・1 件有回覆')
+  })
+})
 
 describe('crewIssueMessage', () => {
   it('quotes a short one-line label and the designer reply', () => {

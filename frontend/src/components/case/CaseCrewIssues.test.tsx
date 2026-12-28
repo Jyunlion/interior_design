@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewIssue } from '../../api/types.ts'
+import type { CrewIssue, CrewIssueFix } from '../../api/types.ts'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 
 const open: CrewIssue = {
@@ -53,10 +53,10 @@ async function choose(label: string) {
   fireEvent.click(screen.getByRole('menuitem', { name: label }))
 }
 
-function renderIssues(props: { onChanged?: () => void; onTodosAdded?: () => void } = {}) {
+function renderIssues(props: { onChanged?: () => void; onFixChanged?: () => void; onTodosAdded?: () => void } = {}) {
   return render(
     <MemoryRouter>
-      <CaseCrewIssues caseId={7} {...props} />
+      <CaseCrewIssues caseId={7} caseName="林宅" {...props} />
     </MemoryRouter>,
   )
 }
@@ -97,6 +97,66 @@ describe('CaseCrewIssues', () => {
     ])
     expect(screen.getByText('已回覆：往左移 10 公分')).toBeInTheDocument()
     expect(onChanged).toHaveBeenCalled()
+  })
+
+  const taken: CrewIssue = {
+    ...open, trade: '木作', crewName: '老林', reporter: '老林', description: '出線盒歪了', takenOverFrom: '水電',
+    fixers: [
+      { assignmentId: 12, trade: '水電', crewName: '老陳', startsOn: '2026-12-05', endsOn: '2026-12-08' },
+      { assignmentId: 11, trade: '水電', crewName: '阿昌', startsOn: '2026-12-01', endsOn: '2026-12-03' },
+    ],
+  }
+  const fix: CrewIssueFix = { assignmentId: 12, trade: '水電', crewName: '老陳', state: 'unsent', note: '木作進場時看到：出線盒歪了', askedAt: '2026-12-13T03:00:00Z', sentAt: null, reportedAt: null, doneAt: null }
+  const asked = (extra: Partial<CrewIssueFix> = {}): CrewIssue => ({ ...taken, status: 'handled', fix: { ...fix, ...extra } })
+
+  it('asks the crew who did the previous work back with one tap and goes straight to LINE', async () => {
+    const calls = stubApi([taken], asked())
+    const onFixChanged = vi.fn()
+    renderIssues({ onFixChanged })
+    fireEvent.click(await screen.findByRole('button', { name: '請水電 老陳回來改' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('老陳師傅您好，「林宅」水電還有地方要麻煩補做：\n木作進場時看到：出線盒歪了\n照片在連結裡')
+    expect(calls).toEqual([
+      { url: '/api/crew-issues/4/fix', body: { assignmentId: 12 } },
+      { url: '/api/schedule/12/link', body: undefined },
+    ])
+    expect(screen.getByText('還沒傳給水電')).toBeInTheDocument()
+    expect(onFixChanged).toHaveBeenCalledOnce()
+  })
+
+  it('offers an earlier crew of the same trade in the menu, with the days they were there', async () => {
+    const calls = stubApi([taken], asked({ assignmentId: 11, crewName: '阿昌' }))
+    renderIssues()
+    await choose('請水電 阿昌回來改（12/1 進場）')
+    await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(calls[0]).toEqual({ url: '/api/crew-issues/4/fix', body: { assignmentId: 11 } })
+  })
+
+  it('counts a fix somebody else has to do apart from what the designer has to do', async () => {
+    stubApi([asked({ state: 'waiting', sentAt: '2026-12-13T03:00:00Z', neededOn: '2026-12-13' })])
+    renderIssues()
+    expect(await screen.findByText('（1 件等師傅回來改）')).toBeInTheDocument()
+    expect(screen.getByText(/^水電 老陳還沒回報改好，木作在場等。/)).toHaveClass('notice--warning')
+    expect(screen.getByRole('button', { name: 'LINE 再問水電師傅' })).toBeInTheDocument()
+  })
+
+  it('confirms the reported fix and offers to tell the crew that was waiting', async () => {
+    const calls = stubApi([asked({ state: 'reported', sentAt: '2026-12-13T03:00:00Z', reportedAt: '2026-12-14T03:00:00Z' })], asked({ state: 'done', doneAt: '2026-12-14T04:00:00Z' }))
+    renderIssues()
+    expect(await screen.findByRole('link', { name: '看師傅拍的照片 ›' })).toHaveAttribute('href', expect.stringContaining('schedule-12'))
+    expect(screen.getByRole('button', { name: '還沒改好' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '看過了，改好了' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('您回報的「出線盒歪了」：水電師傅改好了，可以繼續做。')
+    expect(calls.map(({ url }) => url)).toEqual(['/api/crew-issues/4/fix/done', '/api/schedule/9/link'])
+  })
+
+  it('calls the fix off from the menu', async () => {
+    const calls = stubApi([asked()], { ...taken, status: 'open' })
+    renderIssues()
+    await choose('不用水電改了')
+    expect(await screen.findByRole('button', { name: '請水電 老陳回來改' })).toBeInTheDocument()
+    expect(calls).toEqual([{ url: '/api/crew-issues/4/fix/cancel', body: undefined }])
   })
 
   it('links to the change-order draft it created and stops offering another', async () => {

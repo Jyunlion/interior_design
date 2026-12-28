@@ -124,6 +124,10 @@
   padding-left: 0;
 }
 
+.visit > .row {
+  flex-wrap: wrap;
+}
+
 .visit__day {
   flex: 1 0 100%;
   color: var(--muted);

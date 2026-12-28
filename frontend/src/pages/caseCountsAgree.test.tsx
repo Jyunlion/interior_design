@@ -35,6 +35,10 @@ const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' |
   crewResults: [{ summary: { crewResultsToTell: [4] }, urgent: 1 }],
   crewReschedules: [{ summary: { crewReschedules: [{ ...visit(inDays(9)), wantsStartsOn: inDays(12) }] }, urgent: 1 }],
   standInAnswers: [{ summary: { standInAnswers: [{ ...visit(inDays(9)), answer: 'yes' }] }, urgent: 1 }],
+  crewFixes: [
+    { summary: { crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'reported' }, { issueId: 6, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'waiting', sentOn: inDays(-1), neededOn: today }] }, urgent: 1 },
+    { summary: { crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'waiting', sentOn: today, neededOn: inDays(5) }] }, urgent: 0 },
+  ],
   crewDatesUntold: [
     { summary: { crewDatesUntold: [{ ...visit(inDays(12)), knownStartsOn: inDays(1) }] }, urgent: 1 },
     { summary: { crewDatesUntold: [{ ...visit(inDays(12)), knownStartsOn: inDays(9) }] }, urgent: 0 },

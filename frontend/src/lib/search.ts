@@ -63,7 +63,7 @@ const selectionStatusLabels: Record<string, string> = {
   rejected: '業主都不喜歡',
 }
 
-const crewIssueLabels: Record<string, string> = crewIssueStatusLabels
+const crewIssueLabels: Record<string, string> = { ...crewIssueStatusLabels, fixing: '等前面的師傅回來改' }
 
 const crewRequestStatusLabels: Record<string, string> = {
   open: '待處理',

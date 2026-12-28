@@ -66,6 +66,7 @@ export type Warranty = {
 }
 
 export type CaseSummary = {
+  crewFixes?: CrewFixWait[]
   confirmedQuoteTotal: number
   approvedChangeTotal: number
   pendingChangeTotal: number
@@ -2625,7 +2626,7 @@ export type CrewRequestHandleInput = {
   reply: string
 }
 
-export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'preparing' | 'client_pending' | 'client_approved' | 'client_rejected'
+export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'preparing' | 'client_pending' | 'client_approved' | 'client_rejected' | 'fixing' | 'fix_reported' | 'fixed'
 
 export type CrewIssuePay = 'open' | 'agreed' | 'by_day'
 
@@ -2639,11 +2640,12 @@ export type ShareCrewIssue = {
   createdAt: string
   photoIds: number[]
   extraPay?: CrewIssuePay
+  fixTrade?: string
 }
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
-export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay'> & {
+export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade'> & {
   caseId: number
   crewAssignmentId: number
   trade: string
@@ -2657,6 +2659,8 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay'> & {
   changeOrderParked?: boolean
   resultUntold?: boolean
   takenOverFrom?: string
+  fix?: CrewIssueFix
+  fixers?: CrewFixer[]
   handledAt: string | null
   lineSentAt: string | null
 }
@@ -5298,7 +5302,7 @@ export type SiteVisitPhotoItem = { id: number; name: string; takenToday?: boolea
 export type SiteVisitPhotos = { assignmentId: number; trade: string; coveredBy: { trade: string; entersOn: string } | null; items: SiteVisitPhotoItem[] }
 export type SiteVisitSpot = { id: number; name: string; lastTakenOn: string; due: boolean; newTrade?: string }
 export type SiteVisitDefect = { id: number; location: string; description: string }
-export type SiteVisitQuestion = { id: number; trade: string; crewName: string; description: string; waiting: boolean; answered?: boolean }
+export type SiteVisitQuestion = { id: number; trade: string; crewName: string; description: string; waiting: boolean; answered?: boolean; fixTrade?: string; fixState?: CrewFixState }
 export type SiteVisitMeasure = { space: string; gaps: { of: 'window' | 'door' | 'ceiling'; side: 'width' | 'height' }[] }
 export type SiteVisitItem = { id: number; name: string; gaps: ClientItemSizeGap[] }
 export type SiteVisitTodo = { id: number; title: string; dueOn: string; done: boolean }
@@ -5459,7 +5463,7 @@ export type DrawingPickInput = { kind: DrawingSheetKind; groupId: number; is: bo
 export type WrapUpSite = { caseId: number; caseName: string; log: SiteLog | null; photoIds: number[] }
 export type WrapUpAgreement = PlacedPhoneAgreement & { datesSettled: boolean }
 export type WrapUpDelivery = MaterialOrder & { caseName: string }
-export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[]; payNotices: PayNotice[]; leaves: WrapUpLeave[] | null }
+export type DayWrapUp = { day: string; sites: WrapUpSite[]; agreements: WrapUpAgreement[]; deliveries: WrapUpDelivery[]; missingDrawings: WrapUpMissingDrawings[]; unseenChanges: WrapUpUnseenChange[]; payNotices: PayNotice[]; leaves: WrapUpLeave[] | null; crewFixes?: WrapUpCrewFix[] }
 export type CrewPricePastedLine = { lineId: number; name: string; spec: string; space: string; unit: string; quantityMilli: number; pricedQuantityMilli: number; unitPrice: number; declined: boolean }
 
 export type CrewPricePasteInput = {
@@ -5842,3 +5846,9 @@ export type CaseMoveInArrangement = MoveInArrangement & { hidden?: boolean; left
 export type ArrangementInput = { name: string; daysBefore: number | null; hidden: boolean }
 export type ArrangementDoneInput = { key: string; done: boolean; movingOn: string }
 export type PayablePerson = PayeeDoubts & { key: string; name: string }
+export type CrewFixState = 'unsent' | 'waiting' | 'reported' | 'done'
+export type CrewFixer = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string }
+export type CrewIssueFix = { assignmentId: number; trade: string; crewName: string; state: CrewFixState; note: string; askedAt: string; sentAt: string | null; reportedAt: string | null; doneAt: string | null; neededOn?: string }
+export type CrewFixWait = { issueId: number; assignmentId: number; trade: string; crewName?: string; forTrade: string; state: CrewFixState; sentOn?: string; neededOn?: string }
+export type WrapUpCrewFix = CrewFixWait & { caseId: number; caseName: string; description: string; hasPhotos: boolean }
+export type CrewFixInput = { assignmentId: number }

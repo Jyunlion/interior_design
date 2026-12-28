@@ -1,6 +1,7 @@
-import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, PayNotice, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
+import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, PayNotice, SiteLog, SiteVisit, WrapUpAgreement, WrapUpCrewFix, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
 import { appointmentWhen } from './appointments.ts'
 import { schedulePath } from './casePlaces.ts'
+import { fixerName, holdsUpNextCrew, nextCrewText } from './crewFixes.ts'
 import { contentSectionNames } from './crewSections.ts'
 import { scheduledCrewsOnDay } from './crewsOnDay.ts'
 import { addDays, formatDayRange, taipeiDay } from './dateText.ts'
@@ -24,6 +25,7 @@ export type WrapUpItem = Row &
     | { kind: 'visit'; to: string }
     | { kind: 'drawings'; missing: WrapUpMissingDrawings }
     | { kind: 'changes'; change: WrapUpUnseenChange }
+    | { kind: 'fix'; fix: WrapUpCrewFix }
     | { kind: 'crew'; crew: CrewReminder }
     | { kind: 'appointment'; appointment: AppointmentReminder }
     | { kind: 'agreement'; agreement: WrapUpAgreement; needsLine: boolean; needsDates: boolean }
@@ -79,16 +81,31 @@ function changesItem(change: WrapUpUnseenChange): WrapUpItem {
   return { key: changesKey(change), kind: 'changes', forTomorrow: true, title: `${[change.trade, change.crewName].filter(Boolean).join(' ')}還沒看過修改`, detail: joined(changed, `明天進場 ${change.caseName}`), skipLabel: leaveIt, change }
 }
 
+export const fixDetail = (fix: WrapUpCrewFix, today: string) => joined(nextCrewText(fix, today), fix.caseName, fix.description)
+
+const canWait = (fix: WrapUpCrewFix, day: string) => fix.state === 'waiting' && !holdsUpNextCrew(fix, day)
+
+export function fixesAwaited({ day, crewFixes = [] }: DayWrapUp): WrapUpCrewFix[] {
+  return crewFixes.filter((fix) => canWait(fix, day))
+}
+
+function fixItem(fix: WrapUpCrewFix, today: string): WrapUpItem {
+  const who = fixerName(fix)
+  const titles = { unsent: `請${who}回來改，還沒傳`, waiting: `等${who}回來改`, reported: `${who}說改好了，還沒看`, done: '' }
+  return { key: `fix-${fix.state}-${fix.issueId}`, kind: 'fix', forTomorrow: true, title: titles[fix.state], detail: fixDetail(fix, today), skipLabel: leaveIt, fix }
+}
+
 export const needsNothing = ({ kind }: WrapUpItem) => kind === 'delivery'
 
-export const stillOwed = ({ kind }: WrapUpItem) => kind === 'changes' || kind === 'payNotice'
+export const stillOwed = ({ kind }: WrapUpItem) => kind === 'changes' || kind === 'payNotice' || kind === 'fix'
 
 export function wrapUpConclusion(skipped: WrapUpItem[]): string {
   const waiting = (kind: WrapUpItem['kind']) => skipped.filter((item) => item.kind === kind).length
   const unseen = waiting('changes')
   const untold = waiting('payNotice')
-  if (unseen + untold > 0) {
-    return [unseen > 0 && `明天還有 ${unseen} 組師傅沒看過修改`, untold > 0 && `還有 ${untold} 位師傅沒通知付款`].filter(Boolean).join('，')
+  const unfixed = waiting('fix')
+  if (unseen + untold + unfixed > 0) {
+    return [unseen > 0 && `明天還有 ${unseen} 組師傅沒看過修改`, untold > 0 && `還有 ${untold} 位師傅沒通知付款`, unfixed > 0 && `還有 ${unfixed} 件等師傅回來改`].filter(Boolean).join('，')
   }
   return skipped.length > 0 ? `今天收完了，略過 ${skipped.length} 件` : '今天都收好了'
 }
@@ -236,6 +253,7 @@ export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem
     ...visitItems(sources),
     ...wrapUp.missingDrawings.map(drawingsItem),
     ...wrapUp.unseenChanges.filter((change) => !reminded.includes(changesKey(change))).map(changesItem),
+    ...(wrapUp.crewFixes ?? []).filter((fix) => !canWait(fix, wrapUp.day)).map((fix) => fixItem(fix, wrapUp.day)),
     ...reminders.crews.filter((crew) => (crew.confirmedAt === null || crew.reschedule !== null) && !reminded.includes(crewReminderKey(crew))).map(crewItem),
     ...reminders.appointments.filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
     ...leaveItems(sources),

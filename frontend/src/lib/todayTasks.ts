@@ -187,7 +187,7 @@ function permitTasks(cases: Case[]): TodayTask[] {
   return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: `/cases/${only.id}/edit` } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
 }
 
-function reasonTask(key: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
+function reasonTask(key: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
   const entries = countsBy(cases, (summary) => focusCounts[key](summary, today))
   if (entries.length === 0) {
     return []
@@ -232,6 +232,7 @@ export function todayTasks(
   tasks.push(...reasonTask('crewReschedules', cases, '組', today))
   tasks.push(...reasonTask('standInAnswers', cases, '位', today))
   tasks.push(...reasonTask('crewDatesUntold', cases, '組', today))
+  tasks.push(...reasonTask('crewFixes', cases, '件', today))
   tasks.push(...reasonTask('overduePayments', cases, '筆', today))
   tasks.push(...reasonTask('clientLate', cases, '件', today))
   tasks.push(...reasonTask('crewRequests', cases, '項', today))

@@ -9,6 +9,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'crewReschedules',
   'standInAnswers',
   'crewDatesUntold',
+  'crewFixes',
   'delayRisk',
   'payables',
   'overduePayments',
