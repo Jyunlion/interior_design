@@ -423,3 +423,12 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [small-daily-shortcuts](2026-12-28-small-daily-shortcuts.md) | 成本加成定單價、期名自動設請款時機、同名排第一、「不用記支出」算收好 | #684 |
 | [same-day-small-payments](2026-12-28-same-day-small-payments.md) | 同一天的幾筆小額合起來到 2 萬，付款前寫出合計 | #687 |
 | [design-handbook](2026-12-28-design-handbook.md) | 設計定案說明書：封面、每個空間、還沒定的，分業主版與師傅版，可列印或存 PDF | #688 |
+| [honest-trial-margin](2026-12-28-honest-trial-margin.md) | 試算改便宜時一起問成本，毛利照新成本算 | #690 |
+| [furnishing-totals](2026-12-28-furnishing-totals.md) | 軟裝合計不算業主退回的，標出超過預算，訊息寫決定期限 | #691 |
+| [new-version-says-what-designer-meant](2026-12-28-new-version-says-what-designer-meant.md) | 改版說明把之後再做、刪除、折讓分開寫，各版同一種排法 | #692 |
+| [ask-before-choosing](2026-12-28-ask-before-choosing.md) | 選之前先問設計師，報價外另加寫清楚，自己要買的列進待處理 | #693 |
+| [crew-reschedule-quick-days](2026-12-28-crew-reschedule-quick-days.md) | 師傅改期一點選「晚 1～3 天、下週一」，跳過不能施工的日子 | #694 |
+| [pay-then-tell](2026-12-28-pay-then-tell.md) | 付完還沒通知的師傅列進今天收尾，同一位的請款合成一列 | #695 |
+| [smoother-quote-paste](2026-12-28-smoother-quote-paste.md) | 貼上報價時「不含」與稱呼不算項目，沒填單價先不算毛利 | #696 |
+| [steadier-lists-and-photos](2026-12-28-steadier-lists-and-photos.md) | 案件清單更快，照片開太多次時看得懂並可重試，剛打開就返回不跑位 | #697 |
+| [door-schedule](2026-12-28-door-schedule.md) | 室內門表：業主確認後木工與門廠照著做 | #699 |
