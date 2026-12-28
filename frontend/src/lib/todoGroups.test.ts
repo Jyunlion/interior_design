@@ -32,6 +32,15 @@ describe('groupTodos', () => {
     expect(keys([todo({ token: 'd' }), todo({ kind: 'feedback' })])).toEqual([[], ['drawing-d', 'feedback-1']])
   })
 
+  it('puts the change order a crew stopped for before everything else', () => {
+    const passed = todo({ kind: 'task', id: 1, dueOn: '2026-12-18', overdue: true })
+    const other = todo({ kind: 'change_order', token: 'a', dueOn: '2026-12-19', overdue: true })
+    const stopped = todo({ kind: 'change_order', token: 'b', dueOn: '2027-01-20', stopsWork: true })
+    expect(keys([passed, other, stopped])[0]).toEqual(['change_order-b', 'task-1'])
+    const visit = { id: 5, title: '丈量', startsOn: today } as never
+    expect(clientTodoEntries([stopped], [visit], [], today).map(({ key }) => key)).toEqual(['change_order-b', 'appointment-5'])
+  })
+
   it('leaves a contract that cannot be signed yet in the row', () => {
     expect(keys([todo({ kind: 'construction_contract', token: 'c', signFrom: '2027-01-02' })])).toEqual([[], ['construction_contract-c']])
     expect(keys([todo({ kind: 'construction_contract', token: 'c', signFrom: today })])).toEqual([['construction_contract-c'], []])

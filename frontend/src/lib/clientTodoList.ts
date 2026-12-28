@@ -56,7 +56,7 @@ function appointmentEntry(appointment: ShareAppointment): ClientTodoEntry {
   return { type: 'appointment', key: `appointment-${appointment.id}`, date: appointment.startsOn, appointment }
 }
 
-const urgencies = ['on-site', 'soon', 'undated', 'later', 'optional'] as const
+const urgencies = ['stops-work', 'on-site', 'soon', 'undated', 'later', 'optional'] as const
 
 export function isOptional(entry: ClientTodoEntry): boolean {
   return entry.type === 'todo' && entry.todo.kind === 'feedback'
@@ -65,6 +65,9 @@ export function isOptional(entry: ClientTodoEntry): boolean {
 function urgencyOf(entry: ClientTodoEntry, today: string): (typeof urgencies)[number] {
   if (isOptional(entry)) {
     return 'optional'
+  }
+  if (entry.type === 'todo' && entry.todo.stopsWork) {
+    return 'stops-work'
   }
   if (entry.type === 'appointment' && entry.date === today) {
     return 'on-site'
@@ -124,6 +127,8 @@ export function clientTodoSubject(todo: ClientTodo): string {
       return todo.label ?? todo.title
   }
 }
+
+export const stopsWorkText = '這一項先停工，等您回覆才能繼續做'
 
 export function clientTodoDeadline(todo: ClientTodo): string {
   const due = clientTodoDueText(todo)

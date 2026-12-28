@@ -49,6 +49,8 @@ type clientTodo struct {
 
 	SignFrom string `json:"signFrom,omitempty"`
 
+	StopsWork bool `json:"stopsWork,omitempty"`
+
 	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
 
 	TransferReported bool  `json:"transferReported,omitempty"`
@@ -193,7 +195,7 @@ func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
 				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt,
-				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays})
+				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays, StopsWork: order.CrewStopped})
 		}
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
