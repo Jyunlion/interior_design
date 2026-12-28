@@ -6,10 +6,15 @@ import { unbrokenMoney } from '../../lib/format.ts'
 import { usualTrialDays } from '../../lib/nextCase.ts'
 import { costNames } from '../../lib/studioCosts.ts'
 import Money from '../Money.tsx'
+import '../../styles/cash-picture.css'
 
 type Original = { days: DayBalance[]; outlook: CashOutlook }
 
-type Props = { days: DayBalance[]; opening: number; known: boolean; outlook: CashOutlook; original?: Original; onPickDay?: (on: string | null) => void }
+type PictureWords = { balance: string; short: string; roughAfter: number }
+
+const studioWords: PictureWords = { balance: '帳上餘額', short: '起不夠', roughAfter: usualTrialDays }
+
+type Props = { days: DayBalance[]; opening: number; known: boolean; outlook: CashOutlook; words?: PictureWords; original?: Original; onPickDay?: (on: string | null) => void }
 
 const mondayGap = 14
 const edgeDays = 4
@@ -20,16 +25,16 @@ function pinned(index: number, count: number): CSSProperties {
   return { left: `${across}%`, transform: `translateX(-${across}%)` }
 }
 
-function pictureText(days: DayBalance[], known: boolean, { lowest, firstShort, estimatedFrom }: CashOutlook, original?: Original): string {
+function pictureText(days: DayBalance[], known: boolean, { lowest, firstShort, estimatedFrom }: CashOutlook, words: PictureWords, original?: Original): string {
   const last = days[days.length - 1]
   const parts = [
-    `${original ? '試算：' : ''}未來 ${days.length} 天的帳上餘額${known ? '' : '，還沒填帳上現金，從 0 起算'}`,
+    `${original ? '試算：' : ''}未來 ${days.length} 天的${words.balance}${known ? '' : '，還沒填帳上現金，從 0 起算'}`,
     `今天 ${monthDay(days[0].on)} ${unbrokenMoney(days[0].balance)}`,
-    known && firstShort !== null ? `${monthDay(days[firstShort].on)} 起不夠` : '',
+    known && firstShort !== null ? `${monthDay(days[firstShort].on)} ${words.short}` : '',
     `最低 ${monthDay(days[lowest].on)} ${unbrokenMoney(days[lowest].balance)}`,
     `${monthDay(last.on)} ${unbrokenMoney(last.balance)}`,
     estimatedFrom === null ? '' : `${monthDay(days[estimatedFrom].on)} 起含估計`,
-    days.length > usualTrialDays ? `${monthDay(days[usualTrialDays].on)} 以後只看大概` : '',
+    days.length > words.roughAfter ? `${monthDay(days[words.roughAfter].on)} 以後只看大概` : '',
     original ? `原本最低 ${monthDay(original.days[original.outlook.lowest].on)} ${unbrokenMoney(original.days[original.outlook.lowest].balance)}` : '',
   ]
   return parts.filter(Boolean).join('；')
@@ -75,14 +80,14 @@ function Ruler({ days }: { days: DayBalance[] }) {
   )
 }
 
-function CashPicture({ days, opening, known, outlook, original, onPickDay }: Props) {
+function CashPicture({ days, opening, known, outlook, words = studioWords, original, onPickDay }: Props) {
   const [picked, setPicked] = useState<number | null>(null)
   const { lowest, firstShort, estimatedFrom } = outlook
   const count = days.length
   const scale = balanceScale(original ? [...days, ...original.days] : days, opening)
   const sureUntil = estimatedFrom ?? count
   const low = days[lowest]
-  const rough = count > usualTrialDays
+  const rough = count > words.roughAfter
   const middleOf = (index: number) => `${((index + 0.5) / count) * 100}%`
 
   function dayAt(event: PointerEvent<HTMLDivElement>): number {
@@ -106,18 +111,19 @@ function CashPicture({ days, opening, known, outlook, original, onPickDay }: Pro
 
   return (
     <figure className={`cash-picture${known ? '' : ' cash-picture--from-zero'}`}>
-      <div className="cash-picture__plot" role="img" aria-label={pictureText(days, known, outlook, original)} {...reading}>
+      <div className="cash-picture__plot" role="img" aria-label={pictureText(days, known, outlook, words, original)} {...reading}>
         <div className="cash-picture__lane">
           {known && firstShort !== null && (
             <strong className="cash-picture__short" style={pinned(firstShort, count)}>
-              {firstShort === 0 ? '今天' : `${monthDay(days[firstShort].on)} `}起不夠
+              {firstShort === 0 ? '今天' : `${monthDay(days[firstShort].on)} `}
+              {words.short}
             </strong>
           )}
         </div>
         <div className="cash-picture__space">
           <div className="cash-picture__above" style={{ clipPath: areaShape(days, scale, 'above') }} />
           <div className="cash-picture__below" style={{ clipPath: areaShape(days, scale, 'below') }} />
-          {rough && <span className="cash-picture__rough" style={{ left: `${(usualTrialDays / count) * 100}%` }} />}
+          {rough && <span className="cash-picture__rough" style={{ left: `${(words.roughAfter / count) * 100}%` }} />}
           <span className="cash-picture__zero" style={{ top: `${heightOf(0, scale)}%` }}>
             {scale.bottom < 0 && <span>0</span>}
           </span>
@@ -142,7 +148,7 @@ function CashPicture({ days, opening, known, outlook, original, onPickDay }: Pro
       <figcaption className="cash-picture__legend">
         {original && <span className="cash-picture__key cash-picture__key--original">原本</span>}
         {estimatedFrom !== null && <span className="cash-picture__key cash-picture__key--estimated">{estimatedFrom === 0 ? '今天' : `${monthDay(days[estimatedFrom].on)} `}起含估計</span>}
-        {rough && <span className="cash-picture__key cash-picture__key--rough">{monthDay(days[usualTrialDays].on)} 以後只看大概</span>}
+        {rough && <span className="cash-picture__key cash-picture__key--rough">{monthDay(days[words.roughAfter].on)} 以後只看大概</span>}
         {days.some(({ receives }) => receives === 'confirmed') && <span className="cash-picture__key cash-picture__key--received">收款日</span>}
         {days.some(({ receives }) => receives === 'estimated') && <span className="cash-picture__key cash-picture__key--maybe">估計收款日</span>}
       </figcaption>

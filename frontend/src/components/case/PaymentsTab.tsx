@@ -27,6 +27,7 @@ import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
 import { CombinedPaymentForm } from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
+import CashGapAsk from '../cash/CashGapAsk.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
@@ -271,6 +272,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       setSplitError(errorMessage(failure))
       return false
     }
+  }
+
+  function showInstallments(latest: Payments) {
+    setPayments(latest)
+    setDrafts(toDrafts(latest.milestones))
+    setSavedDrafts(null)
+    changed()
+    onChanged()
   }
 
   const nothingUnsaved = useNothingUnsaved()
@@ -575,6 +584,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
+      )}
+      {payments && !caseData.acceptedAt && milestones.some(({ status }) => status === 'pending') && (
+        <CashGapAsk caseId={caseData.id} basis={payments} terms={quoteTerms} unsaved={!billingStarted && splitTyped} framed onChanged={showInstallments} />
       )}
       {payments && !billingStarted && (milestones.length > 0 || contractTotal > 0) && (
         <details ref={splitForm} id={milestoneSplitAnchor} className="card stack" open={milestones.length === 0}>

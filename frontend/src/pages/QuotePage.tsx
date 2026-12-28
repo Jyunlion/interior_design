@@ -15,6 +15,7 @@ import QuoteBarStatus from '../components/QuoteBarStatus.tsx'
 import QuoteBudget from '../components/QuoteBudget.tsx'
 import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
+import CashGapAsk from '../components/cash/CashGapAsk.tsx'
 import CrewPricePanel from '../components/CrewPricePanel.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import { ReplacedQuoteNotice, ReviseSentQuote, UnsentVersionNotice } from '../components/QuoteNextVersion.tsx'
@@ -360,6 +361,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     if (latest) {
       paymentsInfo.set(latest)
     }
+  }
+
+  function showInstallments(latest: Payments) {
+    paymentsInfo.set(latest)
+    void refreshVersionDiff()
   }
 
   async function refreshVersionDiff() {
@@ -936,7 +942,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                 presetsRef={milestonePresets}
                 busy={settingMilestones}
                 onPreset={(preset) => void applyPreset(quote.caseId, preset)}
-              />
+              >
+                {!isRevision && payments && <CashGapAsk caseId={quote.caseId} basis={payments} terms={quote.terms} unsaved={dirty} onChanged={showInstallments} />}
+              </QuoteMilestones>
             )}
             <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
               下載 Excel
