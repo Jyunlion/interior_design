@@ -432,3 +432,11 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [smoother-quote-paste](2026-12-28-smoother-quote-paste.md) | 貼上報價時「不含」與稱呼不算項目，沒填單價先不算毛利 | #696 |
 | [steadier-lists-and-photos](2026-12-28-steadier-lists-and-photos.md) | 案件清單更快，照片開太多次時看得懂並可重試，剛打開就返回不跑位 | #697 |
 | [door-schedule](2026-12-28-door-schedule.md) | 室內門表：業主確認後木工與門廠照著做 | #699 |
+| [needs-land-in-design](2026-12-28-needs-land-in-design.md) | 需求接到定案的哪一項，沒著落的「一定要」先列出來 | #698 |
+| [air-con-plan](2026-12-28-air-con-plan.md) | 冷氣配置表：估大小、對專用迴路，業主確認後照著配管 | #700 |
+| [case-cash-gap](2026-12-28-case-cash-gap.md) | 設分期時看得出最多要先墊多少、在第幾期之前，一鍵往前移 | #701 |
+| [crew-take-over-check](2026-12-28-crew-take-over-check.md) | 下一個工種開工前先看前一個工種做好的地方，有問題拍照回報 | #702 |
+| [neighbor-notice](2026-12-28-neighbor-notice.md) | 給鄰居的施工公告，日期改了提醒換新的，業主看得到哪幾天比較吵 | #703 |
+| [designer-days-off](2026-12-28-designer-days-off.md) | 我不在的日子：列出那幾天的事、一鍵告訴、約時間提醒 | #704 |
+| [batch-four-leftovers](2026-12-28-batch-four-leftovers.md) | 同名師傅不合成一筆匯款、儲存時換空間不丟失、返回不跑位 | #705 |
+| [slimmer-schedule-and-quote](2026-12-28-slimmer-schedule-and-quote.md) | 排程分頁與報價頁再瘦身 | #705 |

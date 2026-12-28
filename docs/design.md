@@ -189,7 +189,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。撥打用次要按鈕，綠色只給 LINE。
 - 清單在前（[lists-before-forms](plans/2026-12-24-lists-before-forms.md)）：分頁先列現況，新增是底部一顆按鈕，按了才在原地打開表單；連續記的表單按「完成」才關。
 - 卡片最多一顆主要、一顆次要按鈕，其他（含刪除）用 `useRowMenu` 收進「更多」；沒有外露按鈕時 ⋯ 放標題右邊。每段清單只有最該傳的一筆用綠色 LINE 按鈕。
-- 帶著目標打開的頁面直接到位，使用者碰過畫面以後才用滑動捲過去（`lib/reveal.ts`）。
+- 帶著目標打開的頁面直接到位，使用者碰過畫面以後才滑過去；一律用 `lib/reveal.ts` 的 `glideTo`，不用瀏覽器的 smooth，返回時才不會跑位。
 - 儲存或傳送的錯誤寫在按鈕旁，並捲到有問題的欄位；每按一次都要有看得到的反應。
 - 還不能存時，按鈕寫「還缺…」並跳到那一格，不要只變灰。有現成選項的短欄位用 `ChipField`（點選，「其他」才打字）。表單先問當下知道的，之後才用到的欄位收在一個標題下（`.form-fold`），裡面有錯自動打開。
 - 底部列按鈕最多兩行，金額一定完整；期名放進無障礙名稱或截短。報價編輯只有一列固定列，「＋ 加項目」、提示與復原都放進去（`LineItemsEditor` 的 `bar`），總額只在這裡出現。
@@ -214,7 +214,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 照片上的尺寸線用 `DimensionedImage` 傳 `photoId`；縮圖只寫數字（[dimensions-on-photos](plans/2026-12-25-dimensions-on-photos.md)）。
 - 圖釘用顏色加形狀分種類：插座圓藍、櫃體方棕、選材菱綠、缺失八角紅、照片六角紫、備註旗黑；重疊時合成黃色「N 個」；全螢幕圖面一定有清單可以代替點圖，縮放鈕放在圖的下方。業主與師傅各自從 1 連號，設計師用自己的號碼並可切換（[pin-changes-tell-crew](plans/2026-12-24-pin-changes-tell-crew.md)）。
 - 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。圖上直接顯示小圖釘（`SheetDots`），點了才出標籤，超過 6 個可依種類開關；比較兩版時空心是舊位置、黃框是新位置（[drawing-pins-at-a-glance](plans/2026-12-25-drawing-pins-at-a-glance.md)）。
-- 圖面最上面是「師傅進場前要有的圖」（[drawing-set-check](plans/2026-12-26-drawing-set-check.md)）：缺的先列三張，7 天內進場的加黃點並加粗，已有與不需要的收成一列；App 內有表（插座、燈具、櫃體、面材；室內門表不算圖）就算有，寫「師傅照表做，可以不另外畫」。
+- 圖面最上面是「師傅進場前要有的圖」（[drawing-set-check](plans/2026-12-26-drawing-set-check.md)）：缺的先列三張，7 天內進場的加黃點並加粗，已有與不需要的收成一列；App 內有表（插座、燈具、櫃體、面材；室內門表、冷氣配置表不算圖）就算有，寫「師傅照表做，可以不另外畫」。
 - 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
 - 驗收走一圈（[punch-walk](plans/2026-12-24-punch-walk.md)）：深色全螢幕相機，黃色捲尺是空間；深色畫面的主要按鈕白底、次要白框。照片上標的位置一律用 `MarkedPhoto`；現場一張一張做的紀錄用 `lib/keptRecord.ts` 先存在手機再補送。沒有照片的缺失排成一列，不佔照片格。業主在通過前只看到原本的照片，通過後「原本／改好」並排；師傅回報但還沒檢查的不算待改善，也不給看照片。
 
@@ -263,7 +263,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 從「＋」拍照 → 空間 → 拖線 → 完成，停在丈量頁那個空間；自動帶入的結果與「復原」放在底部操作列上方，數字不同時逐條問要留哪個。
 - 缺一邊的門窗寫「還缺高度」，用到牆面或踢腳的地方寫「還沒扣」。
 
-**給業主確認的清單**（需求清單、開關插座表、燈具表、室內門表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
+**給業主確認的清單**（需求清單、開關插座表、燈具表、室內門表、冷氣配置表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
 - 業主端一間一段（`ClientListRooms`，[shorter-client-checklists](plans/2026-12-25-shorter-client-checklists.md)）：第一版一間一間看，改版只開有改的；整列可點寫備註，不放每列按鈕；沒打開過的房間在確認鈕上方列名，不擋確認；列印時全部印出。
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
 - 要業主確認的內容都要有不同意的出口：清單是「這份還要改，請設計師修改」，設計提案是「都不要，想再調整」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
@@ -301,7 +301,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 狀態標籤用 `ClientStatusBadge`（等您確認／您已確認），設計師頁用 `StatusBadge`（等待業主確認）。
 
 **師傅連結（`.share-page--crew`）**
-- 順序與主要動作只定義在 `lib/crewFocus.ts`（[crew-link-priority](plans/2026-12-22-crew-link-priority.md)）：進場資訊 →「先不要做」（`CrewHolds`）→ 這個階段唯一的綠色大按鈕 → 今天施工要看的 → 其餘收合並寫項數。新增內容先選一個位置，不另開區塊；收合時要讓師傅知道的寫在標題右側，要處理的用紅字。
+- 順序與主要動作只定義在 `lib/crewFocus.ts`（[crew-link-priority](plans/2026-12-22-crew-link-priority.md)）：進場資訊 →「先不要做」（`CrewHolds`）→ 這個階段唯一的綠色大按鈕（進場當天先是「開工前先看一眼」，回答後收合）→ 今天施工要看的 → 其餘收合並寫項數。新增內容先選一個位置，不另開區塊；收合時要讓師傅知道的寫在標題右側，要處理的用紅字。
 - 缺失訊息用 `shareUrlAt(token, defectsPlace)`，缺失排在進場資訊前（`crewDefectsFirst`）；一般連結順序不變（[crew-defect-link](plans/2026-12-25-crew-defect-link.md)）。
 - 設計師改了師傅看過的內容（[crew-content-changes](plans/2026-12-22-crew-content-changes.md)）：師傅看 `CrewContentUpdate`（回報完工後才改的移到最上面），設計師在「傳給師傅」的面板看到（`crewNewsMessage`），完工後看 `CrewDoneChangeNotice`。再多一種會改的內容，加進這幾處，不另開提示。
 - 提示字 15px；單據與完工照片 3:4 不裁切（`.photo-grid--whole`）；對帳單未付合計放最上面大字，下面一行寫待核對幾筆、共多少。
