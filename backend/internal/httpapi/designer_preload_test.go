@@ -96,6 +96,28 @@ func TestDesignerPagesPreloadTheirOwnCode(t *testing.T) {
 	}
 }
 
+func TestOnlyPagesOutsideHomeAndTheCasePreloadTheListOfOtherPages(t *testing.T) {
+	t.Parallel()
+	manifest := strings.Replace(shareFixtureManifest, "{\n", "{\n"+`  "src/DesignerApp.tsx": {"file": "assets/DesignerApp-o7.js", "name": "DesignerApp", "isDynamicEntry": true},`+"\n", 1)
+	handler := NewRouter(Config{StaticDir: writeStaticFixture(t, map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": manifest})})
+	for path, want := range map[string]int{"/": 0, "/login": 0, "/cases/1": 0, "/cases/1?tab=payments": 0, "/s/token123": 0, "/quotes/3": 1, "/catalog": 1} {
+		if got := strings.Count(fetchStatic(t, handler, path, "").Body.String(), `href="/assets/DesignerApp-o7.js"`); got != want {
+			t.Errorf("%s preloads the list of other pages %d times, want %d", path, got, want)
+		}
+	}
+}
+
+func TestFirstScreensPreloadWhenTheBuildListsThemByTheirSource(t *testing.T) {
+	t.Parallel()
+	manifest := strings.NewReplacer(`"_home-h1.js"`, `"src/pages/CaseListPage.tsx"`, `"_case-e1.js"`, `"src/pages/CaseDetailPage.tsx"`).Replace(shareFixtureManifest)
+	handler := NewRouter(Config{StaticDir: writeStaticFixture(t, map[string]string{"index.html": shareFixtureIndex, ".vite/manifest.json": manifest})})
+	for path, file := range map[string]string{"/": "home-h1.js", "/cases/1": "case-e1.js"} {
+		if body := fetchStatic(t, handler, path, "").Body.String(); !strings.Contains(body, `href="/assets/`+file+`"`) {
+			t.Errorf("%s does not preload %s: %s", path, file, body)
+		}
+	}
+}
+
 func TestStaticAssetsPreferTheBrotliCopyFromTheBuild(t *testing.T) {
 	t.Parallel()
 	handler := NewRouter(Config{StaticDir: writeStaticFixture(t, map[string]string{

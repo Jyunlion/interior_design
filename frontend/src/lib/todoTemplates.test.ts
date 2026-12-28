@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bulkResultMessage, missingAnchorNotice, openTitles, parseTodoTemplates, todoTemplateDrafts } from './todoTemplates.ts'
+import { bulkResultMessage } from './todoBulkResult.ts'
+import { missingAnchorNotice, openTitles, parseTodoTemplates, todoTemplateDrafts } from './todoTemplates.ts'
 
 const none = { anchor: '', daysBefore: 0 } as const
 

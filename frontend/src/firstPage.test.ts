@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { firstPage, loadFirstPage } from './firstPage.ts'
-import { CaseDetailPage, CaseListPage, DesignerApp, LoginPage } from './homePages.ts'
+import { CaseDetailPage, CaseListPage, DesignerShell, LoginPage } from './homePages.ts'
+import * as laterPages from './laterPages.ts'
 import { SharePage } from './sharePage.ts'
 
 describe('firstPage', () => {
@@ -24,8 +25,21 @@ describe('loadFirstPage', () => {
     vi.restoreAllMocks()
   })
 
+  it('waits for the rest of the pages only when the first page is one of them', async () => {
+    vi.spyOn(DesignerShell, 'preload').mockResolvedValue(undefined)
+    const rest = vi.spyOn(laterPages, 'preloadLaterPages').mockResolvedValue(undefined)
+    for (const page of [CaseListPage, CaseDetailPage, LoginPage, SharePage]) {
+      vi.spyOn(page, 'preload').mockResolvedValue(undefined)
+    }
+    for (const [path, waits] of [['/', 0], ['/login', 0], ['/cases/12', 0], ['/s/abc', 0], ['/quotes/3', 1], ['/cases/12/edit', 1]] as const) {
+      rest.mockClear()
+      await loadFirstPage(path)
+      expect(rest).toHaveBeenCalledTimes(waits)
+    }
+  })
+
   it('waits for the designer routes on every designer page, but never loads them for a share link', async () => {
-    const routes = vi.spyOn(DesignerApp, 'preload').mockResolvedValue(undefined)
+    const routes = vi.spyOn(DesignerShell, 'preload').mockResolvedValue(undefined)
     for (const page of [CaseListPage, CaseDetailPage, LoginPage, SharePage]) {
       vi.spyOn(page, 'preload').mockResolvedValue(undefined)
     }
