@@ -123,6 +123,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **選材與材料**：`material_selections`（一個選項一列）：`change_order_id` 指向價差做成的變更單，那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改；`crew_supplied_at`（師傅自備）與 `decide_by_set`（設計師訂的決定期限）記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原。
   - `selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）。
   - `client_supplied_items`（自備品的到貨與尺寸共用一列：`needs_size` 是請業主填尺寸，長度存公釐整數；`size_used` 是設計師用在圖上的那一份，之後業主又改就記 `size_changed`；`size_revision` 擋下用舊畫面覆蓋。上次問業主的時間在 `cases.sizes_sent_at`）。
+  - 軟裝採購清單沒有自己的表，讀取時由選材、自備品、燈具與下訂組成（`store/furnishings.go`）：`cases.furnishing_plan` 存預算與手動歸類，`client_supplied_items.selection_id`、`budget` 是業主自己買的那一項；預算只給設計師，擺場日就是「哪天可以搬進來」的家具進場日。
   - `material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
   - `material_selections.in_person_at` 是設計師記的當面選定：狀態是 `confirmed`、`confirmed_by` 留空，不算簽認；`builtOnSelections.holdsInPerson` 決定還能不能改。凡是寫「業主已確認」的地方要先看 `inPersonAt`。
   - 已定的位置＋項目又有 `draft` 就是「業主想換」（`selectionProgress.changing`，不存），確認前原本那筆照舊有效；`declined` 加 `rejected_at` 是業主選擇維持原本的。
@@ -136,7 +137,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `plan_pins` 是圖釘（圖面群組、編號、種類、對應項目、x/y 比例 0–1）；`case_documents.plan_file`／`plan_page` 是 PDF 轉成的圖片，`pins_unchecked` 是換版後還沒核對，`version_pins` 存換版當時的圖釘（空字串代表不知道）。PDF 在設計師的瀏覽器用 `pdfjs-dist` 轉一頁成圖片，其他人只載圖片。
   - `plan_pin_holds`（每張圖一列）在設計師標圖釘時留住師傅看過的圖釘，標完（`POST /api/documents/{id}/pins-finished`）或 10 分鐘後放開；圖釘異動記在 `crew_content_views` 的 `pins`，沒有這個欄位代表還沒有比對基準。
   - `case_documents.plan_pages` 是 PDF 總頁數；圖櫃的縮圖由設計師的瀏覽器轉，`PUT /api/documents/{id}/plan-image` 帶 `onlyMissing` 時不覆蓋已有的圖。
-- **師傅進場前要有的圖**：`cases.drawing_set`（JSON）只存不需要的圖與手動指定，其餘由圖面、清單與排程算出；規則在 `domain/drawing_set.go`、`domain/drawing_titles.go`，前端由檔名猜工種的 `lib/drawingTrades.ts` 是另一份規則。
+- **師傅進場前要有的圖**：`cases.drawing_set`（JSON）只存不需要的圖、手動指定與整案關掉提醒，其餘由圖面、清單與排程算出；規則在 `domain/drawing_set.go`、`domain/drawing_titles.go`，前端由檔名猜工種的 `lib/drawingTrades.ts` 是另一份規則。
 
 ### 工地與師傅
 
@@ -186,7 +187,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
   - `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。
   - `portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷；`agreement_draft` 是未發布的同意草稿，不算同意。`portfolio_photos.is_before` 單獨占一個位置＝沒配對的施工前照片。
-  - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。
+  - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。`catalog_items` 與 `line_items` 的 `price_set_at`、`cost_set_at` 是單價與成本定下的時間，送出時只學比項目庫新的；寫入報價行一律經 `store/price_dates.go`。
 - **單列設定**：`studio_profile`（`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設；施工要求、拍照清單與保養須知的 API 回 `example`，標出和內建內容相同的）。`PATCH /api/studio` 只改有送的欄位，前端一律用它；`PUT` 只留給部署時還開著的舊畫面。
 - **訊息口氣**：`studio_profile.message_style`（JSON，空字串＝預設）隨 `/api/auth/me` 與登入回應給設計師端，`ForClients` 會清掉；前端存在 `lib/keptStyle.ts`。
 - **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。改丈量、面材、插座或報價內容時 `TestQuotedQuantitiesMatchTheDesign` 會比對數量；改平面圖要同步 `content.go` 的圖釘座標。
@@ -201,12 +202,12 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；緊急關閉見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
 - **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
-  - 設計師的頁面與路由加在 `src/DesignerApp.tsx`（`routes` 檔），不加在 `App.tsx`，否則業主與師傅也會下載。
+  - 設計師的頁面與路由加在 `src/DesignerApp.tsx`（自成一檔，首頁與案件頁畫完才下載），外框在 `src/DesignerShell.tsx`（`routes` 檔）；都不加在 `App.tsx`，否則業主與師傅也會下載。
   - 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。
   - 登入後的背景工作（預載其他畫面、離線設定、補送「＋」記錄）一律經 `whenPageReady`（`src/lib/pageWork.ts`），等眼前畫面的程式與資料到齊才開始，最多等 10 秒。
   - 只用到型別的匯入寫 `import type`，不然會把那個檔案一起帶進來。
   - 每個設計師網址都預載自己的程式：新路由登記在 `designer_preload.go` 的 `designerPageSources`，新案件分頁登記在 `share_preload.go` 的 `caseTabSources`（有測試）。
-  - 第一眼的請求列在 `src/api/firstReads.ts`，和程式同時開始下載，這個檔案不能匯入別的檔案；它自成 `first-reads` 小檔；首頁或案件頁的程式有 5 個以上其他畫面也用到的，放進 `home-tools`、`case-tools`。`lazyExtra` 的第二個參數是下載失敗時顯示的元件。
+  - 第一眼的請求列在 `src/api/firstReads.ts`，和程式同時開始下載，這個檔案不能匯入別的檔案；它自成 `first-reads` 小檔；首頁或案件頁的程式有 5 個以上其他畫面也用到的，放進 `home-tools`、`case-tools`；案件頁的程式有 1～4 個其他畫面用到的放 `case-parts`，案件分頁清單自成 `case-tabs`。`lazyExtra` 的第二個參數是下載失敗時顯示的元件。
 - **背景預先載入**：頁面可用後才用 `lib/pageWork.ts` 的 `oneAtATime` 一次載一頁，不要一次全部 `preload()`，否則會卡住畫面。
 - **一件接一件**：`request.ts` 的 `whenSaved(fn)` 在每次非 GET 請求結束後通知；分享頁也載入這個檔，不要在裡面匯入設計師程式。從一案直接跳到另一案的同類頁面時，`navigate` 的 state 帶 `freshPage`，`CaseDimensions` 會讓頁面重新開始。
 
