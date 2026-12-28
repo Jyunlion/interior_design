@@ -2337,3 +2337,5 @@ CREATE TABLE IF NOT EXISTS catalog_adjustments (
     changes TEXT NOT NULL,
     undone_at TEXT NOT NULL DEFAULT ''
 );
+
+CREATE INDEX IF NOT EXISTS photos_selection ON photos (selection_id) WHERE selection_id IS NOT NULL;

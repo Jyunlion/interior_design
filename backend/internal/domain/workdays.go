@@ -23,7 +23,7 @@ type WorkCalendar struct {
 }
 
 func NewWorkCalendar(offWeekdays []int, workOnHolidays bool, extraOffDates []string) WorkCalendar {
-	calendar := WorkCalendar{OffWeekdays: append([]int{}, offWeekdays...), OffDates: []OffDay{}}
+	calendar := WorkCalendar{OffWeekdays: append([]int{}, offWeekdays...), OffDates: make([]OffDay, 0, len(taiwanHolidays)+len(extraOffDates))}
 	if !workOnHolidays {
 		for _, holiday := range taiwanHolidays {
 			calendar.OffDates = append(calendar.OffDates, OffDay{Date: holiday.Date, Reason: holiday.Name})
@@ -34,8 +34,12 @@ func NewWorkCalendar(offWeekdays []int, workOnHolidays bool, extraOffDates []str
 			calendar.OffDates = append(calendar.OffDates, OffDay{Date: date, Reason: ExtraOffDayReason})
 		}
 	}
-	slices.SortFunc(calendar.OffDates, func(a, b OffDay) int { return cmp.Compare(a.Date, b.Date) })
+	slices.SortFunc(calendar.OffDates, earlierOffDay)
 	return calendar
+}
+
+func earlierOffDay(a, b OffDay) int {
+	return cmp.Compare(a.Date, b.Date)
 }
 
 func (c WorkCalendar) OffReason(date string) string {
@@ -155,13 +159,16 @@ func datesBetween(start, end string) []string {
 }
 
 func (c WorkCalendar) WithOffDates(days []OffDay) WorkCalendar {
+	if len(days) == 0 && c.OffDates != nil && slices.IsSortedFunc(c.OffDates, earlierOffDay) {
+		return c
+	}
 	merged := WorkCalendar{OffWeekdays: c.OffWeekdays, OffDates: append([]OffDay{}, c.OffDates...)}
 	for _, day := range days {
 		if !slices.ContainsFunc(merged.OffDates, func(existing OffDay) bool { return existing.Date == day.Date }) {
 			merged.OffDates = append(merged.OffDates, day)
 		}
 	}
-	slices.SortFunc(merged.OffDates, func(a, b OffDay) int { return cmp.Compare(a.Date, b.Date) })
+	slices.SortFunc(merged.OffDates, earlierOffDay)
 	return merged
 }
 

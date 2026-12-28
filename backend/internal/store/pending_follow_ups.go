@@ -54,9 +54,10 @@ const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.chang
 
 var selectionReplacedAfter = `(` + selectionBeingChanged + ` OR ` + selectionAnsweredAfter + `)`
 
-var selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + `
-	AND ((newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
-		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
+var newerAnswersLater = `((newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
+		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id)))`
+
+var selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + ` AND ` + newerAnswersLater + `)`
 
 var pendingFollowUpsColumn = `
 	CASE WHEN archived_at IS NULL THEN json_build_object(

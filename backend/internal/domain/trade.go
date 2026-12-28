@@ -22,8 +22,10 @@ var tradeAliases = map[string]string{
 }
 
 func TradeKey(trade string) string {
-	key := strings.Join(strings.Fields(halfWidth(trade)), " ")
-	key = strings.ToLower(key)
+	key := trade
+	if !alreadyPlain(trade) {
+		key = strings.ToLower(strings.Join(strings.Fields(halfWidth(trade)), " "))
+	}
 	for {
 		stripped := stripTradeSuffix(key)
 		if stripped == key {
@@ -35,6 +37,17 @@ func TradeKey(trade string) string {
 		return alias
 	}
 	return key
+}
+
+func alreadyPlain(text string) bool {
+	for _, r := range text {
+		chinese := r >= '\u4E00' && r <= '\u9FFF'
+		lowerOrDigit := r >= 'a' && r <= 'z' || r >= '0' && r <= '9'
+		if !chinese && !lowerOrDigit {
+			return false
+		}
+	}
+	return true
 }
 
 func SameTrade(a, b string) bool {
