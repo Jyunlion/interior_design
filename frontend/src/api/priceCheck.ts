@@ -13,6 +13,7 @@ export type RepricedLine = {
   price: number
   newPrice: number
   ownPrice: boolean
+  usualPrice?: number
   cost: number
   newCost: number
   ownCost: boolean

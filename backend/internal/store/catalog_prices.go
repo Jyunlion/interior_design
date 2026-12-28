@@ -47,3 +47,15 @@ func catalogPricesOf(ctx context.Context, q queryer, items []domain.LineItem) (m
 		})
 	return prices, err
 }
+
+func markCutsToFit(ctx context.Context, tx *Tx, items, saved []domain.LineItem) ([]domain.LineItem, error) {
+	prices, err := catalogPricesOf(ctx, tx, saved)
+	if err != nil {
+		return nil, err
+	}
+	library := map[domain.Product]int64{}
+	for _, item := range saved {
+		library[domain.ProductOf(item)] = prices[catalogKeyOf(item)].price
+	}
+	return domain.MarkCutsToFit(items, saved, library), nil
+}

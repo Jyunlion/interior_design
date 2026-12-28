@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
-import { trialTouched } from '../lib/quoteTrial.ts'
-import { loadLocalTrial } from '../lib/quoteTrialDraft.ts'
+import { loadLocalTrial, trialTouched } from '../lib/quoteTrialDraft.ts'
 
 function QuoteTrialLink({ quoteId, to }: { quoteId: number; to: string }) {
   const kept = loadLocalTrial(quoteId)

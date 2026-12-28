@@ -15,6 +15,7 @@ type PastQuoteItem struct {
 	OldUnitPrice int64 `json:"oldUnitPrice,omitempty"`
 	OneSpace     bool  `json:"oneSpace,omitempty"`
 	FromChange   bool  `json:"fromChange,omitempty"`
+	LoweredPrice int64 `json:"loweredPrice,omitempty"`
 }
 
 type PastQuote struct {
@@ -67,9 +68,14 @@ func reusableItems(scope finalScope, prices map[catalogKey]catalogPrice, quotedA
 		if item.QuantityMilli <= 0 {
 			continue
 		}
-		oldPrice := int64(0)
-		if known, found := prices[catalogKeyOf(item)]; found && known.price > 0 && known.updatedAt.After(quotedAt) {
-			if known.price != item.UnitPrice {
+		oldPrice, loweredPrice := int64(0), int64(0)
+		if item.IsLowered() {
+			loweredPrice = item.UnitPrice
+		}
+		known, found := prices[catalogKeyOf(item)]
+		item = item.AtUsualPrice()
+		if found && known.price > 0 && known.updatedAt.After(quotedAt) {
+			if known.price != item.UnitPrice && loweredPrice == 0 {
 				oldPrice = item.UnitPrice
 			}
 			item = known.applyTo(item)
@@ -80,7 +86,7 @@ func reusableItems(scope finalScope, prices map[catalogKey]catalogPrice, quotedA
 		oneSpace, quantity := item.Space != "", item.QuantityMilli
 		item = item.WithoutListSource()
 		item.Note, item.Space, item.SelectionID, item.QuantityMilli = "", "", 0, 0
-		same := PastQuoteItem{LineItem: item, OldUnitPrice: oldPrice, FromChange: scope.addedByChange(item)}
+		same := PastQuoteItem{LineItem: item, OldUnitPrice: oldPrice, FromChange: scope.addedByChange(item), LoweredPrice: loweredPrice}
 		if at, seen := positions[same]; seen {
 			reusable[at].QuantityMilli += quantity
 			reusable[at].OneSpace = false

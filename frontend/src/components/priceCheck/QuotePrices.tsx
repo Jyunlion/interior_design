@@ -19,6 +19,8 @@ function Line({ line, to }: { line: RepricedLine; to: { price: number; cost: num
         <span className="muted price-line__quantity">
           {formatQuantity(line.quantityMilli)} {line.unit}
         </span>
+        {line.usualPrice && ' '}
+        {line.usualPrice && <span className="muted price-line__quantity">只降給這位客人，平常 {unbrokenMoney(line.usualPrice)}</span>}
       </span>
       <span className="price-line__steps">
         {to.price !== line.price && <PriceStep label="單價" from={line.price} to={to.price} blank="未定價" />}

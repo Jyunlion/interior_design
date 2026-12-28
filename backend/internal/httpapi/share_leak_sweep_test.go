@@ -174,7 +174,7 @@ const (
 )
 
 var commonDeniedKeys = []string{
-	"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "lightKind", "lightAmount", "doorKind", "doorCount", "airconKind", "airconCount", "surfaceKind", "surfaceAmount", "targetMarginPercent", "areaCheck", "margins", "margin", "undatedOut", "notIncluded", "missingCosts",
+	"unitCost", "usualPrice", "usualCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "lightKind", "lightAmount", "doorKind", "doorCount", "airconKind", "airconCount", "surfaceKind", "surfaceAmount", "targetMarginPercent", "areaCheck", "margins", "margin", "undatedOut", "notIncluded", "missingCosts",
 	"expenses", "expenseTotal", "expenseId", "expenseIds", "unpaidExpenses",
 	"lastRemindedAt", "remindCount", "lineSentAt", "weeklyReport",
 	"notes", "clientPhone", "crewPhone", "crewMemo", "designerMemo", "track", "record", "lastMemo",
@@ -406,6 +406,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &quote)
 	costed := item("水電", "全室配線", "式", 1000, 400000)
 	costed["unitCost"], costed["space"], costed["outletKind"], costed["outletCount"] = 271828, value(canaryRoom), "雙插", 12
+	costed["usualPrice"], costed["usualCost"] = 414213, 314159
 	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{costed, cabinetItem("系統櫃 高櫃", 8, 240)}}, http.StatusOK, &quote)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
 	tc.remindQuote(quote.ID, http.StatusOK)
@@ -414,7 +415,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	var order store.ChangeOrder
 	changed := item("木作", "追加層板", "式", 1000, 30000)
-	changed["unitCost"] = 271828
+	changed["unitCost"], changed["usualPrice"], changed["usualCost"] = 271828, 41421, 314159
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": "追加層板", "items": []map[string]any{changed}}, http.StatusCreated, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/reminded", order.ID), nil, http.StatusOK, nil)

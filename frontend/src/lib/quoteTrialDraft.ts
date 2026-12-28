@@ -1,6 +1,12 @@
 import { clear } from './localDrafts.ts'
-import { maxTradeCut, type QuoteTrial, type TrialEdit } from './quoteTrial.ts'
+import type { QuoteTrial, TrialEdit } from './quoteTrial.ts'
 import { isFields, load, store } from './deviceStore.ts'
+
+export const maxTradeCut = 50
+
+export function trialTouched({ edits, cuts, discount }: QuoteTrial): boolean {
+  return Object.keys(edits).length > 0 || Object.keys(cuts).length > 0 || discount !== null
+}
 
 const trialKey = (quoteId: number) => `quoteTrial:${quoteId}`
 

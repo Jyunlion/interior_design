@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { draftAmount, toDraftItems, type DraftItem } from './items.ts'
-import { changeOf, costAtSameRate, discountToFit, lostCosts, marginChange, newTrial, postponedItems, triedDrafts, tryQuote, withCut, withCutCost, withEdit, withTax, type QuoteTrial, type TrialBase } from './quoteTrial.ts'
+import { draftAmount, toDraftItems, toLineItems, type DraftItem } from './items.ts'
+import { knownMargin } from './knownMargin.ts'
+import { changeOf, costAtSameRate, discountToFit, loweredItems, lostCosts, newTrial, postponedItems, triedDrafts, tryQuote, withCut, withCutCost, withEdit, withTax, type QuoteTrial, type TrialBase } from './quoteTrial.ts'
 import { loadLocalTrial, saveLocalTrial } from './quoteTrialDraft.ts'
 import { quoteAmounts } from './tax.ts'
 
@@ -89,18 +90,15 @@ describe('discountToFit', () => {
 })
 
 describe('margin', () => {
-  it('says what a line takes with it, and nothing when its cost is unknown', () => {
+  it('counts every price and the discount like the quote page, also without a cost', () => {
     const result = tryQuote(base, edited([key('電視牆', '客廳'), { how: 'drop' }], [key('全室油漆', '', 1, '油漆'), { how: 'drop' }]))
-    expect(marginChange(result.lines[1])).toBe(-30_001)
-    expect(marginChange(result.lines[4])).toBeNull()
     expect([result.margin.before.missingCost, result.margin.after.missingCost]).toEqual([1, 0])
     const { discount, designCredit } = result.after
     expect(result.margin.after.revenue).toBe(203_333 + 102_000 + 85_000 - discount - designCredit)
   })
 
-  it('leaves the lines without a cost out, together with their share of the discount', () => {
-    const { before } = tryQuote({ ...base, drafts: lines(['木作', '櫃', 1, 30_000, 20_000], ['油漆', '牆', 1, 10_000]), discount: 1_002, designCredit: 0 }, newTrial(0)).margin
-    expect(before).toEqual({ revenue: 30_000 - 752, cost: 20_000, items: 1, missingCost: 1, missingTrades: ['油漆'] })
+  it('leaves the lines without a cost out of the known part, together with their share of the discount', () => {
+    expect(knownMargin(lines(['木作', '櫃', 1, 30_000, 20_000], ['油漆', '牆', 1, 10_000]), 1_002)).toEqual({ revenue: 30_000 - 752, cost: 20_000, items: 1 })
   })
 })
 
@@ -150,6 +148,34 @@ describe('the cost of a line whose price changed', () => {
     expect(costs(withCutCost(cut, '木作', 'same-rate'))).toEqual(['44999', '5400', '5400'])
     expect(costs(withCutCost(cut, '木作', 'unknown'))).toEqual(['', '', ''])
     expect(costs(withCutCost(withCutCost(cut, '木作', 'unknown'), '木作', null))).toEqual(['50000', '6000', '6000'])
+  })
+})
+
+describe('a price lowered for this client', () => {
+  const wardrobe = key('衣櫃', '主臥')
+  const sent = (trial: QuoteTrial, from = base) => toLineItems(triedDrafts(from, trial)).items.map(({ unitPrice, usualPrice, usualCost }) => [unitPrice, usualPrice, usualCost])
+
+  it('remembers the usual one for a whole trade and for one line', () => {
+    const trial = withCut(edited([wardrobe, { ...changeOf(drafts[2]), unitPrice: '8000' }]), '木作', 10)
+    expect(sent(trial)).toEqual([[203_333, undefined, undefined], [72_000, 80_001, undefined], [8_000, 8_500, undefined], [7_650, 8_500, undefined], [1_237, undefined, undefined]])
+    expect(loweredItems(tryQuote(base, trial))).toBe(3)
+  })
+
+  it('keeps the first usual price when it is lowered again, and drops it when it goes back', () => {
+    const once = { ...base, drafts: triedDrafts(base, withCut(edited(), '木作', 10)) }
+    expect(sent(withCut(edited(), '木作', 10), once)[2]).toEqual([6_890, 8_500, undefined])
+    expect(sent(edited([wardrobe, { ...changeOf(once.drafts[2]), unitPrice: '8500' }]), once)[2]).toEqual([8_500, undefined, undefined])
+  })
+
+  it('is an ordinary price for another specification or only another quantity', () => {
+    expect(sent(edited([wardrobe, { ...changeOf(drafts[2]), unitPrice: '6000', brandModel: '國產板' }]))[2]).toEqual([6_000, undefined, undefined])
+    expect(sent(edited([wardrobe, { ...changeOf(drafts[2]), quantity: '6' }]))[2]).toEqual([8_500, undefined, undefined])
+  })
+
+  it('marks a cost that was only guessed', () => {
+    expect(sent(withCutCost(withCut(edited(), '木作', 10), '木作', 'same-rate'))[2]).toEqual([7_650, 8_500, 6_000])
+    expect(sent(edited([wardrobe, { ...changeOf(drafts[2]), unitPrice: '8000', cost: 'same-rate' }]))[2]).toEqual([8_000, 8_500, 6_000])
+    expect(sent(edited([wardrobe, { ...changeOf(drafts[2]), unitPrice: '8000', cost: 'typed', unitCost: '5500' }]))[2]).toEqual([8_000, 8_500, undefined])
   })
 })
 

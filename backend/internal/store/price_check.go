@@ -241,6 +241,9 @@ func withRepricedLines(items []domain.LineItem, lines []RepriceLine) ([]domain.L
 		if item.Name != line.Name || item.UnitPrice != line.Price || item.UnitCost != line.Cost {
 			return nil, errQuoteMoved
 		}
+		if line.NewCost != line.Cost {
+			item.UsualCost = 0
+		}
 		item.UnitPrice, item.UnitCost = line.NewPrice, line.NewCost
 	}
 	return repriced, nil

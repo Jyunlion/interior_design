@@ -7,7 +7,7 @@ import { wrongCells } from './itemIssues.ts'
 import { toDraftItems, toLineItems, type DraftItem } from './items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from './localDrafts.ts'
 import { withLeftOut, type GoneItem } from './leftOut.ts'
-import { lostCosts, postponedItems, triedDrafts, tryQuote, type QuoteTrial, type TrialBase, type TrialResult } from './quoteTrial.ts'
+import { loweredItems, lostCosts, postponedItems, triedDrafts, tryQuote, type QuoteTrial, type TrialBase, type TrialResult } from './quoteTrial.ts'
 import { clearLocalTrial } from './quoteTrialDraft.ts'
 import { quotesApi } from '../api/quotes.ts'
 
@@ -44,7 +44,7 @@ function appliedNotice(result: TrialResult, { proposed, unwritten }: Written): s
   const uncosted = lostCosts(result)
   const later = steps.find(({ kind }) => kind === 'later')?.count ?? 0
   const change = before.total - after.total
-  return [`已照試算改好，${change >= 0 ? '少' : '多'} ${formatMoney(Math.abs(change))}`, later > 0 ? `${later} 項留在案件的「之後再做」` : '', uncosted > 0 ? `${uncosted} 項的成本還沒填` : '', proposed > 0 ? `「不含這些」多了 ${proposed} 條待確認` : '', unwritten > 0 ? `還有 ${unwritten} 項寫不下，請自己補` : ''].filter(Boolean).join('，')
+  return [`已照試算改好，${change >= 0 ? '少' : '多'} ${formatMoney(Math.abs(change))}`, later > 0 ? `${later} 項留在案件的「之後再做」` : '', uncosted > 0 ? `${uncosted} 項的成本還沒填` : '', loweredItems(result) > 0 ? '降的單價只算這位客人，項目庫不變' : '', proposed > 0 ? `「不含這些」多了 ${proposed} 條待確認` : '', unwritten > 0 ? `還有 ${unwritten} 項寫不下，請自己補` : ''].filter(Boolean).join('，')
 }
 
 export async function rewriteQuote(quote: Quote, rewrite: (target: Quote, content: TrialContent) => TrialContent): Promise<{ quote: Quote; saved: boolean }> {

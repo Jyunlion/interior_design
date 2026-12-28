@@ -35,6 +35,9 @@ type LineItem struct {
 	SelectionDelta      int64  `json:"selectionDelta,omitempty"`
 	SelectionUnitDelta  int64  `json:"selectionUnitDelta,omitempty"`
 	SelectionSpecBefore string `json:"selectionSpecBefore,omitempty"`
+
+	UsualPrice int64 `json:"usualPrice,omitempty"`
+	UsualCost  int64 `json:"usualCost,omitempty"`
 }
 
 func (item LineItem) IsSelectionDifference() bool {

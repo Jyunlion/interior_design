@@ -114,6 +114,10 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.PhotoDimensions = []store.PhotoDimensions{}
 	for i := range records.Quotes {
 		records.Quotes[i].LeftOut = nil
+		withoutOneClientPrices(records.Quotes[i].Items)
+	}
+	for i := range records.ChangeOrders {
+		withoutOneClientPrices(records.ChangeOrders[i].Items)
 	}
 	for i := range records.Selections {
 		records.Selections[i].Seen = nil
@@ -176,6 +180,12 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func withoutOneClientPrices(items []store.LineItemView) {
+	for i := range items {
+		items[i].UsualPrice, items[i].UsualCost = 0, 0
+	}
 }
 
 func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSummary) {

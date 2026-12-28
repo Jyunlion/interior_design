@@ -3,7 +3,7 @@ import { normalizedName } from './catalogSuggestions.ts'
 import { formatMoney, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { wholeHome } from './clientList.ts'
 import { maxItemSpace, unassignedSpace } from './itemSpaces.ts'
-import { draftAmount, insertInSiteOrder, itemProblem, toDraftItems, type DraftItem } from './items.ts'
+import { draftAmount, insertInSiteOrder, itemProblem, productKey, toDraftItems, usualPriceOf, type DraftItem } from './items.ts'
 import { rowsOf, type MaterialPlace } from './materialWall.ts'
 import { priceOwed } from './selections.ts'
 import { exactUnitPrice } from './selectionSwap.ts'
@@ -54,6 +54,11 @@ function isDifferenceLine({ selectionId, selectionPrice }: DraftItem, { replaced
   return selectionPrice?.unitDelta === 0 && [...replaced, selection].some(({ id }) => id === selectionId)
 }
 
+function movedUsual(before: DraftItem, after: DraftItem, delta: number): DraftItem {
+  const usual = usualPriceOf(before)
+  return usual > 0 ? { ...after, usual: { price: usual + delta, of: productKey(after) } } : after
+}
+
 export function withoutPick(drafts: DraftItem[], { replaced, selection }: QuotePick): DraftItem[] {
   const specs = new Map([...replaced, selection].map(({ id, spec }) => [id, spec]))
   return drafts.flatMap((draft) => {
@@ -66,7 +71,7 @@ export function withoutPick(drafts: DraftItem[], { replaced, selection }: QuoteP
     }
     const { selectionId: _, selectionPrice: __, ...plain } = draft
     const price = Math.max((parseMoney(draft.unitPrice) ?? 0) - selectionPrice.unitDelta, 0)
-    return [{ ...plain, unitPrice: String(price), brandModel: draft.brandModel === specs.get(selectionId) ? selectionPrice.specBefore : draft.brandModel }]
+    return [movedUsual(draft, { ...plain, unitPrice: String(price), brandModel: draft.brandModel === specs.get(selectionId) ? selectionPrice.specBefore : draft.brandModel }, -selectionPrice.unitDelta)]
   })
 }
 
@@ -150,13 +155,17 @@ export function draftsWithPick(drafts: DraftItem[], pick: QuotePick, spotKey: st
   const spot = quoteSpots(drafts, pick).find(({ key }) => key === spotKey)
   return cleaned.map((line) =>
     line.key === spot?.key
-      ? {
-          ...line,
-          unitPrice: String((parseMoney(line.unitPrice) ?? 0) + spot.unitDelta),
-          brandModel: pick.selection.spec,
-          selectionId: pick.selection.id,
-          selectionPrice: { delta: pick.target, unitDelta: spot.unitDelta, specBefore: line.brandModel },
-        }
+      ? movedUsual(
+          line,
+          {
+            ...line,
+            unitPrice: String((parseMoney(line.unitPrice) ?? 0) + spot.unitDelta),
+            brandModel: pick.selection.spec,
+            selectionId: pick.selection.id,
+            selectionPrice: { delta: pick.target, unitDelta: spot.unitDelta, specBefore: line.brandModel },
+          },
+          spot.unitDelta,
+        )
       : line,
   )
 }

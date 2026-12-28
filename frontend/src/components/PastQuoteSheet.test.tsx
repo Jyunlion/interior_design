@@ -68,6 +68,17 @@ describe('adding from a past case', () => {
   })
 })
 
+describe('a past price that was lowered for one client', () => {
+  it('comes back at the usual price and says so', async () => {
+    serve([source], { ...past, items: [{ ...line('木作', '衣櫃', '組'), loweredPrice: 1800 }] })
+    render(<Harness initial={[]} start />)
+    fireEvent.click(within(await screen.findByRole('region', { name: '過去的案件' })).getByRole('button', { name: /永和陳宅/ }))
+    const sheet = within(screen.getByRole('dialog', { name: '從過去的案件加入' }))
+    expect(await sheet.findByText(/那次只降給那位客人 NT\$\s1,800，帶平常價 NT\$\s2,000/)).toBeInTheDocument()
+    expect(sheet.getByText(/1 項降過價的帶平常價/)).toBeInTheDocument()
+  })
+})
+
 describe('starting an empty quote', () => {
   it('offers the most similar case first, brings it in converted, and can undo it', async () => {
     serve([source, closest])

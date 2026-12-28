@@ -1,8 +1,9 @@
 import { memo } from 'react'
 import type { CatalogItem } from '../../api/types.ts'
+import { formatMoney } from '../../lib/format.ts'
 import { amountText, cellIssue, cellPatch, cellText, checkedFields, gridFieldNames, isCheckedField, type GridField } from '../../lib/itemGrid.ts'
 import { discountHint, fieldIssue, isNegative } from '../../lib/itemIssues.ts'
-import { draftAmount, isUnpriced, lacksQuantity, listDetailOf, type DraftItem, type ItemField } from '../../lib/items.ts'
+import { draftAmount, isUnpriced, lacksQuantity, listDetailOf, usualPriceOf, type DraftItem, type ItemField } from '../../lib/items.ts'
 import { maxItemSpace } from '../../lib/itemSpaces.ts'
 import ItemActionsMenu, { type ItemAction } from '../ItemActionsMenu.tsx'
 import ItemNameField from '../ItemNameField.tsx'
@@ -42,6 +43,7 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
   const issues = checkedFields.map((field) => ({ field, text: cellIssue(item, field, allowDeduction) })).filter(({ text }) => text)
   const alertText = alerted ? fieldIssue(item, alerted, allowDeduction) : ''
   const detail = listDetailOf(item)
+  const usual = usualPriceOf(item)
   const notesId = `${id}-notes`
   const messages = [...new Set([alertText, ...issues.map(({ text }) => text)].filter(Boolean))]
   const toDiscount = isNegative(item, 'unitPrice') || isNegative(item, 'quantity') ? onDiscount : undefined
@@ -115,11 +117,12 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
   const inputs = fields.map((field) => (
     <td key={field} data-field={field} className={cellState(field)}>
       {cell(field)}
-      {field === 'name' && (flagged || item.deduction || detail || messages.length > 0) && (
+      {field === 'name' && (flagged || item.deduction || detail || usual > 0 || messages.length > 0) && (
         <div id={notesId} className="items-grid__notes">
           {item.deduction && <span className="badge badge--warning">減項</span>}
           {flagged && <span className="badge badge--warning">請檢查數量</span>}
           {detail && <span className="items-grid__detail">{listDetailText(detail)}</span>}
+          {usual > 0 && <span className="items-grid__detail">只降給這位客人，平常 {formatMoney(usual)}</span>}
           {messages.map((text) => (
             <span key={text} className={text === alertText ? 'items-grid__issue items-grid__issue--shown' : 'items-grid__issue'}>
               {toDiscount ? text.replace(`，${discountHint}`, '') : text}

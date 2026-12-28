@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -13,12 +14,19 @@ type namedAmount struct {
 	amount int64
 }
 
+type productAmount struct {
+	product domain.Product
+	amount  int64
+}
+
 type knownPriceDates struct {
 	prices, costs map[namedAmount]string
+
+	usualPrices, usualCosts map[productAmount]int64
 }
 
 func noPriceDates() knownPriceDates {
-	return knownPriceDates{prices: map[namedAmount]string{}, costs: map[namedAmount]string{}}
+	return knownPriceDates{prices: map[namedAmount]string{}, costs: map[namedAmount]string{}, usualPrices: map[productAmount]int64{}, usualCosts: map[productAmount]int64{}}
 }
 
 func (known knownPriceDates) add(name string, price, cost int64, dates priceDates) {
@@ -26,12 +34,39 @@ func (known knownPriceDates) add(name string, price, cost int64, dates priceDate
 	known.costs[namedAmount{name, cost}] = max(known.costs[namedAmount{name, cost}], dates.cost)
 }
 
+func (known knownPriceDates) addLine(item domain.LineItem, dates priceDates) {
+	known.add(item.Name, item.UnitPrice, item.UnitCost, dates)
+	if item.UsualPrice > 0 {
+		known.add(item.Name, item.UsualPrice, item.UnitCost, dates)
+	}
+	if item.UsualCost > 0 {
+		known.add(item.Name, item.UnitPrice, item.UsualCost, dates)
+		known.usualCosts[productAmount{domain.ProductOf(item), item.UnitCost}] = item.UsualCost
+	}
+	if item.IsLowered() {
+		known.usualPrices[productAmount{domain.ProductOf(item), item.UnitPrice}] = item.UsualPrice
+	}
+}
+
+func (known knownPriceDates) withUsualPrices(items []domain.LineItem) []domain.LineItem {
+	marked := slices.Clone(items)
+	for i, item := range marked {
+		if item.UsualPrice == 0 {
+			marked[i].UsualPrice = known.usualPrices[productAmount{domain.ProductOf(item), item.UnitPrice}]
+		}
+		if item.UsualCost == 0 {
+			marked[i].UsualCost = known.usualCosts[productAmount{domain.ProductOf(item), item.UnitCost}]
+		}
+	}
+	return marked
+}
+
 func (known knownPriceDates) of(item domain.LineItem, now string) priceDates {
 	dates := priceDates{price: now, cost: now}
-	if set, found := known.prices[namedAmount{item.Name, item.UnitPrice}]; found {
+	if set, found := known.prices[namedAmount{item.Name, item.LibraryPrice()}]; found {
 		dates.price = set
 	}
-	if set, found := known.costs[namedAmount{item.Name, item.UnitCost}]; found {
+	if set, found := known.costs[namedAmount{item.Name, item.LibraryCost()}]; found {
 		dates.cost = set
 	}
 	return dates
@@ -60,17 +95,16 @@ func readPriceDates(ctx context.Context, tx *Tx, where string, args ...any) (kno
 		return known, nil
 	}
 	err := eachRow(ctx, tx, "price dates",
-		`SELECT li.name, li.unit_price, li.unit_cost, COALESCE(NULLIF(li.price_set_at, ''), q.created_at, o.created_at, ''), COALESCE(NULLIF(li.cost_set_at, ''), q.created_at, o.created_at, '')
+		`SELECT li.name, li.unit, li.brand_model, li.unit_price, li.usual_price, li.unit_cost, li.usual_cost, COALESCE(NULLIF(li.price_set_at, ''), q.created_at, o.created_at, ''), COALESCE(NULLIF(li.cost_set_at, ''), q.created_at, o.created_at, '')
 		 FROM line_items li
 		 LEFT JOIN quotes q ON li.owner_kind = '`+string(ownerQuote)+`' AND q.id = li.owner_id
 		 LEFT JOIN change_orders o ON li.owner_kind = '`+string(ownerChangeOrder)+`' AND o.id = li.owner_id
 		 WHERE `+where, args,
 		func(row rowScanner) error {
-			var name string
-			var price, cost int64
+			var item domain.LineItem
 			var dates priceDates
-			err := row.Scan(&name, &price, &cost, &dates.price, &dates.cost)
-			known.add(name, price, cost, dates)
+			err := row.Scan(&item.Name, &item.Unit, &item.BrandModel, &item.UnitPrice, &item.UsualPrice, &item.UnitCost, &item.UsualCost, &dates.price, &dates.cost)
+			known.addLine(item, dates)
 			return err
 		})
 	return known, err

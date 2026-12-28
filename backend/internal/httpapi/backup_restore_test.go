@@ -411,6 +411,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	ceiling := item("木作", "平釘天花板", "坪", 30000, 3800)
 	ceiling["space"] = "主臥"
+	ceiling["usualPrice"], ceiling["unitCost"], ceiling["usualCost"] = 9999, 2345, 2600
 	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), ceiling)
 	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
 		tc.t.Fatal("seed needs a quote with an area check")
@@ -661,6 +662,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["line_items"], "space", "主臥") {
 		t.Fatal("seed data must include a quote line that belongs to a room")
+	}
+	if !anyRowMatches(t, tables["line_items"], "usual_price", func(usual any) bool { return usual == float64(9999) }) || !anyRowMatches(t, tables["line_items"], "usual_cost", func(cost any) bool { return cost == float64(2600) }) {
+		t.Fatal("seed data must include a line lowered for one client with a guessed cost")
 	}
 	if !anyRowHas(t, tables["line_items"], "selection_id") || !anyRowHas(t, tables["selection_take_backs"], "change_order_id") {
 		t.Fatal("seed data must include a change order line made from a selection and one the client took back")

@@ -1,41 +1,47 @@
-import { signedAmount } from '../../lib/budgetGap.ts'
-import { tradeName } from '../../lib/caseProfit.ts'
-import { expectedMargin, marginTitle, quotedMarginName } from '../../lib/expenses.ts'
-import type { KnownMargin } from '../../lib/knownMargin.ts'
-import type { TrialResult } from '../../lib/quoteTrial.ts'
+import { uncostedItemsText } from '../../lib/caseProfit.ts'
+import { marginTitle, quotedMarginName, type ExpectedMargin } from '../../lib/expenses.ts'
+import { knownMarginText, lowestPercent } from '../../lib/knownMargin.ts'
 import { useTargetMargin } from '../../lib/targetMargin.ts'
+import { profitMoveText, type TrialMarginFigures } from '../../lib/trialMargin.ts'
 import Money from '../Money.tsx'
 
-const marginOf = ({ revenue, cost }: KnownMargin) => (cost > 0 ? expectedMargin(revenue, cost, false) : null)
+const percentText = ({ atMost, percent }: ExpectedMargin) => `${atMost ? '最多' : ''} ${percent}%`
 
-function TrialMargin({ margin }: { margin: TrialResult['margin'] }) {
+function TrialMargin({ margin: { before, after, assumed, costsAwaited, move } }: { margin: TrialMarginFigures }) {
   const target = useTargetMargin()
-  const [before, after] = [marginOf(margin.before), marginOf(margin.after)]
-  const { missingCost, missingTrades } = margin.after
-  const moved = after && before && missingCost === 0 && margin.before.missingCost === 0 ? after.amount - before.amount : 0
+  const shown = costsAwaited > 0 && assumed.margin ? assumed : after
+  const { margin, missingCost, missingTrades } = shown
+  const awaited = shown === assumed && shown !== after
+  const looksHigher = missingCost > 0 && (margin?.percent ?? 0) > (before.margin?.percent ?? Infinity)
+  const sameCost = awaited || move.assumesCost ? '成本沒變的話' : ''
+  const moved = profitMoveText(move)
   return (
     <div className="trial-margin" role="group" aria-label={quotedMarginName}>
-      {after ? (
+      {margin ? (
         <p>
           <strong>
-            {marginTitle(quotedMarginName, after)} <Money amount={after.amount} />
+            {awaited && `${sameCost}，`}
+            {marginTitle(quotedMarginName, margin)} <Money amount={margin.amount} />
           </strong>
-          {before && before.percent !== null && (
-            <span>
-              原本 {before.percent}%{moved !== 0 && `，${signedAmount(moved)}`}
-            </span>
-          )}
+          <span>{[before.margin && `原本${percentText(before.margin)}`, moved && `${awaited ? '' : sameCost}${moved}`].filter(Boolean).join('，')}</span>
         </p>
       ) : (
         <p>{missingCost > 0 ? '項目都還沒有成本，算不出毛利' : '算不出毛利'}</p>
       )}
       <p role="status">
-        {after && after.percent !== null && after.percent < target && <strong className="trial-margin__low">低於目標 {target}%</strong>}
-        {after && missingCost > 0 && (
+        {lowestPercent(shown) < target && <strong className="trial-margin__low">低於目標 {target}%</strong>}
+        {awaited && (
           <span className="text-warning">
-            {missingCost} 項沒有成本，沒算進去：{[...new Set(missingTrades.map(tradeName))].join('、')}
+            {costsAwaited} 項的新成本還不知道{after.margin && `，放進報價後會先寫${percentText(after.margin)}`}
           </span>
         )}
+        {margin && !awaited && missingCost > 0 && (
+          <span className="text-warning">
+            {uncostedItemsText(missingCost, missingTrades)}
+            {looksHigher && '，比例變高不算多賺'}
+          </span>
+        )}
+        {!awaited && <span>{knownMarginText(shown)}</span>}
       </p>
     </div>
   )

@@ -25,6 +25,8 @@ export type LineItem = {
   selectionDelta?: number
   selectionUnitDelta?: number
   selectionSpecBefore?: string
+  usualPrice?: number
+  usualCost?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -1415,7 +1417,7 @@ export type QuoteSource = {
   rank: number
 }
 
-export type PastQuoteItem = LineItem & { oldUnitPrice?: number; oneSpace?: boolean; fromChange?: boolean }
+export type PastQuoteItem = LineItem & { oldUnitPrice?: number; loweredPrice?: number; oneSpace?: boolean; fromChange?: boolean }
 
 export type PastQuote = {
   areaPing: number

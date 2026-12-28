@@ -25,6 +25,13 @@ describe('putting a chosen material into the quote', () => {
     expect(toDraftItems(toLineItems(after).items)[0].selectionPrice).toEqual({ delta: 12_000, unitDelta: 1200, specBefore: '超耐磨' })
   })
 
+  it('keeps a row that was lowered for this client lowered by the same amount', () => {
+    const drafts = toDraftItems([line({ unitPrice: 3600, usualPrice: 4000 })])
+    const picked = draftsWithPick(drafts, pickOf(chosen(1)), drafts[0].key)
+    expect(toLineItems(picked).items[0]).toMatchObject({ unitPrice: 4800, usualPrice: 5200, brandModel: '海島型' })
+    expect(toLineItems(draftsWithPick(picked, pickOf(chosen(1), 0), '')).items).toEqual([line({ unitPrice: 3600, usualPrice: 4000 })])
+  })
+
   it('adds a row of its own when no row matches, several match or the price would not come out exactly', () => {
     const lamp = pickOf(chosen(1, { item: '主燈', trade: '燈具', priceDelta: 8600 }))
     const drafts = toDraftItems([line({}), wall])

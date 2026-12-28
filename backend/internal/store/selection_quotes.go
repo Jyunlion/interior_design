@@ -95,11 +95,7 @@ func without(ids, removed []int64) []int64 {
 	return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return slices.Contains(removed, id) })
 }
 
-func (s *Store) placeSelectionPrices(ctx context.Context, tx *Tx, caseID, quoteID int64, items []domain.LineItem) ([]domain.LineItem, error) {
-	saved, err := loadItems(ctx, tx, ownerQuote, quoteID)
-	if err != nil {
-		return nil, err
-	}
+func (s *Store) placeSelectionPrices(ctx context.Context, tx *Tx, caseID int64, saved, items []domain.LineItem) ([]domain.LineItem, error) {
 	before, after := quotedSelectionIDs(saved), quotedSelectionIDs(items)
 	if len(before)+len(after) == 0 {
 		return items, nil
