@@ -29,6 +29,19 @@ const (
 	CabinetWall CabinetForm = "吊櫃"
 )
 
+type CabinetHolds string
+
+const (
+	HoldsClothes    CabinetHolds = "clothes"
+	HoldsHanging    CabinetHolds = "hanging"
+	HoldsFolded     CabinetHolds = "folded"
+	HoldsShoes      CabinetHolds = "shoes"
+	HoldsBooks      CabinetHolds = "books"
+	HoldsBedding    CabinetHolds = "bedding"
+	HoldsAppliances CabinetHolds = "appliances"
+	HoldsOther      CabinetHolds = "other"
+)
+
 const (
 	maxCabinetNameRunes  = 30
 	maxCabinetGroupRunes = 20
@@ -43,6 +56,8 @@ var (
 	cabinetKinds    = []CabinetKind{CabinetSystem, CabinetCarpentry, CabinetKitchen}
 	kindsOfOneMaker = []CabinetKind{CabinetSystem, CabinetKitchen}
 	cabinetForms    = []CabinetForm{CabinetTall, CabinetMid, CabinetLow, CabinetWall}
+
+	AllCabinetHolds = []CabinetHolds{HoldsClothes, HoldsHanging, HoldsFolded, HoldsShoes, HoldsBooks, HoldsBedding, HoldsAppliances, HoldsOther}
 )
 
 var _ clientListItem[CabinetLine] = Cabinet{}
@@ -55,7 +70,7 @@ var cabinetList = clientList[Cabinet, CabinetLine]{
 	insert:  insertCabinets,
 }
 
-const cabinetSpecColumns = `space, name, kind, form, width_cm, depth_cm, height_cm, to_ceiling, door, board, hardware, interior, note`
+const cabinetSpecColumns = `space, name, kind, form, width_cm, depth_cm, height_cm, to_ceiling, door, board, hardware, interior, note, holds`
 
 type CabinetSpec struct {
 	Space     string      `json:"space"`
@@ -71,6 +86,8 @@ type CabinetSpec struct {
 	Hardware  string      `json:"hardware"`
 	Interior  string      `json:"interior"`
 	Note      string      `json:"note"`
+
+	Holds CabinetHolds `json:"holds,omitempty"`
 }
 
 type CabinetsInput struct {
@@ -127,10 +144,16 @@ func (spec CabinetSpec) normalized() (CabinetSpec, error) {
 		return spec, fmt.Errorf("%w: unknown cabinet kind", ErrInvalid)
 	case !slices.Contains(cabinetForms, spec.Form):
 		return spec, fmt.Errorf("%w: unknown cabinet form", ErrInvalid)
+	case !spec.Holds.known():
+		return spec, fmt.Errorf("%w: unknown cabinet use", ErrInvalid)
 	case !validCabinetSize(spec.WidthCm, maxCabinetWidthCm) || !validCabinetSize(spec.DepthCm, maxCabinetDepthCm) || !validCabinetSize(spec.HeightCm, maxCabinetHeightCm):
 		return spec, fmt.Errorf("%w: cabinet size is out of range", ErrInvalid)
 	}
 	return spec, spec.checkTexts()
+}
+
+func (holds CabinetHolds) known() bool {
+	return holds == "" || slices.Contains(AllCabinetHolds, holds)
 }
 
 func (spec CabinetSpec) checkTexts() error {
@@ -157,7 +180,9 @@ func (cabinet Cabinet) itemID() int64 {
 }
 
 func (cabinet Cabinet) line() CabinetLine {
-	return CabinetLine{ID: cabinet.ID, CabinetSpec: cabinet.CabinetSpec, ClientNote: cabinet.ClientNote, AddedByClient: cabinet.AddedByClient}
+	agreed := cabinet.CabinetSpec
+	agreed.Holds = ""
+	return CabinetLine{ID: cabinet.ID, CabinetSpec: agreed, ClientNote: cabinet.ClientNote, AddedByClient: cabinet.AddedByClient}
 }
 
 func (line CabinetLine) lineID() int64 {
@@ -196,7 +221,7 @@ func (line CabinetLine) shownContent() string {
 }
 
 func (spec CabinetSpec) values() []any {
-	return []any{spec.Space, spec.Name, spec.Kind, spec.Form, spec.WidthCm, spec.DepthCm, spec.HeightCm, spec.ToCeiling, spec.Door, spec.Board, spec.Hardware, spec.Interior, spec.Note}
+	return []any{spec.Space, spec.Name, spec.Kind, spec.Form, spec.WidthCm, spec.DepthCm, spec.HeightCm, spec.ToCeiling, spec.Door, spec.Board, spec.Hardware, spec.Interior, spec.Note, spec.Holds}
 }
 
 func scanCabinet(row rowScanner) (Cabinet, error) {
@@ -204,7 +229,7 @@ func scanCabinet(row rowScanner) (Cabinet, error) {
 	var width, depth, height sql.NullInt64
 	var createdAt string
 	if err := row.Scan(&cabinet.ID, &cabinet.CaseID, &cabinet.Space, &cabinet.Name, &cabinet.Kind, &cabinet.Form, &width, &depth, &height, &cabinet.ToCeiling,
-		&cabinet.Door, &cabinet.Board, &cabinet.Hardware, &cabinet.Interior, &cabinet.Note, &cabinet.ClientNote, &cabinet.AddedByClient, &cabinet.NeedsReview, &createdAt); err != nil {
+		&cabinet.Door, &cabinet.Board, &cabinet.Hardware, &cabinet.Interior, &cabinet.Note, &cabinet.Holds, &cabinet.ClientNote, &cabinet.AddedByClient, &cabinet.NeedsReview, &createdAt); err != nil {
 		return Cabinet{}, err
 	}
 	cabinet.WidthCm, cabinet.DepthCm, cabinet.HeightCm = nullableInt(width), nullableInt(depth), nullableInt(height)
@@ -229,14 +254,24 @@ func (s *Store) CabinetSources(ctx context.Context, caseID int64) ([]ListSource,
 	return cabinetList.sources(ctx, s, caseID)
 }
 
+func withCurrentHolds(state clientListState[Cabinet, CabinetLine], view ClientCabinets) ClientCabinets {
+	view.Lines = slices.Clone(view.Lines)
+	for i, line := range view.Lines {
+		if index := state.index(line.ID); index >= 0 && state.items[index].line().agreedContent() == line.agreedContent() {
+			view.Lines[i].Holds = state.items[index].Holds
+		}
+	}
+	return view
+}
+
 func (s *Store) ClientCabinets(ctx context.Context, caseID int64) (ClientCabinets, error) {
 	state, err := cabinetList.load(ctx, s.db, caseID)
-	return state.clientView(), err
+	return withCurrentHolds(state, state.clientView()), err
 }
 
 func (s *Store) PreviewCabinets(ctx context.Context, caseID int64) (ClientCabinets, error) {
 	state, err := cabinetList.load(ctx, s.db, caseID)
-	return state.preview(), err
+	return withCurrentHolds(state, state.preview()), err
 }
 
 func (s *Store) cabinetsAfter(ctx context.Context, caseID int64, err error) (CabinetList, error) {
@@ -263,13 +298,13 @@ func insertCabinets(ctx context.Context, tx *Tx, caseID int64, lines []CabinetLi
 	for i, line := range lines {
 		rows[i] = append(append([]any{caseID}, line.values()...), line.AddedByClient, line.AddedByClient, now)
 	}
-	return addRows(ctx, tx, "cabinets", `case_cabinets (case_id, `+cabinetSpecColumns+`, added_by_client, needs_review, created_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
+	return addRows(ctx, tx, "cabinets", `case_cabinets (case_id, `+cabinetSpecColumns+`, added_by_client, needs_review, created_at)`, `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows)
 }
 
 func restoreCabinet(ctx context.Context, tx *Tx, caseID int64, line CabinetLine, now string) error {
 	args := append(append([]any{line.ID, caseID}, line.values()...), line.ClientNote, line.AddedByClient, now)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO case_cabinets (id, case_id, `+cabinetSpecColumns+`, client_note, added_by_client, needs_review, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)`, args...); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)`, args...); err != nil {
 		return fmt.Errorf("restore cabinet: %w", err)
 	}
 	return nil
@@ -284,7 +319,7 @@ func (s *Store) UpdateCabinet(ctx context.Context, id int64, spec CabinetSpec) (
 		if slices.ContainsFunc(state.items, func(cabinet Cabinet) bool { return cabinet.ID != id && spec.samePlace(cabinet.CabinetSpec) }) {
 			return fmt.Errorf("%w: this space already lists the same cabinet", ErrInvalid)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE case_cabinets SET (`+cabinetSpecColumns+`, needs_review) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE) WHERE id = ?`,
+		if _, err := tx.ExecContext(ctx, `UPDATE case_cabinets SET (`+cabinetSpecColumns+`, needs_review) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE) WHERE id = ?`,
 			append(spec.values(), id)...); err != nil {
 			return fmt.Errorf("update cabinet: %w", err)
 		}

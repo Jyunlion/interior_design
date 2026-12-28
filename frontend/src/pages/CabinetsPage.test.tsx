@@ -50,10 +50,25 @@ describe('CabinetsPage', () => {
     fireEvent.click(within(composer).getByRole('button', { name: '抽屜' }))
     fireEvent.click(within(composer).getByRole('button', { name: '加入清單' }))
     await waitFor(() => expect(within(composer).getByText('已加入：客廳：電視櫃')).toBeInTheDocument())
-    expect(sent).toEqual([{ url: '/api/cases/7/cabinets', body: { cabinets: [{ space: '客廳', name: '電視櫃', kind: '系統櫃', form: '矮櫃', widthCm: 240, depthCm: 40, heightCm: 45, toCeiling: false, door: '木紋', board: '', hardware: '抽屜', interior: '', note: '' }] } }])
+    expect(sent).toEqual([{ url: '/api/cases/7/cabinets', body: { cabinets: [{ space: '客廳', name: '電視櫃', kind: '系統櫃', form: '矮櫃', widthCm: 240, depthCm: 40, heightCm: 45, toCeiling: false, door: '木紋', board: '', hardware: '抽屜', interior: '', note: '', holds: 'other' }] } }])
     expect(field('櫃子名稱')).toHaveValue('')
     expect(field('寬（cm）')).toHaveValue('')
     expect(field('門板或面材')).toHaveValue('木紋')
+  })
+
+  it('follows the name for what a cabinet holds until she picks, and says what fits', async () => {
+    showPage()
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 加櫃子' }))
+    const composer = within(screen.getByRole('region', { name: '加櫃子' }))
+    const pressed = (name: string) => composer.getByRole('button', { name }).getAttribute('aria-pressed')
+    fireEvent.change(composer.getByLabelText('櫃子名稱'), { target: { value: '衣櫃' } })
+    fireEvent.change(composer.getByLabelText('寬（cm）'), { target: { value: '120' } })
+    fireEvent.change(composer.getByLabelText('深（cm）'), { target: { value: '60' } })
+    expect(pressed('衣服掛一半')).toBe('true')
+    expect(composer.getByText(/^放得下約 25 件吊掛的衣服、70 件摺好的衣服/)).toBeInTheDocument()
+    fireEvent.click(composer.getByRole('button', { name: '衣服全掛' }))
+    fireEvent.change(composer.getByLabelText('櫃子名稱'), { target: { value: '衣櫃 鞋' } })
+    expect([pressed('衣服全掛'), pressed('鞋子')]).toEqual(['true', 'false'])
   })
 
   it('states what every cabinet shares once, and what differs in the row', async () => {

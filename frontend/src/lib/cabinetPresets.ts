@@ -1,4 +1,5 @@
 import type { CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
+import { holdsByName } from './cabinetHolds.ts'
 import { blankCabinet } from './cabinets.ts'
 
 type Preset = [name: string, kind: CabinetKind, form: CabinetForm, depthCm: number, heightCm: number | 'ceiling', interior: string, hardware?: string]
@@ -50,5 +51,6 @@ export function cabinetPresetsFor(space: string): CabinetInput[] {
     toCeiling: height === 'ceiling',
     interior,
     hardware,
+    holds: holdsByName(name),
   }))
 }

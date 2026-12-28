@@ -122,6 +122,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.FamilyOpinions = []store.FamilyOpinion{}
 	records.MeetingAgenda = []store.AgendaEdit{}
 	records.FirstMeetingAnswers = []store.FirstMeetingRecord{}
+	records.Belongings = nil
 	records.WeeklyReports = []store.WeeklyReport{}
 	for i := range records.CrewClaims {
 		records.CrewClaims[i].AdjustReason = ""

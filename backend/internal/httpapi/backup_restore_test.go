@@ -301,6 +301,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.selectionInPerson(tc.addSelection(caseID, store.SelectionInput{Location: "玄關", Item: "地磚", Spec: "六角磚"}).ID, true, http.StatusOK)
 	tc.addFirstMeetingQuestion("有沒有神明桌")
 	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "household", Picked: []string{"adults:2"}, Note: "老大國小"})
+	tc.saveBelongings(caseID, store.Belongings{"shoes": 26}, http.StatusOK)
 	tc.applyFirstMeeting(caseID, store.FirstMeetingApplyInput{})
 	agreement := tc.sentAgreement(caseID, agreementInput())
 	tc.anonymous().do(http.MethodPost, "/api/share/"+agreement.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "王太太"}, http.StatusCreated, nil)
@@ -489,6 +490,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["first_meeting_answers"], "note", "老大國小") || !anyRowContains(t, tables["first_meeting_questions"], "text", "有沒有神明桌") || !anyRowHas(t, tables["cases"], "first_meeting_done_at") {
 		t.Fatal("seed data must include an answer and an own question of a first meeting")
+	}
+	if !anyRowContains(t, tables["case_belongings"], "amounts", `{"shoes":26}`) || !anyRowContains(t, tables["case_cabinets"], "holds", "shoes") {
+		t.Fatal("seed data must include what a family owns and a cabinet with its use")
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
 		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")

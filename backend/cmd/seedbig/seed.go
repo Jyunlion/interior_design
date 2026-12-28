@@ -447,6 +447,10 @@ var seedStatements = []string{
 	        '霧面白門板', 'E1 V313 塑合板', '緩衝鉸鏈', '活動層板', '', CASE WHEN i % 10 = 0 THEN '想再淺一點' ELSE '' END, FALSE, i > 14 AND c.archived_at IS NULL, c.created_at
 	 FROM cases c CROSS JOIN generate_series(1, 15) i ORDER BY c.id, i`,
 
+	`UPDATE case_cabinets SET holds = (ARRAY['shoes','clothes','books','other',''])[id % 5 + 1]`,
+
+	`INSERT INTO case_belongings (case_id, amounts, updated_at) SELECT id, '{"adultHanging":100,"adultFolded":80,"shoes":26,"books":100}', created_at FROM cases WHERE id % 2 = 0`,
+
 	`INSERT INTO case_cabinet_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
 	 SELECT k.case_id, v, json_agg(json_build_object('id', k.id, 'space', k.space, 'name', k.name, 'kind', k.kind, 'form', k.form, 'widthCm', k.width_cm, 'depthCm', k.depth_cm, 'heightCm', k.height_cm, 'toCeiling', k.to_ceiling,
 	        'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note, 'clientNote', k.client_note, 'addedByClient', k.added_by_client) ORDER BY k.id)::text, c.created_at, c.client_name

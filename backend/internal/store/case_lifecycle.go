@@ -100,6 +100,7 @@ func caseDeleteSteps(id int64) []statement {
 		{`DELETE FROM case_cabinet_confirmations WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_cabinet_lists WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_cabinets WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_belongings WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_outlet_confirmations WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_outlet_lists WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_outlets WHERE case_id = ?`, []any{id}},

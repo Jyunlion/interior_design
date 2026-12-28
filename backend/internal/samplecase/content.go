@@ -154,8 +154,8 @@ var lights = []store.LightSpec{
 	light("浴室", "嵌燈", 1, 18, 4000, "天花", "9.5 公分"),
 }
 
-func cabinet(space, name string, form store.CabinetForm, widthCm, depthCm, heightCm int, interior string) store.CabinetSpec {
-	spec := store.CabinetSpec{Space: space, Name: name, Kind: store.CabinetSystem, Form: form, WidthCm: &widthCm, DepthCm: &depthCm, Door: "霧面橡木紋", Board: "塑合板 E0", Hardware: "緩衝鉸鏈", Interior: interior}
+func cabinet(space, name string, form store.CabinetForm, widthCm, depthCm, heightCm int, interior string, holds store.CabinetHolds) store.CabinetSpec {
+	spec := store.CabinetSpec{Space: space, Name: name, Kind: store.CabinetSystem, Form: form, WidthCm: &widthCm, DepthCm: &depthCm, Door: "霧面橡木紋", Board: "塑合板 E0", Hardware: "緩衝鉸鏈", Interior: interior, Holds: holds}
 	if heightCm > 0 {
 		spec.HeightCm = &heightCm
 	} else {
@@ -165,11 +165,11 @@ func cabinet(space, name string, form store.CabinetForm, widthCm, depthCm, heigh
 }
 
 var cabinets = []store.CabinetSpec{
-	cabinet("客廳", "電視櫃", store.CabinetLow, 270, 40, 45, "三抽、中間放機上盒"),
-	cabinet("玄關", "鞋櫃", store.CabinetTall, 150, 38, 0, "活動層板，中段留 30 公分放鑰匙"),
-	cabinet("主臥", "衣櫃", store.CabinetTall, 300, 60, 0, "吊桿兩段、最上層放棉被"),
-	cabinet("次臥", "衣櫃", store.CabinetTall, 180, 60, 0, "吊桿降低，孩子自己拿得到"),
-	cabinet("廚房", "中島", store.CabinetMid, 180, 90, 90, "靠走道側留 30 公分放腳，另一側三抽"),
+	cabinet("客廳", "電視櫃", store.CabinetLow, 270, 40, 45, "三抽、中間放機上盒", store.HoldsOther),
+	cabinet("玄關", "鞋櫃", store.CabinetTall, 150, 38, 0, "活動層板，中段留 30 公分放鑰匙", store.HoldsShoes),
+	cabinet("主臥", "衣櫃", store.CabinetTall, 300, 60, 0, "吊桿兩段、最上層放棉被", store.HoldsClothes),
+	cabinet("次臥", "衣櫃", store.CabinetTall, 180, 60, 0, "吊桿降低，孩子自己拿得到", store.HoldsClothes),
+	cabinet("廚房", "中島", store.CabinetMid, 180, 90, 90, "靠走道側留 30 公分放腳，另一側三抽", store.HoldsOther),
 }
 
 type crewVisit struct {
