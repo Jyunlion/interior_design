@@ -136,6 +136,18 @@ describe('a whole message', () => {
     expect(read.total).toBe(6600)
   })
 
+  it.each(['設計師您好，報價如下：', '老闆娘好', '老闆你好 謝謝您', '好的 收到，再麻煩幫我看一下', '再麻煩了', 'OK 辛苦了！'])('tells small talk from notes: %s', (line) => {
+    expect(readCrewQuote(`${line}\n插座 12個 350`).others.map(({ kind }) => kind)).toEqual(['chat'])
+  })
+
+  it('answers at once for a long message of repeated greetings', () => {
+    for (const words of ['謝謝您好', '老闆好', '設計師好', '再麻煩']) {
+      const started = performance.now()
+      readCrewQuote(`${words.repeat(40)}甲`)
+      expect(performance.now() - started).toBeLessThan(500)
+    }
+  })
+
   it('reads nothing from an empty message', () => {
     expect(readCrewQuote(' \n\n')).toMatchObject({ rows: [], others: [], total: null })
   })
