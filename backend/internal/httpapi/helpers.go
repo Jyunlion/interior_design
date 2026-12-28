@@ -749,6 +749,11 @@ var messages = map[string]string{
 	"no agreed pay to acknowledge":            "設計師還沒填工錢，有問題請直接 LINE 設計師",
 
 	"clients can only mark an item bought or delivered":      "只能回報「已買」或「已送到工地」",
+	"the moving day must be a date":                          "日期不對，請重新整理頁面再勾一次",
+	"this arrangement is not on the list":                    "這一項已經不在清單上，請重新整理頁面",
+	"days before moving in is out of range":                  "搬家前幾天請填 0 到 180",
+	"a move-in item needs a short name":                      "要做的事請寫 1 到 30 個字",
+	"too many move-in items":                                 "自己加的最多 10 項",
 	"brand and model is too long":                            "品牌與型號最多 60 字",
 	"unknown client item plan":                               "請選沿用舊的、要新買或還沒決定",
 	"unknown client item voltage":                            "電壓請選 110V、220V 或不知道",

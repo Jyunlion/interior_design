@@ -1083,6 +1083,7 @@ export type ShareView = {
     shiftedOn?: string
     weekly?: WeeklyReport[]
     moveIn?: MoveInItem[]
+    arrangements?: MoveInArrangement[]
   }
   handover?: Handover
   acceptance?: {
@@ -5436,7 +5437,7 @@ export type MoveInItem = {
   earlier?: { name: string; by: string }[]
 }
 export type CaseMoveInItem = MoveInItem & { waiting?: string[]; hidden?: boolean; fixed?: boolean; estimateOn?: string; own?: boolean }
-export type CaseMoveIn = { shown: boolean; items: CaseMoveInItem[]; progressToken: string }
+export type CaseMoveIn = { shown: boolean; items: CaseMoveInItem[]; arrangements: CaseMoveInArrangement[]; progressToken: string }
 export type MoveInShownInput = { shown: boolean }
 export type MoveInItemInput = { name: string; on: string; hidden: boolean }
 
@@ -5834,3 +5835,7 @@ export type ShareLeave = { lines: string[]; lastLines: string[]; seen: string; a
 export type LeaveInput = { name: string; last: boolean; seen: string }
 
 export type WrapUpLeave = { caseId: number; crew: string; at: string; last: boolean }
+export type MoveInArrangement = { key: string; name: string; why?: string; by: string; doneOn?: string; doneFor?: string; clientItems?: string[] }
+export type CaseMoveInArrangement = MoveInArrangement & { hidden?: boolean; leftOut?: 'scheduled' | 'unlisted' | 'deposit'; own?: boolean; daysBefore?: number; suggested?: number }
+export type ArrangementInput = { name: string; daysBefore: number | null; hidden: boolean }
+export type ArrangementDoneInput = { key: string; done: boolean; movingOn: string }

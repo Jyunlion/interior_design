@@ -150,6 +150,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	disliked := tc.sentProposal(caseID, proposalInput(proposalOption("純白", tc.uploadPhoto(caseID).ID)))
 	progress := tc.progressToken(caseID)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/move-in", caseID), store.MoveInShownInput{Shown: true}, http.StatusOK, nil)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &appointment)
 	var todo store.Todo
@@ -219,6 +220,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
 		{route: "POST /api/share/{token}/requests", token: selectionsLink.Token, input: store.ClientRequestInput{Name: "王小明", Description: "會不會滑", SelectionID: undecided.ID}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},
+		{route: "POST /api/share/{token}/move-in-arrangements", token: progress, input: store.ArrangementDoneInput{Key: "gas", Done: true, MovingOn: "2027-03-17"}},
 		{route: "POST /api/share/{token}/client-items/{id}/status", token: progress, id: clientItem.ID, input: store.ClientItemStatusInput{Status: store.ClientItemBought}},
 		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},
 			input: store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemKeep, BrandModel: "國際牌 NR-D611", WidthMm: 685, Voltage: store.ClientItemVoltage110}}},

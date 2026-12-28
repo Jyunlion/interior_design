@@ -42,6 +42,13 @@ type MoveInPlan struct {
 	Own   []MoveInOwn                      `json:"own,omitempty"`
 	Made  int                              `json:"made,omitempty"`
 	Told  map[string]MoveInTold            `json:"told,omitempty"`
+
+	Arranging      MoveInArrangements `json:"arranging,omitzero"`
+	DepositTracked bool               `json:"-"`
+}
+
+func depositTrackedOf(cases string) string {
+	return `EXISTS(SELECT 1 FROM case_deposits WHERE case_id = ` + cases + `.id)`
 }
 
 type MoveInShownInput struct {
@@ -149,10 +156,13 @@ func (input MoveInItemInput) checked(own bool) (MoveInItemInput, error) {
 
 func (s *Store) MoveInPlan(ctx context.Context, caseID int64) (MoveInPlan, error) {
 	var encoded string
-	if err := s.db.QueryRowContext(ctx, `SELECT move_in_plan FROM cases WHERE id = ?`, caseID).Scan(&encoded); err != nil {
+	var depositTracked bool
+	if err := s.db.QueryRowContext(ctx, `SELECT move_in_plan, `+depositTrackedOf("cases")+` FROM cases WHERE id = ?`, caseID).Scan(&encoded, &depositTracked); err != nil {
 		return MoveInPlan{}, notFoundIfNoRows(err)
 	}
-	return parseMoveInPlan(encoded)
+	plan, err := parseMoveInPlan(encoded)
+	plan.DepositTracked = depositTracked
+	return plan, err
 }
 
 type MoveInRecord struct {

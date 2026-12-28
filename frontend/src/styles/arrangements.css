@@ -1,0 +1,80 @@
+.arrange {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arrange__intro {
+  margin: 0;
+}
+
+.arrange__item {
+  padding: 6px 0 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.arrange__line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.arrange__line > input {
+  grid-row: 1 / span 2;
+  align-self: start;
+  width: 24px;
+  height: 24px;
+  margin: 10px 0 0;
+  accent-color: var(--primary);
+}
+
+.arrange__name {
+  padding-top: 8px;
+  font-weight: 700;
+}
+
+.arrange__by {
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrange__by--now {
+  justify-self: start;
+  padding: 0 8px;
+  background: var(--tape-soft);
+  color: var(--ink);
+  border-left: 4px solid var(--tape);
+}
+
+.arrange__item--done .arrange__by {
+  color: var(--ok);
+  font-weight: 400;
+}
+
+.arrange__item > .arrange__why {
+  margin: 4px 0 0 36px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.arrange__moved {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 6px 0 0 36px;
+  padding: 8px 10px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+}
+
+.arrange__moved > p {
+  margin: 0;
+}
+
+.arrange__moved > .button {
+  min-height: 44px;
+}

@@ -179,6 +179,22 @@ test('the client reads when to move in once the designer shows it, and what move
     await accessibilityChecker(clientPage).check('業主進度頁的搬進來日期')
   })
 
+  const arrange = clientPage.getByRole('region', { name: '搬進來之前要辦的事' })
+  await test.step('one of the family ticks what is arranged, the others and the designer see it', async () => {
+    await arrange.getByRole('heading').click()
+    await expect(arrange.getByRole('listitem').filter({ hasText: '申請開通瓦斯' })).toContainText('建議')
+    await arrange.getByRole('checkbox', { name: /申請開通瓦斯/ }).click()
+    await expect(arrange.getByRole('listitem').filter({ hasText: '申請開通瓦斯' })).toContainText('辦好')
+    await accessibilityChecker(clientPage).check('業主搬家前要辦的事')
+    await clientPage.reload()
+    await expect(arrange.getByRole('checkbox', { name: /申請開通瓦斯/, includeHidden: true })).toBeChecked()
+    await page.goto('about:blank')
+    await page.goto(`/cases/${caseId}?tab=schedule#move-in`)
+    await expect(page.getByText(/^✓ 業主 .+ 打勾$/)).toBeVisible()
+    await clientPage.goto('about:blank')
+    await clientPage.goto(`/s/${token}#move-in-title`)
+  })
+
   await test.step('a later paint job says so on the client page', async () => {
     await apiCall(page, 'PUT', `/schedule/${paint.id}`, visit('油漆', 6, 14))
     await clientPage.reload()

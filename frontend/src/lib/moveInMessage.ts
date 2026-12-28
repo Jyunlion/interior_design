@@ -1,4 +1,4 @@
-import type { CaseMoveInItem } from '../api/types.ts'
+import type { CaseMoveInArrangement, CaseMoveInItem } from '../api/types.ts'
 import { formatDay, monthDay } from './dateText.ts'
 import { canBookNow, moveInDay } from './moveIn.ts'
 import { type MessageCase, toCaseClient } from './myWords.ts'
@@ -19,7 +19,7 @@ function line(item: CaseMoveInItem, today: string): string {
   return `・${item.name}：${dayInLine(item, today)}${moved}${booking}`
 }
 
-export function moveInMessage(caseData: MessageCase, items: CaseMoveInItem[], today: string): string {
+export function moveInMessage(caseData: MessageCase, items: CaseMoveInItem[], today: string, arrangements: CaseMoveInArrangement[] = []): string {
   const listed = items.filter(({ hidden }) => !hidden)
-  return toCaseClient(caseData, [`「${caseData.name}」搬進來之前，這些事大約什麼時候可以做：`, ...listed.map((item) => line(item, today)), '日期是照目前的排程估的，有變動會更新在這裡：'].join('\n'))
+  return toCaseClient(caseData, [`「${caseData.name}」搬進來之前，這些事大約什麼時候可以做：`, ...listed.map((item) => line(item, today)), ...(arrangements.some(({ hidden, doneOn }) => !hidden && !doneOn) ? ['瓦斯、網路這些要您自己先辦的，也列在同一個連結裡，附建議最晚哪天辦，辦好可以打勾。'] : []), '日期是照目前的排程估的，有變動會更新在這裡：'].join('\n'))
 }
