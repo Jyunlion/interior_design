@@ -145,7 +145,7 @@ describe('CaseListPage today tasks', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('puts what to chase today on top and the backup reminder below it', async () => {
-    const billing = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, billingReady: 1 } }
+    const billing = withSummary(1, '林宅', { billingReady: 1, payablesDue: 1, payablesDueAmount: 20000, payablesDueOn: '2026-12-10' })
     const claims = (id: number, name: string) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, pendingCrewClaims: 1 } })
     stubApi([billing, claims(2, '陳宅'), claims(3, '張宅')], {}, {
       '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }],

@@ -75,6 +75,7 @@ export type CaseSummary = {
   pendingSelections: number
   expenseTotal?: number
   overdueTodos?: number
+  todosDue?: number
   retentionDue?: number
   billingReady?: number
   openRepairs?: number

@@ -309,7 +309,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   GROUP BY c.id, c.name, f.proposal_id, CAST(CAST(f.created_at AS TIMESTAMPTZ) AT TIME ZONE 'Asia/Taipei' AS DATE)
 		 ) activity
 		 WHERE `+notOfSample("case_id")+`
-		 ORDER BY happened_at DESC
+		 ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY happened_at DESC), happened_at DESC
 		 LIMIT ?`,
 		ActivityClientRequest, ClientRequestReceived,
 		ActivityQuoteConfirmed, since,
@@ -379,6 +379,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		return nil, fmt.Errorf("iterate activity: %w", err)
 	}
 	_ = rows.Close()
+	slices.SortStableFunc(activities, func(a, b Activity) int { return b.At.Compare(a.At) })
 	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
 		return nil, err
 	}

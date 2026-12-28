@@ -77,6 +77,9 @@ func TestCaseTodosAndDueList(t *testing.T) {
 	if withSummary.Summary.OverdueTodos != 1 {
 		t.Fatalf("overdue todos = %d, want only the one due before today in Taipei", withSummary.Summary.OverdueTodos)
 	}
+	if withSummary.Summary.TodosDue != 2 {
+		t.Fatalf("todos due = %d, want the overdue one and the one due today, as home lists them", withSummary.Summary.TodosDue)
+	}
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", home.ID), nil, http.StatusOK, &link)
 	response, err := http.Get(tc.server.URL + "/api/share/" + link.Token)
@@ -85,7 +88,7 @@ func TestCaseTodosAndDueList(t *testing.T) {
 	}
 	body, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if strings.Contains(string(body), "overdueTodos") {
+	if strings.Contains(string(body), "overdueTodos") || strings.Contains(string(body), "todosDue") {
 		t.Fatalf("progress link leaks todos: %s", body)
 	}
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/todos/%d", someday.ID), nil, http.StatusNoContent, nil)

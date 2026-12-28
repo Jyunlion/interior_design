@@ -91,9 +91,9 @@ function TodoActions({ todo, extendable, extending, reminderHref, onExtend, onRe
   )
 }
 
-type Props = { caseData: Case; open?: boolean; onAlerts?: ReportCaseAlerts }
+type Props = { caseData: Case; open?: boolean; onChanged?: () => void; onAlerts?: ReportCaseAlerts }
 
-function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
+function WaitingOnClient({ caseData, open = true, onChanged, onAlerts }: Props) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
   const [visits, setVisits] = useState(0)
   const [error, setError] = useState('')
@@ -125,6 +125,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
         current.map((t) => (t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, dueOn: extended.validUntil, overdue: extended.expired } : t)),
       )
       changed()
+      onChanged?.()
       setExtendedKeys((keys) => (todo.overdue ? [...keys, todoKey(todo)] : keys))
       setNotice(`${expiringNames[todo.kind]}有效期限已延長到 ${formatValidUntil(extended.validUntil)}${todo.overdue ? '，業主又能簽了，可以傳 LINE 讓業主知道' : ''}`)
       setError('')
@@ -146,6 +147,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
         ),
       )
       changed()
+      onChanged?.()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

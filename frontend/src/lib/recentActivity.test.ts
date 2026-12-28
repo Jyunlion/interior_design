@@ -10,7 +10,9 @@ function caseWaiting(summary: Partial<CaseSummary>) {
   return [{ id: 3, summary: summary as CaseSummary }]
 }
 
-const titles = (activities: Activity[], summary: Partial<CaseSummary>, intakes: number[] = []) => splitListed(activities, caseWaiting(summary), intakes).others.map(({ title }) => title)
+const since = '2026-12-10T04:00:00Z'
+
+const titles = (activities: Activity[], summary: Partial<CaseSummary>, intakes: number[] = []) => splitListed({ activities, since }, caseWaiting(summary), intakes).others.map(({ title }) => title)
 
 describe('replies still listed above', () => {
   const claims = [reply('crew_claim', '已付清', 1), reply('crew_claim', '新的請款', 9), reply('crew_claim', '中間那筆', 5)]
@@ -46,6 +48,18 @@ describe('replies still listed above', () => {
   it('counts each case on its own and never hides what home does not list', () => {
     const others = [reply('crew_claim', '別案', 8, { caseId: 4 }), reply('quote_confirmed', '第 1 版報價', 7), reply('crew_claim', '這案', 6)]
     expect(titles(others, { pendingCrewClaims: 5 })).toEqual(['別案', '第 1 版報價'])
+  })
+
+  it('lists what the client chose among the fresh replies for a day, then among the recent ones', () => {
+    const answers = [reply('selections_confirmed', '選材 3 項', 9), reply('selections_kept', '客廳 地磚', 5), reply('selections_confirmed', '昨天的', 3)]
+    const { waiting, others } = splitListed({ activities: answers, since }, caseWaiting({}), [])
+    expect(waiting.map(({ title }) => title)).toEqual(['選材 3 項', '客廳 地磚'])
+    expect(others.map(({ title }) => title)).toEqual(['昨天的'])
+  })
+
+  it('still waits for new options that a crew entering soon needs, which home lists with that crew', () => {
+    const crewReadiness = [{ assignmentId: 3, trade: '泥作', startsOn: '2026-12-13', gaps: [{ kind: 'selection_options', names: ['客廳 地磚'] }] }] as CaseSummary['crewReadiness']
+    expect(titles([reply('selections_rejected', '客廳 地磚', 3)], { crewReadiness })).toEqual([])
   })
 
   it('leaves out a new enquiry while its notice still waits', () => {

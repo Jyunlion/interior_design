@@ -36,6 +36,13 @@ describe('replies that just came in', () => {
     expect(fresh([reply('crew_claim', '請款'), reply('client_request', '今天問的', '2026-12-19T20:00:00Z')])).toEqual(['今天問的', '請款'])
   })
 
+  it('puts what the client chose right after the questions, above any number of claims and transfers', () => {
+    const claims = Array.from({ length: 30 }, (_, index) => reply('crew_claim', `請款 ${index}`, `2026-12-20T02:${String(index).padStart(2, '0')}:00Z`, index))
+    const transfers = Array.from({ length: 10 }, (_, index) => reply('transfer_reported', `匯款 ${index}`, '2026-12-20T03:00:00Z', index))
+    const answers = [reply('selections_confirmed', '選材 3 項'), reply('selections_kept', '維持原本的', '2026-12-20T00:30:00Z'), reply('selections_rejected', '都不喜歡', '2026-12-20T00:00:00Z'), reply('client_request', '今天問的', '2026-12-19T20:00:00Z')]
+    expect(fresh([...claims, ...transfers, ...answers]).slice(0, 4)).toEqual(['都不喜歡', '今天問的', '選材 3 項', '維持原本的'])
+  })
+
   it('leaves out what was put off for that case or for the whole row', () => {
     const asked = [reply('client_request', '今天問的')]
     expect(fresh(asked, { snoozed: [{ taskKey: 'clientReplies', fingerprint: 'clientReplies-3|王宅|等 天' }] })).toEqual([])

@@ -1,7 +1,7 @@
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
-import { crewPayExpense } from './expensePrefill.ts'
+import { crewPayExpense } from './crewPayExpense.ts'
 import { owedPhotoItems } from './photoLists.ts'
 import { photosOf } from './siteVisits.ts'
 import { pendingWorkOrders } from './workOrders.ts'
