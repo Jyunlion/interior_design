@@ -1,6 +1,6 @@
 import type { CaseSummary, ClientRequest } from '../api/types.ts'
 
-const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書' } as const
+const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書', selections: '選材' } as const
 
 export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind'>): string {
   return request.sourceKind ? sourceNames[request.sourceKind] : ''
@@ -8,7 +8,8 @@ export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind
 
 export function clientRequestTitle(request: Pick<ClientRequest, 'location' | 'sourceKind'>): string {
   const source = clientRequestSourceName(request)
-  return source ? `${source}的問題` : request.location
+  const about = request.sourceKind === 'selections' && request.location ? `：${request.location}` : ''
+  return source ? `${source}的問題${about}` : request.location
 }
 
 export type DocumentKind = keyof typeof sourceNames
@@ -18,17 +19,20 @@ export function questionTitle(request: Pick<ClientRequest, 'location' | 'sourceK
   return asked ? `第 ${asked.version} 版${clientRequestTitle(request)}` : clientRequestTitle(request)
 }
 
-export const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement', construction_contract: 'quotes' }
+export const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement', construction_contract: 'quotes', selections: 'selections' }
 
 export function askedDocumentTab(title: string): string | undefined {
   const kinds = Object.keys(questionTabs) as DocumentKind[]
-  const kind = kinds.find((candidate) => clientRequestTitle({ location: '', sourceKind: candidate }) === title)
+  const kind = kinds.find((candidate) => title.split('：')[0] === `${sourceNames[candidate]}的問題`)
   return kind && questionTabs[kind]
 }
 
-export function openRequestTab(summary: Pick<CaseSummary, 'openQuoteQuestions' | 'openAgreementQuestions' | 'openContractQuestions'>): 'quotes' | 'design-agreement' | 'changes' {
+export function openRequestTab(summary: Pick<CaseSummary, 'openQuoteQuestions' | 'openAgreementQuestions' | 'openContractQuestions' | 'openSelectionQuestions'>): 'quotes' | 'design-agreement' | 'selections' | 'changes' {
   if (summary.openQuoteQuestions || summary.openContractQuestions) {
     return 'quotes'
   }
-  return summary.openAgreementQuestions ? 'design-agreement' : 'changes'
+  if (summary.openAgreementQuestions) {
+    return 'design-agreement'
+  }
+  return summary.openSelectionQuestions ? 'selections' : 'changes'
 }

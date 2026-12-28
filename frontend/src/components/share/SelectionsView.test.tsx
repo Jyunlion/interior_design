@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Selection } from '../../api/types.ts'
+import type { ClientRequest, Selection, ShareQuestions } from '../../api/types.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import SelectionsView from './SelectionsView.tsx'
 
@@ -108,7 +108,7 @@ describe('SelectionsView', () => {
     )
     const total = screen.getByRole('status')
     expect(within(screen.getByRole('radio', { name: /選項 A/ }).closest('label')!).getByText('已含在報價')).toBeTruthy()
-    expect(within(screen.getByRole('radio', { name: /選項 B/ }).closest('label')!).getByText('加 NT$ 12,000')).toBeTruthy()
+    expect(within(screen.getByRole('radio', { name: /選項 B/ }).closest('label')!).getByText('報價外另加 NT$ 12,000')).toBeTruthy()
     expect(total).not.toHaveTextContent('合計')
     const [tile, curtain] = screen.getAllByRole('radio', { name: /就用這個/ })
     fireEvent.click(tile)
@@ -123,7 +123,7 @@ describe('SelectionsView', () => {
   it('tells the client which prices they pay the shop themselves and leaves them out of the total', () => {
     const own = { ...selection(5, '客廳', '沙發', '三人座'), priceDelta: 48000, clientBuys: true }
     const { unmount } = render(<SelectionsView token="tok" selections={[own]} onUpdated={vi.fn()} />)
-    expect(screen.getByText('約 NT$ 48,000，您自己買')).toBeTruthy()
+    expect(screen.getByText('約 NT$ 48,000，您自己買（不含在報價裡）')).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
     unmount()
     render(<SelectionsView token="tok" selections={[own, { ...selection(6, '客廳', '地毯', '羊毛'), priceDelta: 9000 }]} onUpdated={vi.fn()} />)
@@ -388,5 +388,47 @@ describe('SelectionsView', () => {
     expect(screen.getByText(/^共 2 項待您確認/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '看這個案子的全部選材' })).toBeNull()
     window.location.hash = ''
+  })
+
+  const asked: ClientRequest = {
+    id: 8, caseId: 1, location: '主臥・地板', description: '會不會怕水？', requester: '林太太', status: 'received', reply: '', changeOrderId: null,
+    createdAt: '2026-12-28T01:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'selections', sourceId: 1,
+  }
+
+  it('lets the client ask about an item without choosing it and keeps the picks made so far', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Promise.resolve(new Response(JSON.stringify({ kind: 'selections', selections: [], questions: { canAsk: true, items: [asked] } }), { headers: { 'Content-Type': 'application/json' } }))
+    }))
+    const onUpdated = vi.fn()
+    render(<SelectionsView token="tok" selections={[selection(1, '主臥', '地板', '白橡木'), selection(2, '浴室', '壁磚', '霧面白')]} questions={{ canAsk: true, items: [] }} onUpdated={onUpdated} />)
+    const tile = screen.getByRole('group', { name: /壁磚/ })
+    fireEvent.click(within(tile).getByRole('radio', { name: /就用這個/ }))
+    fireEvent.click(screen.getByRole('button', { name: '還沒決定？先問設計師：主臥・地板' }))
+    const form = screen.getByRole('form', { name: '先問設計師：主臥・地板' })
+    fireEvent.click(within(form).getByRole('button', { name: '送出問題' }))
+    expect(within(form).getByText('請寫下想問的問題')).toBeInTheDocument()
+    fireEvent.change(within(form).getByLabelText('想問什麼'), { target: { value: ' 會不會怕水？ ' } })
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '林太太' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出問題' }))
+    const floor = screen.getByRole('group', { name: /地板/ })
+    expect(await within(floor).findByRole('list', { name: '問過設計師的' })).toHaveTextContent('會不會怕水？')
+    expect(bodies).toEqual([{ location: '', description: '會不會怕水？', name: '林太太', photoIds: [], selectionId: 1 }])
+    expect(floor).toHaveTextContent('設計師已收到，回覆會寫在這裡')
+    expect(within(tile).getByRole('radio', { name: /就用這個/ })).toBeChecked()
+    expect(within(floor).getByRole('radio', { name: /就用這個/ })).not.toBeChecked()
+    expect(within(floor).getByRole('button', { name: '再問設計師：主臥・地板' })).toBeInTheDocument()
+    expect(onUpdated).not.toHaveBeenCalled()
+  })
+
+  it('shows the answer under the item, also after the option asked about is replaced or decided', () => {
+    const questions: ShareQuestions = { canAsk: false, items: [{ ...asked, status: 'declined', reply: '不怕，日常拖地沒問題' }] }
+    const { rerender } = render(<SelectionsView token="tok" selections={[selection(5, '主臥', '地板', '胡桃木')]} questions={questions} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('group', { name: /地板/ })).toHaveTextContent('會不會怕水？設計師回覆：不怕，日常拖地沒問題')
+    expect(screen.queryByRole('button', { name: /問設計師/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '其他問過設計師的' })).toBeNull()
+    rerender(<SelectionsView token="tok" selections={[{ ...selection(5, '主臥', '地板', '胡桃木'), ...answered }]} questions={questions} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: '其他問過設計師的' }).parentElement).toHaveTextContent('主臥・地板林太太 12/28 問會不會怕水？設計師回覆：不怕，日常拖地沒問題')
   })
 })

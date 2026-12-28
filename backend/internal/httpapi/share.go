@@ -508,7 +508,16 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
 		return view, err
 	case store.ShareSelections:
-		selections, err := a.store.ListSelections(ctx, link.CaseID)
+		var selections []store.Selection
+		var questions []store.ClientRequest
+		err := a.store.Together(ctx,
+			readByID(&selections, link.CaseID, a.store.ListSelections),
+			readByID(&questions, link.CaseID, a.store.ListSelectionQuestions),
+			readInto(&view.Family, func(ctx context.Context) ([]store.FamilyOpinion, error) { return a.linkOpinions(ctx, link) }),
+			func(ctx context.Context) (err error) {
+				view.SelectionTaxRate, view.QuoteSigned, err = a.store.QuoteTaxRate(ctx, link.CaseID)
+				return err
+			})
 		if err != nil {
 			return shareView{}, err
 		}
@@ -517,11 +526,8 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		view.Selections = store.SelectionsForClient(selections)
 		view.unseen.decide = store.UnseenDecideDays(selections)
-		if view.Family, err = a.linkOpinions(ctx, link); err != nil {
-			return shareView{}, err
-		}
-		view.SelectionTaxRate, view.QuoteSigned, err = a.store.QuoteTaxRate(ctx, link.CaseID)
-		return view, err
+		view.Questions = shareQuestionsFor(c, questions, true)
+		return view, nil
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
 		document = document.ForClient()
@@ -833,6 +839,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenQuoteQuestions = 0
 	summary.OpenAgreementQuestions = 0
 	summary.OpenContractQuestions = 0
+	summary.OpenSelectionQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
 	summary.WeeklyReport = nil

@@ -66,6 +66,10 @@ export function priceDeltaText(delta: PriceDelta): string {
   return delta === 0 ? '已含在報價' : signedMoney(delta)
 }
 
+export function offeredPriceText(delta: PriceDelta): string {
+  return delta && delta > 0 ? `報價外另加 ${unbrokenMoney(delta)}` : priceDeltaText(delta)
+}
+
 export function ownPurchaseText({ priceDelta, clientBuys }: Pick<Selection, 'priceDelta' | 'clientBuys'>, buyer: '您' | '業主'): string {
   if (!clientBuys) {
     return ''

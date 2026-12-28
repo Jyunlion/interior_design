@@ -3,6 +3,7 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -175,9 +176,11 @@ func clientItemOverdue(item store.ClientItem, today string) bool {
 	return item.Status != store.ClientItemDelivered && item.NeededBy != "" && item.NeededBy < today
 }
 
-func clientItemTodos(today string, items []store.ClientItem) []clientTodo {
+const namedPurchases = 3
+
+func clientItemTodos(today string, sources clientTodoSources) []clientTodo {
 	todos := []clientTodo{}
-	for _, item := range items {
+	for _, item := range sources.ClientItems {
 		if !item.DueSoon(today) {
 			continue
 		}
@@ -185,7 +188,36 @@ func clientItemTodos(today string, items []store.ClientItem) []clientTodo {
 		todos = append(todos, clientTodo{Kind: todoClientItem, ID: item.ID, Title: item.Name, Count: item.Quantity, DueOn: item.NeededBy,
 			Overdue: clientItemOverdue(item, today), targetID: item.ID, since: &since})
 	}
-	return todos
+	return append(todos, purchasesTodo(today, sources)...)
+}
+
+func purchasesTodo(today string, sources clientTodoSources) []clientTodo {
+	choosing := map[int64]bool{}
+	for _, selection := range sources.Selections {
+		choosing[selection.ID] = selection.Status != store.SelectionConfirmed
+	}
+	names, firstDay := []string{}, ""
+	for _, item := range sources.ClientItems {
+		if !item.ToBuy() || item.DueSoon(today) || choosing[item.SelectionID] {
+			continue
+		}
+		name := item.Name
+		if item.Quantity > 1 {
+			name = fmt.Sprintf("%s ×%d", name, item.Quantity)
+		}
+		names = append(names, name)
+		if item.NeededBy != "" && (firstDay == "" || item.NeededBy < firstDay) {
+			firstDay = item.NeededBy
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	title := strings.Join(names[:min(len(names), namedPurchases)], "、")
+	if len(names) > namedPurchases {
+		title += fmt.Sprintf(" 等 %d 樣", len(names))
+	}
+	return []clientTodo{{Kind: todoClientItem, Title: title, Count: 1, DueOn: firstDay, ToBuy: true, clientOnly: true}}
 }
 
 func countClientItemsDue(todos []clientTodo) int {

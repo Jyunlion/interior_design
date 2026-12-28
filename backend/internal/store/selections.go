@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type SelectionStatus string
@@ -90,6 +92,7 @@ type Selection struct {
 	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
 
 	ClientBuys bool `json:"clientBuys,omitempty"`
+	Furnishing bool `json:"furnishing,omitempty"`
 
 	Decision     *SelectionDecision `json:"decision,omitempty"`
 	LeadDays     *int               `json:"leadDays,omitempty"`
@@ -121,6 +124,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		selection.Seen = nil
 		selection.Decision = selection.Decision.forClient()
 		selection.LeadDays = nil
+		selection.Furnishing = domain.FurnishingFitOf(selection.Trade, selection.Item) == domain.FurnishingYes
 		shown[i] = selection
 	}
 	return shown

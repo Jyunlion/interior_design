@@ -33,6 +33,8 @@ type ClientRequestInput struct {
 	Description string  `json:"description"`
 	Name        string  `json:"name"`
 	PhotoIDs    []int64 `json:"photoIds"`
+
+	SelectionID int64 `json:"selectionId,omitempty"`
 }
 
 type ClientRequestReplyInput struct {
@@ -59,6 +61,7 @@ type ClientRequest struct {
 type ClientRequestSource struct {
 	SourceKind ShareKind `json:"sourceKind,omitempty"`
 	SourceID   int64     `json:"sourceId,omitempty"`
+	place      string
 }
 
 func (request ClientRequest) forClient() ClientRequest {
@@ -99,7 +102,7 @@ func (c Case) CanRequestChange() bool {
 
 const clientRequestColumns = `id, case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at, source_kind, source_id,
 	COALESCE(CASE WHEN source_kind = '` + string(ShareQuote) + `' THEN (` + answeredQuoteToken + `)
-		ELSE (SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = source_id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) END, '')`
+		ELSE (SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = CASE WHEN source_kind = '` + string(ShareSelections) + `' THEN client_requests.case_id ELSE source_id END AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) END, '')`
 
 func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, error) {
 	var request ClientRequest
@@ -162,6 +165,29 @@ func (s *Store) ListDocumentQuestions(ctx context.Context, caseID int64, source 
 	return questions, err
 }
 
+func (s *Store) ListSelectionQuestions(ctx context.Context, caseID int64) ([]ClientRequest, error) {
+	questions := []ClientRequest{}
+	err := eachRow(ctx, s.db, "selection questions", `SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? AND source_kind = ? ORDER BY id DESC`,
+		[]any{caseID, ShareSelections}, func(row rowScanner) error {
+			question, err := scanClientRequest(row)
+			question.PhotoIDs = []int64{}
+			questions = append(questions, question.forClient())
+			return err
+		})
+	return questions, err
+}
+
+func (s *Store) SelectionQuestionSource(ctx context.Context, caseID, selectionID int64) (ClientRequestSource, error) {
+	source := ClientRequestSource{SourceKind: ShareSelections, SourceID: selectionID}
+	var location, item string
+	err := s.db.QueryRowContext(ctx, `SELECT location, item FROM material_selections WHERE id = ? AND case_id = ? AND status = ?`, selectionID, caseID, SelectionDraft).Scan(&location, &item)
+	if err != nil {
+		return ClientRequestSource{}, notFoundIfNoRows(err)
+	}
+	source.place = shortened(strings.Trim(location+"・"+item, "・"), maxClientRequestLocation)
+	return source, nil
+}
+
 func (s *Store) GetClientRequest(ctx context.Context, id int64) (ClientRequest, error) {
 	request, err := scanClientRequest(s.db.QueryRowContext(ctx, `SELECT `+clientRequestColumns+` FROM client_requests WHERE id = ?`, id))
 	if err != nil {
@@ -181,6 +207,9 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 	}
 	if source.SourceKind != "" && len(input.PhotoIDs) > 0 {
 		return ClientRequest{}, fmt.Errorf("%w: a question about a document cannot carry photos", ErrInvalid)
+	}
+	if source.place != "" {
+		input.Location = source.place
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {

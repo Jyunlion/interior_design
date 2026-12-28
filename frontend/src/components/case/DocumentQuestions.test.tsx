@@ -44,6 +44,14 @@ describe('DocumentQuestions', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('lists the questions about selections with the item each is about', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([question, { ...question, id: 6, location: '客廳・沙發', description: '好清嗎？', sourceKind: 'selections', sourceId: 9 }]))))
+    render(<MemoryRouter><DocumentQuestions caseId={7} kind="selections" /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: '業主選之前的提問' })).toBeInTheDocument()
+    expect(await screen.findByText('選材的問題：客廳・沙發')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
   it('names the version each question is about in the list', async () => {
     serve()
     render(<MemoryRouter><DocumentQuestions caseId={7} kind="quote" versions={[{ id: 4, version: 2 }, { id: 3, version: 1 }]} /></MemoryRouter>)

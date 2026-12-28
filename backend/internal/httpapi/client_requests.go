@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -56,12 +57,12 @@ func (a *api) submitClientRequest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	source, ok := a.clientRequestSource(w, r, link)
-	if !ok {
-		return
-	}
 	var input store.ClientRequestInput
 	if !decodeJSON(w, r, &input) {
+		return
+	}
+	source, ok := a.clientRequestSource(w, r, link, input.SelectionID)
+	if !ok {
 		return
 	}
 	if _, err := a.store.CreateClientRequest(r.Context(), link.CaseID, input, source, requester(r, input.Name)); err != nil {
@@ -94,7 +95,7 @@ func documentSource(link store.ShareLink) store.ClientRequestSource {
 	return store.ClientRequestSource{SourceKind: link.Kind, SourceID: link.TargetID}
 }
 
-func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link store.ShareLink) (store.ClientRequestSource, bool) {
+func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link store.ShareLink, selectionID int64) (store.ClientRequestSource, bool) {
 	c, err := a.store.GetCase(r.Context(), link.CaseID)
 	if err != nil {
 		writeStoreError(w, err)
@@ -106,6 +107,9 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 			return store.ClientRequestSource{}, false
 		}
 		return store.ClientRequestSource{}, true
+	}
+	if link.Kind == store.ShareSelections {
+		return a.selectionQuestionSource(w, r, c, selectionID)
 	}
 	var unsigned bool
 	switch link.Kind {
@@ -131,6 +135,19 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 		return store.ClientRequestSource{}, false
 	}
 	return documentSource(link), true
+}
+
+func (a *api) selectionQuestionSource(w http.ResponseWriter, r *http.Request, c store.Case, selectionID int64) (store.ClientRequestSource, bool) {
+	source, err := a.store.SelectionQuestionSource(r.Context(), c.ID, selectionID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !c.CanRequestChange()) {
+		writeError(w, http.StatusConflict, "not_askable", "這一項剛有人回覆了，或設計師拿掉了，有問題請直接 LINE 設計師")
+		return store.ClientRequestSource{}, false
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return store.ClientRequestSource{}, false
+	}
+	return source, true
 }
 
 func (a *api) reopenClientRequest(w http.ResponseWriter, r *http.Request) {

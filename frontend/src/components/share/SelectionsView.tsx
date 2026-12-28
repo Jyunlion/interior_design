@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { FamilyOpinion, Selection, ShareView } from '../../api/types.ts'
+import type { ClientRequest, FamilyOpinion, Selection, ShareQuestions, ShareView } from '../../api/types.ts'
 import { selectionDifferences, selectionOpinion, toggledOpinion, withComment } from '../../lib/family.ts'
 import { formatDateTime, formatShortDateTime, optionLetter } from '../../lib/format.ts'
-import { hasPrice, ownPurchaseText, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
+import { hasPrice, offeredPriceText, ownPurchaseText, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, type Priced } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
 import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
 import { onlyPicked, pickedPlaces } from '../../lib/selectionPicks.ts'
+import { submitHint } from '../../lib/selectionHint.ts'
+import { otherQuestions, questionsAbout } from '../../lib/selectionQuestions.ts'
 import { firstToDecide, selectionTitle } from '../../lib/selectionDecisions.ts'
 import { revealHeading, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
@@ -19,6 +21,7 @@ import FamilyPanel from './FamilyPanel.tsx'
 import FamilyTalk, { FamilyProblemText } from './FamilyTalk.tsx'
 import NextStep from './NextStep.tsx'
 import PlainTerms from './PlainTerms.tsx'
+import SelectionQuestions, { QuestionList } from './SelectionQuestions.tsx'
 import ShareFold from './ShareFold.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -29,10 +32,12 @@ import { ApiError } from '../../api/request.ts'
 
 const maxComment = 500
 const shownConfirmed = 3
+const noQuestions: ShareQuestions = { canAsk: false, items: [] }
 
-function SelectionDetails({ token, selection, original, priceMissing = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean }) {
+function SelectionDetails({ token, selection, original, priceMissing = false, offered = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean; offered?: boolean }) {
   const title = selectionTitle(selection)
-  const price = ownPurchaseText(selection, '您') || (original ? swapPriceText(original, selection) : priceDeltaText(selection.priceDelta))
+  const ownPrice = ownPurchaseText(selection, '您')
+  const price = ownPrice ? `${ownPrice}（不含在報價裡）` : original ? swapPriceText(original, selection) : offered ? offeredPriceText(selection.priceDelta) : priceDeltaText(selection.priceDelta)
   return (
     <>
       <p className="selection-spec">
@@ -68,6 +73,9 @@ type ItemProps = {
   change?: ItemChange
   priceMissing: boolean
   family: Family
+  questions: ClientRequest[]
+  canAsk: boolean
+  onAsked: (questions?: ShareQuestions) => void
   onOpinion: (group: SelectionGroup, opinions: FamilyOpinion[]) => Promise<boolean>
   onChange: (answer: ItemAnswer) => void
 }
@@ -128,7 +136,7 @@ function OriginalChoice({ token, original }: { token: string; original: Selectio
   )
 }
 
-function WaitingItem({ token, pointed, group, answer, previous, change, priceMissing, family, onOpinion, onChange }: ItemProps) {
+function WaitingItem({ token, pointed, group, answer, previous, change, priceMissing, family, questions, canAsk, onAsked, onOpinion, onChange }: ItemProps) {
   const single = group.options.length === 1
   const { original } = group
   const name = `selection-${group.key}`
@@ -179,7 +187,7 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
               />
             }
           >
-            <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} />
+            <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} offered />
             {option.photoIds.length === 0 && <p className="text-warning selection-no-photo">沒有照片，請先看實品</p>}
           </Choice>
         ))}
@@ -194,6 +202,7 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
             </button>
           </>
         )}
+        <SelectionQuestions token={token} title={group.title} selectionId={ids[0]} questions={questions} canAsk={canAsk} onAsked={onAsked} />
       </fieldset>
     </li>
   )
@@ -218,17 +227,6 @@ function AnsweredDetails({ token, selection, original }: { token: string; select
       <SelectionDetails token={token} selection={selection} original={original} />
     </>
   )
-}
-
-function submitHint(rejected: number, answered: number, kept: number): string {
-  if (kept > 0 && kept === answered) {
-    return '送出後照原本的做，設計師會看到您的回覆。'
-  }
-  if (answered > 0 && rejected === answered) {
-    return '送出後設計師會看到您的回覆，找好新的選項再請您確認。'
-  }
-  const confirmed = '確認後師傅會照這些品牌、型號、色號施作；之後要更換，設計師會另外新增一筆請您確認，可能需要追加費用。'
-  return rejected > 0 ? `${confirmed}不喜歡的項目，設計師會再找新的給您。` : confirmed
 }
 
 function quoted(titles: string[]): string {
@@ -325,7 +323,9 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
   )
 }
 
-function SelectionsView({ token, selections: all, taxRate = 0, signed = false, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; signed?: boolean; family?: FamilyOpinion[] }) {
+function SelectionsView({ token, selections: all, taxRate = 0, signed = false, family: shared, questions: asked, onUpdated: updateView }: UpdateProps & { selections: Selection[]; taxRate?: number; signed?: boolean; family?: FamilyOpinion[]; questions?: ShareQuestions }) {
+  const [justAsked, setJustAsked] = useState<ShareQuestions>()
+  const { canAsk, items: questions } = justAsked ?? asked ?? noQuestions
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
   const [picked, setPicked] = useState(() => pickedPlaces(all, window.location.hash))
   const selections = onlyPicked(all, picked)
@@ -356,6 +356,11 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
       top.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' })
     }
   }, [sent, takenBack])
+
+  function onUpdated(view: ShareView) {
+    setJustAsked(undefined)
+    updateView(view)
+  }
 
   async function showLatest(failure: unknown, key: string): Promise<boolean> {
     if (!(failure instanceof ApiError) || failure.code !== 'content_changed') {
@@ -449,6 +454,9 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
               previous={lastRejection(selections, group)}
               change={[...moved, ...(sent?.changed ?? [])].find(({ key }) => key === group.key)}
               family={family}
+              questions={questionsAbout(group, questions)}
+              canAsk={canAsk}
+              onAsked={setJustAsked}
               onOpinion={sayOpinion}
               priceMissing={group.options.some(hasPrice)}
               onChange={(answer) => setAnswers((current) => ({ ...current, [group.key]: answer }))}
@@ -469,11 +477,17 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
       {groups.length > 0 && (
         <ConfirmForm
           label={submitLabel(groups.length, items.length, rejected, kept)}
-          hint={submitHint(rejected, items.length, kept)}
+          hint={submitHint({ options: groups.flatMap(({ options }) => options), picked: items.flatMap(({ picked }) => picked ?? []), answered: items.length, rejected, kept })}
           blocker={items.length === 0 ? '還沒選任何一項，請至少回覆一項再送出。' : ''}
           onConfirm={sendAnswers}
           onUpdated={handleSent}
         />
+      )}
+      {selections.length === all.length && otherQuestions(groups, questions).length > 0 && (
+        <section className="stack">
+          <h2>其他問過設計師的</h2>
+          <QuestionList questions={otherQuestions(groups, questions)} titled />
+        </section>
       )}
       {redoing.length + confirmed.length > 0 && (
         <ShareFold id="selections-answered-title" title="已回覆的選材" meta={`${redoing.length + confirmed.length} 項`} open={groups.length === 0}>

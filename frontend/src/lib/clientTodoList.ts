@@ -99,9 +99,12 @@ export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppoin
   )
 }
 
-export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising'>): string {
+export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising' | 'toBuy'>): string {
   if (todo.revising) {
     return '設計師正在改報價'
+  }
+  if (todo.toBuy) {
+    return '您自己要買的'
   }
   return todo.asked ? `已請設計師修改${todo.kind === 'proposal' ? '設計提案' : listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]
 }
@@ -155,7 +158,7 @@ export function stepFor(entry: ClientTodoEntry, today: string): NextStep {
   }
   const { todo } = entry
   const due = clientTodoDeadline(todo) || (entry.date && decideText(entry.date, today))
-  const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
+  const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoTitle(todo), detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
   return todo.token ? { ...step, token: todo.token } : step
 }
 
@@ -181,6 +184,9 @@ export function clientTodoDueText(todo: ClientTodo): string {
     case 'design_agreement':
       return `委託單有效至 ${day}`
     case 'client_item':
+      if (todo.toBuy) {
+        return `最早 ${day}要送到工地`
+      }
       return todo.overdue ? '請儘快送到工地' : `請於 ${day}前送到工地`
     case 'task':
       return todo.overdue ? '請儘快完成，有困難請跟設計師說' : `請於 ${day}前完成`
