@@ -123,6 +123,15 @@ describe('glideTo', () => {
     expect(top).toBe(700)
   })
 
+  it('still gets there when content that finishes loading shifts the page a little', () => {
+    const height = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000)
+    startGlide()
+    height.mockReturnValue(3024)
+    top += 24
+    vi.advanceTimersByTime(1000)
+    expect(top).toBe(2000)
+  })
+
   it('jumps on a page that just opened', () => {
     startGlide()
     vi.advanceTimersByTime(500)

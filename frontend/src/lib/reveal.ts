@@ -23,6 +23,12 @@ const glideMs = 400
 
 const handBackEvents = ['popstate', 'wheel', 'touchstart'] as const
 
+const placeSlack = 2
+
+function pageHeight(): number {
+  return document.documentElement.scrollHeight
+}
+
 let stopGliding: () => void = () => undefined
 
 function glideAlong(jump: () => void) {
@@ -34,6 +40,7 @@ function glideAlong(jump: () => void) {
     return
   }
   const page = window.location.pathname
+  const height = pageHeight()
   const placeAt = (top: number) => {
     window.scrollTo({ top, behavior: 'instant' })
     return window.scrollY
@@ -44,9 +51,14 @@ function glideAlong(jump: () => void) {
   handBackEvents.forEach((name) => window.addEventListener(name, stop, { capture: true, passive: true }))
   stopGliding = stop
   function move(now: number) {
-    const movedElsewhere = Math.abs(window.scrollY - placed) > 2 || window.location.pathname !== page
-    if (movedElsewhere) {
+    const shift = Math.abs(window.scrollY - placed)
+    const samePage = window.location.pathname === page
+    if (shift > placeSlack || !samePage) {
       stop()
+      const contentShifted = samePage && shift <= Math.abs(pageHeight() - height) + placeSlack
+      if (contentShifted) {
+        glideAlong(jump)
+      }
       return
     }
     const left = 1 - Math.min(1, Math.max(0, (now - startedAt) / glideMs))
