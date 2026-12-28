@@ -85,3 +85,6 @@ export const caseFeedbackAnchor = 'case-feedback'
 export function estimatePath(caseId: number): string {
   return `/cases/${caseId}/estimate`
 }
+
+export const moveInAnchor = 'move-in'
+export const moveInPath = (caseId: number) => `/cases/${caseId}?tab=schedule#${moveInAnchor}`

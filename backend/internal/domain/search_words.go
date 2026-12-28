@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -17,6 +18,7 @@ const (
 	AskProgress AskKind = "progress"
 	AskHistory  AskKind = "history"
 	AskLookback AskKind = "lookback"
+	AskMoveIn   AskKind = "move_in"
 )
 
 type SearchAsk struct {
@@ -31,6 +33,7 @@ var (
 		AskProgress: {"進度連結", "進度頁", "進度", "連結"},
 		AskLookback: {"結案檢討", "檢討", "賺多少", "報太少", "報少了", "超支", "多花多少"},
 		AskHistory:  {"確認紀錄", "簽名紀錄", "誰確認過", "誰簽過", "簽名", "確認過", "簽過", "同意過"},
+		AskMoveIn:   slices.Concat(slices.Collect(maps.Values(moveInWords))...),
 	}
 	askTrades = []string{"保護工程", "拆除", "水電", "泥作", "防水", "木作", "油漆", "系統櫃", "系統家具", "空調", "冷氣", "鋁窗", "清潔", "廚具", "玻璃", "鐵工", "弱電"}
 )
@@ -53,7 +56,7 @@ func AskOf(term string) (SearchAsk, bool) {
 
 func SplitAsk(term string) (string, SearchAsk, bool) {
 	words := append(slices.Clone(commonRooms), askTrades...)
-	for _, kind := range []AskKind{AskQuote, AskPayment, AskProgress, AskHistory, AskLookback} {
+	for _, kind := range []AskKind{AskQuote, AskPayment, AskProgress, AskHistory, AskLookback, AskMoveIn} {
 		words = append(words, askWords[kind]...)
 	}
 	slices.SortStableFunc(words, func(a, b string) int { return utf8.RuneCountInString(b) - utf8.RuneCountInString(a) })

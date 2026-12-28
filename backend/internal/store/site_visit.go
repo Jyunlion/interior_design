@@ -35,6 +35,14 @@ type SiteVisit struct {
 
 	PhotoIdeas []SiteVisitPhotoIdeas `json:"photoIdeas"`
 	Progress   *SiteVisitProgress    `json:"progress,omitempty"`
+
+	NewCase *SiteVisitNewCase `json:"newCase,omitempty"`
+}
+
+type SiteVisitNewCase struct {
+	MeasuredSpaces int  `json:"measuredSpaces"`
+	QuestionsLeft  int  `json:"questionsLeft"`
+	Met            bool `json:"met"`
 }
 
 type SiteVisitCrew struct {
@@ -117,10 +125,17 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	var ownLists []PhotoList
 	var shots []looseShot
 	var loggedToday bool
+	var signed bool
+	var newCase SiteVisitNewCase
 	var measured, items = byCase[Measurement]{}, byCase[ClientItem]{}
 	err := s.TogetherWithMain(ctx,
 		func(ctx context.Context) error {
-			err := s.db.QueryRowContext(ctx, `SELECT name, archived_at IS NOT NULL, is_sample FROM cases WHERE id = ?`, caseID).Scan(&visit.CaseName, &visit.Archived, &visit.Sample)
+			err := s.db.QueryRowContext(ctx, `SELECT c.name, c.archived_at IS NOT NULL, c.is_sample,
+				c.accepted_at IS NOT NULL OR EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = c.id AND q.status = ?),
+				GREATEST(`+firstMeetingAskedColumn+` - asked.settled, 0),
+				c.first_meeting_done_at IS NOT NULL OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id)
+				FROM cases c LEFT JOIN LATERAL (`+firstMeetingAnswerCounts+`) asked ON true WHERE c.id = ?`, QuoteConfirmed, caseID).
+				Scan(&visit.CaseName, &visit.Archived, &visit.Sample, &signed, &newCase.QuestionsLeft, &newCase.Met)
 			return notFoundIfNoRows(err)
 		},
 		readInto(&schedule, func(ctx context.Context) ([]CrewAssignment, error) {
@@ -151,6 +166,10 @@ func (s *Store) SiteVisit(ctx context.Context, caseID int64) (SiteVisit, error) 
 	visit.Spots = withSpotsDue(visit.Spots, schedule, today)
 	visit.Measures = missingMeasures(measured.of(caseID))
 	visit.Items = itemsToMeasure(items.of(caseID))
+	if !signed && len(schedule) == 0 {
+		newCase.MeasuredSpaces = len(measured.of(caseID))
+		visit.NewCase = &newCase
+	}
 	return visit, nil
 }
 

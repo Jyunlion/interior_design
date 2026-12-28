@@ -12,11 +12,11 @@ const start: CaseMoveIn = { shown: false, items: [internet, appliances, furnitur
 const caseData = { id: 7, name: '林宅', clientName: '林小姐' }
 const visits: CaseCrewAssignment[] = []
 
-function show(answer: CaseMoveIn = start, change: CaseMoveIn = { ...answer, shown: true }) {
+function show(answer: CaseMoveIn = start, change: CaseMoveIn = { ...answer, shown: true }, place = '/') {
   const fetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(new Response(JSON.stringify(init?.method === 'GET' || !init?.method ? answer : change), { headers: { 'Content-Type': 'application/json' } })))
   vi.stubGlobal('fetch', fetch)
   const card = (assignments: CaseCrewAssignment[]) => (
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[place]}>
       <MoveInCard caseData={caseData} assignments={assignments} />
     </MemoryRouter>
   )
@@ -42,6 +42,11 @@ describe('MoveInCard', () => {
     fireEvent.click(screen.getByRole('button', { name: '給業主看' }))
     expect(await screen.findByRole('button', { name: '不給業主看' })).toBeInTheDocument()
     expect(sent()).toEqual([{ url: '/api/cases/7/move-in', method: 'PUT', body: { shown: true } }])
+  })
+
+  it('opens when a search answer leads to it', async () => {
+    const { container } = show(start, undefined, '/cases/7?tab=schedule#move-in')
+    await waitFor(() => expect(container.querySelector('details')?.open).toBe(true))
   })
 
   it('fixes one day and warns when the schedule passes it', async () => {

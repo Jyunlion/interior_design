@@ -2,7 +2,9 @@ import type { SearchAnswer } from '../api/types.ts'
 import { caseHistoryPath } from './caseHistoryPath.ts'
 import { caseLookbackPath, lookbackName } from './caseLookbackPath.ts'
 import { monthDay } from './dateText.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
+import { moveInPath } from './casePlaces.ts'
+import { moveInDay, moveInEarlier, moveInTitle } from './moveIn.ts'
 import { quotePath } from './quoteLinks.ts'
 import { quoteStatusLabels } from './search.ts'
 import { messageWithLink, shareUrl } from './share.ts'
@@ -73,6 +75,16 @@ function progressTold({ caseId, caseName, clientName, progressToken }: SearchAns
   }
 }
 
+function moveInTold({ caseId, moveIn = [] }: SearchAnswer): Told {
+  const today = todayInTaipei()
+  const dated = moveIn.some(({ on }) => on)
+  return {
+    what: moveInTitle,
+    to: dated ? moveInPath(caseId) : `/cases/${caseId}?tab=schedule`,
+    lines: dated ? moveIn.map((item) => [`${item.name}：${moveInDay(item, today)}`, moveInEarlier(item).replace(/。$/, '')].filter(Boolean).join('，')) : ['日期還沒定，排好工班就推得出來'],
+  }
+}
+
 function told(answer: SearchAnswer): Told {
   if (answer.space) {
     return spaceTold(answer, answer.space)
@@ -88,6 +100,8 @@ function told(answer: SearchAnswer): Told {
       return progressTold(answer)
     case 'history':
       return { what: '確認紀錄', to: caseHistoryPath(answer.caseId), lines: ['業主哪一天確認、簽了什麼'] }
+    case 'move_in':
+      return moveInTold(answer)
     case 'lookback':
       return { what: lookbackName, to: caseLookbackPath(answer.caseId), lines: ['賺多少、哪個工種報少了'] }
     default:

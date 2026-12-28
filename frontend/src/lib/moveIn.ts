@@ -2,6 +2,7 @@ import type { MoveInItem } from '../api/types.ts'
 import { addDays, formatDay, monthDay } from './dateText.ts'
 
 export const moveInSection = 'move-in-title'
+export const moveInTitle = '哪天可以搬進來'
 
 export function moveInDay({ on, arranged, unconfirmed }: MoveInItem, today: string): string {
   if (!on) {
