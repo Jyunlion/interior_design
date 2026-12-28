@@ -32,7 +32,17 @@ const typingPause = 600
 
 const backTo = (caseId: number) => `/cases/${caseId}?tab=schedule`
 
-function NoticeDesk({ caseId, notice, onChange }: { caseId: number; notice: NeighborNotice; onChange: (notice: NeighborNotice) => void }) {
+function withPicked(notice: NeighborNotice, picked: NeighborNoticeNoise[]): NeighborNotice {
+  const noise = notice.noise.map((noisy) => {
+    const choice = picked.findLast(({ trade }) => trade === noisy.key)
+    return choice ? { ...noisy, on: choice.on, days: choice.days } : noisy
+  })
+  return { ...notice, noise }
+}
+
+function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice: NeighborNotice; onChange: (notice: NeighborNotice) => void }) {
+  const [picked, setPicked] = useState<NeighborNoticeNoise[]>([])
+  const notice = withPicked(kept, picked)
   const saved = noticeText(notice)
   const [text, setText] = useState(saved)
   const typed = tidied(text)
@@ -71,13 +81,12 @@ function NoticeDesk({ caseId, notice, onChange }: { caseId: number; notice: Neig
   }
 
   async function chooseNoise(choice: NeighborNoticeNoise) {
-    onChange({ ...notice, noise: notice.noise.map((noisy) => (noisy.key === choice.trade ? { ...noisy, on: choice.on, days: choice.days } : noisy)) })
-    if (!(await choose(typed, [choice]))) {
-      onChange(notice)
-    }
+    setPicked((waitingToSave) => [...waitingToSave, choice])
+    await choose(typed, [choice])
+    setPicked((waitingToSave) => waitingToSave.filter((other) => other !== choice))
   }
 
-  const given = (kept = false) => run(() => neighborNoticeApi.given(caseId, notice.key, kept), kept ? '' : '沒記下這次的公告，日期改了不會提醒你。')
+  const given = (keepsOld = false) => run(() => neighborNoticeApi.given(caseId, notice.key, keepsOld), keepsOld ? '' : '沒記下這次的公告，日期改了不會提醒你。')
 
   const saveTyped = useLatestCallback(() => (unsaved ? void choose(typed) : undefined))
   useEffect(() => {
