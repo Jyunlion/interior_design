@@ -18,6 +18,7 @@ COPY --from=backend /out/server /app/server
 COPY --from=frontend /src/frontend/dist /app/static
 ENV STATIC_DIR=/app/static \
     COOKIE_SECURE=true \
+    GOMEMLIMIT=205MiB \
     TZ=Asia/Taipei
 EXPOSE 8080
 CMD ["/app/server"]

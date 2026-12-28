@@ -28,5 +28,5 @@
 - 測試：`httpapi/public_routes_test.go`、`httpapi/public_write_hardening_r13_test.go`、`store/photo_memory_test.go`、`store/photo_reads_test.go`。
 
 ## 風險
-- 拿到有效連結的人可以故意傳得很慢，占住上傳名額；影響只有其他人的連結上傳暫時回 503，網站不會停。
+- 拿到有效連結的人可以一直上傳，占住上傳名額；影響只有其他人的連結上傳暫時回 503，網站不會停。故意傳得很慢會被中斷（[更穩的伺服器](2026-12-28-steadier-server.md)）。
 - 第一次開啟很多張還沒有縮圖的照片會依序處理，之後讀存好的縮圖。

@@ -66,7 +66,7 @@ func NewRouter(cfg Config) http.Handler {
 	}
 	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
-	shareMetas := func(context.Context, string) shareMeta { return unknownShareMeta }
+	shareMetas := func(*http.Request, string) shareMeta { return unknownShareMeta }
 	studioColor := func(context.Context) (string, error) { return "", nil }
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
 	a.registerClientErrors(mux)

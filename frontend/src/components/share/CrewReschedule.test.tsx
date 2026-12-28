@@ -71,6 +71,23 @@ describe('asking for a day nobody can work', () => {
     await waitFor(() => expect(bodies).toEqual([{ name: '阿明', startsOn: '2026-12-21', endsOn: '', reason: '材料未到' }]))
   })
 
+  it('answers a mistyped far year with the last day that can be asked for', () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<CrewView token="abc" crew={onSite} address="" onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '無法如期進場' }))
+    const form = within(screen.getByRole('form', { name: '無法如期進場' }))
+    fireEvent.click(form.getByRole('button', { name: '材料未到' }))
+    fireEvent.change(form.getByLabelText('可以進場的日期'), { target: { value: '9999-12-31' } })
+    fireEvent.submit(screen.getByRole('form', { name: '無法如期進場' }))
+    expect(form.getByText('日期最晚只能選到 2027/12/16，請再確認年份')).toBeInTheDocument()
+    fireEvent.change(form.getByLabelText('可以進場的日期'), { target: { value: '2026-12-21' } })
+    fireEvent.change(form.getByLabelText('完成日（選填）'), { target: { value: '9999-12-31' } })
+    fireEvent.submit(screen.getByRole('form', { name: '無法如期進場' }))
+    expect(form.getByText('日期最晚只能選到 2027/12/16，請再確認年份')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('tells the crew which day the request starts from', () => {
     const reschedule = { requestedAt: '2026-12-10T02:00:00Z', by: '阿明', startsOn: '2026-12-21', endsOn: '2026-12-22', reason: '材料未到', pickedStartsOn: '2026-12-20' }
     render(<CrewView token="abc" crew={{ ...onSite, reschedule }} address="" onUpdated={() => {}} />)

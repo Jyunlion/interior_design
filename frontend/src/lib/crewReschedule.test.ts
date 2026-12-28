@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewNeighbor } from '../api/types.ts'
-import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, newOverlaps, nextWorkable, nobodyWorks, overlapWarning, pickedReason, proposedEnd, workableDates } from './crewReschedule.ts'
+import { applyReasonChip, initialRescheduleStart, isUnchanged, latestReschedule, missingReason, newOverlaps, nextWorkable, nobodyWorks, overlapWarning, pickedReason, proposedEnd, workableDates } from './crewReschedule.ts'
 
 function neighbor(trade: string, startsOn: string, endsOn: string, status: CrewNeighbor['status'] = 'pending'): CrewNeighbor {
   return { trade, startsOn, endsOn, status, previous: false }
@@ -16,6 +16,11 @@ describe('crew reschedule', () => {
   it('starts from the current start date, or today once it has passed', () => {
     expect(initialRescheduleStart(crew, '2026-12-11')).toBe('2026-12-14')
     expect(initialRescheduleStart(crew, '2026-12-15')).toBe('2026-12-15')
+  })
+
+  it('takes dates up to a year from today, or from the last day when the visit is later', () => {
+    expect(latestReschedule(crew, '2026-12-11')).toBe('2027-12-18')
+    expect(latestReschedule(crew, '2027-02-01')).toBe('2028-02-01')
   })
 
   it('keeps the original duration when no end date is given', () => {

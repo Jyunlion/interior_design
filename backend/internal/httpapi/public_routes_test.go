@@ -41,6 +41,7 @@ var (
 	registeredRoute   = regexp.MustCompile(`"((?:GET|HEAD|POST|PUT|PATCH|DELETE) /api/[^"\s]*)"`)
 	anyMuxRoute       = regexp.MustCompile(`mux\.Handle(?:Func)?\(([^,]+),`)
 	limitedShareWrite = regexp.MustCompile(`"((?:POST|PUT|PATCH|DELETE) /api/share/\{token\}[^"]*)", a\.(?:limitShareWrite|limitShareOpinion)\(`)
+	limitedShareRead  = regexp.MustCompile(`"(GET /api/share/\{token\}[^"]*)", a\.(?:limitSharePage|limitShareFile)\(`)
 	routePlaceholder  = regexp.MustCompile(`\{[a-zA-Z]+\}`)
 )
 
@@ -110,6 +111,20 @@ func TestEveryShareWriteIsRateLimited(t *testing.T) {
 	for _, route := range shareWriteRoutes(t) {
 		if name := route.method + " " + route.path; !limited[name] {
 			t.Errorf("%s is not wrapped by limitShareWrite or limitShareOpinion", name)
+		}
+	}
+}
+
+func TestEveryShareReadIsRateLimited(t *testing.T) {
+	t.Parallel()
+	limited := map[string]bool{}
+	for _, match := range limitedShareRead.FindAllStringSubmatch(productionSources(t), -1) {
+		limited[match[1]] = true
+	}
+	for _, route := range registeredRoutes(t) {
+		limitedAsCalendar := strings.HasSuffix(route, ".ics")
+		if strings.HasPrefix(route, "GET /api/share/{token}") && !limitedAsCalendar && !limited[route] {
+			t.Errorf("%s is not wrapped by limitSharePage or limitShareFile", route)
 		}
 	}
 }
