@@ -24,21 +24,10 @@ func (a *api) uploadTransferPhoto(w http.ResponseWriter, r *http.Request) {
 	if !a.acceptsTransfer(w, r, link, "這個連結不能上傳轉帳截圖") {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
-	file, header, err := r.FormFile("photo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇截圖（15 MB 以內）")
-		return
-	}
-	defer func() { _ = file.Close() }()
-	a.shareUploads.Lock()
-	photo, err := a.saveTransferPhoto(r, link, header.Header.Get("Content-Type"), file)
-	a.shareUploads.Unlock()
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+	a.receiveSharedPhoto(w, r, chooseReceiptPrompt, func(contentType string, file io.Reader) (int64, error) {
+		photo, err := a.saveTransferPhoto(r, link, contentType, file)
+		return photo.ID, err
+	})
 }
 
 func (a *api) reportTransfer(w http.ResponseWriter, r *http.Request) {

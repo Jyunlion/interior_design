@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -125,21 +126,10 @@ func (a *api) uploadCrewIssuePhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
-	file, header, err := r.FormFile("photo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
-		return
-	}
-	defer func() { _ = file.Close() }()
-	a.shareUploads.Lock()
-	photo, err := a.store.SaveCrewIssuePhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
-	a.shareUploads.Unlock()
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+	a.receiveSharedPhoto(w, r, choosePhotoPrompt, func(contentType string, file io.Reader) (int64, error) {
+		photo, err := a.store.SaveCrewIssuePhoto(r.Context(), assignment, contentType, file)
+		return photo.ID, err
+	})
 }
 
 func (a *api) submitCrewIssue(w http.ResponseWriter, r *http.Request) {

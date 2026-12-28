@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"io"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -53,26 +54,15 @@ func (a *api) uploadCrewPhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
-	file, header, err := r.FormFile("photo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
-		return
-	}
-	defer func() { _ = file.Close() }()
 	forHandoff := r.URL.Query().Get("for") == "handoff"
 	if forHandoff && assignment.DoneAt != nil {
 		writeError(w, http.StatusConflict, "wrong_state", "已回報完工，交接照片請 LINE 設計師")
 		return
 	}
-	a.shareUploads.Lock()
-	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, forHandoff, header.Header.Get("Content-Type"), file)
-	a.shareUploads.Unlock()
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+	a.receiveSharedPhoto(w, r, choosePhotoPrompt, func(contentType string, file io.Reader) (int64, error) {
+		photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, forHandoff, contentType, file)
+		return photo.ID, err
+	})
 }
 
 func (a *api) reportCrewDone(w http.ResponseWriter, r *http.Request) {

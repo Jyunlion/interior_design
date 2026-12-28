@@ -78,6 +78,18 @@ func (s *Store) openSized(ctx context.Context, fileName string, photoSize PhotoS
 	if !errors.Is(err, blob.ErrNotFound) {
 		return nil, 0, fmt.Errorf("open thumbnail: %w", err)
 	}
+	if strings.HasSuffix(fileName, allowedPhotoTypes["image/heic"]) {
+		return nil, 0, ErrNoThumbnail
+	}
+	thumbnailing.Lock()
+	defer thumbnailing.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, 0, fmt.Errorf("wait to make thumbnail: %w", err)
+	}
+	reader, size, err = s.openServableBlob(ctx, photoSize.nameOf(fileName))
+	if err == nil {
+		return reader, size, nil
+	}
 	original, _, err := openOriginal()
 	if err != nil {
 		return nil, 0, err
@@ -101,8 +113,6 @@ func makeThumbnail(source io.Reader, photoSize PhotoSize) ([]byte, error) {
 	if err := checkDecodedSize(data); err != nil {
 		return nil, err
 	}
-	thumbnailing.Lock()
-	defer thumbnailing.Unlock()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoThumbnail, err)
@@ -115,16 +125,52 @@ func makeThumbnail(source io.Reader, photoSize PhotoSize) ([]byte, error) {
 }
 
 func encodeFitted(img image.Image, data []byte, photoSize PhotoSize) ([]byte, error) {
-	bounds := img.Bounds()
-	width, height := photoSize.fit(bounds.Dx(), bounds.Dy())
+	width, height := photoSize.fit(img.Bounds().Dx(), img.Bounds().Dy())
+	if factor := min(img.Bounds().Dx()/width, img.Bounds().Dy()/height); factor > 1 {
+		img = averagedBlocks(img, factor)
+	}
 	fitted := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(fitted, fitted.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.CatmullRom.Scale(fitted, fitted.Bounds(), img, bounds, draw.Over, nil)
+	draw.CatmullRom.Scale(fitted, fitted.Bounds(), img, img.Bounds(), draw.Over, nil)
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, applyOrientation(fitted, jpegOrientation(data)), &jpeg.Options{Quality: photoSize.quality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)
 	}
 	return out.Bytes(), nil
+}
+
+func averagedBlocks(img image.Image, factor int) *image.RGBA {
+	bounds := img.Bounds()
+	averaged := image.NewRGBA(image.Rect(0, 0, bounds.Dx()/factor, bounds.Dy()/factor))
+	band := image.NewRGBA(image.Rect(0, 0, averaged.Rect.Dx()*factor, factor))
+	for y := range averaged.Rect.Dy() {
+		draw.Draw(band, band.Rect, image.White, image.Point{}, draw.Src)
+		draw.Draw(band, band.Rect, img, bounds.Min.Add(image.Pt(0, y*factor)), draw.Over)
+		averageBand(averaged.Pix[y*averaged.Stride:], band, factor)
+	}
+	return averaged
+}
+
+func averageBand(row []uint8, band *image.RGBA, factor int) {
+	area := factor * factor
+	for x := range band.Rect.Dx() / factor {
+		var red, green, blue int
+		for line := range factor {
+			from := line*band.Stride + 4*x*factor
+			block := band.Pix[from : from+4*factor]
+			for i := 0; i < len(block); i += 4 {
+				red += int(block[i])
+				green += int(block[i+1])
+				blue += int(block[i+2])
+			}
+		}
+		pixel := row[4*x : 4*x+4]
+		pixel[0], pixel[1], pixel[2], pixel[3] = roundedMean(red, area), roundedMean(green, area), roundedMean(blue, area), 0xFF
+	}
+}
+
+func roundedMean(sum, count int) uint8 {
+	return uint8((sum + count/2) / count & 0xFF)
 }
 
 func (size PhotoSize) fit(width, height int) (int, int) {
@@ -138,6 +184,13 @@ func checkDecodedSize(data []byte) error {
 		return fmt.Errorf("%w: %w", ErrNoThumbnail, err)
 	}
 	decoded := int64(config.Width) * int64(config.Height) * decodedBytesPerPixel(config.ColorModel)
+	if isJPEG(data) {
+		frame, known := jpegFrameOf(data)
+		if !known || tooManyJPEGScans(data) {
+			return fmt.Errorf("%w: JPEG is built in an unusual way", ErrNoThumbnail)
+		}
+		decoded = max(decoded, frame.decodedBytes(config.ColorModel))
+	}
 	if config.Width <= 0 || config.Height <= 0 || decoded > maxDecodedBytes {
 		return fmt.Errorf("%w: %dx%d photo is too large to decode", ErrNoThumbnail, config.Width, config.Height)
 	}

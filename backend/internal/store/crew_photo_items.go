@@ -422,8 +422,7 @@ func (s *Store) undoCrewPhoto(ctx context.Context, caseID, photoID int64, detach
 	if err != nil {
 		return err
 	}
-	_, err = s.pruneShareUpload(ctx, shareUploadKind{table: "photos", where: unattachedLinkPhoto}, formatTime(s.Now().Add(time.Minute)), photoID)
-	return err
+	return s.deleteUnattachedUpload(ctx, photoID)
 }
 
 func (s *Store) AskCrewForPhotosAgain(ctx context.Context, assignmentID int64) (CrewAssignment, error) {

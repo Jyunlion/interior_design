@@ -1,0 +1,69 @@
+package httpapi
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strconv"
+	"time"
+
+	"golang.org/x/sync/semaphore"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+const (
+	maxUploadBody       = store.MaxPhotoBytes + (1 << 20)
+	uploadBytesAtOnce   = 3 * maxUploadBody
+	uploadWait          = 30 * time.Second
+	uploadRetrySeconds  = 10
+	choosePhotoPrompt   = "請選擇照片（15 MB 以內）"
+	chooseReceiptPrompt = "請選擇截圖（15 MB 以內）"
+)
+
+type uploadRoom struct {
+	bytes *semaphore.Weighted
+	wait  time.Duration
+}
+
+func newUploadRoom() uploadRoom {
+	return uploadRoom{bytes: semaphore.NewWeighted(uploadBytesAtOnce), wait: uploadWait}
+}
+
+func (room uploadRoom) enter(ctx context.Context, contentLength int64) (leave func(), ok bool) {
+	weight := contentLength
+	if weight < 0 || weight > maxUploadBody {
+		weight = maxUploadBody
+	}
+	waiting, cancel := context.WithTimeout(ctx, room.wait)
+	defer cancel()
+	if room.bytes.Acquire(waiting, weight) != nil {
+		return nil, false
+	}
+	return func() { room.bytes.Release(weight) }, true
+}
+
+func (a *api) receiveSharedPhoto(w http.ResponseWriter, r *http.Request, prompt string, save func(contentType string, file io.Reader) (int64, error)) {
+	leave, ok := a.uploadRoom.enter(r.Context(), r.ContentLength)
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(uploadRetrySeconds))
+		writeError(w, http.StatusServiceUnavailable, "uploads_busy", "現在同時有很多照片在上傳，請稍等一下再傳一次")
+		return
+	}
+	defer leave()
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBody)
+	file, header, err := r.FormFile("photo")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", prompt)
+		return
+	}
+	defer func() { _ = file.Close() }()
+	a.shareUploads.Lock()
+	id, err := save(header.Header.Get("Content-Type"), file)
+	a.shareUploads.Unlock()
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}

@@ -497,11 +497,12 @@ func (s *Store) deleteBlobs(ctx context.Context, names []string) {
 	}
 }
 
-func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType string, data io.Reader) (int64, error) {
-	extension, ok := allowedPhotoTypes[contentType]
-	if !ok {
-		return 0, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
-	}
+func (s *Store) CheckIntakeUpload(ctx context.Context, token string) error {
+	_, err := s.intakeTakingPhotos(ctx, token)
+	return err
+}
+
+func (s *Store) intakeTakingPhotos(ctx context.Context, token string) (int64, error) {
 	id, locked, err := s.activeIntakeID(ctx, s.db, token, false)
 	if err != nil {
 		return 0, err
@@ -515,6 +516,18 @@ func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType st
 	}
 	if uploads >= maxIntakeUploads {
 		return 0, fmt.Errorf("%w: too many intake uploads", ErrWrongState)
+	}
+	return id, nil
+}
+
+func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType string, data io.Reader) (int64, error) {
+	extension, ok := allowedPhotoTypes[contentType]
+	if !ok {
+		return 0, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
+	}
+	id, err := s.intakeTakingPhotos(ctx, token)
+	if err != nil {
+		return 0, err
 	}
 	content, err := readPhoto(data)
 	if err != nil {
