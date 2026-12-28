@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -218,25 +219,22 @@ func (a *api) submitClientIntake(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) uploadClientIntakePhoto(w http.ResponseWriter, r *http.Request) {
 	shareNoStore(w)
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
-	file, header, err := r.FormFile("photo")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+	token := r.PathValue("token")
+	if err := a.store.CheckIntakeUpload(r.Context(), token); err != nil {
+		writeIntakeUploadError(w, err)
 		return
 	}
-	defer func() { _ = file.Close() }()
-	a.shareUploads.Lock()
-	id, err := a.store.SaveClientIntakePhoto(r.Context(), r.PathValue("token"), header.Header.Get("Content-Type"), file)
-	a.shareUploads.Unlock()
+	a.receiveSharedPhoto(w, r, choosePhotoPrompt, func(contentType string, file io.Reader) (int64, error) {
+		return a.store.SaveClientIntakePhoto(r.Context(), token, contentType, file)
+	})
+}
+
+func writeIntakeUploadError(w http.ResponseWriter, err error) {
 	if errors.Is(err, store.ErrNotFound) {
 		intakeLinkGone(w)
 		return
 	}
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+	writeStoreError(w, err)
 }
 
 func (a *api) getShareIntakePhoto(w http.ResponseWriter, r *http.Request) {

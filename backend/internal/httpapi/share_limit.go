@@ -20,7 +20,10 @@ var (
 	shareOpinionsPerIP   = limitRule{burst: 240, every: 5 * time.Second}
 )
 
-const limiterSweepSize = 10000
+const (
+	limiterSweepSize = 10000
+	longestLinkKey   = 64
+)
 
 type limitKey struct {
 	name string
@@ -75,6 +78,10 @@ func (l *writeLimiter) sweep(now time.Time) {
 	}
 }
 
+func linkKey(token string) string {
+	return token[:min(len(token), longestLinkKey)]
+}
+
 func (a *api) limitShareWrite(next http.HandlerFunc) http.HandlerFunc {
 	return a.limitShare("", shareWritesPerIP, shareWritesPerLink, next)
 }
@@ -91,7 +98,7 @@ func (a *api) limitShare(purpose string, perIP, perLink limitRule, next http.Han
 		}
 		allowed, wait := a.shareWrites.allow(
 			limitKey{name: purpose + "ip:" + clientIP(r), rule: perIP},
-			limitKey{name: purpose + "link:" + r.PathValue("token"), rule: perLink},
+			limitKey{name: purpose + "link:" + linkKey(r.PathValue("token")), rule: perLink},
 		)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))

@@ -34,6 +34,8 @@ type api struct {
 	jobToken      string
 	shareWrites   *writeLimiter
 	shareUploads  sync.Mutex
+	uploadRoom    uploadRoom
+	logins        sync.Mutex
 	clientErrors  *writeLimiter
 	dataVersion   *dataVersion
 	calendarCache *calendarFeedCache
@@ -54,7 +56,7 @@ func NewRouter(cfg Config) http.Handler {
 	if summarizer == nil {
 		summarizer = linechat.PlainSummarizer{}
 	}
-	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken, drawingReviewer: cfg.DrawingReviewer}
+	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken, drawingReviewer: cfg.DrawingReviewer, uploadRoom: newUploadRoom()}
 	if cfg.Store != nil {
 		a.shareWrites = newWriteLimiter(cfg.Store.Now)
 		a.dataVersion = &dataVersion{}
