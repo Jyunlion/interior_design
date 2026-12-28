@@ -81,9 +81,11 @@ func (s *Store) PayoutBoard(ctx context.Context) (PayoutBoard, error) {
 	var book domain.PayeeBook
 	var accounts map[int64]*CrewBankAccount
 	var balance *CashBalance
+	var uninvoiced []domain.UninvoicedPayment
 	err := s.Together(ctx,
 		readInto(&balance, s.cashBalance),
 		readInto(&payables, s.listPayables),
+		readInto(&uninvoiced, s.uninvoicedPayments),
 		readInto(&book, s.crewPayeeBook),
 		readInto(&accounts, s.crewBankAccounts),
 		readInto(&board.Payouts, s.listPayouts),
@@ -94,6 +96,11 @@ func (s *Store) PayoutBoard(ctx context.Context) (PayoutBoard, error) {
 	}
 	if balance != nil {
 		board.CashNow = &balance.Now
+	}
+	sameDay := reachedSameDay(uninvoiced, book, s.today())
+	markSameDay(payables, sameDay)
+	for _, payout := range board.Payouts {
+		markSameDay(payout.Items, sameDay)
 	}
 	board.addPayees(payables, book, accounts)
 	board.settlePayouts(book, accounts, s.Now())

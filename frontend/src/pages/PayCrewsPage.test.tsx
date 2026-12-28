@@ -114,6 +114,14 @@ describe('PayCrewsPage', () => {
     }
   })
 
+  it('states the combined amount of payments on one day without claiming that it must be withheld', async () => {
+    const small = payableOf(1, '阿明', 12000, '2099-12-23', { mayWithhold: true, sameDay: { payOn: '2099-12-23', count: 2, total: 21000 } })
+    open(boardOf({ payouts: [payoutOf(11, '阿明', [small])] }))
+    const hint = await screen.findByText(/給阿明、沒開發票的合計/)
+    expect(hint).toHaveTextContent(/合計 NT\$.21,000（2 筆），每筆都不到 2 萬。扣繳和補充保險費看每次給付的金額，不是看一天的合計/)
+    expect(screen.queryByText(/一次付 2 萬以上/)).toBeNull()
+  })
+
   it('keeps claims that are not checked yet out of the choice and links to them', async () => {
     open({ ...choosing, pendingClaims: [{ id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000 }] })
     const claims = await screen.findByRole('region', { name: '師傅請款，還沒核對' })

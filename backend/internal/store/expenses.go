@@ -35,6 +35,7 @@ type Expense struct {
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 	MayWithhold  bool              `json:"mayWithhold,omitempty"`
+	SameDay      *SameDayPayments  `json:"sameDay,omitempty"`
 }
 
 func (input ExpenseInput) normalized() (ExpenseInput, error) {

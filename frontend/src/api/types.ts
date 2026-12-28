@@ -1663,7 +1663,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number }
 
@@ -1862,6 +1862,7 @@ export type Expense = ExpenseInput & {
   createdAt: string
   laborReceipt?: LaborReceiptMark
   mayWithhold?: boolean
+  sameDay?: SameDayPayments
 }
 
 export type TodoInput = {
@@ -5489,3 +5490,5 @@ export type CatalogAdjustment = { id: number; adjustedAt: string; items: number;
 export type UndoneCatalogAdjustment = { restored: CatalogPriceChange[]; kept: string[] }
 
 export type PlacementKind = 'furniture' | 'curtain_install'
+
+export type SameDayPayments = { payOn: string; count: number; total: number }
