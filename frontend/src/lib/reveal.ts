@@ -1,8 +1,22 @@
 import { isWideScreen } from './useWideScreen.ts'
 
+const touches = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'click'] as const
+
+let touchedPage = ''
+
+function rememberTouch() {
+  touchedPage = window.location.href
+}
+
+touches.forEach((name) => window.addEventListener(name, rememberTouch, { capture: true, passive: true }))
+
+function pageJustOpened(): boolean {
+  return touchedPage !== window.location.href
+}
+
 export function scrollBehavior(): ScrollBehavior {
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  return reduced ? 'auto' : 'smooth'
+  return reduced || pageJustOpened() ? 'auto' : 'smooth'
 }
 
 const sideColumnGap = 12
