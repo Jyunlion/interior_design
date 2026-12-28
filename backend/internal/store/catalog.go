@@ -176,7 +176,7 @@ func learnCatalog(ctx context.Context, tx *Tx, caseID int64, kind ownerKind, own
 			   price_set_at = CASE WHEN `+learnsPrice+` AND excluded.unit_price <> catalog_items.unit_price THEN excluded.price_set_at ELSE `+catalogPriceSetAt+` END,
 			   unit_cost = CASE WHEN `+learnsCost+` THEN excluded.unit_cost ELSE catalog_items.unit_cost END,
 			   cost_set_at = CASE WHEN `+learnsCost+` AND excluded.unit_cost <> catalog_items.unit_cost THEN excluded.cost_set_at ELSE `+catalogCostSetAt+` END`,
-			item.Trade, item.Name, item.Unit, item.UnitPrice, item.BrandModel, now, item.UnitCost, now, dates.price, dates.cost)
+			item.Trade, item.Name, item.Unit, item.LibraryPrice(), item.BrandModel, now, item.LibraryCost(), now, dates.price, dates.cost)
 		if err != nil {
 			return fmt.Errorf("learn catalog: %w", err)
 		}

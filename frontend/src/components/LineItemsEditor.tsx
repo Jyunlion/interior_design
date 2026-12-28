@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
-import { formatMoney, parseMoney } from '../lib/format.ts'
+import { formatAmount, formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, sectionOf, sectionsOf, toDraftItems, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
 import { laterGroups } from '../lib/laterItems.ts'
@@ -89,7 +89,7 @@ function itemDetail(item: DraftItem): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   const space = item.space?.trim() ? `${item.space.trim()}・` : ''
-  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 function groupGaps({ unpriced, withoutQuantity }: ItemGroup, toCheck: number): string[] {

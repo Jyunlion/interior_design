@@ -25,6 +25,21 @@ export type DraftItem = {
   door?: ListQuoteSource
   aircon?: ListQuoteSource
   surface?: ListQuoteSource
+  usual?: { price: number; of: string }
+  usualCost?: { cost: number; guess: string }
+}
+
+export function productKey({ name, unit, brandModel }: Pick<DraftItem, 'name' | 'unit' | 'brandModel'>): string {
+  return [name, unit, brandModel].map((text) => text.trim()).join('|')
+}
+
+export function usualCostOf({ usualCost, unitCost }: DraftItem): number {
+  return usualCost && usualCost.guess === unitCost ? usualCost.cost : 0
+}
+
+export function usualPriceOf(item: DraftItem): number {
+  const { usual, unitPrice } = item
+  return usual && usual.of === productKey(item) && usual.price > (parseMoney(unitPrice) ?? usual.price) ? usual.price : 0
 }
 
 let nextKey = 0
@@ -63,6 +78,8 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     ...(item.airconKind ? { aircon: listSource(item, item.airconKind, item.airconCount) } : {}),
     ...(item.lightKind ? { light: listSource(item, item.lightKind, item.lightAmount) } : {}),
     ...(item.surfaceKind ? { surface: listSource(item, item.surfaceKind, item.surfaceAmount) } : {}),
+    ...(item.usualPrice ? { usual: { price: item.usualPrice, of: productKey(item) } } : {}),
+    ...(item.usualCost ? { usualCost: { cost: item.usualCost, guess: String(item.unitCost) } } : {}),
   }))
 }
 
@@ -161,6 +178,8 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       ...(draft.light ? { lightKind: draft.light.kind, lightAmount: draft.light.count } : {}),
       ...(draft.surface ? { surfaceKind: draft.surface.kind, surfaceAmount: draft.surface.count } : {}),
       ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
+      ...(usualPriceOf(draft) ? { usualPrice: usualPriceOf(draft) } : {}),
+      ...(usualCostOf(draft) ? { usualCost: usualCostOf(draft) } : {}),
     })
   }
   return { items, error: '' }

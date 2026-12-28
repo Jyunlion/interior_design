@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, type DraftItem } from './items.ts'
+import { blankItem, toLineItems, type DraftItem } from './items.ts'
 import { adjustDrafts, adjustPrice, defaultPriceAdjustSettings, draftTrades, parseRule, typedAdjustment } from './priceAdjust.ts'
 
 function draft(trade: string, name: string, unitPrice: string, unitCost = ''): DraftItem {
@@ -74,6 +74,15 @@ describe('adjustDrafts', () => {
     expect(adjusted[0].unitCost).toBe('1500')
     expect(adjusted[1].unitCost).toBe('0')
     expect(changes.filter((change) => change.clamped).map((change) => change.label)).toEqual(['乳膠漆', '雜項'])
+  })
+
+  it('keeps the usual price of a line lowered for this client, and marks a cost lowered with it', () => {
+    const settings = { ...defaultPriceAdjustSettings, trades: ['木作'], includeCost: true }
+    const { drafts: lowered } = adjustDrafts(drafts, settings, { mode: 'percent', value: -10 })
+    const { drafts: again } = adjustDrafts(lowered, settings, { mode: 'percent', value: -10 })
+    const { drafts: raised } = adjustDrafts(drafts, settings, { mode: 'percent', value: 10 })
+    expect([lowered, again, raised].map(([ceiling]) => toLineItems([ceiling]).items[0])).toMatchObject([{ unitPrice: 3420, usualPrice: 3800, usualCost: 2500 }, { unitPrice: 3080, usualPrice: 3800, usualCost: 2500 }, { unitPrice: 4180 }])
+    expect(toLineItems([raised[0]]).items[0]).not.toHaveProperty('usualPrice')
   })
 
   it('lists priced trades including items without a trade', () => {

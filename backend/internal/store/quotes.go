@@ -413,7 +413,8 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 	var taxRate int
 	var creditWanted bool
 	var wording quoteWording
-	if err := tx.QueryRowContext(ctx, `SELECT total, tax_rate, design_credit_applied, exclusions, left_out FROM quotes WHERE id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted, &wording.exclusions, &wording.leftOut); err != nil {
+	var clientLimit int64
+	if err := tx.QueryRowContext(ctx, `SELECT q.total, q.tax_rate, q.design_credit_applied, q.exclusions, q.left_out, COALESCE(NULLIF(c.client_limit, 0), c.budget) FROM quotes q JOIN cases c ON c.id = q.case_id WHERE q.id = ?`, id).Scan(&oldTotal, &taxRate, &creditWanted, &wording.exclusions, &wording.leftOut, &clientLimit); err != nil {
 		return 0, fmt.Errorf("load quote total: %w", err)
 	}
 	if update.TaxRate != nil {
@@ -430,9 +431,18 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 		return 0, err
 	}
 	amounts := domain.QuoteAmountsOf(update.Items, discount, credit.agreed, taxRate)
-	items, err := s.placeSelectionPrices(ctx, tx, caseID, id, update.Items)
+	saved, err := loadItems(ctx, tx, ownerQuote, id)
 	if err != nil {
 		return 0, err
+	}
+	items, err := s.placeSelectionPrices(ctx, tx, caseID, saved, update.Items)
+	if err != nil {
+		return 0, err
+	}
+	if clientLimit > 0 && oldTotal > clientLimit && update.repriced == nil {
+		if items, err = markCutsToFit(ctx, tx, items, saved); err != nil {
+			return 0, err
+		}
 	}
 	known, err := priceDatesOf(ctx, tx, ownerQuote, id)
 	if err != nil {

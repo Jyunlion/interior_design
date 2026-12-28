@@ -1,8 +1,9 @@
 import { useId } from 'react'
-import { formatAmount, formatMoney, parseMoney, unbrokenMoney } from '../../lib/format.ts'
-import { signedAmount } from '../../lib/budgetGap.ts'
-import { changeOf, lineMargin, marginChange, withTax, type TrialChange, type TrialEdit, type TrialLine } from '../../lib/quoteTrial.ts'
+import { formatAmount, parseMoney, unbrokenMoney } from '../../lib/format.ts'
+import { usualPriceOf } from '../../lib/items.ts'
+import { changeOf, withTax, type TrialChange, type TrialEdit, type TrialLine } from '../../lib/quoteTrial.ts'
 import { adjustPrice } from '../../lib/priceAdjust.ts'
+import { lineMarginText } from '../../lib/trialMargin.ts'
 import MoneyField from '../MoneyField.tsx'
 import Money from '../Money.tsx'
 import TrialCost from './TrialCost.tsx'
@@ -37,18 +38,6 @@ function detailOf({ item, result }: TrialLine): string {
 function savedText(amount: number, taxRate: number): string {
   const saved = withTax(amount, taxRate)
   return `${taxRate > 0 ? '含稅 ' : ''}${saved < 0 ? '+' : ''}${formatAmount(-saved)}`
-}
-
-function marginText(line: TrialLine): string {
-  const [before, after] = [lineMargin(line.item), lineMargin(line.result)]
-  if (after === null) {
-    return before === null ? '這項沒填成本，先不算毛利' : '成本還不知道，這項先不算毛利'
-  }
-  if (before === null) {
-    return line.result ? `調了之後毛利 ${formatMoney(after)}` : '這項沒填成本，不知道毛利'
-  }
-  const moved = marginChange(line)
-  return `這項毛利 ${formatMoney(before)}${moved ? `，調了之後 ${signedAmount(moved)}` : ''}`
 }
 
 function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props) {
@@ -123,8 +112,9 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
               </label>
             </div>
           )}
+          {showMargin && line.result && usualPriceOf(line.result) > 0 && <p className="hint">只降給這位客人，平常 {unbrokenMoney(usualPriceOf(line.result))}，項目庫不變。</p>}
           {showMargin && (
-            <p className="trial-item__margin">{marginText(line)}</p>
+            <p className="trial-item__margin">{lineMarginText(line)}</p>
           )}
           {edit && (
             <div className="trial-item__end">

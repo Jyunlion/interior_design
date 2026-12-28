@@ -19,12 +19,12 @@ const (
 
 const maxListDetailRunes = maxListItems * 60
 
-const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before`
+const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before, usual_price, usual_cost`
 
 func lineItemTargets(item *domain.LineItem) []any {
 	return []any{&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.Space,
 		&item.OutletKind, &item.OutletCount, &item.CabinetKind, &item.CabinetWidthCm, &item.SurfaceKind, &item.SurfaceAmount, &item.LightKind, &item.LightAmount, &item.DoorKind, &item.DoorCount, &item.AirconKind, &item.AirconCount, &item.ListDetail,
-		&item.SelectionDelta, &item.SelectionUnitDelta, &item.SelectionSpecBefore}
+		&item.SelectionDelta, &item.SelectionUnitDelta, &item.SelectionSpecBefore, &item.UsualPrice, &item.UsualCost}
 }
 
 type LineItemView struct {
@@ -114,6 +114,7 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		if item.UnitCost < 0 {
 			return nil, fmt.Errorf("%w: item %d has negative unit cost", ErrInvalid, i+1)
 		}
+		item = item.WithCurrentClientPrices()
 		if item.QuantityMilli == 0 || (!allowNegative && item.QuantityMilli < 0) {
 			return nil, fmt.Errorf("%w: item %d has invalid quantity", ErrInvalid, i+1)
 		}
@@ -138,7 +139,7 @@ func replaceChangeOrderItems(ctx context.Context, tx *Tx, orderID int64, items [
 
 func addItems(tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem, known knownPriceDates, now string) {
 	position := 0
-	for chunk := range slices.Chunk(items, maxItemsPerInsert) {
+	for chunk := range slices.Chunk(known.withUsualPrices(items), maxItemsPerInsert) {
 		insertItems(tx, kind, ownerID, position, chunk, known, now)
 		position += len(chunk)
 	}
@@ -147,13 +148,13 @@ func addItems(tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem, kn
 const maxItemsPerInsert = 500
 
 func insertItems(tx *Tx, kind ownerKind, ownerID int64, from int, items []domain.LineItem, known knownPriceDates, now string) {
-	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{}
 	for i, item := range items {
 		dates := known.of(item, now)
-		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.DoorKind, item.DoorCount, item.AirconKind, item.AirconCount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore, dates.price, dates.cost)
+		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.DoorKind, item.DoorCount, item.AirconKind, item.AirconCount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore, item.UsualPrice, item.UsualCost, dates.price, dates.cost)
 	}
-	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before, price_set_at, cost_set_at)
+	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, door_kind, door_count, aircon_kind, aircon_count, list_detail, selection_delta, selection_unit_delta, selection_spec_before, usual_price, usual_cost, price_set_at, cost_set_at)
 		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...)
 }
 
@@ -208,7 +209,7 @@ func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([
 func copiedElsewhere(items []domain.LineItem) []domain.LineItem {
 	cleared := make([]domain.LineItem, len(items))
 	for i, item := range items {
-		cleared[i] = item.WithoutListSource().WithoutSelection()
+		cleared[i] = item.WithoutListSource().WithoutSelection().AtUsualPrice()
 	}
 	return cleared
 }
@@ -216,7 +217,7 @@ func copiedElsewhere(items []domain.LineItem) []domain.LineItem {
 func ItemsForClient(items []LineItemView) []LineItemView {
 	hidden := make([]LineItemView, len(items))
 	for i, item := range items {
-		item.UnitCost = 0
+		item.UnitCost, item.UsualPrice, item.UsualCost = 0, 0, 0
 		detail := item.ListDetail
 		item.LineItem = item.WithoutListSource().WithoutSelection()
 		item.ListDetail = detail

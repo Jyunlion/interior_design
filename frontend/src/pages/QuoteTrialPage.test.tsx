@@ -119,7 +119,7 @@ describe('QuoteTrialPage', () => {
     await waitFor(() => expect(gap()).toBeInTheDocument())
     expect(document.body).not.toHaveTextContent(/毛利|成本/)
     fireEvent.click(screen.getByRole('button', { name: '業主在旁邊' }))
-    expect(screen.getByRole('group', { name: '報價毛利' })).toHaveTextContent('1 項沒有成本，沒算進去：木作')
+    expect(screen.getByRole('group', { name: '報價毛利' })).toHaveTextContent('1 項的新成本還不知道')
   })
 
   it('asks for the cost with the new price, shows the margin of the whole quote, and saves the answer', async () => {
@@ -134,11 +134,13 @@ describe('QuoteTrialPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '8 折' }))
     expect(cost.getByLabelText('單價改了，成本單價呢？（原本 7,000）')).toHaveValue('')
-    expect(margin).toHaveTextContent('報價毛利（35%） NT$ 70,000原本 33.3%1 項沒有成本，沒算進去：木作')
+    expect(margin).toHaveTextContent(/^成本沒變的話，報價毛利（28.6%） NT\$ 80,000原本 33.3%，少賺 NT\$ 20,0001 項的新成本還不知道，放進報價後會先寫最多 53.6%$/)
 
     fireEvent.click(cost.getByRole('button', { name: '照原本毛利率估' }))
     expect(cost.getByLabelText('成本單價（原本 7,000）')).toHaveValue('5600')
-    expect(margin).toHaveTextContent('報價毛利（33.6%） NT$ 94,000原本 33.3%，−NT$ 6,000')
+    expect(margin).toHaveTextContent('報價毛利（33.6%） NT$ 94,000原本 33.3%，少賺 NT$ 6,000')
+    expect(screen.getByText('只降給這位客人，平常 NT$ 10,000，項目庫不變。')).toBeInTheDocument()
+    expect(screen.getByText('這項毛利 NT$ 30,000，調了之後少賺 NT$ 6,000，剩 NT$ 24,000')).toBeInTheDocument()
 
     fireEvent.change(cost.getByLabelText('成本單價（原本 7,000）'), { target: { value: '12500' } })
     expect(margin).toHaveTextContent('報價毛利（8.9%）')
@@ -147,9 +149,9 @@ describe('QuoteTrialPage', () => {
     fireEvent.click(cost.getByRole('button', { name: '還不知道' }))
     expect(margin).not.toHaveTextContent('低於目標')
     fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
-    expect(await screen.findByText(/已照試算改好，少 NT\$ 21,000，1 項的成本還沒填/)).toBeInTheDocument()
+    expect(await screen.findByText(/已照試算改好，少 NT\$ 21,000，1 項的成本還沒填，降的單價只算這位客人，項目庫不變/)).toBeInTheDocument()
     const saved = calls.at(-1)?.body.items as LineItem[]
-    expect(saved.map(({ name, unitPrice, unitCost }) => [name, unitPrice, unitCost])).toEqual([['主臥衣櫃', 8_000, undefined], ['電視牆', 8_000, 5_000], ['全室油漆', 1_200, 800]])
+    expect(saved.map(({ name, unitPrice, unitCost, usualPrice }) => [name, unitPrice, unitCost, usualPrice])).toEqual([['主臥衣櫃', 8_000, undefined, 10_000], ['電視牆', 8_000, 5_000, undefined], ['全室油漆', 1_200, 800, undefined]])
   })
 
   it('asks for the total first when the case has no budget', async () => {

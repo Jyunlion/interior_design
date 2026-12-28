@@ -65,6 +65,11 @@ describe('PriceCheckPage', () => {
     expect(sent[1].quotes[1].lines).toEqual([{ position: 0, name: '貼磚', price: 5500, newPrice: 5000, cost: 3400, newCost: 3000 }])
   })
 
+  it('says which price was lowered for that client', async () => {
+    renderPage([priceCheck({ open: [openQuote({ lines: [repricedLine({ price: 4500, ownPrice: true, usualPrice: 5000 })] })] })])
+    expect(await screen.findByRole('checkbox', { name: /貼磚.*只降給這位客人，平常 NT\$.5,000.*4,500/ })).not.toBeChecked()
+  })
+
   it('says which draft changed meanwhile', async () => {
     renderPage([priceCheck({ open: [openQuote()] })], [1])
     fireEvent.click(await screen.findByRole('button', { name: '更新 1 份草稿' }))

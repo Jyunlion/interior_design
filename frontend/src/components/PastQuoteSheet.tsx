@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Measurement, QuoteSource } from '../api/types.ts'
-import { formatMoney, formatNearDate } from '../lib/format.ts'
+import { formatMoney, formatNearDate, unbrokenMoney } from '../lib/format.ts'
 import { groupItems } from '../lib/itemGroups.ts'
 import { isUntouchedBlank, type DraftItem } from '../lib/items.ts'
 import { areaNote, convertedCount, convertPast, loadedPast, mostSimilarFirst, pastSummary, type LoadedPast, type PastLine } from '../lib/pastQuote.ts'
@@ -129,7 +129,7 @@ function PastQuoteSheet({ caseId, known, startWith, items, areaPing, spaces, onA
   function lineNote(item: DraftItem): string {
     const line = byKey.get(item.key)
     const old = line?.oldUnitPrice ?? 0
-    return [line?.fromChange ? '變更單加的' : '', old > 0 ? `單價 ${formatMoney(old)} → ${formatMoney(Number(item.unitPrice))}（項目庫較新）` : ''].filter(Boolean).join('・')
+    return [line?.fromChange ? '變更單加的' : '', old > 0 ? `單價 ${formatMoney(old)} → ${formatMoney(Number(item.unitPrice))}（項目庫較新）` : '', line?.loweredPrice ? `那次只降給那位客人 ${unbrokenMoney(line.loweredPrice)}，帶平常價 ${unbrokenMoney(Number(item.unitPrice))}` : ''].filter(Boolean).join('・')
   }
 
   return (

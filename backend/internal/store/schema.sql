@@ -2500,3 +2500,5 @@ CREATE TABLE IF NOT EXISTS site_leave_checks (
 CREATE UNIQUE INDEX IF NOT EXISTS site_leave_checks_crew ON site_leave_checks (crew_assignment_id, work_on) WHERE crew_assignment_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS site_leave_checks_designer ON site_leave_checks (case_id, work_on) WHERE crew_assignment_id IS NULL;
 CREATE INDEX IF NOT EXISTS site_leave_checks_day ON site_leave_checks (case_id, work_on);
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS usual_price BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS usual_cost BIGINT NOT NULL DEFAULT 0;

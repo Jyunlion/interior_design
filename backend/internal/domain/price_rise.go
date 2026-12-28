@@ -47,6 +47,7 @@ type RepricedLine struct {
 	Price         int64  `json:"price"`
 	NewPrice      int64  `json:"newPrice"`
 	OwnPrice      bool   `json:"ownPrice"`
+	UsualPrice    int64  `json:"usualPrice,omitempty"`
 	Cost          int64  `json:"cost"`
 	NewCost       int64  `json:"newCost"`
 	OwnCost       bool   `json:"ownCost"`
@@ -63,9 +64,12 @@ func (r PriceRises) RepricedLines(items []LineItem) []RepricedLine {
 			Position: position, Trade: item.Trade, Name: item.Name, Unit: item.Unit, BrandModel: item.BrandModel, Space: item.Space, QuantityMilli: item.QuantityMilli,
 			Price: item.UnitPrice, NewPrice: item.UnitPrice, Cost: item.UnitCost, NewCost: item.UnitCost,
 		}
+		if item.IsLowered() {
+			line.UsualPrice = item.UsualPrice
+		}
 		if item.SelectionDelta == 0 && rise.New.Price > 0 && rise.New.Price != rise.Old.Price {
 			line.NewPrice = rise.New.Price
-			line.OwnPrice = line.NewPrice != line.Price && line.Price != rise.Old.Price
+			line.OwnPrice = line.NewPrice != line.Price && (item.IsLowered() || line.Price != rise.Old.Price)
 		}
 		if rise.New.Cost > 0 && rise.New.Cost != rise.Old.Cost {
 			line.NewCost = rise.New.Cost

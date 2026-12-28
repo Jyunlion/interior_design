@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatAmount, formatMoney, parseWholeNumber } from '../../lib/format.ts'
-import { maxTradeCut, withTax, type CutCostAnswer, type TrialEdit, type TrialSection } from '../../lib/quoteTrial.ts'
+import { withTax, type CutCostAnswer, type TrialEdit, type TrialSection } from '../../lib/quoteTrial.ts'
+import { maxTradeCut } from '../../lib/quoteTrialDraft.ts'
 import TrialItem from './TrialItem.tsx'
 
 type Props = {
@@ -108,6 +109,7 @@ function TrialTrade({ section: { section, lines, before, after, cut }, open, ope
                 {cutCost === null && <p className="hint">降的都從毛利扣</p>}
               </div>
             )}
+            {showMargin && cut > 0 && <p className="hint">只降給這位客人，項目庫的單價不變。</p>}
             {cutOf(own) === null && <p className="error">填 1 到 {maxTradeCut} 的整數</p>}
           </div>
         </>
