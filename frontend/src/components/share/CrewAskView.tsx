@@ -4,7 +4,9 @@ import type { ShareView, VisitAnswer, VisitAskSheet, VisitAskState } from '../..
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { revealMessage } from '../../lib/reveal.ts'
+import { quickDays } from '../../lib/quickDays.ts'
 import ErrorText from '../ErrorText.tsx'
+import QuickDays from './QuickDays.tsx'
 import '../../styles/crew-ask-share.css'
 import { errorMessage } from '../../api/request.ts'
 import { formatDayRange } from '../../lib/dateText.ts'
@@ -44,6 +46,7 @@ function CrewAskView({ token, sheet, onUpdated }: Props) {
   const [error, setError] = useState('')
   const status = useRef<HTMLDivElement>(null)
   const open = sheet.state === 'open'
+  const today = todayInTaipei()
 
   async function send(answer: VisitAnswer) {
     if (answer === 'other_dates' && !startsOn) {
@@ -99,10 +102,13 @@ function CrewAskView({ token, sheet, onUpdated }: Props) {
             ))}
           </div>
           {picksDate && (
-            <label className="field">
-              <span>哪天可以開始</span>
-              <input className="input" type="date" min={todayInTaipei()} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
-            </label>
+            <>
+              <QuickDays days={quickDays(sheet.laterDays ?? [], today)} plannedOn={sheet.startsOn} today={today} picked={startsOn} onPick={setStartsOn} />
+              <label className="field">
+                <span>哪天可以開始</span>
+                <input className="input" type="date" min={today} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+              </label>
+            </>
           )}
           <label className="field">
             <span>想補充的話（選填）</span>

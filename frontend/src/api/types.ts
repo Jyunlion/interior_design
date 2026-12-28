@@ -5119,7 +5119,7 @@ export type VisitAnswerInput = { answer: VisitAnswer; startsOn: string; note: st
 
 export type VisitAskState = 'open' | 'chosen' | 'filled' | 'changed' | 'off' | 'over'
 
-export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string }
+export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string; laterDays?: string[] }
 
 export type StandInAnswer = CrewDates & { assignmentId: number; trade: string; crewName: string; answer: VisitAnswer; answerStartsOn?: string }
 

@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, latestReschedule, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
+import { laterDays, quickDays } from '../../lib/quickDays.ts'
 import { pastLastDay } from '../../lib/crewFocus.ts'
 import ErrorText from '../ErrorText.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import QuickDays from './QuickDays.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { errorMessage } from '../../api/request.ts'
@@ -109,6 +111,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     }
   }
   const picked = pickedReason(reason)
+  const choices = quickDays(laterDays(crew, today), today).filter(({ day }) => day <= latest)
 
   if (!open) {
     return (
@@ -121,6 +124,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label={words.title}>
       <h2>{words.title}</h2>
+      <QuickDays days={choices} plannedOn={crew.startsOn} today={today} picked={late ? endsOn : startsOn} onPick={late ? setEndsOn : moveStart} />
       <div className={late ? undefined : 'grid-2'}>
         {!late && (
           <label className="field">

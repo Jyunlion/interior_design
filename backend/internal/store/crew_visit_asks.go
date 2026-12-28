@@ -108,6 +108,7 @@ type VisitAskSheet struct {
 	AnswerEndsOn   string         `json:"answerEndsOn"`
 	Note           string         `json:"note"`
 	AnsweredAt     *time.Time     `json:"answeredAt"`
+	LaterDays      []string       `json:"laterDays,omitempty"`
 }
 
 func questionOf(visit CrewAssignment) visitQuestion {
@@ -276,7 +277,26 @@ func (s *Store) VisitAskSheet(ctx context.Context, askID int64) (VisitAskSheet, 
 	if ask.ByPhone {
 		sheet.Answer, sheet.AnsweredAt = "", nil
 	}
-	return sheet, nil
+	if sheet.State != VisitAskOpen {
+		return sheet, nil
+	}
+	sheet.LaterDays, err = s.laterDays(ctx, visit, sheet.StartsOn)
+	return sheet, err
+}
+
+func (s *Store) laterDays(ctx context.Context, visit CrewAssignment, startsOn string) ([]string, error) {
+	calendar, err := s.caseCalendar(ctx, s.db, visit.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	calendar = calendar.ForCrew(visit.SundayWork)
+	from := s.today()
+	if startsOn >= from {
+		if from, err = calendar.NextWorkingDay(startsOn); err != nil {
+			return nil, err
+		}
+	}
+	return calendar.LaterDays(from)
 }
 
 func (s *Store) normalizedVisitAnswer(ctx context.Context, visit CrewAssignment, input VisitAnswerInput) (VisitAnswerInput, CrewDates, error) {

@@ -100,6 +100,32 @@ func (c WorkCalendar) AddWorkingDays(from string, days int) (string, error) {
 	return day.Format(time.DateOnly), nil
 }
 
+const laterChoices = 3
+
+func (c WorkCalendar) LaterDays(from string) ([]string, error) {
+	start, err := time.Parse(time.DateOnly, from)
+	if err != nil {
+		return nil, err
+	}
+	days := make([]string, 0, laterChoices+1)
+	for later := 1; later <= laterChoices; later++ {
+		day, err := c.AddWorkingDays(from, later)
+		if err != nil {
+			return nil, err
+		}
+		days = append(days, day)
+	}
+	monday := start.AddDate(0, 0, 7-(int(start.Weekday())+6)%7)
+	first, err := c.NextWorkingDay(monday.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	if first > days[laterChoices-1] && first < monday.AddDate(0, 0, 7).Format(time.DateOnly) {
+		days = append(days, first)
+	}
+	return days, nil
+}
+
 func (c WorkCalendar) WorkingDaysBetween(start, end string) int {
 	count := 0
 	for _, date := range datesBetween(start, end) {
