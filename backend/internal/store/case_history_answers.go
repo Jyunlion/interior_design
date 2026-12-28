@@ -320,7 +320,7 @@ func (s *Store) readClientWords(ctx context.Context, caseID int64, _ *historySou
 	err := eachRow(ctx, s.db, "client words", `
 		SELECT 'asked', list, case_id, id, '請設計師修改' || CASE list WHEN 'needs' THEN '需求清單' WHEN 'outlets' THEN '開關插座表' ELSE '櫃體表' END, asked_by, asked_at, message, '' FROM client_list_asks WHERE case_id = ?
 		UNION ALL
-		SELECT 'asked', 'client_request', id, id, CASE source_kind WHEN 'quote' THEN '問了報價單的問題' WHEN 'design_agreement' THEN '問了設計委託單的問題' WHEN 'construction_contract' THEN '問了工程合約書的問題' ELSE '說想調整' || CASE WHEN location = '' THEN '' ELSE '：' || location END END,
+		SELECT 'asked', 'client_request', id, id, CASE source_kind WHEN 'quote' THEN '問了報價單的問題' WHEN 'design_agreement' THEN '問了設計委託單的問題' WHEN 'construction_contract' THEN '問了工程合約書的問題' WHEN 'selections' THEN '問了選材：' || location ELSE '說想調整' || CASE WHEN location = '' THEN '' ELSE '：' || location END END,
 		       requester, created_at, description, '' FROM client_requests WHERE case_id = ?
 		UNION ALL
 		SELECT 'asked', 'punch', id, id, '說有地方要修' || CASE WHEN location = '' THEN '' ELSE '：' || location END, reporter, created_at, description, '' FROM defect_reports WHERE case_id = ?

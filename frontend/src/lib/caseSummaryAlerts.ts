@@ -102,11 +102,13 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
   const onQuote = summary.openQuoteQuestions ?? 0
   const onAgreement = summary.openAgreementQuestions ?? 0
   const onContract = summary.openContractQuestions ?? 0
+  const onSelections = summary.openSelectionQuestions ?? 0
   const asked: [string, number, CaseTabTarget, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
     ['業主對工程合約書的提問', onContract, 'quotes', 'contract'],
-    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract), 'changes'],
+    ['業主對選材的提問', onSelections, 'selections'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract - onSelections), 'changes'],
   ]
   return asked
     .filter(([, count]) => count > 0)

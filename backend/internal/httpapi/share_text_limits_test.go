@@ -205,6 +205,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/appointments/{id}/reply", token: progress, id: appointment.ID,
 			input: store.AppointmentReplyInput{Name: "王小明", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: "14:00", Message: "下午比較方便"}},
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
+		{route: "POST /api/share/{token}/requests", token: selectionsLink.Token, input: store.ClientRequestInput{Name: "王小明", Description: "會不會滑", SelectionID: undecided.ID}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},
 		{route: "POST /api/share/{token}/client-items/{id}/status", token: progress, id: clientItem.ID, input: store.ClientItemStatusInput{Status: store.ClientItemBought}},
 		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},

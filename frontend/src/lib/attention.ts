@@ -41,6 +41,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'top', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions || s.openContractQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
+  { tab: 'selections', when: (s) => Boolean(s.openSelectionQuestions) },
   { tab: 'quotes', when: (s) => Boolean(s.crewPricesBack) },
   { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length) },
   { tab: 'proposals', when: (s) => Boolean(s.proposalsAsked?.length) },

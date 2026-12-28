@@ -47,11 +47,12 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
   if (shown.length === 0) {
     return <ErrorText message={error} />
   }
+  const heading = kind === 'selections' ? '業主選之前的提問' : '業主簽名前的提問'
   const answered = shown.every((question) => question.status !== 'received')
   return (
-    <section id={questionsAnchor} className="stack" aria-label="業主簽名前的提問">
+    <section id={questionsAnchor} className="stack" aria-label={heading}>
       <h2>
-        業主簽名前的提問{answered && <span className="muted">（已回覆）</span>}
+        {heading}{answered && <span className="muted">（已回覆）</span>}
       </h2>
       <ErrorText message={error} />
       <ul className="group">

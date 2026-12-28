@@ -39,6 +39,7 @@ import SelectionPane from '../selections/SelectionPane.tsx'
 import SelectionReminders from '../selections/SelectionReminders.tsx'
 import type { Run } from '../selections/SelectionTradeEditor.tsx'
 import ShareActions from '../ShareActions.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
 import SurfacesLink from './SurfacesLink.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
@@ -266,6 +267,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
       <div className={`selections-desk${paneOpen && wide ? ' selections-desk--opened' : ''}`}>
         <section className="selections-desk__wall stack" aria-label="選材">
           <ErrorText message={paneOpen ? '' : error} reveal />
+          <DocumentQuestions caseId={caseId} clientName={caseData.clientName} kind="selections" onChanged={onChanged} />
           {phase === 'ready' && (
             <SelectionReminders
               key={atPrices ? selectionPricesAnchor : 'all'}

@@ -17,6 +17,7 @@ const (
 	beforeRound13   = "fa343877"
 	undrawnReminded = "沒有圖的案件也提醒缺圖，首頁與排程先列缺圖（docs/plans/2026-12-28-missing-drawing-without-files.md）"
 	fairActivity    = "14 天內超過 60 則回覆時，每一種輪流取最新的，選材不被請款擠掉（docs/plans/2026-12-28-same-counts-home-and-case.md）"
+	purchasesWait   = "業主自己要買、還沒買的東西在進度連結的待處理列成一件（docs/plans/2026-12-28-ask-before-choosing.md）"
 )
 
 var expectedChanges = []allowedChange{
@@ -25,6 +26,8 @@ var expectedChanges = []allowedChange{
 	{production: beforeRound13, route: "/api/cases/{id}", field: "*crewReadiness[]*", reason: undrawnReminded},
 	{production: beforeRound13, route: "/api/cases/{id}/export", field: "case.summary.crewReadiness[]*", reason: undrawnReminded},
 	{production: beforeRound13, route: "/api/export", field: "cases[].case.summary.crewReadiness[]*", reason: undrawnReminded},
+	{production: beforeRound13, route: "/api/share/{progress}", field: "progress.todos[]", reason: purchasesWait},
+	{production: beforeRound13, route: "/api/share/{progress}/todos", field: "todos[]", reason: purchasesWait},
 }
 
 func allowedFor(production string) []allowedChange {

@@ -151,3 +151,18 @@
   font-size: 0.875rem;
   font-weight: 700;
 }
+
+.selection-questions {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 10px;
+  border-left: 3px solid var(--rule);
+  list-style: none;
+}
+
+.selection-questions > li {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}

@@ -108,6 +108,7 @@ export type CaseSummary = {
   openQuoteQuestions?: number
   openAgreementQuestions?: number
   openContractQuestions?: number
+  openSelectionQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number
@@ -975,6 +976,7 @@ export type ClientTodo = {
   dueOn?: string
   signFrom?: string
   stopsWork?: boolean
+  toBuy?: boolean
   dueChangedFrom?: string
   overdue: boolean
   count?: number
@@ -1823,6 +1825,7 @@ export type Selection = SelectionInput & {
   leftQuote?: boolean
   unasked?: boolean
   clientBuys?: boolean
+  furnishing?: boolean
   seenAtShop?: SelectionSeen
 }
 
@@ -2034,6 +2037,7 @@ export type ClientRequestInput = {
   description: string
   name: string
   photoIds: number[]
+  selectionId?: number
 }
 
 export type ClientRequestReplyInput = {
@@ -2052,7 +2056,7 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
-  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract'
+  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections'
   sourceId?: number
   sourceToken?: string
 }

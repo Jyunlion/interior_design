@@ -50,6 +50,7 @@ type clientTodo struct {
 	SignFrom string `json:"signFrom,omitempty"`
 
 	StopsWork bool `json:"stopsWork,omitempty"`
+	ToBuy     bool `json:"toBuy,omitempty"`
 
 	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
 
@@ -72,6 +73,7 @@ type clientTodo struct {
 	unsent      bool
 	edited      bool
 	hidden      bool
+	clientOnly  bool
 }
 
 type clientTodoSources = store.ClientTodoSources
@@ -218,7 +220,7 @@ func everyClientTodo(today string, sources clientTodoSources) []clientTodo {
 		return todos
 	}
 	todos = append(todos, itemSizesTodo(sources)...)
-	return append(todos, clientItemTodos(today, sources.ClientItems)...)
+	return append(todos, clientItemTodos(today, sources)...)
 }
 
 func clientTasks(today string, tasks []store.Todo) []clientTodo {
