@@ -155,6 +155,7 @@ function LaborReceiptForm({ desk, startExpense, onSave, onSaved, onCancel }: Pro
               />
             ))}
           </ul>
+          {desk.nameOnly && <p className="text-warning">{desk.name}不在通訊錄，這幾筆只看名字算成同一位。不是同一位就取消勾選，另外開一張。</p>}
           <ErrorText id={fields.errorId('lines')} message={fields.message('lines')} />
         </section>
         <section className="wall-options__part">

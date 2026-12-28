@@ -1688,7 +1688,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments; caseArchived?: boolean }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments; caseArchived?: boolean; person?: PayablePerson }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number }
 
@@ -5411,7 +5411,7 @@ export type LaborReceiptChoice = { expenseId: number; caseId: number; caseName: 
 export type LaborReceiptLine = { expenseId: number; amount: number; work: string }
 export type LaborReceiptInput = { name: string; lines: LaborReceiptLine[]; withholding: number | null; supplement: number | null }
 export type LaborReceipt = LaborReceiptInput & { id: number; paidOn: string; total: number; returnedAt: string | null; changed: boolean }
-export type LaborReceiptDesk = { studio: Studio; name: string; paidOn: string; choices: LaborReceiptChoice[]; receipt: LaborReceipt | null }
+export type LaborReceiptDesk = { studio: Studio; name: string; paidOn: string; choices: LaborReceiptChoice[]; receipt: LaborReceipt | null; nameOnly?: boolean }
 export type YearEndLaborReceipt = { receiptId: number; payee: string; paidOn: string; count: number; amount: number }
 export type KeyKind = 'door' | 'mailbox' | 'fob' | 'card' | 'remote' | 'other'
 export type KeyHolder = { kind: 'me' | 'crew' | 'office' | 'lockbox' | 'client'; name: string }
@@ -5839,3 +5839,4 @@ export type MoveInArrangement = { key: string; name: string; why?: string; by: s
 export type CaseMoveInArrangement = MoveInArrangement & { hidden?: boolean; leftOut?: 'scheduled' | 'unlisted' | 'deposit'; own?: boolean; daysBefore?: number; suggested?: number }
 export type ArrangementInput = { name: string; daysBefore: number | null; hidden: boolean }
 export type ArrangementDoneInput = { key: string; done: boolean; movingOn: string }
+export type PayablePerson = PayeeDoubts & { key: string; name: string }

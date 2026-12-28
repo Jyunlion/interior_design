@@ -104,6 +104,13 @@ type Payable struct {
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 	MayWithhold  bool              `json:"mayWithhold,omitempty"`
 	SameDay      *SameDayPayments  `json:"sameDay,omitempty"`
+	Person       *PayablePerson    `json:"person,omitempty"`
+}
+
+type PayablePerson struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	PayeeDoubts
 }
 
 const recentPaidDays = 30
@@ -214,6 +221,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	markSameDay(overview.Payables, reachedSameDay(uninvoiced, book, s.today()))
+	namePersons(overview.Payables, book)
+	namePersons(overview.RecentlyPaid, book)
 	overview.UnbilledCases = unbilledCases(active, billed)
 	overview.Margins = caseMargins(active, profits)
 	overview.summarize()
@@ -487,6 +496,22 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 		return nil, fmt.Errorf("iterate payables: %w", err)
 	}
 	return payables, nil
+}
+
+func namePersons(payables []Payable, book domain.PayeeBook) {
+	items := map[string][]Payable{}
+	for _, payable := range payables {
+		key := payable.personKey(book)
+		items[key] = append(items[key], payable)
+	}
+	persons := map[string]*PayablePerson{}
+	for key, own := range items {
+		name, _ := personOf(book, own[0].Payee)
+		persons[key] = &PayablePerson{Key: key, Name: name, PayeeDoubts: payeeDoubts(book, own[0].Payee, own)}
+	}
+	for i := range payables {
+		payables[i].Person = persons[payables[i].personKey(book)]
+	}
 }
 
 func (p *Payable) setDueOn(claimRecordedAt string) {

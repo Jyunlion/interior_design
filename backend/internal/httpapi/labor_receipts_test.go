@@ -276,3 +276,37 @@ func TestSampleCaseGetsNoLaborReceipt(t *testing.T) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/labor-receipts/draft?expense=%d", expense.ID), nil, http.StatusNotFound, nil)
 	tc.do(http.MethodPost, "/api/labor-receipts", laborReceiptOf("阿明", expense), http.StatusConflict, nil)
 }
+
+func TestLaborReceiptKeepsNamesakesApart(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	lin, wang, chen := tc.newCase("林宅"), tc.newCase("王宅"), tc.newCase("陳宅")
+	const paidOn = "2026-11-25"
+	first, second, third := tc.paidExpense(lin, "陳師傅", 30000, paidOn), tc.paidExpense(chen, "陳師傅", 6000, paidOn), tc.paidExpense(wang, "陳師傅", 9000, paidOn)
+
+	if draft := tc.laborReceiptDraft(first); len(draft.Choices) != 3 || !draft.NameOnly {
+		t.Fatalf("only the name is known = %+v", draft)
+	}
+	beforePhones := tc.makeLaborReceipt(laborReceiptOf("陳師傅", second, third)).Receipt.ID
+
+	tc.visitWithPhone(lin, "水電", "陳師傅", "0911-111-111")
+	tc.visitWithPhone(chen, "水電", "陳師傅", "+886 911 111 111")
+	tc.visitWithPhone(wang, "水電", "陳師傅", "0922-222-222")
+	draft := tc.laborReceiptDraft(first)
+	if len(draft.Choices) != 2 || draft.Choices[0].ExpenseID != first.ID || draft.Choices[1].ExpenseID != second.ID || draft.NameOnly {
+		t.Fatalf("two phones = %+v", draft)
+	}
+	if draft := tc.laborReceiptDraft(third); len(draft.Choices) != 1 {
+		t.Fatalf("the other one = %+v", draft.Choices)
+	}
+
+	made := fmt.Sprintf("/api/labor-receipts/%d", beforePhones)
+	tc.do(http.MethodPut, made, laborReceiptOf("陳大明", second, third), http.StatusOK, nil)
+	tc.do(http.MethodPut, made, laborReceiptOf("陳大明", third), http.StatusOK, nil)
+	tc.do(http.MethodPut, made, laborReceiptOf("陳大明", first, third), http.StatusConflict, nil)
+	tc.do(http.MethodPost, "/api/labor-receipts", laborReceiptOf("陳大明", first, second), http.StatusCreated, nil)
+	if desk := tc.laborReceipt(beforePhones); len(desk.Choices) != 1 || desk.Receipt.Total != 9000 {
+		t.Fatalf("the other receipt = %+v", desk)
+	}
+}

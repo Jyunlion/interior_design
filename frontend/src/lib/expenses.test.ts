@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense, Payable } from '../api/types.ts'
-import { expectedMargin, acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, marginRow, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { expectedMargin, acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, marginRow, namesakeText, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 import { grossMargin } from './profitDrop.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
@@ -97,6 +97,25 @@ describe('grossMargin', () => {
     expect(paymentNotice(batches[0])).toBe(
       '阿明師傅您好，以下款項已於 12/11 匯出，共 NT$ 45,000：\n・王宅 水電 NT$ 30,000（12/1）\n・林宅 水電 NT$ 15,000（12/5）\n請查收，謝謝！',
     )
+  })
+
+  it('keeps two people of one name apart, and says which one is which', () => {
+    const person = (phone: string) => ({ key: `name:陳師傅@${phone}`, name: '陳師傅', namesakes: true })
+    const lin = { ...paid(1, '陳師傅', '林宅', 12000, '2026-12-01', '2026-12-11'), person: person('0911') }
+    const chen = { ...paid(2, '陳師傅', '陳宅', 500, '2026-12-01', '2026-12-11'), person: person('0911') }
+    const wang = { ...paid(3, '陳師傅', '王宅', 9000, '2026-12-01', '2026-12-11'), person: person('0922') }
+    for (const groups of [payablesByPayee([lin, wang, chen]), paidBatches([lin, wang, chen])]) {
+      expect(groups.map((group) => [group.payee, group.total, namesakeText(group)])).toEqual([
+        ['陳師傅', 12500, '不只一位叫陳師傅，這是林宅・水電等 2 處的那位'],
+        ['陳師傅', 9000, '不只一位叫陳師傅，這是王宅・水電的那位'],
+      ])
+    }
+  })
+
+  it('puts a listed crew paid under an alias in one group with their own name', () => {
+    const person = { key: 'crew:4', name: '陳大明' }
+    const groups = payablesByPayee([{ ...paid(1, '阿明', '林宅', 1000, '2026-12-01', ''), person }, { ...paid(2, '陳大明', '王宅', 2000, '2026-12-01', ''), person }])
+    expect(groups.map((group) => [group.payee, group.total, namesakeText(group)])).toEqual([['陳大明', 3000, '']])
   })
 
   it('caps a long payment notice and says how many items it covers', () => {
