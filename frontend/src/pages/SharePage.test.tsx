@@ -1374,6 +1374,19 @@ describe('SharePage', () => {
     expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('改好')
   })
 
+  it('asks a client who opened too many times to wait, and opens when they try again', async () => {
+    const message = '短時間內開啟太多次，請等一分鐘再試'
+    let busy = true
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(busy ? jsonResponse({ error: 'too_many_requests', message }, 429) : jsonResponse(sentView))))
+    renderShare()
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent(message)
+    busy = false
+    fireEvent.click(within(notice).getByRole('button', { name: '再試一次' }))
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByText(message)).toBeNull()
+  })
+
   it('can load again on the same page after the connection failed', async () => {
     const server = heldServer({ 'GET /share/abc': { body: sentView } })
     const recover = server.fail('GET /share/abc')

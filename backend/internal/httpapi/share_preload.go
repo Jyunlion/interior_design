@@ -104,7 +104,7 @@ type preloadIndexEntry struct {
 }
 
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
-	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
+	meta := s.shareMetas(r, strings.TrimPrefix(r.URL.Path, sharePathPrefix))
 	view := shareViewNames[meta.kind]
 	index, ok := s.loadPreloadIndex(info, sharePathPrefix+view, func(raw []byte, manifest map[string]viteChunk) []byte {
 		return withPreloadLinks(raw, sharePageAssets(manifest, view))

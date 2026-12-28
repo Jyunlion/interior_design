@@ -26,7 +26,7 @@ type shareMeta struct {
 	color       string
 }
 
-type shareMetaLookup func(ctx context.Context, sharePath string) shareMeta
+type shareMetaLookup func(r *http.Request, sharePath string) shareMeta
 
 var unknownShareMeta = shareMeta{title: "室內設計文件", description: "打開連結查看內容。"}
 
@@ -68,12 +68,15 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareConstructionContract: {title: "工程合約書", description: "打開慢慢看合約內容，有疑問可以先提問，看完再線上簽名。"},
 }
 
-func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
+func (a *api) shareMetaFor(r *http.Request, sharePath string) shareMeta {
+	if allowed, _ := a.sharePageAllowed(r); !allowed {
+		return unknownShareMeta
+	}
 	token, page := strings.TrimSuffix(sharePath, "/"), ""
 	if slash := strings.LastIndex(token, "/"); slash >= 0 {
 		token, page = token[:slash], token[slash:]
 	}
-	ctx, cancel := context.WithTimeout(ctx, sharePreviewTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), sharePreviewTimeout)
 	defer cancel()
 	preview, err := a.store.SharePreview(ctx, token)
 	if err != nil {

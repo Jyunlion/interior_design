@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
-import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
+import { applyReasonChip, initialRescheduleStart, isUnchanged, latestReschedule, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
 import { pastLastDay } from '../../lib/crewFocus.ts'
 import ErrorText from '../ErrorText.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { errorMessage } from '../../api/request.ts'
-import { formatDay, formatDayRange } from '../../lib/dateText.ts'
+import { formatDay, formatDayRange, slashDate } from '../../lib/dateText.ts'
 
 const maxReasonLength = 300
 
@@ -38,6 +38,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   const name = signer.name
   const today = todayInTaipei()
   const late = pastLastDay(crew, today)
+  const latest = latestReschedule(crew, today)
   const words = late ? moreDaysWords : lateStartWords
   const [startsOn, setStartsOn] = useState(() => (late ? crew.startsOn : initialRescheduleStart(crew, today)))
   const [endsOn, setEndsOn] = useState('')
@@ -53,6 +54,10 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     event.preventDefault()
     if (!startsOn) {
       setError('請選擇可以進場的新日期')
+      return
+    }
+    if (startsOn > latest || endsOn > latest) {
+      setError(`日期最晚只能選到 ${slashDate(latest)}，請再確認年份`)
       return
     }
     if (nobodyWorks(crew, startsOn, endsOn)) {
@@ -91,9 +96,11 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     }
   }
 
-  const warning = overlapWarning(crew, startsOn, endsOn)
-  const startOff = late ? null : nextWorkable(crew, startsOn, '進場')
-  const endOff = nextWorkable(crew, endsOn, '施工')
+  const start = startsOn > latest ? '' : startsOn
+  const end = endsOn > latest ? '' : endsOn
+  const warning = overlapWarning(crew, start, end)
+  const startOff = late ? null : nextWorkable(crew, start, '進場')
+  const endOff = nextWorkable(crew, end, '施工')
 
   function moveStart(day: string) {
     setStartsOn(day)
@@ -118,12 +125,12 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
         {!late && (
           <label className="field">
             <span>可以進場的日期</span>
-            <input className="input" type="date" min={today} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+            <input className="input" type="date" min={today} max={latest} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
           </label>
         )}
         <label className="field">
           <span>{words.endsOn}</span>
-          <input className="input" type="date" min={late ? today : startsOn || today} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+          <input className="input" type="date" min={late ? today : startsOn || today} max={latest} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
       {startOff && <OffDayNotice off={startOff} field="進場日" onPick={moveStart} />}

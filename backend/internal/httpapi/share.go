@@ -320,8 +320,8 @@ type rejectRequest struct {
 }
 
 func (a *api) registerShare(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/share/{token}", a.getShare)
-	mux.HandleFunc("GET /api/share/{token}/todos", a.getShareTodosLeft)
+	mux.HandleFunc("GET /api/share/{token}", a.limitSharePage(a.getShare))
+	mux.HandleFunc("GET /api/share/{token}/todos", a.limitSharePage(a.getShareTodosLeft))
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
 	mux.HandleFunc("POST /api/share/{token}/needs-confirm", a.limitShareWrite(a.confirmShareNeeds))
 	mux.HandleFunc("POST /api/share/{token}/outlets-confirm", a.limitShareWrite(a.confirmShareOutlets))
@@ -336,11 +336,11 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
 	mux.HandleFunc("POST /api/share/{token}/selection-opinion", a.limitShareOpinion(a.saveShareSelectionOpinion))
 	mux.HandleFunc("POST /api/share/{token}/proposal-opinion", a.limitShareOpinion(a.saveShareProposalOpinion))
-	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
-	mux.HandleFunc("GET /api/share/{token}/closing", a.getShareClosing)
-	mux.HandleFunc("GET /api/share/{token}/final", a.getShareFinalDesign)
-	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
-	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.getShareProgressSignature)
+	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.limitShareFile(a.getSharePhoto))
+	mux.HandleFunc("GET /api/share/{token}/closing", a.limitSharePage(a.getShareClosing))
+	mux.HandleFunc("GET /api/share/{token}/final", a.limitSharePage(a.getShareFinalDesign))
+	mux.HandleFunc("GET /api/share/{token}/signature", a.limitShareFile(a.getShareSignature))
+	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.limitShareFile(a.getShareProgressSignature))
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {

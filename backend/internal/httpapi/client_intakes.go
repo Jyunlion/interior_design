@@ -36,7 +36,7 @@ func (a *api) registerClientIntakes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("PUT /api/share/{token}/intake", a.limitShareWrite(a.submitClientIntake))
 	mux.HandleFunc("POST /api/share/{token}/intake-photos", a.limitShareWrite(a.uploadClientIntakePhoto))
-	mux.HandleFunc("GET /api/share/{token}/intake-photos/{id}", a.getShareIntakePhoto)
+	mux.HandleFunc("GET /api/share/{token}/intake-photos/{id}", a.limitShareFile(a.getShareIntakePhoto))
 }
 
 func (a *api) listClientIntakes(w http.ResponseWriter, r *http.Request) {

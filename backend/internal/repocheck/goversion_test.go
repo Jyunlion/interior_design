@@ -5,6 +5,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -136,4 +137,23 @@ func TestNodeMajorVersionAgreesAcrossRepo(t *testing.T) {
 	if seen == 0 {
 		t.Error("no node-version found in .github/workflows/*.yml")
 	}
+}
+
+func TestGoMemoryLimitFitsTheDeployedMemory(t *testing.T) {
+	limit := megabytes(t, capture(t, "Dockerfile", readRepoFile(t, "Dockerfile"), `(?m)^\s+GOMEMLIMIT=(\d+)MiB\b`))
+	for _, workflow := range []string{".github/workflows/deploy.yml", ".github/workflows/deploy-dev.yml"} {
+		memory := megabytes(t, capture(t, workflow, readRepoFile(t, workflow), `(?m)^\s+--memory (\d+)Mi\b`))
+		if share := limit * 100 / memory; share < 75 || share > 85 {
+			t.Errorf("Dockerfile GOMEMLIMIT is %d MiB, %d%% of the %d MiB in %s; keep it at 75-85%%", limit, share, memory, workflow)
+		}
+	}
+}
+
+func megabytes(t *testing.T, digits string) int {
+	t.Helper()
+	size, err := strconv.Atoi(digits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return size
 }

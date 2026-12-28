@@ -18,6 +18,9 @@ var (
 
 	shareOpinionsPerLink = limitRule{burst: 120, every: 5 * time.Second}
 	shareOpinionsPerIP   = limitRule{burst: 240, every: 5 * time.Second}
+
+	sharePagesPerIP = limitRule{burst: 600, every: 200 * time.Millisecond}
+	shareFilesPerIP = limitRule{burst: 3000, every: 50 * time.Millisecond}
 )
 
 const (
@@ -49,7 +52,8 @@ func (l *writeLimiter) allow(keys ...limitKey) (bool, time.Duration) {
 	next := make([]time.Time, len(keys))
 	for i, key := range keys {
 		arrival := l.arrival[key.name]
-		if arrival.Before(now) {
+		clockWentBack := arrival.Sub(now) > time.Duration(key.rule.burst)*key.rule.every
+		if arrival.Before(now) || clockWentBack {
 			arrival = now
 		}
 		tolerance := time.Duration(key.rule.burst-1) * key.rule.every
@@ -101,8 +105,39 @@ func (a *api) limitShare(purpose string, perIP, perLink limitRule, next http.Han
 			limitKey{name: purpose + "link:" + linkKey(r.PathValue("token")), rule: perLink},
 		)
 		if !allowed {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-			writeError(w, http.StatusTooManyRequests, "too_many_requests", messages["too many share writes"])
+			writeTooManyRequests(w, wait, "too many share writes")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func writeTooManyRequests(w http.ResponseWriter, wait time.Duration, reason string) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	writeError(w, http.StatusTooManyRequests, "too_many_requests", messages[reason])
+}
+
+func (a *api) limitSharePage(next http.HandlerFunc) http.HandlerFunc {
+	return a.limitShareRead(a.sharePageAllowed, next)
+}
+
+func (a *api) limitShareFile(next http.HandlerFunc) http.HandlerFunc {
+	return a.limitShareRead(a.shareFileAllowed, next)
+}
+
+func (a *api) sharePageAllowed(r *http.Request) (bool, time.Duration) {
+	return a.shareWrites.allow(limitKey{name: "share-page-ip:" + clientIP(r), rule: sharePagesPerIP})
+}
+
+func (a *api) shareFileAllowed(r *http.Request) (bool, time.Duration) {
+	return a.shareWrites.allow(limitKey{name: "share-file-ip:" + clientIP(r), rule: shareFilesPerIP})
+}
+
+func (a *api) limitShareRead(allow func(*http.Request) (bool, time.Duration), next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if allowed, wait := allow(r); !allowed {
+			w.Header().Set("Cache-Control", "no-store")
+			writeTooManyRequests(w, wait, "too many share reads")
 			return
 		}
 		next(w, r)
