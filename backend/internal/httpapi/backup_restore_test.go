@@ -194,6 +194,9 @@ func seedEveryBackupTable(tc *testClient) {
 	for _, action := range []string{"todo", "change-order", "line-sent"} {
 		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/%s", issueView.Crew.Issues[0].ID, action), nil, http.StatusOK, nil)
 	}
+	tc.do(http.MethodPut, "/api/take-over-checks", workStandardsRequest{Lists: []store.WorkStandardListInput{{Trade: "油漆", Lines: []string{"板縫"}}}}, http.StatusOK, nil)
+	taken := tc.siteToTakeOver()
+	client.do(http.MethodPost, "/api/share/"+taken.token+"/take-over", taken.problem("轉角撞凹"), http.StatusOK, nil)
 	claimPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-claim-photos")
 	var claimView shareView
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 36000, Description: "配管第一期", PhotoIDs: []int64{claimPhoto}}, http.StatusCreated, &claimView)
@@ -517,6 +520,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "pins": [], "outlets": [], "standards": ["防水做兩底三度"]}`) {
 		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")
+	}
+	if !anyRowHas(t, tables["studio_take_over_checks"], "lists") || !anyRowHas(t, tables["crew_take_overs"], "crew_issue_id") {
+		t.Fatal("seed data must include the studio take-over checks and a crew that took over with a problem")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")

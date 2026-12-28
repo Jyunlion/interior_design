@@ -12,7 +12,7 @@ function noteLabel({ kind }: CaseEvent): string {
   if (kind === 'phone_agreed') {
     return '講好的：'
   }
-  return kind.startsWith('date') || kind === 'crew_done' ? '師傅寫：' : '你寫的原因：'
+  return kind.startsWith('date') || kind === 'crew_done' || kind === 'taken_over' ? '師傅寫：' : '你寫的原因：'
 }
 
 function RowBody({ event, query }: Pick<Props, 'event' | 'query'>) {

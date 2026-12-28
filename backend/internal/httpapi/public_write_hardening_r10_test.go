@@ -75,11 +75,13 @@ func TestRoundTenPublicTextRefusesWhatTheDatabaseCannotStore(t *testing.T) {
 	floor := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型"})
 	agreement := sc.sentAgreement(sc.caseID, agreementInput())
 	crew := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-04", EndsOn: "2026-12-06"}))
+	site := sc.siteToTakeOver()
 	client := sc.anonymous()
 	for name, write := range map[string]shareWrite{
 		"selection comment":  {method: http.MethodPost, path: "/api/share/" + sc.link + "/confirm", body: fmt.Sprintf(`{"name":"陳小姐","choices":[%d],"replies":[{"selectionId":%d,"none":false,"comment":"淺\u0000色"}],"seen":[%q]}`, floor.ID, floor.ID, sc.seenSelections(sc.link)[0])},
 		"selection question": {method: http.MethodPost, path: "/api/share/" + sc.link + "/requests", body: fmt.Sprintf(`{"name":"陳小姐","description":"會\u0000滑嗎","selectionId":%d}`, floor.ID)},
 		"agreement question": {method: http.MethodPost, path: "/api/share/" + agreement.ShareToken + "/requests", body: `{"name":"陳小姐","description":"分\u0000期"}`},
+		"take-over problem":  {method: http.MethodPost, path: "/api/share/" + site.token + "/take-over", body: fmt.Sprintf(`{"name":"阿明","description":"板\u0000縫","seen":%q}`, site.seen)},
 		"crew issue":         {method: http.MethodPost, path: "/api/share/" + crew + "/crew-issues", body: `{"name":"阿明","description":"漏\u0000水"}`},
 	} {
 		if status := client.writeStatus(write); status != http.StatusBadRequest {
@@ -88,6 +90,7 @@ func TestRoundTenPublicTextRefusesWhatTheDatabaseCannotStore(t *testing.T) {
 	}
 	for name, path := range map[string]string{
 		"crew issue on a client link": "/api/share/" + sc.link + "/crew-issues",
+		"take-over on a client link":  "/api/share/" + sc.link + "/take-over",
 		"crew photo on a client link": "/api/share/" + agreement.ShareToken + "/crew-issue-photos",
 		"question on a crew link":     "/api/share/" + crew + "/requests",
 	} {

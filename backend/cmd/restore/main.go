@@ -129,6 +129,8 @@ var tableLabels = map[string]string{
 	"quote_bundles":              "報價組合",
 	"studio_photo_lists":         "隱蔽工程拍照清單",
 	"studio_work_standards":      "各工種施工要求",
+	"studio_take_over_checks":    "接手前要看的地方",
+	"crew_take_overs":            "師傅接手前看過的紀錄",
 	"crew_photo_items":           "隱蔽工程要拍的項目",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",

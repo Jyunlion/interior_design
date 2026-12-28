@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { ShareCrew, ShareCrewIssue } from '../../api/types.ts'
+import type { CrewIssueInput, ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
 import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
@@ -16,7 +16,7 @@ import { crewShareApi } from '../../api/crewShare.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 
-const issuesTitleId = 'crew-issues-title'
+export const issuesTitleId = 'crew-issues-title'
 
 function WithdrawIssue({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewIssue }) {
   const [asking, setAsking] = useState(false)
@@ -86,7 +86,9 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
   )
 }
 
-function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () => void }) {
+type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string; send?: (input: CrewIssueInput) => Promise<ShareView> }
+
+export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內有漏水，水管位置跟圖不同', send = (input) => crewShareApi.submitCrewIssue(token, input) }: IssueFormProps) {
   const [description, setDescription] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>([])
@@ -108,7 +110,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
     }
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.submitCrewIssue(token, { name: signer.name.trim(), description: description.trim(), waiting, photoIds }))
+      onUpdated(await send({ name: signer.name.trim(), description: description.trim(), waiting, photoIds }))
       signer.remember(signer.name)
       onClose()
     } catch (failure) {
@@ -131,7 +133,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
             setDescription(e.target.value)
             field.clear('description')
           }}
-          placeholder="例：浴室牆內有漏水，水管位置跟圖不同"
+          placeholder={placeholder}
         />
       </label>
       <ErrorText id={field.errorId('description')} message={field.message('description')} />

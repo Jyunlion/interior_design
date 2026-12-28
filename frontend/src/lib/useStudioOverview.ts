@@ -6,10 +6,11 @@ import { reportsApi } from '../api/reports.ts'
 import { studioApi } from '../api/studio.ts'
 import { listTemplatesApi } from '../api/listTemplates.ts'
 
-export type OverviewRow = 'workStandards' | 'photoLists' | 'careGuides' | 'todoTemplates' | 'stopNotices' | 'costs' | 'calendar'
+export type OverviewRow = 'workStandards' | 'takeOverChecks' | 'photoLists' | 'careGuides' | 'todoTemplates' | 'stopNotices' | 'costs' | 'calendar'
 
 const sources: Record<OverviewRow, () => Promise<string>> = {
   workStandards: () => casePageApi.listWorkStandards().then(tradesNote),
+  takeOverChecks: () => listTemplatesApi.listTakeOverChecks().then(tradesNote),
   photoLists: () => casePageApi.listPhotoLists().then(tradesNote),
   careGuides: () => listTemplatesApi.listCareGuides().then(tradesNote),
   todoTemplates: () => casePageApi.listTodoTemplates().then(({ length }) => (length ? `${length} 份` : '還沒有內容')),

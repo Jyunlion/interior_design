@@ -3,7 +3,15 @@ package store
 import "slices"
 
 func IsExampleWorkStandard(list WorkStandardList) bool {
-	return slices.ContainsFunc(DefaultWorkStandards, func(example WorkStandardList) bool {
+	return isExampleLines(DefaultWorkStandards, list)
+}
+
+func IsExampleTakeOverCheck(list WorkStandardList) bool {
+	return isExampleLines(DefaultTakeOverChecks, list)
+}
+
+func isExampleLines(examples []WorkStandardList, list WorkStandardList) bool {
+	return slices.ContainsFunc(examples, func(example WorkStandardList) bool {
 		return example.Trade == list.Trade && slices.Equal(example.Lines, list.Lines)
 	})
 }
