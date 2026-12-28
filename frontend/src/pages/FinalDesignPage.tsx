@@ -12,6 +12,7 @@ import { useCombinedReminder } from '../components/useCombinedReminder.tsx'
 import { reminderList } from '../lib/combinedReminder.ts'
 import { finalDesignMessage, finalHeadline, finalKindNames, hasClientPage, kindScreen, startableKinds } from '../lib/finalDesign.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { handbookPath } from '../lib/handbookPath.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
 import { openByOwner } from '../lib/openFinal.ts'
 import { agreedDesignPath } from '../lib/share.ts'
@@ -108,6 +109,11 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
       </div>
       <div className="desk__side">
         {design.settled.length > 0 && <SettledList {...place} groups={design.settled} action={reminder.button && sendFinal('button--quiet button--small')} />}
+        {design.settled.length + design.open.length > 0 && (
+          <Link className="button button--secondary button--block" to={handbookPath(caseData.id)}>
+            做成說明書，列印或存 PDF
+          </Link>
+        )}
         {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
         {design.unsigned.length > 0 && <UnsignedDrawings {...place} drawings={design.unsigned} />}
         <AbsentKinds {...place} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />

@@ -168,6 +168,8 @@ var frontendInputTypes = map[string]any{
 	"SelectionCandidateInput":     store.SelectionCandidateInput{},
 	"SelectionSeenInput":          store.SelectionSeenInput{},
 	"ShowroomItem":                store.ShowroomItem{},
+	"HandbookChoicesInput":        store.HandbookChoicesInput{},
+	"HandbookIssueInput":          store.HandbookIssueInput{},
 	"ShowroomTrip":                store.ShowroomTrip{},
 	"AgendaMinutesInput":          store.AgendaMinutesInput{},
 	"CrewDoneInput":               store.CrewDoneInput{},

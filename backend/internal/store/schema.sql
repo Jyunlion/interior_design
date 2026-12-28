@@ -2339,3 +2339,4 @@ CREATE TABLE IF NOT EXISTS catalog_adjustments (
 );
 
 CREATE INDEX IF NOT EXISTS photos_selection ON photos (selection_id) WHERE selection_id IS NOT NULL;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS handbook TEXT NOT NULL DEFAULT '';

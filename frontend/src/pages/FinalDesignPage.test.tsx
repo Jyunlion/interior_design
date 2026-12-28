@@ -48,6 +48,7 @@ describe('FinalDesignPage', () => {
     expect(screen.getByRole('region', { name: '沒請業主簽名的圖面' })).toHaveTextContent('平面圖 第 2 版（業主簽的是第 1 版）')
     expect(screen.getByText('選材 2 項').closest('details')).not.toHaveAttribute('open')
     expect(screen.getByRole('link', { name: '需求清單' })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final')
+    expect(screen.getByRole('link', { name: /^做成說明書/ })).toHaveAttribute('href', '/cases/1/handbook')
     expect(screen.getByRole('link', { name: '問家電家具尺寸' })).toHaveAttribute('href', '/cases/1?tab=selections#item-sizes')
     expect(screen.getByRole('region', { name: '這案沒有' })).toHaveTextContent(/變更單$/)
     expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/1?tab=schedule')
