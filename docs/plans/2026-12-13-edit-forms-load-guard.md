@@ -25,7 +25,7 @@ PR 241 發現 `CaseFormPage` 在資料回來前就顯示可輸入的空表單，
 | 保養須知 `CareGuidesPage` | `drafts` 為 null 時只顯示「載入中…」 | 沒問題 |
 | 工程款節點 `PaymentsTab` | 節點編輯器在 `payments` 載入後才出現；後端開始請款後拒絕取代 | 沒問題 |
 | 項目庫 `CatalogPage` / `CatalogItemForm` | 編輯表單只對已載入的項目開啟，用 `initial` 起始，重新讀取不會蓋掉 | 沒問題 |
-| 師傅通訊錄 `CrewContactPage` / `CrewsPage` | 編輯表單在聯絡資料載入後才出現；新增是建立 | 沒問題 |
+| 師傅通訊錄 `CrewsPage` | 編輯表單在聯絡資料載入後才出現；新增是建立 | 沒問題 |
 | 結算單 `SettlementPage` | 產生鈕在總覽載入後才出現 | 沒問題 |
 | 選材、會議紀錄、文件、到場行程、押金、支出、排程 | 新增是建立（POST）；編輯表單從已載入的單筆資料起始，單筆 `PUT`，不是整份取代；排程鄰近工班已有過期回應防護 | 沒問題 |
 

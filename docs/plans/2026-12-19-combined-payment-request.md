@@ -26,7 +26,7 @@
 
 ## 技術設計
 - 後端：`milestoneTriggerQuery` 多讀 `c.client_name`；`BillingReadyMilestone` 多 `clientName`（收支頁組業主稱呼用）。查詢數不變。
-- 前端：`lib/payments.ts` 加 `combinedPaymentMessage`、`combinedPaymentTotal`、`billingByCase`；`lib/stopNotices.ts` 加 `upcomingBillingNotices`（30 天）；新元件 `components/CombinedPaymentRequest.tsx`；`PaymentsTab`、`PreBreakBilling`、`ReceivablesPage`（`BillingReadySection` 分組、`PreBreakBillingCard`）接上。收支頁多呼叫既有 `GET /api/stop-notices`（#340 的計算，查詢數固定 ≤6）。
+- 前端：`lib/payments.ts` 加 `combinedPaymentMessage`、`combinedPaymentTotal`、`billingByCase`；`lib/stopNotices.ts` 加 `upcomingBillingNotices`（30 天）；新元件 `components/CombinedPaymentRequest.tsx`；`PaymentsTab`、`PreBreakBilling`、`ReceivablesPage`接上。收支頁多呼叫既有 `GET /api/stop-notices`（#340 的計算，查詢數固定 ≤6）。
 - 請完後保持元件顯示到按「完成」：帳務分頁與停工卡片用狀態記住已開啟的案件，收支頁在「完成」後才重新載入。
 
 ## 風險
@@ -41,4 +41,4 @@
 ## 後續：提醒語氣與等待提示（#365，使用者測試第 15 輪）
 - **一起提醒依期限排序、語氣逐期判斷**：`combinedReminderMessage` 按付款期限由近到遠排列（沒有期限的排最後）。逾期（狀態 `overdue`、期限已過，或沒有期限但請款已超過 3 天）才寫「還沒收到，想跟您確認」；3 天內剛請款或還沒到期的當作友善通知（「提醒您以下 N 期款項，共 X，期限如下：」）。全部逾期維持原本的「還沒收到」開頭；混合清單開頭用中性的「提醒您以下 N 期款項」，逾期的那行各自加「還沒收到，想跟您確認」。
 - **「一起請款」沒出現時說明原因**：帳務分頁分期列表下方，當有 ≥2 期尚未請款且設了請款時機、但現在可請的少於 2 期時，顯示灰字「一起請款：要等 N 期都到請款時機（木作完工）才會出現」（`billingTrigger.ts` 的 `combinedBillingWaitText`，括號列出尚未達成的時機）；報價未確認、只有 1 期有時機或已可一起請款時隱藏。
-- **待收款不再顯示負的天數**：收支頁「待收款」與月報的「已 N 天」在請款日期晚於今天（`daysOutstanding` < 0）時不顯示天數（`outstandingDaysText`）。
+- **待收款不再顯示負的天數**：收支頁「待收款」與月報的「已 N 天」在請款日期晚於今天（`daysOutstanding` < 0）時不顯示天數。

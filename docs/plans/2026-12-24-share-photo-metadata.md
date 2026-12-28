@@ -27,13 +27,7 @@
 - 獨立成 `internal/photometa`，只依賴標準函式庫。
 
 ## 快取
-`Cache-Control: private, max-age=86400`，沒有 ETag，也沒有 CDN。上線前看過的照片最多在對方瀏覽器留 1 天；那份檔案對方早就拿到了，不為此改網址。
-
-## 測試
-- `photometa`：四種格式的假 GPS、像素與 ICC 不變、逐位元組讀取、每個長度截斷、壞檔、儲存與連線失敗、fuzz。
-- `TestSharedImagesNeverTellWhereTheyWereTaken` 掃所有分享圖片路由；新的 `GET /api/share/...` 沒列進測試就失敗。
-- 測試用的上傳照片都帶假 GPS，分享頁外洩掃描因此連每一種連結一起檢查。
-- 5 MB JPEG 約 3–4 ms、配置 0.3 MB 記憶體。
+`Cache-Control: private, max-age=86400`，過期後用 ETag 確認有沒有變（[first-photos](2026-12-26-first-photos.md)），沒有 CDN。上線前看過的照片最多在對方瀏覽器留 1 天；那份檔案對方早就拿到了，不為此改網址。
 
 ## 沒處理
 - PDF 圖面的作者、軟體與檔案路徑：要改寫 PDF，風險大於好處。

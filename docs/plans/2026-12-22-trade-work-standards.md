@@ -25,4 +25,4 @@
 ## 技術設計
 - 資料表 `studio_work_standards`；欄位 `crew_assignments.work_standards`。
 - API：`GET/PUT/DELETE /api/work-standards`；排程輸入多 `standards`（不送就不變）；師傅連結多 `standards: [{ text, new }]`。
-- 前端：`lib/{tradeLists,workStandards}.ts`、`components/TradeLinesEditor.tsx`（與拍照清單共用的編輯頁）、`components/case/{StandardsField,StandardsReminder}.tsx`、`components/case/tradeChoice.ts`（與拍照清單共用）、`components/share/CrewStandards.tsx`。
+- 前端：`lib/{tradeLists,workStandards}.ts`、`components/templates/TradeTemplates.tsx`（與拍照清單、保養須知共用，[trade-templates-list](2026-12-25-trade-templates-list.md)）、`components/case/{StandardsField,StandardsReminder}.tsx`、`components/case/tradeChoice.ts`（與拍照清單共用）、`components/share/CrewStandards.tsx`。

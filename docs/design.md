@@ -57,7 +57,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 載入：路由切換顯示 muted「載入中…」；資料很快回來，不做骨架畫面。
 - 慢網路：提醒、警告、預設值或送出內容要靠另外載入的資料時，用 `useLoaded` 載入、`useWhenLoaded` 包住動作：載好就照常執行，還沒載好按鈕顯示「處理中…」，失敗或等超過 15 秒顯示 `LoadRetryNotice`（再試一次）。只是提醒的檢查另給「不檢查，照樣傳」，會改變送出內容的只能重試。表單邊打邊查的（撞期、上次工錢）用 `useSettledLoad`，欄位旁放 `LookupNote` 寫「正在查…」或沒查到什麼；按下送出後才查到的警告要停下來請她看過再按一次。LINE 按鈕的訊息缺資料時用 `LineShareLink`。純顯示、讀不到就藏起來的區塊才能 `.catch(() => …)`，並列入 `lib/silentLoads.test.ts`。
 - 空資料：一句話說明放什麼、下一步做什麼（例如項目庫可一鍵加入常用項目範本）；首頁區塊沒事就整塊不出現。
-- 找不到頁面（`NotFoundPage`）：未知網址顯示「找不到這個頁面」與主按鈕「回首頁」；未知的 `/s/…` 路徑只說連結打不開、請向設計師索取新連結，不放任何設計師頁面的連結。 案件已刪除（`useLoaded` 的 `missing`）顯示 `MissingCasePage`，不給重試。
+- 找不到頁面（`NotFoundPage`）：未知網址顯示「找不到這個頁面」與主按鈕「回首頁」；未知的 `/s/…` 路徑只說連結打不開、請向設計師索取新連結，不放任何設計師頁面的連結。案件已刪除（`useLoaded` 的 `missing`）顯示 `MissingCasePage`，不給重試。
 - 錯誤：寫原因與解法，不道歉；離線時頁首橫幅說明用「＋」記的會自動補存、其他資料等連線再存；業主與師傅連結只說照片會自動上傳（`OfflineBanner`）。
 - 部分資料：例如報價未確認時分期只列預計金額並註明以確認後為準。
 - 成功：狀態顯示在底部操作列按鈕上方（`ActionBar status`），不被操作列擋住；按鈕放不下時文字在鈕內折成兩行，不能超出畫面（`e2e/action-bar-fit.spec.ts` 用 8 位數金額在 360px 檢查）；需要接著傳 LINE 的動作，成功後同一張卡變成「傳到 LINE／複製文字／完成」確認狀態。
@@ -115,7 +115,6 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 768～1023px（直放平板）用手機的標記與底部導覽：頁寬 `--page-width` 最多 832px，面板是置中對話框；分享頁滿版區塊寫 `calc(-1 * var(--bleed))`，不要寫死 -16px。轉向時由 `lib/keepPlace.ts` 留在原位（[upright-tablet](plans/2026-12-24-upright-tablet.md)）。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。
 - 焦點外框 3px 墨綠；文字對比 ≥ 4.5:1；黃色只當底色或圖形，不當文字色；選單支援方向鍵與 Escape。
-- 有 `aria-label` 的按鈕，名稱要包含畫面上的字（畫面「LINE 告訴師傅」，名稱「LINE 告訴師傅：水電 阿明改了什麼」）。
 - `aria-label` 只放在有語意的元素：`p`、`div`、`span` 要加 `role`（一組內容用 `group`、星等或勾號這類圖形文字用 `img`）；按鈕的 `aria-label` 要包含畫面上看得到的字，再補對象（「刪除這個工種：油漆」），文字按下後會變（「已複製」「再傳」）時名稱要跟著變。
 - 主要頁面與分享頁由 `e2e/accessibility.spec.ts` 用 axe 檢查 WCAG 2.2 AA，出現 serious 或 critical（含名稱沒有包含可見文字）就擋下 CI；新增主要頁面或分享頁時加進去。
 
@@ -179,80 +178,84 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **傳 LINE 與狀態**
 - 師傅排程卡只有一顆「傳給師傅」（[simpler-case-page](plans/2026-12-22-simpler-case-page.md)），一次帶上師傅還沒看過、還沒同意的全部內容。新增要告訴師傅的內容，加進 `crewMessage`／`crewNewsMessage`，不另開按鈕；存好發包單也是打開同一個傳送面板。會影響師傅工錢的提醒要在面板打開之前問完。
 - 日期改了給師傅的訊息最多四行，只留最要緊的一件（`lib/crewChanges.ts` 的 `whatElseMatters`）；新舊日期一起寫。期限過了不寫「最好在…前」，寫「要先訂貨，麻煩您先選這項」。
-- 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。撥打用次要按鈕，綠色只給 LINE。
 - 面板的關閉鈕一律寫「關閉」（`ShareActions onClose`）；「完成」只用在真的把一件事標成做完。
 - 帳務頁同一時間只有一顆綠色的傳送按鈕（`lib/activeSend`、`ShareActions lineTone`）：剛請款的那期、剛開的收據，或剛做的多期合併訊息；重新整理後是今天最後請款、業主還沒開的那期。其他期是白底的「再傳一次」「提醒」。每顆都寫期別與金額，或緊鄰著寫（`e2e/one-send-after-request.spec.ts`）。
 - 已送出等回覆的單據（`SentShareCard`＋`WithdrawSent`）：頁首下方綠邊小卡（狀態徽章、是否已讀、「複製連結」「預覽業主畫面」），底部主按鈕換成「傳到 LINE」。報價與變更單的小卡不再放「傳到 LINE」（`sentFromBar`），其他單據照舊。
 - 處理完的卡片（`CaseCrewRequests`、`CaseCrewIssues`、一筆匯款付多期等）：同一張卡變成確認狀態（`ShareActions` 傳到 LINE＋複製文字＋完成），不直接消失。清單列按完成後原地變狀態並可復原，重新整理才消失。
-- 儲存或傳送的錯誤寫在按鈕旁，並捲到有問題的欄位；每按一次都要有看得到的反應。
+- 同一位業主有兩件以上在等，用 `useCombinedReminder` 合成一則訊息，只附進度連結，並替每一件記一次提醒；間隔規則只有 `lib/combinedReminder.ts` 一套。
+- 訊息口氣（[my-own-wording](plans/2026-12-26-my-own-wording.md)）：設計師傳的訊息一律用 `toCaseClient`、`toClient`、`toCrew`、`toVendor` 組，不自己寫「您好」（有測試擋）；催款類傳 `'paymentReminder'`，固定用「您」。`ShareActions` 標題旁有「改我的口氣」。
+
+**清單、卡片與按鈕**
+- 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。撥打用次要按鈕，綠色只給 LINE。
 - 清單在前（[lists-before-forms](plans/2026-12-24-lists-before-forms.md)）：分頁先列現況，新增是底部一顆按鈕，按了才在原地打開表單；連續記的表單按「完成」才關。
 - 卡片最多一顆主要、一顆次要按鈕，其他（含刪除）用 `useRowMenu` 收進「更多」；沒有外露按鈕時 ⋯ 放標題右邊。每段清單只有最該傳的一筆用綠色 LINE 按鈕。
-- 設計師畫面的日期用 `formatNearDate`／`formatNearDateTime`（今年不寫年、不寫秒）；簽名、合約、業主與師傅頁面寫完整年月日與時分。長文字用 `ClampedNote`（超過 3 行或 80 字先收起）。
-- 快速新增（[quick-capture](plans/2026-12-24-quick-capture.md)）：儲存按鈕一定寫案名；表單用 `kept` 把草稿留在手機，不詢問就能關；新增一種可以記的內容時加進 `quickKinds`，顯示它的清單用 `useWhenRecorded` 重讀。按過儲存的草稿離線也會自動補存（[quick-capture-offline-send](plans/2026-12-24-quick-capture-offline-send.md)），結果用下方的 `QuickSender` 通知。
-- 訊息口氣（[my-own-wording](plans/2026-12-26-my-own-wording.md)）：設計師傳的訊息一律用 `toCaseClient`、`toClient`、`toCrew`、`toVendor` 組，不自己寫「您好」（有測試擋）；催款類傳 `'paymentReminder'`，固定用「您」。`ShareActions` 標題旁有「改我的口氣」。
+- 儲存或傳送的錯誤寫在按鈕旁，並捲到有問題的欄位；每按一次都要有看得到的反應。
 - 還不能存時，按鈕寫「還缺…」並跳到那一格，不要只變灰。有現成選項的短欄位用 `ChipField`（點選，「其他」才打字）。表單先問當下知道的，之後才用到的欄位收在一個標題下（`.form-fold`），裡面有錯自動打開。
 - 底部列按鈕最多兩行，金額一定完整；期名放進無障礙名稱或截短。
+- 設計師畫面的日期用 `formatNearDate`／`formatNearDateTime`（今年不寫年、不寫秒）；簽名、合約、業主與師傅頁面寫完整年月日與時分。長文字用 `ClampedNote`（超過 3 行或 80 字先收起）。
+- 一件一件處理的清單（`AgendaTalk`，[meeting-wrap-up](plans/2026-12-24-meeting-wrap-up.md)）：同類放一起，一次只開一件，做完收成一行寫結果；有寫字的狀態再按一次只收起，不取消。加清單項目不先選空間（`useListSpace`）：文字有空間名稱就建議，加入後寫出加到哪裡。
+- 自動建議（例如網銀對帳）：一筆一按確認，不自動記錄；分不清是哪一筆就不預選；可略過也可復原。
+- 一位一位處理的流程（[pay-crews-in-one-go](plans/2026-12-26-pay-crews-in-one-go.md)）：目前這位放一張大卡，底部「先跳過」加主按鈕（小字寫對象與金額），換人後 0.7 秒內主按鈕按不到，進度存伺服器。要貼到別的 App 的值用 `CopyRows`：整列可點，顯示分段、複製純數字。
+- 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
+- 各工種的範本共用 `TradeTemplates`（[trade-templates-list](plans/2026-12-25-trade-templates-list.md)）：一個工種一列、點開一條一格，換列自動存。
+- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，寫一行現況；只有會讓業主看不到的才標黃點。
+- 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
+- 快速新增（[quick-capture](plans/2026-12-24-quick-capture.md)）：儲存按鈕一定寫案名；表單用 `kept` 把草稿留在手機，不詢問就能關；新增一種可以記的內容時加進 `quickKinds`，顯示它的清單用 `useWhenRecorded` 重讀。按過儲存的草稿離線也會自動補存（[quick-capture-offline-send](plans/2026-12-24-quick-capture-offline-send.md)），結果用下方的 `QuickSender` 通知。
+- 離線（[open-offline](plans/2026-12-24-open-offline.md)）：離線資料一律在頂端標「12/24 14:05 的資料」，有網路時旁邊放「更新」；不能離線看的地方顯示「這裡要連線才看得到」（灰字，不是紅色錯誤）。
+- 範例案件（[sample-case](plans/2026-12-24-sample-case.md)）：首頁排最後、不計件數、不寫提醒；案件頁最上面是虛線框 `SampleCaseStrip`，分享頁最上面一行說明。設計師端的虛線框只用來表示「不是真的」（範例、試算）；列出可選案件用 `listRealCases`。入口：第一天引導（還沒報過價時）、搜尋「範例」、工作室資料；做過報價的首頁不放。
+
+**電腦表格**
+- 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。復原與重做用 `lib/itemHistory.ts`，格子裡的算式用 `lib/cellSum.ts`，要改的格子一律由 `lib/itemIssues.ts` 的 `wrongCells` 列出；短訊放底部操作列（`DeskNote`），不蓋住表格（[quote-table-fixes](plans/2026-12-24-quote-table-fixes.md)）。
+
+**照片與圖面**
 - 照片牆 `InspirationBoard`：三欄滿版方格、間距 3px，最愛放大成 2×2，挑選時全部同大小並標順序；篩選用可橫滑的 `.chip-strip`，只列有用到的標籤。案件照片右上角的書籤（`KeepPhoto`）一點就存進靈感圖庫。
+- 照片上的尺寸線用 `DimensionedImage` 傳 `photoId`；縮圖只寫數字（[dimensions-on-photos](plans/2026-12-25-dimensions-on-photos.md)）。
 - 圖釘用顏色加形狀分種類：插座圓藍、櫃體方棕、選材菱綠、缺失八角紅、照片六角紫、備註旗黑；重疊時合成黃色「N 個」；全螢幕圖面一定有清單可以代替點圖，縮放鈕放在圖的下方。業主與師傅各自從 1 連號，設計師用自己的號碼並可切換（[pin-changes-tell-crew](plans/2026-12-24-pin-changes-tell-crew.md)）。
 - 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。圖上直接顯示小圖釘（`SheetDots`），點了才出標籤，超過 6 個可依種類開關；比較兩版時空心是舊位置、黃框是新位置（[drawing-pins-at-a-glance](plans/2026-12-25-drawing-pins-at-a-glance.md)）。
 - 圖面最上面是「師傅進場前要有的圖」（[drawing-set-check](plans/2026-12-26-drawing-set-check.md)）：缺的先列三張，7 天內進場的加黃點並加粗，已有與不需要的收成一列；App 內有表（插座、燈具、櫃體、面材）就算有，寫「師傅照表做，可以不另外畫」。
-- 選師傅的地方用 `CrewGlance` 顯示一個重點和最近記的一句話，最多兩行，沒有紀錄不佔位置。 師傅沒有排程時寫「這幾天沒排」，不寫「有空」。
-- 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
-- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。
-- 借來的樣品（[borrowed-samples](plans/2026-12-26-borrowed-samples.md)）依廠商分組，最早該還的在前，逾期或兩天內到期的左側加黃邊；沒照片的顯示名稱卡。按「還了」後留在原位可復原，下次打開才收進「已還的 N 件」。
-- 今天去挑（`/cases/:id/showroom`，[showroom-trip](plans/2026-12-26-showroom-trip.md)）：依店家或空間分段，每項右側一顆相機鈕，拍完在該項下填型號與標價，主按鈕是「存好，再拍一款」。候選兩欄並排、左上標 A／B／C，只有一款時用橫式卡片。
-- 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
-- 各工種的範本（[trade-templates-list](plans/2026-12-25-trade-templates-list.md)）：施工要求、拍照清單、保養須知共用 `TradeTemplates`，一個工種一列、點開一條一格，換列自動存。
-- 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線並寫從哪天起；沒填帳上現金時不寫「不夠」；補不補得回來不重複計算圖上已算進的錢。帳上現金存在伺服器，跟著收付自動加減；過期超過 30 天的錢一律當估計（[cash-balance-follows](plans/2026-12-25-cash-balance-follows.md)）。沒算進 60 天的每一筆都列出金額與原因；會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入（[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）。工作室開銷算確定要付，不算進案件毛利，月報與年度總表另列（[monthly-fixed-costs](plans/2026-12-25-monthly-fixed-costs.md)）。
-- 現金流試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰線是原本；改動只在記憶體，不寫進手機。
-- 結案檢討（[case-lookback](plans/2026-12-26-case-lookback.md)）：先一句結論，再用同一條報價線對齊各工種；黃色是花掉的、警示斜紋是超過的、虛線是沒花到或沒記，條的粗細和報的錢成比例。支出沒記齊一律寫「還看不準」，不寫省多少。
-- 材料行對帳單（[vendor-monthly-check](plans/2026-12-26-vendor-monthly-check.md)）：像一張紙本帳單，整列可點、筆畫勾；底部固定列寫「勾了、帳單、差」，差額用黃底，不用紅色；對起來是雙底線，付完蓋「付訖」章並可復原。1024px 以上左邊是帳單、右邊是差在哪裡與 LINE 文字。
-- 整案試算與半年圖（[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：超過 60 天的部分畫淡並標「以後只看大概」；「原本」是灰實線，虛線只代表含估計，半年圖的虛線框代表還沒定。
-- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，寫一行現況；只有會讓業主看不到的才標黃點。
-- 照片上的尺寸線（[dimensions-on-photos](plans/2026-12-25-dimensions-on-photos.md)）：用 `DimensionedImage` 傳 `photoId`；縮圖只寫數字。
-- 家人意見（[family-choose-together](plans/2026-12-25-family-choose-together.md)）用愛心和稱呼，與決定的單選鈕分開；送出前意見不同用黃底說明，不擋送出。
-- 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)）：點開才有動作，急的才在右側直接放一個；晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）會拖到師傅的排最前，一列一個動作；問過廠商記日期，3 天沒回再出現。分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。
-- 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步，點開是客人介紹；1024px 以上左邊清單、右邊介紹。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
-- 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，先拍照再補字；圖面、同角度拍照、本週進度與更多排成一列工具；下面是依月份收合的相片日記。工地分頁與快速新增共用 `components/sitelog/`。第一個有照片的日子優先下載，大圖後面先鋪小圖，後面日子的大圖捲進畫面才下載（`lib/useCameIntoView.ts`）。
-- 到場清單該拍的（[what-to-photograph](plans/2026-12-26-what-to-photograph.md)）：一列是項目名加一顆次要按鈕，沒按不算進「還差 N 件」，非必要的建議只放頁尾一行。
-- 到場清單（[site-visit-list](plans/2026-12-26-site-visit-list.md)）：左欄一個大字（拍、看、問、量、辦）加「剩 N」分組，右側整列可勾、方框 36px；只有今天或明天會被蓋住的照片與停工的問題用黃色左邊線。能從資料看出做完的不放勾選格，只放動作按鈕。急的全部列出，其他每段先列 3 項。
-- 變更單依等誰分組（`lib/changeOrderGroups.ts`，[quote-change-tab](plans/2026-12-24-quote-change-tab.md)）：換你處理（黃邊）→ 等業主簽 → 收合的已簽、退回、先不傳；目前合約用 `ContractNow`，數字只取案件摘要，不另外算。
-- 師傅通訊錄（[crew-book](plans/2026-12-24-crew-book.md)）：一人一列加兩週捲尺（`WeeksTape`：黃＝已確認、淺黃框＝還沒確認、灰＝沒排、黑線＝星期一），寫「這兩週沒排」；師傅頁是名片，「撥打」是主要按鈕，LINE 綠色只給「傳行程」。1024px 以上左清單、右名片。
-- 工地排程（[site-schedule-tab](plans/2026-12-24-site-schedule-tab.md)）：一行提醒 → 今天在場（不能施工的日子寫「今天不能施工」與原因）→ 現場問題一次一件（照片在前、一個主要動作）→ 等收尾 → 接著來（左邊捲尺一格一個工作天）→ 做完了收成一行。新增提醒加進 `lib/siteReminders.ts`，不另開黃框；一行提醒的樣式共用 `styles/reminders.css`。
-- 鑰匙卡片（[who-has-the-keys](plans/2026-12-26-who-has-the-keys.md)）在排程清單下方，拿的人用吊牌樣式（`.key-tag`），黃色代表該收回；沒登記鑰匙的案子不出現任何提醒。
-- 定案總覽、空間總覽與會議紀錄（[final-and-spaces](plans/2026-12-24-final-and-spaces.md)）：沒定的分「等業主」「換你」；空間用照片認，沒有就用平面外框、再沒有用名稱色塊，完成度用小捲尺加「定了 N／M」（`SpaceTape`）；會議依時間排，決定在前。
-- 同一位業主有兩件以上在等，用 `useCombinedReminder` 合成一則訊息，只附進度連結，並替每一件記一次提醒；間隔規則只有 `lib/combinedReminder.ts` 一套。
-- 驗收走一圈（[punch-walk](plans/2026-12-24-punch-walk.md)）：深色全螢幕相機，黃色捲尺是空間；深色畫面的主要按鈕白底、次要白框。照片上標的位置一律用 `MarkedPhoto`；現場一張一張做的紀錄用 `lib/keptRecord.ts` 先存在手機再補送。沒有照片的缺失排成一列，不佔照片格。 業主在通過前只看到原本的照片，通過後「原本／改好」並排；師傅回報但還沒檢查的不算待改善，也不給看照片。
+- 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
+- 驗收走一圈（[punch-walk](plans/2026-12-24-punch-walk.md)）：深色全螢幕相機，黃色捲尺是空間；深色畫面的主要按鈕白底、次要白框。照片上標的位置一律用 `MarkedPhoto`；現場一張一張做的紀錄用 `lib/keptRecord.ts` 先存在手機再補送。沒有照片的缺失排成一列，不佔照片格。業主在通過前只看到原本的照片，通過後「原本／改好」並排；師傅回報但還沒檢查的不算待改善，也不給看照片。
+
+**設計與選材**
 - 設計表單（丈量、需求、開關插座、櫃體、面材，[compact-design-sheets](plans/2026-12-24-compact-design-sheets.md)）用 `components/sheet/*`：依空間分組的摘要列加數量，點列在原地展開；超過一半的列相同的規格只在上方寫一次；先寫狀態，再用一張提醒卡（`SheetNotices`）：最急的一件附動作，其他一件一行，順序只定義在 `lib/sheetNotices.ts`；新增提醒加進去，不另開黃卡。底部列左邊是「更多」，次要動作用 `SheetActionItem` 登記；告訴師傅在提醒卡上。丈量底部是「下一格／下一個空間」，跟著鍵盤上移。
-- 工班行程（[crew-week-board](plans/2026-12-24-crew-week-board.md)）：預設看板，一案一列、一天一格。實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨（同案同天合成一格）；改晚時可「後面的一起順延」，先預覽再一次改，接著照通知名單逐位傳；點一筆由下滑入面板，關閉後留在原位。 1024px 以上是四週、可拖曳（[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）；拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法。工地照建案先後排，翻頁不變；已簽約還沒排的寫「還沒排」。改日期前寫出同工地重疊的工種，存後可復原（[schedule-after-signing](plans/2026-12-24-schedule-after-signing.md)）。「傳下週行程」（[next-week-to-crews](plans/2026-12-25-next-week-to-crews.md)）一位師傅一則 LINE，下一位沒傳的用綠色按鈕和左側黃線標出，傳完縮成一行、可復原；首頁只在週五到週日提醒。
+- 定案總覽、空間總覽與會議紀錄（[final-and-spaces](plans/2026-12-24-final-and-spaces.md)）：沒定的分「等業主」「換你」；空間用照片認，沒有就用平面外框、再沒有用名稱色塊，完成度用小捲尺加「定了 N／M」（`SpaceTape`）；會議依時間排，決定在前。
+- 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
+- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。
+- 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
+- 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)），晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。
+- 今天去挑（[showroom-trip](plans/2026-12-26-showroom-trip.md)）：每項右側一顆相機鈕，主按鈕是「存好，再拍一款」；候選兩欄並排、左上標 A／B／C。
+- 借來的樣品（[borrowed-samples](plans/2026-12-26-borrowed-samples.md)）：依廠商分組，最早該還的在前，逾期或兩天內到期的左側加黃邊；按「還了」後留在原位可復原。
+- 材質板（[material-board](plans/2026-12-24-material-board.md)）：入口一律用 `BoardLink`，放在頁首或標題旁。預覽與輸出是同一張 canvas，版面只改 `lib/boardLayout.ts`；不放價格、廠商、業主與地址。
+- 當面簡報（[proposal-present-mode](plans/2026-12-24-proposal-present-mode.md)）只放業主可以看的內容，照片在上、按鈕在拇指區，橫式改左右排。設計師替業主記的決定一律寫「當面」，不寫成業主已確認，不算簽認文件。
+- 提案草稿編輯（[proposal-from-liked-photos](plans/2026-12-24-proposal-from-liked-photos.md)）：照業主頁的節奏排大照片，點照片才出現動作與文字；文字欄用只有底線的 `ink-input`。1024px 以上左欄是業主看到的即時預覽，可拖曳照片與圖檔，每種拖曳都要有按鈕的做法。
+- 一起看照片（`PhotoDeck`，[style-chat-with-photos](plans/2026-12-24-style-chat-with-photos.md)）：業主拿著手機用的全螢幕，一次一張，右滑喜歡、左滑不喜歡，兩顆 68px 按鈕寫字加圖示，略過與回上一張在下面，捲尺寫看到第幾張。從一張照片不替業主下結論，結果先列張數再讓設計師改。
+- 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
+
+**工地與師傅**
+- 工地排程（[site-schedule-tab](plans/2026-12-24-site-schedule-tab.md)）：現場問題一次一件，照片在前、一個主要動作。新增提醒加進 `lib/siteReminders.ts`，不另開黃框；一行提醒的樣式共用 `styles/reminders.css`。
+- 工班看板（[crew-week-board](plans/2026-12-24-crew-week-board.md)、[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）：實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨。拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法；存後可復原（[schedule-after-signing](plans/2026-12-24-schedule-after-signing.md)）。「傳下週行程」見 [next-week-to-crews](plans/2026-12-25-next-week-to-crews.md)。
+- 師傅通訊錄（[crew-book](plans/2026-12-24-crew-book.md)）：一人一列加兩週捲尺（`WeeksTape`：黃＝已確認、淺黃框＝還沒確認、灰＝沒排、黑線＝星期一）；師傅頁是名片，「撥打」是主要按鈕。
+- 選師傅的地方用 `CrewGlance` 顯示一個重點和最近記的一句話，最多兩行，沒有紀錄不佔位置。師傅沒有排程時寫「這幾天沒排」，不寫「有空」。
 - 電話確認（`PhoneConfirm`，[confirmed-by-phone](plans/2026-12-26-confirmed-by-phone.md)）：左邊寫狀態，右邊是「電話確認了」或「復原」，標示文字一律「電話確認」；別人代班的日子用斜線。
 - 打給師傅的 `tel:` 連結加 `data-call="visit:<id>"` 或 `"contact:<id>"`，回來才會問講了什麼；程式直接撥號用 `rememberCall`，打給業主、廠商的不加。回來那一行在底部導覽上方，有對話框時移到頂端，45 秒後自己消失（[phone-agreements](plans/2026-12-26-phone-agreements.md)）。
 - 撞期只有一種算法（`crewClashes`，[stand-in-by-phone](plans/2026-12-26-stand-in-by-phone.md)）：同一位師傅、不同案子、同一天兩邊都要施工、未完工、今天以後，手機和電腦都看四週。選人時先問、可以照樣選，選好後在替手頁、案件排程與工班行程都看得到（`ClashLines`、`useVisitClashes`）。
-- 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。復原與重做用 `lib/itemHistory.ts`，格子裡的算式用 `lib/cellSum.ts`，要改的格子一律由 `lib/itemIssues.ts` 的 `wrongCells` 列出；短訊放底部操作列（`DeskNote`），不蓋住表格（[quote-table-fixes](plans/2026-12-24-quote-table-fixes.md)）。
-- 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
-- 一起看照片（`PhotoDeck`，[style-chat-with-photos](plans/2026-12-24-style-chat-with-photos.md)）：業主拿著手機用的全螢幕，一次一張，右滑喜歡、左滑不喜歡，兩顆 68px 按鈕寫字加圖示，略過與回上一張在下面，捲尺寫看到第幾張。從一張照片不替業主下結論，結果先列張數再讓設計師改。
-- 業主進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：新家照片、標題與一句話（設計師可寫）、離完工幾天與目前階段 → 急件最多 2 件 → 本週的家（傳過才有，10 天內）→ 現場照片橫向滑動 → 其餘待辦收成一行 → 這次要付；驗收後是完工頁：保固與報修 → 還要處理的事與付款 → 完工資料 → 施工過程（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用一般頁首。1024px 以上放寬到 1080px，封面左圖右字、收合區塊兩欄。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
-- 週報（[weekly-home-report](plans/2026-12-24-weekly-home-report.md)）：設計師編輯頁與業主看到的用同一個 `WeekPhotos` 與版面，照片滿版橫滑、一句話當標題；付款、缺失與責任不進故事。
-- 報價連結（[quote-book](plans/2026-12-24-quote-book.md)）：封面（家的照片，沒有就用主色配大字案名）→ 總額與現在要做什麼 → 錢花在哪裡（小計與明細同一張表，每段一條捲尺）→ 條款、分期、簽名。超過 10 項手機先收合，不含與另計只列一次，集中在總額下方的「不含這些」（虛線框），開場一行可跳過去；版本比較每列右邊寫正負差額，加起來等於總計差額（[included-excluded](plans/2026-12-24-included-excluded.md)）。業主文件列印共用 `styles/print-document.css`、`PrintSignatures`、`usePrintFooter`。
-- 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
-- 離線（[open-offline](plans/2026-12-24-open-offline.md)）：離線資料一律在頂端標「12/24 14:05 的資料」，有網路時旁邊放「更新」；不能離線看的地方顯示「這裡要連線才看得到」（灰字，不是紅色錯誤）。
-- 作品集公開頁（[portfolio-link](plans/2026-12-24-portfolio-link.md)）：沿用提案封面與 `ProposalBoard`，前後對照用 `BeforeAfterCompare`。沒有配對的施工前照片集中在最後一區並標明，不混進空間；1024px 以上空間名稱在左、照片在右（[portfolio-follow-ups](plans/2026-12-24-portfolio-follow-ups.md)）。
-- 當面簡報（[proposal-present-mode](plans/2026-12-24-proposal-present-mode.md)）只放業主可以看的內容，照片在上、按鈕在拇指區，橫式改左右排。設計師替業主記的決定一律寫「當面」，不寫成業主已確認，不算簽認文件。
-- 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。
-- 提案草稿編輯（[proposal-from-liked-photos](plans/2026-12-24-proposal-from-liked-photos.md)）：照業主頁的節奏排大照片，點照片才出現動作與文字；文字欄用只有底線的 `ink-input`。1024px 以上左欄是業主看到的即時預覽，可拖曳照片與圖檔，每種拖曳都要有按鈕的做法。
-- 材質板（[material-board](plans/2026-12-24-material-board.md)）：入口一律用 `BoardLink`，放在頁首或標題旁。預覽與輸出是同一張 canvas，版面只改 `lib/boardLayout.ts`；不放價格、廠商、業主與地址。
-- 範例案件（[sample-case](plans/2026-12-24-sample-case.md)）：首頁排最後、不計件數、不寫提醒；案件頁最上面是虛線框 `SampleCaseStrip`，分享頁最上面一行說明。設計師端的虛線框只用來表示「不是真的」（範例、試算）；列出可選案件用 `listRealCases`。入口：第一天引導（還沒報過價時）、搜尋「範例」、工作室資料；做過報價的首頁不放。
-- 一件一件處理的清單（`AgendaTalk`，[meeting-wrap-up](plans/2026-12-24-meeting-wrap-up.md)）：同類放一起，一次只開一件，做完收成一行寫結果；有寫字的狀態再按一次只收起，不取消。加清單項目不先選空間（`useListSpace`）：文字有空間名稱就建議，加入後寫出加到哪裡。
+- 鑰匙卡片（[who-has-the-keys](plans/2026-12-26-who-has-the-keys.md)）在排程清單下方，拿的人用吊牌樣式（`.key-tag`），黃色代表該收回；沒登記鑰匙的案子不出現任何提醒。
+- 到場清單（[site-visit-list](plans/2026-12-26-site-visit-list.md)、[what-to-photograph](plans/2026-12-26-what-to-photograph.md)）：左欄一個大字（拍、看、問、量、辦）分組，右側整列可勾、方框 36px；只有今天或明天會被蓋住的照片與停工的問題用黃色左邊線。能從資料看出做完的不放勾選格，只放動作按鈕。
+- 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，工具排成一列，下面是依月份收合的相片日記；工地分頁與快速新增共用 `components/sitelog/`。後面日子的大圖捲進畫面才下載（`lib/useCameIntoView.ts`）。
+
+**金流**
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
-- 自動建議（例如網銀對帳）：一筆一按確認，不自動記錄；分不清是哪一筆就不預選；可略過也可復原。
+- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
-- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇；該收一期一列（逾期 → 還沒到期 → 可以請款），電腦上是表格，催款與記收款在列上做，記完由下方深色列提供復原。再來是收合的清單、每月收支（`MonthResult`）、各案毛利（`CaseMargins`）、帳務工具。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
-- 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：平常一張卡寫已花、還沒付、預估毛利，點開才列收入與各工種成本。還有工種不知道成本或材料費時寫「最多」，並用一行列出是哪個工種、缺什麼，不寫成確定的數字。
+- 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。
+- 試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)、[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰實線是原本；超過 60 天的部分畫淡並標「以後只看大概」。
+- 結案檢討（[case-lookback](plans/2026-12-26-case-lookback.md)）：先一句結論，再用同一條報價線對齊各工種；黃色是花掉的、警示斜紋是超過的、虛線是沒花到或沒記。支出沒記齊一律寫「還看不準」，不寫省多少。
+- 材料行對帳單（[vendor-monthly-check](plans/2026-12-26-vendor-monthly-check.md)）：像一張紙本帳單，整列可點；底部固定列寫「勾了、帳單、差」，差額用黃底，不用紅色。
 - 支出清單（`ExpenseList`）：還沒付的在前，已付依月份分組、只展開最近一個月，6 筆以上可篩選；「標記已付」一點就記今天並可復原；收據是縮圖。
-- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本沒填完一律寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)）。
 - 師傅請款核對（`ClaimPay`、`ClaimAmountChoice`，[crew-agreed-pay](plans/2026-12-15-crew-agreed-pay.md)）：議定、已付、還剩三個數字放在按鈕上方，發包單有分期 % 時下面寫這筆是哪一期。超過議定時金額先留空，兩個選項一樣重，由設計師選要記多少，不預選也不擋。
-- 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
-- 一位一位處理的流程（[pay-crews-in-one-go](plans/2026-12-26-pay-crews-in-one-go.md)）：目前這位放一張大卡，底部「先跳過」加主按鈕（小字寫對象與金額），換人後 0.7 秒內主按鈕按不到，進度存伺服器。要貼到別的 App 的值用 `CopyRows`：整列可點，顯示分段、複製純數字。
+- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本沒填完一律寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)）。
+- 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：還有工種不知道成本或材料費時寫「最多」，並用一行列出是哪個工種、缺什麼，不寫成確定的數字。
+- 變更單依等誰分組（`lib/changeOrderGroups.ts`，[quote-change-tab](plans/2026-12-24-quote-change-tab.md)）；目前合約用 `ContractNow`，數字只取案件摘要，不另外算。
 
 **丈量**（[measure-from-photo](plans/2026-12-26-measure-from-photo.md)）
 - 從「＋」拍照 → 空間 → 拖線 → 完成，停在丈量頁那個空間；自動帶入的結果與「復原」放在底部操作列上方，數字不同時逐條問要留哪個。
@@ -278,6 +281,12 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**
+- 進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：第一眼是新家照片、標題與一句話，急件最多 2 件；驗收後換成完工頁（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用一般頁首。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
+- 週報（[weekly-home-report](plans/2026-12-24-weekly-home-report.md)）：設計師編輯頁與業主看到的用同一個 `WeekPhotos` 與版面，照片滿版橫滑、一句話當標題；付款、缺失與責任不進故事。
+- 報價連結（[quote-book](plans/2026-12-24-quote-book.md)）：封面（家的照片，沒有就用主色配大字案名）→ 總額與現在要做什麼 → 錢花在哪裡（小計與明細同一張表，每段一條捲尺）→ 條款、分期、簽名。超過 10 項手機先收合，不含與另計只列一次，集中在總額下方的「不含這些」（虛線框），開場一行可跳過去；版本比較每列右邊寫正負差額，加起來等於總計差額（[included-excluded](plans/2026-12-24-included-excluded.md)）。業主文件列印共用 `styles/print-document.css`、`PrintSignatures`、`usePrintFooter`。
+- 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。
+- 作品集公開頁（[portfolio-link](plans/2026-12-24-portfolio-link.md)、[portfolio-follow-ups](plans/2026-12-24-portfolio-follow-ups.md)）：沿用提案封面與 `ProposalBoard`，前後對照用 `BeforeAfterCompare`；沒有配對的施工前照片集中在最後一區，不混進空間。
+- 家人意見（[family-choose-together](plans/2026-12-25-family-choose-together.md)）用愛心和稱呼，與決定的單選鈕分開；送出前意見不同用黃底說明，不擋送出。
 - 進度頁待辦：急件（`lib/todoGroups.ts`，最多 2 件）在照片上方，其餘在現場照片下方收成一行；新增要業主回覆的事加進 `clientTodoEntries`，會擋住工地的加進 `holdsUpWork`，不另開區塊；只能等設計師的放「等設計師」，不計數（例如正在改版的報價）。在這裡回覆後結果留在原位（`lib/answeredEntries.ts`），不移到最上面。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，要送出時才問，整頁只問一次；不記得時先帶入案件的業主稱呼。
 - 「哪天可以搬進來」（[when-can-i-move-in](plans/2026-12-26-when-can-i-move-in.md)）在「接下來 7 天」下方收成一行，先答搬家日期；設計師的卡片在工班排程「業主到場」下面。推算給業主的日期，預設要設計師看過才顯示。
 - 業主文件頁（[client-next-step](plans/2026-12-22-client-next-step.md)）：連到別的文件一律用 `DocumentLink`，回覆完成的訊息後面放 `NextStep`；不要把進度 token 放進網址或文件連結的回應（驗收、點交簽名後除外）。頁內跳轉用 `FoldLink`，`#錨點` 會弄丟「從進度頁來」的狀態。
@@ -291,7 +300,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **師傅連結（`.share-page--crew`）**
 - 順序與主要動作只定義在 `lib/crewFocus.ts`（[crew-link-priority](plans/2026-12-22-crew-link-priority.md)）：進場資訊 →「先不要做」（`CrewHolds`）→ 這個階段唯一的綠色大按鈕 → 今天施工要看的 → 其餘收合並寫項數。新增內容先選一個位置，不另開區塊；收合時要讓師傅知道的寫在標題右側，要處理的用紅字。
 - 缺失訊息用 `shareUrlAt(token, defectsPlace)`，缺失排在進場資訊前（`crewDefectsFirst`）；一般連結順序不變（[crew-defect-link](plans/2026-12-25-crew-defect-link.md)）。
-- 設計師改了師傅看過的內容（[crew-content-changes](plans/2026-12-22-crew-content-changes.md)）：師傅看 `CrewContentUpdate`（回報完工後才改的移到最上面），設計師看排程列的 `CrewNewsNotice`、完工後的 `CrewDoneChangeNotice`。再多一種會改的內容，加進這幾處，不另開提示。
+- 設計師改了師傅看過的內容（[crew-content-changes](plans/2026-12-22-crew-content-changes.md)）：師傅看 `CrewContentUpdate`（回報完工後才改的移到最上面），設計師在「傳給師傅」的面板看到（`crewNewsMessage`），完工後看 `CrewDoneChangeNotice`。再多一種會改的內容，加進這幾處，不另開提示。
 - 提示字 15px；單據與完工照片 3:4 不裁切（`.photo-grid--whole`）；對帳單未付合計放最上面大字，下面一行寫待核對幾筆、共多少。
 - 回報完工或補做後捲到頁面最上面的狀態；補做時改過的內容寫在同一個「設計師請您補做」框裡，不另開一框。
 - 「我的行程」最上面是日期過了還沒回報完工的進場，再來是完工後還有事要處理的案件，一行寫完要做什麼；只剩可以請款的、最近完工的各收在一個摺疊區。
