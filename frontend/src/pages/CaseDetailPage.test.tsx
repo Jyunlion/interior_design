@@ -152,6 +152,9 @@ describe('CaseDetailPage', () => {
     }
     expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
     expect(screen.getByRole('link', { name: /^印施工單/ })).toHaveAttribute('href', `/cases/1/wall?from=${view}`)
+    if (view === 'schedule') {
+      expect(screen.getByRole('link', { name: '鄰居公告' })).toHaveAttribute('href', '/cases/1/notice')
+    }
   })
 
   it('compares the client budget with the latest quote and links to it', async () => {

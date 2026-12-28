@@ -154,6 +154,7 @@ export type CaseSummary = {
   crewDoneToConfirm?: number
   crewInsuranceContactIds?: number[]
   keysToCollect?: KeysToCollect[]
+  noticeOutdated?: boolean
   delayRisks?: DelayRisk[]
   crewReadiness?: CrewReadiness[]
   unseenDrawings?: UnseenDrawing[]
@@ -1039,7 +1040,7 @@ export type ShareView = {
     payments: PaymentMilestone[]
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
-    weekAhead?: { date: string; trades: string[]; offReason?: string }[]
+    weekAhead?: { date: string; trades: string[]; offReason?: string; noisy?: boolean }[]
     schedule: { trade: string; startsOn: string; endsOn: string }[]
     designFees: PaymentMilestone[]
     selections: Selection[]
@@ -5697,4 +5698,28 @@ export type CrewTakeOver = {
   fine: boolean
   issueId?: number
   withdrawn?: boolean
+}
+
+export type NeighborNoticeNoise = { trade: string; on: boolean; days: number }
+export type NeighborNoticeWords = { place: string | null; contactName: string | null; contactPhone: string | null }
+export type NeighborNoticeInput = NeighborNoticeWords & { noise: NeighborNoticeNoise[] }
+export type NeighborNoticeGivenInput = { key: string; kept: boolean }
+export type NoticeGap = 'schedule' | 'over' | 'hours' | 'hoursPrivate' | 'contact'
+export type NoticeChange = 'period' | 'hours' | 'noisy'
+export type NoisyTrade = { key: string; trade: string; workDays: number; on: boolean; days: number; ranges: { from: string; to: string }[] }
+export type NeighborNotice = {
+  key: string
+  ended: boolean
+  missing: NoticeGap[]
+  from: string
+  to: string
+  workHours: string
+  workCalendar: WorkCalendar
+  noise: NoisyTrade[]
+  sundayTrades: string[]
+  place: string
+  places: string[]
+  contactName: string
+  contactPhone: string
+  given?: { on: string; from: string; to: string; changes: NoticeChange[] }
 }

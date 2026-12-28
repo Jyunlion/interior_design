@@ -49,13 +49,18 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
-	"no installment to change":                                   "沒有要改的分期",
-	"an installment is changed twice":                            "同一期重複了，請重新整理",
-	"an installment needs a name, an amount and a valid percent": "期別要有名稱，金額與比例要是正確的數字",
-	"the total of the installments must stay the same":           "各期加起來要和原本一樣，請重新整理再試",
-	"a billed installment cannot change":                         "這一期已經請款，不能再改",
-	"the installments changed since this was suggested":          "分期剛剛改過了，請看過新的建議再套用",
-	"amounts cannot move after billing has started":              "已經開始請款，不能再調各期金額",
+	"no installment to change":                                    "沒有要改的分期",
+	"an installment is changed twice":                             "同一期重複了，請重新整理",
+	"an installment needs a name, an amount and a valid percent":  "期別要有名稱，金額與比例要是正確的數字",
+	"the total of the installments must stay the same":            "各期加起來要和原本一樣，請重新整理再試",
+	"a billed installment cannot change":                          "這一期已經請款，不能再改",
+	"the installments changed since this was suggested":           "分期剛剛改過了，請看過新的建議再套用",
+	"amounts cannot move after billing has started":               "已經開始請款，不能再調各期金額",
+	"a neighbour notice field is too long":                        "公告上的地點和聯絡人最多 30 字",
+	"the neighbour notice names the client":                       "公告會貼在公共空間，不能寫業主的姓名或電話",
+	"the neighbour notice has a phone number outside the contact": "電話只能寫在聯絡電話那一格",
+	"the schedule changed after the notice was made":              "排程剛剛改過，你手上這張公告是舊的。看過新的再印或傳一次",
+
 	"choose 1 to 30 furnishings":                                 "一次可以列 1 到 30 樣",
 	"a furnishing needs a short name and room":                   "請寫要買什麼，最多 100 字；空間最多 60 字",
 	"the budget is out of range":                                 "預算請填 0 到 1 億元之間的整數",

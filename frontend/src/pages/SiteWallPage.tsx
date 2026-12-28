@@ -13,6 +13,7 @@ import WallLinkControl from '../components/wall/WallLinkControl.tsx'
 import WallNotes from '../components/wall/WallNotes.tsx'
 import WholeSiteSheet from '../components/wall/WholeSiteSheet.tsx'
 import { todayInTaipei } from '../lib/format.ts'
+import { neighborNoticePath } from '../lib/neighborNoticePath.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
 import { printWithPhotos } from '../lib/printWithPhotos.ts'
 import { openLists, placeOnPaper, printedNotes, publicNotes, tradesToPrint } from '../lib/siteWall.ts'
@@ -100,6 +101,9 @@ function SiteWall({ desk, backTo, onChange }: { desk: SiteWallDesk; backTo: stri
             </label>
           )}
         </section>
+        <p className="hint">
+          要貼電梯或給管委會的是另一張，<Link to={neighborNoticePath(caseData.id)}>做給鄰居的施工公告</Link>
+        </p>
         <WallLinkControl caseId={caseData.id} link={link} onChange={(next) => onChange({ ...desk, link: next })} />
         <PrintAtStore />
       </div>

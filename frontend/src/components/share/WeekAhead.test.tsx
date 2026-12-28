@@ -38,6 +38,19 @@ describe('WeekAhead', () => {
     expect(screen.getByRole('heading', { name: '接下來 7 天' }).closest('summary')).toHaveTextContent('12/21（一） 水電')
   })
 
+  it('says which of the coming days are noisy, across days off, and only when there are any', () => {
+    const { rerender } = render(<WeekAhead days={days.map((day, index) => ({ ...day, noisy: [0, 1].includes(index) }))} upcoming={[]} />)
+    expect(screen.getByText('這幾天比較吵：').closest('p')).toHaveTextContent('這幾天比較吵：12/21（一）～12/22（二），會有敲打或切割的聲音。')
+    expect(rows().slice(0, 3)).toEqual(['今天 12/21（一）水電比較吵', '明天 12/22（二）水電、木作比較吵', '12/23（三）不施工（大樓消防檢查）'])
+
+    const weekend: WeekAheadDay[] = [{ date: '2026-12-26', trades: ['拆除'], noisy: true }, days[6], { date: '2026-12-28', trades: ['拆除'], noisy: true }, { date: '2026-12-29', trades: [] }, { date: '2026-12-30', trades: ['水電'], noisy: true }]
+    rerender(<WeekAhead days={weekend} upcoming={[]} />)
+    expect(screen.getByText('這幾天比較吵：').closest('p')).toHaveTextContent('12/26（六）～12/28（一）、12/30（三）')
+
+    rerender(<WeekAhead days={days} upcoming={[]} />)
+    expect(screen.queryByText('這幾天比較吵：')).toBeNull()
+  })
+
   it('lists crews arriving after the week and hides when nothing is coming', () => {
     const upcoming = [
       { trade: '水電', startsOn: '2026-12-21', endsOn: '2026-12-22' },

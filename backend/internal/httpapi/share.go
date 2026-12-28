@@ -832,6 +832,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		sharedItems = withoutOpenQuestions(sharedItems)
 	}
 	moveIn := moveInItems(moveInSources{MoveInRecord: store.MoveInRecord{Case: c, Schedule: plan.assignments, Scope: scope, ClientItems: clientItems, Plan: cover.MoveIn}, Today: a.todayInTaipei()})
+	markNoisyDays(plan, c, cover.Notice)
 	unseen := unseenDays{moveIn: untoldMoveIn(c, cover.MoveIn, moveIn)}
 	if sources.SelectionsShare.Token != "" {
 		unseen.decide = store.UnseenFirstDecideDay(selections)
@@ -935,6 +936,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.DelayRisks = nil
 	summary.CrewReadiness = nil
 	summary.KeysToCollect = nil
+	summary.NoticeOutdated = false
 	summary.UnseenDrawings = nil
 	summary.UnseenCrewChanges = nil
 	summary.CrewDoneToConfirm = 0

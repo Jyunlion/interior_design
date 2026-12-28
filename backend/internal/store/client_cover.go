@@ -22,6 +22,7 @@ type ClientCover struct {
 	ShiftedOn string
 	Weekly    []WeeklyReport
 	MoveIn    MoveInPlan
+	Notice    NeighborNoticePlan
 }
 
 type ClientCoverInput struct {
@@ -35,12 +36,12 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 	var cover ClientCover
 	var photoID sql.NullInt64
 	var source, label, caption, shiftedAt sql.NullString
-	var weekly, moveIn string
+	var weekly, moveIn, notice string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT cover.client_title, cover.client_words, photo.id, photo.source, photo.label, photo.caption, (SELECT created_at FROM crew_shifts WHERE case_id = cover.id),
-		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan
+		        `+sentWeeklyReportsJSON+`cover.id), cover.move_in_plan, cover.neighbor_notice
 		 FROM cases cover LEFT JOIN LATERAL (`+shownClientPhoto+`) photo ON TRUE WHERE cover.id = ?`, caseID, caseID).
-		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &weekly, &moveIn)
+		Scan(&cover.Title, &cover.Words, &photoID, &source, &label, &caption, &shiftedAt, &weekly, &moveIn, &notice)
 	if err != nil {
 		return ClientCover{}, notFoundIfNoRows(err)
 	}
@@ -48,6 +49,9 @@ func (s *Store) ClientCover(ctx context.Context, caseID int64) (ClientCover, err
 		return ClientCover{}, err
 	}
 	if cover.MoveIn, err = parseMoveInPlan(moveIn); err != nil {
+		return ClientCover{}, err
+	}
+	if cover.Notice, err = parseNeighborNotice(notice); err != nil {
 		return ClientCover{}, err
 	}
 	if photoID.Valid {

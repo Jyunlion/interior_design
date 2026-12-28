@@ -146,6 +146,7 @@ const (
 	canaryClientWords   leakCanary = "sentence the designer wrote for the client"
 	canaryWeekly        leakCanary = "weekly report for the client"
 	canaryWeeklyDraft   leakCanary = "weekly report the designer took back"
+	canaryNotice        leakCanary = "contact on the notice for the neighbours"
 	canaryRevisionA     leakCanary = "drawing change that affects crew A"
 	canaryRevisionB     leakCanary = "drawing change that affects crew B"
 	canaryRevisionQuiet leakCanary = "drawing change that affects no crew"
@@ -178,7 +179,7 @@ var commonDeniedKeys = []string{
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "overBudget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "unseenCrewChanges", "contentChange", "contentSeenAt", "doneChange", "sentLines", "revisionTrades", "needsCrewCheck",
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 	"profitDrop", "profitLevelSeen", "unknownTrades", "materialsExcluded", "materialsMissing", "materialTrades", "crewPrices", "crewPricesBack", "crewPricesOpenIn", "usedTotal", "changedAfterUse",
-	"workOrderExtras", "workOrdersQuestioned", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "addedAfterDone", "sourceKey", "elsewhere", "unplaced", "unchecked",
+	"workOrderExtras", "workOrdersQuestioned", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "addedAfterDone", "noticeOutdated", "contactPhone", "sourceKey", "elsewhere", "unplaced", "unchecked",
 	"inspirationId", "styles", "room", "favourite", "proposedCases", "likedByCases", "dislikedByCases", "withoutConsent",
 }
 
@@ -318,7 +319,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	sigDataURL, _ := signaturePNG(tc.t)
 	seed := &leakSweepSeed{
 		canaries: map[leakCanary]string{
-			canaryUnitCost: "271828", canaryLaterItem: "LATERITEMCANARY", canaryCaseNotes: "CASENOTESCANARY", canaryClientName: "CLIENTNAMECANARY", canaryClientTitle: "CLIENTTITLECANARY", canaryClientWords: "CLIENTWORDSCANARY", canaryWeekly: "WEEKLYCANARY", canaryWeeklyDraft: "WEEKLYDRAFTCANARY", canaryClientPhone: "0987650001",
+			canaryUnitCost: "271828", canaryLaterItem: "LATERITEMCANARY", canaryCaseNotes: "CASENOTESCANARY", canaryClientName: "CLIENTNAMECANARY", canaryClientTitle: "CLIENTTITLECANARY", canaryClientWords: "CLIENTWORDSCANARY", canaryWeekly: "WEEKLYCANARY", canaryWeeklyDraft: "WEEKLYDRAFTCANARY", canaryNotice: "NOTICECONTACTCANARY", canaryClientPhone: "0987650001",
 			canaryCrewAPhone: "0911650002", canaryCrewBPhone: "0922650003", canaryCrewANote: "CREWANOTECANARY", canaryCrewBNote: "CREWBNOTECANARY",
 			canaryCrewARequest: "CREWAREQCANARY", canaryCrewBRequest: "CREWBREQCANARY",
 			canaryCrewAIssue: "CREWAISSUECANARY", canaryCrewBIssue: "CREWBISSUECANARY",
@@ -712,6 +713,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.SharePeer, link.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-wall-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.ShareSiteWall, link.Token)
+	contact := value(canaryNotice)
+	notice := tc.chooseNotice(caseID, store.NeighborNoticeInput{NeighborNoticeWords: store.NeighborNoticeWords{Place: &contact, ContactName: &contact}}, http.StatusOK)
+	tc.giveNotice(caseID, notice.Key, false, http.StatusOK)
 	_, openWall := client.shareGet("/api/share/" + link.Token)
 	seed.wallWhileOpen = map[string]string{"while the site is open": openWall}
 	var openProgress struct {

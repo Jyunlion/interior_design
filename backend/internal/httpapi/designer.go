@@ -209,6 +209,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerLeftoverVisits(mux)
 	a.registerPeerShare(mux)
 	a.registerSiteWall(mux)
+	a.registerNeighborNotice(mux)
 	a.registerRepairs(mux)
 	a.registerDefectReports(mux)
 	a.registerClientRequests(mux)
