@@ -133,3 +133,7 @@
   align-items: center;
   gap: 8px;
 }
+
+.move-in-card {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

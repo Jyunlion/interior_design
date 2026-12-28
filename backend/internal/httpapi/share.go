@@ -800,7 +800,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.AcceptedAt != nil {
 		sharedItems = withoutOpenQuestions(sharedItems)
 	}
-	moveIn := moveInItems(moveInSources{Case: c, Schedule: plan.assignments, Scope: scope, ClientItems: clientItems, Plan: cover.MoveIn, Today: a.todayInTaipei()})
+	moveIn := moveInItems(moveInSources{MoveInRecord: store.MoveInRecord{Case: c, Schedule: plan.assignments, Scope: scope, ClientItems: clientItems, Plan: cover.MoveIn}, Today: a.todayInTaipei()})
 	unseen := unseenDays{moveIn: untoldMoveIn(c, cover.MoveIn, moveIn)}
 	if sources.SelectionsShare.Token != "" {
 		unseen.decide = store.UnseenFirstDecideDay(selections)

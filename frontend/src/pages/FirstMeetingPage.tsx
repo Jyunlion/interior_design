@@ -20,6 +20,7 @@ import StylePhotosPage from './StylePhotosPage.tsx'
 import '../styles/first-meeting.css'
 import '../styles/meeting-agenda.css'
 import { needsPath } from '../lib/casePlaces.ts'
+import { siteVisitPath } from '../lib/siteVisitPath.ts'
 
 const nothingToFill: FirstMeetingFields = { budget: 0, areaPing: 0, startOn: '', finishOn: '' }
 
@@ -29,6 +30,8 @@ function backPath(params: URLSearchParams, caseId: number): string {
       return needsPath(caseId)
     case 'agenda':
       return agendaPath(caseId)
+    case 'visit':
+      return siteVisitPath(caseId)
     default:
       return `/cases/${caseId}?tab=design`
   }

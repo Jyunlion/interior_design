@@ -44,12 +44,8 @@ type caseMoveIn struct {
 }
 
 type moveInSources struct {
-	Case        store.Case
-	Schedule    []store.CrewAssignment
-	Scope       store.ConstructionScope
-	ClientItems []store.ClientItem
-	Plan        store.MoveInPlan
-	Today       string
+	store.MoveInRecord
+	Today string
 }
 
 func (sources moveInSources) facts() domain.MoveInFacts {

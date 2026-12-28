@@ -17,6 +17,17 @@ describe('到場清單', () => {
     expect(visitGroups(from({}))).toEqual([])
   })
 
+  it('還沒開工的新客人先問第一次見面要問的、量現場，做過的打勾，不算進日誌沒帶的', () => {
+    const fresh = visitGroups(from({ newCase: { measuredSpaces: 0, questionsLeft: 17, met: false } }))
+    expect(fresh.map(({ kind, sections }) => [kind, ...sections.flatMap(({ lines }) => lines.map(({ title, done, action }) => [title, done, action]))])).toEqual([
+      ['ask', ['第一次見面要問的', false, { kind: 'link', to: '/cases/7/first-meeting?from=visit', label: '問' }]],
+      ['measure', ['丈量現場', false, { kind: 'link', to: '/cases/7/measurements', label: '量' }]],
+    ])
+    const after = from({ newCase: { measuredSpaces: 3, questionsLeft: 5, met: true }, measures: [{ space: '主臥', gaps: [{ of: 'window', side: 'height' }] }] })
+    expect(openLines(visitGroups(after)).map(({ title }) => title)).toEqual(['主臥：窗高'])
+    expect(visitLog(after).leftOut).toBe(false)
+  })
+
   it('明天就蓋住的先拍，不急的排在要看的後面', () => {
     expect(kinds(from({ crews: [plumber], photos: [pipes] }))).toEqual(['shoot', 'look'])
     expect(kinds(from({ crews: [plumber], photos: [{ ...pipes, coveredBy: { trade: '木作', entersOn: '2026-12-26' } }] }))).toEqual(['look', 'shoot'])

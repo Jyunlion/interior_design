@@ -73,6 +73,18 @@ describe('answers on the search page', () => {
     expect(first).toHaveAttribute('href', '/cases/5/history')
   })
 
+  it('answers when the fridge and the movers can come, and says so when nothing is scheduled', async () => {
+    const fridge = { key: 'appliances', name: '冰箱、大型家電', on: '2099-03-13', earlier: [{ name: '洗碗機', by: '2099-03-02' }] }
+    replies['林宅 冰箱'] = { answers: [answerOf(5, '林宅', { kind: 'move_in', moveIn: [fridge, { key: 'moving', name: '搬家', on: '2099-03-17' }] }), answerOf(6, '王宅', { kind: 'move_in', moveIn: [{ key: 'moving', name: '搬家' }] })] }
+    open()
+    type('林宅 冰箱')
+    const [dated, open6] = await answerLinks()
+    expect(dated).toHaveTextContent(/林宅・哪天可以搬進來.*冰箱、大型家電：大約 3\/13（.）之後，「洗碗機」不用等，3\/2（.）前先送到工地.*搬家：大約 3\/17/)
+    expect(dated).toHaveAttribute('href', '/cases/5?tab=schedule#move-in')
+    expect(open6).toHaveTextContent('日期還沒定，排好工班就推得出來')
+    expect(open6).toHaveAttribute('href', '/cases/6?tab=schedule')
+  })
+
   it('opens the first result as soon as it arrives when Enter comes early, but not while choosing a character', async () => {
     replies['主臥'] = { answers: [bedroomOf(5, '中山案')] }
     held = []

@@ -155,6 +155,47 @@ func (s *Store) MoveInPlan(ctx context.Context, caseID int64) (MoveInPlan, error
 	return parseMoveInPlan(encoded)
 }
 
+type MoveInRecord struct {
+	Case        Case
+	Schedule    []CrewAssignment
+	Scope       ConstructionScope
+	ClientItems []ClientItem
+	Plan        MoveInPlan
+}
+
+func (s *Store) MoveInRecords(ctx context.Context, caseIDs []int64) (map[int64]MoveInRecord, error) {
+	records := map[int64]MoveInRecord{}
+	var schedule []CrewAssignment
+	items := byCase[ClientItem]{}
+	err := s.Together(ctx,
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "move-in plans of cases", `SELECT `+caseColumns+`, move_in_plan, CAST(`+constructionWorkOf("cases")+` AS TEXT) FROM cases WHERE id = ANY(?)`, []any{caseIDs}, func(row rowScanner) error {
+				var encoded, work string
+				c, err := scanCase(row, &encoded, &work)
+				if err != nil {
+					return err
+				}
+				record := MoveInRecord{Case: c}
+				if record.Plan, err = parseMoveInPlan(encoded); err != nil {
+					return err
+				}
+				record.Scope, err = decodeConstructionScope(work)
+				records[c.ID] = record
+				return err
+			})
+		},
+		readInto(&schedule, func(ctx context.Context) ([]CrewAssignment, error) { return s.AssignmentsOfCases(ctx, caseIDs) }),
+		readInto(&items, func(ctx context.Context) (byCase[ClientItem], error) {
+			return s.listClientItems(ctx, someCases(caseIDs))
+		}))
+	visits := groupByCase(schedule, func(visit CrewAssignment) int64 { return visit.CaseID })
+	for id, record := range records {
+		record.Schedule, record.ClientItems = visits.of(id), items.of(id)
+		records[id] = record
+	}
+	return records, err
+}
+
 func (s *Store) changeMoveInPlan(ctx context.Context, caseID int64, change func(*MoveInPlan) error) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		var encoded string

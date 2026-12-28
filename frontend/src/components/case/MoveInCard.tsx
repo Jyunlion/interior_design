@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { casePageApi } from '../../api/casePage.ts'
 import { moveInApi } from '../../api/moveIn.ts'
 import { errorMessage } from '../../api/request.ts'
@@ -7,6 +8,9 @@ import { formatDay, monthDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { moveInBasis, moveInBooking, moveInDay, moveInSection, moveInSummary } from '../../lib/moveIn.ts'
 import { moveInMessage } from '../../lib/moveInMessage.ts'
+import { moveInAnchor } from '../../lib/casePlaces.ts'
+import { openFold } from '../../lib/openFold.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -40,6 +44,7 @@ function MoveInCard({ caseData, assignments }: Props) {
   const caseId = caseData.id
   const loaded = useLoaded(`move-in:${caseId}`, () => casePageApi.moveIn(caseId))
   const { reload } = loaded
+  const { hash, key: arrival } = useLocation()
   const listedWith = useRef(assignments)
   const rows = useRowEditors()
   const [error, setError] = useState('')
@@ -52,6 +57,16 @@ function MoveInCard({ caseData, assignments }: Props) {
       reload()
     }
   }, [assignments, reload])
+
+  const arrived = loaded.value !== null
+  useEffect(() => {
+    const card = arrived && hash === `#${moveInAnchor}` ? document.getElementById(moveInAnchor) : null
+    if (!card) {
+      return undefined
+    }
+    openFold(moveInAnchor)
+    return revealWhenSettled(card)
+  }, [arrived, hash, arrival])
 
   if (loaded.phase === 'failed') {
     return <LoadRetryNotice text={`「哪天可以搬進來」沒載入：${loaded.error}`} onRetry={reload} />
@@ -95,7 +110,7 @@ function MoveInCard({ caseData, assignments }: Props) {
   }
 
   return (
-    <details className="fold-list move-in-card">
+    <details id={moveInAnchor} className="fold-list move-in-card">
       <summary>
         <h2 className="fold-list__title">業主哪天可以搬進來</h2>
         <span className="muted">{shown ? moveInSummary(listed, today) : '還沒給業主看'}</span>

@@ -62,6 +62,25 @@ var moveInRules = []moveInRule{
 	{kind: MoveInMoving, name: "搬家", anyDay: true, why: "打掃和驗收後再搬，有要修的比較好處理。", bookAhead: 21, bookWhy: "月底、假日和過年前常常約滿，大樓也要先登記電梯。"},
 }
 
+var moveInWords = map[MoveInKind][]string{
+	MoveInCurtainMeasure: {"窗簾丈量"},
+	MoveInCurtainInstall: {"窗簾安裝"},
+	MoveInInternet:       {"網路裝機"},
+	MoveInAppliances:     {"冰箱", "洗衣機", "烘衣機", "大型家電", "家電"},
+	MoveInCleaning:       {"細清"},
+	MoveInFurniture:      {"家具進場"},
+	MoveInMoving:         {"搬家", "搬進來", "搬進去", "哪天可以搬進來", "入住"},
+}
+
+func MoveInAskedBy(word string) MoveInKind {
+	for kind, words := range moveInWords {
+		if slices.Contains(words, word) {
+			return kind
+		}
+	}
+	return ""
+}
+
 func MoveInKinds() []MoveInKind {
 	kinds := make([]MoveInKind, len(moveInRules))
 	for i, rule := range moveInRules {

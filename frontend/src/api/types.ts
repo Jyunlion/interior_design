@@ -4797,7 +4797,7 @@ export type ScheduleDraftInput = { visits: CrewAssignmentInput[] }
 export type ScheduleDraftResult = { key: string; visits: number }
 
 export type SearchAnswer = {
-  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'history' | 'lookback' | 'case'
+  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'history' | 'lookback' | 'move_in' | 'case'
   caseId: number
   caseName: string
   clientName: string
@@ -4808,6 +4808,7 @@ export type SearchAnswer = {
   quotes?: { id: number; version: number; status: QuoteStatus; total: number; validUntil: string }[]
   payments?: { id: number; label: string; amount: number; dueOn: string; daysOverdue: number; requested: boolean; transferReported: boolean }[]
   progressToken?: string
+  moveIn?: CaseMoveInItem[]
 }
 
 export type SearchAnswers = { answers: SearchAnswer[] }
@@ -5271,6 +5272,7 @@ export type SiteVisit = {
   todos: SiteVisitTodo[]
   photoIdeas?: SiteVisitPhotoIdeas[]
   progress?: { trades: string[]; takenToday?: boolean }
+  newCase?: { measuredSpaces: number; questionsLeft: number; met: boolean }
 }
 export type SiteVisitPhotoIdeas = { trade: string; chosen?: boolean; items: { name: string; takenToday?: boolean }[] }
 export type PhotoItemShotInput = { itemId: number; photoId: number; trade?: string; name?: string }
