@@ -132,6 +132,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
       )}
       {needed.set && loaded && !caseData.archivedAt && !caseData.acceptedAt && !uploads.anyOpen && (
         <DrawingSetCheck
+          onReminder={onChanged}
           caseId={caseData.id}
           set={needed.set}
           groups={groups}

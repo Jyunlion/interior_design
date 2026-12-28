@@ -49,18 +49,23 @@ export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outl
 }
 
 function countOf(gaps: ReadinessGap[], kind: GapKind): number {
-  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' || kind === 'selection_options' || kind === 'drawing_missing' ? (gap.names?.length ?? 0) : 1), 0)
+  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' || kind === 'selection_options' ? (gap.names?.length ?? 0) : 1), 0)
+}
+
+function missingDrawings(gaps: ReadinessGap[]): string {
+  const names = gaps.flatMap((gap) => (gap.kind === 'drawing_missing' ? (gap.names ?? []) : []))
+  return names.length > listedNames ? `${names.slice(0, listedNames).join('、')}等 ${names.length} 張圖` : names.join('、')
 }
 
 function gapsInShort(gaps: ReadinessGap[]): string {
   const counted: [number, string][] = [
     [countOf(gaps, 'selections') + countOf(gaps, 'selection_options'), '項選材'],
     [countOf(gaps, 'material'), '項材料'],
-    [countOf(gaps, 'drawing_missing'), '張圖'],
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
   return [
     ...gaps.filter((gap) => gap.kind === 'keys').map((gap) => `${(gap.names ?? []).join('、')}（在${keyPlace(gap.holder)}）`),
+    ...[missingDrawings(gaps)].filter(Boolean),
     ...counted.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`),
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
@@ -74,8 +79,11 @@ function gapsInShort(gaps: ReadinessGap[]): string {
 
 export function readinessDetail(crews: CrewReadiness[]): string {
   const [first] = crews
-  const others = crews.length > 1 ? `（另有 ${crews.length - 1} 組）` : ''
-  return `${first.trade} ${formatDay(first.startsOn)}進場，還缺 ${gapsInShort(first.gaps)}${others}`
+  const others = crews.slice(1)
+  const undrawn = others.filter(({ gaps }) => missingDrawings(gaps))
+  const unnamed = others.length - undrawn.length
+  const rest = [...undrawn.map(({ trade, gaps }) => `${trade}缺${missingDrawings(gaps)}`), ...(unnamed > 0 ? [`另有 ${unnamed} 組`] : [])].join('；')
+  return `${first.trade} ${formatDay(first.startsOn)}進場，還缺 ${gapsInShort(first.gaps)}${rest && `（${rest}）`}`
 }
 
 export type UnreadyCase = { c: Pick<Case, 'id' | 'name'>; crews: CrewReadiness[] }

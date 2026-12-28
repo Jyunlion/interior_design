@@ -172,7 +172,7 @@ var upcomingWorkColumn = `
 			FROM crew_issues ki JOIN ` + siteVisits + ` ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
 		'photosWaiting',` + photosWaitingOf("cases.id") + `,
-		'drawingSet', ` + drawingSetWhenUsed + `)
+		'drawingSet', json_build_object(` + drawingSetFields + `))
 	END`
 
 func upcomingListOf(states string, kind ShareKind) string {
@@ -243,12 +243,12 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		}
 		gaps := []ReadinessGap{}
 		gaps = append(gaps, work.keys.entryGaps(crew.ID, today)...)
+		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapLights, work.Lights, installsLights(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
-		gaps = append(gaps, missingSheetGaps(work.missingSheets[crew.ID])...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)

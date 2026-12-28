@@ -64,9 +64,11 @@ function WrapUpRow({ item: { title, detail, skipLabel, kind }, settled, onSettle
       {detail && <p className="wrap-row__detail">{detail}</p>}
       {children({ busy, act, settle: onSettled })}
       <ErrorText message={error} />
-      <button type="button" className="wrap-row__skip" aria-label={`${skipLabel}：${title}，${detail}`} onClick={onSkip}>
-        {skipLabel}
-      </button>
+      {skipLabel && (
+        <button type="button" className="wrap-row__skip" aria-label={`${skipLabel}：${title}，${detail}`} onClick={onSkip}>
+          {skipLabel}
+        </button>
+      )}
     </li>
   )
 }

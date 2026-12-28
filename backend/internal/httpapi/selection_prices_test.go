@@ -110,6 +110,7 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	walnut := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "胡桃木", Trade: "木作"})
 	ash := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "梣木", Trade: "木作"})
 	tile := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰", Trade: "泥作"})
+	sc.sendsDrawingsOnLine(sc.caseID)
 	crew := sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-04", EndsOn: "2026-12-06"})
 	crewLink := sc.assignmentLink(crew)
 

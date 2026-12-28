@@ -27,6 +27,9 @@ type DayWrapUp struct {
 	Sites      []WrapUpSite      `json:"sites"`
 	Agreements []WrapUpAgreement `json:"agreements"`
 	Deliveries []WrapUpDelivery  `json:"deliveries"`
+
+	MissingDrawings []WrapUpMissingDrawings `json:"missingDrawings"`
+	UnseenChanges   []WrapUpUnseenChange    `json:"unseenChanges"`
 }
 
 func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
@@ -35,18 +38,21 @@ func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
 	var logs []WrapUpSite
 	var logPhotos map[int64][]int64
 	var loose []WrapUpSite
+	var arriving crewsArriving
 	err := s.concurrently(ctx,
 		readOn(&logs, today, s.lastLogsOfDay),
 		readOn(&logPhotos, today, s.photosInLogsOfDay),
 		readOn(&loose, today, s.photosOutsideLogs),
 		readOn(&wrapUp.Agreements, today, s.phoneAgreementsSince),
-		readOn(&wrapUp.Deliveries, today, s.deliveriesWithoutExpense))
+		readOn(&wrapUp.Deliveries, today, s.deliveriesWithoutExpense),
+		readOn(&arriving, shiftDate(today, 1), s.crewsArrivingOn))
 	if err != nil {
 		return DayWrapUp{}, err
 	}
 	for i := range logs {
 		logs[i].Log.PhotoIDs = nonNilIDs(logPhotos[logs[i].Log.ID])
 	}
+	wrapUp.MissingDrawings, wrapUp.UnseenChanges = arriving.missing, arriving.unseen
 	wrapUp.Sites = withLoosePhotos(logs, loose)
 	return wrapUp, nil
 }

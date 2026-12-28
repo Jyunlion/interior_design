@@ -31,6 +31,8 @@
 }
 
 .wrap-group:first-of-type .wrap-row--visit,
+.wrap-group:first-of-type .wrap-row--drawings,
+.wrap-group:first-of-type .wrap-row--changes,
 .wrap-group:first-of-type .wrap-row--crew,
 .wrap-group:first-of-type .wrap-row--appointment {
   border-left: 4px solid var(--tape);

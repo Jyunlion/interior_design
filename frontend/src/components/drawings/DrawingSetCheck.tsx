@@ -7,6 +7,7 @@ import type { DocumentGroup } from '../../lib/documents.ts'
 import { setCounts } from '../../lib/drawingSet.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { drawingsOnLineLabel } from '../../lib/readinessGaps.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoreRows from '../MoreRows.tsx'
 import UndoNotice from '../UndoNotice.tsx'
@@ -17,9 +18,9 @@ import '../../styles/list-cards.css'
 
 const shownMissing = 3
 
-type Props = { caseId: number; set: DrawingSet; groups: DocumentGroup[]; onSet: (set: DrawingSet) => void; onUploaded: () => void }
+type Props = { caseId: number; set: DrawingSet; groups: DocumentGroup[]; onSet: (set: DrawingSet) => void; onUploaded: () => void; onReminder?: () => void }
 
-function DrawingSetCheck({ caseId, set, groups, onSet, onUploaded }: Props) {
+function DrawingSetCheck({ caseId, set, groups, onSet, onUploaded, onReminder }: Props) {
   const [open, setOpen] = useState(false)
   const [skippedNow, setSkippedNow] = useState<DrawingSetSheet | null>(null)
   const [skips, setSkips] = useState(0)
@@ -55,6 +56,11 @@ function DrawingSetCheck({ caseId, set, groups, onSet, onUploaded }: Props) {
     }
   }
 
+  const remind = (off: boolean) => attempt(async () => {
+    onSet(await drawingSetApi.remind(caseId, { off }))
+    onReminder?.()
+  })
+
   const pick = async (sheet: DrawingSetSheet, groupId: number, is: boolean) => onSet(await drawingSetApi.pick(caseId, { kind: sheet.kind, groupId, is }))
 
   const rest = [settled.length > 0 && `${missing.length > 0 ? '已經有的' : '都有了'} ${settled.length} 張`, skipped.length > 0 && `不需要 ${skipped.length} 張`].filter(Boolean).join('・')
@@ -74,6 +80,20 @@ function DrawingSetCheck({ caseId, set, groups, onSet, onUploaded }: Props) {
         </ul>
       )}
       <UndoNotice removal={{ removedLabel: skippedNow?.name ?? '', removals: skips, done: '這案不需要', undo: () => skippedNow && void attempt(() => skip(skippedNow, false)) }} />
+      {set.reminderOff ? (
+        <p className="drawing-set__reminder">
+          <span>這案的圖用 LINE 傳，不提醒缺圖</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => void remind(false)}>
+            恢復提醒
+          </button>
+        </p>
+      ) : (
+        missing.length > 0 && (
+          <button type="button" className="button button--quiet button--small" onClick={() => void remind(true)}>
+            {drawingsOnLineLabel}
+          </button>
+        )
+      )}
       <ErrorText message={error} />
       {rest && (
         <details className="fold-list drawing-set__rest">

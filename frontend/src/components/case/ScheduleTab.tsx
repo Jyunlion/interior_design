@@ -1199,7 +1199,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {foot}
       {confirm}
-      {missing && <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />}
+      <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />

@@ -39,6 +39,7 @@ func TestClientAnswersSomeSelectionsAndLeavesTheRestWaiting(t *testing.T) {
 			t.Fatalf("selection %d = %s, want %s", id, listed[id].Status, status)
 		}
 	}
+	sc.sendsDrawingsOnLine(sc.caseID)
 	summary := sc.caseSummary()
 	if summary.PendingSelections != 1 {
 		t.Fatalf("pending = %d, want the one unanswered item", summary.PendingSelections)

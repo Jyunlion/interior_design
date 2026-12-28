@@ -27,3 +27,8 @@
 .crew-readiness__gap > .share-actions {
   margin-top: 8px;
 }
+
+.crew-readiness__gap > .button--quiet {
+  align-self: flex-start;
+  margin-left: -12px;
+}

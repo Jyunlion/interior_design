@@ -30,7 +30,7 @@ import { drawingSetPath, siteKeysAnchor, listPath, scheduleAnchor, crewIssuesAnc
 import { addDays, formatDay } from '../../lib/dateText.ts'
 import { keyPerson } from '../../lib/keyPlace.ts'
 import { askClientForKeys, passOnTo } from '../../lib/siteKeys.ts'
-import { readinessGapText } from '../../lib/readinessGaps.ts'
+import { drawingsOnLineLabel, readinessGapText } from '../../lib/readinessGaps.ts'
 
 type Share = { token?: string; title: string; message: string; previewLabel?: string; onShared?: () => Promise<unknown> }
 
@@ -166,9 +166,9 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, star
   }
 }
 
-type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; row?: { title: string; note: string }; onChanged?: () => void }
+type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; row?: { title: string; note: string }; onChanged?: () => void; onRemindersOff?: () => Promise<unknown> }
 
-function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, onChanged }: GapRowProps) {
+function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, onChanged, onRemindersOff }: GapRowProps) {
   const [share, setShare] = useState<Share | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -228,6 +228,11 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, o
           </button>
         )}
       </div>
+      {onRemindersOff && gap.kind === 'drawing_missing' && (
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void attempt(async () => void (await onRemindersOff()))}>
+          {drawingsOnLineLabel}
+        </button>
+      )}
       <ErrorText message={error} />
       {share && <ShareActions reveal token={share.token} title={share.title} message={share.message} previewLabel={share.previewLabel} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
       {share && gap.kind === 'keys' && (

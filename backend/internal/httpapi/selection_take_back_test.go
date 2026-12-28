@@ -71,6 +71,7 @@ func TestTakenBackConfirmationReopensTheItemEverywhere(t *testing.T) {
 			t.Fatalf("option %d = %+v", id, s)
 		}
 	}
+	sc.sendsDrawingsOnLine(sc.caseID)
 	summary := sc.caseSummary()
 	if summary.PendingSelections != 1 || summary.SelectionsToPrice != 0 || len(summary.SelectionsToOrder) != 0 || len(sc.selectionOrders().ToOrder) != 1 {
 		t.Fatalf("summary = %+v", summary)

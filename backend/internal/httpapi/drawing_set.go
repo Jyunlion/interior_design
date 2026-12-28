@@ -11,6 +11,7 @@ func (a *api) registerDrawingSet(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/cases/{id}/drawing-set", a.requireDesigner(a.drawingSet))
 	mux.HandleFunc("PUT /api/cases/{id}/drawing-set/sheet", a.requireDesigner(changeDrawingSet(a.store.SkipDrawingSheet)))
 	mux.HandleFunc("PUT /api/cases/{id}/drawing-set/pick", a.requireDesigner(changeDrawingSet(a.store.PickDrawingSheet)))
+	mux.HandleFunc("PUT /api/cases/{id}/drawing-set/reminder", a.requireDesigner(changeDrawingSet(a.store.SetDrawingReminder)))
 }
 
 func (a *api) drawingSet(w http.ResponseWriter, r *http.Request) {
