@@ -113,8 +113,12 @@ func (a *api) limitShare(purpose string, perIP, perLink limitRule, next http.Han
 }
 
 func writeTooManyRequests(w http.ResponseWriter, wait time.Duration, reason string) {
-	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	setRetryAfter(w, wait)
 	writeError(w, http.StatusTooManyRequests, "too_many_requests", messages[reason])
+}
+
+func setRetryAfter(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 }
 
 func (a *api) limitSharePage(next http.HandlerFunc) http.HandlerFunc {
@@ -137,7 +141,7 @@ func (a *api) limitShareRead(allow func(*http.Request) (bool, time.Duration), ne
 	return func(w http.ResponseWriter, r *http.Request) {
 		if allowed, wait := allow(r); !allowed {
 			w.Header().Set("Cache-Control", "no-store")
-			writeTooManyRequests(w, wait, "too many share reads")
+			refuseShareRead(w, r, wait)
 			return
 		}
 		next(w, r)

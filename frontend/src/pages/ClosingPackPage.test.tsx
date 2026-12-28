@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareClosing, ShareView } from '../api/types.ts'
@@ -44,6 +44,10 @@ function show(shared: ShareView, extra: ShareClosing) {
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
+  renderPage()
+}
+
+function renderPage() {
   render(
     <MemoryRouter initialEntries={['/s/abc/closing']}>
       <Routes>
@@ -70,6 +74,17 @@ describe('ClosingPackPage', () => {
     expect(screen.getByText(/2026\/12\/01 已收款・收據 AB-1/)).toBeInTheDocument()
     expect(screen.getByText(/尚未收款/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '完工結算單' })).toBeNull()
+  })
+
+  it('opens when the client tries again after opening too many times, and says when the link has none', async () => {
+    const message = '短時間內開啟太多次，請等一分鐘再試'
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'too_many_requests', message }), { status: 429 }))))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...view, kind: 'quote' }), { status: 200 }))))
+    fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
+    expect(await screen.findByText('這個連結沒有結案資料')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '再試一次' })).toBeNull()
   })
 
   it('prints through window.print', async () => {
