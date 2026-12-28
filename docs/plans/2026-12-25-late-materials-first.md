@@ -25,7 +25,7 @@
 - 移除列上的案名連結與案件頁的「已下訂」標籤；到案件改內容在「更多」。
 
 ## 設計
-- `lib/materialOrders.ts`：`materialOrderHoldsUpCrew`、`materialOrderAlert`、`groupMaterialOrders`；元件 `MaterialOrderRow`、`AskVendorLink`、`MaterialOrderAlert`，樣式 `styles/material-order-row.css`。
+- `lib/materialOrders.ts`：`materialOrderHoldsUpCrew`、`materialOrderAlert`；元件 `MaterialOrderRow`、`AskVendorLink`、`MaterialOrderAlert`，樣式 `styles/material-order-row.css`。
 - `GET /api/material-orders` 每筆多一個選填的 `photoId`（下訂對應選材的第一張照片），同一個查詢取得，不改 schema。
 
 ## 風險

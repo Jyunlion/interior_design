@@ -48,7 +48,7 @@
 
 「1～2」：還沒簽的案件一打開就在設計，是 1；已簽的要先點「設計」，是 2。
 
-從過去案件複製報價要先點「報價變更」，多一下。
+從舊案帶入報價要先點「報價變更」，多一下。
 
 ## 舊連結
 `?tab=` 的值全部照舊有效，只是換了所屬分頁：`design-agreement`、`proposals`、`design-steps`、`meetings`、`documents`、`selections` 進「設計」，`changes` 進「報價變更」。新增 `design`。首頁案件卡一律帶 `?tab=`，伺服器才能預載對的分頁；從案件卡進來仍先看全貌。對照表的測試在 `lib/caseTabs.test.ts`。

@@ -34,11 +34,6 @@
 - 打開先看到看板，不是原本的清單。
 - 看板直接改整段日期只給還沒開始的；已經進場的只能「多做一天／少做一天」（[shift-later-trades](2026-12-24-shift-later-trades.md)）。
 
-## 驗證方式
-
-- `store`／`httpapi`：`TestScheduleSites…`；前端 `scheduleBoard.test.ts`、`SchedulePage.test.tsx`、`ScheduleTab.test.tsx`。
-- e2e：`crew-date-change.spec.ts`（看板改日期 → 師傅看到新日期 → 從空白日子排工班）、`accessibility.spec.ts` 加看板與清單。
-
 ## 風險
 
 - 電話相同但其實是兩組人（例如都留工頭的電話）會被當成撞期；只是提醒，不擋任何動作。

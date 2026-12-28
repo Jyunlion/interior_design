@@ -31,11 +31,5 @@
 | 排程的「用過的師傅」、停工天數、丈量、連結已讀 | 只是建議或輔助文字 |
 | 兩次儲存的回覆順序顛倒 | 分不出哪一份較新；多數畫面儲存中會停用按鈕 |
 
-## 測試
-- `staleReload.test.tsx`：五處加上報修、請款、點交，舊回應晚到後改動仍在；修正前全部失敗。`heldServer` 新增 `delayNext`：先記下當時的內容，晚點才送達。
-- `useFreshLoad.test.ts`、`client.test.ts`、`CrewPricePanel.test.tsx`、`SharePage.changed.test.tsx` 各補對應情況。
-- `staleLoads.test.ts` 防止再犯：名稱含 `load`／`refresh` 的重讀函式若直接 `.then(` 又沒檢查 `isLatest()` 就失敗，例外要列名。只看這個固定寫法，寫在 effect 裡的讀取不檢查，避免誤報。
-- `silentLoads.test.ts` 同時檢查 `useFreshLoad` 裡不出聲的失敗。
-
 ## 風險
 最後一次重讀失敗時，先前那份回應不會補上：畫面保留原本的內容並顯示錯誤。

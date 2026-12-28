@@ -15,7 +15,7 @@
 - 頁首「材料未到貨」＋返回首頁；灰字總數；廠商 chip（有填廠商才出現，網址 `?vendor=` 保留篩選）；四組 `.group`：逾期未到 → 到貨晚於進場 → 等待到貨 → 到貨日未定。
 - 每列沿用案件頁 `.material-order` 版面，最上方加案名連結（到該案 `?tab=selections#material-orders`），徽章顯示預計到貨日（逾期 `badge--overdue`、晚到 `badge--warning`）。
 - 「已到貨」一鍵送出，原地改成「今天到貨」徽章、「復原（改回未到）」與[「記成支出」](2026-12-20-material-arrival-expense.md)，不移動位置，避免誤觸找不到；重新整理後才消失。
-- 390／360 寬：動作鈕各占一半（`.material-order__actions`），案名連結高 44px。
+- 390／360 寬：動作鈕各占一半，案名連結高 44px。
 
 ## 假設
 - 只列未封存案件、尚未到貨（`arrived_on = ''`）的下訂；警示沿用 `domain.MaterialOrderWarnings`，進場日沿用案件頁的同工種最早未完工排程。
@@ -30,7 +30,7 @@
 ## 技術設計
 - store：`OpenMaterialOrders(ctx)` 一次 JOIN `cases` 查詢（帶案名、地址），Go 端 `sortOpenMaterialOrders` 排序；抽出 `scanMaterialOrder` 與既有查詢共用。
 - API：`GET /api/material-orders` → `{orders: OpenMaterialOrder[]}`（`MaterialOrder` 欄位＋`caseName`、`caseAddress`），設計師專用；查詢數固定（測試保證不隨案件數成長）。
-- 前端：`pages/MaterialOrdersPage.tsx`、`lib/materialOrders.ts` 新增 `materialOrderUrgency`、`materialOrderVendors`、`vendorBatchMessage`、`materialOrderCasePath`、`materialOrdersPagePath`；`todayTasks.ts` 多案改 `to: '/materials'`；`CaseListPage` 加連結。不新增輸入型別、不改 schema。
+- 前端：`lib/materialOrders.ts` 新增 `vendorBatchMessage`、`materialOrderCasePath`、`materialOrdersPagePath`；`todayTasks.ts` 多案改 `to: '/materials'`；`CaseListPage` 加連結。不新增輸入型別、不改 schema。
 
 ## 風險
 - `todayTasks.ts`、`index.css` 常被平行分支修改，可能有合併衝突。

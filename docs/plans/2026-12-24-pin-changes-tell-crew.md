@@ -2,7 +2,7 @@
 
 - 日期：2026-12-24
 - 狀態：完成
-- 需求：#550；接 [floor-plan-pins](2026-12-24-floor-plan-pins.md)、[crew-content-changes](2026-12-22-crew-content-changes.md)、[crew-drawing-views](2026-12-22-crew-drawing-views.md)
+- 需求：#550；接 [floor-plan-pins](2026-12-24-floor-plan-pins.md)、[crew-content-changes](2026-12-22-crew-content-changes.md)、[drawing-revision-notes](2026-12-22-drawing-revision-notes.md)
 
 ## 目標
 新標三個插座後，圖面清單仍說師傅都看過，師傅的連結也沒提到，可能照舊印象開槽。另外業主看到 1、2、3、5 會問 4 在哪；在圖上發現缺失要先離開去記；縮放鈕蓋住圖釘；圖面清單只有文字，認不出是哪張圖。
