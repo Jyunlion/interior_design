@@ -12,6 +12,8 @@ type QuoteDiffItem struct {
 	BrandModel string `json:"brandModel,omitempty"`
 	Note       string `json:"note,omitempty"`
 	ListDetail string `json:"listDetail,omitempty"`
+
+	Later bool `json:"later,omitempty"`
 }
 
 type QuoteDiffChange struct {
@@ -38,6 +40,8 @@ type QuoteVersionDiff struct {
 	Exclusions      *TextLinesDiff    `json:"exclusions,omitempty"`
 
 	Installments *QuoteInstallmentDiff `json:"installments,omitempty"`
+
+	BySpace bool `json:"bySpace,omitempty"`
 }
 
 type QuoteSide struct {
@@ -48,6 +52,7 @@ type QuoteSide struct {
 	TaxRate      int
 	Terms        string
 	Exclusions   []string
+	LeftOut      []LeftOutItem
 }
 
 func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
@@ -85,9 +90,12 @@ func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
 	for _, before := range matches {
 		matched[before] = true
 	}
+	postponed := postponedBy(current.LeftOut)
 	for i, item := range previous.Items {
 		if !matched[i] {
-			diff.Removed = append(diff.Removed, diffItem(item))
+			removed := diffItem(item)
+			removed.Later = postponed(item)
+			diff.Removed = append(diff.Removed, removed)
 		}
 	}
 	return diff

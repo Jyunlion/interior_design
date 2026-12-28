@@ -956,7 +956,7 @@ describe('QuotePage version diff', () => {
     renderPage()
     const text = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
     expect(text).toContain(
-      '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
+      '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、拆除工程數量 3→2、刪除 木作踢腳板；優惠折讓 NT$ 0→NT$ 15,000。\n請點連結',
     )
   })
 })

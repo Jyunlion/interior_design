@@ -387,6 +387,7 @@ export type QuoteDiffItem = {
   brandModel?: string
   note?: string
   listDetail?: string
+  later?: boolean
 }
 
 export type QuoteVersionDiff = {
@@ -407,6 +408,7 @@ export type QuoteVersionDiff = {
   terms?: TextLinesDiff
   exclusions?: TextLinesDiff
   installments?: QuoteInstallmentDiff
+  bySpace?: boolean
 }
 
 export type QuoteAreaCheck = {

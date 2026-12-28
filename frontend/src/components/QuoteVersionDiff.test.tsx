@@ -60,14 +60,22 @@ describe('QuoteVersionDiff', () => {
           ...diff,
           termsChanged: true,
           terms: { added: [], removed: ['完工後保固半年'], changed: [{ before: '報價有效期限 14 天', after: '報價有效期限 30 天' }] },
-          exclusions: { added: ['窗簾'], removed: [], changed: [], moved: ['冷氣設備'] },
+          exclusions: { added: ['窗簾'], removed: ['燈具'], changed: [], moved: ['冷氣設備'] },
         }}
       />,
     )
     const rows = (title: string) => within(screen.getByRole('heading', { name: title }).parentElement as HTMLElement).getAllByRole('listitem').map(plain)
-    expect(rows('不含的項目')).toEqual(['新增窗簾', '原本就寫在條款裡：冷氣設備'])
+    expect(rows('不含的項目')).toEqual(['這版不含窗簾', '不再列不含燈具', '原本就寫在條款裡：冷氣設備'])
     expect(rows('備註與條款')).toEqual(['拿掉完工後保固半年', '改寫原本：報價有效期限 14 天改成：報價有效期限 30 天'])
     expect(screen.getByText('30', { selector: 'mark' })).toBeInTheDocument()
+  })
+
+  it('lists postponed items apart from removed ones', () => {
+    const wardrobe = { ...diff.removed[0], name: '主臥衣櫃', amount: 92000, later: true }
+    render(<QuoteVersionDiff open diff={{ ...diff, removed: [...diff.removed, wardrobe] }} />)
+    const names = (title: string) => within(screen.getByRole('heading', { name: title }).parentElement as HTMLElement).getAllByRole('strong').map(plain)
+    expect(names('之後再做 1 項')).toEqual(['木作・主臥衣櫃'])
+    expect(names('移除 1 項')).toEqual(['木作・系統櫃'])
   })
 
   it('says when nothing changed', () => {

@@ -70,3 +70,31 @@ func TestQuoteVersionDiffForDesignerAndClient(t *testing.T) {
 		t.Errorf("withdrawn draft still compares with version 1, got %+v", withdrawn.VersionDiff)
 	}
 }
+
+func TestLaterVersionsStartWithTheArrangementOfTheFirst(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	placed := func(name string) map[string]any {
+		line := item("木作", name, "式", 1000, 1000)
+		line["space"] = "主臥"
+		return line
+	}
+	loose := item("清潔", "細清", "式", 1000, 1000)
+	for _, test := range []struct {
+		versions [][]map[string]any
+		want     bool
+	}{
+		{versions: [][]map[string]any{{placed("衣櫃"), placed("床頭"), loose}, {placed("衣櫃"), loose}, {loose}}, want: true},
+		{versions: [][]map[string]any{{placed("衣櫃"), loose}, {placed("衣櫃"), placed("床頭"), loose}, {placed("衣櫃")}}},
+	} {
+		quote := tc.draftQuoteVersion(tc.newCase("排法"), test.versions[0]...)
+		for _, items := range test.versions[1:] {
+			tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, nil)
+			quote = tc.excludeFromQuote(tc.nextVersion(quote.ID).ID, []string{}, items...)
+			if quote.VersionDiff.BySpace != test.want {
+				t.Errorf("version %d by space = %v, want %v", quote.Version, quote.VersionDiff.BySpace, test.want)
+			}
+		}
+	}
+}

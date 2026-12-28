@@ -14,8 +14,9 @@ export function itemSections(items: LineItemView[], view: ItemsView): ItemSectio
     : groupByTrade(items).map((group) => ({ ...group, heading: tradeHeading(group.trade) }))
 }
 
-export function firstView(items: LineItemView[]): ItemsView {
-  return items.filter((item) => usesSpaces([item])).length * 2 > items.length ? 'space' : 'trade'
+export function firstView(items: LineItemView[], sameAsFirstVersion?: boolean): ItemsView {
+  const bySpace = sameAsFirstVersion ?? items.filter((item) => usesSpaces([item])).length * 2 > items.length
+  return bySpace && usesSpaces(items) ? 'space' : 'trade'
 }
 
 export function totalLabel(total: number, change: boolean, taxed: boolean): string {

@@ -73,12 +73,20 @@ describe('quoteDiffSummary', () => {
     )
   })
 
-  it('ranks a discount change among the item changes', () => {
+  it('says a discount on its own after the item changes', () => {
     expect(
       quoteDiffSummary(
         diff({ added: [item('系統櫃', 1, 15000)], discountBefore: 2000, discountAfter: 20000, totalDelta: -3000 }),
       ),
-    ).toBe('這版比上一版少 NT$ 3,000，主要調整：優惠折讓 NT$ 2,000→NT$ 20,000、新增 系統櫃')
+    ).toBe('這版比上一版少 NT$ 3,000，主要調整：新增 系統櫃；優惠折讓 NT$ 2,000→NT$ 20,000')
+  })
+
+  it('tells what is postponed apart from what is gone', () => {
+    const later = (name: string, price: number) => ({ ...item(name, 1, price), later: true })
+    expect(
+      quoteDiffSummary(diff({ removed: [item('窗簾', 1, 9000), later('書架', 5000), later('主臥衣櫃', 92000)], discountAfter: 4000, totalDelta: -110000 })),
+    ).toBe('這版比上一版少 NT$ 110,000，主要調整：刪除 窗簾；之後再做：主臥衣櫃、書架；優惠折讓 NT$ 0→NT$ 4,000')
+    expect(quoteDiffSummary(diff({ removed: [1, 2, 3, 4].map((at) => later(`櫃子 ${at}`, 100 - at)), totalDelta: -390 }))).toBe('這版比上一版少 NT$ 390，之後再做：櫃子 1、櫃子 2、櫃子 3等 4 項')
   })
 
   it('says items moved even when the total stayed the same', () => {

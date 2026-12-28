@@ -120,7 +120,7 @@ function QuoteView({ token, quote, book = noBook, masthead, children, onUpdated,
       <QuoteOpening quote={quote} revision={revision} onSeeChanges={() => revealHeading(changes.current)} onSeeLeftOut={() => revealHeading(leftOut.current)} onSign={signable && masthead ? () => revealHeading(signing.current) : undefined} />
       {masthead && <QuoteDivision token={token} items={quote.items} samples={samples} />}
       <div className="quote-book__main stack">
-        <QuoteItems token={token} items={quote.items} samples={samples} onOpenPhoto={viewing.open} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+        <QuoteItems token={token} items={quote.items} bySpace={quote.versionDiff && Boolean(quote.versionDiff.bySpace)} samples={samples} onOpenPhoto={viewing.open} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
         <QuoteLeftOut box={leftOut} exclusions={quote.exclusions} items={quote.items} />
         <PlainTerms texts={quote.items.flatMap(itemTexts)} />
         {priorEstimate && <PriorEstimateNote estimate={priorEstimate} quoteTaxRate={quote.taxRate ?? 0} />}
