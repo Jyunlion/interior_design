@@ -64,6 +64,7 @@ var tableLabels = map[string]string{
 	"crew_bank_accounts":         "師傅匯款帳號",
 	"crew_payouts":               "這次要付的師傅",
 	"crew_payout_expenses":       "這次要付的款項",
+	"crew_pay_notices":           "付款通知紀錄",
 	"labor_receipts":             "勞務報酬單",
 	"labor_receipt_expenses":     "勞務報酬單的款項",
 	"vendor_checks":              "材料行對帳",

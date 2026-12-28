@@ -45,6 +45,12 @@ type PendingCrewClaim struct {
 	Trade            string `json:"trade"`
 	Payee            string `json:"payee"`
 	Amount           int64  `json:"amount"`
+
+	CaseArchived bool   `json:"caseArchived,omitempty"`
+	Person       string `json:"person"`
+	PersonName   string `json:"personName"`
+
+	phone string
 }
 
 type PayoutBoard struct {
@@ -71,7 +77,8 @@ type PayoutPaidInput struct {
 }
 
 type PayoutsFinishInput struct {
-	IDs []int64 `json:"ids"`
+	IDs      []int64 `json:"ids"`
+	NoNotice bool    `json:"noNotice"`
 }
 
 func (s *Store) PayoutBoard(ctx context.Context) (PayoutBoard, error) {
@@ -102,15 +109,27 @@ func (s *Store) PayoutBoard(ctx context.Context) (PayoutBoard, error) {
 	for _, payout := range board.Payouts {
 		markSameDay(payout.Items, sameDay)
 	}
+	board.nameClaimants(book)
 	board.addPayees(payables, book, accounts)
 	board.settlePayouts(book, accounts, s.Now())
 	return board, nil
 }
 
+func (board *PayoutBoard) nameClaimants(book domain.PayeeBook) {
+	for i := range board.PendingClaims {
+		claim := &board.PendingClaims[i]
+		name, contactID := personOf(book, claim.Payee)
+		claim.PersonName, claim.Person = name, book.PersonKeyAt(claim.Payee, payPlace(claim.CaseID, claim.Trade))
+		if contactID == 0 && claim.phone != "" {
+			claim.Person += "@" + claim.phone
+		}
+	}
+}
+
 func (board *PayoutBoard) addPayees(payables []Payable, book domain.PayeeBook, accounts map[int64]*CrewBankAccount) {
 	places := map[string]int{}
 	for _, item := range payables {
-		key := book.PersonKey(item.Payee)
+		key := item.personKey(book)
 		at, known := places[key]
 		if !known {
 			at = len(board.Payees)
@@ -165,7 +184,7 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 	listed := map[int64]int64{}
 	err := eachRow(ctx, s.db, "crew payouts",
 		`SELECT p.id, p.payee, p.total, p.by_cash, COALESCE(p.paid_on, ''), p.paid_at, p.told_at,
-		        x.amount, e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, e.spent_on) ELSE '' END, e.note, e.invoice_no, `+laborReceiptColumns("e.id")+`
+		        x.amount, e.id, c.id, c.name, c.archived_at IS NOT NULL, e.payee, e.trade, e.amount, e.spent_on, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, e.spent_on) ELSE '' END, e.note, e.invoice_no, `+laborReceiptColumns("e.id")+`
 		 FROM crew_payouts p JOIN crew_payout_expenses x ON x.payout_id = p.id JOIN case_expenses e ON e.id = x.expense_id JOIN `+realCases+` c ON c.id = e.case_id
 		 ORDER BY p.id, e.spent_on, e.id`, nil,
 		func(row rowScanner) error {
@@ -176,7 +195,7 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 			var invoiceNo string
 			var receipt LaborReceiptMark
 			if err := row.Scan(&payout.ID, &payout.payee, &payout.Total, &payout.ByCash, &payout.PaidOn, &paidAt, &toldAt,
-				&amount, &item.ExpenseID, &item.CaseID, &item.CaseName, &item.Payee, &item.Trade, &item.Amount, &item.SpentOn, &item.PaidOn, &item.Note, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
+				&amount, &item.ExpenseID, &item.CaseID, &item.CaseName, &item.CaseArchived, &item.Payee, &item.Trade, &item.Amount, &item.SpentOn, &item.PaidOn, &item.Note, &invoiceNo, &receipt.ID, &receipt.Returned); err != nil {
 				return err
 			}
 			item.LaborReceipt = receipt.of(item.Payee, invoiceNo, item.PaidOn != "")
@@ -200,12 +219,12 @@ func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
 func (s *Store) pendingCrewClaims(ctx context.Context) ([]PendingCrewClaim, error) {
 	claims := []PendingCrewClaim{}
 	err := eachRow(ctx, s.db, "pending crew claims",
-		`SELECT cl.id, c.id, c.name, a.id, a.trade, `+crewClaimPayee+`, cl.amount
+		`SELECT cl.id, c.id, c.name, c.archived_at IS NOT NULL, a.id, a.trade, `+crewClaimPayee+`, regexp_replace(a.crew_phone, '[^0-9]', '', 'g'), cl.amount
 		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN `+realCases+` c ON c.id = cl.case_id
 		 WHERE cl.status = ? ORDER BY cl.created_at, cl.id`, []any{CrewClaimPending},
 		func(row rowScanner) error {
 			var claim PendingCrewClaim
-			err := row.Scan(&claim.ID, &claim.CaseID, &claim.CaseName, &claim.CrewAssignmentID, &claim.Trade, &claim.Payee, &claim.Amount)
+			err := row.Scan(&claim.ID, &claim.CaseID, &claim.CaseName, &claim.CaseArchived, &claim.CrewAssignmentID, &claim.Trade, &claim.Payee, &claim.phone, &claim.Amount)
 			claims = append(claims, claim)
 			return err
 		})
@@ -285,45 +304,44 @@ func chosenPayouts(ctx context.Context, tx *Tx, book domain.PayeeBook, chosen []
 	for _, expense := range chosen {
 		wanted[expense.ID] = expense.Amount
 	}
-	payees := map[int64]string{}
-	err := eachRow(ctx, tx, "chosen expenses", `SELECT e.id, e.payee, e.amount FROM case_expenses e WHERE e.id = ANY(?) AND e.paid = 0 AND `+notOfSample("e.case_id")+` ORDER BY e.id FOR UPDATE`, []any{slices.Sorted(maps.Keys(wanted))},
+	owed := map[int64]Payable{}
+	err := eachRow(ctx, tx, "chosen expenses", `SELECT e.id, e.case_id, e.payee, e.trade, e.amount FROM case_expenses e WHERE e.id = ANY(?) AND e.paid = 0 AND `+notOfSample("e.case_id")+` ORDER BY e.id FOR UPDATE`, []any{slices.Sorted(maps.Keys(wanted))},
 		func(row rowScanner) error {
-			var id, amount int64
-			var payee string
-			if err := row.Scan(&id, &payee, &amount); err != nil {
+			var item Payable
+			if err := row.Scan(&item.ExpenseID, &item.CaseID, &item.Payee, &item.Trade, &item.Amount); err != nil {
 				return err
 			}
-			if wanted[id] == amount {
-				payees[id] = payee
+			if wanted[item.ExpenseID] == item.Amount {
+				owed[item.ExpenseID] = item
 			}
 			return nil
 		})
 	if err != nil {
 		return nil, err
 	}
-	if len(payees) != len(wanted) {
+	if len(owed) != len(wanted) {
 		return nil, fmt.Errorf("%w: a chosen expense was changed, paid or deleted", ErrWrongState)
 	}
-	return groupInChosenOrder(book, chosen, wanted, payees), nil
+	return groupInChosenOrder(book, chosen, owed), nil
 }
 
-func groupInChosenOrder(book domain.PayeeBook, chosen []PayoutExpense, amounts map[int64]int64, payees map[int64]string) []payoutGroup {
+func groupInChosenOrder(book domain.PayeeBook, chosen []PayoutExpense, owed map[int64]Payable) []payoutGroup {
 	groups := []payoutGroup{}
 	places := map[string]int{}
 	for _, expense := range chosen {
-		payee, waiting := payees[expense.ID]
+		item, waiting := owed[expense.ID]
 		if !waiting {
 			continue
 		}
-		delete(payees, expense.ID)
-		key := book.PersonKey(payee)
+		delete(owed, expense.ID)
+		key := item.personKey(book)
 		at, known := places[key]
 		if !known {
 			at = len(groups)
 			places[key] = at
-			groups = append(groups, payoutGroup{payee: payee, expenses: map[int64]int64{}})
+			groups = append(groups, payoutGroup{payee: item.Payee, expenses: map[int64]int64{}})
 		}
-		groups[at].add(expense.ID, amounts[expense.ID])
+		groups[at].add(item.ExpenseID, item.Amount)
 	}
 	return groups
 }
@@ -461,11 +479,14 @@ func (s *Store) PayPayout(ctx context.Context, id int64, input PayoutPaidInput) 
 		if err := payTogether(ctx, tx, payout.lines, paidOn, now); err != nil {
 			return err
 		}
+		paid := []int64{}
 		for _, line := range payout.lines {
+			paid = append(paid, line.expenseID)
 			if _, err := tx.ExecContext(ctx, `UPDATE crew_payout_expenses SET expected_pay_on = ? WHERE expense_id = ?`, line.expectedPayOn, line.expenseID); err != nil {
 				return fmt.Errorf("keep expected pay date: %w", err)
 			}
 		}
+		expectPayNotices(tx, paid, input.ByCash)
 		if _, err := tx.ExecContext(ctx, `UPDATE crew_payouts SET paid_on = ?, paid_at = ?, by_cash = ? WHERE id = ?`, paidOn, now, input.ByCash, id); err != nil {
 			return fmt.Errorf("mark crew payout paid: %w", err)
 		}
@@ -531,15 +552,21 @@ func (s *Store) DropPayout(ctx context.Context, id int64) error {
 }
 
 func (s *Store) TellPayout(ctx context.Context, id int64) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE crew_payouts SET told_at = COALESCE(told_at, ?) WHERE id = ? AND paid_at IS NOT NULL`, s.timestamp(), id); err != nil {
-		return fmt.Errorf("mark crew payout told: %w", err)
-	}
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		tx.later(`UPDATE crew_payouts SET told_at = COALESCE(told_at, ?) WHERE id = ? AND paid_at IS NOT NULL`, now, id)
+		settlePayNoticesOfPayouts(tx, []int64{id}, now)
+		return nil
+	})
 }
 
 func (s *Store) FinishPayouts(ctx context.Context, input PayoutsFinishInput) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM crew_payouts WHERE paid_at IS NOT NULL AND id = ANY(?)`, nonNilIDs(input.IDs)); err != nil {
-		return fmt.Errorf("finish crew payouts: %w", err)
-	}
-	return nil
+	ids := nonNilIDs(input.IDs)
+	return s.inTx(ctx, func(tx *Tx) error {
+		if input.NoNotice {
+			settlePayNoticesOfPayouts(tx, ids, s.timestamp())
+		}
+		tx.later(`DELETE FROM crew_payouts WHERE paid_at IS NOT NULL AND id = ANY(?)`, ids)
+		return nil
+	})
 }

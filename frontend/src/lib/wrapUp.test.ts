@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppointmentReminder, CrewAssignment, CrewReminder, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
 import { newQuickDraft } from './quickDrafts.ts'
+import { monthDay } from './dateText.ts'
 import { tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpSources } from './wrapUp.ts'
 import { wrapUpTime } from './wrapUpPath.ts'
 import { loadSkips, skip, unskip } from './wrapUpSkips.ts'
@@ -25,7 +26,7 @@ const siteVisit = (extra: Partial<SiteVisit> = {}) =>
   ({ caseName: '王宅', day: today, crews: [], photos: [], spots: [], defects: [], issues: [], measures: [], items: [], todos: [{ id: 1, title: '帶鑰匙', dueOn: today, done: true }, { id: 2, title: '量門寬', dueOn: today, done: false }], ...extra }) as unknown as SiteVisit
 
 function sources(extra: Partial<WrapUpSources> = {}, wrapUp: Partial<WrapUpSources['wrapUp']> = {}): WrapUpSources {
-  return { wrapUp: { day: today, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], ...wrapUp }, reminders: { crews: [], appointments: [] }, schedule: [], visits: [], drafts: [], reminded: [], ...extra }
+  return { wrapUp: { day: today, sites: [], agreements: [], deliveries: [], missingDrawings: [], unseenChanges: [], payNotices: [], ...wrapUp }, reminders: { crews: [], appointments: [] }, schedule: [], visits: [], drafts: [], reminded: [], ...extra }
 }
 
 const keys = (of: WrapUpSources, skips: string[] = []) => wrapUpItems(of, skips).map(({ key }) => key)
@@ -52,6 +53,20 @@ describe('今天還沒收的事', () => {
     expect(keys({ ...all, reminded: ['changes-5'] })).toEqual(['drawings-1'])
     expect(wrapUpConclusion([items[1]])).toBe('明天還有 1 組師傅沒看過修改')
     expect(wrapUpConclusion([])).toBe('今天都收好了')
+  })
+
+  it('付了款還沒通知的師傅，略過後照實說還沒通知', () => {
+    const item = (expenseId: number, caseId: number, caseName: string, caseArchived?: boolean) => ({ expenseId, caseId, caseName, caseArchived, payee: '阿明', trade: '水電', amount: 1000, spentOn: today, paidOn: today, note: '' })
+    const wired = { name: '阿明', paidOn: today, total: 2000, items: [item(31, 1, '王宅'), item(32, 2, '林宅', true)] }
+    const cash = { name: '阿昌', paidOn: today, total: 1000, byCash: true, items: [item(33, 2, '林宅', true)] }
+    const items = wrapUpItems(sources({}, { payNotices: [wired, cash] }), [])
+    expect(items.map(({ key, title, detail }) => [key, title, detail])).toEqual([
+      ['paid-31-32', '阿明 NT$ 2,000', `${monthDay(today)} 轉好了，還沒通知・2 案（1 案已封存）・水電・2 筆`],
+      ['paid-33', '阿昌 NT$ 1,000', `${monthDay(today)} 付現金，還沒通知・林宅（已封存）・水電`],
+    ])
+    const change = { caseId: 1, caseName: '王宅', assignmentId: 5, trade: '水電', crewName: '阿明', drawings: ['配電圖'], sections: [] }
+    expect(wrapUpConclusion(items)).toBe('還有 2 位師傅沒通知付款')
+    expect(wrapUpConclusion([...wrapUpItems(sources({}, { unseenChanges: [change] }), []), items[0]])).toBe('明天還有 1 組師傅沒看過修改，還有 1 位師傅沒通知付款')
   })
 
   it('答應過、提醒過的不再列，想改期的還要回覆', () => {

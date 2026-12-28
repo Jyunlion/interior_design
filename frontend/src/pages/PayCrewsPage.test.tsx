@@ -7,7 +7,7 @@ import { boardOf, payableOf, payeeOf, payoutOf } from '../test/payouts.ts'
 import PayCrewsPage from './PayCrewsPage.tsx'
 
 const account: CrewBankAccount = { bankCode: '822', bankName: '中國信託', accountNo: '901540123456', holder: '王大明' }
-const mingItems = [payableOf(1, '阿明', 30000, '2026-12-23'), payableOf(2, '阿明', 12000, '2026-12-25', { caseName: '林宅' })]
+const mingItems = [payableOf(1, '阿明', 30000, '2026-12-23'), payableOf(2, '阿明', 12000, '2026-12-25', { caseId: 2, caseName: '林宅' })]
 const chenItems = [payableOf(3, '陳師傅', 50000, '2026-12-27')]
 const payees = [payeeOf('阿明', mingItems, { bankAccount: account }), payeeOf('陳師傅', chenItems, { contactId: undefined })]
 const ming = payoutOf(11, '阿明', mingItems, { bankAccount: account })
@@ -68,7 +68,7 @@ describe('PayCrewsPage', () => {
 
   it('lists who is due first and folds the rest with a count, unless someone in it is already chosen', async () => {
     const later = payeeOf('阿國', [payableOf(4, '阿國', 8000)])
-    const claim = { id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000 }
+    const claim = { id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000, person: 'name:阿國', personName: '阿國' }
     const fold = (name: string) => screen.getByRole('region', { name }).querySelector('details')
     const { page } = open({ ...choosing, payees: [...payees, later], pendingClaims: [claim] })
     await screen.findByRole('checkbox', { name: /^阿明/ })
@@ -123,10 +123,35 @@ describe('PayCrewsPage', () => {
   })
 
   it('keeps claims that are not checked yet out of the choice and links to them', async () => {
-    open({ ...choosing, pendingClaims: [{ id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000 }] })
+    open({ ...choosing, pendingClaims: [{ id: 7, caseId: 4, caseName: '陳宅', crewAssignmentId: 2, trade: '木作', payee: '阿國', amount: 18000, person: 'name:阿國', personName: '阿國' }] })
     const claims = await screen.findByRole('region', { name: '師傅請款，還沒核對' })
     expect(within(claims).getByRole('link')).toHaveAttribute('href', '/cases/4?tab=expenses#crew-claims')
     expect(within(claims).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('puts the claims of one person in one row that opens to its parts, and says which case is archived', async () => {
+    const claim = { crewAssignmentId: 2, trade: '木作', payee: '阿國' }
+    open({
+      ...choosing,
+      pendingClaims: [
+        { ...claim, id: 7, caseId: 4, caseName: '陳宅', amount: 18000, person: 'crew:3', personName: '陳國' },
+        { ...claim, id: 8, caseId: 5, caseName: '李宅', caseArchived: true, amount: 2000, person: 'crew:3', personName: '陳國' },
+        { ...claim, id: 9, caseId: 5, caseName: '李宅', caseArchived: true, amount: 500, person: 'name:阿國@0922', personName: '阿國' },
+      ],
+    })
+    const claims = await screen.findByRole('region', { name: '師傅請款，還沒核對' })
+    expect(within(claims).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringContaining('李宅（已封存）・木作')])
+    const row = within(claims).getByRole('button', { name: /^陳國.*2 筆.*20,000.*看每一筆/ })
+    expect(row).toHaveTextContent('2 案（1 案已封存）・2 筆')
+    fireEvent.click(row)
+    expect(within(claims).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/cases/4?tab=expenses#crew-claims', '/cases/5?tab=expenses#crew-claims', '/cases/5?tab=expenses#crew-claims'])
+  })
+
+  it('marks an archived case on the payee and on its parts', async () => {
+    open(boardOf({ payees: [payeeOf('阿明', [mingItems[0], { ...mingItems[1], caseId: 2, caseArchived: true }])] }))
+    expect(await screen.findByText('2 案（1 案已封存）・水電・2 筆')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '看每一筆：阿明' }))
+    expect(screen.getByRole('checkbox', { name: /林宅（已封存）/ })).toBeInTheDocument()
   })
 
   it('copies the code, the account and the amount as the bank app wants them', async () => {
@@ -220,8 +245,15 @@ describe('PayCrewsPage', () => {
     fireEvent.click(link)
     expect(await screen.findByRole('link', { name: /傳給陳師傅：付款通知/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '先跳過陳師傅' }))
+    expect(screen.getByText('還有 1 位沒通知，跳過的師傅會列在「今天收尾」。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
-    await waitFor(() => expect(server.sent('POST', '/payouts/finish')[0]?.body).toEqual({ ids: [11, 12] }))
+    await waitFor(() => expect(server.sent('POST', '/payouts/finish')[0]?.body).toEqual({ ids: [11, 12], noNotice: false }))
+  })
+
+  it('remembers that nobody needs a notice when the round is ended without one', async () => {
+    const server = open(allPaid, { 'POST /payouts/finish': { body: boardOf() } })
+    fireEvent.click(await screen.findByRole('button', { name: '不通知了，結束這次付款' }))
+    await waitFor(() => expect(server.sent('POST', '/payouts/finish')[0]?.body).toEqual({ ids: [11, 12], noNotice: true }))
   })
 
   it('leaves no account, name or amount in the browser', async () => {

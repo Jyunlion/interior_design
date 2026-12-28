@@ -376,6 +376,7 @@ var messages = map[string]string{
 	"an expense is chosen twice":                              "同一筆勾了兩次，請重新整理後再試",
 	"the vendor statement does not match the ticked lines":    "帳單合計和勾起來的不一樣，這次沒有記",
 	"this payout was changed after it was recorded":           "這筆付款之後又改過，不能整筆復原。請到案件的支出修改",
+	"unknown payment notice state":                            "這個動作已經改版，請重新整理頁面再按一次",
 	"choose between 1 and 500 expenses":                       "請選擇 1 到 500 筆支出",
 	"month must be YYYY-MM":                                   "月份格式錯誤",
 	"case name is required":                                   "請填寫案件名稱",

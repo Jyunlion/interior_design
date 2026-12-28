@@ -12,6 +12,7 @@ import CrewActions from '../components/wrapUp/CrewActions.tsx'
 import DeliveryActions from '../components/wrapUp/DeliveryActions.tsx'
 import DrawingsActions from '../components/wrapUp/DrawingsActions.tsx'
 import LogActions from '../components/wrapUp/LogActions.tsx'
+import PayNoticeActions, { NobodyNeedsNotice, type PayNoticeItem } from '../components/wrapUp/PayNoticeActions.tsx'
 import TomorrowCard from '../components/wrapUp/TomorrowCard.tsx'
 import WaiveDeliveries from '../components/wrapUp/WaiveDeliveries.tsx'
 import WrapUpRow, { type RowTools } from '../components/wrapUp/WrapUpRow.tsx'
@@ -21,12 +22,13 @@ import { todayInTaipei } from '../lib/format.ts'
 import type { QuickDraft } from '../lib/quickDrafts.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
 import { useWrapUp } from '../lib/useWrapUp.ts'
-import { needsNothing, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
+import { needsNothing, stillOwed, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
 import type { Settled } from '../lib/wrapUpLog.ts'
 import { loadSkips, skip, unskip } from '../lib/wrapUpSkips.ts'
 import '../styles/wrap-up.css'
 
 const deliveriesShown = 2
+const noticesShown = 3
 
 type Done = { item: WrapUpItem; settled: Settled }
 
@@ -38,7 +40,7 @@ function withSettled(open: WrapUpItem[], done: Done[]): WrapUpItem[] {
 function Lead({ left, finished, skipped }: { left: number; finished: number; skipped: WrapUpItem[] }) {
   const total = left + finished
   const conclusion = wrapUpConclusion(skipped)
-  const settled = left === 0 && !skipped.some(({ kind }) => kind === 'changes')
+  const settled = left === 0 && !skipped.some(stillOwed)
   return (
     <div className={`wrap-lead${settled ? ' wrap-lead--done' : ''}`}>
       <p role="status">{left > 0 ? `還有 ${left} 件沒收` : conclusion}</p>
@@ -82,6 +84,7 @@ function WrapUpPage() {
   const [skips, setSkips] = useState(() => loadSkips(today))
   const [done, setDone] = useState<Done[]>([])
   const [draft, setDraft] = useState<QuickDraft | null>(null)
+  const [allNotices, setAllNotices] = useState(false)
   const [allDeliveries, setAllDeliveries] = useState(false)
   const sheet = useBackLayer()
   const opener = useRef<HTMLElement | null>(null)
@@ -109,6 +112,10 @@ function WrapUpPage() {
   function setAside(...keys: string[]) {
     keys.forEach((key) => skip(today, key))
     setSkips(loadSkips(today))
+  }
+
+  function settle(item: WrapUpItem, settled: Settled) {
+    setDone((current) => [...current.filter((other) => other.item.key !== item.key), { item, settled }])
   }
 
   function restore(key: string) {
@@ -146,6 +153,8 @@ function WrapUpPage() {
         return <LogActions site={item.site} skipKey={item.key} tools={tools} />
       case 'delivery':
         return <DeliveryActions delivery={item.delivery} tools={tools} />
+      case 'payNotice':
+        return <PayNoticeActions notice={item.notice} tools={tools} />
       case 'draft':
         return (
           <div className="wrap-row__actions">
@@ -159,9 +168,12 @@ function WrapUpPage() {
 
   const deliveries = listed.filter(({ kind }) => kind === 'delivery')
   const folded = deliveries.length > deliveriesShown + 1 ? deliveries.slice(deliveriesShown) : []
+  const payNotices = listed.filter((item): item is PayNoticeItem => item.kind === 'payNotice')
+  const foldedNotices = payNotices.length > noticesShown + 1 ? payNotices.slice(noticesShown) : []
   const groups = [
     { title: '明天會用到，先收', items: listed.filter(({ forTomorrow }) => forTomorrow) },
-    { title: '今天留個紀錄', items: listed.filter((item) => !item.forTomorrow && (allDeliveries || !folded.includes(item))) },
+    { title: '付了款，還沒通知', items: allNotices ? payNotices : payNotices.filter((item) => !foldedNotices.includes(item)) },
+    { title: '今天留個紀錄', items: listed.filter((item) => !item.forTomorrow && item.kind !== 'payNotice' && (allDeliveries || !folded.includes(item))) },
   ].filter(({ items }) => items.length > 0)
   const tomorrow = <TomorrowCard plan={plan} ahead={sources.ahead} today={today} />
 
@@ -179,7 +191,7 @@ function WrapUpPage() {
                 key={item.key}
                 item={item}
                 settled={settledOf(item)}
-                onSettled={(settled) => setDone((current) => [...current.filter((other) => other.item.key !== item.key), { item, settled }])}
+                onSettled={(settled) => settle(item, settled)}
                 onUndone={() => {
                   setDone((current) => current.filter((other) => other.item.key !== item.key))
                   setSkips(loadSkips(today))
@@ -190,6 +202,8 @@ function WrapUpPage() {
                 {(tools) => actionsOf(item, tools)}
               </WrapUpRow>
             ))}
+            {items.some(({ kind }) => kind === 'payNotice') && <MoreRows hidden={foldedNotices.length} open={allNotices} onToggle={() => setAllNotices(!allNotices)} unit="位還沒通知" />}
+            {items.some(({ kind }) => kind === 'payNotice') && <NobodyNeedsNotice items={payNotices.filter((item) => !settledOf(item))} onSettled={settle} />}
             {items.some(({ kind }) => kind === 'delivery') && <MoreRows hidden={folded.length} open={allDeliveries} onToggle={() => setAllDeliveries(!allDeliveries)} unit="筆到貨沒記支出" />}
             {items.some(({ kind }) => kind === 'delivery') && <WaiveDeliveries items={deliveries.filter((item) => !settledOf(item))} onWaive={(keys) => setAside(...keys)} />}
           </ul>

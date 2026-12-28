@@ -448,3 +448,34 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+.payout-claims {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.payout-claims__toggle {
+  color: var(--primary);
+  font-size: 0.875rem;
+}
+
+.payout-claims__parts {
+  margin: 0;
+  padding: 0 0 8px 16px;
+  list-style: none;
+}
+
+.payout-claims__parts .group__title {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
