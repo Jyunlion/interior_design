@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -326,9 +327,11 @@ func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, sourc
 	if err != nil {
 		return 0, fmt.Errorf("insert quote: %w", err)
 	}
-	if err := addItems(ctx, tx, ownerQuote, id, items); err != nil {
+	known, err := priceDatesToCopy(ctx, tx, cmp.Or(source.FromQuoteID, latestID.Int64))
+	if err != nil {
 		return 0, err
 	}
+	addItems(tx, ownerQuote, id, items, known, now)
 	areaCheck, err := copiedAreaCheck(ctx, tx, source.FromQuoteID, items)
 	if err != nil {
 		return 0, err
@@ -347,6 +350,8 @@ type QuoteUpdate struct {
 
 	ApplyDesignCredit *bool
 	Exclusions        []string
+
+	repriced []RepriceLine
 }
 
 func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpdate) (Quote, error) {
@@ -414,9 +419,12 @@ func (s *Store) writeQuoteItems(ctx context.Context, tx *Tx, id, caseID, discoun
 	if err != nil {
 		return 0, err
 	}
-	if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+	known, err := priceDatesOf(ctx, tx, ownerQuote, id)
+	if err != nil {
 		return 0, err
 	}
+	known.carryOver(update.repriced)
+	replaceItems(tx, ownerQuote, id, items, known, s.timestamp())
 	tx.later(`UPDATE quotes SET total = ?, discount = ?, tax_rate = ?, tax = ?, design_credit_applied = ?, design_credit = ? WHERE id = ?`,
 		amounts.Total, discount, taxRate, amounts.Tax, credit.applied, amounts.DesignCredit, id)
 	if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, amounts.Total); err != nil {
@@ -460,7 +468,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 		}
 		now := s.timestamp()
 		if status == QuoteDraft {
-			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, ownerQuote, id, items, now); err != nil {
 				return err
 			}
 			days, err := quoteValidDays(ctx, tx)

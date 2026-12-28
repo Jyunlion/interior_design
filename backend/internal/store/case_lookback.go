@@ -267,7 +267,8 @@ func (s *Store) changeLearnedCosts(ctx context.Context, caseID int64, change fun
 }
 
 func (s *Store) moveCatalogCost(ctx context.Context, tx *Tx, id, from, to int64) (bool, error) {
-	result, err := tx.ExecContext(ctx, `UPDATE catalog_items SET unit_cost = ?, updated_at = ? WHERE id = ? AND unit_cost = ?`, to, s.timestamp(), id, from)
+	now := s.timestamp()
+	result, err := tx.ExecContext(ctx, `UPDATE catalog_items SET unit_cost = ?, updated_at = ?, cost_set_at = ?, price_set_at = `+catalogPriceSetAt+` WHERE id = ? AND unit_cost = ?`, to, now, now, id, from)
 	if err != nil {
 		return false, fmt.Errorf("update catalog cost: %w", err)
 	}

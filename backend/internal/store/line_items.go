@@ -108,33 +108,39 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 	return result, nil
 }
 
-func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
+func replaceItems(tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem, known knownPriceDates, now string) {
 	tx.later(`DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID)
-	return addItems(ctx, tx, kind, ownerID, items)
+	addItems(tx, kind, ownerID, items, known, now)
 }
 
-func addItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
+func replaceChangeOrderItems(ctx context.Context, tx *Tx, orderID int64, items []domain.LineItem, now string) error {
+	known, err := priceDatesForChangeOrder(ctx, tx, orderID)
+	if err != nil {
+		return err
+	}
+	replaceItems(tx, ownerChangeOrder, orderID, items, known, now)
+	return nil
+}
+
+func addItems(tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem, known knownPriceDates, now string) {
 	position := 0
 	for chunk := range slices.Chunk(items, maxItemsPerInsert) {
-		if err := insertItems(ctx, tx, kind, ownerID, position, chunk); err != nil {
-			return err
-		}
+		insertItems(tx, kind, ownerID, position, chunk, known, now)
 		position += len(chunk)
 	}
-	return nil
 }
 
 const maxItemsPerInsert = 500
 
-func insertItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, from int, items []domain.LineItem) error {
-	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+func insertItems(tx *Tx, kind ownerKind, ownerID int64, from int, items []domain.LineItem, known knownPriceDates, now string) {
+	const row = `, (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{}
 	for i, item := range items {
-		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore)
+		dates := known.of(item, now)
+		args = append(args, kind, ownerID, from+i, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.SurfaceKind, item.SurfaceAmount, item.LightKind, item.LightAmount, item.ListDetail, item.SelectionDelta, item.SelectionUnitDelta, item.SelectionSpecBefore, dates.price, dates.cost)
 	}
-	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, list_detail, selection_delta, selection_unit_delta, selection_spec_before)
+	tx.later(`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, surface_kind, surface_amount, light_kind, light_amount, list_detail, selection_delta, selection_unit_delta, selection_spec_before, price_set_at, cost_set_at)
 		 VALUES `+strings.TrimPrefix(strings.Repeat(row, len(items)), ", "), args...)
-	return nil
 }
 
 type queryer interface {

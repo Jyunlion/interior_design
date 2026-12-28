@@ -31,5 +31,5 @@
 - 前端：`pages/PriceCheckPage.tsx`、`components/priceCheck/`、`lib/priceCheck.ts`、`lib/pendingPrices.ts`。毛利尺：捲尺黃是剩下的毛利，警示斜紋是少掉的，直線是目標。
 
 ## 風險
-- 沒更新的舊草稿之後送出時，會照既有規則把舊單價存回項目庫。
+- 沒更新的舊草稿之後送出，不會把舊單價存回項目庫（[舊草稿不把舊價寫回項目庫](2026-12-28-old-drafts-keep-new-prices.md)）。
 - 換一台裝置看不到「調價後的報價」的清單，但報價與項目庫的內容相同。

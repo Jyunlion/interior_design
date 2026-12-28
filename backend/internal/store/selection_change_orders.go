@@ -105,7 +105,7 @@ func fillSelectionDraft(ctx context.Context, tx *Tx, caseID int64, selections []
 	if err != nil {
 		return 0, fmt.Errorf("find empty selection draft: %w", err)
 	}
-	if err := replaceItems(ctx, tx, ownerChangeOrder, empty.ID, input.Items); err != nil {
+	if err := replaceChangeOrderItems(ctx, tx, empty.ID, input.Items, now); err != nil {
 		return 0, err
 	}
 	if err := applyChangeOrderAmounts(ctx, tx, caseID, empty.ID, input.Items); err != nil {
@@ -302,7 +302,7 @@ func (s *Store) dropSelectionFromDraft(ctx context.Context, tx *Tx, orderID int6
 		return err
 	}
 	items = slices.DeleteFunc(items, func(item domain.LineItem) bool { return item.SelectionID == dropped.ID })
-	if err := replaceItems(ctx, tx, ownerChangeOrder, orderID, items); err != nil {
+	if err := replaceChangeOrderItems(ctx, tx, orderID, items, s.timestamp()); err != nil {
 		return err
 	}
 	if err := applyChangeOrderAmounts(ctx, tx, dropped.CaseID, orderID, items); err != nil {

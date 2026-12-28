@@ -227,7 +227,7 @@ func (s *Store) repriceQuote(ctx context.Context, tx *Tx, quote RepriceQuote) er
 	if err != nil {
 		return err
 	}
-	_, err = s.writeQuoteItems(ctx, tx, quote.QuoteID, caseID, discount, QuoteUpdate{Items: repriced})
+	_, err = s.writeQuoteItems(ctx, tx, quote.QuoteID, caseID, discount, QuoteUpdate{Items: repriced, repriced: quote.Lines})
 	return err
 }
 
