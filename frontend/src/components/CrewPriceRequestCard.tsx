@@ -26,9 +26,10 @@ type Props = {
   onChange: (drafts: DraftItem[]) => void
   used: CostFromCrew | null
   onUsed: (used: CostFromCrew | null) => void
+  onMarkUp?: () => void
 }
 
-function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onContactAdded, onLoaded, onReload, onChange, used, onUsed }: Props) {
+function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onContactAdded, onLoaded, onReload, onChange, used, onUsed, onMarkUp }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [more, setMore] = useState<number[] | null>(null)
@@ -134,6 +135,11 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
             復原
           </button>
         </div>
+      )}
+      {onMarkUp && used?.after === drafts && (
+        <button type="button" className="button button--secondary button--block" onClick={onMarkUp}>
+          用成本加幾成定單價
+        </button>
       )}
       <ErrorText message={error} />
       <ul className="crew-price-request__quotes">

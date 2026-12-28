@@ -1,4 +1,5 @@
 import type { CatalogInput, CatalogItem } from '../api/types.ts'
+import { sameNameFirst } from './sameNameFirst.ts'
 import { catalogGroupKey, catalogGroups, recentlyUsed, searchCatalog } from './catalogList.ts'
 import { parseMoney } from './format.ts'
 import { tidyMoney } from './itemGrid.ts'
@@ -59,7 +60,7 @@ function inView(view: CatalogView, item: CatalogItem): boolean {
 
 export function catalogRows(items: CatalogItem[], view: CatalogView, query: string, unsaved: number[] = []): CatalogItem[] {
   const found = searchCatalog(items, query).filter((item) => inView(view, item))
-  const listed = view === 'recent' ? recentlyUsed(found, recentOnDesk) : catalogGroups(found).flatMap((group) => group.items)
+  const listed = view === 'recent' ? recentlyUsed(found, recentOnDesk) : sameNameFirst(catalogGroups(found).flatMap((group) => group.items), query)
   const kept = items.filter((item) => unsaved.includes(item.id) && !listed.includes(item))
   return [...kept, ...listed]
 }

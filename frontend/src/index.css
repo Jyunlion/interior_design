@@ -5211,3 +5211,23 @@ html.share-large .items-table tfoot tr {
 .cost-variance .report-table :is(th, td):first-child {
   min-width: 5em;
 }
+
+.cost-markup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cost-markup__line {
+  width: 100%;
+  min-height: 48px;
+}
+
+.cost-markup__line .muted {
+  display: block;
+}
+
+.cost-markup__line b {
+  color: var(--ink);
+}

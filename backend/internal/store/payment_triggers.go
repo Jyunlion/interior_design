@@ -102,6 +102,7 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
+		entry.followName()
 		visits, err := triggerCrews(crews)
 		if err != nil {
 			return err
@@ -121,6 +122,15 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		return nil
 	})
 	return result, err
+}
+
+func (m *triggeredMilestone) followName() {
+	if !m.Trigger.Implied || (m.Trigger.Kind != domain.BillingTriggerNone && m.Trigger.Kind != domain.BillingTriggerQuoteConfirmed) {
+		return
+	}
+	if kind, trade := domain.BilledOnTrade(m.Name); kind != domain.BillingTriggerNone {
+		m.Trigger.Kind, m.Trigger.Trade = kind, trade
+	}
 }
 
 type triggerCrew struct {

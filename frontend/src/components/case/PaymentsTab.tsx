@@ -1285,7 +1285,7 @@ function triggerInput(choice: string): MilestoneTriggerInput {
 
 function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onChanged, onError }: TriggerProps) {
   const [choice, setChoice] = useState(triggerChoice(trigger))
-  const savedTrade = trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done' ? trigger.trade : undefined
+  const savedTrade = !trigger?.implied && (trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done') ? trigger.trade : undefined
   const tradeOptions = savedTrade && !trades.includes(savedTrade) ? [...trades, savedTrade] : trades
 
   async function save(): Promise<boolean> {

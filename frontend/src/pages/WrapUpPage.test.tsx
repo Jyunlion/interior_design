@@ -194,6 +194,33 @@ describe('今天收尾', () => {
     expect(screen.getByRole('button', { name: '記支出：料 4' })).toBeVisible()
   })
 
+  it('不用記支出算收好，不算略過，重開還在，也能復原', async () => {
+    put({ deliveries: orders.slice(0, 1) })
+    const { unmount } = open()
+    await press(/^不用記支出：料 1/)
+    expect(screen.getByText('今天都收好了')).toBeVisible()
+    expect(screen.queryByText(/略過/)).toBeNull()
+    unmount()
+    open()
+    expect(await screen.findByText('今天都收好了')).toBeVisible()
+    fireEvent.click(screen.getByText('不用記支出的 1 件'))
+    await press('復原：料 1')
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+  })
+
+  it('好幾筆到貨一次標不用記支出，沒勾的留著', async () => {
+    put({ deliveries: orders })
+    open()
+    await press(/^4 筆到貨/)
+    fireEvent.click(screen.getByRole('checkbox', { name: /^料 2/ }))
+    await press('3 筆不用記支出')
+    expect(screen.getByText('還有 1 件沒收')).toBeVisible()
+    expect(screen.getByRole('img', { name: '收好 3 件，共 4 件' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '記支出：料 2' })).toBeVisible()
+    expect(screen.getByText('不用記支出的 3 件')).toBeVisible()
+    expect(sent).toEqual([])
+  })
+
   it('寫到一半的支出接著寫', async () => {
     const draft = { id: '1700000000001', kind: 'expense', caseId: 1, caseName: '王宅', day, value: { amount: '', invoiceNo: '', input: { spentOn: day, payee: '五金行', trade: '', amount: 0, note: '', paid: true, paidOn: day, photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' } }, photosWaiting: 0, photoCases: {}, savedAt: now, key: 'k'.repeat(32), pressed: null, refused: '' }
     localStorage.setItem(`quickDraft:${draft.id}`, JSON.stringify(draft))

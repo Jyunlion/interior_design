@@ -291,3 +291,17 @@
 .wrap-skipped[open] > summary::after {
   content: '▴';
 }
+
+.wrap-waive {
+  display: flex;
+  flex-direction: column;
+}
+
+.wrap-waive .checkbox {
+  min-height: 48px;
+}
+
+.wrap-waive .muted {
+  display: block;
+  font-size: 0.875rem;
+}

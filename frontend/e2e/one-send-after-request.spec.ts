@@ -19,10 +19,10 @@ async function pretendBankAccount(page: Page, bankAccount: string) {
   })
 }
 
-async function seedSignedCase(page: Page, caseName: string): Promise<{ caseId: number; signingId: number }> {
+async function seedSignedCase(page: Page, caseName: string, firstPeriod = '木作完工'): Promise<{ caseId: number; signingId: number }> {
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '木作', name: '全室木作', unit: '式', quantity: 1, unitPrice: 1586110 }])
   const { milestones } = await apiCall<Payments>(page, 'PUT', `/cases/${caseId}/payments`, {
-    milestones: [{ name: '木作完工', amount: 475833 }, { name: '油漆完工', amount: 634444 }, { name: '驗收', amount: 475833 }],
+    milestones: [{ name: firstPeriod, amount: 475833 }, { name: '油漆完工', amount: 634444 }, { name: '驗收', amount: 475833 }],
   })
   const agreement = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
   await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, { ...designAgreementInput, feeMode: 'lump', lumpSum: 100000, taxRate: 0, installments: [{ name: '簽約', percent: 50 }, { name: '施工圖交付', percent: 50 }] })
@@ -100,14 +100,14 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
 
     test('two periods requested together leave one combined send', async ({ page }) => {
       await logIn(page)
-      const { caseId } = await seedSignedCase(page, `E2E 兩期一起 ${uniqueSuffix()}`)
+      const { caseId } = await seedSignedCase(page, `E2E 兩期一起 ${uniqueSuffix()}`, '開工款')
       await pretendBankAccount(page, '004-123')
       await page.goto(`/cases/${caseId}`)
       await expect(page.getByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass(/button--secondary/)
       await page.getByRole('link', { name: /^去請款 2 期 NT\$ 525,833：/ }).click()
       await page.getByRole('button', { name: /一起請款（2 期）NT\$ 525,833$/ }).click()
       await page.getByRole('button', { name: '確定請款 2 期' }).click()
-      await expect(page.getByText('設計費（簽約）、工程款（木作完工）')).toBeInViewport()
+      await expect(page.getByText('設計費（簽約）、工程款（開工款）')).toBeInViewport()
       await expectOnlySend(page, '傳到 LINE：2 期請款')
       await expect(page.getByRole('link', { name: '再傳一次：設計費（簽約） NT$ 50,000' })).toBeAttached()
     })

@@ -14,7 +14,7 @@
 
 1. **看期名就知道驗收後請款**：工程款沒設請款時機，期名只由「驗收、點交」加上完工、尾款、第 N 期、百分比這類字組成（完工驗收、驗收點交、驗收尾款），請款時機就是「驗收完成」。
 2. **完工、尾款**這類名稱（完工、完工款、工程尾款）等業主簽了驗收才列為可以請款；驗收前照舊寫「還沒設定請款時機」，不替設計師下結論，也不寫給業主看。
-3. 名稱有別的字就不猜：木作驗收、驗收前、初驗、驗收後 30 天、交屋。
+3. 名稱是「工種＋進場／完工」的，等那個工種（[日常小捷徑](2026-12-28-small-daily-shortcuts.md)，#684）。其他有別的字的就不猜：木作驗收、驗收前、初驗、驗收後 30 天、交屋。
 4. 設計師設的請款時機優先；清掉後回到照期名。編輯時第一個選項寫「不另外設定（驗收完成）」。
 5. 設為保留款的期別、名稱有「保固」「保留」的都不套用，保留款照自己的到期日。
 6. 第一期如果叫完工驗收，等驗收，不在確認報價時就提醒請款。
@@ -31,7 +31,7 @@
 
 ## 技術設計
 
-- `domain/implied_acceptance.go` 是唯一規則；SQL（`milestoneTriggerQuery`）用同一個樣式字串，報價分期、合約、預估用 `WithImpliedAcceptance`。
+- `domain/implied_trigger.go` 是唯一規則；SQL（`milestoneTriggerQuery`）用同一個樣式字串，報價分期、合約、預估用 `WithImpliedTriggers`。
 - `MilestoneTrigger.implied` 告訴畫面這是照期名；`summary.firstReportedMilestoneId` 與 `waitingSince.transferReports` 只給設計師，分享連結清掉。
 - 順序只改 `lib/taskRank.ts`。沒有改資料表。
 

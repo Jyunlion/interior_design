@@ -13,6 +13,7 @@ import DeliveryActions from '../components/wrapUp/DeliveryActions.tsx'
 import DrawingsActions from '../components/wrapUp/DrawingsActions.tsx'
 import LogActions from '../components/wrapUp/LogActions.tsx'
 import TomorrowCard from '../components/wrapUp/TomorrowCard.tsx'
+import WaiveDeliveries from '../components/wrapUp/WaiveDeliveries.tsx'
 import WrapUpRow, { type RowTools } from '../components/wrapUp/WrapUpRow.tsx'
 import { useBackLayer } from '../lib/backLayer.ts'
 import { addDays } from '../lib/dateText.ts'
@@ -20,7 +21,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import type { QuickDraft } from '../lib/quickDrafts.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
 import { useWrapUp } from '../lib/useWrapUp.ts'
-import { tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
+import { needsNothing, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpItem } from '../lib/wrapUp.ts'
 import type { Settled } from '../lib/wrapUpLog.ts'
 import { loadSkips, skip, unskip } from '../lib/wrapUpSkips.ts'
 import '../styles/wrap-up.css'
@@ -51,6 +52,29 @@ function Lead({ left, finished, skipped }: { left: number; finished: number; ski
   )
 }
 
+function SetAside({ title, items, onRestore }: { title: string; items: WrapUpItem[]; onRestore: (key: string) => void }) {
+  return (
+    items.length > 0 && (
+      <details className="wrap-skipped">
+        <summary>{title}</summary>
+        <ul className="group">
+          {items.map((item) => (
+            <li key={item.key} className="wrap-row wrap-row--settled">
+              <p>
+                {item.title}
+                <span className="muted">{item.detail}</span>
+              </p>
+              <button type="button" className="button button--quiet button--small" aria-label={`復原：${item.title}`} onClick={() => onRestore(item.key)}>
+                復原
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  )
+}
+
 function WrapUpPage() {
   const [today] = useState(todayInTaipei)
   const loaded = useWrapUp(today)
@@ -75,13 +99,20 @@ function WrapUpPage() {
   const sources = { ...loaded.value, drafts }
   const all = withSettled(wrapUpItems(sources, skips), done)
   const settledOf = (item: WrapUpItem) => done.find((other) => other.item.key === item.key)?.settled
-  const skipped = all.filter(({ key }) => skips.includes(key) && !done.some(({ item }) => item.key === key))
-  const listed = all.filter((item) => !skipped.includes(item))
+  const putAside = all.filter((item) => skips.includes(item.key) && !settledOf(item))
+  const waived = putAside.filter(needsNothing)
+  const skipped = putAside.filter((item) => !needsNothing(item))
+  const listed = all.filter((item) => !putAside.includes(item))
   const left = listed.filter((item) => !settledOf(item)).length
   const plan = tomorrowPlan(sources.reminders.appointments, sources.schedule, addDays(today, 1))
 
-  function changeSkip(change: typeof skip, key: string) {
-    change(today, key)
+  function setAside(...keys: string[]) {
+    keys.forEach((key) => skip(today, key))
+    setSkips(loadSkips(today))
+  }
+
+  function restore(key: string) {
+    unskip(today, key)
     setSkips(loadSkips(today))
   }
 
@@ -137,7 +168,7 @@ function WrapUpPage() {
   return (
     <main className="page page--with-bar wrap-up">
       <PageHeader title="今天收尾" backTo="/" />
-      <Lead left={left} finished={listed.length - left} skipped={skipped} />
+      <Lead left={left} finished={listed.length - left + waived.length} skipped={skipped} />
       {left === 0 && tomorrow}
       {groups.map(({ title, items }) => (
         <section key={title} className="wrap-group" aria-label={title}>
@@ -154,33 +185,18 @@ function WrapUpPage() {
                   setSkips(loadSkips(today))
                   loaded.reload()
                 }}
-                onSkip={() => changeSkip(skip, item.key)}
+                onSkip={() => setAside(item.key)}
               >
                 {(tools) => actionsOf(item, tools)}
               </WrapUpRow>
             ))}
             {items.some(({ kind }) => kind === 'delivery') && <MoreRows hidden={folded.length} open={allDeliveries} onToggle={() => setAllDeliveries(!allDeliveries)} unit="筆到貨沒記支出" />}
+            {items.some(({ kind }) => kind === 'delivery') && <WaiveDeliveries items={deliveries.filter((item) => !settledOf(item))} onWaive={(keys) => setAside(...keys)} />}
           </ul>
         </section>
       ))}
-      {skipped.length > 0 && (
-        <details className="wrap-skipped">
-          <summary>今天略過的 {skipped.length} 件</summary>
-          <ul className="group">
-            {skipped.map(({ key, title, detail }) => (
-              <li key={key} className="wrap-row wrap-row--settled">
-                <p>
-                  {title}
-                  <span className="muted">{detail}</span>
-                </p>
-                <button type="button" className="button button--quiet button--small" aria-label={`復原：${title}`} onClick={() => changeSkip(unskip, key)}>
-                  復原
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <SetAside title={`不用記支出的 ${waived.length} 件`} items={waived} onRestore={restore} />
+      <SetAside title={`今天略過的 ${skipped.length} 件`} items={skipped} onRestore={restore} />
       {left > 0 && tomorrow}
       {sheet.open && draft && (
         <Suspense fallback={<div className="sheet-backdrop" />}>

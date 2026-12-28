@@ -21,7 +21,7 @@ const reportedText = '，師傅已回報，你確認完工後就能請款'
 
 export function triggerSettingLabel(trigger: MilestoneTrigger): string {
   const met = trigger.metOn ? `，${monthDay(trigger.metOn)} 已達成` : ''
-  return `請款時機：${triggerName(trigger)}${trigger.reported ? reportedText : met}`
+  return `請款時機：${triggerName(trigger)}${trigger.implied && trigger.trade ? '（照期名）' : ''}${trigger.reported ? reportedText : met}`
 }
 
 export function metConditionText({ trigger, retentionDue, retentionDueOn }: PaymentMilestone): string {
