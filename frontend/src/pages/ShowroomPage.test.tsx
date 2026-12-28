@@ -65,6 +65,23 @@ describe('ShowroomPage', () => {
     expect(within(screen.getByRole('region', { name: '冠軍' })).getByLabelText('拍：主臥・木地板')).toBeInTheDocument()
   })
 
+  it('按開始挑或存好改過的，都從清單最上面開始；重新讀清單不會跳', async () => {
+    const scrolled = vi.fn()
+    vi.stubGlobal('scrollTo', scrolled)
+    stub(room)
+    open(89)
+    fireEvent.click(await screen.findByRole('button', { name: /^開始挑/ }))
+    expect(await screen.findByRole('button', { name: '候選傳給業主' })).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith(0, 0)
+    fireEvent.click(screen.getByRole('link', { name: '改這趟' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^開始挑/ }))
+    expect(await screen.findByRole('button', { name: '候選傳給業主' })).toBeInTheDocument()
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(3))
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(screen.getByRole('button', { name: '候選傳給業主' })).toBeInTheDocument())
+    expect(scrolled).toHaveBeenCalledTimes(3)
+  })
+
   it('一項都沒選就先說', async () => {
     const sent = stub(room)
     open(82)

@@ -190,14 +190,14 @@ export function urgentTasks(tasks: HomeTask[]): HomeTask[] {
   return tasks.filter(({ place }) => place === 'now')
 }
 
-export function laterGroups(tasks: HomeTask[], cases: Case[]): HomeGroup[] {
+export function laterGroups(tasks: HomeTask[], cases: Case[], alsoShown: HomePlace[] = []): HomeGroup[] {
   return laterPlaces
     .map(({ place, title }) => {
       const own = tasks.filter((task) => task.place === place)
       const count = place === 'client' ? cases.reduce((sum, c) => sum + clientTodosWaiting(c.summary), 0) : own.flatMap(({ items }) => items).reduce((sum, item) => sum + item.count, 0)
       return { place, title, count, tasks: own }
     })
-    .filter(({ tasks: own }) => own.length > 0)
+    .filter(({ place, tasks: own }) => own.length > 0 || alsoShown.includes(place))
 }
 
 export type CaseCounts = { urgent: number; waiting: number; later: number }

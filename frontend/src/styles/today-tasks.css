@@ -192,3 +192,21 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+.today-tasks__postponed {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 0 8px 16px;
+  background: var(--paper);
+}
+
+.today-tasks__postponed > .group__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.today-tasks__postponed .group__title {
+  color: var(--muted);
+}

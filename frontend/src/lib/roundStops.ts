@@ -44,7 +44,7 @@ export function roundView(list: RoundList, { current, passed, urgentOnly }: Roun
   const waiting = stops.filter(({ keys }) => !keys.every((key) => passed.has(key)))
   const own = urgentOnly ? waiting.filter(({ urgent }) => urgent) : waiting
   if (own.length > 0) {
-    return { kind: 'next', stop: own[0], left: own.length, done }
+    return { kind: 'next', stop: own[0], left: own.length + (done ? 0 : 1), done }
   }
   if (!done) {
     return { kind: 'last' }

@@ -50,8 +50,8 @@ function Shell() {
   )
 }
 
-function start() {
-  beginRound({ cases, tasks: homeTasks({ cases, todos: open }, today), openedKey: 'todo-1' })
+function start({ tasks = homeTasks({ cases, todos: open }, today), openedKey = 'todo-1' } = {}) {
+  beginRound({ cases, tasks, openedKey })
   render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
@@ -84,10 +84,10 @@ describe('RoundBar', () => {
   it('skips to the next case on a fresh page and keeps the skipped one for the closing line', async () => {
     serve()
     start()
-    expect(screen.getByText('還有 2 件・下一件：陳宅')).toBeInTheDocument()
+    expect(screen.getByText('還有 3 件・下一件：陳宅')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /下一件：陳宅.*第2件.*先跳過/ }))
     expect(await screen.findByText('案件 2，開啟時是 2')).toBeInTheDocument()
-    expect(screen.getByText('還有 1 件・下一件：王宅')).toBeInTheDocument()
+    expect(screen.getByText('還有 2 件・下一件：王宅')).toBeInTheDocument()
 
     await handle(2)
     const next = await screen.findByRole('button', { name: /王宅.*第3件.*下一件/ }, { timeout: 3000 })
@@ -100,11 +100,48 @@ describe('RoundBar', () => {
     expect(await screen.findByRole('link', { name: '開始' })).toBeInTheDocument()
   })
 
+  it('counts one less as soon as this one is handled', async () => {
+    const server = serve()
+    start()
+    await waitFor(() => expect(server.sent('GET', '/todos/due')).toHaveLength(1), { timeout: 3000 })
+    await handle(1)
+    expect(await screen.findByText('✓ 好了，還有 2 件・陳宅', {}, { timeout: 800 })).toBeInTheDocument()
+  })
+
+  it('reads the list again once after a burst of saves, without waiting for the first', async () => {
+    const server = serve()
+    start()
+    await waitFor(() => expect(server.sent('GET', '/todos/due')).toHaveLength(1), { timeout: 3000 })
+    await handle(1)
+    await handle(2)
+    await handle(3)
+    expect(await screen.findByText('✓ 今天要做的事都做完了', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(server.sent('GET', '/todos/due')).toHaveLength(3)
+  })
+
+  it('goes from one place of a page to the next without a jump to the top', async () => {
+    serve()
+    const page = (id: number) => ({ key: `row-${id}`, name: `第${id}件`, title: `第${id}件`, detail: '', to: `/cases/1#place-${id}`, count: 1 })
+    const tasks = [1, 2].map((id) => ({ task: { key: `row-${id}`, label: '', detail: '' }, group: 'todos', place: 'now', unit: '案', items: [page(id)] })) as unknown as ReturnType<typeof homeTasks>
+    const place = document.createElement('div')
+    place.id = 'place-2'
+    document.body.append(place)
+    const moved = vi.fn()
+    window.addEventListener('hashchange', moved)
+    start({ tasks, openedKey: 'row-1' })
+    vi.mocked(window.scrollTo).mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /第2件.*先跳過/ }))
+    await waitFor(() => expect(moved).toHaveBeenCalled())
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    place.remove()
+    window.removeEventListener('hashchange', moved)
+  })
+
   it('leaves out what was handled meanwhile, and stops when asked', async () => {
     serve()
     start()
     await handle(2)
-    expect(await screen.findByText('還有 1 件・下一件：王宅', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('還有 2 件・下一件：王宅', {}, { timeout: 3000 })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '先到這裡' }))
     expect(screen.queryByRole('complementary', { name: '今天要做的事' })).not.toBeInTheDocument()
     expect(screen.getByText('案件 1，開啟時是 1')).toBeInTheDocument()
@@ -117,7 +154,7 @@ describe('RoundBar', () => {
     start()
     expect(screen.getByText('最後一件了')).toBeInTheDocument()
     open = everything
-    expect(await screen.findByText('還有 2 件・下一件：陳宅', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('還有 3 件・下一件：陳宅', {}, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('does not call anything done when the list cannot be loaded again', async () => {

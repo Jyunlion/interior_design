@@ -41,8 +41,8 @@ describe('roundStops', () => {
 describe('roundView', () => {
   const todos = [todo(1, 2, '陳宅', '約量尺'), todo(2, 3, '王宅', '訂磁磚')]
 
-  it('offers the next one while this one is still open, then says when it is done', () => {
-    expect(roundView(listOf([lin, chen, wang], todos), begun)).toMatchObject({ kind: 'next', left: 1, done: false, stop: { caseName: '王宅' } })
+  it('counts this one until it is done, and offers the next one', () => {
+    expect(roundView(listOf([lin, chen, wang], todos), begun)).toMatchObject({ kind: 'next', left: 2, done: false, stop: { caseName: '王宅' } })
     expect(roundView(listOf([lin, chen, wang], todos.slice(1)), begun)).toMatchObject({ kind: 'next', left: 1, done: true })
   })
 

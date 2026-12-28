@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { showroomApi } from '../api/showroom.ts'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
@@ -30,11 +30,25 @@ function CaseShowroom({ caseId }: { caseId: number }) {
     return () => document.removeEventListener('visibilitychange', onReturn)
   }, [reload])
 
+  const trip = room?.trip ?? null
+  const planning = room !== null && (trip === null || params.has('plan'))
+  const step = room === null ? '' : planning ? 'plan' : 'walk'
+  const shownStep = useRef(step)
+  const justPlanned = useRef(false)
+  const goingBack = useNavigationType() === 'POP'
+
+  useLayoutEffect(() => {
+    const changed = shownStep.current !== '' && shownStep.current !== step
+    shownStep.current = step
+    if (changed && (justPlanned.current || !goingBack)) {
+      justPlanned.current = false
+      window.scrollTo(0, 0)
+    }
+  }, [step, goingBack])
+
   if (missing) {
     return <MissingCasePage title="去挑材料" />
   }
-  const trip = room?.trip ?? null
-  const planning = room !== null && (trip === null || params.has('plan'))
   const past = room !== null && trip !== null && trip.day < room.day
   return (
     <main className="page page--with-bar showroom-page">
@@ -65,6 +79,7 @@ function CaseShowroom({ caseId }: { caseId: number }) {
           caseId={caseId}
           room={room}
           onPlanned={() => {
+            justPlanned.current = true
             reload()
             leaveQuietly(() => void navigate(showroomPath(caseId), { replace: true }))
           }}
