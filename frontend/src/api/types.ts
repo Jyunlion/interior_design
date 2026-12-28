@@ -3249,6 +3249,8 @@ export type CatalogPriceAdjustInput = {
   value: number
   includeCost: boolean
   keepPrice: boolean
+  keepMargin: boolean
+  itemIds: number[] | null
 }
 
 export type CatalogPriceChange = {
@@ -3268,6 +3270,7 @@ export type CatalogPriceAdjustResult = {
   trades: string[]
   changes: CatalogPriceChange[]
   clamped: number
+  noCost: number
 }
 
 export type ClientFeedbackInput = { rating: number; comment: string; displayName: string; consentPhotos: boolean; consentQuote: boolean }
@@ -5475,3 +5478,6 @@ export type KeyAmount = { id: number; quantity: number }
 export type KeyHandoverInput = { from: KeyHolder; to: KeyHolder; keys: KeyAmount[] }
 export type KeyHandoverIDs = { ids: number[] }
 export type LeftOutItem = { trade: string; name: string; space: string; how: 'later' | 'drop'; left: number; line: string; pending: boolean }
+
+export type CatalogAdjustment = { id: number; adjustedAt: string; items: number; prices: boolean; costs: boolean }
+export type UndoneCatalogAdjustment = { restored: CatalogPriceChange[]; kept: string[] }

@@ -93,6 +93,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.uploadLogo("image/png", logoPNG(tc.t, 40, 20, true), http.StatusOK)
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "大樓案", "offWeekdays": []int{0, 6}, "workOnHolidays": true, "extraOffDates": []string{"2027-01-05"}, "workHours": "平日 08:30–17:30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", store.CatalogPriceAdjustInput{Trades: []string{"油漆"}, Mode: "amount", Value: 50, IncludeCost: true, KeepPrice: true}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/materials", store.MaterialInput{Trade: "泥作", Name: "地磚", Spec: "霧面灰 60x60", Vendor: "大同建材", VendorContact: "02-2222-3333", Price: 1800, Unit: "坪", Note: "交期兩週", PhotoIDs: []int64{uploadedPhotoID(tc, "/api/material-photos")}}, http.StatusCreated, nil)
 	tc.addInspirations(store.InspirationBatchInput{PhotoIDs: []int64{tc.uploadInspiration("backup")}, Room: "living", Styles: []string{"japanese", "cream"}, Note: "電視牆收邊", Source: "設計雜誌"})
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)

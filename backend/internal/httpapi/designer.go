@@ -128,6 +128,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
 		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
 		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
+		"GET /api/catalog/price-adjust":                    a.lastCatalogAdjustment,
+		"POST /api/catalog/price-adjust/{id}/undo":         listAction(a.store.UndoCatalogAdjustment),
 		"POST /api/catalog/price-check":                    inputAction(a.store.CheckCatalogPrices),
 		"POST /api/catalog/price-check/quotes":             inputAction(a.store.RepriceQuotes),
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
@@ -416,6 +418,11 @@ func (a *api) adjustCatalogPrices(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := a.store.AdjustCatalogPrices(r.Context(), input)
 	respond(w, http.StatusOK, result, err)
+}
+
+func (a *api) lastCatalogAdjustment(w http.ResponseWriter, r *http.Request) {
+	last, err := a.store.LastCatalogAdjustment(r.Context())
+	respond(w, http.StatusOK, last, err)
 }
 
 func (a *api) updateCatalogItem(w http.ResponseWriter, r *http.Request) {

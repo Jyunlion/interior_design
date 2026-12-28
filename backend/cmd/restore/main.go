@@ -54,6 +54,7 @@ var tableLabels = map[string]string{
 	"plan_pins":                  "圖面上標的位置",
 	"plan_pin_holds":             "還在標的圖釘",
 	"catalog_items":              "項目庫",
+	"catalog_adjustments":        "批次調價紀錄",
 	"studio_profile":             "工作室資料",
 	"studio_logo":                "工作室標誌",
 	"crew_contacts":              "師傅通訊錄",

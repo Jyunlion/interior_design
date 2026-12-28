@@ -80,9 +80,11 @@ function CatalogPage() {
     load()
   }
 
-  function adjusted(message: string, changes: CatalogPriceChange[]) {
+  function adjusted(changes: CatalogPriceChange[]) {
     notePrices(changes)
-    reloaded(message)
+    setNotice('')
+    setError('')
+    load()
   }
 
   function close() {

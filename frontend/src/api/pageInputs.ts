@@ -123,7 +123,7 @@ export function clientItemSizesUsedInput(input: ClientItemSizesUsedInput): Clien
 
 export const beforeAfterPairInput = only<BeforeAfterPairInput>({ space: true, beforePhotoId: true, afterPhotoId: true })
 export const beforeAfterOrderInput = only<BeforeAfterOrderInput>({ pairIds: true })
-export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true, keepPrice: true })
+export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true, keepPrice: true, keepMargin: true, itemIds: true })
 export const handoverItemInput = only<HandoverItemInput>({ name: true, quantity: true, note: true, photoId: true })
 export const stopNoticeInput = only<StopNoticeInput>({ title: true, startsOn: true, endsOn: true, message: true, caseIds: true })
 export const stopNoticeSentInput = only<StopNoticeSentInput>({ caseId: true, assignmentId: true })

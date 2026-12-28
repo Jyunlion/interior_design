@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"math"
+)
 
 type PriceAdjustMode string
 
@@ -55,4 +58,19 @@ func (a PriceAdjustment) Apply(price int64) (adjusted int64, clamped bool) {
 		return roundDiv(scaled, 1000) * 10, false
 	}
 	return roundDiv(scaled, 100), false
+}
+
+func PriceKeepingMargin(price, cost, newCost int64) int64 {
+	if price <= 0 || cost <= 0 || newCost <= 0 || newCost == cost || price > (math.MaxInt64-cost)/newCost {
+		return price
+	}
+	kept := ceilDiv(price*newCost, cost)
+	if kept >= tenDollarRoundingFrom {
+		return ceilDiv(kept, 10) * 10
+	}
+	return kept
+}
+
+func ceilDiv(numerator, denominator int64) int64 {
+	return (numerator + denominator - 1) / denominator
 }
