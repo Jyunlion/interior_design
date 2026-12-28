@@ -80,8 +80,8 @@ func (s *Store) AdjustCatalogPrices(ctx context.Context, input CatalogPriceAdjus
 		}
 		now := s.timestamp()
 		for _, change := range result.Changes {
-			if _, err := tx.ExecContext(ctx, `UPDATE catalog_items SET unit_price = ?, unit_cost = ?, updated_at = ? WHERE id = ?`,
-				change.NewPrice, change.NewCost, now, change.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE catalog_items SET unit_price = ?, unit_cost = ?, updated_at = ?, `+datedWhenChanged+` WHERE id = ?`,
+				change.NewPrice, change.NewCost, now, change.NewPrice, now, change.NewCost, now, change.ID); err != nil {
 				return fmt.Errorf("adjust catalog price: %w", err)
 			}
 		}

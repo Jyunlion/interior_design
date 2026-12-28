@@ -224,7 +224,7 @@ func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOr
 	if err != nil {
 		return 0, fmt.Errorf("insert change order: %w", err)
 	}
-	return id, writeChangeOrderDetails(ctx, tx, caseID, id, input)
+	return id, writeChangeOrderDetails(ctx, tx, caseID, id, input, now)
 }
 
 func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrderInput) (ChangeOrder, error) {
@@ -255,7 +255,7 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if err := applyChangeOrderAmounts(ctx, tx, caseID, id, input.Items); err != nil {
 			return err
 		}
-		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
+		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input, s.timestamp()); err != nil {
 			return err
 		}
 		unparkChangeOrder(tx, id, s.timestamp())
@@ -294,7 +294,7 @@ func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selec
 	if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
 		return err
 	}
-	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
+	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}, ""); err != nil {
 		return err
 	}
 	if err := tx.execTogether(ctx, []statement{
@@ -384,8 +384,8 @@ func applyChangeOrderAmounts(ctx context.Context, tx *Tx, caseID, id int64, item
 	return nil
 }
 
-func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput) error {
-	if err := replaceItems(ctx, tx, ownerChangeOrder, id, input.Items); err != nil {
+func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput, now string) error {
+	if err := replaceChangeOrderItems(ctx, tx, id, input.Items, now); err != nil {
 		return err
 	}
 	tx.later(`UPDATE photos SET change_order_id = NULL WHERE change_order_id = ?`, id)
@@ -415,7 +415,7 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 			if err != nil {
 				return err
 			}
-			if err := learnCatalog(ctx, tx, caseID, items, now); err != nil {
+			if err := learnCatalog(ctx, tx, caseID, ownerChangeOrder, id, items, now); err != nil {
 				return err
 			}
 			if err := applyChangeOrderAmounts(ctx, tx, caseID, id, items); err != nil {

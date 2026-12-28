@@ -46,6 +46,6 @@
 - 額外新增 `POST /quotes/{id}/withdraw`、`POST /change-orders/{id}/withdraw`：已送出但業主未確認時可撤回修改，舊連結同時失效。
 - 「傳到 LINE」使用 LINE 官方文件的 URL scheme `https://line.me/R/share?text=`，手機上會開啟 LINE 選擇聊天對象，不需要官方帳號。
 - 後端可用 `STATIC_DIR` 直接提供前端 build，部署只需一個執行檔。
-- 項目庫在報價或變更單「送出」時自動學習（同工種、名稱、單位、規格視為同一項，單價更新為最新、使用次數 +1）。
+- 項目庫在報價或變更單「送出」時自動學習（同工種、名稱、單位、規格視為同一項，單價更新為最新，比項目庫早定的不學（[規則](2026-12-28-old-drafts-keep-new-prices.md)）、使用次數 +1）。
 - 進度連結只開放施工日誌照片；變更單照片只在該變更單的連結可看。
 - 付款節點開始請款後不能整批修改；核准的變更單會自動併入請款（[change-orders-into-payments](2026-12-10-change-orders-into-payments.md)）。
