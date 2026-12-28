@@ -121,6 +121,28 @@ func TestStandInListsTheSameTradeWithoutVisitsFirst(t *testing.T) {
 	}
 }
 
+func TestAskedCrewIsOfferedOnlyDaysTheCaseCanWork(t *testing.T) {
+	t.Parallel()
+	f := newStandInFixture(t)
+	ask := f.ask(f.first)[0]
+	offered := func() []string { return f.tc.anonymous().shareView(ask.ShareToken).CrewAsk.LaterDays }
+	want := []string{"2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14"}
+	if got := offered(); !slices.Equal(got, want) {
+		t.Fatalf("later days = %v, want %v", got, want)
+	}
+	for _, day := range want {
+		f.answer(ask, store.VisitAnswerInput{Answer: store.VisitAskOtherDates, StartsOn: day}, http.StatusOK)
+	}
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", f.caseID), map[string]any{"name": "王宅", "offWeekdays": []int{0, 6}, "extraOffDates": []string{"2026-12-14"}}, http.StatusOK, nil)
+	if got, want := offered(), []string{"2026-12-10", "2026-12-11", "2026-12-15"}; !slices.Equal(got, want) {
+		t.Fatalf("later days with closed days = %v, want %v", got, want)
+	}
+	f.act("choose", store.StandInChoiceInput{AskID: ask.ID}, http.StatusOK)
+	if got := offered(); got != nil {
+		t.Fatalf("a settled question still offers %v", got)
+	}
+}
+
 func TestAskedCrewAnswersWithoutSeeingTheCase(t *testing.T) {
 	t.Parallel()
 	f := newStandInFixture(t)

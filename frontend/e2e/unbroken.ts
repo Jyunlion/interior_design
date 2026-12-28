@@ -72,3 +72,25 @@ export async function textUnderToggle(page: Page): Promise<string[]> {
     return covered
   })
 }
+
+export async function cutOffDates(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const cut: string[] = []
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[type="date"]')) {
+      const width = input.getBoundingClientRect().width
+      const shown = input.style.cssText
+      input.style.cssText = 'width: max-content; min-width: 0; max-width: none; justify-self: start'
+      const needed = input.getBoundingClientRect().width
+      input.style.cssText = shown
+      if (needed > width + 1) {
+        cut.push(`${input.value} needs ${needed} of ${width}`)
+      }
+    }
+    for (const button of document.querySelectorAll<HTMLElement>('.share-page button, .share-page p')) {
+      if (/\d\/\d/.test(button.textContent ?? '') && button.scrollWidth > button.clientWidth + 1) {
+        cut.push(`${button.textContent} is wider than its box`)
+      }
+    }
+    return cut
+  })
+}

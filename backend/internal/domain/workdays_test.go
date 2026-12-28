@@ -91,6 +91,30 @@ func TestAddWorkingDaysSkipsOffDays(t *testing.T) {
 	}
 }
 
+func TestLaterDaysOffersEachWorkingDayOnce(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0}, false, nil)
+	cases := []struct {
+		name     string
+		calendar WorkCalendar
+		from     string
+		want     []string
+	}{
+		{"three days and next Monday", calendar, "2026-12-15", []string{"2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"}},
+		{"Monday is already one of the three", calendar, "2026-12-24", []string{"2026-12-26", "2026-12-28", "2026-12-29"}},
+		{"Monday is closed", NewWorkCalendar([]int{0}, false, []string{"2026-12-21"}), "2026-12-15", []string{"2026-12-16", "2026-12-17", "2026-12-18", "2026-12-22"}},
+		{"from a Sunday", calendar, "2026-12-13", []string{"2026-12-14", "2026-12-15", "2026-12-16"}},
+		{"nobody works that week", calendar, "2027-02-01", []string{"2027-02-02", "2027-02-03", "2027-02-11"}},
+	}
+	for _, tc := range cases {
+		if got, err := tc.calendar.LaterDays(tc.from); err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: LaterDays(%s) = %v, %v; want %v", tc.name, tc.from, got, err, tc.want)
+		}
+	}
+	if _, err := calendar.LaterDays("nope"); err == nil {
+		t.Error("want parse error")
+	}
+}
+
 func TestWorkingDaysBetweenAndEnd(t *testing.T) {
 	calendar := NewWorkCalendar([]int{0, 6}, false, []string{"2026-12-23"})
 	if got := calendar.WorkingDaysBetween("2026-12-21", "2026-12-27"); got != 3 {

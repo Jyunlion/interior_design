@@ -38,6 +38,20 @@ describe('CrewAskView', () => {
     await waitFor(() => expect(sent).toEqual([{ answer: 'other_dates', startsOn: '2027-01-04', note: '早上到' }]))
   })
 
+  it('offers later days in one tap and keeps the date input', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T17:00:00Z') })
+    render(<CrewAskView token="tok" sheet={{ ...sheet, startsOn: '2026-12-29', laterDays: ['2026-12-30', '2026-12-31', '2027-01-02', '2027-01-04'] }} onUpdated={onUpdated} />)
+    fireEvent.click(screen.getByRole('button', { name: '可以，但要改到…' }))
+    expect(screen.getByText('原訂 12/29（二），改到')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下週一 1/4（一）' }))
+    expect(screen.getByLabelText('哪天可以開始')).toHaveValue('2027-01-04')
+    fireEvent.click(screen.getByRole('button', { name: '晚 3 天 1/2（六）' }))
+    expect(screen.getByRole('button', { name: '晚 3 天 1/2（六）' })).toHaveAttribute('aria-pressed', 'true')
+    vi.useRealTimers()
+    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+    await waitFor(() => expect(sent).toEqual([{ answer: 'other_dates', startsOn: '2027-01-02', note: '' }]))
+  })
+
   it.each([
     ['chosen', '就麻煩您了'],
     ['filled', '這次已經找到人了，謝謝您'],

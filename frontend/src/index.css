@@ -5231,3 +5231,7 @@ html.share-large .items-table tfoot tr {
 .cost-markup__line b {
   color: var(--ink);
 }
+
+.share-page .grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.75rem), 1fr));
+}

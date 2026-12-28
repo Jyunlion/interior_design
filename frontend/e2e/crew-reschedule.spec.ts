@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.ts'
+import { cutOffDates } from './unbroken.ts'
 import { logIn, openCrewForm, openHome } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -59,6 +60,26 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
 
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const hero = crewPage.getByRole('region', { name: '進場資訊' })
+
+  await test.step('crew picks a later day with one tap, and large text cuts no date', async () => {
+    await crewPage.goto(crewLink)
+    await crewPage.getByRole('button', { name: '字放大' }).click()
+    await crewPage.getByRole('button', { name: '無法如期進場' }).click()
+    const form = crewPage.getByRole('form', { name: '無法如期進場' })
+    const nextDay = isoDayAfter(plannedStart, 1)
+    await form.getByRole('button', { name: `晚 1 天 ${shownDay(nextDay)}` }).click()
+    await expect(form.getByLabel('可以進場的日期')).toHaveValue(nextDay)
+    await form.getByLabel('完成日（選填）').fill(nextDay)
+    for (const size of ['large', 'normal']) {
+      for (const width of [360, 390]) {
+        await crewPage.setViewportSize({ width, height: 844 })
+        await expect.poll(() => cutOffDates(crewPage), `${size} text at ${width}`).toEqual([])
+        await expectNoSidewaysScroll(crewPage)
+      }
+      await crewPage.getByRole('button', { name: '字放大' }).click()
+    }
+    await crewPage.getByRole('button', { name: '字放大' }).click()
+  })
 
   await test.step('crew asks for a Sunday, takes the next working day instead and gives a reason', async () => {
     await crewPage.goto(crewLink)
