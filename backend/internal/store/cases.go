@@ -557,6 +557,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
 	summaryArgs = append(summaryArgs, upcomingWorkArgs(today, crewReadinessUntil(scope, today))...)
 	summaryArgs = append(summaryArgs, s.designStepsDueArgs()...)
+	summaryArgs = append(summaryArgs, unseenCrewContentArgs(today)...)
 	summaryArgs = append(summaryArgs, today)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)

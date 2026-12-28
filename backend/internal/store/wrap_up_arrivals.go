@@ -38,7 +38,7 @@ func (s *Store) crewsArrivingOn(ctx context.Context, day string) (crewsArriving,
 		`SELECT id, name, `+drawingSetWithVisits+`,`+drawingUpdatesColumn+`,`+unseenCrewContentColumn+` FROM `+realCases+` cases
 		 WHERE archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM `+siteVisits+` a
 			WHERE a.case_id = cases.id AND a.done_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ?)
-		 ORDER BY id`, []any{day, day},
+		 ORDER BY id`, append(unseenCrewContentArgs(day), day, day),
 		func(row rowScanner) error {
 			var caseID int64
 			var caseName string
