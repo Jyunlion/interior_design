@@ -1,4 +1,4 @@
-import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import type { CaseMargin, Expense, Payable, PayablePerson, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
 import { monthDay, formatDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { toCrew } from './myWords.ts'
@@ -57,17 +57,28 @@ export function withPercent(label: string, margin: Margin): string {
   return margin.percent === null ? label : `${label}（${margin.percent}%）`
 }
 
-export type PayeeDues = { payee: string; total: number; items: Payable[] }
+export type PayeeDues = { key: string; payee: string; total: number; items: Payable[]; person?: PayablePerson }
+
+const whoOf = ({ person, payee }: Payable) => ({ key: person?.key ?? payee, payee: person?.name ?? payee, person })
 
 export function payablesByPayee(payables: Payable[]): PayeeDues[] {
   const groups = new Map<string, PayeeDues>()
   for (const payable of payables) {
-    const group = groups.get(payable.payee) ?? { payee: payable.payee, total: 0, items: [] }
+    const who = whoOf(payable)
+    const group = groups.get(who.key) ?? { ...who, total: 0, items: [] }
     group.total += payable.amount
     group.items.push(payable)
-    groups.set(payable.payee, group)
+    groups.set(who.key, group)
   }
   return [...groups.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
+}
+
+export function namesakeText({ payee, items, person }: Pick<PayeeDues, 'payee' | 'items' | 'person'>): string {
+  if (!person?.namesakes) {
+    return ''
+  }
+  const works = [...new Set(items.map(({ caseName, trade }) => [caseName, trade].filter(Boolean).join('・')))]
+  return `不只一位叫${payee}，這是${works[0]}${works.length > 1 ? `等 ${works.length} 處` : ''}的那位`
 }
 
 export const payableNoteMaxChars = 20
@@ -86,13 +97,14 @@ export function payableMessage(dues: PayeeDues): string {
   return toCrew(dues.payee, ['目前還沒付給您的款項整理如下：', ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n'), undefined, '')
 }
 
-export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[]; byCash?: boolean }
+export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[]; byCash?: boolean; person?: PayablePerson }
 
-export function paidBatches(paid: Payable[]): PaidBatch[] {
-  const groups = new Map<string, PaidBatch>()
+export function paidBatches(paid: Payable[]): (PaidBatch & { key: string })[] {
+  const groups = new Map<string, PaidBatch & { key: string }>()
   for (const item of paid) {
-    const key = `${item.paidOn}\u0000${item.payee}`
-    const group = groups.get(key) ?? { payee: item.payee, paidOn: item.paidOn, total: 0, items: [] }
+    const who = whoOf(item)
+    const key = `${item.paidOn}|${who.key}`
+    const group = groups.get(key) ?? { ...who, key, paidOn: item.paidOn, total: 0, items: [] }
     group.total += item.amount
     group.items.push(item)
     groups.set(key, group)

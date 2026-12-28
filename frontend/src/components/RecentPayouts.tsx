@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { paidBatches } from '../lib/expenses.ts'
+import { namesakeText, paidBatches } from '../lib/expenses.ts'
 import type { Payable } from '../api/types.ts'
 import { formatNearDate } from '../lib/format.ts'
 import LaborReceiptLinks from './labor/LaborReceiptLinks.tsx'
@@ -13,7 +13,8 @@ function RecentPayouts({ paid, from, showPayee = true }: Props) {
   return (
     <ul className="group">
       {paidBatches(paid).map((batch) => {
-        const key = `${batch.paidOn}|${batch.payee}`
+        const { key } = batch
+        const which = showPayee && namesakeText(batch)
         return (
           <li key={key} className="group__item stack">
             <div className="row">
@@ -23,6 +24,7 @@ function RecentPayouts({ paid, from, showPayee = true }: Props) {
                   {showPayee && `${formatNearDate(batch.paidOn)} 付款，`}
                   {batch.items.length} 筆
                 </span>
+                {which && <span className="muted">{which}</span>}
               </span>
               <Money amount={batch.total} />
             </div>

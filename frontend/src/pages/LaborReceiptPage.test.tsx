@@ -55,6 +55,12 @@ describe('LaborReceiptPage', () => {
     vi.unstubAllGlobals()
   })
 
+  it('warns when only the name says the payments belong to one person', async () => {
+    serve(() => ({ ...draft, name: '陳師傅', nameOnly: true }))
+    open('/money/labor-receipts/new?expense=1')
+    expect(await screen.findByText('陳師傅不在通訊錄，這幾筆只看名字算成同一位。不是同一位就取消勾選，另外開一張。')).toBeInTheDocument()
+  })
+
   it('puts the whole payment on one sheet, leaves the deductions blank and prints once it is saved', async () => {
     const calls = serve(({ method, path }) => (method === 'POST' || path.endsWith('/9') ? saved : draft))
     open('/money/labor-receipts/new?expense=1')

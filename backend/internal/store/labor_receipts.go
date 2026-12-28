@@ -36,6 +36,10 @@ type LaborReceiptChoice struct {
 	payee string
 }
 
+func (choice LaborReceiptChoice) place() domain.WorkPlace {
+	return domain.WorkPlace{CaseID: choice.CaseID, Trade: choice.Trade}
+}
+
 type LaborReceiptLine struct {
 	ExpenseID int64  `json:"expenseId"`
 	Amount    int64  `json:"amount"`
@@ -60,6 +64,8 @@ type LaborReceiptDesk struct {
 	PaidOn  string               `json:"paidOn"`
 	Choices []LaborReceiptChoice `json:"choices"`
 	Receipt *LaborReceipt        `json:"receipt"`
+
+	NameOnly bool `json:"nameOnly,omitempty"`
 }
 
 type LaborReceiptInput struct {
@@ -132,38 +138,44 @@ func (input LaborReceiptInput) total() int64 {
 }
 
 func (s *Store) LaborReceiptDraft(ctx context.Context, expenseID int64) (LaborReceiptDesk, error) {
-	var payee, paidOn string
+	payment := laborPayment{places: make([]domain.WorkPlace, 1)}
+	place := &payment.places[0]
 	var paid bool
 	err := s.db.QueryRowContext(ctx,
-		`SELECT e.payee, COALESCE(e.paid_on, ''), e.paid = 1 FROM case_expenses e WHERE e.id = ? AND `+notOfSample("e.case_id"), expenseID).Scan(&payee, &paidOn, &paid)
+		`SELECT e.payee, e.case_id, e.trade, COALESCE(e.paid_on, ''), e.paid = 1 FROM case_expenses e WHERE e.id = ? AND `+notOfSample("e.case_id"), expenseID).Scan(&payment.payee, &place.CaseID, &place.Trade, &payment.paidOn, &paid)
 	if err != nil {
 		return LaborReceiptDesk{}, notFoundIfNoRows(err)
 	}
-	if !paid || paidOn == "" {
+	if !paid || payment.paidOn == "" {
 		return LaborReceiptDesk{}, fmt.Errorf("%w: only a paid expense gets a labor receipt", ErrWrongState)
 	}
-	return s.laborReceiptDesk(ctx, payee, paidOn, 0)
+	return s.laborReceiptDesk(ctx, payment, 0)
 }
 
-func (s *Store) laborReceiptDesk(ctx context.Context, payee, paidOn string, receiptID int64) (LaborReceiptDesk, error) {
-	desk := LaborReceiptDesk{PaidOn: paidOn, Choices: []LaborReceiptChoice{}}
+func (s *Store) laborReceiptDesk(ctx context.Context, payment laborPayment, receiptID int64) (LaborReceiptDesk, error) {
+	desk := LaborReceiptDesk{PaidOn: payment.paidOn, Choices: []LaborReceiptChoice{}}
 	var book domain.PayeeBook
 	var paidThatDay []LaborReceiptChoice
 	err := s.Together(ctx,
 		readInto(&desk.Studio, s.GetStudio),
 		readInto(&book, s.crewPayeeBook),
-		readInto(&paidThatDay, func(ctx context.Context) ([]LaborReceiptChoice, error) { return s.paidWithoutInvoice(ctx, paidOn) }))
+		readInto(&paidThatDay, func(ctx context.Context) ([]LaborReceiptChoice, error) {
+			return s.paidWithoutInvoice(ctx, payment.paidOn)
+		}))
 	if err != nil {
 		return LaborReceiptDesk{}, err
 	}
-	desk.Name, _ = personOf(book, payee)
-	person := book.PersonKey(payee)
+	desk.Name, _ = personOf(book, payment.payee)
+	persons := payment.persons(book)
+	places := []domain.WorkPlace{}
 	for _, choice := range paidThatDay {
 		onThisReceipt := receiptID != 0 && choice.LaborReceipt != nil && choice.LaborReceipt.ID == receiptID
-		if onThisReceipt || book.PersonKey(choice.payee) == person {
+		if onThisReceipt || persons[book.PersonKeyAt(choice.payee, choice.place())] {
 			desk.Choices = append(desk.Choices, choice)
+			places = append(places, choice.place())
 		}
 	}
+	desk.NameOnly = book.SameByNameOnly(payment.payee, places)
 	return desk, nil
 }
 
@@ -194,7 +206,7 @@ func (s *Store) LaborReceiptDesk(ctx context.Context, id int64) (LaborReceiptDes
 	if err != nil {
 		return LaborReceiptDesk{}, err
 	}
-	desk, err := s.laborReceiptDesk(ctx, payment.payee, payment.paidOn, id)
+	desk, err := s.laborReceiptDesk(ctx, payment, id)
 	desk.Receipt = &receipt
 	return desk, err
 }
@@ -202,6 +214,15 @@ func (s *Store) LaborReceiptDesk(ctx context.Context, id int64) (LaborReceiptDes
 type laborPayment struct {
 	payee  string
 	paidOn string
+	places []domain.WorkPlace
+}
+
+func (payment laborPayment) persons(book domain.PayeeBook) map[string]bool {
+	persons := map[string]bool{}
+	for _, place := range payment.places {
+		persons[book.PersonKeyAt(payment.payee, place)] = true
+	}
+	return persons
 }
 
 func (s *Store) laborReceipt(ctx context.Context, id int64) (LaborReceipt, laborPayment, error) {
@@ -209,7 +230,7 @@ func (s *Store) laborReceipt(ctx context.Context, id int64) (LaborReceipt, labor
 	var payment laborPayment
 	var listed int64
 	err := eachRow(ctx, s.db, "labor receipt",
-		`SELECT r.id, r.name, r.paid_on, r.total, r.withholding, r.supplement, r.returned_at, x.expense_id, x.amount, x.work, e.payee, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END
+		`SELECT r.id, r.name, r.paid_on, r.total, r.withholding, r.supplement, r.returned_at, x.expense_id, x.amount, x.work, e.payee, e.case_id, e.trade, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END
 		 FROM labor_receipts r JOIN labor_receipt_expenses x ON x.receipt_id = r.id JOIN case_expenses e ON e.id = x.expense_id
 		 WHERE r.id = ? ORDER BY e.spent_on, e.id`, []any{id},
 		func(row rowScanner) error {
@@ -217,12 +238,14 @@ func (s *Store) laborReceipt(ctx context.Context, id int64) (LaborReceipt, labor
 			var returnedAt sql.NullString
 			var amount int64
 			var paidOn string
+			var place domain.WorkPlace
 			if err := row.Scan(&receipt.ID, &receipt.Name, &receipt.PaidOn, &receipt.Total, &receipt.Withholding, &receipt.Supplement, &returnedAt,
-				&line.ExpenseID, &line.Amount, &line.Work, &payment.payee, &amount, &paidOn); err != nil {
+				&line.ExpenseID, &line.Amount, &line.Work, &payment.payee, &place.CaseID, &place.Trade, &amount, &paidOn); err != nil {
 				return err
 			}
 			receipt.ReturnedAt = parseTime(returnedAt)
 			receipt.Lines = append(receipt.Lines, line)
+			payment.places = append(payment.places, place)
 			receipt.Changed = receipt.Changed || amount != line.Amount || paidOn != receipt.PaidOn
 			if payment.paidOn == "" {
 				payment.paidOn = paidOn
@@ -261,7 +284,7 @@ func (s *Store) saveLaborReceipt(ctx context.Context, id int64, input LaborRecei
 		return LaborReceiptDesk{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		paidOn, err := lockSamePayment(ctx, tx, book, input.Lines)
+		paidOn, err := lockSamePayment(ctx, tx, book, id, input.Lines)
 		if err != nil {
 			return err
 		}
@@ -279,38 +302,62 @@ func (s *Store) saveLaborReceipt(ctx context.Context, id int64, input LaborRecei
 	return s.LaborReceiptDesk(ctx, id)
 }
 
-func lockSamePayment(ctx context.Context, tx *Tx, book domain.PayeeBook, lines []LaborReceiptLine) (string, error) {
+type receiptPayment struct {
+	id      int64
+	payee   string
+	place   domain.WorkPlace
+	amount  int64
+	paidOn  string
+	open    bool
+	already bool
+}
+
+func lockSamePayment(ctx context.Context, tx *Tx, book domain.PayeeBook, receiptID int64, lines []LaborReceiptLine) (string, error) {
 	amounts := map[int64]int64{}
 	ids := []int64{}
 	for _, line := range lines {
 		amounts[line.ExpenseID] = line.Amount
 		ids = append(ids, line.ExpenseID)
 	}
-	found := 0
-	person, paidOn := "", ""
+	payments := []receiptPayment{}
 	err := eachRow(ctx, tx, "payment of a labor receipt",
-		`SELECT e.id, e.payee, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END, btrim(e.invoice_no) <> ''
-		 FROM case_expenses e WHERE e.id = ANY(?) AND `+notOfSample("e.case_id")+` ORDER BY e.id FOR UPDATE`, []any{ids},
+		`SELECT e.id, e.payee, e.case_id, e.trade, e.amount, CASE WHEN e.paid = 1 THEN COALESCE(e.paid_on, '') ELSE '' END, btrim(e.invoice_no) = '',
+		   EXISTS (SELECT 1 FROM labor_receipt_expenses x WHERE x.expense_id = e.id AND x.receipt_id = ?)
+		 FROM case_expenses e WHERE e.id = ANY(?) AND `+notOfSample("e.case_id")+` ORDER BY e.id FOR UPDATE`, []any{receiptID, ids},
 		func(row rowScanner) error {
-			var id, amount int64
-			var payee, day string
-			var invoiced bool
-			if err := row.Scan(&id, &payee, &amount, &day, &invoiced); err != nil {
-				return err
-			}
-			if found == 0 {
-				person, paidOn = book.PersonKey(payee), day
-			}
-			if amount != amounts[id] || day == "" || day != paidOn || invoiced || book.PersonKey(payee) != person {
-				return fmt.Errorf("%w: a payment of this labor receipt was changed", ErrWrongState)
-			}
-			found++
-			return nil
+			var payment receiptPayment
+			err := row.Scan(&payment.id, &payment.payee, &payment.place.CaseID, &payment.place.Trade, &payment.amount, &payment.paidOn, &payment.open, &payment.already)
+			payments = append(payments, payment)
+			return err
 		})
-	if err == nil && found != len(lines) {
-		err = fmt.Errorf("%w: a payment of this labor receipt was changed", ErrWrongState)
+	if err != nil {
+		return "", err
 	}
-	return paidOn, err
+	asWritten := func(payment receiptPayment) bool {
+		return payment.open && payment.paidOn != "" && payment.paidOn == payments[0].paidOn && payment.amount == amounts[payment.id]
+	}
+	if len(payments) != len(lines) || !allMatch(payments, asWritten) || !toOnePerson(book, payments) {
+		return "", fmt.Errorf("%w: a payment of this labor receipt was changed", ErrWrongState)
+	}
+	return payments[0].paidOn, nil
+}
+
+func allMatch(payments []receiptPayment, matches func(receiptPayment) bool) bool {
+	return !slices.ContainsFunc(payments, func(payment receiptPayment) bool { return !matches(payment) })
+}
+
+func toOnePerson(book domain.PayeeBook, payments []receiptPayment) bool {
+	known := slices.DeleteFunc(slices.Clone(payments), func(payment receiptPayment) bool { return !payment.already })
+	if len(known) == 0 {
+		known = payments[:1]
+	}
+	persons := map[string]bool{}
+	for _, payment := range known {
+		persons[book.PersonKeyAt(payment.payee, payment.place)] = true
+	}
+	return allMatch(payments, func(payment receiptPayment) bool {
+		return book.PersonKey(payment.payee) == book.PersonKey(payments[0].payee) && persons[book.PersonKeyAt(payment.payee, payment.place)]
+	})
 }
 
 func checkNoOtherReceipt(ctx context.Context, tx *Tx, id int64, lines []LaborReceiptLine) error {
