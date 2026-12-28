@@ -21,7 +21,7 @@ function Prompt({ caseData }: { caseData: Case }) {
   const ignore = () => undefined
   return (
     <>
-      <CaseAlerts alerts={alerts} openSection={null} onOpenSection={ignore} onCloseSection={ignore} onShowTab={ignore} />
+      <CaseAlerts alerts={alerts} urgent={[]} openSection={null} onOpenSection={ignore} onCloseSection={ignore} onShowTab={ignore} />
       <SettlementPrompt caseData={caseData} onAlerts={report} />
     </>
   )

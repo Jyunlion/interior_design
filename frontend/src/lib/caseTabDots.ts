@@ -1,5 +1,6 @@
 import { leadingAlerts, type CaseAlert } from './caseAlerts.ts'
 import { resolveCaseTab, type CaseTabKey, type CaseTabTarget } from './caseTabs.ts'
+import type { TaskGroup } from './taskOrder.ts'
 
 type Place = { tab: CaseTabKey; view: CaseTabTarget }
 
@@ -26,8 +27,8 @@ function placeOf({ opens }: CaseAlert): Place | null {
 
 export type CaseDots = { tab: (key: CaseTabKey) => string; view: (key: CaseTabTarget) => string }
 
-export function caseDots(alerts: CaseAlert[], today: string): CaseDots {
-  const leading = leadingAlerts(alerts, today).map((alert) => ({ title: alert.title, place: placeOf(alert) }))
+export function caseDots(alerts: CaseAlert[], urgent: readonly TaskGroup[], today: string): CaseDots {
+  const leading = leadingAlerts(alerts, urgent, today).map((alert) => ({ title: alert.title, place: placeOf(alert) }))
   const about = (here: (place: Place) => boolean) => {
     const [first, ...others] = leading.filter(({ place }) => place && here(place))
     return first ? `先處理：${first.title}${others.length > 0 ? `，另有 ${others.length} 件` : ''}` : ''

@@ -1,17 +1,15 @@
 import type { Case, CaseSummary } from '../api/types.ts'
-import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
+import { clientTodosWaiting, waitingClientAnchor } from './attention.ts'
 import { alertTiming, type CaseAlert } from './caseAlerts.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
-import { rescheduleDay, untoldDatesDay } from './crewDatesPending.ts'
-import { standInAnswersDay } from './standInAnswers.ts'
+import { dueDay, siteDay } from './caseUrgency.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
-import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
+import { delayRiskSummary } from './delayRisk.ts'
 import { unseenByCrews, unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
-import { permitNotice } from './permit.ts'
-import { finishOverdueDays } from './plannedDates.ts'
-import { pressingDay } from './taskRank.ts'
+import { permitWarning } from './permitWarning.ts'
+import { daysPastFinish } from './plannedDates.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
 import { waitedDays, waitedText } from './waitingSince.ts'
@@ -203,7 +201,6 @@ function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
       like: 'drawingUpdates',
       dueOn: working ? today : soonest,
       timing: working ? '施工中' : `${formatDay(soonest)}進場`,
-      siteDay: pressingDay(unseen.map(({ startsOn }) => startsOn), today),
     },
   ]
 }
@@ -225,18 +222,15 @@ function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
     like: 'crewReadiness',
     dueOn: crews[0].startsOn,
     timing: enteringText(crews[0].startsOn, today),
-    siteDay: pressingDay(crews.map(({ startsOn }) => startsOn), today),
   }))
 }
 
-function crewDayAlert(focus: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold', dayOf: typeof rescheduleDay): AlertSource {
-  return (caseData, today) => {
-    const day = dayOf(caseData.summary, today)
-    return countedAlert(focus, { dueOn: day, siteDay: day })(caseData, today).map((alert) => ({ ...alert, timing: alertTiming(alert, today) }))
-  }
+function crewDayAlert(focus: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold'): AlertSource {
+  return (caseData, today) =>
+    countedAlert(focus, { dueOn: dueDay(focus, caseData, today) })(caseData, today).map((alert) => ({ ...alert, timing: alertTiming(alert, today) }))
 }
 
-function delayRiskAlert(caseData: Case): CaseAlert[] {
+function delayRiskAlert(caseData: Case, today: string): CaseAlert[] {
   const risks = caseData.summary.delayRisks ?? []
   return onlyWhen(risks.length, () => ({
     key: 'delayRisk',
@@ -244,11 +238,11 @@ function delayRiskAlert(caseData: Case): CaseAlert[] {
     note: delayRiskSummary(risks),
     opens: { to: focusPath(caseData, 'delayRisk') },
     like: 'delayRisk',
-    dueOn: delayRiskDay(risks),
+    dueOn: dueDay('delayRisk', caseData, today),
   }))
 }
 
-function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
+function selectionOrderAlert(caseData: Case): CaseAlert[] {
   const due = caseData.summary.selectionsToOrder ?? []
   if (due.length === 0) {
     return []
@@ -263,7 +257,6 @@ function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
       like: 'selectionsToOrder',
       dueOn: orderBy || crewStartsOn,
       timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
-      siteDay: pressingDay(due.map((selection) => selection.crewStartsOn), today),
     },
   ]
 }
@@ -331,14 +324,14 @@ function invoiceAlert({ summary }: Case): CaseAlert[] {
 }
 
 function waitingClientAlert(focus: TodayFocus): AlertSource {
-  return ({ summary }, today) => onlyWhen(focusCounts[focus](summary, today), () => ({ ...waitingClientRow(summary), like: focus }))
+  return ({ summary }, today) => onlyWhen(focusCounts[focus](summary, today), () => ({ ...waitingClientRow(summary, today), like: focusCounts.clientLate(summary, today) > 0 ? 'clientLate' : focus }))
 }
 
-function waitingClientRow(summary: CaseSummary): CaseAlert {
+function waitingClientRow(summary: CaseSummary, today: string): CaseAlert {
   const waiting = clientTodosWaiting(summary)
   const unsent = unsentInSummaries([summary])
   const unsentNotes = unsentParts(unsent)
-  const reminds = remindCount(summary) + drawingRemindCount(summary)
+  const reminds = remindCount(summary, today) + drawingRemindCount(summary)
   const overdue = summary.overdueClientTodos ?? 0
   return {
     key: 'waitingClient',
@@ -355,9 +348,9 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewIssuesWaiting: countedAlert('crewIssuesWaiting'),
   crewChangeDrafts: countedAlert('crewChangeDrafts'),
   crewResults: countedAlert('crewResults'),
-  crewReschedules: crewDayAlert('crewReschedules', rescheduleDay),
-  standInAnswers: crewDayAlert('standInAnswers', standInAnswersDay),
-  crewDatesUntold: crewDayAlert('crewDatesUntold', untoldDatesDay),
+  crewReschedules: crewDayAlert('crewReschedules'),
+  standInAnswers: crewDayAlert('standInAnswers'),
+  crewDatesUntold: crewDayAlert('crewDatesUntold'),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,
   billing: billingReadyAlert,
@@ -397,7 +390,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   overduePayments: overduePaymentsAlert,
   transferReports: transferReportsAlert,
   clientLate: waitingClientAlert('clientLate'),
-  todos: overdueTodosAlert,
+  todos: dueTodosAlert,
   crewRequests: crewRequestsAlert,
   crewReports: crewReportsAlert,
   defectReports: countedAlert('defectReports', { timing: '等你回覆' }),
@@ -411,8 +404,8 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   profitDrop: countedAlert('profitDrop'),
 }
 
-function otherWaitingAlert({ summary }: Case): CaseAlert[] {
-  return onlyWhen(clientTodosWaiting(summary), () => waitingClientRow(summary))
+function otherWaitingAlert({ summary }: Case, today: string): CaseAlert[] {
+  return onlyWhen(clientTodosWaiting(summary), () => waitingClientRow(summary, today))
 }
 
 function crewRequestsAlert({ summary }: Case): CaseAlert[] {
@@ -420,20 +413,21 @@ function crewRequestsAlert({ summary }: Case): CaseAlert[] {
     key: 'crewRequests',
     title: `師傅要的東西 ${summary.openCrewRequests} 項`,
     opens: { section: crewRequestsAnchor },
-    siteDay: summary.nextCrewRequest?.neededOn,
     like: 'crewRequests',
     until: crewRequestsAnchor,
   }))
 }
 
-function overdueTodosAlert({ summary }: Case): CaseAlert[] {
-  return onlyWhen(summary.overdueTodos, () => ({
-    key: 'overdueTodos',
-    title: `待辦 ${summary.overdueTodos} 件`,
+function dueTodosAlert({ summary }: Case, today: string): CaseAlert[] {
+  const late = Boolean(summary.overdueTodos)
+  return onlyWhen(summary.todosDue, () => ({
+    key: 'dueTodos',
+    title: `待辦 ${summary.todosDue} 件`,
     opens: { section: caseTodosAnchor },
     like: 'todos',
-    overdue: true,
-    timing: '已逾期',
+    dueOn: late ? undefined : today,
+    overdue: late,
+    timing: late ? '已逾期' : undefined,
     until: caseTodosAnchor,
   }))
 }
@@ -447,8 +441,7 @@ function punchAlert({ summary }: Case): CaseAlert[] {
 }
 
 function lateFinishAlert(caseData: Case, today: string): CaseAlert[] {
-  const late = finishOverdueDays(caseData, today) > 0 && !caseData.summary.delayRisks?.length
-  return onlyWhen(late, () => ({ key: 'lateFinish', title: '超過預計完工日', opens: { tab: 'schedule' }, like: 'lateFinish', dueOn: caseData.finishOn }))
+  return onlyWhen(daysPastFinish(caseData, today), () => ({ key: 'lateFinish', title: '超過預計完工日', opens: { tab: 'schedule' }, like: 'lateFinish', dueOn: caseData.finishOn }))
 }
 
 function crewReportsAlert({ summary }: Case): CaseAlert[] {
@@ -482,9 +475,8 @@ function depositDatesAlert({ summary }: Case): CaseAlert[] {
 }
 
 function permitAlert(caseData: Case): CaseAlert[] {
-  const stage = caseStage(caseData)
-  const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
-  return caseData.needsPermit && notice.warning ? [{ key: 'permit', title: notice.text, opens: { to: `/cases/${caseData.id}/edit` }, like: 'permit', timing: '更新進度' }] : []
+  const title = permitWarning(caseData)
+  return onlyWhen(title, () => ({ key: 'permit', title, opens: { to: `/cases/${caseData.id}/edit` }, like: 'permit', timing: '更新進度' }))
 }
 
 function changeTotalAlert({ summary }: Case): CaseAlert[] {
@@ -497,6 +489,11 @@ const caseOnlyAlerts: readonly AlertSource[] = [otherWaitingAlert]
 
 const summarySources: readonly AlertSource[] = [...Object.values(homeTaskAlerts).filter((source) => typeof source === 'function'), ...caseOnlyAlerts]
 
+function withDays(alert: CaseAlert, caseData: Case, today: string): CaseAlert {
+  const onSite = alert.like && siteDay(alert.like, caseData, today, casePageReadiness)
+  return withWait(onSite ? { ...alert, siteDay: onSite } : alert, caseData.summary, today)
+}
+
 function withWait(alert: CaseAlert, summary: CaseSummary, today: string): CaseAlert {
   const waitingDays = waitedDays(summary, alert.like, today)
   return waitingDays ? { ...alert, waitingDays, timing: alert.timing ?? waitedText(waitingDays, false) } : alert
@@ -504,5 +501,5 @@ function withWait(alert: CaseAlert, summary: CaseSummary, today: string): CaseAl
 
 export function caseSummaryAlerts(caseData: Case, today = todayInTaipei()): CaseAlert[] {
   const alerts = summarySources.flatMap((source) => source(caseData, today)).filter((alert) => !caseData.archivedAt || !alert.until)
-  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index).map((alert) => withWait(alert, caseData.summary, today))
+  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index).map((alert) => withDays(alert, caseData, today))
 }

@@ -23,6 +23,10 @@ export function groupActivities(activities: Activity[]): ActivityGroup[] {
 
 type ListedKinds = { kinds: ActivityKind[]; waiting: (summary: CaseSummary) => number | undefined }
 
+function optionsToRedo({ crewReadiness = [] }: CaseSummary): number {
+  return new Set(crewReadiness.flatMap(({ gaps }) => gaps).flatMap(({ kind, names }) => (kind === 'selection_options' ? (names ?? []) : []))).size
+}
+
 const listedAbove: ListedKinds[] = [
   { kinds: ['crew_claim'], waiting: (s) => s.pendingCrewClaims },
   { kinds: ['crew_request'], waiting: (s) => s.openCrewRequests },
@@ -35,20 +39,29 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['transfer_reported'], waiting: (s) => s.pendingTransferReports },
   { kinds: ['defect_reported'], waiting: (s) => s.openDefectReports },
   { kinds: ['repair_reported'], waiting: (s) => s.openRepairs },
-  { kinds: ['selections_rejected'], waiting: (s) => s.selectionsToRedo },
+  { kinds: ['selections_rejected'], waiting: (s) => (s.selectionsToRedo ?? 0) + optionsToRedo(s) },
   { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked', 'lights_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['proposal_change_asked'], waiting: (s) => s.proposalsAsked?.length },
   { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => s.crewResultsToTell?.length },
 ]
 
+const answeredSelections: readonly ActivityKind[] = ['selections_confirmed', 'selections_kept']
+
+export function answersSelections({ kind }: Activity): boolean {
+  return answeredSelections.includes(kind)
+}
+
 export type SplitActivity = { waiting: Activity[]; others: Activity[] }
 
-export function splitListed(activities: Activity[], cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): SplitActivity {
+export function splitListed({ activities, since }: { activities: Activity[]; since: string }, cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): SplitActivity {
   const summaries = new Map(cases.map(({ id, summary }) => [id, summary]))
   const counted = new Map<string, number>()
   const stillWaits = (activity: Activity) => {
     if (activity.kind === 'intake_submitted') {
       return waitingIntakes.includes(activity.intakeId ?? 0)
+    }
+    if (answersSelections(activity)) {
+      return activity.at >= since
     }
     const summary = summaries.get(activity.caseId)
     const index = listedAbove.findIndex(({ kinds }) => kinds.includes(activity.kind))

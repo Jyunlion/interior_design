@@ -1,6 +1,5 @@
 import { selectionPricesLabel } from './selectionPrices.ts'
 import type { BorrowedDue, Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
-import { caseStage } from './attention.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { unsentDetail, unsentInSummaries, unsentTitle } from './unsentShares.ts'
 import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
@@ -8,8 +7,8 @@ import { leadsPath, leadTitle } from './leads.ts'
 import { borrowedPath } from './borrowedPath.ts'
 import { delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewWeekPath } from './crewWeek.ts'
-import { permitNotice } from './permit.ts'
-import { finishOverdueDays } from './plannedDates.ts'
+import { permitWarning } from './permitWarning.ts'
+import { daysPastFinish } from './plannedDates.ts'
 import { homeReadiness, readinessCaseList, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { dueSelectionTitle, dueSelectionTiming } from './selectionDecisions.ts'
 import { unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
@@ -165,17 +164,12 @@ export function samplesTask(due: BorrowedDue[], today: string): TodayTask {
   return { key: 'samplesDue', label: `該還樣品 ${due.length} 家`, detail: caseNames(due.map(({ vendor }) => ({ name: vendor })), '家'), to: borrowedPath }
 }
 
-export function permitDue(c: Case): string {
-  const stage = caseStage(c)
-  const notice = permitNotice(c.permitStage, stage === 'building', stage === 'done')
-  if (!c.needsPermit || !notice.warning) {
-    return ''
-  }
-  return c.permitStage === 'approved' ? '待申請竣工查驗' : '尚未取得裝修許可'
+function permitDue(c: Case): string {
+  return permitWarning(c) && (c.permitStage === 'approved' ? '待申請竣工查驗' : '尚未取得裝修許可')
 }
 
 function lateFinishTasks(cases: Case[], today: string): TodayTask[] {
-  const late = cases.map((c) => ({ c, days: c.summary.delayRisks?.length ? 0 : finishOverdueDays(c, today) })).filter(({ days }) => days > 0)
+  const late = cases.map((c) => ({ c, days: daysPastFinish(c, today) })).filter(({ days }) => days > 0)
   if (late.length === 0) {
     return []
   }

@@ -2,12 +2,14 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { alertOverdue, alertTiming, splitCaseAlerts, type CaseAlert, type CaseSection } from '../../lib/caseAlerts.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import type { TaskGroup } from '../../lib/taskOrder.ts'
 import { isStandstill } from '../../lib/taskRank.ts'
 import Money from '../Money.tsx'
 import '../../styles/case-alerts.css'
 
 type Props = {
   alerts: CaseAlert[]
+  urgent: readonly TaskGroup[]
   startUnfolded?: boolean
   openSection: CaseSection | null
   onOpenSection: (section: CaseSection) => void
@@ -15,7 +17,7 @@ type Props = {
   onShowTab: (tab: string) => void
 }
 
-type RowProps = Omit<Props, 'alerts' | 'startUnfolded'> & { alert: CaseAlert; today: string; brief: boolean }
+type RowProps = Omit<Props, 'alerts' | 'urgent' | 'startUnfolded'> & { alert: CaseAlert; today: string; brief: boolean }
 
 function AlertRow({ alert, today, brief, openSection, onOpenSection, onCloseSection, onShowTab }: RowProps) {
   const { opens } = alert
@@ -62,13 +64,13 @@ function AlertRow({ alert, today, brief, openSection, onOpenSection, onCloseSect
   )
 }
 
-function CaseAlerts({ alerts, startUnfolded = false, ...actions }: Props) {
+function CaseAlerts({ alerts, urgent, startUnfolded = false, ...actions }: Props) {
   const [unfolded, setUnfolded] = useState(startUnfolded)
   const today = todayInTaipei()
   if (alerts.length === 0) {
     return null
   }
-  const { all, shown, folded, foldedUrgent } = splitCaseAlerts(alerts, today)
+  const { all, shown, folded, foldedUrgent } = splitCaseAlerts(alerts, urgent, today)
   const rows = unfolded ? all : shown
   return (
     <section className="case-alerts" aria-label="這個案件要處理的事">

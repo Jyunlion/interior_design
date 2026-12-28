@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { crewPayExpense, expensePrefill } from './expensePrefill.ts'
+import { crewPayExpense } from './crewPayExpense.ts'
+import { expensePrefill } from './expensePrefill.ts'
 
 describe('expensePrefill', () => {
   it('opens nothing without a payee or the add flag', () => {

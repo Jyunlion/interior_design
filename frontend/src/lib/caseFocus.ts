@@ -35,11 +35,11 @@ export function clientItemsDueCount(summary: CaseSummary): number {
   return summary.clientItemsDue ?? 0
 }
 
-export function remindCount(summary: CaseSummary): number {
-  const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
-  const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
-  const cabinets = readinessCovers(summary, 'cabinets') ? (summary.cabinetRemindsDue ?? 0) : 0
-  const lights = readinessCovers(summary, 'lights') ? (summary.lightRemindsDue ?? 0) : 0
+export function remindCount(summary: CaseSummary, today = todayInTaipei()): number {
+  const selections = readinessCovers(summary, 'selections', today) ? (summary.selectionRemindsDue ?? 0) : 0
+  const outlets = readinessCovers(summary, 'outlets', today) ? (summary.outletRemindsDue ?? 0) : 0
+  const cabinets = readinessCovers(summary, 'cabinets', today) ? (summary.cabinetRemindsDue ?? 0) : 0
+  const lights = readinessCovers(summary, 'lights', today) ? (summary.lightRemindsDue ?? 0) : 0
   return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets - lights)
 }
 
@@ -71,7 +71,7 @@ function clientDeadlines(summary: CaseSummary, today: string): { count: number; 
 }
 
 export function clientLateCount(summary: CaseSummary, today = todayInTaipei()): number {
-  return Math.min(remindCount(summary), clientDeadlines(summary, today).reduce((sum, { count }) => sum + count, 0))
+  return Math.min(remindCount(summary, today), clientDeadlines(summary, today).reduce((sum, { count }) => sum + count, 0))
 }
 
 export function laterDecisions(summary: CaseSummary, today: string): string {
@@ -79,7 +79,7 @@ export function laterDecisions(summary: CaseSummary, today: string): string {
 }
 
 function decisionsToRemind(summary: CaseSummary, today: string): string {
-  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections') ? dueDecisionText(summary.selectionDecisions, today) : ''
+  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections', today) ? dueDecisionText(summary.selectionDecisions, today) : ''
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
@@ -227,7 +227,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   delayRisk: delayRiskCount,
   crewReadiness: (summary, today) => homeReadiness(summary, today).length,
   warrantyCheckin: warrantyCheckinDueCount,
-  remind: (summary, today) => remindCount(summary) - clientLateCount(summary, today),
+  remind: (summary, today) => remindCount(summary, today) - clientLateCount(summary, today),
   drawings: drawingRemindCount,
   crewClaims: crewClaimCount,
   crewPrices: (summary) => summary.crewPricesBack ?? 0,

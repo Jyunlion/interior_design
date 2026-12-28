@@ -44,8 +44,8 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets' | 'lights'): boolean {
-  return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets' | 'lights', today = todayInTaipei()): boolean {
+  return (summary.crewReadiness ?? []).some((crew) => startsSoon(crew.startsOn, today) && crew.gaps.some((gap) => gap.kind === kind))
 }
 
 function countOf(gaps: ReadinessGap[], kind: GapKind): number {

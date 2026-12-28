@@ -819,6 +819,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ExpenseTotal = 0
 	summary.RefundedTotal = 0
 	summary.OverdueTodos = 0
+	summary.TodosDue = 0
 	summary.OpenRepairs = 0
 	summary.OpenDefectReports = 0
 	summary.ChangeReplyOverdue = 0

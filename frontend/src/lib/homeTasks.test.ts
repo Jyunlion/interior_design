@@ -273,7 +273,7 @@ describe('counts agree', () => {
   const tasks = homeTasks({ cases }, today)
 
   it('the group waiting on clients is the sum of what each card says', () => {
-    const cards = cases.map((c) => caseCounts(tasks, c))
+    const cards = cases.map((c) => caseCounts(c, today))
     expect(cards.map(({ waiting }) => waiting)).toEqual([12, 3, 2])
     expect(laterGroups(tasks, cases).find(({ place }) => place === 'client')?.count).toBe(17)
   })
@@ -286,8 +286,8 @@ describe('counts agree', () => {
       ['其他提醒', 5],
     ])
     expect(urgentTasks(tasks).map(({ group }) => group)).toEqual(['billing'])
-    expect(caseCounts(tasks, cases[0])).toEqual({ urgent: 1, waiting: 12, later: 2 })
-    expect(caseCounts(tasks, cases[1])).toEqual({ urgent: 0, waiting: 3, later: 3 })
+    expect(caseCounts(cases[0], today)).toEqual({ urgent: 1, waiting: 12, later: 2 })
+    expect(caseCounts(cases[1], today)).toEqual({ urgent: 0, waiting: 3, later: 3 })
   })
 
   it('puts every task in exactly one place', () => {

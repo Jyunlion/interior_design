@@ -23,7 +23,8 @@ import { WarrantyCheckin } from '../components/case/lazyWarranty.ts'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
-import { urgentAlerts, type CaseSection } from '../lib/caseAlerts.ts'
+import type { CaseSection } from '../lib/caseAlerts.ts'
+import { urgentKinds } from '../lib/caseUrgency.ts'
 import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
 import { sectionInHash, useCaseSection } from '../lib/useCaseSection.ts'
 import { caseHistoryPath } from '../lib/caseHistoryPath.ts'
@@ -184,15 +185,15 @@ function CaseDetailPage() {
   const designStage = visibleDesignStage(caseData)
   const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
   const today = todayInTaipei()
-  const dots = caseDots(alerts, today)
-  const urgent = urgentAlerts(alerts, today).length
+  const urgent = urgentKinds(caseData, today)
+  const dots = caseDots(alerts, urgent, today)
   const spaceSheet = spaceBackPath(searchParams, caseId)
   const backTo = fromAgenda ? agendaRecordPath(caseId) : spaceSheet ? spaceSheet : caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)
   return (
     <main className="page page--with-bar page--wide desk">
       {contentFirst ? (
-        <CaseBar caseData={caseData} backTo={backTo} urgent={urgent} onOpen={() => showWholeCase(urgent > 0 ? 'alerts' : 'head')} />
+        <CaseBar caseData={caseData} backTo={backTo} urgent={urgent.length} onOpen={() => showWholeCase(urgent.length > 0 ? 'alerts' : 'head')} />
       ) : (
         <PageHeader
           title={caseData.name}
@@ -224,11 +225,11 @@ function CaseDetailPage() {
         <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />
         {!contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
         <div className="case-overview__side">
-          {!contentFirst && <CaseAlerts alerts={shownAlerts} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
+          {!contentFirst && <CaseAlerts alerts={shownAlerts} urgent={urgent} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
           {!caseData.archivedAt && (
             <>
               <SettlementPrompt caseData={caseData} onAlerts={report} />
-              <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
+              <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onChanged={reload} onAlerts={report} />
               <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
               <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
             </>
