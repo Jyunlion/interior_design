@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { CrewQuoteRow, PriceKind } from '../../lib/crewQuoteText.ts'
 import { formatMoney, formatQuantity, halfWidth, parseMoney, parseQuantity } from '../../lib/format.ts'
-import { leftOut, likelyTarget, newItem, rowText, statedTotalProblem, type CostedTarget, type PriceTarget, type RowChoices, type RowIssue } from '../../lib/pastedCrewQuote.ts'
+import { clientExclusionOf, leftOut, likelyTarget, newItem, rowText, statedTotalProblem, type CostedTarget, type PriceTarget, type RowChoices, type RowIssue } from '../../lib/pastedCrewQuote.ts'
 import { lineTitle, quantityText } from '../../lib/workOrderText.ts'
 import MoneyField from '../MoneyField.tsx'
 import Segmented, { type Choice } from '../Segmented.tsx'
+import SplitRow from './SplitRow.tsx'
 
 type Props = {
   row: CrewQuoteRow
@@ -15,6 +16,9 @@ type Props = {
   place: string
   onChange: (fields: Partial<CrewQuoteRow>) => void
   onChoose: (choice: string) => void
+  onSplit: (text: string) => void
+  tellsClient?: boolean
+  onTellClient?: (tell: boolean) => void
 }
 
 function kindChoices(row: CrewQuoteRow, quantity: string): Choice<PriceKind>[] {
@@ -67,8 +71,10 @@ function RowFields({ row, onChange }: Pick<Props, 'row' | 'onChange'>) {
   )
 }
 
-function PastedRow({ row, issue, targets, choices, costed, place, onChange, onChoose }: Props) {
+function PastedRow({ row, issue, targets, choices, costed, place, onChange, onChoose, onSplit, tellsClient = false, onTellClient }: Props) {
   const [editing, setEditing] = useState(false)
+  const [splitting, setSplitting] = useState(false)
+  const forClient = onTellClient ? clientExclusionOf(row) : ''
   const choice = choices[row.id] ?? ''
   const out = choice === leftOut
   const open = !out && (editing || issue === 'unread' || issue === 'name' || issue === 'price')
@@ -98,7 +104,13 @@ function PastedRow({ row, issue, targets, choices, costed, place, onChange, onCh
           {row.problem}。師傅寫：「{row.source}」
         </p>
       )}
-      {open && (
+      {splitting && !out && <SplitRow row={row} name={name} onSplit={onSplit} onClose={() => setSplitting(false)} />}
+      {open && !splitting && (
+        <button type="button" className={`button button--small ${row.pieces.length > 1 ? 'button--primary' : 'button--quiet'} pasted-row__split`} aria-label={`拆開：${name}`} onClick={() => setSplitting(true)}>
+          {row.pieces.length > 1 ? `像 ${row.pieces.length} 項，拆開` : '這行有好幾項，拆開'}
+        </button>
+      )}
+      {open && !splitting && (
         <RowFields
           row={row}
           onChange={(fields) => {
@@ -107,13 +119,13 @@ function PastedRow({ row, issue, targets, choices, costed, place, onChange, onCh
           }}
         />
       )}
-      {!out && canAskKind && (open || issue === 'kind') && (
+      {!out && !splitting && canAskKind && (open || issue === 'kind') && (
         <>
           {issue === 'kind' && <p className="text-warning">師傅沒寫清楚，這是單價還是整項的錢？</p>}
           <Segmented label={`${name}的價錢是`} choices={kindChoices(row, quantity)} value={row.kind === 'unsure' ? null : row.kind} onChoose={(kind) => onChange({ kind })} />
         </>
       )}
-      {!out && row.problem && row.name.trim() && (
+      {!out && !splitting && row.problem && row.name.trim() && (
         <button type="button" className="button button--secondary button--small" aria-label={`這樣對了：${name}`} onClick={() => onChange({ problem: '' })}>
           這樣對了
         </button>
@@ -140,12 +152,21 @@ function PastedRow({ row, issue, targets, choices, costed, place, onChange, onCh
         !out && !row.problem && choice && <p className="pasted-row__place muted">{target ? `→ ${lineTitle(target)}` : `→ 加進${place}當新項目`}</p>
       )}
       {onlyRemark && <p className="pasted-row__place muted">→ 寫進這份報價的備註</p>}
+      {forClient && (
+        <label className="checkbox">
+          <input type="checkbox" checked={tellsClient} onChange={(event) => onTellClient?.(event.target.checked)} />
+          <span>
+            也寫進給業主的「不含這些」：{forClient}
+            {target && <span className="hint"> 報價裡已經有{lineTitle(target)}，兩邊會寫得不一樣。</span>}
+          </span>
+        </label>
+      )}
       {notes.map((note) => (
         <p key={note} className={note.startsWith('算起來') ? 'text-warning' : 'muted'}>
           {note}
         </p>
       ))}
-      {editing && !issue && (
+      {editing && !issue && !splitting && (
         <button type="button" className="button button--quiet button--small pasted-row__done" aria-label={`改好了：${name}`} onClick={() => setEditing(false)}>
           改好了
         </button>

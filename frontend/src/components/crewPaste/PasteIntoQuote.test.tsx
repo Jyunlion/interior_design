@@ -54,7 +54,7 @@ describe('pasting a crew message into a quote', () => {
   it('only compares when asked to, and leaves the quote alone', async () => {
     read('插座 12個 @350 連工帶料')
     fireEvent.click(screen.getByRole('button', { name: '先放進比較' }))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.anything(), [socket], null))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.anything(), [socket], null, []))
     expect(use).not.toHaveBeenCalled()
   })
 
@@ -71,6 +71,40 @@ describe('pasting a crew message into a quote', () => {
     expect(screen.getByRole('button', { name: '還缺：含不含料' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '當成項目：工期3天' }))
     expect(screen.getByRole('button', { name: '還有 1 項要確認' })).toBeInTheDocument()
+  })
+
+  it('splits prices written on one line, and tells the client what costs extra only when asked to', async () => {
+    read('插座 @350 共 10 個、配電箱一式8500、燈具另計、窗簾盒另計\n不含料')
+    expect(screen.getByRole('heading', { name: '阿明報了 4 項' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('配電箱是報價的哪一項'), { target: { value: 'new' } })
+    expect(screen.getAllByRole('checkbox', { name: /業主/ }).map((box) => (box as HTMLInputElement).checked)).toEqual([false, false])
+    fireEvent.click(screen.getByRole('checkbox', { name: /業主.*燈具（另計）/ }))
+    fireEvent.click(screen.getByRole('button', { name: '先放進比較' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.anything(), expect.anything(), null, ['燈具（另計）']))
+    expect(paste).toHaveBeenCalledWith(7, expect.objectContaining({ remark: '燈具另計\n窗簾盒另計' }))
+  })
+
+  it('says when a line looks like several items and splits it by hand', async () => {
+    read('插座10個@350 專用迴路2迴3500 燈具另計\n不含料')
+    expect(screen.getByText(/這行像有好幾項/)).toHaveTextContent('師傅寫：「插座10個@350 專用迴路2迴3500 燈具另計」')
+    fireEvent.click(screen.getByRole('button', { name: /^拆開：/ }))
+    const box = screen.getByRole('textbox', { name: /拆成一行一項$/ })
+    expect(box).toHaveValue('插座10個@350\n專用迴路2迴3500\n燈具另計')
+    fireEvent.change(box, { target: { value: '插座10個@350\n專用迴路2迴 每迴3500\n燈具另計' } })
+    fireEvent.click(screen.getByRole('button', { name: '拆成 3 項' }))
+    expect(screen.getByRole('heading', { name: '阿明報了 3 項' })).toBeInTheDocument()
+    expect(screen.queryByText(/這行像有好幾項/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('專用迴路是報價的哪一項'), { target: { value: 'new' } })
+    fireEvent.click(screen.getByRole('button', { name: '先放進比較' }))
+    await waitFor(() => expect(paste).toHaveBeenCalledWith(7, expect.objectContaining({ remark: '燈具另計' })))
+    expect(paste.mock.calls[0][1].lines.map(({ name, unitPrice }) => [name, unitPrice])).toEqual([['插座', 350], ['專用迴路', 3500]])
+  })
+
+  it('does not say the crew wrote a total when only a deduction is written', () => {
+    read('插座 10個 @350\n不含料\n算你便宜500')
+    expect(screen.getByText(/師傅沒有寫總共/)).toHaveTextContent(/是 NT\$\s?3,000/)
+    expect(screen.queryByText(/師傅寫總共|照總價/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^扣掉折讓/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('keeps the message when it cannot be read', () => {

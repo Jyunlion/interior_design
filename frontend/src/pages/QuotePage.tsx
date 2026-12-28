@@ -53,7 +53,7 @@ import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
 import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
-import { filledExclusions } from '../lib/exclusions.ts'
+import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusions.ts'
 import { confirmLeftOut, pendingLines, wordingConflicts } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
@@ -482,6 +482,15 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     markEdited()
   }
 
+  function excludeForClient(texts: string[]) {
+    const next = withExclusions(exclusions, texts)
+    if (next.length > exclusions.length) {
+      changeWording(next, terms, leftOut)
+    }
+    const added = next.slice(exclusions.length)
+    setNotice(added.length > 0 ? `「不含這些」加了${added.join('、')}，業主會看到` : next.length >= maxExclusions ? `「不含這些」已經有 ${maxExclusions} 條，加不進去` : '「不含這些」裡本來就有了')
+  }
+
   const guardEstimate = useLatestCallback(() => {
     if (payments?.splitBase?.basis !== 'contract' && (comparedNow()?.over ?? 0) > 0) {
       setEstimatePrompt(true)
@@ -669,7 +678,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   const pricesFirst = quote.status === 'draft' && itemsKept
   const crewPrices = (
-    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} />
+    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onExclude={excludeForClient} />
   )
 
   return (

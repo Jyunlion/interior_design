@@ -1,5 +1,5 @@
 import type { CaseCrewPrices, CrewPricePastedLine, CrewPricePasteInput, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { possibleTotals, rowAmount, rowsTotal, type CrewQuoteRow, type CrewQuoteText } from './crewQuoteText.ts'
+import { isFree, longestRemark, possibleTotals, rowAmount, rowsTotal, type CrewQuoteRow, type CrewQuoteText } from './crewQuoteText.ts'
 import { askableLines, askedLine, draftsOfLines, maxAskedLines } from './crewPrices.ts'
 import { formatMoney, formatQuantity, lineAmount } from './format.ts'
 import { blankItem, type DraftItem } from './items.ts'
@@ -51,9 +51,9 @@ function sameItem(row: CrewQuoteRow, target: PriceTarget): boolean {
   return compact(row.name) !== '' && (names.includes(compact(row.name)) || (row.section !== '' && names.includes(compact(row.section + row.name))))
 }
 
-export function matchRows(rows: CrewQuoteRow[], targets: PriceTarget[]): RowChoices {
+export function matchRows(rows: CrewQuoteRow[], targets: PriceTarget[], others: RowChoices = {}): RowChoices {
   const choices: RowChoices = {}
-  const taken = new Set<string>()
+  const taken = new Set(Object.values(others))
   for (const row of rows) {
     const same = targets.filter((target) => !taken.has(target.key) && sameItem(row, target))
     const here = same.filter(({ space }) => row.section !== '' && compact(space) === compact(row.section))
@@ -86,6 +86,20 @@ const sameUnits: Record<string, string> = { '㎡': 'm2', 'm²': 'm2', 平方公�
 function unitKey(unit: string): string {
   const key = unit.normalize('NFKC').trim().toLowerCase()
   return sameUnits[key] ?? key
+}
+
+const longestExclusion = 60
+
+export function clientExclusionOf(row: CrewQuoteRow): string {
+  const name = `${row.section && !row.name.includes(row.section) ? row.section : ''}${row.name.trim()}`
+  const extra = row.later && row.price === null && row.name.trim() !== '' && !isFree(row.later)
+  return extra ? `${name.slice(0, longestExclusion - 4)}（另計）` : ''
+}
+
+export function withoutSource(remark: string, source: string, added: string[]): string {
+  const lines = remark.split('\n').filter(Boolean)
+  const at = lines.indexOf(source)
+  return (at < 0 ? [...lines, ...added] : lines.toSpliced(at, 1, ...added)).join('\n').slice(0, longestRemark)
 }
 
 export type RowCost = { unitPrice: number; quantityMilli: number; note: string; ask: '' | 'kind' | 'price' }
@@ -161,25 +175,30 @@ export function rowIssue(row: CrewQuoteRow, costed: CostedTarget[], choices: Row
   return costed.find(({ rows }) => rows.includes(row))?.cost.ask ?? ''
 }
 
-export type TotalCheck = { sum: number; crewTotal: number | null; explained: boolean; text: string }
+export type TotalCheck = { sum: number; crewTotal: number | null; label: string; explained: boolean; text: string }
 
 export function checkTotal(read: Pick<CrewQuoteText, 'total' | 'discount' | 'tax'>, rows: CrewQuoteRow[]): TotalCheck {
   const sum = rowsTotal(rows)
   const { discount, tax } = read
   const extras = [discount > 0 && `折讓 ${formatMoney(discount)}`, tax > 0 && `稅 ${formatMoney(tax)}`].filter(Boolean).join('、')
   const crewTotal = read.total ?? (extras && sum > 0 ? sum - discount + tax : null)
+  const label = read.total !== null ? '照總價' : [discount > 0 && '扣掉折讓', tax > 0 && '加上稅'].filter(Boolean).join('、')
   const explained = crewTotal === null || possibleTotals(sum, read).includes(crewTotal)
   if (crewTotal === null || sum === 0) {
-    return { sum, crewTotal, explained: true, text: '' }
+    return { sum, crewTotal, label, explained: true, text: '' }
   }
-  if (rows.some(({ kind, price, quantityMilli }) => price !== null && kind === 'unsure' && quantityMilli !== onePiece)) {
-    return { sum, crewTotal, explained: false, text: `師傅寫總共 ${formatMoney(crewTotal)}。先選單價還是總價，才知道對不對得起來。` }
+  if (rows.some(({ kind, price, quantityMilli }) => price !== null && kind === 'unsure' && quantityMilli !== null && quantityMilli !== onePiece)) {
+    const said = read.total === null ? `師傅寫了${extras}，沒有寫總共。先選單價還是總價，才算得出來。` : `師傅寫總共 ${formatMoney(crewTotal)}。先選單價還是總價，才知道對不對得起來。`
+    return { sum, crewTotal, label, explained: false, text: said }
   }
   if (!explained) {
     const gap = crewTotal - sum + discount - tax
-    return { sum, crewTotal, explained, text: `對不起來：各項加起來 ${formatMoney(sum)}${extras && `，加上${extras}`}，師傅寫總共 ${formatMoney(crewTotal)}，${gap > 0 ? '少算' : '多算'}了 ${formatMoney(Math.abs(gap))}。` }
+    return { sum, crewTotal, label, explained, text: `對不起來：各項加起來 ${formatMoney(sum)}${extras && `，加上${extras}`}，師傅寫總共 ${formatMoney(crewTotal)}，${gap > 0 ? '少算' : '多算'}了 ${formatMoney(Math.abs(gap))}。` }
   }
-  return { sum, crewTotal, explained, text: crewTotal === sum ? `各項加起來 ${formatMoney(sum)}，和師傅寫的總共一樣。` : `各項加起來 ${formatMoney(sum)}，算進${extras}，總共 ${formatMoney(crewTotal)}。` }
+  if (read.total === null) {
+    return { sum, crewTotal, label, explained, text: `各項加起來 ${formatMoney(sum)}，算進${extras}，是 ${formatMoney(crewTotal)}。師傅沒有寫總共。` }
+  }
+  return { sum, crewTotal, label, explained, text: crewTotal === sum ? `各項加起來 ${formatMoney(sum)}，和師傅寫的總共一樣。` : `各項加起來 ${formatMoney(sum)}，算進${extras}，總共 ${formatMoney(crewTotal)}。` }
 }
 
 export type PricingBasis = 'lines' | 'total'
@@ -200,7 +219,7 @@ export function coveredAtFirst(costed: CostedTarget[], source: string): string[]
 
 export type PastedCrew = { contactId: number; name: string }
 
-export type PastedDecision = { trade: string; crew: PastedCrew; read: CrewQuoteText; source: string; costed: CostedTarget[]; basis: PricingBasis; lumpSum: number; covered: string[]; withMaterials: boolean | null }
+export type PastedDecision = { trade: string; crew: PastedCrew; read: CrewQuoteText; source: string; costed: CostedTarget[]; basis: PricingBasis; lumpSum: number; covered: string[]; withMaterials: boolean | null; clientExclusions: string[] }
 
 export function pasteInput(decision: PastedDecision, request: CrewPriceRequest | undefined, location: string): CrewPricePasteInput {
   const { trade, crew, read, source, costed, basis, lumpSum, covered, withMaterials } = decision

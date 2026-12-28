@@ -40,7 +40,7 @@ function Page({ items, editable, compact }: { items: DraftItem[]; editable: bool
   const [drafts, setDrafts] = useState(items)
   const [asking, setAsking] = useState(false)
   onChange.mockImplementation(setDrafts)
-  return <CrewPricePanel caseId={7} drafts={drafts} editable={editable} compact={compact} asking={asking} onAskingChange={setAsking} onChange={onChange} />
+  return <CrewPricePanel caseId={7} drafts={drafts} editable={editable} compact={compact} asking={asking} onAskingChange={setAsking} onChange={onChange} onExclude={vi.fn()} />
 }
 
 function show(items = [draft], editable = true) {

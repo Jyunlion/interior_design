@@ -27,6 +27,7 @@ type Props = {
   asking: boolean
   onAskingChange: (asking: boolean) => void
   onChange: (drafts: DraftItem[]) => void
+  onExclude: (texts: string[]) => void
 }
 
 function answeredText(prices: CaseCrewPrices): string {
@@ -43,7 +44,7 @@ function AskRow({ uncosted, buttons }: { uncosted: number; buttons: ReactNode })
   )
 }
 
-function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange }: Props) {
+function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange, onExclude }: Props) {
   const arrived = useLocation().hash === `#${crewPricesAnchor}`
   const [prices, setPrices] = useState<CaseCrewPrices | null>(null)
   const [contacts, setContacts] = useState<CrewContact[]>([])
@@ -125,13 +126,16 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
           trade={pasting.trade}
           onContactAdded={contactAdded}
           onClose={() => setPasting(null)}
-          onSaved={(next, changedDrafts, cost) => {
+          onSaved={(next, changedDrafts, cost, clientExclusions) => {
             showChanged(next)
             setUsed(cost)
             setPasting(null)
             setOpen(true)
             if (changedDrafts !== drafts) {
               onChange(changedDrafts)
+            }
+            if (clientExclusions.length > 0) {
+              onExclude(clientExclusions)
             }
           }}
         />

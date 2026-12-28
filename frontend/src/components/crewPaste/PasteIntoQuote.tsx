@@ -13,7 +13,7 @@ type Props = {
   contacts: CrewContact[]
   trade: string
   onContactAdded: (contact: CrewContact) => void
-  onSaved: (prices: CaseCrewPrices, drafts: DraftItem[], used: CostFromCrew | null) => void
+  onSaved: (prices: CaseCrewPrices, drafts: DraftItem[], used: CostFromCrew | null, clientExclusions: string[]) => void
   onClose: () => void
 }
 
@@ -39,17 +39,17 @@ function PasteIntoQuote({ caseId, drafts, prices, contacts, trade, onContactAdde
     const pasted = pastedQuoteOf(saved, input)
     const used = bring && pasted ? costFromCrew(withNew, pasted.request, pasted.quote, drafts, crewAmountsOf(decision.costed, pasted.request)) : null
     if (!used || !pasted) {
-      onSaved(saved, withNew, null)
+      onSaved(saved, withNew, null, decision.clientExclusions)
       return
     }
     try {
-      onSaved(await crewPricesApi.use(pasted.quote.id, pasted.quote.revision, true), used.after, used)
+      onSaved(await crewPricesApi.use(pasted.quote.id, pasted.quote.revision, true), used.after, used, decision.clientExclusions)
     } catch {
-      onSaved(saved, withNew, null)
+      onSaved(saved, withNew, null, decision.clientExclusions)
     }
   }
 
-  return <PasteCrewQuote trades={trades} trade={trade} contacts={contacts} place="報價" setupFor={setupFor} actions={actions} onContactAdded={onContactAdded} onSave={save} onClose={onClose} />
+  return <PasteCrewQuote trades={trades} trade={trade} contacts={contacts} place="報價" setupFor={setupFor} actions={actions} tellsClient onContactAdded={onContactAdded} onSave={save} onClose={onClose} />
 }
 
 export default PasteIntoQuote
