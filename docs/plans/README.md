@@ -402,3 +402,11 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [paste-crew-quote](2026-12-26-paste-crew-quote.md) | 貼上師傅傳來的報價，拆成項目後比較、帶進成本或發包單 | #666 |
 | [price-rise-check](2026-12-26-price-rise-check.md) | 漲價後找出還是舊價錢的報價，草稿一次更新 | #667 |
 | [faster-first-tabs](2026-12-26-faster-first-tabs.md) | 慢速網路第一次打開報價、排程、選材更快 | #668 |
+| [slimmer-home-and-case](2026-12-28-slimmer-home-and-case.md) | 首頁與案件頁再瘦身：其他頁面的清單晚一步下載 | #680 |
+| [same-counts-home-and-case](2026-12-28-same-counts-home-and-case.md) | 首頁案件卡與案件頁的「先處理」同一個數字，剛回的選材排在請款前 | #672 |
+| [missing-drawing-without-files](2026-12-28-missing-drawing-without-files.md) | 沒有圖的案件也提醒缺圖，可整案關掉；今天收尾列出明天缺的圖與沒看過的修改（取代 #663 部分規則） | #681 |
+| [client-sees-what-was-sent](2026-12-28-client-sees-what-was-sent.md) | 今天去挑只傳這趟的候選，已訂料與沒寫價差先提醒；師傅停工在等的變更單排業主第一件 | #669、#671 |
+| [one-amount-to-pay](2026-12-28-one-amount-to-pay.md) | 「還沒付師傅」與「這次要付誰」同一個到期定義，付款前就提醒扣繳 | #673 |
+| [old-drafts-keep-new-prices](2026-12-28-old-drafts-keep-new-prices.md) | 舊草稿送出時不把舊價寫回項目庫 | #678 |
+| [surface-schedule-tick](2026-12-28-surface-schedule-tick.md) | 面材表每一間都選了才打勾 | #679 |
+| [soft-furnishing-list](2026-12-28-soft-furnishing-list.md) | 軟裝採購清單：依空間列出誰買、多少錢、哪天擺場 | #665 |

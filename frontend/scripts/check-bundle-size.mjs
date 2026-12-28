@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const budgetsKB = { js: 92, css: 20 }
-const firstLoadBudgetsKB = { home: 164, case: 176 }
+const firstLoadBudgetsKB = { home: 156, case: 174 }
 const directOpenBudgetsKB = {
   'src/pages/QuotePage.tsx': 332,
   'src/components/case/ScheduleTab.tsx': 304,
