@@ -1,6 +1,7 @@
+import { fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubScreenWidth } from '../test/wideScreen.ts'
-import { bringIntoView, revealField, revealTabs, revealWhenSettled, tabsOutOfView } from './reveal.ts'
+import { bringIntoView, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -40,6 +41,37 @@ describe('bringIntoView', () => {
   })
 })
 
+describe('scrollBehavior', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('jumps on a page that just opened, so going back at once is not dragged along, and glides once the page is touched', () => {
+    stubReducedMotion(false)
+    const link = document.createElement('button')
+    document.body.append(link)
+    link.addEventListener('click', () => window.history.pushState(null, '', '/cases/1?tab=schedule&visit=meet'))
+    fireEvent.pointerDown(link)
+    expect(scrollBehavior()).toBe('smooth')
+
+    fireEvent.click(link)
+    expect(scrollBehavior()).toBe('auto')
+    window.history.replaceState(null, '', '/cases/1?tab=schedule')
+    expect(scrollBehavior()).toBe('auto')
+
+    fireEvent.pointerDown(document.body)
+    expect(scrollBehavior()).toBe('smooth')
+    link.remove()
+  })
+
+  it('never glides for people who asked for less motion', () => {
+    stubReducedMotion(true)
+    fireEvent.pointerDown(document.body)
+    expect(scrollBehavior()).toBe('auto')
+  })
+})
+
 describe('revealField', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -52,6 +84,7 @@ describe('revealField', () => {
     const scroll = vi.fn()
     input.scrollIntoView = scroll
 
+    fireEvent.pointerDown(document.body)
     revealField(input)
 
     expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
@@ -128,6 +161,7 @@ describe('revealTabs', () => {
     expect(scroll).not.toHaveBeenCalled()
 
     top = window.innerHeight - 100
+    fireEvent.pointerDown(document.body)
     revealTabs(anchor)
     expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
   })
