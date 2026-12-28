@@ -9,23 +9,26 @@
 入口 JS（gzip）233.9 kB，離預算 235 kB 只剩 1 kB。其中一半以上是首頁與案件頁的程式，業主和師傅開連結也得下載。至少空出 10 kB，而且任何頁面第一次打開都不多等一段往返。
 
 ## 規則
-- 入口只放 React、路由、API 用戶端、登入檢查與橫幅。其餘依「誰會用到」自動分成四個共用檔（`frontend/codeSplitting.ts` 在 build 時依 import 關係計算，不必手動列檔案）：
+- 入口只放 React、分享頁也要的路由、`api/request.ts` 與橫幅；設計師的路由與登入檢查在 `routes` 檔（[designer-routes-chunk](2026-12-25-designer-routes-chunk.md)）。
+- 其餘依「誰會用到」自動分成固定命名的共用檔，`frontend/codeSplitting.ts` 在 build 時依 import 關係計算，不必手動列檔案：
 
 | 檔案 | 內容 |
 |---|---|
 | `shared` | 首頁或案件頁用到，分享頁也用到 |
 | `designer` | 首頁與案件頁都用到，分享頁沒用到 |
 | `home`、`case` | 只有首頁、只有案件頁用到 |
+| `home-tools`、`case-tools` | 上面兩種裡，其他畫面也常用到的（[faster-first-tabs](2026-12-26-faster-first-tabs.md)） |
+| `share`、`anywhere` | 分享頁外框（[leaner-home](2026-12-26-leaner-home.md)） |
 
-- 伺服器依網址在 HTML 加上預載：`/` 載 `home`，`/login` 載 `home` 與登入頁（#570 起登入頁不在入口），`/cases/:id` 載 `case`（帶 `?tab=payments`、`?tab=design` 時加上該分頁），其他設計師頁面載 `designer`，`/s/` 照舊。
+- 伺服器依網址在 HTML 加上預載：首頁載 `home`，`/login` 載 `home` 與登入頁，案件頁載 `case` 與該分頁，`/s/` 載該種連結；其他設計師頁面也預載自己的程式（[faster-first-tabs](2026-12-26-faster-first-tabs.md)）。
 - 首頁、登入、案件頁與分享頁等自己的程式到齊才第一次繪製（`firstPage.ts`），不多閃「載入中…」。
 - 眼前畫面到齊後（[slow-network-first-view](2026-12-25-slow-network-first-view.md)），案件頁與首頁最先預載。
 - 大小檢查除了入口，也檢查首頁與案件頁第一次打開的 JS 總量，避免只是把程式搬出入口。
 
 ## 重大決策（已照建議處理）
 - 用 build 設定分檔，不逐一延遲載入小面板：五個小分頁都延遲載入只省約 6 kB，慢網路下還會多閃一次。
-- 四個共用檔固定命名。交給打包工具自動分檔時，首頁要抓 79 個檔、案件頁 99 個，案件頁總量反而多 20 kB。
-- 預算：入口 103（#556 後）、首頁 207、案件頁 225 kB，各比現在多約 5 kB。
+- 共用檔固定命名。交給打包工具自動分檔時，首頁要抓 79 個檔、案件頁 99 個，案件頁總量反而多 20 kB。
+- 大小上限後來隨瘦身調低，現在的數字見 `AGENTS.md` 的 Build 一列。
 
 ## 量測
 JS（gzip）：
@@ -52,7 +55,7 @@ Playwright、HTTP/2，直接開網址到內容出現的中位數。4G 是延遲 
 首頁、案件頁各分頁、工作室、帳務、師傅頁與 20 種分享連結的手機截圖，前後逐像素相同。
 
 ## 後續：入口不再帶整份 API 用戶端（#556）
-- 入口長到 109.0 kB，其中 `api/client.ts` 與 `inputs.ts` 約 11 kB，但入口只用到登入狀態與站台名稱。共用的 `request`、錯誤與 `sessionApi` 移到 `api/request.ts`；其餘落到 `shared`。`client.ts` 照舊轉出同樣的名稱，頁面不用改。
+- 入口長到 109.0 kB，其中 `api/client.ts` 與 `inputs.ts` 約 11 kB，但入口只用到登入狀態與站台名稱。共用的 `request`、錯誤與 `sessionApi` 移到 `api/request.ts`；其餘落到 `shared`。`client.ts` 後來再依領域分檔，也不再轉出舊名稱（[leaner-home](2026-12-26-leaner-home.md)）。
 - 入口的元件（`RequireLogin`、`SiteBanner`）與登入頁只能匯入 `api/request.ts`；匯入 `client.ts` 或 `inputs.ts` 會把整份帶回入口。
 - 入口 109.0 → 97.9 kB。首頁 202.6 → 203.6、案件頁 215.1 → 216.2 kB：同樣的程式分在兩個檔，壓縮率略差，也含同批提醒卡的 0.1 kB 以內。
 - 沒有多一段往返：`shared` 本來就由伺服器預載，六種網址的 HTML 列出的 JS 檔數前後相同。4G（150 ms、9 Mbps、5 次中位數）：首頁 1142 → 1047 ms、案件頁 974 → 967 ms、需求頁 1607 → 1459 ms、業主報價連結 1989 → 1963 ms，差異在誤差內。

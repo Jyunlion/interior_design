@@ -186,7 +186,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [material-order-tracking](2026-12-19-material-order-tracking.md) | 材料下訂與到貨追蹤 | #377 |
 | [crew-material-status](2026-12-20-crew-material-status.md) | 師傅連結顯示同工種材料到貨狀態 | #382 |
 | [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同視為同一工種 | #384、#392、#396 |
-| [material-orders-overview](2026-12-20-material-orders-overview.md) | 跨案「材料未到貨」總表 | #389 |
+| [material-orders-overview](2026-12-20-material-orders-overview.md) | 跨案列出還沒到的材料，畫面後來重做成 materials-at-risk | #389 |
 | [overpayment-alerts](2026-12-20-overpayment-alerts.md) | 溢收待退提示 | #386 |
 | [material-arrival-expense](2026-12-20-material-arrival-expense.md) | 材料到貨記成支出 | #394 |
 | [first-day-home](2026-12-20-first-day-home.md) | 新帳號第一天首頁引導 | #398 |
@@ -343,7 +343,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [cash-flow-picture](2026-12-25-cash-flow-picture.md) | 現金流用一張圖說明哪天不夠、差多少、怎麼補 | #605 |
 | [busy-tests-and-blank-pages](2026-12-25-busy-tests-and-blank-pages.md) | 測試在忙碌時不誤報，對不到的網址與已刪除的案件不空白 | #606 |
 | [complete-sample-case](2026-12-25-complete-sample-case.md) | 範例案件的設計都做完：需求、選材、面材、圖面與圖釘 | #607 |
-| [late-materials-first](2026-12-25-late-materials-first.md) | 材料未到貨先列會耽誤進場的，每筆收成一列 | #608 |
+| [late-materials-first](2026-12-25-late-materials-first.md) | 會耽誤進場的料寫明晚幾天、直接問廠商，每筆收成一列 | #608 |
 | [client-marks-defects](2026-12-25-client-marks-defects.md) | 業主在驗收連結拍照圈要修的地方，設計師收進缺失或寫原因不收 | #611 |
 | [next-week-to-crews](2026-12-25-next-week-to-crews.md) | 一次傳完下週行程，看得到誰傳過、誰確認、誰的日期改過 | #612 |
 | [cash-balance-follows](2026-12-25-cash-balance-follows.md) | 帳上現金填一次就跟著收付走，逾期很久的錢算估計 | #613 |
