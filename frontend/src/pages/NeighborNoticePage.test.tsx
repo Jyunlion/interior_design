@@ -136,4 +136,14 @@ describe('NeighborNoticePage', () => {
     open({ sundayTrades: ['水電'] })
     expect(await screen.findByText(/水電有排週日施工/)).toBeInTheDocument()
   })
+
+  it('prints one statement of days and one of hours, and says when the case disagrees', async () => {
+    open({ workHours: '平日 09:00–17:00' })
+    const sheet = await paper()
+    expect(sheet).toHaveTextContent('週一～週六')
+    expect(sheet).toHaveTextContent('09:00–17:00')
+    expect(sheet).not.toHaveTextContent('平日')
+    expect(screen.getByText(/可施工時間寫的是週一～週五，施工日卻是週一～週六/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去改成一樣的' })).toHaveAttribute('href', '/cases/7/edit')
+  })
 })

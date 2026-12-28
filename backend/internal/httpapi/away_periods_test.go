@@ -152,3 +152,124 @@ func TestCalendarFeedShowsDaysAwayWithoutTheNote(t *testing.T) {
 		t.Fatalf("the private note is in the feed:\n%s", body)
 	}
 }
+
+func (tc *testClient) tellAway(period store.AwayPeriod, person string) {
+	tc.t.Helper()
+	tc.do(http.MethodPost, fmt.Sprintf("/api/away-periods/%d/sent", period.ID), store.AwaySentInput{Person: person}, http.StatusOK, nil)
+}
+
+func (tc *testClient) dayReminderVisits(day string) []store.AppointmentReminder {
+	tc.t.Helper()
+	var reminders store.DayReminders
+	tc.do(http.MethodGet, "/api/day-reminders?day="+day, nil, http.StatusOK, &reminders)
+	return reminders.Appointments
+}
+
+func TestAVisitTheClientWasToldWillMoveIsNoLongerOn(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	appointments := fmt.Sprintf("/api/cases/%d/appointments", caseID)
+	var visit, later store.Appointment
+	tc.do(http.MethodPost, appointments, store.AppointmentInput{StartsOn: "2027-01-08", StartsAt: "10:00", Title: "丈量", Agreed: true}, http.StatusCreated, &visit)
+	tc.do(http.MethodPost, appointments, store.AppointmentInput{StartsOn: "2027-01-20", Title: "選材", Agreed: true}, http.StatusCreated, &later)
+	token := tc.progressToken(caseID)
+	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
+	period := tc.goAway(store.AwayPeriodInput{StartsOn: "2027-01-07", EndsOn: "2027-01-10"})
+	if reminders := tc.dayReminderVisits("2027-01-08"); len(reminders) != 1 || reminders[0].Moving {
+		t.Fatalf("a visit nobody was told about = %+v", reminders)
+	}
+
+	tc.tellAway(period, fmt.Sprintf("case:%d", caseID))
+	if reminders := tc.dayReminderVisits("2027-01-08"); len(reminders) != 1 || !reminders[0].Moving {
+		t.Fatalf("the visit does not say it moves: %+v", reminders)
+	}
+	if plan := tc.awayPlan(period.ID); !plan.Appointments[0].Moving {
+		t.Fatalf("the plan does not say it moves: %+v", plan.Appointments)
+	}
+	if body := tc.read(feed); !strings.Contains(body, "SUMMARY:要改時間｜業主到場｜丈量") || strings.Contains(body, "要改時間｜業主到場｜選材") {
+		t.Fatalf("feed:\n%s", body)
+	}
+	client := tc.anonymous()
+	shared := client.shareView(token).Progress.Appointments
+	if !shared[0].Moving || shared[1].Moving {
+		t.Fatalf("client link = %+v", shared)
+	}
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", token, visit.ID), store.AppointmentReplyInput{Name: "王小姐", Status: store.AppointmentReplyOK, Seen: []string{visit.Fingerprint()}}, http.StatusConflict, nil)
+	var agenda struct{ Next *store.AgendaAppointment }
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/meeting-agenda", caseID), nil, http.StatusOK, &agenda)
+	if agenda.Next == nil || agenda.Next.StartsOn != "2027-01-20" {
+		t.Fatalf("the agenda is for %+v", agenda.Next)
+	}
+
+	update := func(input store.AppointmentInput) store.Appointment {
+		var saved store.Appointment
+		tc.do(http.MethodPut, fmt.Sprintf("/api/appointments/%d", visit.ID), input, http.StatusOK, &saved)
+		return saved
+	}
+	if saved := update(store.AppointmentInput{StartsOn: "2027-01-08", StartsAt: "10:00", Title: "丈量", Note: "帶鑰匙"}); !saved.Moving {
+		t.Fatal("a new note made the visit count again")
+	}
+	if saved := update(store.AppointmentInput{StartsOn: "2027-01-08", StartsAt: "10:00", Title: "丈量", Agreed: true}); saved.Moving || !saved.Agreed {
+		t.Fatalf("agreeing on the same time after all = %+v", saved)
+	}
+	tc.tellAway(period, fmt.Sprintf("case:%d", caseID))
+	if saved := update(store.AppointmentInput{StartsOn: "2027-01-12", StartsAt: "10:00", Title: "丈量"}); saved.Moving {
+		t.Fatal("a new day still counts as moving")
+	}
+}
+
+func TestTheClientsNewTimeSettlesAMovingVisit(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	var visit store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2027-01-08", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &visit)
+	token := tc.progressToken(caseID)
+	tc.tellAway(tc.goAway(store.AwayPeriodInput{StartsOn: "2027-01-07", EndsOn: "2027-01-10"}), fmt.Sprintf("case:%d", caseID))
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", token, visit.ID), store.AppointmentReplyInput{Name: "王小姐", Status: store.AppointmentReplyReschedule, StartsOn: "2027-01-12"}, http.StatusOK, nil)
+	var moved store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/accept", visit.ID), nil, http.StatusOK, &moved)
+	if moved.Moving || moved.StartsOn != "2027-01-12" {
+		t.Fatalf("after accepting = %+v", moved)
+	}
+}
+
+func TestANewClientToldToMoveIsWaitingForANewTime(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("陳先生", "")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	meeting := fmt.Sprintf("/api/client-intakes/%d/meeting", intake.ID)
+	tc.do(http.MethodPut, meeting, store.IntakeMeetingInput{MeetingOn: "2027-01-08", MeetingAt: "14:00"}, http.StatusOK, nil)
+	tc.tellAway(tc.goAway(store.AwayPeriodInput{StartsOn: "2027-01-07", EndsOn: "2027-01-10"}), fmt.Sprintf("intake:%d", intake.ID))
+	if reminders := tc.dayReminderVisits("2027-01-08"); len(reminders) != 1 || !reminders[0].Moving {
+		t.Fatalf("reminders = %+v", reminders)
+	}
+	if leads := tc.read("/api/leads"); strings.Contains(leads, "2027-01-08") {
+		t.Fatalf("the lead still says it is booked: %s", leads)
+	}
+	var saved store.ClientIntake
+	tc.do(http.MethodPut, meeting, store.IntakeMeetingInput{MeetingOn: "2027-01-08", MeetingAt: "14:00"}, http.StatusOK, &saved)
+	if saved.MeetingMoving {
+		t.Fatal("a time written down again still counts as moving")
+	}
+}
+
+func TestAwayPlanOffersOtherClientsWhoseSiteIsBeingBuilt(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	building, visited, designing := tc.newCase("施工中"), tc.newCase("有約"), tc.newCase("設計中")
+	for _, id := range []int64{building, visited} {
+		tc.assign(id, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-10", EndsOn: "2027-01-13"})
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", visited), store.AppointmentInput{StartsOn: "2027-01-08", Title: "丈量"}, http.StatusCreated, nil)
+	plan := tc.awayPlan(tc.goAway(store.AwayPeriodInput{StartsOn: "2027-01-07", EndsOn: "2027-01-10"}).ID)
+	if len(plan.OtherClients) != 1 || plan.OtherClients[0].CaseID != building || plan.OtherClients[0].CaseName != "施工中" {
+		t.Fatalf("other clients = %+v, not %d", plan.OtherClients, designing)
+	}
+}

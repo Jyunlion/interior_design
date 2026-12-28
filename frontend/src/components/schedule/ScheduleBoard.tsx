@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
+import type { Appointment, DayRange, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
 import { confirmedText } from '../../lib/phoneConfirm.ts'
-import { appointmentWhen } from '../../lib/appointments.ts'
+import { appointmentWhen, movingText } from '../../lib/appointments.ts'
+import { awayOn } from '../../lib/awayDays.ts'
 import { monthDay, formatDay, formatDayRange } from '../../lib/dateText.ts'
 import { type BoardDelivery, type BoardMeeting, type BoardRow, type BoardVisit, bookCrewPath, type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
 import { canChange, dayEdge, monthSpans, type PickedDays, type ProposedSpan, type VisitChange } from '../../lib/scheduleDrag.ts'
@@ -24,6 +25,7 @@ type Props = {
   dates: string[]
   today: string
   clashes: Clash[]
+  away: DayRange[]
   shownDay: { day: string } | null
   onOpen: (choice: BoardChoice, opener: HTMLElement) => void
   desk?: Desk
@@ -31,10 +33,11 @@ type Props = {
 
 const dayClass = { work: '', off: ' board__part--off', clash: ' board__part--clash' }
 
-function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: Props) {
+function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, desk }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const from = dates[0]
   const edgeClass = (day: string, name: string) => (desk && dayEdge(day) ? ` ${name}--${dayEdge(day)}` : '')
+  const isAway = (day: string) => awayOn(away, day) !== undefined
   const resting = (day: string) => rows.some(({ caseId }) => caseId > 0) && rows.every((row) => row.caseId === 0 || row.days.some(({ date, off }) => date === day && off !== ''))
 
   useEffect(() => {
@@ -68,6 +71,7 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: 
                 {day !== today && resting(day) && <span className="board__rest"> 休</span>}
               </span>
               <strong>{desk ? Number(day.slice(8)) : monthDay(day)}</strong>
+              {isAway(day) && <span className="board__away">不在</span>}
             </span>
           ))}
         </div>
@@ -80,9 +84,9 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: 
               </Link>
               {row.days.map((day, index) => {
                 const place = { gridColumn: index + 2 }
-                const className = `board__cell${day.date === today ? ' board__cell--today' : ''}${day.off ? ' board__cell--off' : ''}${edgeClass(day.date, 'board__cell')}`
+                const className = `board__cell${day.date === today ? ' board__cell--today' : ''}${day.off ? ' board__cell--off' : ''}${isAway(day.date) ? ' board__cell--away' : ''}${edgeClass(day.date, 'board__cell')}`
                 return day.free ? (
-                  <Link key={day.date} className={className} style={place} to={bookCrewPath(row.caseId, day.date)} aria-label={`${row.name} ${formatDay(day.date)}排工班`} tabIndex={desk && index === firstFree(row) ? 0 : -1} {...(desk && { 'data-free': index, draggable: false })} />
+                  <Link key={day.date} className={className} style={place} to={bookCrewPath(row.caseId, day.date)} aria-label={`${row.name} ${formatDay(day.date)}排工班${isAway(day.date) ? '，你不在' : ''}`} tabIndex={desk && index === firstFree(row) ? 0 : -1} {...(desk && { 'data-free': index, draggable: false })} />
                 ) : (
                   <span key={day.date} className={className} style={place} />
                 )
@@ -112,6 +116,11 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: 
         <li>
           <span className="board__key board__key--off" /> 不能施工
         </li>
+        {dates.some(isAway) && (
+          <li>
+            <span className="board__key board__key--away" /> 你不在
+          </li>
+        )}
         {clashes.length > 0 && (
           <li>
             <span className="board__key board__key--clash" /> 撞期
@@ -214,12 +223,12 @@ function MeetingBar({ meeting, onOpen }: { meeting: BoardMeeting; onOpen: (opene
       type="button"
       className="board__bar board__bar--meeting"
       style={{ gridColumn: meeting.start + 2, gridRow: meeting.lane + 1 }}
-      aria-label={[`${who} ${appointment.startsAt || '到場'}`, appointment.title, appointment.caseName, appointmentWhen(appointment)].filter(Boolean).join('，')}
+      aria-label={[`${who} ${appointment.startsAt || '到場'}`, appointment.title, appointment.caseName, appointmentWhen(appointment), appointment.moving && movingText].filter(Boolean).join('，')}
       onClick={(event) => onOpen(event.currentTarget)}
     >
       <span className="board__label">
         <span className="board__trade">{who}</span>
-        <span className="board__who">{appointment.startsAt || '到場'}</span>
+        <span className="board__who">{appointment.moving ? '要改' : appointment.startsAt || '到場'}</span>
       </span>
     </button>
   )

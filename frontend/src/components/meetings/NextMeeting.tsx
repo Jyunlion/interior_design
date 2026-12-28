@@ -8,7 +8,8 @@ import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { errorMessage } from '../../api/request.ts'
-import { appointmentDayLabel, upcomingAppointments } from '../../lib/appointmentDays.ts'
+import { newTimeText, visitPath } from '../../lib/todayAgenda.ts'
+import { appointmentDayLabel, stillOn, upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 function NextMeeting({ caseData }: { caseData: Case }) {
   const [visits, setVisits] = useState<Appointment[] | null>(null)
@@ -25,7 +26,8 @@ function NextMeeting({ caseData }: { caseData: Case }) {
     (failure) => setError(errorMessage(failure)),
   )
 
-  const next = visits?.[0]
+  const next = visits && stillOn(visits)[0]
+  const moving = visits?.find((visit) => visit.moving)
   const day = next && appointmentDayLabel(next.startsOn, today)
   return (
     <section className="next-meeting" aria-label="下次見面">
@@ -35,7 +37,12 @@ function NextMeeting({ caseData }: { caseData: Case }) {
           <span className="next-meeting__what">{[next.title, next.place].filter(Boolean).join('・')}</span>
         </Link>
       )}
-      {visits && !next && (
+      {moving && (
+        <Link className="next-meeting__visit" to={visitPath(moving)}>
+          <span className="next-meeting__when">{newTimeText(moving)}</span>
+        </Link>
+      )}
+      {visits && !next && !moving && (
         <span className="next-meeting__visit">
           <span>還沒約下次見面</span>
           {!caseData.archivedAt && (

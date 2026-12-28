@@ -204,4 +204,15 @@ describe('SiteLogsTab', () => {
     openDiary([{ ...sample, id: 2, logDate: '2026-12-01', summary: '木作' }, { ...sample, id: 1, logDate: '2026-10-01', summary: '拆除' }], {}, '/cases/7?tab=logs#site-log-1')
     expect(await screen.findByText('拆除')).toBeInTheDocument()
   })
+
+  it('opens the neighbour notice from the tools of the site tab', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(
+      <MemoryRouter>
+        <LogsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
+    expect(screen.getByRole('link', { name: /給鄰居的施工公告/ })).toHaveAttribute('href', '/cases/7/notice')
+  })
 })

@@ -41,6 +41,12 @@ describe('今天還沒收的事', () => {
     expect(wrapUpItems(all, []).map(({ kind }) => kind)).toEqual(['crew', 'appointment', 'visit', 'agreement', 'log', 'delivery'])
   })
 
+  it('說過要改時間的約不用提醒，也不算明天的行程', () => {
+    const moving = meeting({ moving: true })
+    expect(keys(sources({ reminders: { crews: [], appointments: [moving] } }))).toEqual([])
+    expect(tomorrowPlan([moving], [], tomorrow)).toEqual({ day: tomorrow, first: null, others: [] })
+  })
+
   it('點工或今天完工的師傅離開前沒人確認才列，一案一列', () => {
     const visit = (extra: Partial<CrewAssignment>) => ({ ...onSiteToday, caseId: 1, trade: '泥作', crewName: '阿德', doneAt: null, dayRate: 2800, laborDays: [], ...extra }) as CrewAssignment
     const rows = (schedule: CrewAssignment[], leaves: WrapUpSources['wrapUp']['leaves']) => wrapUpItems(sources({ schedule }, { leaves }), []).filter(({ kind }) => kind === 'leave').map(({ key, title, detail }) => [key, title, detail])

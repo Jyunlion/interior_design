@@ -204,7 +204,7 @@ func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*Ag
 	var asked bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE((SELECT jsonb_build_object('title', ap.title, 'startsOn', ap.starts_on, 'startsAt', ap.starts_at)
-		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
+		     FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND `+visitStillOn+` ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1), 'null'),
 		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
 		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null'),
 		   c.first_meeting_done_at IS NOT NULL

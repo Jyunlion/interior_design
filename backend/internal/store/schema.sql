@@ -2511,3 +2511,5 @@ ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_sent_at TEXT;
 ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_reported_at TEXT;
 ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_done_at TEXT;
 CREATE INDEX IF NOT EXISTS crew_issues_fix ON crew_issues (fix_assignment_id) WHERE fix_assignment_id IS NOT NULL;
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS move_told_at TEXT;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS meeting_move_told_at TEXT;

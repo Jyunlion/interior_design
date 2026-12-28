@@ -26,8 +26,9 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
   const [signing, setSigning] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const reply = appointment.reply
-  const agreed = appointment.agreed && !reply
+  const moving = Boolean(appointment.moving)
+  const reply = moving && appointment.reply?.status === 'ok' ? null : appointment.reply
+  const agreed = appointment.agreed && !reply && !moving
 
   async function send(status: AppointmentReplyStatus, startsOn = '', startsAt = '', message = ''): Promise<boolean> {
     if (!name.trim()) {
@@ -114,19 +115,24 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
           {reply.status === 'reschedule' && !sent && <span className="muted">設計師確認後會跟您說</span>}
         </p>
       )}
+      {moving && !reply && (
+        <p className="onsite__status onsite__status--reschedule" role="status">
+          這個時間要改，設計師會再跟您約
+        </p>
+      )}
       {agreed && (
         <p className="onsite__status onsite__status--ok" role="status">
           已經約好這個時間
         </p>
       )}
       <div className="button-row button-row--split">
-        {reply?.status !== 'ok' && !agreed && (
+        {reply?.status !== 'ok' && !agreed && !moving && (
           <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => (signer.editing ? setSigning(true) : void send('ok'))}>
             可以到
           </button>
         )}
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => setChanging(true)}>
-          {reply?.status === 'reschedule' ? '改提其他時間' : '想改時間'}
+          {reply?.status === 'reschedule' ? '改提其他時間' : moving ? '告訴設計師哪天方便' : '想改時間'}
         </button>
       </div>
       <ErrorText message={error} />

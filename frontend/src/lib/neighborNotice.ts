@@ -1,6 +1,6 @@
 import type { NeighborNotice, NeighborNoticeWords, NoisyTrade } from '../api/types.ts'
 import { formatDay, formatDayRange } from './dateText.ts'
-import { closedDays, openDays } from './siteWall.ts'
+import { workTimes, workTimesLine } from './workTimes.ts'
 
 export type NoticeText = { [K in keyof NeighborNoticeWords]: string }
 
@@ -34,12 +34,12 @@ function withYear(from: string, to: string): string {
 }
 
 export function noticeMessage(notice: NeighborNotice, { place, contactName, contactPhone }: NoticeText): string {
-  const closed = closedDays(notice.workCalendar)
+  const times = workTimes(notice.workCalendar, notice.workHours)
   const noisy = noisyLines(notice.noise)
   return [
     `【施工公告】${place}`,
     `施工期間：${withYear(notice.from, notice.to)}`,
-    `施工時間：${[openDays(notice.workCalendar), notice.workHours].filter(Boolean).join(' ')}${closed ? `（${closed}不施工）` : ''}`,
+    `施工時間：${workTimesLine(times)}${times.closed ? `（${times.closed}不施工）` : ''}`,
     ...(noisy.length > 0 ? ['', '聲音比較大的日子（大約）：', ...noisy.map(({ trade, ranges }) => `・${ranges.map(({ from, to }) => formatDayRange(from, to)).join('、')} ${trade}`)] : []),
     '',
     `有事請找：${[contactName, contactPhone].filter(Boolean).join(' ')}`,

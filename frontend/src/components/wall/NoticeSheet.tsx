@@ -1,7 +1,8 @@
 import type { NeighborNotice } from '../../api/types.ts'
 import { slashDate } from '../../lib/dateText.ts'
 import { noisyLines, type NoticeText } from '../../lib/neighborNotice.ts'
-import { closedDays, openDays, shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { workTimes } from '../../lib/workTimes.ts'
 import FittedSheet from './FittedSheet.tsx'
 import SheetHead from './SheetHead.tsx'
 
@@ -31,7 +32,7 @@ function DayRange({ from, to }: { from: string; to: string }) {
 }
 
 function NoticeSheet({ notice, text, today }: Props) {
-  const closed = closedDays(notice.workCalendar)
+  const { days, hours, closed } = workTimes(notice.workCalendar, notice.workHours)
   const noisy = noisyLines(notice.noise)
   const years = [...new Set([notice.from, notice.to].map((date) => date.slice(0, 4)))].join('～')
   return (
@@ -47,8 +48,8 @@ function NoticeSheet({ notice, text, today }: Props) {
         <div>
           <dt>施工時間</dt>
           <dd>
-            <strong>{openDays(notice.workCalendar)}</strong>
-            <strong>{notice.workHours}</strong>
+            {days && <strong>{days}</strong>}
+            {hours && <strong>{hours}</strong>}
           </dd>
         </div>
         {closed && (

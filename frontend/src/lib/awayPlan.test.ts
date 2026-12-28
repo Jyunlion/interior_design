@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AwayPlan } from '../api/types.ts'
-import { awayClients, awayCrews, awayFollowUpLine, awayVendors, sortedPeriods } from './awayPlan.ts'
+import { awayClients, awayCrews, awayFollowUpLine, awayOtherClients, awayVendors, sortedPeriods } from './awayPlan.ts'
 import { rememberMessageStyle } from './keptStyle.ts'
 import { noStyle } from './messageStyle.ts'
 
@@ -24,6 +24,7 @@ const plan: AwayPlan = {
     { orderId: 32, caseId: 1, caseName: '王宅', item: '五金', vendor: '', on: '2027-01-09' },
   ],
   followUps: [{ kind: 'payment', id: 41, caseId: 2, caseName: '林宅', title: '第二期', on: '2027-01-08' }],
+  otherClients: [],
   sent: [],
 }
 
@@ -80,5 +81,13 @@ describe('誰要先知道那幾天不在', () => {
     const { ahead, past } = sortedPeriods([period(1, '2027-03-01', '2027-03-02'), period(2, '2027-01-05', '2027-01-08'), period(3, '2026-10-01', '2026-10-01'), period(4, '2026-12-01', '2026-12-01')], '2027-01-08')
     expect(ahead.map(({ id }) => id)).toEqual([2, 1])
     expect(past.map(({ id }) => id)).toEqual([4, 3])
+  })
+
+  it('沒有約的業主說的是回覆會慢，不說要改時間', () => {
+    const [other] = awayOtherClients({ ...plan, otherClients: [{ caseId: 4, caseName: '周宅', clientName: '周小姐' }] })
+    expect(other).toMatchObject({ person: 'case:4', name: '周宅 業主', lines: [] })
+    expect(other.message).toContain('回訊息會比較慢')
+    expect(other.message).not.toContain('日本')
+    expect(other.message).not.toMatch(/改時間|改期/)
   })
 })

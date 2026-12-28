@@ -35,4 +35,9 @@ describe('the notice for the neighbours', () => {
   it('tidies what was typed the way it is saved', () => {
     expect(tidied({ place: ' A棟  5樓 ', contactName: ' ', contactPhone: '02 ' })).toEqual({ place: 'A棟 5樓', contactName: '', contactPhone: '02' })
   })
+
+  it('says the days once in the LINE text', () => {
+    const mixed = { ...neighborNotice, workHours: '平日 09:00–17:00' }
+    expect(noticeMessage(mixed, noticeText(mixed))).toContain('施工時間：週一～週六 09:00–17:00（')
+  })
 })

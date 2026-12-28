@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
 import type { SiteWallDesk, SiteWallVisit } from '../../api/types.ts'
 import { slashDate } from '../../lib/dateText.ts'
-import { closedDays, comingVisits, offDaysAhead, openDays, shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { comingVisits, offDaysAhead, shortDay, weekdayOf } from '../../lib/siteWall.ts'
+import { workTimes } from '../../lib/workTimes.ts'
 import WallQr from './WallQr.tsx'
 
 export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' | 'endsOn'>) {
@@ -20,15 +21,15 @@ export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' |
 
 export function WorkTimes({ desk, today }: { desk: SiteWallDesk; today: string }) {
   const { workCalendar, workHours } = desk
-  const closed = closedDays(workCalendar)
+  const { days, hours, closed } = workTimes(workCalendar, workHours)
   const ahead = offDaysAhead(workCalendar, comingVisits(desk.trades), today)
   return (
     <dl className="wall-times">
       <div>
         <dt>可以施工</dt>
         <dd>
-          <strong>{openDays(workCalendar) || '先問設計師'}</strong>
-          {workHours && <strong>{workHours}</strong>}
+          {(days || !hours) && <strong>{days || '先問設計師'}</strong>}
+          {hours && <strong>{hours}</strong>}
         </dd>
       </div>
       {(closed || ahead.days.length > 0) && (

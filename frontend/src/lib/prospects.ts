@@ -141,7 +141,7 @@ export function prospectHistory({ lead, paused, intake }: Pick<Prospect, 'lead' 
   const remindedAt = lead?.lastRemindedAt ?? intake?.lastRemindedAt
   const remindCount = lead?.lastRemindedAt ? lead.remindCount : intake?.remindCount
   const next = lead?.nextAppointment
-  const meeting = intake?.meetingOn ? { startsOn: intake.meetingOn, startsAt: intake.meetingAt, title: '見面' } : null
+  const meeting = intake?.meetingOn && !intake.meetingMoving ? { startsOn: intake.meetingOn, startsAt: intake.meetingAt, title: '見面' } : null
   const met = meeting && meeting.startsOn < today ? meeting : null
   const coming = paused ? null : (next ?? (met ? null : meeting))
   const momentOf = ({ startsOn, startsAt }: { startsOn: string; startsAt?: string }) => `${startsOn}T${startsAt || '00:00'}:00+08:00`

@@ -38,6 +38,7 @@ type AwayAppointment struct {
 	StartsOn   string `json:"startsOn"`
 	StartsAt   string `json:"startsAt"`
 	Title      string `json:"title"`
+	Moving     bool   `json:"moving,omitempty"`
 }
 
 type AwayInstallment struct {
@@ -69,6 +70,12 @@ type AwayFollowUp struct {
 	On       string           `json:"on"`
 }
 
+type AwayClient struct {
+	CaseID     int64  `json:"caseId"`
+	CaseName   string `json:"caseName"`
+	ClientName string `json:"clientName"`
+}
+
 type AwayPlan struct {
 	AwayPeriod
 	Crews        []AwayCrew        `json:"crews"`
@@ -76,6 +83,7 @@ type AwayPlan struct {
 	Installments []AwayInstallment `json:"installments"`
 	Deliveries   []AwayDelivery    `json:"deliveries"`
 	FollowUps    []AwayFollowUp    `json:"followUps"`
+	OtherClients []AwayClient      `json:"otherClients"`
 	Sent         []AwaySent        `json:"sent"`
 }
 
@@ -84,13 +92,14 @@ func (s *Store) AwayPlan(ctx context.Context, id int64) (AwayPlan, error) {
 	if err != nil {
 		return AwayPlan{}, err
 	}
-	plan := AwayPlan{AwayPeriod: period, Crews: []AwayCrew{}, Appointments: []AwayAppointment{}, Installments: []AwayInstallment{}, Deliveries: []AwayDelivery{}, FollowUps: []AwayFollowUp{}}
+	plan := AwayPlan{AwayPeriod: period, Crews: []AwayCrew{}, Appointments: []AwayAppointment{}, Installments: []AwayInstallment{}, Deliveries: []AwayDelivery{}, FollowUps: []AwayFollowUp{}, OtherClients: []AwayClient{}}
 	var assignments []CrewAssignment
 	var visits []Appointment
 	var orders []OpenMaterialOrder
 	var billing []AwayInstallment
 	var retention []RetentionReceivable
 	var cases []Case
+	var building []AwayClient
 	followUps := awayFollowUpSources{}
 	err = s.concurrently(ctx,
 		func(ctx context.Context) (err error) {
@@ -108,6 +117,10 @@ func (s *Store) AwayPlan(ctx context.Context, id int64) (AwayPlan, error) {
 			return err
 		},
 		func(ctx context.Context) (err error) { cases, err = s.activeCases(ctx); return err },
+		func(ctx context.Context) (err error) {
+			building, err = s.clientsBuildingBy(ctx, period.EndsOn)
+			return err
+		},
 		func(ctx context.Context) (err error) { plan.Sent, err = s.awaySends(ctx, id); return err },
 		func(ctx context.Context) (err error) {
 			followUps.todos, err = s.queryTodos(ctx, `NOT c.is_sample AND c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on >= ? AND t.due_on <= ?`, period.StartsOn, period.EndsOn)
@@ -143,7 +156,7 @@ func (s *Store) AwayPlan(ctx context.Context, id int64) (AwayPlan, error) {
 		if visit.IntakeID != 0 {
 			client = visit.CaseName
 		}
-		plan.Appointments = append(plan.Appointments, AwayAppointment{ID: visit.ID, CaseID: visit.CaseID, IntakeID: visit.IntakeID, CaseName: visit.CaseName, ClientName: client, StartsOn: visit.StartsOn, StartsAt: visit.StartsAt, Title: visit.Title})
+		plan.Appointments = append(plan.Appointments, AwayAppointment{ID: visit.ID, CaseID: visit.CaseID, IntakeID: visit.IntakeID, CaseName: visit.CaseName, ClientName: client, StartsOn: visit.StartsOn, StartsAt: visit.StartsAt, Title: visit.Title, Moving: visit.Moving})
 	}
 	for _, r := range retention {
 		if period.covers(r.DueOn) {
@@ -162,7 +175,25 @@ func (s *Store) AwayPlan(ctx context.Context, id int64) (AwayPlan, error) {
 	}
 	slices.SortStableFunc(plan.Deliveries, func(a, b AwayDelivery) int { return cmp.Compare(a.On, b.On) })
 	plan.FollowUps = followUps.within(period, cases)
+	plan.OtherClients = append(plan.OtherClients, slices.DeleteFunc(building, func(client AwayClient) bool {
+		return slices.ContainsFunc(plan.Appointments, func(visit AwayAppointment) bool { return visit.CaseID == client.CaseID }) ||
+			slices.ContainsFunc(plan.Installments, func(installment AwayInstallment) bool { return installment.CaseID == client.CaseID })
+	})...)
 	return plan, nil
+}
+
+func (s *Store) clientsBuildingBy(ctx context.Context, day string) ([]AwayClient, error) {
+	clients := []AwayClient{}
+	err := eachRow(ctx, s.db, "clients whose site is being built",
+		`SELECT c.id, c.name, c.client_name FROM `+realCases+` c WHERE c.archived_at IS NULL AND c.accepted_at IS NULL
+		   AND (`+constructionStarted("c")+` OR EXISTS (SELECT 1 FROM `+siteVisits+` a WHERE a.case_id = c.id AND a.starts_on <= ?)) ORDER BY c.id`, []any{day, day},
+		func(row rowScanner) error {
+			var client AwayClient
+			err := row.Scan(&client.CaseID, &client.CaseName, &client.ClientName)
+			clients = append(clients, client)
+			return err
+		})
+	return clients, err
 }
 
 func (s *Store) billableIn(ctx context.Context, period AwayPeriod) ([]AwayInstallment, error) {

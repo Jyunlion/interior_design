@@ -219,4 +219,23 @@ describe('ClientAppointments', () => {
     expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
     expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/appointments/2/reschedule/accept'))).toBe(true)
   })
+
+  it('stops reminding once the client was told the time changes, and offers a new time', async () => {
+    const day = addDays(todayInTaipei(), 5)
+    const visit = { id: 4, caseId: 3, caseName: '王宅', createdAt: '', startsOn: day, startsAt: '10:00', title: '丈量', place: '', note: '', agreed: true, reply: null, moving: true }
+    stubApi([visit], 'tok')
+    render(<ClientAppointments caseData={caseData} />)
+    expect(await screen.findByText('已告訴對方要改時間')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '傳 LINE 提醒' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '約新時間' }))
+    expect(screen.getByText(/已經告訴業主這個時間要改/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '已經跟業主約好了' })).not.toBeChecked()
+  })
+
+  it('opens the visit that needs a new time when the home page sends her here', async () => {
+    const visit = { id: 4, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(todayInTaipei(), 5), startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, moving: true }
+    stubApi([visit], 'tok')
+    render(<ClientAppointments caseData={caseData} moveVisit={4} />)
+    expect(await screen.findByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('丈量')
+  })
 })
