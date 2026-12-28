@@ -2,17 +2,19 @@ import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client.ts'
 import { casePageApi } from '../api/casePage.ts'
+import { needsApi } from '../api/clientLists.ts'
 import { finalDesignApi } from '../api/designSteps.ts'
 import { furnishingsApi } from '../api/furnishings.ts'
 import { handbookApi } from '../api/handbook.ts'
 import { errorMessage } from '../api/request.ts'
 import { spacesApi } from '../api/spaces.ts'
 import { studioLogoApi } from '../api/studioLogo.ts'
-import type { Case, Handbook, HandbookAudience, HandbookChoices, StudioLogo } from '../api/types.ts'
+import type { Case, Handbook, HandbookAudience, HandbookChoices, Need, StudioLogo } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HandbookContents from '../components/handbook/HandbookContents.tsx'
 import HandbookCover from '../components/handbook/HandbookCover.tsx'
+import HandbookNeedsSheet from '../components/handbook/HandbookNeedsSheet.tsx'
 import HandbookOpenList from '../components/handbook/HandbookOpenList.tsx'
 import HandbookOpenSheet from '../components/handbook/HandbookOpenSheet.tsx'
 import HandbookOptions from '../components/handbook/HandbookOptions.tsx'
@@ -24,6 +26,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import PaperPreview from '../components/wall/PaperPreview.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { type BookSources, buildBook, chosenRooms, contentKey, handbookTitle, openOnPaper, wordsFor } from '../lib/handbook.ts'
+import { bookNeeds } from '../lib/needLandings.ts'
 import { finalPath } from '../lib/listEntry.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
 import { printWithPhotos } from '../lib/printWithPhotos.ts'
@@ -38,19 +41,20 @@ import '../styles/site-wall.css'
 import '../styles/spaces.css'
 import '../styles/handbook.css'
 
-type Desk = { caseData: Pick<Case, 'id' | 'name' | 'clientName' | 'address'>; sources: BookSources; book: Handbook; studio: { name: string; color: string; logo: StudioLogo | null } }
+type Desk = { caseData: Pick<Case, 'id' | 'name' | 'clientName' | 'address'>; sources: BookSources; needs: Need[]; book: Handbook; studio: { name: string; color: string; logo: StudioLogo | null } }
 
 async function openDesk(caseId: number): Promise<Desk> {
-  const [caseData, spaces, furnishings, final, book, studio, { logo }] = await Promise.all([
+  const [caseData, spaces, furnishings, final, { needs }, book, studio, { logo }] = await Promise.all([
     casePageApi.getCase(caseId),
     spacesApi.get(caseId),
     furnishingsApi.get(caseId),
     finalDesignApi.get(caseId),
+    needsApi.list(caseId),
     handbookApi.get(caseId),
     api.getStudio(),
     studioLogoApi.get(),
   ])
-  return { caseData, sources: { caseId, spaces, furnishings, final }, book, studio: { name: studio.name.trim(), color: studio.color ?? '', logo: logo ?? null } }
+  return { caseData, sources: { caseId, spaces, furnishings, final }, needs, book, studio: { name: studio.name.trim(), color: studio.color ?? '', logo: logo ?? null } }
 }
 
 const readers: { audience: HandbookAudience; name: string }[] = [
@@ -60,7 +64,7 @@ const readers: { audience: HandbookAudience; name: string }[] = [
 
 const unnamedCase = '室內設計案'
 
-function HandbookDesk({ desk: { caseData, sources, book: opened, studio } }: { desk: Desk }) {
+function HandbookDesk({ desk: { caseData, sources, needs, book: opened, studio } }: { desk: Desk }) {
   const caseId = caseData.id
   const wide = useWideScreen()
   const [book, setBook] = useState(opened)
@@ -73,7 +77,9 @@ function HandbookDesk({ desk: { caseData, sources, book: opened, studio } }: { d
   const choices = book[audience]
   const forCrew = audience === 'crew'
   const { rooms, open } = useMemo(() => buildBook(sources, audience), [sources, audience])
-  const content = useMemo(() => contentKey(buildBook(sources, 'client').rooms), [sources])
+  const landed = useMemo(() => bookNeeds(needs, wordsFor('client', caseData.clientName)), [needs, caseData.clientName])
+  const { withNeeds = false } = book.client
+  const content = useMemo(() => contentKey(buildBook(sources, 'client').rooms, withNeeds ? landed : []), [sources, landed, withNeeds])
   const words = useMemo(() => wordsFor(audience, caseData.clientName), [audience, caseData.clientName])
   const shown = chosenRooms(rooms, choices)
   const openShown = openOnPaper(open, choices, words)
@@ -108,7 +114,7 @@ function HandbookDesk({ desk: { caseData, sources, book: opened, studio } }: { d
     setBusy(false)
   }
 
-  const options = { rooms, hasOpen: openOnPaper(open, { ...choices, hiddenRooms: [] }, words).length > 0, choices, onChange: change }
+  const options = { rooms, hasOpen: openOnPaper(open, { ...choices, hiddenRooms: [] }, words).length > 0, hasNeeds: !forCrew && landed.length > 0, choices, onChange: change }
   return (
     <main className="page page--wide page--with-bar desk wall-page book-page">
       <PageHeader title={handbookTitle} backTo={finalPath(caseId)} />
@@ -139,6 +145,7 @@ function HandbookDesk({ desk: { caseData, sources, book: opened, studio } }: { d
               {shown.map((room) => (
                 <HandbookRoom key={room.key} room={room} />
               ))}
+              {!forCrew && withNeeds && landed.length > 0 && <HandbookNeedsSheet groups={landed} />}
               {withOpen && <HandbookOpenSheet open={openShown} />}
             </div>
           </PaperPreview>

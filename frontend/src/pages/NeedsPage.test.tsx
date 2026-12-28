@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Need, NeedInput } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
+import { needsApi } from '../api/clientLists.ts'
 import NeedsPage from './NeedsPage.tsx'
 
 let shares = 0
@@ -141,5 +142,32 @@ describe('NeedsPage', () => {
     expect(screen.queryByRole('group', { name: /處理狀態/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '修改內容' }))
     expect(home.getByRole('button', { name: '家裡狀況', pressed: true })).toBeInTheDocument()
+  })
+
+  it('links a need to what settles it with one tap and keeps the row open for the next', async () => {
+    const need = { ...listed('衣服要掛得下'), space: '主臥' }
+    const wardrobe = { kind: 'cabinet' as const, id: 3, space: '主臥', name: '衣櫃', facts: ['寬 180 cm'] }
+    showPage([need])
+    const link = vi.spyOn(needsApi, 'link').mockResolvedValue({ needs: [{ ...need, status: 'planned', landings: [{ ...wardrobe, id: 8, needId: 90, targetId: 3 }] }], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    vi.spyOn(needsApi, 'list').mockResolvedValue({ needs: [need], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    cleanup()
+    render(
+      <MemoryRouter initialEntries={['/cases/7/needs?item=90']}>
+        <Routes>
+          <Route path="/cases/:caseId/needs" element={<NeedsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const landing = within(await screen.findByRole('region', { name: '做在哪裡：主臥：衣服要掛得下' }))
+    fireEvent.click(landing.getByRole('button', { name: /主臥 衣櫃/ }))
+    await waitFor(() => expect(link).toHaveBeenCalledWith(90, wardrobe))
+    expect(await landing.findByRole('button', { name: '不接主臥 衣櫃' })).toBeInTheDocument()
+    expect(screen.getByText('做在：主臥 衣櫃')).toBeInTheDocument()
+    vi.spyOn(needsApi, 'unlink').mockResolvedValue({ needs: [need], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥'], intake: { spaces: '', lifestyle: emptyLifestyle }, things: [wardrobe] })
+    fireEvent.click(landing.getByRole('button', { name: '不接主臥 衣櫃' }))
+    fireEvent.click(await landing.findByRole('button', { name: '復原「主臥 衣櫃」' }))
+    await waitFor(() => expect(link).toHaveBeenLastCalledWith(90, { kind: 'cabinet', id: 3, space: '主臥', name: '衣櫃' }))
+    expect(await landing.findByRole('button', { name: '不接主臥 衣櫃' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })

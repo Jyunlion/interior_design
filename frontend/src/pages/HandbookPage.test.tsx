@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client.ts'
 import { casePageApi } from '../api/casePage.ts'
+import { needsApi } from '../api/clientLists.ts'
 import { finalDesignApi } from '../api/designSteps.ts'
 import { furnishingsApi } from '../api/furnishings.ts'
 import { handbookApi } from '../api/handbook.ts'
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.spyOn(spacesApi, 'get').mockResolvedValue(spaces)
   vi.spyOn(furnishingsApi, 'get').mockResolvedValue({ rooms: [] } as unknown as Awaited<ReturnType<typeof furnishingsApi.get>>)
   vi.spyOn(finalDesignApi, 'get').mockResolvedValue({ open: [], unsigned: [], settled: [], absent: [] })
+  vi.spyOn(needsApi, 'list').mockResolvedValue({ needs: [{ id: 1, space: '主臥', text: '衣服要掛得下', priority: 'must', status: 'planned', skipReason: '', landings: [{ id: 5, needId: 1, kind: 'cabinet', targetId: 21, space: '主臥', name: '衣櫃', facts: [] }] }] } as unknown as Awaited<ReturnType<typeof needsApi.list>>)
   vi.spyOn(api, 'getStudio').mockResolvedValue({ name: '木光設計', color: '#2a4a42' } as Awaited<ReturnType<typeof api.getStudio>>)
   vi.spyOn(studioLogoApi, 'get').mockResolvedValue({ logo: null })
   vi.spyOn(handbookApi, 'get').mockResolvedValue(book)
@@ -74,6 +76,25 @@ describe('HandbookPage', () => {
     expect(sheets()).toContain('次臥')
     fireEvent.click(within(screen.getByRole('group', { name: '放哪些內容' })).getByRole('button', { name: '開關插座' }))
     await waitFor(() => expect(handbookApi.choose).toHaveBeenLastCalledWith(7, { ...all, hiddenParts: ['outlets'], audience: 'crew' }))
+  })
+
+  it('prints where each need went only when asked, and never for crews', async () => {
+    const issue = vi.spyOn(handbookApi, 'issue').mockImplementation(async (_, content) => ({ ...book, client: { ...all, withNeeds: true }, version: 1, content, issuedOn: '2026-12-28' }))
+    open()
+    await screen.findByRole('article', { name: '封面' })
+    expect(sheets()).not.toContain('您要的，做在哪裡')
+    fireEvent.click(button('列印或存成 PDF'))
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByLabelText('附上業主的需求，寫明做在哪裡'))
+    const sheet = within(screen.getByRole('article', { name: '您要的，做在哪裡' }))
+    expect(sheet.getByText('衣服要掛得下')).toBeDefined()
+    expect(sheet.getByText('主臥 衣櫃')).toBeDefined()
+    await waitFor(() => expect(handbookApi.choose).toHaveBeenLastCalledWith(7, { ...all, withNeeds: true, audience: 'client' }))
+    fireEvent.click(button('列印或存成 PDF'))
+    await waitFor(() => expect(issue).toHaveBeenCalledTimes(2))
+    fireEvent.click(button('給師傅'))
+    expect(sheets()).not.toContain('您要的，做在哪裡')
+    expect(screen.queryByLabelText('附上業主的需求，寫明做在哪裡')).toBeNull()
   })
 
   it('leaves the client out of the copy for crews', async () => {

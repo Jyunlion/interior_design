@@ -33,6 +33,7 @@ var tableLabels = map[string]string{
 	"estimate_defaults":          "概算預設金額",
 	"client_needs":               "需求清單",
 	"case_need_lists":            "需求清單確認狀態",
+	"need_landings":              "需求接到定案的哪一項",
 	"client_need_confirmations":  "需求清單確認紀錄",
 	"case_cabinets":              "櫃體表",
 	"case_cabinet_lists":         "櫃體表確認狀態",

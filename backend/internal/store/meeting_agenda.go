@@ -180,7 +180,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 }
 
 func (s *Store) readOpenMusts(ctx context.Context, caseID int64, needs *[]Need) error {
-	return eachRow(ctx, s.db, "open must-have needs", `SELECT `+needList.columns+` FROM client_needs WHERE case_id = ? AND priority = ? AND status = ? ORDER BY id`,
+	return eachRow(ctx, s.db, "open must-have needs", `SELECT `+needList.columns+` FROM client_needs WHERE case_id = ? AND priority = ? AND `+needStatusNow+` = ? ORDER BY id`,
 		[]any{caseID, NeedMust, NeedOpen}, func(row rowScanner) error {
 			need, err := scanNeed(row)
 			*needs = append(*needs, need)

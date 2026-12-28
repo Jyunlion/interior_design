@@ -1,7 +1,7 @@
 import type { HandbookChoices, HandbookPart } from '../../api/types.ts'
 import { type BookRoom, handbookParts, partsIn, toggled } from '../../lib/handbook.ts'
 
-type Props = { rooms: BookRoom[]; hasOpen: boolean; choices: HandbookChoices; onChange: (choices: HandbookChoices) => void }
+type Props = { rooms: BookRoom[]; hasOpen: boolean; hasNeeds: boolean; choices: HandbookChoices; onChange: (choices: HandbookChoices) => void }
 
 function Chip({ name, on, onToggle }: { name: string; on: boolean; onToggle: () => void }) {
   return (
@@ -11,8 +11,8 @@ function Chip({ name, on, onToggle }: { name: string; on: boolean; onToggle: () 
   )
 }
 
-function HandbookOptions({ rooms, hasOpen, choices, onChange }: Props) {
-  const { hiddenParts, hiddenRooms, withOpen } = choices
+function HandbookOptions({ rooms, hasOpen, hasNeeds, choices, onChange }: Props) {
+  const { hiddenParts, hiddenRooms, withOpen, withNeeds = false } = choices
   const nameOf = (part: HandbookPart) => handbookParts.find((one) => one.part === part)?.name ?? ''
   return (
     <div className="book-options">
@@ -28,6 +28,12 @@ function HandbookOptions({ rooms, hasOpen, choices, onChange }: Props) {
           <Chip key={key} name={name} on={!hiddenRooms.includes(key)} onToggle={() => onChange({ ...choices, hiddenRooms: toggled(hiddenRooms, key) })} />
         ))}
       </div>
+      {hasNeeds && (
+        <label className="checkbox">
+          <input type="checkbox" checked={withNeeds} onChange={() => onChange({ ...choices, withNeeds: !withNeeds })} />
+          <span>附上業主的需求，寫明做在哪裡</span>
+        </label>
+      )}
       {hasOpen && (
         <label className="checkbox">
           <input type="checkbox" checked={withOpen} onChange={() => onChange({ ...choices, withOpen: !withOpen })} />

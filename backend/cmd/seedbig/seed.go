@@ -475,6 +475,11 @@ var seedStatements = []string{
 
 	`INSERT INTO case_door_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
+	`INSERT INTO need_landings (need_id, case_id, kind, target_id, space, name, seen, created_at)
+	 SELECT n.id, n.case_id, 'cabinet', b.id, b.space, b.name, json_build_array(b.space, b.name, CASE WHEN n.number % 4 = 0 THEN '寬 999 cm' ELSE b.kind END)::text, n.created_at
+	 FROM (SELECT id, case_id, created_at, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM client_needs WHERE status = 'planned') n
+	 JOIN (SELECT id, case_id, space, name, kind, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM case_cabinets) b ON b.case_id = n.case_id AND b.number = n.number`,
+
 	`UPDATE case_documents SET plan_file = 'plan-' || id || '.jpg', plan_page = 1 WHERE category = 'drawing' AND version = 2`,
 
 	`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, outlet_id, x, y, created_at, updated_at)

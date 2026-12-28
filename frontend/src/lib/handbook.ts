@@ -3,6 +3,7 @@ import { cabinetDetails, makingText, sizeText } from './cabinets.ts'
 import { withoutPrices } from './boardText.ts'
 import { furnishingsPath } from './casePlaces.ts'
 import { finalKindNames, gapKind, gapScreen } from './finalDesign.ts'
+import type { BookNeedGroup } from './needLandings.ts'
 import { doorNameText, doorSizeText, swingText } from './doors.ts'
 import { specText } from './itemSizes.ts'
 import { amountText, powerText } from './lights.ts'
@@ -300,9 +301,9 @@ export function blockCount({ swatches, lines }: BookBlock): number {
   return swatches.length + lines.length
 }
 
-export function contentKey(rooms: BookRoom[]): string {
+export function contentKey(rooms: BookRoom[], needs: BookNeedGroup[] = []): string {
   let [low, high] = [0x811c9dc5, 0x41c6ce57]
-  for (const letter of JSON.stringify(rooms)) {
+  for (const letter of JSON.stringify(rooms) + (needs.length > 0 ? JSON.stringify(needs) : '')) {
     const code = letter.codePointAt(0) ?? 0
     low = Math.imul(low ^ code, 0x01000193)
     high = Math.imul(high ^ code, 0x5bd1e995)

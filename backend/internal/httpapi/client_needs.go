@@ -16,6 +16,10 @@ func (a *api) registerNeeds(mux *http.ServeMux) {
 		"PUT /api/needs/{id}":                 listInput(a.store.UpdateNeed),
 		"PUT /api/needs/{id}/status":          listInput(a.store.SetNeedStatus),
 		"DELETE /api/needs/{id}":              listAction(a.store.DeleteNeed),
+
+		"POST /api/needs/{id}/landings":        listInput(a.store.LinkNeed),
+		"DELETE /api/need-landings/{id}":       listAction(a.store.UnlinkNeed),
+		"POST /api/need-landings/{id}/checked": listAction(a.store.MarkLandingChecked),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

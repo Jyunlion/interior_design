@@ -112,9 +112,12 @@ export function neededText(crew: OpenFinalItem['crew'], today: string): string {
   return `${crew.trade} ${formatDay(crew.startsOn)}${crew.startsOn < today ? '已進場' : '進場'}`
 }
 
-export function finalHeadline({ open, settled, unsigned }: FinalDesign): string {
+export function finalHeadline({ open, settled, unsigned, needsLeft = [] }: FinalDesign): string {
   if (open.length > 0) {
     return `還有 ${open.length} 件沒定`
+  }
+  if (needsLeft.length > 0) {
+    return `還有 ${needsLeft.length} 項需求沒著落`
   }
   if (settled.length === 0) {
     return unsigned.length > 0 ? '還沒有業主確認過的內容' : '還沒有要定案的內容'

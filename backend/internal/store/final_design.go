@@ -68,6 +68,9 @@ type FinalDesign struct {
 	Unsigned []UnsignedDrawing `json:"unsigned"`
 	Settled  []FinalGroup      `json:"settled"`
 	Absent   []FinalKind       `json:"absent"`
+
+	NeedsLeft     []NeedLeft `json:"needsLeft,omitempty"`
+	NeedsUnlinked int        `json:"needsUnlinked,omitempty"`
 }
 
 type unreviewedItems struct {
@@ -84,6 +87,7 @@ type finalSources struct {
 	items       []ClientItem
 
 	unsentProposals []ProposalBrief
+	landing         needsLanding
 }
 
 type openThing struct {
@@ -140,16 +144,19 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 		func(ctx context.Context) error { return s.readFinalCrews(ctx, caseID, &found.crews) },
 		func(ctx context.Context) error { return s.readOpenOrderTrades(ctx, caseID, found.orderTrades) },
 		func(ctx context.Context) error {
-			var unsent string
+			var unsent, landing string
 			err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM client_needs WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_lights WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_doors WHERE case_id = c.id AND needs_review),
 				(SELECT COALESCE(json_agg(json_build_object('id', p.id, 'title', p.title, 'version', p.version) ORDER BY p.id), '[]') FROM design_proposals p
-					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?)
-				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &found.unreviewed.lights, &found.unreviewed.doors, &unsent)
+					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?), `+confirmedMustsLanding+`
+				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &found.unreviewed.lights, &found.unreviewed.doors, &unsent, &landing)
 			if err != nil {
 				return fmt.Errorf("read what the designer has not handled: %w", err)
+			}
+			if err := json.Unmarshal([]byte(landing), &found.landing); err != nil {
+				return fmt.Errorf("decode the needs without a landing: %w", err)
 			}
 			return json.Unmarshal([]byte(unsent), &found.unsentProposals)
 		})
@@ -182,7 +189,7 @@ func (s *Store) readOpenOrderTrades(ctx context.Context, caseID int64, trades ma
 
 func (found finalSources) finalDesign() FinalDesign {
 	open := found.openThings()
-	design := FinalDesign{Open: found.byFirstCrew(open), Unsigned: unsignedDrawings(found.documents), Settled: []FinalGroup{}, Absent: []FinalKind{}}
+	design := FinalDesign{Open: found.byFirstCrew(open), Unsigned: unsignedDrawings(found.documents), Settled: []FinalGroup{}, Absent: []FinalKind{}, NeedsLeft: found.landing.Left, NeedsUnlinked: found.landing.Unlinked}
 	settled := found.settledRecords()
 	for _, kind := range finalKinds {
 		isOpen := slices.ContainsFunc(open, func(thing openThing) bool { return thing.kind == kind })

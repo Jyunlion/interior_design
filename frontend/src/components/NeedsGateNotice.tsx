@@ -37,7 +37,10 @@ function NeedsGateNotice({ gate, caseId, document, from, onSend }: Props) {
       <ul className="need-gate">
         {open.map((need) => (
           <li key={need.id}>
-            <span>{needTitle(need)}</span>
+            <span>
+              {needTitle(need)}
+              {need.landings && '（接的東西刪掉了）'}
+            </span>
             <button type="button" className="button button--secondary button--small" aria-label={`${plannedLabel(need)}：${needTitle(need)}`} onClick={() => void gate.plan(need.id)}>
               {plannedLabel(need)}
             </button>

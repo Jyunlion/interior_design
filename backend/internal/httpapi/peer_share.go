@@ -88,6 +88,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.Estimates = []store.Estimate{}
 	records.Needs = []store.Need{}
 	records.NeedConfirmations = []store.NeedConfirmation{}
+	records.NeedLandings = []store.NeedLanding{}
 	records.Outlets = []store.Outlet{}
 	records.OutletConfirmations = []store.OutletConfirmation{}
 	records.Cabinets = []store.Cabinet{}

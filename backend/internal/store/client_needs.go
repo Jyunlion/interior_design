@@ -2,8 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -35,7 +33,7 @@ var _ clientListItem[NeedLine] = Need{}
 
 var needList = clientList[Need, NeedLine]{
 	items: "client_needs", states: "case_need_lists", confirmations: "client_need_confirmations", share: ShareNeeds,
-	columns: `id, case_id, space, text, priority, client_note, added_by_client, status, skip_reason, source_key, needs_review, created_at`,
+	columns: `id, case_id, space, text, priority, client_note, added_by_client, ` + needStatusNow + `, skip_reason, source_key, needs_review, created_at`,
 	scan:    scanNeed,
 	restore: restoreNeed,
 }
@@ -69,6 +67,8 @@ type Need struct {
 	SourceKey     string       `json:"sourceKey"`
 	NeedsReview   bool         `json:"needsReview"`
 	CreatedAt     time.Time    `json:"createdAt"`
+
+	Landings []NeedLanding `json:"landings,omitempty"`
 }
 
 type NeedLine struct {
@@ -94,6 +94,7 @@ type NeedList struct {
 	Confirmations []NeedConfirmation `json:"confirmations"`
 	Rooms         []string           `json:"rooms"`
 	Intake        NeedIntake         `json:"intake"`
+	Things        []LandingThing     `json:"things"`
 	SentLines     []NeedLine         `json:"sentLines,omitempty"`
 	Ask           *ListAsk[NeedLine] `json:"ask,omitempty"`
 	ListLink
@@ -175,13 +176,14 @@ func (s *Store) listNeedConfirmations(ctx context.Context, scope caseScope) (byC
 func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	var list NeedList
 	var state clientListState[Need, NeedLine]
+	var around needSurroundings
 	err := s.Together(ctx, append(needList.reads(s, caseID, &list.ListLink, &list.Needs, &list.Confirmations, &state),
 		func(ctx context.Context) (err error) {
-			list.Intake, err = s.needIntake(ctx, caseID)
+			list.Rooms, err = s.roomsNamedInCase(ctx, caseID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			list.Rooms, err = s.roomsNamedInCase(ctx, caseID)
+			around, err = readNeedSurroundings(ctx, s.db, caseID, landingThingsQuery, landedNeedsQuery+"l.case_id = ?", newestIntakeQuery)
 			return err
 		})...)
 	if err != nil {
@@ -190,20 +192,9 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	state.items, state.confirmed = list.Needs, latestConfirmation(list.Confirmations)
 	list.Awaiting, list.SentLines = state.designerView()
 	list.Ask = state.ask
+	list.Intake = around.intake
+	list.landIn(around)
 	return list, nil
-}
-
-func (s *Store) needIntake(ctx context.Context, caseID int64) (NeedIntake, error) {
-	var intake NeedIntake
-	var lifestyle []byte
-	err := s.db.QueryRowContext(ctx, `SELECT spaces, lifestyle FROM client_intakes WHERE case_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 1`, caseID).Scan(&intake.Spaces, &lifestyle)
-	if errors.Is(err, sql.ErrNoRows) {
-		lifestyle = []byte("{}")
-	} else if err != nil {
-		return intake, fmt.Errorf("read intake answers: %w", err)
-	}
-	intake.Lifestyle, err = decodeIntakeLifestyle(lifestyle)
-	return intake, err
 }
 
 func (s *Store) ClientNeeds(ctx context.Context, caseID int64) (ClientNeeds, error) {

@@ -4,6 +4,7 @@ import { api } from '../api/client.ts'
 import type { Case, CaseClientTodo, FinalDesign, FinalKind } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import NeedsLeftList from '../components/final/NeedsLeftList.tsx'
 import OpenItems from '../components/final/OpenItems.tsx'
 import SettledList from '../components/final/SettledList.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -106,6 +107,7 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
         {reminder.panel}
         <OpenItems {...rows} owner="client" items={client} />
         <OpenItems {...rows} owner="designer" items={designer} />
+        <NeedsLeftList {...place} left={design.needsLeft ?? []} unlinked={design.needsUnlinked ?? 0} />
       </div>
       <div className="desk__side">
         {design.settled.length > 0 && <SettledList {...place} groups={design.settled} action={reminder.button && sendFinal('button--quiet button--small')} />}

@@ -1,8 +1,8 @@
 import { request } from './request.ts'
-import type { DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
+import type { NeedLandingInput, DoorInput, DoorList, LightInput, LightList, CabinetInput, CabinetList, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule, ClientItem, ClientItemSizeInput, ClientItemSizesUsedInput } from './types.ts'
 import { casePageApi } from './casePage.ts'
 import { api } from './client.ts'
-import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, doorInput, doorsInput } from './pageInputs.ts'
+import { clientItemsAskInput, clientItemSizeInput, clientItemSizesUsedInput, needInput, needLandingInput, needsInput, needStatusInput, outletInput, outletsInput, cabinetInput, cabinetsInput, surfacesInput, lightInput, lightsInput, doorInput, doorsInput } from './pageInputs.ts'
 
 export const needsApi = {
   list: (caseId: number) => request<NeedList>('GET', `/cases/${caseId}/needs`),
@@ -10,6 +10,9 @@ export const needsApi = {
   update: (id: number, input: NeedInput) => request<NeedList>('PUT', `/needs/${id}`, needInput(input)),
   setStatus: (id: number, input: NeedStatusInput) => request<NeedList>('PUT', `/needs/${id}/status`, needStatusInput(input)),
   remove: (id: number) => request<NeedList>('DELETE', `/needs/${id}`),
+  link: (id: number, thing: NeedLandingInput) => request<NeedList>('POST', `/needs/${id}/landings`, needLandingInput(thing)),
+  unlink: (landingId: number) => request<NeedList>('DELETE', `/need-landings/${landingId}`),
+  markChecked: (landingId: number) => request<NeedList>('POST', `/need-landings/${landingId}/checked`),
   share: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/share`),
   markReviewed: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reviewed`),
   recordReminder: api.recordNeedsReminder,

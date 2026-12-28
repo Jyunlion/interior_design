@@ -1,17 +1,21 @@
 import { useRef, useState } from 'react'
-import type { Need, NeedInput, NeedStatusInput } from '../api/types.ts'
+import type { LandingThing, Need, NeedInput, NeedStatusInput } from '../api/types.ts'
 import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, plannedLabel, skippedLabel } from '../lib/needs.ts'
+import { landingSummaries } from '../lib/needLandings.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
+import NeedLandings, { type LandingCalls } from './NeedLandings.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
 import SheetRow from './sheet/SheetRow.tsx'
 
 type Props = {
   need: Need
   spaces: string[]
+  things: LandingThing[]
+  landing: LandingCalls
   confirmed: boolean
   rows: RowEditors
   onStatus: (input: NeedStatusInput) => Promise<boolean>
@@ -21,7 +25,7 @@ type Props = {
 
 type Mode = 'actions' | 'skip' | 'edit' | 'remove'
 
-function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }: Props) {
+function NeedPanel({ need, spaces, things, landing, confirmed, onStatus, onSave, onRemove, rows }: Props) {
   const [mode, setMode] = useState<Mode>('actions')
   const [reason, setReason] = useState(need.skipReason)
   const [opened] = useState(need)
@@ -122,6 +126,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }
           })}
         </div>
       )}
+      {mode === 'actions' && need.priority !== 'fact' && need.status !== 'skipped' && <NeedLandings need={need} things={things} {...landing} />}
       {mode === 'skip' ? (
         <>
           <label className="field">
@@ -190,6 +195,11 @@ function NeedRow(props: Props) {
       </span>
       {need.addedByClient && <span className="sheet-row__note">業主補充的</span>}
       {need.clientNote && <span className="sheet-row__note">業主備註：{need.clientNote}</span>}
+      {landingSummaries(need).map(({ text, warn }) => (
+        <span key={text} className={warn ? 'sheet-row__note text-warning' : 'sheet-row__note'}>
+          {text}
+        </span>
+      ))}
       {need.status === 'skipped' && <span className="sheet-row__note">{skippedLabel(need)}：{need.skipReason}</span>}
     </SheetRow>
   )

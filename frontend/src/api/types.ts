@@ -224,6 +224,8 @@ export type FinalDesign = {
   unsigned: { id: number; title: string; signedVersion?: number }[]
   settled: FinalGroup[]
   absent: FinalKind[]
+  needsLeft?: NeedLeft[]
+  needsUnlinked?: number
 }
 
 export type AgendaOutcome = '' | 'talked' | 'later'
@@ -3848,6 +3850,7 @@ export type Need = NeedInput & {
   skipReason: string
   needsReview: boolean
   createdAt: string
+  landings?: NeedLanding[]
 }
 
 export type NeedLine = {
@@ -3892,6 +3895,7 @@ export type NeedList = {
   sentAt: string | null
   rooms: string[]
   intake: { spaces: string; lifestyle: IntakeLifestyle }
+  things?: LandingThing[]
 }
 
 export type ClientNeeds = ClientList<NeedLine>
@@ -4345,6 +4349,7 @@ export type ContractFacts = {
   workHours: string
   warrantyMonths: number
   attachments: ContractAttachment[]
+  needsLeft?: NeedLeft[]
 }
 
 export type ConstructionContract = ConstructionContractInput & {
@@ -5511,7 +5516,7 @@ export type PlacementKind = 'furniture' | 'curtain_install'
 export type SameDayPayments = { payOn: string; count: number; total: number }
 export type HandbookAudience = 'client' | 'crew'
 export type HandbookPart = 'photos' | 'materials' | 'cabinets' | 'doors' | 'lights' | 'outlets' | 'furnishings' | 'sizes'
-export type HandbookChoices = { hiddenParts: HandbookPart[]; hiddenRooms: string[]; withOpen: boolean }
+export type HandbookChoices = { hiddenParts: HandbookPart[]; hiddenRooms: string[]; withOpen: boolean; withNeeds?: boolean }
 export type HandbookChoicesInput = HandbookChoices & { audience: HandbookAudience }
 export type HandbookIssueInput = { content: string }
 export type Handbook = Record<HandbookAudience, HandbookChoices> & { coverPhotoId?: number; version: number; content: string; issuedOn: string }
@@ -5576,3 +5581,25 @@ export type ShareCrewDoors = {
 export type PayNotice = { name: string; paidOn: string; byCash?: boolean; total: number; items: Payable[] }
 export type PayNoticeState = 'waiting' | 'told' | 'notNeeded'
 export type PayNoticesInput = { expenseIds: number[]; state: PayNoticeState }
+
+export type LandingKind = 'selection' | 'cabinet' | 'outlet' | 'light' | 'door' | 'item' | 'wish' | 'drawing'
+
+export type NeedLandingInput = { kind: LandingKind; id: number; space: string; name: string }
+
+export type LandingThing = NeedLandingInput & { facts: string[]; furnishing?: boolean }
+
+export type NeedLanding = {
+  id: number
+  needId: number
+  kind: LandingKind
+  targetId: number
+  space: string
+  name: string
+  facts: string[]
+  gone?: boolean
+  was?: string[]
+  now?: string[]
+  furnishing?: boolean
+}
+
+export type NeedLeft = { id: number; space: string; text: string; lost?: boolean }

@@ -104,6 +104,12 @@ function NeedsPage() {
           {...controls}
           need={need}
           spaces={spacesOf(list)}
+          things={list.things ?? []}
+          landing={{
+            onLink: (thing) => run(() => needsApi.link(need.id, thing)),
+            onUnlink: (id) => run(() => needsApi.unlink(id)),
+            onChecked: (id) => run(() => needsApi.markChecked(id)),
+          }}
           onStatus={(input) => run(() => needsApi.setStatus(need.id, input))}
           onSave={(input) => run(() => needsApi.update(need.id, input))}
           onRemove={() => run(() => needsApi.remove(need.id))}
