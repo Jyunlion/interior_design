@@ -20,7 +20,7 @@ function DayMoved({ says, from, to }: { says: string; from: string; to: string }
   )
 }
 
-function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decision: Decision }) {
+function DecideBy({ item, decision: { by, changedFrom }, ownPurchase = false }: { item: string; decision: Decision; ownPurchase?: boolean }) {
   if (!by) {
     return changedFrom ? (
       <p className="decide-by">
@@ -39,11 +39,11 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
   return (
     <p className="decide-by">
       {passed ? (
-        `${item}${orderFirst}`
+        ownPurchase ? `${item}要留時間買，麻煩您先選這項` : `${item}${orderFirst}`
       ) : (
         <>
           請在 <Day day={by} />
-          前決定，{item}要先訂貨
+          前決定，{ownPurchase ? `才來得及買${item}` : `${item}要先訂貨`}
         </>
       )}
       {changedFrom && !passed && (

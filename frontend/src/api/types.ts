@@ -1764,7 +1764,7 @@ export type SelectionInput = {
 
 export type SelectionDeadline = { decideBy?: string; leadDays?: number }
 
-export type NewSelectionInput = SelectionInput & SelectionDeadline
+export type NewSelectionInput = SelectionInput & SelectionDeadline & { clientItemId?: number }
 
 export type SelectionReplyInput = { selectionId: number; none: boolean; comment: string }
 
@@ -1834,6 +1834,7 @@ export type SelectionDecision = {
   trade?: string
   crewStartsOn?: string
   crewSupplied?: boolean
+  placement?: PlacementKind
 }
 
 export type OpenDecision = Pick<Selection, 'location' | 'item'> & Pick<SelectionDecision, 'by' | 'changedFrom'>
@@ -3526,6 +3527,7 @@ export type SelectionToOrder = {
   inStock?: boolean
   crewStartsOn: string
   orderBy: string
+  placement?: PlacementKind
   priceUnsigned: boolean
   previouslyItem: string
   changing?: boolean
@@ -3533,7 +3535,7 @@ export type SelectionToOrder = {
 
 export type SelectionOrders = { toOrder: SelectionToOrder[]; crewSupplied: SelectionToOrder[] }
 
-export type DueSelectionOrder = Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy'> & { name: string }
+export type DueSelectionOrder = Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy' | 'placement'> & { name: string }
 
 export type SelectionOrderInput = { selectionId: number; vendor: string; note: string }
 
@@ -5017,6 +5019,7 @@ export type UndecidedMaterial = {
   trade: string
   crewStartsOn: string
   decideBy: string
+  placement?: PlacementKind
   redo: boolean
   due: boolean
 }
@@ -5455,6 +5458,7 @@ export type Furnishing = FurnishingRef & {
   orderId?: number
   on?: string
   orderBy?: string
+  decideBy?: string
   expectedOn?: string
   neededBy?: string
   late?: boolean
@@ -5481,3 +5485,5 @@ export type LeftOutItem = { trade: string; name: string; space: string; how: 'la
 
 export type CatalogAdjustment = { id: number; adjustedAt: string; items: number; prices: boolean; costs: boolean }
 export type UndoneCatalogAdjustment = { restored: CatalogPriceChange[]; kept: string[] }
+
+export type PlacementKind = 'furniture' | 'curtain_install'

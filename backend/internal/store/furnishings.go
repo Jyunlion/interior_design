@@ -65,14 +65,14 @@ type Furnishing struct {
 	OrderID     int64            `json:"orderId,omitempty"`
 	On          string           `json:"on,omitempty"`
 	OrderBy     string           `json:"orderBy,omitempty"`
+	DecideBy    string           `json:"decideBy,omitempty"`
 	ExpectedOn  string           `json:"expectedOn,omitempty"`
 	NeededBy    string           `json:"neededBy,omitempty"`
 	Late        bool             `json:"late,omitempty"`
 	Overdue     bool             `json:"overdue,omitempty"`
 	Blocks      bool             `json:"blocks,omitempty"`
 
-	curtain  bool
-	leadDays int
+	curtain bool
 }
 
 type FurnishingRoom struct {
@@ -113,7 +113,7 @@ type FurnishingSources struct {
 	Orders     []MaterialOrder
 	Lights     []Light
 
-	leadDays     map[int64]int
+	orderBy      map[int64]string
 	crewSupplied map[int64]bool
 }
 
@@ -154,7 +154,7 @@ func (s *Store) caseLights(ctx context.Context, caseID int64) ([]Light, error) {
 }
 
 func (s *Store) FurnishingSources(ctx context.Context, caseID int64) (FurnishingSources, error) {
-	found := FurnishingSources{leadDays: map[int64]int{}, crewSupplied: map[int64]bool{}}
+	found := FurnishingSources{orderBy: map[int64]string{}, crewSupplied: map[int64]bool{}}
 	err := s.Together(ctx,
 		readOf(&found.Wishes, caseID, s.furnishingWishes),
 		readOf(&found.Rooms, caseID, s.ListMeasurements),
@@ -165,7 +165,7 @@ func (s *Store) FurnishingSources(ctx context.Context, caseID int64) (Furnishing
 		func(ctx context.Context) error {
 			work, err := s.loadOrderingWork(ctx, oneCase(caseID), "")
 			for _, selection := range work.Selections {
-				found.leadDays[selection.ID] = work.toOrder(selection).LeadDays
+				found.orderBy[selection.ID] = work.toOrder(selection).OrderBy
 				found.crewSupplied[selection.ID] = selection.CrewSupplied
 			}
 			return err
@@ -374,7 +374,7 @@ func (found FurnishingSources) currentOptions(place selectionPlace, progress sel
 func (found FurnishingSources) selected(options []Selection, progress selectionProgress, item ClientItem) Furnishing {
 	first := options[0]
 	row := Furnishing{Space: first.Location, Name: first.Item, Spec: first.Spec, SelectionID: first.ID, ClientBuys: first.ClientBuys, ItemID: item.ID, Budget: item.Budget,
-		Price: furnishingPrice(options), curtain: domain.IsCurtain(first.Trade, first.Item), leadDays: found.leadDays[first.ID]}
+		Price: furnishingPrice(options), curtain: domain.IsCurtain(first.Trade, first.Item)}
 	for _, option := range options {
 		if row.PhotoID == 0 && len(option.PhotoIDs) > 0 {
 			row.PhotoID = option.PhotoIDs[0]
@@ -396,7 +396,10 @@ func (found FurnishingSources) selected(options []Selection, progress selectionP
 	case found.crewSupplied[first.ID]:
 		row.State = FurnishingCrew
 	default:
-		row.State = FurnishingToOrder
+		row.State, row.OrderBy = FurnishingToOrder, found.orderBy[first.ID]
+	}
+	if progress.undecided() && first.Decision != nil {
+		row.DecideBy = first.Decision.By
 	}
 	if item.ID != 0 && (!progress.undecided() || item.Status != ClientItemPending) {
 		row.boughtByClient(item)
@@ -432,7 +435,7 @@ func furnishingPrice(options []Selection) *FurnishingPrice {
 }
 
 func (row *Furnishing) orderedWith(order MaterialOrder) {
-	row.OrderID, row.ExpectedOn, row.State = order.ID, order.ExpectedOn, FurnishingOrdered
+	row.OrderID, row.ExpectedOn, row.State, row.OrderBy = order.ID, order.ExpectedOn, FurnishingOrdered, ""
 	if order.ArrivedOn != "" {
 		row.State = FurnishingArrived
 	}
@@ -524,21 +527,22 @@ func (rooms *furnishingRooms) lampLike(at int, kind string) *Furnishing {
 	return nil
 }
 
-func (days FurnishingDays) of(curtain bool) string {
+func (days FurnishingDays) of(curtain bool) (string, domain.MoveInKind) {
 	if curtain && days.Curtains != "" {
-		return days.Curtains
+		return days.Curtains, domain.MoveInCurtainInstall
 	}
-	return days.Placement
+	return days.Placement, domain.MoveInFurniture
 }
 
 func (row *Furnishing) plannedOn(days FurnishingDays) {
-	row.On = days.of(row.curtain || domain.IsCurtain("", row.Name))
+	row.On, _ = days.of(row.curtain || domain.IsCurtain("", row.Name))
 	after := func(day string) bool { return row.On != "" && day > row.On }
 	past := func(day string) bool { return day != "" && day < days.Today }
 	switch row.State {
 	case FurnishingToOrder:
-		row.OrderBy = domain.LatestOrderDay(row.On, row.leadDays)
 		row.Overdue = past(cmp.Or(row.OrderBy, row.On))
+	case FurnishingUnasked, FurnishingChoosing:
+		row.Overdue = past(row.DecideBy)
 	case FurnishingOrdered:
 		row.Late, row.Overdue = after(row.ExpectedOn), past(row.ExpectedOn)
 	case FurnishingToBuy, FurnishingBought:

@@ -145,7 +145,7 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
         <legend className="group__title">
           {group.title} <span className="muted">{original ? '要不要換' : single ? '請確認' : '請選一個'}</span>
         </legend>
-        {group.options[0].decision && <DecideBy item={group.options[0].item} decision={group.options[0].decision} />}
+        {group.options[0].decision && <DecideBy item={group.options[0].item} decision={group.options[0].decision} ownPurchase={group.options[0].clientBuys} />}
         {change && (
           <div className="notice notice--warning selection-sent">
             <strong>設計師剛改過這一項</strong>

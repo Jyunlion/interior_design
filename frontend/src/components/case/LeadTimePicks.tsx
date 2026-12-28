@@ -1,7 +1,6 @@
 import type { SelectionDecision } from '../../api/types.ts'
-import { leadTimeChoices } from '../../lib/selectionDecisions.ts'
+import { entryText, leadTimeChoices } from '../../lib/selectionDecisions.ts'
 import '../../styles/selection-decisions.css'
-import { formatDay } from '../../lib/dateText.ts'
 
 type Props = { decision: SelectionDecision; picked?: number; disabled?: boolean; onPick: (days: number) => void }
 
@@ -9,7 +8,7 @@ function LeadTimePicks({ decision, picked, disabled, onPick }: Props) {
   return (
     <div className="stack decide-by__lead">
       <span>
-        {decision.trade} {formatDay(decision.crewStartsOn ?? '')}進場，訂了多久會到？
+        {entryText(decision, decision.crewStartsOn ?? '')}，訂了多久會到？
       </span>
       <div className="chip-row" role="group" aria-label="交期快選">
         {leadTimeChoices.map(({ days, label }) => (

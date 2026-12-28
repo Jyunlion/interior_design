@@ -11,8 +11,8 @@ const typingPauseMs = 300
 
 type Props = { caseId: number; planned: Pick<SelectionInput, 'location' | 'item' | 'spec' | 'trade'>; value: SelectionDeadline; onChange: (value: SelectionDeadline) => void }
 
-function dayText({ by }: SelectionDecision, today: string): string {
-  return by < today ? `照進場日算，${formatDay(by)}前就該決定了` : `請業主 ${formatDay(by)}前決定`
+function dayText({ by, placement }: SelectionDecision, today: string): string {
+  return by < today ? `照${placement ? '擺場日' : '進場日'}算，${formatDay(by)}前就該決定了` : `請業主 ${formatDay(by)}前決定`
 }
 
 function NewSelectionDeadline({ caseId, planned: { location, item, spec, trade }, value, onChange }: Props) {

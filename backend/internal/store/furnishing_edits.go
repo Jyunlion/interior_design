@@ -142,12 +142,13 @@ func (s *Store) AddFurnishings(ctx context.Context, caseID int64, input Furnishi
 
 func (s *Store) letClientBuy(ctx context.Context, tx *Tx, caseID int64, ref FurnishingRef, budget int64, days FurnishingDays) error {
 	now := s.timestamp()
+	neededBy, _ := days.of(domain.IsCurtain("", ref.Name))
 	var selectionID any
 	if ref.SelectionID != 0 {
 		selectionID = ref.SelectionID
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO client_supplied_items (case_id, name, quantity, needed_by, trade, created_at, updated_at, budget, selection_id) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)`,
-		caseID, ref.itemName(), days.of(domain.IsCurtain("", ref.Name)), ref.itemTrade(), now, now, budget, selectionID); err != nil {
+		caseID, ref.itemName(), neededBy, ref.itemTrade(), now, now, budget, selectionID); err != nil {
 		return fmt.Errorf("list what the client buys: %w", err)
 	}
 	return nil
@@ -199,6 +200,70 @@ func (ref FurnishingRef) budgeted(wishes []FurnishingWish, budget int64) []Furni
 		return wishes
 	}
 	return append(wishes, FurnishingWish{Space: ref.Space, Name: ref.Name, Budget: budget})
+}
+
+func renameWish(ctx context.Context, tx *Tx, caseID int64, before, after FurnishingRef) error {
+	if before == after {
+		return nil
+	}
+	rooms, err := namedRooms(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	from, to := rooms.key(rooms.of(before.Space), before.Name), rooms.key(rooms.of(after.Space), after.Name)
+	if from == to {
+		return nil
+	}
+	var othersKeepTheName bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM material_selections WHERE case_id = ? AND location = ? AND item = ?)`, caseID, before.Space, before.Name).Scan(&othersKeepTheName); err != nil {
+		return fmt.Errorf("find other options of a renamed selection: %w", err)
+	}
+	return changeFurnishingPlan(ctx, tx, caseID, func(wishes []FurnishingWish) ([]FurnishingWish, error) {
+		at := func(key string) int {
+			return slices.IndexFunc(wishes, func(wish FurnishingWish) bool { return rooms.key(rooms.of(wish.Space), wish.Name) == key })
+		}
+		old, taken := at(from), at(to)
+		if old < 0 {
+			return wishes, nil
+		}
+		renamed := FurnishingWish{Space: after.Space, Name: after.Name, Budget: wishes[old].Budget}
+		switch {
+		case taken >= 0 && wishes[taken].Budget == 0:
+			wishes[taken].Budget = renamed.Budget
+		case taken < 0 && othersKeepTheName && len(wishes) < maxFurnishingWishes:
+			wishes = append(wishes, renamed)
+		case taken < 0 && !othersKeepTheName:
+			wishes[old] = renamed
+			return wishes, nil
+		}
+		if !othersKeepTheName {
+			wishes = slices.Delete(wishes, old, old+1)
+		}
+		return wishes, nil
+	})
+}
+
+func namedRooms(ctx context.Context, tx *Tx, caseID int64) (*furnishingRooms, error) {
+	measured := []Measurement{}
+	err := eachRow(ctx, tx, "rooms of a case", `SELECT name FROM case_measurements WHERE case_id = ? ORDER BY position, id`, []any{caseID}, func(row rowScanner) error {
+		var room Measurement
+		err := row.Scan(&room.Name)
+		measured = append(measured, room)
+		return err
+	})
+	return newFurnishingRooms(measured), err
+}
+
+func letClientItemHaveOptions(ctx context.Context, tx *Tx, caseID, itemID, selectionID int64) error {
+	result, err := tx.ExecContext(ctx, `UPDATE client_supplied_items SET selection_id = ? WHERE id = ? AND case_id = ? AND selection_id IS NULL AND status = ? AND NOT needs_size`,
+		selectionID, itemID, caseID, ClientItemPending)
+	if err != nil {
+		return fmt.Errorf("give the client's item options: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return fmt.Errorf("%w: the client's item cannot take options any more", ErrWrongState)
+	}
+	return nil
 }
 
 func budgetClientItem(ctx context.Context, tx *Tx, caseID, itemID, budget int64, now string) error {

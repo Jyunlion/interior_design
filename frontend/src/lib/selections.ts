@@ -202,3 +202,7 @@ export function takeBackSummary(answered: Selection[]): TakeBackSummary {
 export function newestConfirmedFirst(selections: Selection[]): Selection[] {
   return selections.filter(({ status }) => status === 'confirmed').sort((a, b) => Date.parse(b.confirmedAt ?? '') - Date.parse(a.confirmedAt ?? '') || 0)
 }
+
+export function clientBuysAt(selections: Selection[], { location, item }: Pick<Selection, 'location' | 'item'>): boolean {
+  return selections.some((selection) => selection.clientBuys && selection.location === location.trim() && selection.item === item.trim())
+}

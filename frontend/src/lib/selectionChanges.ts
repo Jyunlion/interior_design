@@ -1,6 +1,6 @@
 import type { Selection } from '../api/types.ts'
 import type { AnsweredItem } from './selectionAnswers.ts'
-import { priceDeltaText } from './selectionPrice.ts'
+import { ownPurchaseText, priceDeltaText } from './selectionPrice.ts'
 import { draftGroups, type SelectionGroup } from './selections.ts'
 import { optionLetter } from './format.ts'
 
@@ -13,7 +13,12 @@ function fieldChanges(before: Selection, after: Selection): string[] {
   if (before.spec !== after.spec) {
     lines.push(`規格從「${before.spec}」改成「${after.spec}」`)
   }
-  if (before.priceDelta !== after.priceDelta) {
+  const [ownBefore, ownAfter] = [ownPurchaseText(before, '您'), ownPurchaseText(after, '您')]
+  if (ownBefore || ownAfter) {
+    if (ownBefore !== ownAfter) {
+      lines.push(ownAfter ? `改成「${ownAfter}」` : `改成設計師幫您買${priceDeltaText(after.priceDelta) && `，${priceDeltaText(after.priceDelta)}`}`)
+    }
+  } else if (before.priceDelta !== after.priceDelta) {
     lines.push(`價差從「${priceDeltaText(before.priceDelta) || '沒寫'}」改成「${priceDeltaText(after.priceDelta) || '沒寫'}」`)
   }
   if (before.note !== after.note) {

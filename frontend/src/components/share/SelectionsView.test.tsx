@@ -56,6 +56,17 @@ describe('SelectionsView', () => {
     vi.useRealTimers()
   })
 
+  it('gives what the client buys themselves a day to choose in time to buy it', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
+    const own = (id: number, item: string, by: string) => ({ ...selection(id, '客廳', item, '灰'), clientBuys: true, decision: { by } })
+    render(<SelectionsView token="tok" selections={[own(1, '沙發', '2027-01-10'), own(2, '茶几', '2027-01-04')]} onUpdated={vi.fn()} />)
+    const [passed, ahead] = screen.getAllByRole('group')
+    expect(passed).toHaveTextContent('茶几要留時間買，麻煩您先選這項')
+    expect(ahead).toHaveTextContent('請在 1/10（日）前決定，才來得及買沙發')
+    expect(document.body).not.toHaveTextContent('訂貨')
+    vi.useRealTimers()
+  })
+
   it('shows the most urgent item first with the day to decide it', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const dated = (id: number, item: string, by: string, changedFrom?: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })

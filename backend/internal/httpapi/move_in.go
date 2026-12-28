@@ -53,24 +53,7 @@ type moveInSources struct {
 }
 
 func (sources moveInSources) facts() domain.MoveInFacts {
-	calendar := caseWorkCalendar(sources.Case)
-	facts := domain.MoveInFacts{Today: sources.Today, FinishOn: sources.Case.FinishOn, Calendar: calendar, ScopeKnown: sources.Scope.Signed, TradesLeft: sources.Scope.UnscheduledTrades, Fixed: sources.Plan.Fixed()}
-	for _, visit := range sources.Schedule {
-		if visit.CalledOffAt != nil {
-			continue
-		}
-		done, declared := visit.DoneAt != nil, sources.Scope.DeclaredDone(visit)
-		endsOn := calendar.CrewLeavesOn(visit.StartsOn, visit.EndsOn, visit.SundayWork)
-		switch {
-		case done:
-			endsOn = taipeiDay(*visit.DoneAt)
-		case declared:
-			endsOn = min(endsOn, taipeiDay(*sources.Scope.FinishedAt))
-		}
-		facts.Visits = append(facts.Visits, domain.MoveInVisit{Trade: visit.Trade, StartsOn: calendar.CrewEntersOn(visit.StartsOn, visit.EndsOn, visit.SundayWork), EndsOn: endsOn,
-			Confirmed: declared || (done && visit.DoneConfirmedAt != nil), OnHold: !done && !declared && !visit.HasWorkingDay()})
-	}
-	return facts
+	return store.MoveInSources{Today: sources.Today, FinishOn: sources.Case.FinishOn, Calendar: caseWorkCalendar(sources.Case), Scope: sources.Scope, Plan: sources.Plan, Visits: sources.Schedule}.Facts()
 }
 
 func moveInItems(sources moveInSources) []moveInItem {

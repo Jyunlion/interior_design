@@ -9,7 +9,7 @@ import { daysBetween } from './todos.ts'
 import { waitsForVendor } from './vendorAsks.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { selectionOrdersPath, clientItemsAnchor } from './casePlaces.ts'
-import { selectionTitle, soonDays } from './selectionDecisions.ts'
+import { entryText, selectionTitle, soonDays } from './selectionDecisions.ts'
 
 export const siteMaterialsTitle = '還沒到場的料'
 
@@ -151,8 +151,8 @@ export type NextStep = { text: string; to: string }
 
 export type WaitingRow = { title: string; meta: string; when: string; note: string; step: NextStep }
 
-function crewDay(trade: string, startsOn: string): string {
-  return startsOn && `${trade} ${formatDay(startsOn)}進場`
+function crewDay(entry: Pick<UndecidedMaterial, 'trade' | 'crewStartsOn' | 'placement'>): string {
+  return entry.crewStartsOn && entryText(entry, entry.crewStartsOn)
 }
 
 function lateSuffix(day: string, today: string): string {
@@ -160,7 +160,7 @@ function lateSuffix(day: string, today: string): string {
 }
 
 function choiceRow({ choice, link }: Extract<SiteMaterial, { stage: 'choose' }>, today: string): WaitingRow {
-  const { decideBy, trade, crewStartsOn } = choice
+  const { decideBy } = choice
   const decide = decideBy && `${formatDay(decideBy)}${decideBy < today ? '就該決定了' : '前要決定'}`
   const reminded = link?.lastRemindedAt ? `${formatShortDate(link.lastRemindedAt)} 提醒過` : ''
   const state = choice.redo ? '業主都不喜歡' : link ? '等業主選' : '還沒請業主選'
@@ -168,7 +168,7 @@ function choiceRow({ choice, link }: Extract<SiteMaterial, { stage: 'choose' }>,
   return {
     title: selectionTitle(choice),
     meta: [choice.caseName, state].join('・'),
-    when: [crewDay(trade, crewStartsOn), decide].filter(Boolean).join('，'),
+    when: [crewDay(choice), decide].filter(Boolean).join('，'),
     note: reminded,
     step: { text, to: `/cases/${choice.caseId}?tab=selections` },
   }
@@ -206,7 +206,7 @@ function clientItemRow({ item, holdsUp }: Extract<SiteMaterial, { stage: 'client
   return {
     title: `${item.name}${quantityText(item.quantity)}`,
     meta: [item.caseName, `業主自備，${clientItemStatusLabels[item.status]}`].join('・'),
-    when: clientItemDeadlineText(item, today) || crewDay(item.trade, item.crewStartsOn),
+    when: clientItemDeadlineText(item, today) || crewDay(item),
     note: '',
     step: { text: holdsUp ? '催業主' : '看自備品', to: `/cases/${item.caseId}?tab=selections#${clientItemsAnchor}` },
   }

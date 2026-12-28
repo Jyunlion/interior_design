@@ -8,6 +8,11 @@ export const priceChoices = [
   { key: 'deduct', label: '減價' },
 ] as const
 
+export const ownPriceChoices = [
+  { key: 'unstated', label: '不寫' },
+  { key: 'extra', label: '大約多少' },
+] as const
+
 export type PriceChoice = (typeof priceChoices)[number]['key']
 
 export type PriceForm = { choice: PriceChoice; amount: string }
@@ -28,6 +33,15 @@ export function toPriceForm(delta: PriceDelta): PriceForm {
 
 export function needsAmount(choice: PriceChoice): boolean {
   return choice === 'extra' || choice === 'deduct'
+}
+
+export function ownPriceForm(form: PriceForm): PriceForm {
+  return form.choice === 'extra' ? form : { choice: 'unstated', amount: '' }
+}
+
+export function readOwnPriceForm(form: PriceForm): ReturnType<typeof readPriceForm> {
+  const read = readPriceForm(ownPriceForm(form))
+  return 'error' in read ? { ...read, error: '請填大約多少錢，只填大於 0 的整數' } : read
 }
 
 export function readPriceForm(form: PriceForm): { delta: number | null } | { field: 'amount'; error: string } {

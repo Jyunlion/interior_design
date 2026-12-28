@@ -84,6 +84,7 @@ function SelectionOption({ selection, label, compared, family, saved, below, swa
           taxRate={taxRate}
           signed={signed}
           initial={selection}
+          clientBuys={() => Boolean(selection.clientBuys)}
           swap={swap}
           submitLabel="儲存"
           scheduled={scheduled}

@@ -614,6 +614,48 @@ describe('SelectionsTab', () => {
     expect(document.body).not.toHaveTextContent('變更單')
   })
 
+  it('asks about how much, not for an extra on the quote, when the client buys the item', async () => {
+    const posts: unknown[] = []
+    const theirs = { ...confirmed, status: 'draft' as const, confirmedAt: null, location: '客廳', item: '沙發', clientBuys: true, priceDelta: 48_000 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(theirs))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [theirs] : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections&add=主臥&item=床架&trade=軟裝&clientItem=4']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '大約多少' }))
+    expect(screen.queryByRole('button', { name: '加價' })).toBeNull()
+    expect(screen.getByText('業主自己付給店家，不算進報價。')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '橡木' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+    expect(await screen.findByText('請填大約多少錢，只填大於 0 的整數')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('大約多少（NT$）'), { target: { value: '22000' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+    await waitFor(() => expect(posts).toEqual([expect.objectContaining({ item: '床架', priceDelta: 22000, clientItemId: 4 })]))
+  })
+
+  it('knows from the place that the client buys it', async () => {
+    const theirs = { ...confirmed, status: 'draft' as const, confirmedAt: null, location: '客廳', item: '沙發', clientBuys: true, priceDelta: 48_000 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [theirs] : []))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=selections&add=客廳']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: '加價' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '沙發' } })
+    expect(screen.getByRole('button', { name: '大約多少' })).toBeInTheDocument()
+  })
+
   it('says a placed difference goes over what the client can pay, with a way to go on trimming', async () => {
     const placed = { ...confirmed, priceDelta: 18_000, priceSettled: true, quoted: { quoteId: 4, version: 2, delta: 18_000, line: '地磚' } }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [placed] : []))))
