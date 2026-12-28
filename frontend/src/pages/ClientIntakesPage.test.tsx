@@ -107,6 +107,7 @@ describe('ClientIntakesPage', () => {
     expect(theirs).toHaveTextContent('報價等確認')
     expect(theirs).toHaveTextContent('12 天沒動')
     expect(decodeURIComponent(within(theirs).getByRole('link', { name: 'LINE 提醒業主：林宅' }).getAttribute('href') ?? '')).toContain('林太太您好，之前傳給您的報價有效到 12/31')
+    expect(screen.getByRole('link', { name: '設計中的案件，誰會拖到開工 ›' })).toHaveAttribute('href', '/design-board')
     expect(screen.getByText('近 12 個月來了 18 位新客，其中 7 位簽了設計委託單，5 位簽了工程報價。')).toBeInTheDocument()
   })
 

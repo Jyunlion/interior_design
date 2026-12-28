@@ -21,6 +21,7 @@ var designerPageRoundTripBudgets = map[string]int{
 	"/api/schedule?from=2026-12-01&to=2026-12-14": 3,
 	"/api/crew-contacts/{contact}":                5,
 	"/api/leads":                                  2,
+	"/api/design-board":                           5,
 	"/api/cases/{case}/crew-claims":               3,
 	"/api/cases/{case}/crew-prices":               3,
 	"/api/cases/{case}/final-design":              4,

@@ -292,18 +292,19 @@ func (s *Store) withOrderingWork(ctx context.Context, scope caseScope, cases []C
 }
 
 func (work orderingWork) addSelectionsToOrder(cases []CaseWithSummary, today string) {
-	due := byCase[SelectionToOrder]{}
+	toOrder := byCase[SelectionToOrder]{}
 	for _, selection := range work.Selections {
-		if order := work.toOrder(selection); domain.OrderDue(order.CrewStartsOn, order.OrderBy, today) {
-			due.add(selection.CaseID, order)
-		}
+		toOrder.add(selection.CaseID, work.toOrder(selection))
 	}
 	for i := range cases {
-		orders := due[cases[i].ID]
+		orders, summary := toOrder[cases[i].ID], &cases[i].Summary
 		sortByOrderDay(orders)
 		for _, order := range orders {
-			cases[i].Summary.SelectionsToOrder = append(cases[i].Summary.SelectionsToOrder, DueSelectionOrder{
-				Name: strings.TrimSpace(order.Location + " " + order.Item), Trade: order.Trade, CrewStartsOn: order.CrewStartsOn, OrderBy: order.OrderBy, Placement: order.Placement})
+			named := DueSelectionOrder{Name: strings.TrimSpace(order.Location + " " + order.Item), Trade: order.Trade, CrewStartsOn: order.CrewStartsOn, OrderBy: order.OrderBy, Placement: order.Placement}
+			summary.OrdersLeft = append(summary.OrdersLeft, named)
+			if domain.OrderDue(order.CrewStartsOn, order.OrderBy, today) {
+				summary.SelectionsToOrder = append(summary.SelectionsToOrder, named)
+			}
 		}
 	}
 }

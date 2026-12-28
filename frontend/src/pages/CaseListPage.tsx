@@ -190,6 +190,11 @@ function CaseListPage() {
                 ))}
               </div>
             )}
+            {!archived && (stage === 'designing' || stage === 'quoting') && (
+              <Link className="button button--quiet" to="/design-board">
+                排在一起看，誰會拖到開工 ›
+              </Link>
+            )}
           </>
         )}
         {cases && cases.length > 0 && visible.length === 0 &&

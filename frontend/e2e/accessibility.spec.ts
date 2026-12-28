@@ -289,6 +289,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('新作品', '/catalog/portfolio/new')
     await designer.open('搜尋', `/search?q=${suffix}`)
     await designer.open('洽談中的客人', '/intakes')
+    await designer.open('設計中的案件', '/design-board')
   })
 
   await test.step('share pages', async () => {

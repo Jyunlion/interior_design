@@ -74,6 +74,7 @@ var designerPageSources = map[string]string{
 	"/schedule/week":                          "src/pages/CrewWeekPage.tsx",
 	"/schedule/half-year":                     "src/pages/HalfYearPage.tsx",
 	"/schedule/{visitId}/stand-in":            "src/pages/StandInPage.tsx",
+	"/design-board":                           "src/pages/DesignBoardPage.tsx",
 	"/materials":                              "src/pages/SiteMaterialsPage.tsx",
 	"/crews":                                  "src/pages/CrewsPage.tsx",
 	"/crews/{crewId}":                         "src/pages/CrewsPage.tsx",

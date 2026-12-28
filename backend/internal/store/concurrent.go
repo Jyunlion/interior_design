@@ -15,6 +15,12 @@ const (
 
 type besideOtherReadsKey struct{}
 
+type readsAtOnceKey struct{}
+
+func withReadsAtOnce(ctx context.Context, limit int) context.Context {
+	return context.WithValue(ctx, readsAtOnceKey{}, limit)
+}
+
 func (s *Store) Together(ctx context.Context, reads ...func(context.Context) error) error {
 	return s.concurrentlyUpTo(ctx, maxViewReadsAtOnce, reads...)
 }
@@ -39,7 +45,11 @@ func (s *Store) togetherUnlessBesideOthers(ctx context.Context, reads ...func(co
 }
 
 func (s *Store) concurrently(ctx context.Context, steps ...func(context.Context) error) error {
-	return s.concurrentlyUpTo(ctx, noConcurrencyLimit, steps...)
+	limit, limited := ctx.Value(readsAtOnceKey{}).(int)
+	if !limited {
+		limit = noConcurrencyLimit
+	}
+	return s.concurrentlyUpTo(ctx, limit, steps...)
 }
 
 func (s *Store) concurrentlyUpTo(ctx context.Context, limit int, steps ...func(context.Context) error) error {

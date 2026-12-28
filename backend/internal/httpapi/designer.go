@@ -290,6 +290,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)
 	a.registerLeads(mux)
+	a.registerDesignBoard(mux)
 	a.registerStopNotices(mux)
 	a.registerAwayPeriods(mux)
 }

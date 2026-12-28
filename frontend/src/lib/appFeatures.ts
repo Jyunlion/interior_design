@@ -17,6 +17,7 @@ const appFeatures: AppFeature[] = [
   { name: '師傅通訊錄', to: '/crews', words: '工班 師傅 電話 廠商 聯絡 電話講好 記下講好的 電話確認' },
   { name: '停工公告', to: '/studio/stop-notices', words: '停工 放假 過年 春節 公告' },
   { name: '洽談中的客人', to: '/intakes', words: '新客 需求調查 問卷 見面' },
+  { name: '設計中的案件', to: '/design-board', words: '設計 進度 開工 拖到 設計時程 等業主 提案 期限' },
   { name: '業主回饋', to: '/feedback', words: '回饋 評價 滿意度 評分' },
   { name: '還沒到場的料', to: '/materials', words: '叫料 到貨 材料 材料未到貨 未到貨 訂料 選材 自備品' },
   { name: '收支', to: '/money', words: '收款 付款 請款 毛利 未收' },

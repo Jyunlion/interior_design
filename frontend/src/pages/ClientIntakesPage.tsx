@@ -93,6 +93,11 @@ function ClientIntakesPage() {
         {!board && !error && <p className="muted">載入中…</p>}
         {empty && <p className="empty">目前沒有洽談中的客人。</p>}
         {groups && <ProspectList groups={groups} opened={opened} beside={wide} onChanged={refresh} />}
+        {board?.leads.some(({ kind }) => kind === 'case') && (
+          <Link className="button button--quiet" to="/design-board" state={{ back: leadsPath }}>
+            設計中的案件，誰會拖到開工 ›
+          </Link>
+        )}
         {board && leadYearText(board.year) && <p className="muted">{leadYearText(board.year)}</p>}
       </div>
       <div className="desk__main">{opened && <ProspectProfile key={opened.key} prospect={opened} headed onChanged={refresh} />}</div>

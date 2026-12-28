@@ -211,6 +211,8 @@ type CaseSummary struct {
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 
 	StillDesigning bool `json:"stillDesigning,omitempty"`
+
+	OrdersLeft []DueSelectionOrder `json:"-"`
 }
 
 type CaseWithSummary struct {

@@ -20,6 +20,7 @@ const people: Place[] = [
   { to: '/schedule', label: '工班行程' },
   { to: '/materials', label: '還沒到場的料' },
   { to: '/intakes', label: '洽談中的客人' },
+  { to: '/design-board', label: '設計中的案件' },
   { to: '/crews', label: '師傅通訊錄' },
 ]
 
