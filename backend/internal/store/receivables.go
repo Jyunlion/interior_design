@@ -101,6 +101,7 @@ type Payable struct {
 
 	LaborReceipt *LaborReceiptMark `json:"laborReceipt,omitempty"`
 	MayWithhold  bool              `json:"mayWithhold,omitempty"`
+	SameDay      *SameDayPayments  `json:"sameDay,omitempty"`
 }
 
 const recentPaidDays = 30
@@ -171,6 +172,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	var active []activeCaseMoney
 	var billed map[int64]int64
 	var profits map[int64]*CaseProfitReport
+	var uninvoiced []domain.UninvoicedPayment
+	var book domain.PayeeBook
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
 			if overview.Receivables, err = s.listReceivables(ctx, everyRealCase, now); err != nil {
@@ -193,6 +196,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			return s.caseProfits(ctx, `NOT c.is_sample AND c.archived_at IS NULL`)
 		}),
 		readInto(&overview.Payables, s.listPayables),
+		readInto(&uninvoiced, s.uninvoicedPayments),
+		readInto(&book, s.crewPayeeBook),
 		readInto(&overview.PayoutsLeft, s.countPayoutsLeft),
 		readInto(&overview.RecentlyPaid, func(ctx context.Context) ([]Payable, error) {
 			return s.listRecentlyPaid(ctx, now, nil)
@@ -206,6 +211,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
+	markSameDay(overview.Payables, reachedSameDay(uninvoiced, book, s.today()))
 	overview.UnbilledCases = unbilledCases(active, billed)
 	overview.Margins = caseMargins(active, profits)
 	overview.summarize()

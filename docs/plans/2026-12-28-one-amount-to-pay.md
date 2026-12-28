@@ -40,5 +40,5 @@
 - 前端 `lib/laborReceipts.ts` 的 `mayNeedWithholding` 加總並比 `askBookkeeperFrom`；文字在 `components/labor/WithholdingHint`。
 
 ## 風險
-- 同一天分兩次各付不到 2 萬不會提醒。
+- 同一天分兩次各付不到 2 萬，改由[同一天的幾筆小額](2026-12-28-same-day-small-payments.md)（#687）寫出合計。
 - 店家靠名稱判斷，個人師傅名字裡有「材料」「公司」就不會提醒（同勞務報酬單）。
