@@ -22,6 +22,7 @@ type Props = {
   place: string
   setupFor: (trade: string) => PasteSetup
   actions: { label: string; bring: boolean }[]
+  tellsClient?: boolean
   onContactAdded?: (contact: CrewContact) => void
   onSave: (decision: PastedDecision, setup: PasteSetup, bring: boolean) => Promise<void>
   onClose: () => void
@@ -29,7 +30,7 @@ type Props = {
 
 const longestSource = 5000
 
-function PasteCrewQuote({ trades, trade: firstTrade = '', contacts, crewName, place, setupFor, actions, onContactAdded, onSave, onClose }: Props) {
+function PasteCrewQuote({ trades, trade: firstTrade = '', contacts, crewName, place, setupFor, actions, tellsClient = false, onContactAdded, onSave, onClose }: Props) {
   const [trade, setTrade] = useState(firstTrade || (trades.length === 1 ? trades[0] : ''))
   const [contactId, setContactId] = useState(0)
   const [source, setSource] = useState('')
@@ -74,7 +75,7 @@ function PasteCrewQuote({ trades, trade: firstTrade = '', contacts, crewName, pl
   if (reading) {
     return (
       <div ref={form} className="stack">
-        <PastedReview read={reading.read} source={source} trade={trade.trim()} crew={crew} targets={reading.setup.targets} place={place} actions={actions} busy={busy} onBack={() => setReading(null)} onSave={(decision, bring) => void save(decision, bring)}>
+        <PastedReview read={reading.read} source={source} trade={trade.trim()} crew={crew} targets={reading.setup.targets} place={place} actions={actions} tellsClient={tellsClient} busy={busy} onBack={() => setReading(null)} onSave={(decision, bring) => void save(decision, bring)}>
           {earlier?.result && (
             <p className="notice notice--warning">
               {crew.name}

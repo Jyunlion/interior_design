@@ -93,11 +93,13 @@ describe('the total the crew wrote', () => {
   it.each([
     ['插座 12個 @350\n總共4200', true, 'lines', '各項加起來 $4,200，和師傅寫的總共一樣。'],
     ['插座 12個 @350\n折讓200\n總共4000', true, 'total', '各項加起來 $4,200，算進折讓 $200，總共 $4,000。'],
-    ['插座 12個 @350\n折讓200', true, 'total', '各項加起來 $4,200，算進折讓 $200，總共 $4,000。'],
+    ['插座 12個 @350\n折讓200', true, 'total', '各項加起來 $4,200，算進折讓 $200，是 $4,000。師傅沒有寫總共。'],
+    ['插座 12個 4200\n開關 2個 500\n算你便宜200', false, 'lines', '師傅寫了折讓 $200，沒有寫總共。先選單價還是總價，才算得出來。'],
     ['插座 12個 @350\n稅210\n總共4410', true, 'total', '各項加起來 $4,200，算進稅 $210，總共 $4,410。'],
     ['插座 12個 @350\n總共5000', false, 'lines', '對不起來：各項加起來 $4,200，師傅寫總共 $5,000，少算了 $800。'],
     ['插座 12個 4200\n開關 2個 500\n總共5000', false, 'lines', '師傅寫總共 $5,000。先選單價還是總價，才知道對不對得起來。'],
     ['插座 12個 @350', true, 'lines', ''],
+    ['配線一萬二、插座 @350 共 20 個、燈具另計\n算你便宜500', true, 'total', '各項加起來 $19,000，算進折讓 $500，是 $18,500。師傅沒有寫總共。'],
     ['全部連工帶料8萬5', true, 'total', ''],
   ])('%s', (text, explained, basis, words) => {
     expect(check(text)).toEqual([explained, basis, words])
@@ -121,7 +123,7 @@ describe('what is saved', () => {
   function decide(text: string, targets: PriceTarget[], basis: 'lines' | 'total' = 'lines', lumpSum = 0) {
     const read = readCrewQuote(text)
     const costed = costedTargets(read.rows, targets, matchRows(read.rows, targets))
-    return { trade: '水電', crew, read, source: ` ${text} `, costed, basis, lumpSum, covered: coveredAtFirst(costed, text), withMaterials: false }
+    return { trade: '水電', crew, read, source: ` ${text} `, costed, basis, lumpSum, covered: coveredAtFirst(costed, text), withMaterials: false, clientExclusions: [] }
   }
 
   it('starts a comparison with every item of the trade, so a missing one shows', () => {

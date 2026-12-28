@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { CrewQuoteRow, CrewQuoteText, OtherLine, PriceKind } from '../../lib/crewQuoteText.ts'
+import { emptyRow, readSplitRow, type CrewQuoteRow, type CrewQuoteText, type OtherLine, type PriceKind } from '../../lib/crewQuoteText.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { checkTotal, costedTargets, coveredAtFirst, leftOut, matchRows, newItem, rowIssue, usualBasis, type PastedCrew, type PastedDecision, type PriceTarget, type PricingBasis, type RowChoices } from '../../lib/pastedCrewQuote.ts'
+import { checkTotal, clientExclusionOf, costedTargets, coveredAtFirst, leftOut, matchRows, newItem, rowIssue, usualBasis, withoutSource, type PastedCrew, type PastedDecision, type PriceTarget, type PricingBasis, type RowChoices } from '../../lib/pastedCrewQuote.ts'
 import { revealField, revealHeading } from '../../lib/reveal.ts'
 import { lineTitle } from '../../lib/workOrderText.ts'
 import Segmented from '../Segmented.tsx'
@@ -16,6 +16,7 @@ type Props = {
   place: string
   children?: ReactNode
   actions: { label: string; bring: boolean }[]
+  tellsClient: boolean
   busy: boolean
   onBack: () => void
   onSave: (decision: PastedDecision, bring: boolean) => void
@@ -26,13 +27,15 @@ const materialChoices = [
   { value: false, label: '不含料' },
 ]
 
-function PastedReview({ read, source, trade, crew, targets, place, children, actions, busy, onBack, onSave }: Props) {
+function PastedReview({ read, source, trade, crew, targets, place, children, actions, tellsClient, busy, onBack, onSave }: Props) {
   const [rows, setRows] = useState(read.rows)
   const [others, setOthers] = useState(read.others)
   const [choices, setChoices] = useState<RowChoices>(() => matchRows(read.rows, targets))
   const [pickedBasis, setPickedBasis] = useState<PricingBasis | null>(null)
   const [pickedCover, setPickedCover] = useState<string[] | null>(null)
   const [withMaterials, setWithMaterials] = useState(read.withMaterials)
+  const [remark, setRemark] = useState(read.remark)
+  const [told, setTold] = useState<number[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   const body = useRef<HTMLDivElement>(null)
 
@@ -55,8 +58,18 @@ function PastedReview({ read, source, trade, crew, targets, place, children, act
 
   function addAsRow(line: OtherLine) {
     setOthers((current) => current.filter(({ id }) => id !== line.id))
-    setRows((current) => [...current, { id: line.id, source: line.text, name: line.text, section: '', quantityMilli: null, unit: '', price: null, kind: 'unsure' as const, statedTotal: null, later: '', declined: false, problem: '請填數量和價錢' }].sort((a, b) => a.id - b.id))
+    setRows((current) => [...current, { id: line.id, source: line.text, name: line.text, ...emptyRow, problem: '請填數量和價錢' }].sort((a, b) => a.id - b.id))
     setChoices((current) => ({ ...current, [line.id]: '' }))
+  }
+
+  function split(row: CrewQuoteRow, text: string) {
+    const nextId = Math.min(Math.floor(row.id) + 1, ...rows.map(({ id }) => id).filter((id) => id > row.id))
+    const { rows: added, remarks } = readSplitRow(row, text, nextId)
+    const { [row.id]: _, ...rest } = choices
+    setRows((current) => current.flatMap((each) => (each.id === row.id ? added : [each])))
+    setChoices({ ...rest, ...matchRows(added, targets, rest) })
+    setRemark((current) => withoutSource(current, row.source, remarks))
+    requestAnimationFrame(() => revealField(body.current?.querySelector<HTMLElement>(`[data-row="${added[0]?.id}"] :is(button, input, select)`)))
   }
 
   function goToMissing() {
@@ -65,7 +78,7 @@ function PastedReview({ read, source, trade, crew, targets, place, children, act
   }
 
   function save(bring: boolean) {
-    onSave({ trade, crew, read, source, costed, basis, lumpSum: check.crewTotal ?? 0, covered, withMaterials }, bring)
+    onSave({ trade, crew, read: { ...read, remark }, source, costed, basis, lumpSum: check.crewTotal ?? 0, covered, withMaterials, clientExclusions: rows.filter(({ id }) => told.includes(id)).map(clientExclusionOf).filter(Boolean) }, bring)
   }
 
   const [first] = rows
@@ -117,6 +130,9 @@ function PastedReview({ read, source, trade, crew, targets, place, children, act
               place={place}
               onChange={(fields) => changeRow(row.id, fields)}
               onChoose={(choice) => setChoices((current) => ({ ...current, [row.id]: choice }))}
+              onSplit={(text) => split(row, text)}
+              tellsClient={told.includes(row.id)}
+              onTellClient={tellsClient ? (tell) => setTold((current) => (tell ? [...current, row.id] : current.filter((id) => id !== row.id))) : undefined}
             />
           ))}
         </ul>
@@ -127,7 +143,7 @@ function PastedReview({ read, source, trade, crew, targets, place, children, act
           label="用哪個價錢"
           choices={[
             { value: 'lines', label: `照各項 ${formatMoney(check.sum)}` },
-            { value: 'total', label: `照總價 ${formatMoney(check.crewTotal)}` },
+            { value: 'total', label: `${check.label} ${formatMoney(check.crewTotal)}` },
           ]}
           value={basis}
           onChoose={(next) => setPickedBasis(next as PricingBasis)}
@@ -136,7 +152,7 @@ function PastedReview({ read, source, trade, crew, targets, place, children, act
       {basis === 'total' && check.crewTotal !== null && (
         <fieldset className="crew-price-choices">
           <legend>
-            總價 {formatMoney(check.crewTotal)} 包含哪些（{covered.length}）
+            {read.total === null ? check.label : '總價'} {formatMoney(check.crewTotal)} 包含哪些（{covered.length}）
           </legend>
           {costed.map(({ target }) => (
             <label key={target.key} className="checkbox">

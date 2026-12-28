@@ -117,3 +117,17 @@
 .pasted-source li .button {
   flex: none;
 }
+
+.pasted-row__split {
+  align-self: flex-start;
+}
+
+.pasted-split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pasted-split textarea {
+  line-height: 1.8;
+}
