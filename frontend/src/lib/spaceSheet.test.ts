@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
+import type { CaseSpaces, SpaceChoice, Light } from '../api/types.ts'
 import { cabinetOf, caseSpacesOf, doorOf, airconOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
 import { coverOf, missingInShort, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
@@ -50,7 +50,15 @@ describe('space sheet', () => {
       ['門沒定尺寸', '房間門', '/cases/7/doors?item=73'],
       ['業主想加門', '想要拉門', '/cases/7/doors?item=74'],
     ])
-    expect(missingText(view)).toBe('穀倉門開向、房間門尺寸、想要拉門')
+    expect(missingText(view)).toBe('穀倉門開向、房間門尺寸和開向、想要拉門')
+  })
+
+  it('keeps a door without a lock and a light without a colour open', () => {
+    const light = { id: 81, space: '主臥', kind: '嵌燈', quantity: 1, lengthCm: null, watts: 9, kelvin: null, purpose: '床頭', model: '', hole: '', note: '' } as Light
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { doors: [doorOf(71, '房間門', '往內推，鉸鏈在左', { lock: '' })], lights: [light] })]))
+    expect(settledText(view)).toBe('定了 0／2')
+    expect(view.gaps.map(({ label }) => label)).toEqual(['燈沒定瓦數或色溫', '門沒定材質或鎖'])
+    expect(missingText(view)).toBe('床頭色溫、房間門鎖')
   })
 
   it('counts an air conditioner as settled once nothing about it is missing', () => {

@@ -64,10 +64,11 @@ var _ clientListItem[CabinetLine] = Cabinet{}
 
 var cabinetList = clientList[Cabinet, CabinetLine]{
 	items: "case_cabinets", states: "case_cabinet_lists", confirmations: "case_cabinet_confirmations", share: ShareCabinets,
-	columns: `id, case_id, ` + cabinetSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanCabinet,
-	restore: restoreCabinet,
-	insert:  insertCabinets,
+	columns:   `id, case_id, ` + cabinetSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR width_cm IS NULL OR depth_cm IS NULL OR (height_cm IS NULL AND NOT to_ceiling)`,
+	scan:      scanCabinet,
+	restore:   restoreCabinet,
+	insert:    insertCabinets,
 }
 
 const cabinetSpecColumns = `space, name, kind, form, width_cm, depth_cm, height_cm, to_ceiling, door, board, hardware, interior, note, holds`

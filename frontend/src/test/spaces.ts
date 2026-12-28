@@ -24,7 +24,7 @@ export const cabinetOf = (id: number, name: string, widthCm: number | null, chan
 export const outletOf = (id: number, purpose: string, heightCm: number | null, change: Partial<Outlet> = {}) => ({ id, space: '主臥', kind: '雙插座', quantity: 1, heightCm, purpose, note: '', ...change }) as Outlet
 
 export const doorOf = (id: number, kind: string, swing: string, change: Partial<Door> = {}): Door => ({
-  id, space: '主臥', kind, place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing, finish: '木紋美耐板', lock: '', stopper: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '', ...change,
+  id, space: '主臥', kind, place: '', quantity: 1, widthCm: 90, heightCm: 210, opening: '單開', swing, finish: '木紋美耐板', lock: '水平鎖', stopper: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '', ...change,
 })
 
 export const airconOf = (id: number, kind: string, coolingW: number | null, change: Partial<Aircon> = {}): Aircon => ({

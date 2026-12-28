@@ -6,6 +6,7 @@ import { finalKindNames, neededText, recordScreen, gapScreen } from './finalDesi
 import { formatDay } from './dateText.ts'
 import { listPath } from './casePlaces.ts'
 import { appointmentDayLabel } from './appointmentDays.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
 
 export const agendaTitleLimit = 200
@@ -148,6 +149,9 @@ function gapStatus(gap: ReadinessGap): string {
     case 'aircons_review':
       return `業主補充或寫了備註 ${gap.count ?? 0} 項`
     default:
+      if (gap.leftOpen) {
+        return leftOpenText(gap.undecided ?? 0)
+      }
       if (gap.edited) {
         return '有修改還沒傳給業主'
       }

@@ -33,10 +33,11 @@ var _ clientListItem[LightLine] = Light{}
 
 var lightList = clientList[Light, LightLine]{
 	items: "case_lights", states: "case_light_lists", confirmations: "case_light_confirmations", share: ShareLights,
-	columns: `id, case_id, ` + lightSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanLight,
-	restore: restoreLight,
-	insert:  insertLights,
+	columns:   `id, case_id, ` + lightSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR (kind ~ '燈條|燈帶|線燈|間接光' AND length_cm IS NULL) OR watts IS NULL OR kelvin IS NULL`,
+	scan:      scanLight,
+	restore:   restoreLight,
+	insert:    insertLights,
 }
 
 const lightSpecColumns = `space, kind, quantity, length_cm, watts, kelvin, purpose, model, hole, note`

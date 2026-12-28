@@ -13,7 +13,7 @@ import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
 import { cabinetsReminderMessage } from '../lib/listReminders.ts'
-import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
+import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsSummary, cabinetTitle, isRequested, openCabinets } from '../lib/cabinets.ts'
 import { cabinetGaps, sharedCabinetSpecs } from '../lib/sheetSummaries.ts'
 import { storagePath } from '../lib/storagePath.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
@@ -50,6 +50,7 @@ function CabinetsPage() {
         shared={sharedCabinetSpecs}
         wording={{ title: cabinetTitle, noteOf: (line) => line.clientNote }}
         changesSince={cabinetChanges}
+        openRows={openCabinets}
         message={cabinetsMessage}
         reminder={cabinetsReminderMessage}
         imports={(list, run) => (

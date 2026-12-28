@@ -33,9 +33,10 @@ var _ clientListItem[NeedLine] = Need{}
 
 var needList = clientList[Need, NeedLine]{
 	items: "client_needs", states: "case_need_lists", confirmations: "client_need_confirmations", share: ShareNeeds,
-	columns: `id, case_id, space, text, priority, client_note, added_by_client, ` + needStatusNow + `, skip_reason, source_key, needs_review, created_at`,
-	scan:    scanNeed,
-	restore: restoreNeed,
+	columns:   `id, case_id, space, text, priority, client_note, added_by_client, ` + needStatusNow + `, skip_reason, source_key, needs_review, created_at`,
+	undecided: `FALSE`,
+	scan:      scanNeed,
+	restore:   restoreNeed,
 }
 
 type NeedInput struct {

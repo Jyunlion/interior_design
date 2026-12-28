@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
 import type { LinkOpen, ListConfirmation } from '../api/types.ts'
-import { listStatus, type SharedListState } from '../lib/clientList.ts'
+import { type Decided, listStatus, type SharedListState } from '../lib/clientList.ts'
 import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
-type StatusProps = { list: SharedListState; summary: string; opened?: LinkOpen; children?: ReactNode }
+type StatusProps = { list: SharedListState; decided?: Decided; summary: string; opened?: LinkOpen; children?: ReactNode }
 
-export function ClientListStatus({ list, summary, opened, children }: StatusProps) {
+export function ClientListStatus({ list, decided, summary, opened, children }: StatusProps) {
   const [latest] = list.confirmations
-  const { status, label } = listStatus(list)
+  const { status, label } = listStatus(list, decided)
   return (
     <section className="stack" aria-label="確認狀態">
       <p className="row need-status">

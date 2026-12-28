@@ -1,5 +1,5 @@
 import type { CrewLightLine, ShareCrewLights } from '../../api/types.ts'
-import { isRequestedLight, lightPending, lightsTotalText } from '../../lib/lights.ts'
+import { isRequestedLight, lightMissing, lightPending, lightsTotalText } from '../../lib/lights.ts'
 import { confirmedStanding } from '../../lib/crewStanding.ts'
 import CrewListFold from './CrewListFold.tsx'
 import LightLineText from './LightLineText.tsx'
@@ -8,7 +8,7 @@ const words = { waiting: '業主還沒確認種類和數量，先不要開孔裝
 
 function pendingText(line: CrewLightLine): string {
   if (!lightPending(line)) {
-    return ''
+    return lightMissing(line).length > 0 ? `${lightMissing(line).join('、')}還沒定，買燈前先問設計師` : ''
   }
   if (line.checking) {
     return '業主有補充，等設計師確認後再裝這一項'
@@ -25,7 +25,7 @@ function CrewLights({ lights, changed }: { lights?: ShareCrewLights; changed: bo
     <CrewListFold
       id="crew-lights-title"
       title="燈具"
-      standing={confirmedStanding(lights, lines.filter(lightPending).length, words)}
+      standing={confirmedStanding(lights, lines.filter(lightPending).length, words, lines.filter((line) => !lightPending(line) && lightMissing(line).length > 0).length)}
       open={changed}
       intro={lines.length > 0 && lightsTotalText(lines)}
       lines={lines}

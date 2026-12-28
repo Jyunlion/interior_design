@@ -577,29 +577,17 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Estimate, err = a.buildShareEstimate(ctx, link)
 		return view, err
 	case store.ShareNeeds:
-		needs, err := a.store.ClientNeeds(ctx, link.CaseID)
-		view.Needs = &needs
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Needs, c, link, a.store.ClientNeeds)
 	case store.ShareCabinets:
-		cabinets, err := a.store.ClientCabinets(ctx, link.CaseID)
-		view.Cabinets = &cabinets
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Cabinets, c, link, a.store.ClientCabinets)
 	case store.ShareLights:
-		lights, err := a.store.ClientLights(ctx, link.CaseID)
-		view.Lights = &lights
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Lights, c, link, a.store.ClientLights)
 	case store.ShareDoors:
-		doors, err := a.store.ClientDoors(ctx, link.CaseID)
-		view.Doors = &doors
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Doors, c, link, a.store.ClientDoors)
 	case store.ShareAircons:
-		aircons, err := a.store.ClientAircons(ctx, link.CaseID)
-		view.Aircons = &aircons
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Aircons, c, link, a.store.ClientAircons)
 	case store.ShareOutlets:
-		outlets, err := a.store.ClientOutlets(ctx, link.CaseID)
-		view.Outlets = &outlets
-		return view, err
+		return view, attachClientList(ctx, a, &view, &view.Outlets, c, link, a.store.ClientOutlets)
 	case store.ShareCrew:
 		view.Case.ClientName = ""
 		view.Crew, view.StopNotices, err = a.buildCrew(ctx, link, c,

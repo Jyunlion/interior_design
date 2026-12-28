@@ -7,6 +7,7 @@ import QuoteTerms from '../QuoteTerms.tsx'
 import QuoteVersionDiff from '../QuoteVersionDiff.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { formatDate, formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
+import { beforeSigning } from '../../lib/questionWords.ts'
 import { totalLabel } from '../../lib/itemSections.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { bookPhotos } from '../../lib/quoteBook.ts'
@@ -148,7 +149,7 @@ function QuoteView({ token, quote, book = noBook, masthead, children, onUpdated,
         )}
         {quote.terms && <QuoteTerms terms={quote.terms} />}
         {installments && <InstallmentSchedule plan={installments} title={revision?.latestVersion ? `第 ${quote.version} 版的付款分期` : undefined} />}
-        {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
+        {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
         {quote.status === 'sent' && quote.expired && questions && questions.items.length > 0 && <NextStep />}
         {signable && (
           <section className="quote-sign stack" aria-labelledby="quote-sign-title">

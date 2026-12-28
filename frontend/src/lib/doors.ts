@@ -1,6 +1,7 @@
 import type { DoorAdditionInput, DoorInput, Doorway, Measurement } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import type { MessageCase } from './myWords.ts'
+import { type OpenRow, openRowsOf, wholeSpec } from './openRows.ts'
 import { toCaseClient } from './myWords.ts'
 import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
@@ -61,6 +62,22 @@ export function swingMissing({ opening, swing }: Hung): boolean {
 
 export function doorUnfinished(door: Pick<DoorInput, 'kind'> & Sized & Hung): boolean {
   return isRequestedDoor(door) || doorSizeMissing(door) || swingMissing(door)
+}
+
+export function doorMissing(door: Pick<DoorInput, 'kind' | 'finish' | 'lock'> & Sized & Hung): string[] {
+  if (isRequestedDoor(door)) {
+    return [wholeSpec]
+  }
+  return [doorSizeMissing(door) && '尺寸', swingMissing(door) && '開向', !door.finish && '材質', !door.lock && '鎖'].filter((part) => part !== false)
+}
+
+export function fittingsMissing(door: DoorInput): string {
+  const parts = doorMissing(door).filter((part) => part === '材質' || part === '鎖')
+  return parts.length > 0 ? `${parts.join('、')}未定` : ''
+}
+
+export function openDoors(doors: DoorInput[]): OpenRow[] {
+  return openRowsOf(doors, doorTitle, doorMissing)
 }
 
 export function doorPending(door: Pick<DoorInput, 'kind'> & Sized & Hung & { checking?: boolean }): boolean {

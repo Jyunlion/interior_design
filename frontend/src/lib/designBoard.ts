@@ -1,12 +1,14 @@
 import type { DesignBoardDeadline, DesignBoardEntry, DesignBoardGroup } from '../api/types.ts'
 import { sortCaseAlerts, type CaseAlert } from './caseAlerts.ts'
-import { estimatePath, selectionOrdersPath } from './casePlaces.ts'
+import { estimatePath, listPath, selectionOrdersPath } from './casePlaces.ts'
 import { caseSummaryAlerts } from './caseSummaryAlerts.ts'
 import { clientTodoPath } from './clientTodoPath.ts'
 import { canRemindTodo, remindedRecently, todoReminderMessage } from './clientTodoReminders.ts'
 import { clientTodoActions } from './clientTodoText.ts'
 import { formatDay, monthDay } from './dateText.ts'
 import { designStepTarget, nextStepText } from './designStage.ts'
+import { leftOpenText } from './leftOpen.ts'
+import { listNames } from './clientListNames.ts'
 import { leadAction } from './leadActions.ts'
 import { leadIdleText } from './leads.ts'
 import type { TaskGroup } from './taskOrder.ts'
@@ -56,6 +58,12 @@ function unsentStep({ case: { id }, unsent }: DesignBoardEntry): BoardStep | und
   return to ? { text: `還沒傳給業主：${clientTodoActions[unsent.kind]}`, to } : undefined
 }
 
+function leftOpenStep({ case: { id }, leftOpen = [] }: DesignBoardEntry): BoardStep | undefined {
+  const [first] = leftOpen
+  const others = leftOpen.length > 1 ? `，另有 ${leftOpen.length - 1} 張表` : ''
+  return first && { text: `${listNames[first.kind]}${leftOpenText(first.undecided)}${others}`, to: listPath(first.kind, id) }
+}
+
 function clientStep({ case: { id }, waiting, waitingCount = 0, lead }: DesignBoardEntry): BoardStep {
   const to = waiting && clientTodoPath(id, waiting)
   if (to) {
@@ -79,7 +87,7 @@ export function boardStep(entry: DesignBoardEntry, today: string): BoardStep {
   if (entry.waitingFor === 'client') {
     return clientStep(entry)
   }
-  return firstAlert(entry, replyKinds, today) ?? leadStep(entry) ?? unsentStep(entry) ?? firstAlert(entry, workKinds, today) ?? comingStep(entry)
+  return firstAlert(entry, replyKinds, today) ?? leadStep(entry) ?? unsentStep(entry) ?? firstAlert(entry, workKinds, today) ?? leftOpenStep(entry) ?? comingStep(entry)
 }
 
 export function boardMeanwhile({ case: { id }, waitingFor, lead, stage }: DesignBoardEntry): BoardStep | undefined {

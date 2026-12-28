@@ -50,6 +50,7 @@ export function lightGaps(lights: (LightInput & { id: number })[]): SheetGap[] {
   return [
     ...sheetGap(idsOf(lights.filter(isRequestedLight)), (count) => `${count} 項業主想加的還沒填規格`),
     ...sheetGap(idsOf(planned.filter(lengthMissing)), (count) => `${count} 條燈條還沒填長度`),
+    ...sheetGap(idsOf(planned.filter(({ watts }) => watts === null)), (count) => `${count} 項瓦數未定`),
     ...sheetGap(idsOf(planned.filter(({ kelvin }) => kelvin === null)), (count) => `${count} 項色溫未定`),
   ]
 }

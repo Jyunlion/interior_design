@@ -57,9 +57,17 @@ func confirmSharedList[T any](a *api, w http.ResponseWriter, r *http.Request, ki
 	respond(w, http.StatusOK, view, err)
 }
 
+type openListBrief struct {
+	Kind      clientTodoKind `json:"kind"`
+	Undecided int            `json:"undecided"`
+}
+
 func listTodo(kind clientTodoKind, title string, share store.ListShare, caseID int64) []clientTodo {
 	if share.Token != "" && share.Asked {
 		return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID, Asked: true}}
+	}
+	if share.Token != "" && share.Awaiting && share.LeftOpen() {
+		return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID, Revising: true}}
 	}
 	if share.Token == "" || (!share.Awaiting && !share.Unsent) {
 		return nil
@@ -114,15 +122,44 @@ func (a *api) previewList(ctx context.Context, link store.ShareLink, view *share
 	return nil
 }
 
+func attachClientList[T any](ctx context.Context, a *api, view *shareView, into **T, c store.Case, link store.ShareLink, read func(context.Context, int64) (T, error)) error {
+	var list T
+	var questions []store.ClientRequest
+	err := a.store.Together(ctx, readByID(&list, c.ID, read),
+		readInto(&questions, func(ctx context.Context) ([]store.ClientRequest, error) {
+			return a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
+		}))
+	*into, view.Questions = &list, shareQuestionsFor(c, questions, true)
+	return err
+}
+
 type shareConfirmedList struct {
 	Title       string     `json:"title"`
 	ConfirmedAt *time.Time `json:"confirmedAt"`
 	Token       string     `json:"token"`
+	Undecided   int        `json:"undecided,omitempty"`
 }
 
 func confirmedList(name string, share store.ListShare) *shareConfirmedList {
 	if share.ConfirmedAt == nil || share.Token == "" {
 		return nil
 	}
-	return &shareConfirmedList{Title: fmt.Sprintf("%s 第 %d 版", name, share.ConfirmedVersion), ConfirmedAt: share.ConfirmedAt, Token: share.Token}
+	list := &shareConfirmedList{Title: fmt.Sprintf("%s 第 %d 版", name, share.ConfirmedVersion), ConfirmedAt: share.ConfirmedAt, Token: share.Token}
+	if share.LeftOpen() {
+		list.Undecided = share.Undecided
+	}
+	return list
+}
+
+func listsLeftOpen(sources clientTodoSources) []openListBrief {
+	left := []openListBrief{}
+	for _, list := range []struct {
+		kind  clientTodoKind
+		share store.ListShare
+	}{{todoOutlets, sources.OutletsShare}, {todoLights, sources.LightsShare}, {todoCabinets, sources.CabinetsShare}, {todoDoors, sources.DoorsShare}, {todoAircons, sources.AirconsShare}} {
+		if list.share.LeftOpen() {
+			left = append(left, openListBrief{Kind: list.kind, Undecided: list.share.Undecided})
+		}
+	}
+	return left
 }

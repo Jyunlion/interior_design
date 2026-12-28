@@ -1,5 +1,5 @@
 import type { Door, DoorInput, Doorway } from '../api/types.ts'
-import { blankDoor, doorDetails, doorListed, doorNameText, doorSizeMissing, doorSizeText, doorTitle, isRequestedDoor, measuredSize, swingMissing, swingText } from '../lib/doors.ts'
+import { blankDoor, doorDetails, doorListed, doorNameText, doorSizeMissing, doorSizeText, doorTitle, fittingsMissing, isRequestedDoor, measuredSize, swingMissing, swingText } from '../lib/doors.ts'
 import { ownSpecs, type Spec, specsText } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import DoorFields from './DoorFields.tsx'
@@ -56,6 +56,7 @@ function DoorRow({ door, others, doorways, spaces, confirmed, shared, rows, onSa
         {!requested && <strong className={`door-size${doorSizeMissing(door) ? ' text-warning' : ''}`}>{doorSizeText(door)}</strong>}
       </span>
       {!requested && <span className={`sheet-row__note${swingMissing(door) ? ' text-warning' : ''}`}>{swingText(door)}</span>}
+      {fittingsMissing(door) && <span className="sheet-row__note text-warning">{fittingsMissing(door)}</span>}
       {own.length > 0 && <span className="sheet-row__note">{specsText(own)}</span>}
       {door.clientNote && <span className="sheet-row__note">業主備註：{door.clientNote}</span>}
       {door.addedByClient && <span className="sheet-row__note">{requested ? '業主想加的，點開填門種和開法' : '業主補充的'}</span>}

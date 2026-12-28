@@ -31,10 +31,11 @@ var _ clientListItem[DoorLine] = Door{}
 
 var doorList = clientList[Door, DoorLine]{
 	items: "case_doors", states: "case_door_lists", confirmations: "case_door_confirmations", share: ShareDoors,
-	columns: `id, case_id, ` + doorSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanDoor,
-	restore: restoreDoor,
-	insert:  insertDoors,
+	columns:   `id, case_id, ` + doorSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR width_cm IS NULL OR height_cm IS NULL OR '' IN (opening, swing, finish, lock)`,
+	scan:      scanDoor,
+	restore:   restoreDoor,
+	insert:    insertDoors,
 }
 
 const doorSpecColumns = `space, kind, place, quantity, width_cm, height_cm, opening, swing, finish, lock, stopper, note`

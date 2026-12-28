@@ -5,8 +5,10 @@ import { todayInTaipei } from './format.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { scheduleAnchor } from './casePlaces.ts'
 import { keyPlace } from './keyPlace.ts'
+import { listNames } from './clientListNames.ts'
 
 export const listedNames = 3
+const listsWaitedFor = ['outlets', 'cabinets', 'lights', 'doors', 'aircons'] as const
 const readinessWindowDays = 7
 
 type GapKind = ReadinessGap['kind']
@@ -70,11 +72,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
     ...gaps.filter((gap) => gap.kind === 'photos').map((gap) => `${gap.trade}照片`),
-    ...(countOf(gaps, 'outlets') > 0 ? ['開關插座表確認'] : []),
-    ...(countOf(gaps, 'cabinets') > 0 ? ['櫃體表確認'] : []),
-    ...(countOf(gaps, 'lights') > 0 ? ['燈具表確認'] : []),
-    ...(countOf(gaps, 'doors') > 0 ? ['室內門表確認'] : []),
-    ...(countOf(gaps, 'aircons') > 0 ? ['冷氣配置表確認'] : []),
+    ...listsWaitedFor.flatMap((kind) => gaps.filter((gap) => gap.kind === kind).map((gap) => `${listNames[kind]}${gap.leftOpen ? '定完' : '確認'}`)),
     ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
   ].join('、')
 }

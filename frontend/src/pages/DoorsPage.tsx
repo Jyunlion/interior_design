@@ -12,7 +12,7 @@ import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { waitsForChange } from '../lib/clientList.ts'
 import { doorQuote, doorsForQuote } from '../lib/doorQuote.ts'
-import { doorAmountText, doorChanges, doorInputOf, doorsFromDoorways, doorsMessage, doorsNotListed, doorSpecText, doorsTotalText, doorTitle, doorwayGap, isRequestedDoor } from '../lib/doors.ts'
+import { doorAmountText, doorChanges, doorInputOf, doorsFromDoorways, doorsMessage, doorsNotListed, doorSpecText, doorsTotalText, doorTitle, doorwayGap, isRequestedDoor, openDoors } from '../lib/doors.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { doorsReminderMessage } from '../lib/listReminders.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
@@ -64,6 +64,7 @@ function DoorsPage() {
       shared={sharedDoorSpecs}
       wording={{ title: doorTitle, noteOf: (line) => line.clientNote }}
       changesSince={doorChanges}
+      openRows={openDoors}
       message={doorsMessage}
       reminder={doorsReminderMessage}
       imports={(list, run) => (

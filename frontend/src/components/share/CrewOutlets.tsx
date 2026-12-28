@@ -1,6 +1,6 @@
 import type { CrewOutletLine, ShareCrewOutlets } from '../../api/types.ts'
 import { formatDate } from '../../lib/format.ts'
-import { outletPending, outletsTotalText } from '../../lib/outlets.ts'
+import { heightUndecided, outletPending, outletsTotalText, requestedKind } from '../../lib/outlets.ts'
 import type { Standing } from '../../lib/crewStanding.ts'
 import CrewListFold from './CrewListFold.tsx'
 import OutletLineText from './OutletLineText.tsx'
@@ -21,7 +21,10 @@ function pendingText(line: CrewOutletLine): string {
   if (!outletPending(line)) {
     return ''
   }
-  return line.checking ? '業主有補充，等設計師確認後再做這一項' : '業主想加，設計師還沒定規格，先不要做這一項'
+  if (line.checking) {
+    return '業主有補充，等設計師確認後再做這一項'
+  }
+  return heightUndecided(line) && line.kind !== requestedKind ? '高度還沒定，先不要開槽' : '業主想加，設計師還沒定規格，先不要做這一項'
 }
 
 function CrewOutlets({ outlets, changed }: { outlets?: ShareCrewOutlets; changed: boolean }) {

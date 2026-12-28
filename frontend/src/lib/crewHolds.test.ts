@@ -40,6 +40,7 @@ describe('outlet holds', () => {
     expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: null, revising: true } })).toEqual(['開關插座：設計師正在修改，先不要開槽配線'])
     expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: null } })).toEqual(['開關插座：還在等業主確認，數量和高度可能會改'])
     expect(lines({ ...crew, outlets: { lines: [outlet, { ...outlet, kind: '業主想加', purpose: '中島' }], confirmedAt: at } })).toEqual(['廚房 中島：業主補充的還沒定案，等設計師通知'])
+    expect(lines({ ...crew, outlets: { lines: [outlet, { ...outlet, purpose: '中島', heightCm: null }], confirmedAt: at } })).toEqual(['廚房 中島：高度還沒定，先不要開槽'])
     expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: at } })).toEqual([])
   })
 

@@ -1,4 +1,4 @@
-import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
+import type { CrewOutletLine, ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
 import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
 import { beingFixed, crewIssueProgressHints, crewIssueProgressLabel, issueLabel } from './crewIssues.ts'
 import { crewSwapHold } from './crewSelections.ts'
@@ -9,7 +9,7 @@ import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
 import { doorPending, doorTitle } from './doors.ts'
 import { airconPending, airconTitle } from './aircons.ts'
 import { lightPending, lightTitle } from './lights.ts'
-import { outletPending } from './outlets.ts'
+import { outletPending, requestedKind } from './outlets.ts'
 import { addDays } from './dateText.ts'
 import { selectionTitle } from './selectionDecisions.ts'
 
@@ -64,7 +64,9 @@ function outletHold({ outlets }: ShareCrew): CrewHold[] {
 
 function pendingOutletHold({ outlets }: ShareCrew): CrewHold[] {
   const pending = outlets?.confirmedAt ? outlets.lines.filter(outletPending) : []
-  return pending.length > 0 ? [{ key: 'outlets-pending', what: pending.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why: '業主補充的還沒定案，等設計師通知' }] : []
+  const asked = pending.filter(({ kind, checking }) => checking || kind === requestedKind)
+  const lineHold = (key: string, held: CrewOutletLine[], why: string) => (held.length > 0 ? [{ key, what: held.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why }] : [])
+  return [...lineHold('outlets-pending', asked, '業主補充的還沒定案，等設計師通知'), ...lineHold('outlets-height', pending.filter((line) => !asked.includes(line)), '高度還沒定，先不要開槽')]
 }
 
 function cabinetHold({ cabinets }: ShareCrew): CrewHold[] {

@@ -3,6 +3,7 @@ import { foldText, listChanges, wholeHome } from './clientList.ts'
 import type { ListCount } from './listQuote.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import type { MessageCase } from './myWords.ts'
+import { type OpenRow, openRowsOf, wholeSpec } from './openRows.ts'
 import { toCaseClient } from './myWords.ts'
 
 export const maxOutletKind = 20
@@ -37,6 +38,17 @@ export function usualHeight(kind: string): number | null {
 
 export function heightUndecided({ kind, heightCm }: Pick<OutletInput, 'kind' | 'heightCm'>): boolean {
   return heightCm === null && outletKinds.find((known) => known.kind === kind)?.heightCm !== null
+}
+
+export function outletMissing(outlet: Pick<OutletInput, 'kind' | 'heightCm'>): string[] {
+  if (outlet.kind === requestedKind) {
+    return [wholeSpec]
+  }
+  return heightUndecided(outlet) ? ['高度'] : []
+}
+
+export function openOutlets(outlets: OutletInput[]): OpenRow[] {
+  return openRowsOf(outlets, outletTitle, outletMissing)
 }
 
 export function heightText(heightCm: number | null): string {
@@ -76,8 +88,8 @@ export function requestListed(listed: Pick<OutletInput, 'space' | 'purpose'>[], 
   return listed.some((line) => foldText(line.space) === foldText(space.trim() || wholeHome) && foldText(line.purpose) === foldText(purpose))
 }
 
-export function outletPending({ kind, checking }: { kind: string; checking?: boolean }): boolean {
-  return Boolean(checking) || kind === requestedKind
+export function outletPending(outlet: Pick<OutletInput, 'kind' | 'heightCm'> & { checking?: boolean }): boolean {
+  return Boolean(outlet.checking) || outletMissing(outlet).length > 0
 }
 
 type CountedOutlet = Pick<OutletInput, 'space' | 'kind' | 'quantity'>

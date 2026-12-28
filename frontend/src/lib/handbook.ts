@@ -209,8 +209,10 @@ const paperGaps: Record<string, string> = {
   'outlet-asked': '想加裝，整理中',
   light: '長度還沒定',
   'light-asked': '想加裝，整理中',
+  'light-spec': '瓦數或色溫還沒定',
   door: '尺寸還沒定',
   'door-swing': '開向還沒定',
+  'door-fitting': '材質或鎖還沒定',
   'door-asked': '想加做，整理中',
   aircon: '規格還沒定完',
   'aircon-asked': '想加做，整理中',
@@ -231,7 +233,7 @@ const moneyOrTalk: ReadonlySet<OpenFinalItem['kind']> = new Set(['quote', 'chang
 
 function openInCase(caseId: number, open: OpenFinalItem[], audience: HandbookAudience): BookOpenItem[] {
   return open
-    .filter(({ kind }) => !inRooms.has(kind))
+    .filter(({ kind, leftOpen }) => !inRooms.has(kind) && !leftOpen)
     .map((gap) => {
       const names = (gap.names ?? []).join('、')
       const waiting = gap.sent && !gap.asked && !gap.edited

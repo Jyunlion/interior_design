@@ -101,7 +101,7 @@ export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppoin
 
 export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising' | 'toBuy'>): string {
   if (todo.revising) {
-    return '設計師正在改報價'
+    return todo.kind === 'quote' ? '設計師正在改報價' : `設計師還在定${listNames[todo.kind as ListKind]}`
   }
   if (todo.toBuy) {
     return '您自己要買的'
@@ -110,6 +110,9 @@ export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revis
 }
 
 export function clientTodoSubject(todo: ClientTodo): string {
+  if (todo.revising && todo.kind !== 'quote') {
+    return '現在還不用確認，定好會再傳給您'
+  }
   if (todo.revising) {
     return `${todo.title.replace('報價單 ', '')}先不用簽，改好會再請您確認`
   }

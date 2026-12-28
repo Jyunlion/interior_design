@@ -1,6 +1,6 @@
-import type { ClientDoors, DoorAdditionInput, DoorLine } from '../../api/types.ts'
+import type { ClientDoors, DoorAdditionInput, DoorLine, ShareQuestions } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
-import { blankDoorRequest, doorChanges, doorRequestListed, doorRequestTitle, doorsTotalText, doorTitle, maxDoorPlace, swingHint } from '../../lib/doors.ts'
+import { blankDoorRequest, doorChanges, doorRequestListed, doorRequestTitle, doorsTotalText, doorTitle, maxDoorPlace, openDoors, swingHint } from '../../lib/doors.ts'
 import { doorTexts } from '../../lib/plainTerms.ts'
 import DoorVersion from '../DoorVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
@@ -19,6 +19,7 @@ const desk: ClientListDesk<DoorLine, DoorAdditionInput> = {
   onHold: '改好之前，師傅不會照這份做。',
   title: doorTitle,
   changes: doorChanges,
+  openRows: openDoors,
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.place || line.kind,
   noteExample: '例：想改成往外拉、想要可以上鎖',
@@ -53,8 +54,8 @@ const desk: ClientListDesk<DoorLine, DoorAdditionInput> = {
   read: (view) => view.doors,
 }
 
-function DoorsView({ token, doors, onUpdated }: UpdateProps & { doors: ClientDoors }) {
-  return <ClientListView token={token} list={doors} desk={desk} onUpdated={onUpdated} />
+function DoorsView({ token, doors, questions, onUpdated }: UpdateProps & { doors: ClientDoors; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={doors} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default DoorsView

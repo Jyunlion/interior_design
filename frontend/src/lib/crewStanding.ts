@@ -4,7 +4,7 @@ export type Standing = { meta: string; tone?: 'danger'; text: string }
 
 type Confirmable = { confirmedAt: string | null; version?: number; revising?: boolean }
 
-export function confirmedStanding({ confirmedAt, version, revising }: Confirmable, pending: number, words: { waiting: string; hold: string }): Standing {
+export function confirmedStanding({ confirmedAt, version, revising }: Confirmable, pending: number, words: { waiting: string; hold: string }, unfinished = 0): Standing {
   if (!confirmedAt) {
     return { meta: '業主還沒確認', tone: 'danger', text: words.waiting }
   }
@@ -12,5 +12,8 @@ export function confirmedStanding({ confirmedAt, version, revising }: Confirmabl
   if (revising) {
     return { meta: '設計師正在修改', tone: 'danger', text: `設計師正在修改，${words.hold}。下面還是${confirmed}。` }
   }
-  return pending > 0 ? { meta: `業主已確認，${pending} 項待定`, tone: 'danger', text: `${confirmed}，標紅字的還沒定案，先不要做` } : { meta: '業主已確認', text: confirmed }
+  if (pending === 0 && unfinished > 0) {
+    return { meta: `業主已確認，${unfinished} 項待定`, tone: 'danger', text: `${confirmed}，標紅字的還有沒定的地方` }
+  }
+  return pending > 0 ? { meta: `業主已確認，${pending + unfinished} 項待定`, tone: 'danger', text: `${confirmed}，標紅字的還沒定案，先不要做` } : { meta: '業主已確認', text: confirmed }
 }

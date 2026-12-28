@@ -1,5 +1,5 @@
 import type { Cabinet, CabinetInput } from '../api/types.ts'
-import { blankCabinet, cabinetDetails, cabinetInputOf, cabinetListed, cabinetTitle, isRequested, makingText, sizeText } from '../lib/cabinets.ts'
+import { blankCabinet, cabinetDetails, cabinetInputOf, cabinetListed, cabinetTitle, isRequested, makingText, sizeMissing, sizeText } from '../lib/cabinets.ts'
 import { ownSpecs, type Spec, specsText } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import CabinetFields from './CabinetFields.tsx'
@@ -51,7 +51,7 @@ function CabinetRow({ cabinet, others, spaces, confirmed, shared, rows, onSave, 
         <span className="sheet-row__title">{cabinet.name}</span>
         {!requested && <span className="sheet-row__aside">{makingText(cabinet)}</span>}
       </span>
-      {!requested && <span className="sheet-row__figures">{sizeText(cabinet)}</span>}
+      {!requested && <span className={`sheet-row__figures${sizeMissing(cabinet) ? ' text-warning' : ''}`}>{sizeText(cabinet)}</span>}
       {own.length > 0 && <span className="sheet-row__note sheet-row__note--one-line">{specsText(own)}</span>}
       {cabinet.clientNote && <span className="sheet-row__note">業主備註：{cabinet.clientNote}</span>}
       {cabinet.addedByClient && <span className="sheet-row__note">{requested ? '業主想加的，點開填做法和尺寸' : '業主補充的'}</span>}

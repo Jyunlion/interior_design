@@ -70,6 +70,7 @@ type boardEntry struct {
 	Waiting      *designerClientTodo   `json:"waiting,omitempty"`
 	WaitingCount int                   `json:"waitingCount,omitempty"`
 	Unsent       *designerClientTodo   `json:"unsent,omitempty"`
+	LeftOpen     []openListBrief       `json:"leftOpen,omitempty"`
 	StartOn      string                `json:"startOn,omitempty"`
 	Deadline     *boardDeadline        `json:"deadline,omitempty"`
 	HoldUp       *boardHoldUp          `json:"holdUp,omitempty"`
@@ -125,13 +126,13 @@ func designBoardOf(cases []store.DesignBoardCase, today time.Time) (designBoard,
 
 func boardEntryOf(c store.DesignBoardCase, day time.Time) (boardEntry, bool, error) {
 	today := day.Format(time.DateOnly)
-	entry := boardEntry{Case: c.CaseWithSummary, Signed: c.Sources.ConfirmedQuote(), WaitingFor: leadWaitsForDesigner}
+	entry := boardEntry{Case: c.CaseWithSummary, Signed: c.Sources.ConfirmedQuote(), WaitingFor: leadWaitsForDesigner, LeftOpen: listsLeftOpen(c.Sources)}
 	waiting, unsent := designTodos(buildClientTodos(today, c.Sources), entry.Signed)
 	if unsent != nil {
 		first := designerTodo(*unsent, day)
 		entry.Unsent = &first
 	}
-	designerHasWork := unsent != nil || designerHasDesignWork(c.Summary)
+	designerHasWork := unsent != nil || len(entry.LeftOpen) > 0 || designerHasDesignWork(c.Summary)
 	unsignedCase := !entry.Signed && c.Lead != nil
 	if unsignedCase {
 		found := caseLead(*c.Lead, day)

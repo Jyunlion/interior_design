@@ -14,7 +14,7 @@ import { spaceOf } from '../lib/brightness.ts'
 import { waitsForChange } from '../lib/clientList.ts'
 import { lightsReminderMessage } from '../lib/listReminders.ts'
 import { lightQuote, lightsForQuote } from '../lib/lightQuote.ts'
-import { isRequestedLight, lightAmountText, lightChanges, lightInputOf, lightsMessage, lightsNotListed, lightSpecText, lightsTotalText, lightTitle } from '../lib/lights.ts'
+import { isRequestedLight, lightAmountText, lightChanges, lightInputOf, lightsMessage, lightsNotListed, lightSpecText, lightsTotalText, lightTitle, openLights } from '../lib/lights.ts'
 import { wiringGaps } from '../lib/lightWiring.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
@@ -75,6 +75,7 @@ function LightsPage() {
       shared={sharedLightSpecs}
       wording={{ title: lightTitle, noteOf: (line) => line.clientNote }}
       changesSince={lightChanges}
+      openRows={openLights}
       message={lightsMessage}
       reminder={lightsReminderMessage}
       imports={(list, run) => (

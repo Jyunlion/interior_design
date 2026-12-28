@@ -35,6 +35,9 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'doors':
     case 'aircons': {
       const { kind } = gap
+      if (gap.leftOpen) {
+        return { label: '去填', to: listPath(kind, caseData.id) }
+      }
       if (gap.asked && !gap.edited) {
         return { label: '去看', to: listPath(kind, caseData.id) }
       }

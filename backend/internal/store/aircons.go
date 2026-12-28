@@ -34,10 +34,11 @@ var _ clientListItem[AirconLine] = Aircon{}
 
 var airconList = clientList[Aircon, AirconLine]{
 	items: "case_aircons", states: "case_aircon_lists", confirmations: "case_aircon_confirmations", share: ShareAircons,
-	columns: `id, case_id, ` + airconSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanAircon,
-	restore: restoreAircon,
-	insert:  insertAircons,
+	columns:   `id, case_id, ` + airconSpecColumns + `, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR cooling_w IS NULL OR '' IN (place, power) OR (kind <> '窗型' AND '' IN (outdoor, drain))`,
+	scan:      scanAircon,
+	restore:   restoreAircon,
+	insert:    insertAircons,
 }
 
 const airconSpecColumns = `space, kind, place, quantity, cooling_w, outdoor, drain, power, also_cools, west_sun, top_floor, note`

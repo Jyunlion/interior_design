@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { formatDay } from './dateText.ts'
 import { keyPlace } from './keyPlace.ts'
+import { leftOpenText } from './leftOpen.ts'
 import { listNames } from './clientListNames.ts'
 import { listedNames, startsSoon } from './crewReadiness.ts'
 
@@ -66,7 +67,10 @@ function reviewText(name: string, { count = 0 }: ReadinessGap): string {
   return `業主在${name}補充或寫了備註，${count} 項還沒看過`
 }
 
-function listGapText(name: string, { asked, edited, sent }: ReadinessGap): string {
+function listGapText(name: string, { asked, edited, sent, leftOpen, undecided = 0 }: ReadinessGap): string {
+  if (leftOpen) {
+    return `${name}${leftOpenText(undecided)}`
+  }
   if (edited) {
     return `${name}有修改還沒傳給業主確認`
   }

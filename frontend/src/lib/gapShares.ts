@@ -3,13 +3,17 @@ import { drawingApprovalReminderMessage, selectionsReminderMessage, needsReminde
 import { drawingApprovalMessage } from './documents.ts'
 import { drawingUpdateMessage } from './drawingUpdates.ts'
 import { selectionsMessage } from './clientMessages.ts'
-import { cabinetsMessage } from './cabinets.ts'
-import { doorsMessage } from './doors.ts'
-import { airconsMessage } from './aircons.ts'
-import { lightsMessage } from './lights.ts'
+import { cabinetsMessage, openCabinets } from './cabinets.ts'
+import { doorsMessage, openDoors } from './doors.ts'
+import { airconsMessage, openAircons } from './aircons.ts'
+import { lightsMessage, openLights } from './lights.ts'
 import { cabinetsReminderMessage, doorsReminderMessage, airconsReminderMessage, lightsReminderMessage, outletsReminderMessage } from './listReminders.ts'
+import { listNames } from './clientListNames.ts'
+import type { ListKind } from './casePlaces.ts'
+import { openListMessage } from './openListMessage.ts'
+import type { OpenRow } from './openRows.ts'
 import { needsMessage } from './needs.ts'
-import { outletsMessage } from './outlets.ts'
+import { outletsMessage, openOutlets } from './outlets.ts'
 import { vendorDeliveryMessage } from './materialOrders.ts'
 import { shareUrl } from './share.ts'
 import { casePageApi } from '../api/casePage.ts'
@@ -45,25 +49,40 @@ export async function drawingShare(caseData: Case, gap: ReadinessGap): Promise<G
   return { token, title: '提醒業主簽圖面', message, onShared: () => api.recordDocumentApprovalReminder(documentId) }
 }
 
-const sharedLists = {
-  needs: { name: '需求清單', calls: needsApi, message: needsMessage, reminder: needsReminderMessage },
-  outlets: { name: '開關插座表', calls: outletsApi, message: outletsMessage, reminder: outletsReminderMessage },
-  cabinets: { name: '櫃體表', calls: cabinetsApi, message: cabinetsMessage, reminder: cabinetsReminderMessage },
-  lights: { name: '燈具表', calls: lightsApi, message: lightsMessage, reminder: lightsReminderMessage },
-  doors: { name: '室內門表', calls: doorsApi, message: doorsMessage, reminder: doorsReminderMessage },
-  aircons: { name: '冷氣配置表', calls: airconsApi, message: airconsMessage, reminder: airconsReminderMessage },
+type ListShareCalls<S> = { share: (caseId: number) => Promise<S>; recordReminder: (caseId: number) => Promise<unknown> }
+
+type SharedList<S> = {
+  name: string
+  calls: ListShareCalls<S>
+  message: (caseData: Case, again: boolean) => string
+  reminder: (caseData: Case, link: string) => string
+  decided: (list: S) => { rows: OpenRow[]; total: number }
 }
 
-type SharedList = keyof typeof sharedLists
-
-export async function listShare(caseData: Case, kind: SharedList, sent: boolean): Promise<GapShare> {
-  const { name, calls, message, reminder } = sharedLists[kind]
-  const list = await calls.share(caseData.id)
-  const token = list.shareToken
-  if (!sent) {
-    return { token, title: `傳${name}給業主`, message: message(caseData, list.confirmations.length > 0), onShared: () => casesApi.recordShareLinkSent(token) }
+function sharesOf<S extends { shareToken: string; confirmations: unknown[] }>({ name, calls, message, reminder, decided }: SharedList<S>) {
+  return async (caseData: Case, sent: boolean): Promise<GapShare> => {
+    const list = await calls.share(caseData.id)
+    const token = list.shareToken
+    if (sent) {
+      return { token, title: `提醒業主確認${name}`, message: reminder(caseData, shareUrl(token)), onShared: () => calls.recordReminder(caseData.id) }
+    }
+    const { rows, total } = decided(list)
+    const again = list.confirmations.length > 0
+    return { token, title: `傳${name}給業主`, message: rows.length > 0 ? openListMessage(caseData, name, rows, total, again) : message(caseData, again), onShared: () => casesApi.recordShareLinkSent(token) }
   }
-  return { token, title: `提醒業主確認${name}`, message: reminder(caseData, shareUrl(token)), onShared: () => calls.recordReminder(caseData.id) }
+}
+
+const sharedLists = {
+  needs: sharesOf({ name: listNames.needs, calls: needsApi, message: needsMessage, reminder: needsReminderMessage, decided: ({ needs }) => ({ rows: [], total: needs.length }) }),
+  outlets: sharesOf({ name: listNames.outlets, calls: outletsApi, message: outletsMessage, reminder: outletsReminderMessage, decided: ({ outlets }) => ({ rows: openOutlets(outlets), total: outlets.length }) }),
+  cabinets: sharesOf({ name: listNames.cabinets, calls: cabinetsApi, message: cabinetsMessage, reminder: cabinetsReminderMessage, decided: ({ cabinets }) => ({ rows: openCabinets(cabinets), total: cabinets.length }) }),
+  lights: sharesOf({ name: listNames.lights, calls: lightsApi, message: lightsMessage, reminder: lightsReminderMessage, decided: ({ lights }) => ({ rows: openLights(lights), total: lights.length }) }),
+  doors: sharesOf({ name: listNames.doors, calls: doorsApi, message: doorsMessage, reminder: doorsReminderMessage, decided: ({ doors }) => ({ rows: openDoors(doors), total: doors.length }) }),
+  aircons: sharesOf({ name: listNames.aircons, calls: airconsApi, message: airconsMessage, reminder: airconsReminderMessage, decided: ({ aircons }) => ({ rows: openAircons(aircons), total: aircons.length }) }),
+}
+
+export function listShare(caseData: Case, kind: ListKind, sent: boolean): Promise<GapShare> {
+  return sharedLists[kind](caseData, sent)
 }
 
 export async function vendorShare(caseData: Case, gap: ReadinessGap): Promise<GapShare> {

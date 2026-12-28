@@ -1,10 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { ClientList, ListAsk, ListNoteInput, ShareView } from '../../api/types.ts'
+import type { ClientList, ListAsk, ListNoteInput, ShareQuestions, ShareView } from '../../api/types.ts'
 import { changedNotes, type ListWording, maxClientAdditions, type RefusedList, reviewRefusal } from '../../lib/clientList.ts'
 import { listRooms, roomsOpenAtFirst } from '../../lib/clientRooms.ts'
 import { spaceChoices } from '../../lib/roomOffers.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import type { OpenRow } from '../../lib/openRows.ts'
+import { openRowsText } from '../../lib/openRowsText.ts'
+import { aboutList } from '../../lib/questionWords.ts'
 import { loadLocalListReply, saveLocalListReply } from '../../lib/localDrafts.ts'
 import { revealHeading } from '../../lib/reveal.ts'
 import { revealRoom } from '../../lib/revealRoom.ts'
@@ -15,6 +18,7 @@ import ErrorText from '../ErrorText.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import ClientListReply from './ClientListReply.tsx'
 import ClientListRooms from './ClientListRooms.tsx'
+import ClientRequestSection from './ClientRequestSection.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
@@ -30,6 +34,7 @@ export type ClientListDesk<L, A> = ListWording<L> & {
   intro: string
   hint: string
   onHold: string
+  openRows?: (lines: L[]) => OpenRow[]
   noteLabel: (line: L) => string
   noteExample: string
   total?: (lines: L[]) => string
@@ -103,16 +108,31 @@ function RefusedNotice({ refused }: { refused: RefusedList }) {
   )
 }
 
-function listHeading(name: string, { confirmed, awaiting, ask }: ClientList<unknown>): string {
-  if (ask && !ask.answered) {
+function OpenRowsNotice({ rows, settled }: { rows: OpenRow[]; settled: number }) {
+  return (
+    <div className="notice notice--warning stack">
+      <p>
+        <strong>{settled > 0 ? `還有 ${rows.length} 項沒定` : '這份還沒定好，先給您看'}</strong>
+      </p>
+      <p>{openRowsText(rows)}還沒定。</p>
+      <p>{settled > 0 ? `您可以先確認定好的 ${settled} 項；沒定的不算確認，定好會再傳給您。` : '現在還不用確認，想改或想問都可以直接寫。定好會再傳給您確認。'}</p>
+    </div>
+  )
+}
+
+function listHeading(name: string, { confirmed, awaiting, ask }: ClientList<unknown>, nothingDecided: boolean): string {
+  if ((ask && !ask.answered) || (awaiting && nothingDecided)) {
     return name
   }
   return confirmed && !awaiting ? `${name}（第 ${confirmed.version} 版）` : `請確認${name}`
 }
 
-function ClientListView<L extends ListLine, A extends { space: string }>({ token, list, desk, onUpdated }: UpdateProps & { list: ClientList<L>; desk: ClientListDesk<L, A> }) {
+function ClientListView<L extends ListLine, A extends { space: string }>({ token, list, desk, questions, onUpdated }: UpdateProps & { list: ClientList<L>; desk: ClientListDesk<L, A>; questions?: ShareQuestions }) {
   const { lines, awaiting, confirmed, unsent, ask, previous } = list
   const asked = Boolean(ask && !ask.answered)
+  const open = desk.openRows?.(lines) ?? []
+  const settled = lines.length - open.length
+  const nothingDecided = open.length > 0 && settled === 0
   const [saved] = useState(() => loadLocalListReply(desk.storage, token, desk.blank))
   const [notes, setNotes] = useState<Record<string, string>>(saved?.notes ?? {})
   const [added, setAdded] = useState<A[]>(saved?.added ?? [])
@@ -205,20 +225,22 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
   return (
     <section className="stack">
       <h2 ref={top} tabIndex={-1}>
-        {listHeading(desk.name, list)}
+        {listHeading(desk.name, list, nothingDecided)}
       </h2>
       {unsent && <p className="notice notice--warning">預覽：這一版還沒傳給業主，只有您登入時看得到。傳出去以後，業主才會看到並可以確認。</p>}
       {refused && <RefusedNotice refused={refused} />}
       {confirmed && !awaiting && (
         <p className="notice notice--done" role="status">
           {sent && '已送出，設計師會收到通知。'}
-          {confirmed.confirmedBy} 於 {formatDateTime(confirmed.confirmedAt)} 確認。
+          {confirmed.confirmedBy} 於 {formatDateTime(confirmed.confirmedAt)} 確認{open.length > 0 && `了定好的 ${settled} 項`}。
+          {open.length > 0 && `還有 ${open.length} 項沒定（${openRowsText(open)}），不算在內，定好會再傳給您確認。`}
         </p>
       )}
       {ask && asked && !unsent && <AskedNotice ask={ask} onHold={desk.onHold} />}
       {((confirmed && !awaiting) || asked) && <NextStep />}
       {ask?.answered && !refused && <AnsweredAsk message={ask.message} changes={desk.changes(ask.lines, lines)} />}
-      {introduced && <p>{desk.intro}</p>}
+      {introduced && !nothingDecided && <p>{desk.intro}</p>}
+      {awaiting && !asked && open.length > 0 && <OpenRowsNotice rows={open} settled={settled} />}
       {changes.length > 0 && !refused && (
         <div className="notice notice--warning need-notice">
           <p>{confirmed ? `您上次確認（第 ${confirmed.version} 版）之後，設計師改了：` : '您上次看過之後，設計師改了：'}</p>
@@ -291,6 +313,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           listName={desk.name}
           hint={desk.hint}
           first={awaiting}
+          settled={open.length > 0 ? settled : undefined}
           notes={noteInputs.length}
           additions={additions.length}
           unopened={unopened}
@@ -310,6 +333,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           {asked ? '想再補充，或改成確認' : '想補充，或有地方要改'}
         </button>
       )}
+      {questions && !unsent && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={aboutList} onUpdated={onUpdated} />}
       {awaiting && confirmed && (
         <details>
           <summary>

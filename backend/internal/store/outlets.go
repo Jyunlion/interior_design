@@ -25,10 +25,11 @@ var _ clientListItem[OutletLine] = Outlet{}
 
 var outletList = clientList[Outlet, OutletLine]{
 	items: "case_outlets", states: "case_outlet_lists", confirmations: "case_outlet_confirmations", share: ShareOutlets,
-	columns: `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
-	scan:    scanOutlet,
-	restore: restoreOutlet,
-	insert:  insertOutlets,
+	columns:   `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
+	undecided: `kind = '業主想加' OR (height_cm IS NULL AND kind <> '燈具出線')`,
+	scan:      scanOutlet,
+	restore:   restoreOutlet,
+	insert:    insertOutlets,
 }
 
 type OutletSpec struct {

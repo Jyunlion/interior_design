@@ -31,7 +31,7 @@ describe('buildBook', () => {
             surfaces: [finishOf(11, '主臥', 'floor', { selectionId: 1 }), finishOf(12, '主臥', 'ceiling', { material: '平頂' }), finishOf(13, '主臥', 'skirting', { skipped: true })],
             choices: [2],
             cabinets: [cabinetOf(21, '衣櫃', 240), cabinetOf(22, '床頭櫃', null)],
-            lights: [lightOf(61, '崁燈', { quantity: 4 }), lightOf(62, '燈條')],
+            lights: [lightOf(61, '崁燈', { quantity: 4, watts: 9, kelvin: 3000 }), lightOf(62, '燈條')],
             doors: [doorOf(71, '房間門', '往內推，鉸鏈在左', { lock: '水平鎖 NT$ 900' }), doorOf(72, '穀倉門', '')],
             aircons: [airconOf(71, '壁掛式', 3600, { outdoor: '後陽台 NT$ 900' }), airconOf(72, '吊隱式', null)],
             outlets: [outletOf(31, '床頭', 60), outletOf(32, '冷氣', null)],
@@ -48,7 +48,7 @@ describe('buildBook', () => {
     expect(blockIn(book, 'materials')?.swatches).toEqual([{ photoId: 91, place: '地板', title: '木地板', spec: '橡木' }])
     expect(rowsIn(book, 'materials')).toEqual([['天花', '平頂', ''], ['踢腳', '不做', '']])
     expect(rowsIn(book, 'cabinets')?.map(([title]) => title)).toEqual(['衣櫃'])
-    expect(rowsIn(book, 'lights')).toEqual([['崁燈', '', '×4']])
+    expect(rowsIn(book, 'lights')).toEqual([['崁燈', '9W・3000K', '×4']])
     expect(rowsIn(book, 'doors')).toEqual([['房間門', '單開，往內推，鉸鏈在左・木紋美耐板・鎖 水平鎖', '寬 90 × 高 210 cm']])
     expect(rowsIn(book, 'aircons')).toEqual([['壁掛式', '床尾上方・室外機在後陽台・自然排水・220V 專用迴路', '3.6 kW']])
     expect(rowsIn(book, 'outlets')).toEqual([['床頭', '雙插座', '×1・離地 60 cm']])

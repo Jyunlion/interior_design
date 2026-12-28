@@ -9,16 +9,16 @@ const master: Aircon = { ...blankAircon('主臥'), id: 1, place: '床尾上方',
 const areas = [{ space: '主臥', areaCm2: 165000, heightCm: 280 }, { space: '客廳', areaCm2: 330000, heightCm: 280 }]
 const list = { aircons: [master], areas, circuits: [{ space: '主臥', quantity: 1 }], wiringListed: true, awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: ['主臥', '客廳', '書房'] }
 
-function showPage(shown: object = list) {
+function showPage(shown: object = list, requests: object[] = []) {
   const sent: { url: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (init?.method === 'POST' || init?.method === 'PUT') {
-        sent.push({ url, body: JSON.parse(String(init.body)) })
+        sent.push({ url, body: JSON.parse(String(init.body ?? null)) })
       }
-      const body = url.includes('/aircons') ? shown : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = url.includes('/aircons') ? shown : url.endsWith('/client-requests') ? requests : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -77,6 +77,29 @@ describe('AirconsPage', () => {
     expect(within(await room('書房')).getByRole('link', { name: '還沒量書房的長寬，量了才能估要多大' })).toHaveAttribute('href', '/cases/7/measurements')
     fireEvent.click(screen.getByRole('button', { name: /1 項排水未定/ }))
     expect(within(await room('書房')).getByRole('button', { name: /^壁掛式 床尾上方/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('marks a missing place on the indoor unit, not on the outdoor one', async () => {
+    showPage({ ...list, aircons: [{ ...master, place: '' }] })
+    const row = await room('主臥')
+    expect(within(row).getByText('室內機位置未定')).toHaveClass('text-warning')
+    expect(within(row).getByText(/室外機在後陽台/)).not.toHaveClass('text-warning')
+  })
+
+  it('tells the client how many rows are open and what to confirm', async () => {
+    const links = { ...list, shareToken: 'tok', aircons: [master, { ...master, id: 2, space: '客廳', place: '' }] }
+    showPage(links)
+    fireEvent.click(await screen.findByRole('button', { name: '傳給業主確認' }))
+    const message = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    expect(message).toContain('冷氣配置表先給您看：1 項定好了，還有 1 項沒定（客廳：壁掛式的室內機位置）')
+    expect(message).toContain('定好的沒問題請按確認，沒定的等我定好再傳給您確認')
+    expect(message).not.toContain('都排好了')
+  })
+
+  it('shows what the client asked about this list', async () => {
+    showPage(list, [{ id: 9, caseId: 7, location: '', description: '會不會很吵？', requester: '王太太', status: 'received', reply: '', changeOrderId: null, createdAt: '2026-12-22T03:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'aircons', sourceId: 7 }])
+    expect(await screen.findByText('會不會很吵？')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '回覆業主' })).toBeInTheDocument()
   })
 
   it('says which rooms lack a dedicated circuit in the outlet list, and adds it there with one tap', async () => {

@@ -1,6 +1,6 @@
-import type { ClientOutlets, OutletAdditionInput, OutletLine } from '../../api/types.ts'
+import type { ClientOutlets, OutletAdditionInput, OutletLine, ShareQuestions } from '../../api/types.ts'
 import { wholeHome } from '../../lib/clientList.ts'
-import { blankOutletRequest, maxOutletPurpose, outletChanges, outletsTotalText, outletTitle, requestListed, requestTitle } from '../../lib/outlets.ts'
+import { blankOutletRequest, maxOutletPurpose, openOutlets, outletChanges, outletsTotalText, outletTitle, requestListed, requestTitle } from '../../lib/outlets.ts'
 import OutletVersion from '../OutletVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
@@ -17,6 +17,7 @@ const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
   onHold: '改好之前，師傅不會照這份做。',
   title: outletTitle,
   changes: outletChanges,
+  openRows: openOutlets,
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.purpose || line.kind,
   noteExample: '例：想再高一點，避開床頭櫃',
@@ -50,8 +51,8 @@ const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
   read: (view) => view.outlets,
 }
 
-function OutletsView({ token, outlets, onUpdated }: UpdateProps & { outlets: ClientOutlets }) {
-  return <ClientListView token={token} list={outlets} desk={desk} onUpdated={onUpdated} />
+function OutletsView({ token, outlets, questions, onUpdated }: UpdateProps & { outlets: ClientOutlets; questions?: ShareQuestions }) {
+  return <ClientListView token={token} list={outlets} desk={desk} questions={questions} onUpdated={onUpdated} />
 }
 
 export default OutletsView
