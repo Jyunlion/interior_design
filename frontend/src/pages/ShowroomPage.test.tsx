@@ -5,8 +5,8 @@ import type { Selection, Showroom } from '../api/types.ts'
 import { stubLocks } from '../test/locks.ts'
 import ShowroomPage from './ShowroomPage.tsx'
 
-const option = (value: Partial<Selection>) => ({ id: 1, caseId: 7, location: '客浴', item: '壁磚', spec: 'KT-1', status: 'draft', photoIds: [], ...value }) as Selection
-const room: Showroom = { caseName: '林宅', clientName: '林小姐', day: '2026-12-26', trip: null, selections: [option({})], vendors: ['冠軍'], samples: [] }
+const option = (value: Partial<Selection>) => ({ id: 1, caseId: 7, location: '客浴', item: '壁磚', spec: 'KT-1', status: 'draft', photoIds: [], createdAt: '2026-12-26T01:00:00Z', ...value }) as Selection
+const room: Showroom = { caseName: '林宅', clientName: '林小姐', day: '2026-12-26', trip: null, selections: [option({})], ordered: [], vendors: ['冠軍'], samples: [] }
 const trip = { day: '2026-12-26', stops: ['冠軍'], items: [{ location: '客浴', item: '壁磚', stop: '冠軍' }] }
 
 function answer(body: unknown, status = 200) {
@@ -26,7 +26,7 @@ function stub(first: Showroom | { error: string }, status = 200) {
         if (url.endsWith('/showroom-trip')) {
           shown = { ...(shown as Showroom), trip: body }
         }
-        return Promise.resolve(answer({}))
+        return Promise.resolve(answer(url.endsWith('/selections-link') ? { token: 'tok' } : {}))
       }
       return Promise.resolve(url.endsWith('/showroom-trip') ? answer(shown, status) : answer([]))
     }),
@@ -91,6 +91,27 @@ describe('ShowroomPage', () => {
     open(84)
     fireEvent.click(await screen.findByRole('button', { name: /^就這個，業主當面選定/ }))
     await waitFor(() => expect(sent[0]?.path).toMatch(/\/selections\/1\//))
+  })
+
+  it('傳給業主的連結只列這趟挑的，沒寫價差先提醒、不擋', async () => {
+    const sent = stub({ ...room, trip: { ...trip, items: [...trip.items, { location: '主臥', item: '木地板', stop: '' }] }, selections: [option({}), option({ id: 2 }), option({ id: 5, location: '主臥', item: '木地板', createdAt: '2026-12-01T01:00:00Z' }), option({ id: 6, location: '客廳', item: '檯面' })] })
+    open(87)
+    fireEvent.click(await screen.findByRole('button', { name: '候選傳給業主' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    const text = decodeURIComponent(line.getAttribute('href')!)
+    expect(text).toContain('・客浴・壁磚 2 款')
+    expect(text).toContain('/s/tok#picks-1.2')
+    expect(text).not.toMatch(/木地板|檯面/)
+    expect(screen.getByText('這趟沒拍新的，這次不傳：主臥・木地板')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '補價差：客浴・壁磚' })).toHaveAttribute('href', '/cases/87?tab=selections#selection-1')
+    fireEvent.click(line)
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'POST /api/cases/87/selections-asked', body: { selectionIds: [1, 2] } }))
+  })
+
+  it('業主剛回的已經訂料，現場就看得到', async () => {
+    stub({ ...room, trip, selections: [option({ status: 'confirmed', confirmedAt: '2026-12-26T01:30:00Z' })], ordered: [{ selectionId: 1, orderedFrom: '冠軍' }] })
+    open(88)
+    expect(await screen.findByText('這款已經訂料了（冠軍），業主想換要先問廠商')).toBeInTheDocument()
   })
 
   it('封存、讀不到，各有各的話', async () => {

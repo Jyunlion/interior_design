@@ -6,6 +6,7 @@ import { hasPrice, pickedTotalText, priceDeltaText, swapDelta, swapPriceText, ty
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
 import { canTakeBack, draftGroups, keptPlaces, lastRejection, newestConfirmedFirst, rejectedPlaces, replacedBy, replacedIds, selectionAnchor, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
+import { onlyPicked, pickedPlaces } from '../../lib/selectionPicks.ts'
 import { firstToDecide, selectionTitle } from '../../lib/selectionDecisions.ts'
 import { revealHeading, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
@@ -324,8 +325,10 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
   )
 }
 
-function SelectionsView({ token, selections, taxRate = 0, signed = false, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; signed?: boolean; family?: FamilyOpinion[] }) {
+function SelectionsView({ token, selections: all, taxRate = 0, signed = false, family: shared, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number; signed?: boolean; family?: FamilyOpinion[] }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
+  const [picked, setPicked] = useState(() => pickedPlaces(all, window.location.hash))
+  const selections = onlyPicked(all, picked)
   const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
   const picks = items.flatMap(({ picked, group: { original } }): Priced[] => (picked ? [original ? { priceDelta: swapDelta(original, picked) } : picked] : []))
@@ -341,7 +344,7 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
   const [sent, setSent] = useState<ReplyReview | null>(null)
   const [moved, setMoved] = useState<ItemChange[]>([])
   const [gone, setGone] = useState('')
-  const family = useFamily(token, selections, shared, showLatest)
+  const family = useFamily(token, all, shared, showLatest)
   const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
   const answered = useRef<HTMLDivElement>(null)
@@ -432,7 +435,7 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
           「{gone}」剛有人回覆了，或設計師拿掉了，意見沒有存。
         </p>
       )}
-      {groups.length > 0 && <FamilyPanel token={token} family={family} what="家裡的選材要決定了" why="點一下就能標喜歡哪個；" howTo="在每個選項按「喜歡」，" />}
+      {groups.length > 0 && <FamilyPanel token={token} place={picked.size > 0 ? window.location.hash.slice(1) : ''} family={family} what="家裡的選材要決定了" why="點一下就能標喜歡哪個；" howTo="在每個選項按「喜歡」，" />}
       <PlainTerms texts={groups.flatMap((group) => group.options.flatMap(({ item, spec, note }) => [item, spec, note]))} />
       {groups.length > 0 && (
         <ul className="group">
@@ -528,6 +531,11 @@ function SelectionsView({ token, selections, taxRate = 0, signed = false, family
             {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
           </div>
         </ShareFold>
+      )}
+      {selections.length < all.length && (
+        <button type="button" className="button button--quiet" onClick={() => setPicked(new Set())}>
+          看這個案子的全部選材
+        </button>
       )}
     </section>
   )

@@ -1,7 +1,7 @@
 import type { FamilyOpinion, ProposalOpinionInput, ProposalReaction, SelectionOpinionInput } from '../api/types.ts'
 import type { AnsweredItem } from './selectionAnswers.ts'
 import type { SelectionGroup } from './selections.ts'
-import { shareUrl } from './share.ts'
+import { shareUrlAt } from './share.ts'
 import { optionLetter } from './format.ts'
 
 export const familyPresets = ['先生', '太太', '爸爸', '媽媽'] as const
@@ -172,6 +172,6 @@ export function proposalSummaries(options: { id: number; name: string }[], opini
   })
 }
 
-export function familyInvitation(token: string, what: string): string {
-  return `${what}，你喜歡哪個？打開後先點你是誰，再按「喜歡」，我們看過彼此的再一起決定：\n${shareUrl(token)}`
+export function familyInvitation(token: string, what: string, place = ''): string {
+  return `${what}，你喜歡哪個？打開後先點你是誰，再按「喜歡」，我們看過彼此的再一起決定：\n${shareUrlAt(token, place)}`
 }

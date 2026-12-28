@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
 import { agendaApi } from '../../api/agenda.ts'
-import { casesApi } from '../../api/cases.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
+import { showroomApi } from '../../api/showroom.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import type { Selection, Showroom, ShowroomTrip } from '../../api/types.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { randomKey } from '../../lib/randomKey.ts'
+import { picksPlace } from '../../lib/selectionPicks.ts'
 import { seenPriceText, specMissing } from '../../lib/shopTag.ts'
-import { type CandidateDraft, isCandidateDraft, leftText, type ShowroomGrouping, showroomMessage, walkGroups, walkItems, type WalkItem } from '../../lib/showroom.ts'
+import { type CandidateDraft, isCandidateDraft, leftText, type ShowroomGrouping, showroomMessage, tripCandidates, walkGroups, walkItems, type WalkItem } from '../../lib/showroom.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import { useHeldShot } from '../../lib/useHeldShot.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
@@ -22,6 +23,7 @@ import PhotoViewer from '../present/PhotoViewer.tsx'
 import QuickButton from '../quick/QuickButton.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UndoNotice from '../UndoNotice.tsx'
+import BeforeSending from './BeforeSending.tsx'
 import ShotForm from './ShotForm.tsx'
 import WalkItemCard from './WalkItemCard.tsx'
 
@@ -48,10 +50,11 @@ function WalkList({ caseId, room, trip, onChanged }: Props) {
   const { busy, run } = useSingleRun()
   const viewing = usePhotoViewing()
 
-  const items = walkItems(trip, room.selections, drafts, taken?.value.shot)
+  const items = walkItems(trip, room.selections, drafts, taken?.value.shot, room.ordered)
   const groups = walkGroups(trip, items, by)
   const left = items.filter(({ state }) => state !== 'decided').length
-  const offered = items.filter(({ options }) => options.length > 0)
+  const candidates = tripCandidates(items, trip, room.day)
+  const sentIds = candidates.sent.flatMap(({ options }) => options.map(({ id }) => id))
   const unnamed = items.flatMap(({ options, chosen }) => [...options, ...(chosen ? [chosen] : [])]).filter(specMissing).length
   const unsent = drafts.filter(isCandidateDraft).length
   const photos = items.flatMap(({ title, options, chosen }) => [...options, ...(chosen ? [chosen] : [])].flatMap(({ photoIds, spec, seenAtShop }) => photoIds.map((id) => viewerPhoto(id, spec, title, spec, seenPriceText(seenAtShop)))))
@@ -148,7 +151,7 @@ function WalkList({ caseId, room, trip, onChanged }: Props) {
 
   async function shared() {
     try {
-      await casesApi.recordShareLinkSent(token)
+      await showroomApi.asked(caseId, sentIds)
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -249,15 +252,16 @@ function WalkList({ caseId, room, trip, onChanged }: Props) {
           )
         )
       })}
-      {token && (
+      {token && candidates.sent.length > 0 && (
         <ShareActions
           reveal
           token={token}
+          place={picksPlace(sentIds)}
           title="把候選傳給業主"
-          message={showroomMessage(room, offered)}
+          message={showroomMessage(room, candidates.sent)}
           onShared={() => void shared()}
           onClose={() => setToken('')}
-          extra={unnamed > 0 && <p className="hint">還沒補型號的，業主會看到「型號見照片」。</p>}
+          extra={<BeforeSending caseId={caseId} candidates={candidates} unnamed={candidates.sent.some(({ options }) => options.some(specMissing))} />}
         />
       )}
       <ActionBar status={unsent > 0 && !taken ? `${unsent} 款還沒存進系統，存好才傳得出去` : undefined} statusTone="due">
@@ -273,7 +277,7 @@ function WalkList({ caseId, room, trip, onChanged }: Props) {
             {onlyLeft ? '看全部' : `還差 ${left} 項`}
           </button>
         )}
-        {offered.length > 0 && !token && (
+        {candidates.sent.length > 0 && !token && (
           <button type="button" className="button button--primary" disabled={unsent > 0} onClick={() => share()}>
             候選傳給業主
           </button>

@@ -176,7 +176,7 @@ export function canTakeBack(selection: Selection): boolean {
 
 const takeBackBlockedTexts: Record<NonNullable<Selection['takeBackBlocked']>, string> = {
   change_order: '這一項的變更單已經傳給您，所以不能在這裡收回。要更改請直接跟設計師說。',
-  arranged: '設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。',
+  arranged: '設計師已經照這個選擇往下安排了。想換也可以，請直接跟設計師說，時間和費用有沒有影響會先跟您確認。',
   expired: '回覆超過 24 小時，已經不能在這裡收回。要更改請用 LINE 傳訊息給設計師。',
 }
 

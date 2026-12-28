@@ -72,7 +72,7 @@ for (const width of [360, 390]) {
       await clientPage.getByRole('button', { name: '確認這 2 項選材' }).click()
       const sent = clientPage.getByRole('status').filter({ hasText: '已送出' })
       await expect(sent).toContainText(/其中 1 項 \d+\/\d+ \d\d:\d\d 前可以收回。/)
-      await expect(sent).toContainText('「客廳・牆面漆色」：設計師已經照這個選擇往下安排，所以不能在這裡收回。')
+      await expect(sent).toContainText('「客廳・牆面漆色」：設計師已經照這個選擇往下安排了。想換也可以，請直接跟設計師說')
       await fitsScreen()
     })
 

@@ -1,5 +1,5 @@
-import type { Selection, SelectionCandidateInput, Showroom, ShowroomItem, ShowroomTrip } from '../api/types.ts'
-import { addDays, formatDay } from './dateText.ts'
+import type { OrderedSelection, Selection, SelectionCandidateInput, Showroom, ShowroomItem, ShowroomTrip } from '../api/types.ts'
+import { addDays, formatDay, taipeiDay } from './dateText.ts'
 import { parseMoney } from './format.ts'
 import { isOpenPlace, materialPlaces, placeStateText, type MaterialPlace } from './materialWall.ts'
 import { toCaseClient } from './myWords.ts'
@@ -20,7 +20,10 @@ export type WalkItem = ShowroomItem & {
   options: Selection[]
   waiting: QuickDraft[]
   chosen?: Selection
+  ordered?: OrderedMaterial
 }
+
+export type OrderedMaterial = Omit<OrderedSelection, 'selectionId'> & { spec: string; current: boolean }
 
 export type WalkGroup = { name: string; stop: string; items: WalkItem[]; left: number }
 
@@ -78,7 +81,7 @@ export function isCandidateDraft(draft: QuickDraft): draft is QuickDraft & { val
   return draft.kind === 'candidate' && draft.value !== null
 }
 
-export function walkItems(trip: ShowroomTrip, selections: Selection[], drafts: QuickDraft[], holding = ''): WalkItem[] {
+export function walkItems(trip: ShowroomTrip, selections: Selection[], drafts: QuickDraft[], holding = '', orders: OrderedSelection[] = []): WalkItem[] {
   const places = new Map(materialPlaces(selections, []).map((place) => [place.key, place]))
   const waiting = drafts.filter(isCandidateDraft).filter(({ value }) => value.shot !== holding)
   return trip.items.map((item) => {
@@ -88,8 +91,34 @@ export function walkItems(trip: ShowroomTrip, selections: Selection[], drafts: Q
     const options = optionsOf(place)
     const chosen = place?.state === 'decided' ? place.current[0] : undefined
     const decided = chosen !== undefined || mine.some(({ value }) => value.chosen)
-    return { ...item, key, title: selectionTitle(item), options, waiting: mine, chosen, state: decided ? 'decided' : options.length + mine.length > 0 ? 'comparing' : 'unseen' }
+    return { ...item, key, title: selectionTitle(item), options, waiting: mine, chosen, ordered: orderedAt(key, selections, orders, chosen), state: decided ? 'decided' : options.length + mine.length > 0 ? 'comparing' : 'unseen' }
   })
+}
+
+function orderedAt(key: string, selections: Selection[], orders: OrderedSelection[], chosen?: Selection): OrderedMaterial | undefined {
+  const here = orders.flatMap(({ selectionId, orderedFrom, arrived }) => selections.filter((selection) => selection.id === selectionId && placeKey(selection) === key).map(({ id, spec }) => ({ spec, orderedFrom, arrived, current: id === chosen?.id })))
+  return here.find(({ current }) => current) ?? here.at(-1)
+}
+
+export function orderedText({ ordered, chosen }: Pick<WalkItem, 'ordered' | 'chosen'>): string {
+  if (!ordered) {
+    return ''
+  }
+  const { spec, orderedFrom, arrived, current } = ordered
+  const state = `已經${arrived ? '到貨' : '訂料'}了${orderedFrom ? `（${orderedFrom}）` : ''}`
+  if (current) {
+    return `這款${state}，業主想換要先問廠商`
+  }
+  return chosen ? `業主改選前的「${spec}」${state}，要跟廠商改單` : `原本的「${spec}」${state}，換之前先問廠商`
+}
+
+export type TripCandidates = { sent: WalkItem[]; leftOut: WalkItem[]; unpriced: WalkItem[] }
+
+export function tripCandidates(items: WalkItem[], trip: ShowroomTrip, today: string): TripCandidates {
+  const since = trip.day < today ? trip.day : today
+  const offered = items.filter(({ options }) => options.length > 0)
+  const sent = offered.filter(({ options }) => options.some(({ createdAt }) => taipeiDay(createdAt) >= since))
+  return { sent, leftOut: offered.filter((item) => !sent.includes(item)), unpriced: sent.filter(({ options }) => options.some(({ priceDelta }) => typeof priceDelta !== 'number')) }
 }
 
 export function walkGroups(trip: ShowroomTrip, items: WalkItem[], by: ShowroomGrouping): WalkGroup[] {

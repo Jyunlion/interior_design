@@ -56,7 +56,7 @@ export function endsLogin(pathname: string): boolean {
   return pathname.startsWith('/api/auth/log')
 }
 
-const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo', 'seenAtShop'])
+const costs = new Set(['expenseTotal', 'profitDrop', 'unpaidLabor', 'unpaidLaborAmount', 'unpaidLaborScheduleId', 'payablesDue', 'payablesDueAmount', 'payablesDueOn', 'invoiceInfo', 'seenAtShop', 'orderedFrom'])
 
 export function withoutCosts(json: string): string {
   return JSON.stringify(JSON.parse(json, (key, value: unknown) => (costs.has(key) ? undefined : value)))
