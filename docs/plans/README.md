@@ -440,3 +440,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [designer-days-off](2026-12-28-designer-days-off.md) | 我不在的日子：列出那幾天的事、一鍵告訴、約時間提醒 | #704 |
 | [batch-four-leftovers](2026-12-28-batch-four-leftovers.md) | 同名師傅不合成一筆匯款、儲存時換空間不丟失、返回不跑位 | #705 |
 | [slimmer-schedule-and-quote](2026-12-28-slimmer-schedule-and-quote.md) | 排程分頁與報價頁再瘦身 | #705 |
+| [storage-check](2026-12-28-storage-check.md) | 收納夠不夠：家裡的東西對照櫃體表，少多少、在哪個空間 | #706 |
+| [design-cases-board](2026-12-28-design-cases-board.md) | 設計中的案件排在一起：做到哪、換誰、等幾天，會拖到開工的在前 | #707 |
+| [year-goal](2026-12-28-year-goal.md) | 今年賺到哪了：目標、已經留下、手上的案子、還差幾案 | #708 |
+| [leave-site-check](2026-12-28-leave-site-check.md) | 師傅離場前按一下確認水電門，沒人確認列進今天收尾 | #709 |
+| [before-moving-in](2026-12-28-before-moving-in.md) | 搬進來之前要辦的事：業主打勾，設計師可改 | #710 |
+| [steadier-under-load](2026-12-28-steadier-under-load.md) | 測試不看運氣；離開後不被上一頁帶走；同名師傅在收支也分開 | #711 |
