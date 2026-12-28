@@ -14,6 +14,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import QuickCaseBar from './QuickCaseBar.tsx'
 import QuickMenu from './QuickMenu.tsx'
 import QuickStep, { type QuickRecord } from './QuickStep.tsx'
+import UnsavedDrafts from './UnsavedDrafts.tsx'
 import '../../styles/quick-capture.css'
 import { errorMessage } from '../../api/request.ts'
 import { store } from '../../lib/deviceStore.ts'
@@ -54,6 +55,11 @@ function QuickCaptureSheet({ opener, pageCase, start: unfinished, onClose, onLea
     if (chosen) {
       show({ draft: newQuickDraft(kind, chosen, today), files })
     }
+  }
+
+  function continueDraft(draft: QuickDraft) {
+    choose(draft.caseId)
+    show({ draft, files: [] })
   }
 
   async function measure(photo: File) {
@@ -114,8 +120,9 @@ function QuickCaptureSheet({ opener, pageCase, start: unfinished, onClose, onLea
               </button>
             </div>
           </div>
-        ) : noCases ? (
+        ) : noCases && !step ? (
           <>
+            <UnsavedDrafts today={today} onContinue={continueDraft} />
             {phase === 'failed' ? <LoadRetryNotice text="案件沒載入。" onRetry={reload} /> : <p className="empty">先新增案件，才能記日誌、支出和待辦。</p>}
             <Link className="button button--primary button--block" to="/cases/new" replace>
               新增案件
@@ -143,10 +150,7 @@ function QuickCaptureSheet({ opener, pageCase, start: unfinished, onClose, onLea
                   today={today}
                   onStart={start}
                   onMeasure={(photo) => void measure(photo)}
-                  onContinue={(draft) => {
-                    choose(draft.caseId)
-                    show({ draft, files: [] })
-                  }}
+                  onContinue={continueDraft}
                 />
               )}
               <ErrorText message={error} reveal />

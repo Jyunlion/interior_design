@@ -267,3 +267,57 @@ func TestDesignBoardKeepsAnUnsentLinkOnTheDesignerUntilItIsSent(t *testing.T) {
 		t.Fatalf("after sending = %s, %d days, waiting %+v", entry.Group, entry.Days, entry.Waiting)
 	}
 }
+
+func TestLeadsAndDesignBoardAgreeWhoseTurnItIsAfterTheClientReplied(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	waiting := func(name string) int64 {
+		caseID, _ := tc.sentQuote(name)
+		return caseID
+	}
+	client := tc.anonymous()
+
+	asked := waiting("請你改清單")
+	needs := tc.sentNeeds(asked, needInput("客廳", "大收納櫃", store.NeedMust))
+	client.do(http.MethodPost, "/api/share/"+needs+"/needs-ask-change", map[string]any{"name": "王太太", "seen": client.shareView(needs).Needs.Seen, "message": "沙發旁邊也要"}, http.StatusOK, nil)
+
+	added := waiting("補充清單")
+	tc.confirmNeeds(tc.sentNeeds(added, needInput("客廳", "大收納櫃", store.NeedMust)), store.NeedsReply{Added: []store.NeedAddition{{Space: "陽台", Text: "曬衣桿", Priority: store.NeedWant}}}, http.StatusOK)
+
+	moved := waiting("想改時間")
+	var visit store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", moved), store.AppointmentInput{StartsOn: tc.dayFromNow(5), Title: "選材"}, http.StatusCreated, &visit)
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", tc.progressToken(moved), visit.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: tc.dayFromNow(7)}, http.StatusOK, nil)
+
+	resized := waiting("改尺寸")
+	fridge := tc.askedSizes(resized, "冰箱")[0]
+	tc.do(http.MethodPut, fmt.Sprintf("/api/client-items/%d/size", fridge.ID), store.ClientItemSizeInput{ClientItemSpec: fridgeSpec()}, http.StatusOK, nil)
+	tc.markSizesUsed(resized, true, http.StatusOK, store.SeenClientItemSize{ID: fridge.ID, Seen: 1})
+	wider := fridgeSpec()
+	wider.WidthMm = 910
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/size", tc.progressToken(resized), fridge.ID), store.ClientItemSizeReplyInput{ClientItemSpec: wider, Seen: 1}, http.StatusOK, nil)
+
+	redone := waiting("選材都不要")
+	floor := tc.addSelection(redone, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "橡木"})
+	choices := tc.sentShareLink("/api/cases/%d/selections-link", redone).Token
+	client.do(http.MethodPost, "/api/share/"+choices+"/confirm", map[string]any{"name": "王太太", "seen": tc.seenSelections(choices), "replies": []store.SelectionReply{{SelectionID: floor.ID, None: true}}}, http.StatusOK, nil)
+
+	silent := waiting("還沒回")
+	leads := map[int64]lead{}
+	for _, listed := range tc.leadBoard().Leads {
+		leads[listed.ID] = listed
+	}
+	for caseID, about := range map[int64]leadReplyAbout{asked: "needs", added: "needs", moved: replyOnAppointments, resized: replyOnItemSizes, redone: replyOnSelections} {
+		listed, entry := leads[caseID], tc.boardEntry(caseID)
+		if listed.WaitingFor != leadWaitsForDesigner || listed.Action != (leadAction{Kind: leadAnswerClient, About: about}) || listed.Reminder != nil {
+			t.Errorf("%s waits for %s, action %+v", listed.Name, listed.WaitingFor, listed.Action)
+		}
+		if entry.WaitingFor != listed.WaitingFor {
+			t.Errorf("%s waits for %s on the design board, %s on the leads page", listed.Name, entry.WaitingFor, listed.WaitingFor)
+		}
+	}
+	if listed := leads[silent]; listed.WaitingFor != leadWaitsForClient || tc.boardEntry(silent).WaitingFor != leadWaitsForClient {
+		t.Errorf("a client who has not replied waits for %s", listed.WaitingFor)
+	}
+}

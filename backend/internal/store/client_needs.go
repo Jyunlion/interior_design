@@ -95,6 +95,7 @@ type NeedList struct {
 	Confirmations []NeedConfirmation `json:"confirmations"`
 	Rooms         []string           `json:"rooms"`
 	Intake        NeedIntake         `json:"intake"`
+	CaseNotes     string             `json:"caseNotes"`
 	Things        []LandingThing     `json:"things"`
 	SentLines     []NeedLine         `json:"sentLines,omitempty"`
 	Ask           *ListAsk[NeedLine] `json:"ask,omitempty"`
@@ -184,7 +185,7 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			around, err = readNeedSurroundings(ctx, s.db, caseID, landingThingsQuery, landedNeedsQuery+"l.case_id = ?", newestIntakeQuery)
+			around, err = readNeedSurroundings(ctx, s.db, caseID, landingThingsQuery, landedNeedsQuery+"l.case_id = ?", newestIntakeQuery, caseNotesQuery)
 			return err
 		})...)
 	if err != nil {
@@ -193,7 +194,7 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	state.items, state.confirmed = list.Needs, latestConfirmation(list.Confirmations)
 	list.Awaiting, list.SentLines = state.designerView()
 	list.Ask = state.ask
-	list.Intake = around.intake
+	list.Intake, list.CaseNotes = around.intake, around.caseNotes
 	list.landIn(around)
 	return list, nil
 }

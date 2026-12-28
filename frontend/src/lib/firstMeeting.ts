@@ -237,6 +237,8 @@ const aboutNeeds: Record<string, RegExp> = {
   cooking: /下廚|煮飯|煮菜|開伙/,
   workHome: /在家(工作|上班)/,
   building: /大樓規定|管委會/,
+  moveIn: /搬進去|搬家/,
+  handover: /現在住在裡面/,
   stylesLiked: /喜歡的風格/,
   stylesDisliked: /不要的風格|不喜歡/,
   storage: /收納/,
@@ -245,7 +247,7 @@ const aboutNeeds: Record<string, RegExp> = {
   childCare: /圓角|書桌|玩具/,
 }
 
-const oneNeedAnswersIt = ['household', 'pets', 'cooking', 'workHome', 'building', 'stylesLiked', 'stylesDisliked']
+const oneNeedAnswersIt = ['household', 'pets', 'cooking', 'workHome', 'building', 'moveIn', 'handover', 'stylesLiked', 'stylesDisliked']
 
 function needsAbout(key: string, needs: Need[]): string {
   const about = key === 'problems' ? (text: string) => usualPriority(text) === 'must' : (text: string) => aboutNeeds[key]?.test(text) ?? false

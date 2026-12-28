@@ -128,10 +128,39 @@ describe('turning answers into needs and case fields', () => {
     expect(outcome(meeting(), answer('handover', { value: '2026-12-01' })).fills).toEqual([])
   })
 
+  it('turns every answer into a need or case data, or says that it stays here', () => {
+    const everywhere = meeting({ needs: [need('長輩 1 位同住', { priority: 'fact' }), need('小孩 1 位同住', { priority: 'fact' })], ownQuestions: [{ id: 3, text: '有沒有神明桌？', retired: false }] })
+    const fromPick: Record<string, string[]> = { household: ['adults:2', 'children:2', 'elders:2'] }
+    const typed: Record<string, string> = { budget: '120-150 萬', area: '28', handover: '2027-03-01', moveIn: '2027-06-30' }
+    const stays: string[] = []
+    for (const { key, options } of meetingQuestions(everywhere, noAnswers)) {
+      const picks = [...(fromPick[key] ?? []), ...options.map((option) => option.key)].filter((pick) => pick !== 'none').map((pick) => answer(key, { picked: [pick] }))
+      const parts = [...picks, ...(typed[key] ? [answer(key, { value: typed[key] })] : []), answer(key, { note: '她自己寫的一句話' })]
+      for (const part of parts) {
+        const { needs, fills, conflicts, kept } = outcome(everywhere, part)
+        const said = `${key}:${part.picked[0] ?? (part.value ? 'value' : 'note')}`
+        expect([said, needs.length + fills.length + conflicts.length > 0]).toEqual([said, kept.length === 0])
+        stays.push(...kept.map(() => said))
+      }
+    }
+    expect(stays).toEqual([
+      'budget:unsure', 'budget:note', 'handover:have', 'handover:note', 'house:new', 'house:resale', 'house:old', 'house:note', 'area:note', 'workHome:never',
+      'decider:self', 'decider:couple', 'decider:parents', 'decider:note',
+    ])
+  })
+
+  it('makes a need of moving in before the new year, and lists the rest of a half used answer', () => {
+    expect(lines(meeting(), answer('moveIn', { picked: ['newYear'], note: '租約到六月底' }), answer('handover', { picked: ['living'] }))).toEqual(['全室|想在過年前搬進去|fact', '全室|租約到六月底|fact', '全室|現在住在裡面|fact'])
+    const listed = need('想在過年前搬進去', { priority: 'fact', sourceKey: 'meeting:moveIn=想在過年前搬進去' })
+    expect(outcome(meeting({ needs: [listed] }), answer('moveIn', { picked: ['newYear'] }))).toEqual({ needs: [], fills: [], conflicts: [], kept: [] })
+    expect(isSettled(question(meeting({ needs: [listed] }), 'moveIn'), meeting({ needs: [listed] }), {})).toBe(true)
+    expect(outcome(meeting(), answer('budget', { value: '120-150 萬', note: '其實可以到 200' })).kept).toEqual([{ ask: '裝潢預算大概多少？', text: '其實可以到 200' }])
+  })
+
   it('never offers to overwrite the case but says what differs', () => {
     const shown = meeting({ case: { ...emptyCase, budget: 1_200_000, areaPing: 28 } })
     expect(outcome(shown, answer('budget', { value: '150 萬' }), answer('area', { value: '28' }))).toEqual({
-      needs: [], fills: [], conflicts: [{ what: '預算', listed: '案件寫 NT$ 1,200,000（120 萬）', asked: 'NT$ 1,500,000（150 萬）' }],
+      needs: [], fills: [], kept: [], conflicts: [{ what: '預算', listed: '案件寫 NT$ 1,200,000（120 萬）', asked: 'NT$ 1,500,000（150 萬）' }],
     })
   })
 
@@ -141,7 +170,7 @@ describe('turning answers into needs and case fields', () => {
     const listed = first.map((each, id) => need(each.text, { ...each, id }))
     expect(outcome(meeting({ needs: listed }), ...given).needs).toEqual([])
     const reworded = listed.map((each) => ({ ...each, text: `${each.text}（改過）` }))
-    expect(outcome(meeting({ needs: reworded }), ...given)).toEqual({ needs: [], fills: [], conflicts: [] })
+    expect(outcome(meeting({ needs: reworded }), ...given)).toEqual({ needs: [], fills: [], conflicts: [], kept: [] })
   })
 
   it('says so when the list has another answer to the same question', () => {

@@ -14,7 +14,7 @@ function labelOf(options: IntakeOption[], key: string): string {
   return options.find((option) => option.key === key)?.label ?? ''
 }
 
-export type NeedSource = 'intake' | 'meeting'
+export type NeedSource = 'intake' | 'meeting' | 'case'
 
 export function needFrom(source: NeedSource, key: string, space: string, text: string, priority: NeedPriority): NeedInput {
   return { space, text: text.slice(0, maxNeedText), priority, sourceKey: `${source}:${key}`.slice(0, 200) }

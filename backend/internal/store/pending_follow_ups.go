@@ -71,24 +71,13 @@ var pendingFollowUpsColumn = `
 		'crewResults', (SELECT json_agg(o.id ORDER BY o.id) FROM crew_issues i JOIN change_orders o ON o.id = i.change_order_id
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
 		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
-		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
+		` + clientReplyFields("cases.id") + `,
 		'toPrice', (SELECT json_agg(json_build_object('id', s.id, 'owed', s.price_delta - ` + coveredPriceOf("s") + `) ORDER BY s.id) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
-		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
-		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
-		'cabinetsReview', (SELECT COUNT(*) FROM case_cabinets k WHERE k.case_id = cases.id AND k.needs_review),
-		'lightsReview', (SELECT COUNT(*) FROM case_lights l WHERE l.case_id = cases.id AND l.needs_review),
-		'doorsReview', (SELECT COUNT(*) FROM case_doors d WHERE d.case_id = cases.id AND d.needs_review),
-		'airconsReview', (SELECT COUNT(*) FROM case_aircons d WHERE d.case_id = cases.id AND d.needs_review),
-		'listsAsked', (SELECT json_agg(r.list ORDER BY array_position(ARRAY['` + string(ShareNeeds) + `', '` + string(ShareOutlets) + `', '` + string(ShareCabinets) + `', '` + string(ShareLights) + `', '` + string(ShareDoors) + `', '` + string(ShareAircons) + `'], r.list)) FROM client_list_asks r
-			WHERE r.case_id = cases.id AND r.settled_at IS NULL AND r.answered_at IS NULL),
-		'proposalsAsked', (SELECT json_agg(` + latestProposalID + ` ORDER BY p.asked_at, p.id) FROM design_proposals p
-			WHERE p.case_id = cases.id AND p.status = '` + string(ProposalAsked) + `' AND NOT ` + newerSentProposal + `),
 		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
-		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed),
 		'waitingSince', ` + waitingSinceColumn + `,
 		'crewReschedules', ` + crewReschedulesColumn + `,
 		'crewDatesMoved', ` + crewDatesMovedColumn + `,
