@@ -33,7 +33,7 @@ only point here. Keep it short: every line costs context in every session.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
 - The backend rejects unknown JSON fields, so frontend create/update payloads go through the field lists in `frontend/src/api/inputs.ts` (used only by lazy pages: `pageInputs.ts`; share pages: `shareInputs.ts`; portfolio: `portfolioInputs.ts`); `frontend_contract_test.go` checks them against the Go input structs. Add new input types to both.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
-- The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
+- The frontend predates the shadcn/ui + Tailwind default and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous <!-- autonomous | involved -->
 - Never import designer code, even dynamically, from `src/api/request.ts` or other modules share pages reach: it lands in the `shared` chunk clients download. Playwright blocks service workers by default; only `open-offline.spec.ts` allows them.
 - E2E specs (`frontend/e2e/`): add one only for a new journey between roles or for something only a real browser shows. Never delete coverage just to save time. `logIn` signs in through the API and opens no page: call `page.goto` next. A visit seeded relative to today needs `sundayWork: true` when the test counts its days or first working day, or it fails whenever that date is a Sunday.
@@ -72,7 +72,7 @@ Default is **Autonomous (全授權)**. Do not ask the owner which mode to use.
 
 In Autonomous and Autopilot modes, do not wait at these: implement up to that point (code, migration files, config, mocks), skip the action itself, and list it under 「需要你執行或核准」 in the briefing and PR. Work blocked by one goes in a draft PR that stays unmerged; continue with other work.
 
-Everything else, including installing packages, opening PRs and merging into `develop` (which updates staging), needs no approval. Rule conflicts (e.g. a language outside the Tech stack): prefer a compliant alternative; if none exists, proceed and record it as a major decision.
+Everything else, including installing packages, opening PRs and merging into `develop` (which updates staging), needs no approval. When rules conflict with a need, prefer a compliant alternative; if none exists, proceed and record it as a major decision.
 
 ## Workflow
 
@@ -80,7 +80,7 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 
 1. **Explore** — read the relevant code, tests and docs first. Do not guess at APIs; open the file.
 2. **Tidy docs** — `wf-docs` mode A: verify and condense the docs the task relies on.
-3. **Plan** — `wf-plan` for new features, changes touching more than ~3 files, schema/API changes or anything ambiguous; it runs `wf-design` when the task touches any UI and `wf-architecture` when it changes structure, schema or APIs. Involved mode stops here for approval.
+3. **Plan** — `wf-plan` for new features, changes touching more than ~3 files, schema/API changes or anything ambiguous; it runs `wf-design` when the task touches any UI and `wf-architecture` when it changes structure, schema or APIs or adds a language. Involved mode stops here for approval.
 4. **Implement** — small, focused steps following existing patterns. No unrelated refactors or drive-by reformatting.
 5. **Verify** — `wf-verify`: the checks related to the change; CI on the PR runs the full suite. Never claim something works without running it.
 6. **Review** — `wf-review` on your own diff.
@@ -93,13 +93,11 @@ Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-res
 
 ## Tech stack
 
-Applies to new projects and components. An existing project keeps its stack; never rewrite code into another language unless the owner asks. Setup details are in `wf-init`.
+Each project decides which language does which work, from what the project needs, and records it under Stack in the Project section; follow that record. Existing code keeps its language; never rewrite it into another one unless the owner asks. Starting points and setup are in `wf-init`.
 
-- **Rust or Go only** for all code (services, APIs, CLIs, workers, libraries, tools, scripts). Go by default; Rust for performance-critical, low-level, embedded or WASM work.
-- **Every UI is React + TypeScript + shadcn/ui + Tailwind CSS**, the only place a non-Rust/Go language is allowed.
-  - Web: separate `frontend/` (Vite) and `backend/` (Rust/Go HTTP/JSON API, no server-side rendering).
-  - Desktop/mobile: Tauri (Rust, default) or Wails (Go, desktop only).
-  - Terminal: Bubble Tea + Lip Gloss (Go) or Ratatui (Rust); CLIs follow clig.dev.
+- **Choose for efficiency.** For each kind of work (API, background jobs, data or AI, UI, CLI, scripts), weigh the speed and resource use it really needs, how much mature libraries already solve, how quickly it can be built, tested and fixed, and what it costs to run. Pick the best overall fit, not a habit or a benchmark winner.
+- **Mix languages when it pays.** One project may combine several: write a hot path, a data or AI step, or a helper tool in the language that does it best and connect it to the rest, whenever that improves performance or saves work. Count the glue, toolchain and CI as part of the cost. A new language in the product is a major decision; a helper tool only needs its command in the Commands table.
+- **UI default:** React + TypeScript + shadcn/ui + Tailwind CSS; use something else when the project clearly gains from it.
 - **Architecture:** folder structure, modules, database and APIs follow `docs/architecture.md` (`wf-architecture`).
 - **Design:** UI work follows the UX and visual direction in `docs/design.md` (`wf-design`) and the `frontend-design` skill.
 - **Dependencies:** install packages and tools whenever they help, without asking. Confirm the exact name and source first, prefer well-maintained ones, and use a release at least 7 days old unless a newer one fixes a security issue that affects the project. Use the ecosystem's package manager, commit lockfiles, and list what you added and why.

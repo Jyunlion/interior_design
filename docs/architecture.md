@@ -64,11 +64,11 @@ frontend/
 | 模組 | 職責 | 可以依賴 | 不可依賴 |
 |------|------|---------|---------|
 | `domain` | 商業規則與計算 | 標準函式庫 | 其他 internal 套件 |
-| `blob`、`ical`、`applog` | 基礎設施（GCS 走 REST，不用 SDK） | 標準函式庫 | `store`、`httpapi` |
+| `blob`、`ical`、`applog`、`photometa` | 基礎設施（GCS 走 REST，不用 SDK） | 標準函式庫 | `store`、`httpapi` |
 | `quotexlsx` | 報價單 Excel 版面（只收業主看得到的欄位，沒有成本） | 標準函式庫、excelize | `store`、`httpapi` |
 | `linechat` | 對話解析與摘要 | 標準函式庫、外部 AI API（REST／anthropic-sdk-go） | `store`、`httpapi` |
 | `drawingreview` | 圖面檢查的請求與結果型別、Claude 呼叫 | 標準函式庫、anthropic-sdk-go | `store`、`httpapi` |
-| `store` | 資料表與用例、交易 | `domain`、`blob`、`linechat`、`drawingreview` | `httpapi` |
+| `store` | 資料表與用例、交易 | `domain`、`blob`、`photometa`、`linechat`、`drawingreview` | `httpapi` |
 | `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`drawingreview`、`ical`、`quotexlsx` | — |
 | `cmd/*` | 組裝 | 全部 | — |
 
@@ -78,7 +78,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 資料模型
 
-142 張表，完整定義看 `backend/internal/store/schema.sql`，以案件（`cases`）為中心。下面只寫看欄位名稱猜不到的用法與共用的定義。
+完整定義看 `backend/internal/store/schema.sql`，以案件（`cases`）為中心。下面只寫看欄位名稱猜不到的用法與共用的定義。
 
 ### 報價與金流
 
@@ -93,7 +93,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **之後再做**：`cases.later_items`（JSON 欄位）存報價延後的項目，放進哪張報價或變更單由 `domain/later_items.go` 讀取時推算，不存；分享連結不帶。試算本身只存在手機（`quoteTrial:<報價 id>`）。
 - **舊案帶入報價**：`GET /cases/{id}/quote-sources/{quoteId}`，舊客人的內容在 `store/past_quotes.go` 拿掉，相近排序在 `domain/quote_similarity.go`，數量換算是前端純函式 `lib/pastQuote.ts`；項目庫單價一律用 `catalogPricesOf` 一次查完。
 - **下一份報價的條款**：`GET /api/studio/next-quote` 與開新報價共用 `newCaseTerms`，取最近一份有條款的報價（不含範例案件），沒有就用內建預設。
-- **請款時間估計**：`domain.EstimateBillingDays` 是唯一定義，業主連結、帳務分頁與現金流共用；`cases.payment_outlook_hidden` 只決定業主看不看得到。期名是完工驗收、驗收點交這類而沒設時機的，由 `domain/implied_acceptance.go` 當成「驗收完成」，不存；SQL 用同一個樣式。期名寫了工種（油漆完工、木作進場）的，用該工種最後／第一個可施工日推日期，不算達成條件；驗收日與工錢共用 `ExpectedAcceptanceOn`。
+- **請款時間估計**：`domain.EstimateBillingDays` 是唯一定義，業主連結、帳務分頁與現金流共用；`cases.payment_outlook_hidden` 只決定業主看不看得到。期名是完工驗收、驗收點交這類而沒設時機的，由 `domain/implied_trigger.go` 當成「驗收完成」，不存；SQL 用同一個樣式。期名寫了工種（油漆完工、木作進場）的，用該工種最後／第一個可施工日推日期，不算達成條件；驗收日與工錢共用 `ExpectedAcceptanceOn`。
 - **工種成本**：`domain/case_profit.go` 是唯一定義，預估毛利與現金流共用；`domain/case_outgoings.go` 把還沒付的部分拆成待核對請款、談好未請款與還沒談好，`store/cash_flow_outgoings.go` 只決定日期。
   - `cash_balance`（一列）是帳上現金、填的日期與當天已計入的紀錄，由 `GET /api/cash-flow` 的 `balance` 回傳，不進任何分享連結。
   - `studio_costs` → `studio_cost_terms`（每次修改一個版本，`from_month` 起生效，`every_months` 0 是單次）、`studio_cost_months`（單月金額，0 是沒付）是工作室開銷，日子只由 `domain.StudioCostPlan.DueBetween` 算，也不進分享連結。
@@ -110,8 +110,8 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **設計總覽**：`GET /api/cases/{id}/design-overview` 一次讀完各列的狀態，和定案總覽共用平行讀取。設計定案說明書（`/api/cases/{id}/handbook`）也讀同一批資料，`cases.handbook`（JSON）只存選了哪些頁與版次。封面 `cases.cover_photo_id`（null＝自動、0＝不放、其他＝選的照片）跟著案件列表一起回傳。
 - **一個空間一頁**：`GET /api/cases/{id}/spaces`（`store/case_spaces.go`）平行讀各清單後依空間分組，不存資料；空間寫法的正規化在 `domain/space_places.go`（`SpaceBook`），之後要比對空間名稱請重用。
 - **設計階段**：
-  - 需求清單 `client_needs`、`need_landings`（需求接到定案的哪一項）、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，四張清單都有，改過再傳時已讀歸零）。
-  - 業主請設計師修改記在 `client_list_asks`（四張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
+  - 需求清單 `client_needs`、`need_landings`（需求接到定案的哪一項）、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，六張清單都有，改過再傳時已讀歸零）。
+  - 業主請設計師修改記在 `client_list_asks`（六張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
   - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`（`case_cabinets.holds` 是主要放什麼，配 `case_belongings` 算收納夠不夠；兩者都不給師傅，`case_belongings` 也不給業主）、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`、室內門表 `case_doors`、`case_door_confirmations`、`case_door_lists`、冷氣配置表 `case_aircons`、`case_aircon_confirmations`、`case_aircon_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體、燈具、門與冷氣）。
   - 面材表 `case_surfaces`（只存哪一面連到哪一項選材、自己寫的材料、損耗與分出來的塊；面積、狀態讀取時由丈量與選材算，不存）。
   - `design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）。
@@ -244,7 +244,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 分享頁送出的姓名一律用 `store.signerName`（必填、最多 40 字，超過就退回，不偷偷截短）；新的分享頁寫入路由要加進 `share_text_limits_test.go`（列出文字欄位，或列為沒有文字），漏列測試會失敗。
 - 新的 `ShareKind` 要在 `httpapi/share_meta.go` 加預覽標題與說明（LINE 聊天列表看得到，不放個資），漏列測試會失敗。
 - `store` 回傳 `ErrNotFound`、`ErrWrongState`、`ErrContentChanged`、`ErrInvalid`，`httpapi` 轉成狀態碼與中文訊息。
-- 日誌：`log/slog` JSON 寫 stdout（`applog`），每個請求一行，路徑裡的分享 token 會遮掉（`redactPath`）；不記錄密碼與業主個資。
+- 日誌：`log/slog` JSON 寫 stdout（`applog`），只記錯誤、慢請求與查詢過多的請求，分享 token 會遮掉（`redactPath`），不記錄密碼與業主個資；門檻見 [deploy.md](deploy.md)「查錯誤日誌」。
 - 外部呼叫（AI API、GCS）都設逾時並傳 `context.Context`。
 
 ## 測試

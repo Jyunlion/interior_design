@@ -76,7 +76,7 @@ Read this when creating `docs/design.md` or adding a UX section to an existing o
 - 配色：<4–6 個具名色碼與用途，例如 `--primary #1F6FEB` 主要操作>；深色模式對應色
 - 字體：<字體家族與角色（標題、內文、數字）、字級比例>；中文字體
 - 版面：<版面概念、對齊方式、間距節奏、資訊密度>；必要時附 ASCII 線框
-- 元件：<採用的 shadcn/ui 元件與客製方向；TUI／CLI 則為對應元件與輸出格式>
+- 元件：<採用的元件庫（預設 shadcn/ui）、元件與客製方向；TUI／CLI 則為對應元件與輸出格式>
 - 動態：<唯一的重點動態，以及回應使用者操作的動態>
 
 ## 原則

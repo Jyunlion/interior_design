@@ -13,7 +13,7 @@ Goal: every interface starts from a deliberate, project-specific direction for h
 2. **Understand the content and needs.** From the request, code and docs, write down in a few lines:
    - Product type and subject matter, target users, their main jobs, how often and under what pressure (time, stress, distraction), and context (desk, on the go, at a terminal).
    - The key tasks users come to do, as journeys from start to success.
-   - Platform: web, desktop (Tauri/Wails), mobile (Tauri), TUI or CLI.
+   - Platform: web, desktop, mobile, TUI or CLI.
    - Nature of the content: data-dense, content/reading, form/workflow, marketing, creative.
    - Constraints: brand assets, domain conventions and regulations, legal accessibility requirements (e.g. Taiwan government sites must pass the MODA accessibility check), dark mode, locales (zh-TW text needs CJK-capable fonts).
 3. **Research UX widely before deciding.** Consult at least one source from every row of the UX table that applies, domain-specific research for this product's domain, and the real flows of 3–5 comparable products, typically 10 or more sources in total. Open only the page or section that answers a design question, and stop when new sources no longer change a decision. For each, note what applies to this project. If you cannot browse or a site needs login, say so, use another source or your knowledge of well-known products, and mark those notes 「未查證」.
