@@ -2475,3 +2475,9 @@ CREATE TABLE IF NOT EXISTS away_period_sends (
     sent_at TEXT NOT NULL,
     PRIMARY KEY (away_period_id, person)
 );
+ALTER TABLE case_cabinets ADD COLUMN IF NOT EXISTS holds TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS case_belongings (
+    case_id BIGINT PRIMARY KEY REFERENCES cases(id),
+    amounts TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);

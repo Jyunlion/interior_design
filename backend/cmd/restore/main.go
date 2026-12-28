@@ -36,6 +36,7 @@ var tableLabels = map[string]string{
 	"need_landings":              "需求接到定案的哪一項",
 	"client_need_confirmations":  "需求清單確認紀錄",
 	"case_cabinets":              "櫃體表",
+	"case_belongings":            "家裡有多少東西",
 	"case_cabinet_lists":         "櫃體表確認狀態",
 	"case_cabinet_confirmations": "櫃體表確認紀錄",
 	"case_lights":                "燈具表",

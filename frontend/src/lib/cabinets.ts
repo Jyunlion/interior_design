@@ -39,8 +39,8 @@ export function formByHeight({ form, heightCm, toCeiling }: Pick<CabinetInput, '
   return (heightCm ?? 0) >= midFrom ? '半高櫃' : '矮櫃'
 }
 
-export function cabinetInputOf({ space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }: CabinetInput): CabinetInput {
-  return { space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }
+export function cabinetInputOf({ space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note, holds }: CabinetInput): CabinetInput {
+  return { space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note, ...(holds && { holds }) }
 }
 
 export function cabinetTitle({ space, name }: Pick<CabinetInput, 'space' | 'name'>): string {

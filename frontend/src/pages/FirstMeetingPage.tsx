@@ -21,6 +21,7 @@ import '../styles/first-meeting.css'
 import '../styles/meeting-agenda.css'
 import { needsPath } from '../lib/casePlaces.ts'
 import { siteVisitPath } from '../lib/siteVisitPath.ts'
+import { storagePath } from '../lib/storagePath.ts'
 
 const nothingToFill: FirstMeetingFields = { budget: 0, areaPing: 0, startOn: '', finishOn: '' }
 
@@ -216,6 +217,13 @@ function MeetingQuestions() {
           </ul>
         </section>
       ))}
+      <Link className="group__link measure-link" to={storagePath(caseId, 'first-meeting')}>
+        <span className="group__main">
+          <span className="group__title">收納夠不夠</span>
+          <span className="muted">衣服、鞋、書有多少，算要留多少櫃子</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
       <AddQuestion
         busy={busy}
         onAdd={async (text) => {

@@ -55,7 +55,7 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     if (saved) {
       keep()
       setAdded(`已加入：${cabinetTitle(cabinet)}`)
-      if (startNext(draft, { ...draft, name: '', widthCm: null, interior: '', note: '' })) {
+      if (startNext(draft, { ...draft, name: '', widthCm: null, interior: '', note: '', holds: undefined })) {
         name.current?.focus()
       }
     }

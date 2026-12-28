@@ -29,6 +29,12 @@ describe('CabinetsView', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.unstubAllGlobals())
 
+  it('says in plain words what a cabinet holds, only where it can be estimated', () => {
+    const wardrobe: CabinetLine = { ...shoes, id: 2, space: '主臥', name: '衣櫃', widthCm: 180, depthCm: 60, holds: 'hanging' }
+    render(<Harness cabinets={{ lines: [{ ...shoes, holds: 'shoes' }, wardrobe, { ...wardrobe, id: 3, name: '高櫃', holds: undefined }, { ...wardrobe, id: 4, name: '矮櫃', widthCm: null }], awaiting: true, seen: 'v1', confirmed: null }} />)
+    expect(screen.getAllByText('放得下：').map((label) => label.parentElement?.textContent)).toEqual(['放得下：約 55 雙鞋（照尺寸估的）', '放得下：約 85 件吊掛的衣服、6 床棉被（照尺寸估的）'])
+  })
+
   it('sends a note and a wished cabinet with the confirmation', async () => {
     const sent: unknown[] = []
     const confirmed = { version: 1, lines: [shoes], confirmedAt: '2026-12-22T03:00:00Z', confirmedBy: '王太太' }

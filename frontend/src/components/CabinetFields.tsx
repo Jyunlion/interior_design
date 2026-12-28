@@ -1,8 +1,9 @@
-import { type Ref, useState } from 'react'
+import { type Ref, useId, useState } from 'react'
 import type { CabinetInput } from '../api/types.ts'
+import { fitsText, holdsByName, holdsOptions } from '../lib/cabinetHolds.ts'
 import { cabinetDetails, cabinetForms, cabinetKinds, cabinetSizeRules, commonHardware, formByHeight, maxCabinetName, maxCabinetNote, maxCabinetText } from '../lib/cabinets.ts'
 import SizeQuestions from './SizeQuestions.tsx'
-import { Picks, TextField } from './SpecPickers.tsx'
+import { Chip, Picks, TextField } from './SpecPickers.tsx'
 import { useCmFields } from './useCmFields.ts'
 
 const sides = ['width', 'depth', 'height'] as const
@@ -11,6 +12,8 @@ type Props = { value: CabinetInput; nameRef?: Ref<HTMLInputElement>; onChange: (
 
 function CabinetFields({ value, nameRef, onChange }: Props) {
   const [detailed] = useState(cabinetDetails(value).length > 0)
+  const holdsId = useId()
+  const fits = fitsText(value)
   const hardware = value.hardware.split('、').filter(Boolean)
 
   function resize(size: Partial<Pick<CabinetInput, 'heightCm' | 'toCeiling'>>) {
@@ -24,6 +27,10 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
     { key: 'height', rule: cabinetSizeRules.height, value: value.heightCm, onChange: (heightCm) => resize({ heightCm, toCeiling: value.toCeiling && heightCm === null }) },
   ])
 
+  function rename(name: string) {
+    onChange({ ...value, name, holds: value.holds === holdsByName(value.name) ? holdsByName(name) : value.holds })
+  }
+
   function toggleHardware(item: string) {
     const next = (hardware.includes(item) ? hardware.filter((other) => other !== item) : [...hardware, item]).join('、')
     if (next.length <= maxCabinetText) {
@@ -35,7 +42,7 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
     <>
       <label className="field">
         <span>櫃子名稱</span>
-        <input ref={nameRef} className="input" maxLength={maxCabinetName} value={value.name} placeholder="例：鞋櫃、電視櫃、衣櫃" enterKeyHint="done" onChange={(event) => onChange({ ...value, name: event.target.value })} />
+        <input ref={nameRef} className="input" maxLength={maxCabinetName} value={value.name} placeholder="例：鞋櫃、電視櫃、衣櫃" enterKeyHint="done" onChange={(event) => rename(event.target.value)} />
       </label>
       <Picks label="做法" options={cabinetKinds} value={value.kind} onPick={(kind) => onChange({ ...value, kind })} />
       <div className="cabinet-sizes">
@@ -52,6 +59,17 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
         做到天花板（到頂）
       </label>
       <Picks label="櫃型（高矮價錢不同，報價分開算）" options={cabinetForms} value={value.form} onPick={(form) => onChange({ ...value, form })} />
+      <p id={holdsId} className="cabinet-label">
+        主要放什麼（選填，估放得下多少）
+      </p>
+      <div className="cabinet-picks text-picks" role="group" aria-labelledby={holdsId}>
+        {holdsOptions.map(({ key, label }) => (
+          <Chip key={key} active={value.holds === key} onPick={() => onChange({ ...value, holds: value.holds === key ? undefined : key })}>
+            {label}
+          </Chip>
+        ))}
+      </div>
+      {fits && <p className="hint">放得下{fits}（估計，業主看得到）</p>}
       <details className="cabinet-more" open={detailed}>
         <summary>門板、板材、五金、內部用途（選填）</summary>
         <div className="stack">

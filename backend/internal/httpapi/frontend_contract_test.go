@@ -354,6 +354,9 @@ var frontendInputTypes = map[string]any{
 	"FirstMeetingApplyInput":      store.FirstMeetingApplyInput{},
 	"FirstMeetingPhoto":           store.FirstMeetingPhoto{},
 	"FirstMeetingPhotosInput":     store.FirstMeetingPhotosInput{},
+	"BelongingsInput":             store.BelongingsInput{},
+	"CabinetHoldsInput":           store.CabinetHoldsInput{},
+	"CabinetsHoldInput":           store.CabinetsHoldInput{},
 }
 
 var (
@@ -461,6 +464,34 @@ func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s = %v, backend accepts %v", name, got, want)
+		}
+	}
+}
+
+func TestFrontendStorageChoicesMatchBackend(t *testing.T) {
+	t.Parallel()
+	holds := make([]string, len(store.AllCabinetHolds))
+	for i, use := range store.AllCabinetHolds {
+		holds[i] = string(use)
+	}
+	sources := os.DirFS("../../../frontend/src/lib")
+	for file, known := range map[string][]string{"cabinetHolds.ts": holds, "belongings.ts": store.BelongingKeys} {
+		source, err := fs.ReadFile(sources, file)
+		if errors.Is(err, fs.ErrNotExist) {
+			t.Skip("frontend sources are not checked out")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		offered := []string{}
+		for _, key := range regexp.MustCompile(`\{ key: '(\w+)', label:`).FindAllSubmatch(source, -1) {
+			offered = append(offered, string(key[1]))
+		}
+		known = slices.Clone(known)
+		slices.Sort(known)
+		slices.Sort(offered)
+		if !slices.Equal(known, offered) {
+			t.Errorf("%s offers %v, the backend knows %v", file, offered, known)
 		}
 	}
 }

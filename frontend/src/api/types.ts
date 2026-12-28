@@ -3985,6 +3985,7 @@ export type CabinetInput = {
   hardware: string
   interior: string
   note: string
+  holds?: CabinetHolds
 }
 
 export type CabinetsInput = { cabinets: CabinetInput[] }
@@ -5754,4 +5755,26 @@ export type AwayPlan = AwayPeriod & {
   deliveries: AwayDelivery[]
   followUps: AwayFollowUp[]
   sent: AwaySent[]
+}
+
+export type CabinetHolds = 'clothes' | 'hanging' | 'folded' | 'shoes' | 'books' | 'bedding' | 'appliances' | 'other'
+
+export type BelongingKey = 'adultHanging' | 'adultFolded' | 'childHanging' | 'childFolded' | 'elderHanging' | 'elderFolded' | 'shoes' | 'books' | 'bedding' | 'appliances'
+
+export type Belongings = Partial<Record<BelongingKey, number>>
+
+export type BelongingsInput = { amounts: Belongings }
+
+export type CabinetHoldsInput = { id: number; holds: CabinetHolds }
+
+export type CabinetsHoldInput = { cabinets: CabinetHoldsInput[] }
+
+export type StorageCheck = {
+  caseName: string
+  answers: FirstMeetingAnswer[]
+  intake: IntakeLifestyle | null
+  amounts: Belongings
+  cabinets: Cabinet[]
+  needs: Need[]
+  rooms: string[]
 }

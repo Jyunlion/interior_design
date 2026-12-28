@@ -42,6 +42,25 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await expect(page.getByRole('region', { name: '主臥', exact: true })).toContainText('門板：霧面白')
   })
 
+  await test.step('the family\'s shoes and clothes are compared with these cabinets, and a shortage becomes a need', async () => {
+    await page.getByRole('link', { name: /^收納夠不夠/ }).click()
+    await page.getByRole('button', { name: '大人多一位' }).click()
+    await page.getByRole('button', { name: '大人多一位' }).click()
+    await page.getByRole('button', { name: '照名稱選好 1 座' }).click()
+    const results = page.getByRole('list', { name: '夠不夠放' })
+    await page.getByRole('button', { name: /^大人的衣服多/ }).click()
+    await expect(results.getByRole('listitem', { name: '鞋子' })).toContainText('夠放')
+    const hanging = results.getByRole('listitem', { name: '要掛的衣服' })
+    await expect(hanging).toContainText('主臥：少')
+    await hanging.getByRole('button', { name: '加成需求：要掛的衣服' }).click()
+    await expect(hanging.getByRole('link', { name: /^已在需求清單：要掛的衣服的收納還少約/ })).toBeVisible()
+    await expect(page.getByText(/^已自動儲存/)).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('大人 2 位')).toBeVisible()
+    await expect(hanging.getByText(/^家裡約 160 件/)).toBeVisible()
+    await page.goto(`/cases/${caseId}/cabinets`)
+  })
+
   await test.step('before the client confirms, the maker only learns to wait', async () => {
     await crewPage.goto(`/s/${crewToken}`)
     await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('業主還沒確認尺寸和材質，先不要下料')
@@ -53,6 +72,8 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
     const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/cabinets`)).json()) as Listed
     await clientPage.goto(`/s/${shareToken}`)
+    await expect(clientPage.getByText('放得下：約 55 雙鞋（照尺寸估的）')).toBeVisible()
+    await expect(clientPage.getByText('家裡約')).toHaveCount(0)
     await clientPage.getByRole('button', { name: '＋ 想多做一個櫃子' }).click()
     await clientPage.getByLabel('想做什麼櫃子、收什麼').fill('行李箱櫃')
     await clientPage.getByLabel('您的姓名').fill('林小姐')
@@ -67,6 +88,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await crewPage.getByRole('heading', { name: '櫃體', exact: true }).click()
     await expect(crewPage.getByRole('region', { name: '玄關', exact: true })).toContainText('寬 120 × 深 40 cm × 高到頂')
     await expect(crewPage.getByText('林小姐')).toHaveCount(0)
+    await expect(crewPage.getByText('放得下')).toHaveCount(0)
   })
 
   await test.step('widths become feet in a quote, rounded the way she picks', async () => {

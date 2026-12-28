@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import type { Cabinet, CabinetInput, CabinetLine, CabinetList } from '../api/types.ts'
 import CabinetComposer from '../components/CabinetComposer.tsx'
 import PlanSpots from '../components/plan/PlanSpots.tsx'
@@ -15,6 +15,7 @@ import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
 import { cabinetsReminderMessage } from '../lib/listReminders.ts'
 import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
 import { cabinetGaps, sharedCabinetSpecs } from '../lib/sheetSummaries.ts'
+import { storagePath } from '../lib/storagePath.ts'
 import { spaceChoices } from '../lib/roomOffers.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { casePageApi } from '../api/casePage.ts'
@@ -53,6 +54,12 @@ function CabinetsPage() {
         reminder={cabinetsReminderMessage}
         imports={(list, run) => (
           <>
+            <Link className="size-reference size-reference__title" to={storagePath(caseId, 'cabinets')}>
+              <span>收納夠不夠：對照家裡的東西</span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
             <ItemSizesReference caseId={caseId} />
             <ListCopy
               name="櫃體"

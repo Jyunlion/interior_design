@@ -69,7 +69,9 @@ func (tc *testClient) confirmCabinets(token string, reply store.CabinetsReply, w
 
 func (tc *testClient) seedConfirmedCabinets(caseID int64) {
 	tc.t.Helper()
-	token := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120), store.CabinetSpec{Space: "客廳", Name: "電視櫃", Kind: store.CabinetCarpentry, Form: store.CabinetLow})
+	shoes := cabinetSpec("玄關", "鞋櫃", 120)
+	shoes.Holds = store.HoldsShoes
+	token := tc.sentCabinets(caseID, shoes, store.CabinetSpec{Space: "客廳", Name: "電視櫃", Kind: store.CabinetCarpentry, Form: store.CabinetLow})
 	tc.confirmCabinets(token, store.CabinetsReply{Added: []store.CabinetAddition{{Space: "陽台", Name: "放吸塵器的櫃子"}}}, http.StatusOK)
 }
 
@@ -100,6 +102,7 @@ func TestCabinetInputLimits(t *testing.T) {
 		"long name":      func(spec *store.CabinetSpec) { spec.Name = long[:93] },
 		"unknown kind":   func(spec *store.CabinetSpec) { spec.Kind = "鐵件" },
 		"client's kind":  func(spec *store.CabinetSpec) { spec.Kind = store.CabinetRequested },
+		"unknown use":    func(spec *store.CabinetSpec) { spec.Holds = "wine" },
 		"unknown form":   func(spec *store.CabinetSpec) { spec.Form = "" },
 		"no width":       func(spec *store.CabinetSpec) { *spec.WidthCm = 0 },
 		"too wide":       func(spec *store.CabinetSpec) { *spec.WidthCm = 2001 },

@@ -41,6 +41,7 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 
 	tc.addAgendaLine(doomed.ID, "窗簾")
 	tc.answerFirstMeeting(doomed.ID, store.FirstMeetingAnswer{Key: "pets", Picked: []string{"cat"}})
+	tc.saveBelongings(doomed.ID, store.Belongings{"shoes": 26}, http.StatusOK)
 	tc.saveFirstMeetingPhotos(doomed.ID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{liked(tc.newInspiration("seen together", store.InspirationBatchInput{}).ID)}})
 
 	var withSummary store.CaseWithSummary
