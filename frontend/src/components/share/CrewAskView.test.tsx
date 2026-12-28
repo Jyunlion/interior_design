@@ -20,8 +20,10 @@ describe('CrewAskView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('answers with one tap', async () => {
-    render(<CrewAskView token="tok" sheet={sheet} onUpdated={onUpdated} />)
-    expect(screen.getByText('12/28（一）～12/30（三）')).toBeInTheDocument()
+    const { container } = render(<CrewAskView token="tok" sheet={sheet} onUpdated={onUpdated} />)
+    const days = container.querySelector('.crew-ask__days')
+    expect(days).toHaveTextContent('12/28（一）～12/30（三）')
+    expect([...days!.querySelectorAll('.no-break')].map((day) => day.textContent)).toEqual(['12/28（一）', '12/30（三）'])
     fireEvent.click(screen.getByRole('button', { name: '可以' }))
     await waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(sent).toEqual([{ answer: 'yes', startsOn: '', note: '' }])

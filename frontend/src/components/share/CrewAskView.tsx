@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { answerVisitAsk } from '../../api/visitAsk.ts'
 import type { ShareView, VisitAnswer, VisitAskSheet, VisitAskState } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -6,10 +6,10 @@ import { crewGreeting } from '../../lib/greeting.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { quickDays } from '../../lib/quickDays.ts'
 import ErrorText from '../ErrorText.tsx'
+import DayRangeText from './DayRangeText.tsx'
 import QuickDays from './QuickDays.tsx'
 import '../../styles/crew-ask-share.css'
 import { errorMessage } from '../../api/request.ts'
-import { formatDayRange } from '../../lib/dateText.ts'
 
 type Props = { token: string; sheet: VisitAskSheet; onUpdated: (view: ShareView) => void }
 
@@ -27,14 +27,18 @@ const choices: { value: VisitAnswer; label: string }[] = [
   { value: 'other_dates', label: '可以，但要改到…' },
 ]
 
-function answeredText({ answer, answerStartsOn, answerEndsOn }: VisitAskSheet): string {
+function answeredText({ answer, answerStartsOn, answerEndsOn }: VisitAskSheet): ReactNode {
   switch (answer) {
     case 'yes':
       return '可以'
     case 'no':
       return '不行'
     default:
-      return `可以，但要改到 ${formatDayRange(answerStartsOn, answerEndsOn)}`
+      return (
+        <>
+          可以，但要改到 <DayRangeText startsOn={answerStartsOn} endsOn={answerEndsOn} />
+        </>
+      )
   }
 }
 
@@ -82,7 +86,7 @@ function CrewAskView({ token, sheet, onUpdated }: Props) {
         <p>
           {crewGreeting(sheet.crewName)}，想請問<strong>{sheet.trade}</strong>這次您能不能來？
         </p>
-        <p className="crew-ask__days">{formatDayRange(sheet.startsOn, sheet.endsOn)}</p>
+        <p className="crew-ask__days"><DayRangeText startsOn={sheet.startsOn} endsOn={sheet.endsOn} /></p>
         {sheet.location && <p>{sheet.location}</p>}
       </section>
       <div ref={status} role="status">

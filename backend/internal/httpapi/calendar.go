@@ -59,8 +59,7 @@ func (a *api) calendarFeed(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Robots-Tag", "noindex")
 	if allowed, wait := a.shareWrites.allow(limitKey{name: "calendar-ip:" + clientIP(r), rule: calendarReadsPerIP}); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", messages["too many share writes"])
+		refuseShareRead(w, r, wait)
 		return
 	}
 	token, isICS := strings.CutSuffix(r.PathValue("file"), ".ics")

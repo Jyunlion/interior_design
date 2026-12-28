@@ -64,3 +64,52 @@ func TestPayeeBookKeepsOneCrewsRepeatedNameUnshared(t *testing.T) {
 		t.Fatalf("unknown payee = %+v", got)
 	}
 }
+
+func TestNamesakesOutsideTheBookAreToldApartByPhone(t *testing.T) {
+	visit := func(caseID int64, trade, name, phone string) VisitPhone {
+		return VisitPhone{WorkPlace: WorkPlace{CaseID: caseID, Trade: trade}, Name: name, Phone: phone}
+	}
+	book := NewPayeeBook([]CrewNames{{ID: 1, Name: "Amy", Names: []string{"Amy"}}},
+		visit(1, "水電", "陳師傅", "0911"), visit(2, "水電", "陳師傅", "0922"), visit(3, "木作", " 陳師傅", "0911"), visit(3, "油漆", "陳師傅", "0922"),
+		visit(1, "水電", "冠軍建材", "02111"), visit(2, "水電", "冠軍建材", "02222"),
+		visit(1, "水電", "Amy", "0911"), visit(2, "水電", "Amy", "0922"))
+	at := func(payee string, caseID int64, trade string) string {
+		return book.PersonKeyAt(payee, WorkPlace{CaseID: caseID, Trade: trade})
+	}
+	first, second := at("陳師傅", 1, "水電"), at("陳師傅", 2, "")
+	if first == second || at("陳師傅", 3, "木作") != first || at("陳師傅", 3, "油漆") != second {
+		t.Fatalf("by phone: %s, %s, %s, %s", first, second, at("陳師傅", 3, "木作"), at("陳師傅", 3, "油漆"))
+	}
+	unknown := at("陳師傅", 3, "泥作")
+	if unknown == first || unknown == second || at("陳師傅", 4, "水電") == first {
+		t.Fatalf("work without a phone was given to %s", unknown)
+	}
+	for _, payee := range []string{"冠軍建材", "Amy", "沒有電話的"} {
+		if at(payee, 1, "水電") != at(payee, 2, "水電") || book.HasNamesakes(payee) {
+			t.Errorf("%s was split", payee)
+		}
+	}
+}
+
+func TestOnlyTheNameIsKnownWhenPayingAcrossCases(t *testing.T) {
+	place := func(caseID int64, trade string) WorkPlace { return WorkPlace{CaseID: caseID, Trade: trade} }
+	book := NewPayeeBook([]CrewNames{{ID: 1, Name: "Amy", Names: []string{"Amy"}}}, VisitPhone{WorkPlace: place(1, "水電"), Name: "林師傅", Phone: "0911"}, VisitPhone{WorkPlace: place(2, "水電"), Name: "林師傅", Phone: "0911"})
+	for _, tt := range []struct {
+		name   string
+		payee  string
+		places []WorkPlace
+		want   bool
+	}{
+		{"two cases", "陳師傅", []WorkPlace{place(1, "水電"), place(2, "水電")}, true},
+		{"two trades in one case", "陳師傅", []WorkPlace{place(1, "水電"), place(1, "木作")}, true},
+		{"one job, one entry without a trade", "陳師傅", []WorkPlace{place(1, "水電"), place(1, "")}, false},
+		{"the same phone on both sites", "林師傅", []WorkPlace{place(1, "水電"), place(2, "水電")}, false},
+		{"a site without that phone", "林師傅", []WorkPlace{place(1, "水電"), place(3, "水電")}, true},
+		{"in the contact book", "Amy", []WorkPlace{place(1, "水電"), place(2, "水電")}, false},
+		{"a shop", "冠軍建材", []WorkPlace{place(1, "磁磚"), place(2, "衛浴")}, false},
+	} {
+		if got := book.SameByNameOnly(tt.payee, tt.places); got != tt.want {
+			t.Errorf("%s: %v", tt.name, got)
+		}
+	}
+}

@@ -10,7 +10,8 @@ import QuickDays from './QuickDays.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { errorMessage } from '../../api/request.ts'
-import { formatDay, formatDayRange, slashDate } from '../../lib/dateText.ts'
+import { formatDay, slashDate } from '../../lib/dateText.ts'
+import DayRangeText from './DayRangeText.tsx'
 
 const maxReasonLength = 300
 
@@ -191,7 +192,7 @@ export function RescheduleNotice({ crew }: { crew: ShareCrew }) {
     <section className="notice notice--warning stack" aria-label="改期需求">
       <p>
         {crew.reschedule.by} 已於 {formatDateTime(crew.reschedule.requestedAt)} 要求改到{' '}
-        <strong>{formatDayRange(crew.reschedule.startsOn, crew.reschedule.endsOn)}</strong>
+        <strong><DayRangeText startsOn={crew.reschedule.startsOn} endsOn={crew.reschedule.endsOn} /></strong>
         ，等設計師回覆。
       </p>
       {crew.reschedule.pickedStartsOn && <p>你選的 {formatDay(crew.reschedule.pickedStartsOn)}不能施工，改從 {formatDay(crew.reschedule.startsOn)}進場。</p>}

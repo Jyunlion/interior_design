@@ -4,8 +4,8 @@ import { mayNeedWithholding } from '../../lib/laborReceipts.ts'
 
 type Props = { items: Pick<Payable, 'payee' | 'amount' | 'mayWithhold' | 'sameDay'>[]; short?: boolean }
 
-function sameDayText(payee: string, { payOn, count, total }: SameDayPayments, short: boolean): string {
-  const together = `${payOn === todayInTaipei() ? '今天' : formatNearDate(payOn)}給${payee}、沒開發票的合計 ${unbrokenMoney(total)}（${count} 筆）`
+function sameDayText(payee: string, { payOn, count, total, nameOnly }: SameDayPayments, short: boolean): string {
+  const together = `${payOn === todayInTaipei() ? '今天' : formatNearDate(payOn)}給${payee}、沒開發票的合計 ${unbrokenMoney(total)}（${count} 筆${nameOnly ? '，只看名字算成同一位' : ''}）`
   return short
     ? `${together}。扣繳看每次給付；同一次付款拆開轉的，先問記帳士`
     : `${together}，每筆都不到 2 萬。扣繳和補充保險費看每次給付的金額，不是看一天的合計；如果是同一次付款拆開轉，付款前先問記帳士。`

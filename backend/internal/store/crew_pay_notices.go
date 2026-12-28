@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -29,12 +28,20 @@ type PayNoticesInput struct {
 	State      string  `json:"state"`
 }
 
-func payPlace(caseID int64, trade string) string {
-	return strconv.FormatInt(caseID, 10) + "|" + trade
+func (item Payable) place() domain.WorkPlace {
+	return domain.WorkPlace{CaseID: item.CaseID, Trade: item.Trade}
+}
+
+func placesOf(items []Payable) []domain.WorkPlace {
+	places := make([]domain.WorkPlace, len(items))
+	for i, item := range items {
+		places[i] = item.place()
+	}
+	return places
 }
 
 func (item Payable) personKey(book domain.PayeeBook) string {
-	return book.PersonKeyAt(item.Payee, payPlace(item.CaseID, item.Trade))
+	return book.PersonKeyAt(item.Payee, item.place())
 }
 
 func expectPayNotices(tx *Tx, expenseIDs []int64, byCash bool) {

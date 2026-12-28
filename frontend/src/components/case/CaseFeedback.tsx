@@ -4,7 +4,7 @@ import type { Case, CaseFeedback as CaseFeedbackData, ClientFeedback } from '../
 import { editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { formatNearDate } from '../../lib/format.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -54,7 +54,7 @@ function CaseFeedback({ caseData }: Props) {
 
   useEffect(() => {
     if (targeted && accepted) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted, accepted])
 

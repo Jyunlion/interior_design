@@ -6,7 +6,7 @@ import MoneyReading from './MoneyReading.tsx'
 import ShareActions from './ShareActions.tsx'
 import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
 import { refundMessage } from '../lib/settlement.ts'
-import { scrollBehavior } from '../lib/reveal.ts'
+import { glideTo } from '../lib/reveal.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
@@ -243,7 +243,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
 
   useEffect(() => {
     if (targeted && shown) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted, shown])
 

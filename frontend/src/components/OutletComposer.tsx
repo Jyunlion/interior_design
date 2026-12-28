@@ -3,6 +3,7 @@ import type { Outlet, OutletInput } from '../api/types.ts'
 import { blankOutlet, notListed, outletListed, outletSpecText, outletTitle } from '../lib/outlets.ts'
 import { presetsFor } from '../lib/outletPresets.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useListDraft } from '../lib/useListDraft.ts'
 import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import ErrorText from './ErrorText.tsx'
 import ListImport from './ListImport.tsx'
@@ -13,7 +14,7 @@ import SpacePicker from './SpacePicker.tsx'
 type Props = { outlets: Outlet[]; spaces: string[]; space?: string; onAdd: (outlets: OutletInput[]) => Promise<boolean> }
 
 function OutletComposer({ outlets, spaces, space: opened, onAdd }: Props) {
-  const [draft, setDraft] = useState<OutletInput>(blankOutlet(''))
+  const { draft, change: setDraft, startNext } = useListDraft<OutletInput>(blankOutlet(''))
   const { space, pick, keep } = useListSpace(draft.purpose, spaces, opened)
   const outlet = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
@@ -55,8 +56,9 @@ function OutletComposer({ outlets, spaces, space: opened, onAdd }: Props) {
     if (saved) {
       keep()
       setAdded(`已加入：${outletTitle(outlet)} ×${draft.quantity}`)
-      setDraft({ ...draft, quantity: 1, purpose: '', note: '' })
-      purpose.current?.focus()
+      if (startNext(draft, { ...draft, quantity: 1, purpose: '', note: '' })) {
+        purpose.current?.focus()
+      }
     }
     setBusy(false)
     return saved

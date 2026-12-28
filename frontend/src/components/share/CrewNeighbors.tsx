@@ -3,8 +3,8 @@ import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import { unfinishedPrevious } from '../../lib/crewHolds.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import DayRangeText from './DayRangeText.tsx'
 import ShareFold from './ShareFold.tsx'
-import { formatDayRange } from '../../lib/dateText.ts'
 
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
 
@@ -59,7 +59,7 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
         !crew.doneAt &&
         !unfinishedPrevious(crew, today) && (
           <p className="notice notice--warning crew-neighbors__previous">
-            前一個工種：{previous.trade} {formatDayRange(previous.startsOn, previous.endsOn)} {previousState.text}
+            前一個工種：{previous.trade} <DayRangeText startsOn={previous.startsOn} endsOn={previous.endsOn} /> {previousState.text}
           </p>
         )
       }
@@ -72,7 +72,7 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
             aria-current={row.own ? 'true' : undefined}
           >
             <span className="crew-neighbors__trade">{row.trade}</span>
-            <span className="crew-neighbors__dates">{formatDayRange(row.startsOn, row.endsOn)}</span>
+            <span className="crew-neighbors__dates"><DayRangeText startsOn={row.startsOn} endsOn={row.endsOn} /></span>
             <span className="crew-neighbors__badges">
               {row.own && <span className="badge badge--sent">你的工程</span>}
               <span className={`badge badge--${row.state.badge}`}>{row.state.text}</span>

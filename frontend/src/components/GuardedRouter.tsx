@@ -1,4 +1,4 @@
-import { type ReactNode, startTransition, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, startTransition, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPath, type Navigator, Router, UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-router'
 import { movesOnlyLayer } from '../lib/backLayer.ts'
 import { heldFromLeaving, placeOf } from '../lib/leaving.ts'
@@ -9,6 +9,13 @@ function GuardedRouter({ children }: { children: ReactNode }) {
   const place = useRef(shown.location)
   const popping = useRef<'returning' | 'leaving' | null>(null)
   const leaveOnceBack = useRef<(() => void) | null>(null)
+  const goneBackTo = useRef<typeof shown.location | null>(null)
+
+  useInsertionEffect(() => {
+    if (goneBackTo.current === shown.location) {
+      goneBackTo.current = null
+    }
+  }, [shown])
 
   useLayoutEffect(
     () =>
@@ -38,6 +45,7 @@ function GuardedRouter({ children }: { children: ReactNode }) {
         if (onlyLayer) {
           return
         }
+        goneBackTo.current = action === 'POP' ? location : null
         startTransition(() => setShown({ action, location }))
       }),
     [history],
@@ -52,12 +60,18 @@ function GuardedRouter({ children }: { children: ReactNode }) {
           leave()
         }
       }
+    const replace = unlessHeld(history.replace)
     return {
       createHref: history.createHref,
       encodeLocation: history.encodeLocation,
       go: history.go,
       push: unlessHeld(history.push),
-      replace: unlessHeld(history.replace),
+      replace: (to, state, options) => {
+        const fromPageAlreadyLeft = goneBackTo.current !== null
+        if (!fromPageAlreadyLeft) {
+          replace(to, state, options)
+        }
+      },
     }
   }, [history])
 

@@ -10,7 +10,7 @@ import { onlyPicked, pickedPlaces } from '../../lib/selectionPicks.ts'
 import { submitHint } from '../../lib/selectionHint.ts'
 import { otherQuestions, questionsAbout } from '../../lib/selectionQuestions.ts'
 import { firstToDecide, selectionTitle } from '../../lib/selectionDecisions.ts'
-import { revealHeading, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
+import { revealHeading, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -353,7 +353,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
 
   useEffect(() => {
     if (sent || takenBack) {
-      top.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' })
+      glideTo(top.current, { block: 'start' })
     }
   }, [sent, takenBack])
 

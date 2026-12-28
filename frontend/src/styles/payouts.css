@@ -94,6 +94,12 @@
   font-weight: 400;
 }
 
+.payee-pick__doubt {
+  margin: 0;
+  padding: 0 16px 10px 54px;
+  font-size: 0.875rem;
+}
+
 .payee-pick__more {
   display: block;
   width: 100%;

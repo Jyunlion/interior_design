@@ -3,6 +3,7 @@ import type { Need, NeedInput } from '../api/types.ts'
 import { wholeHome } from '../lib/clientList.ts'
 import { alreadyListed, blankNeed } from '../lib/needs.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useListDraft } from '../lib/useListDraft.ts'
 import { spaceMissing, useListSpace } from '../lib/useListSpace.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
@@ -11,7 +12,7 @@ import SpacePicker from './SpacePicker.tsx'
 type Props = { needs: Need[]; spaces: string[]; space?: string; onAdd: (needs: NeedInput[]) => Promise<boolean> }
 
 function NeedComposer({ needs, spaces, space: opened, onAdd }: Props) {
-  const [draft, setDraft] = useState<NeedInput>(blankNeed)
+  const { draft, change: setDraft, startNext } = useListDraft<NeedInput>(blankNeed)
   const { space, pick, keep } = useListSpace(draft.text, spaces, opened)
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')
@@ -38,9 +39,10 @@ function NeedComposer({ needs, spaces, space: opened, onAdd }: Props) {
     const saved = await onAdd([need])
     if (saved) {
       setAdded(`已加入${space.trim() || wholeHome}：${need.text.trim()}`)
-      setDraft(blankNeed)
       keep()
-      text.current?.focus()
+      if (startNext(draft, blankNeed)) {
+        text.current?.focus()
+      }
     }
     setBusy(false)
     return saved

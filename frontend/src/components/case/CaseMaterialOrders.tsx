@@ -4,7 +4,7 @@ import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder,
 import { todayInTaipei } from '../../lib/format.ts'
 import { materialOrderFrom } from '../../lib/materials.ts'
 import { materialOrderAlert, materialOrderArrived, materialOrderCanExpense, materialOrderDay, materialOrderToInput, maxMaterialOrderItem, selectionOrderItem } from '../../lib/materialOrders.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { glideTo } from '../../lib/reveal.ts'
 import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
 import { orderableSelections } from '../../lib/selections.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -310,7 +310,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
 
   useEffect(() => {
     if (targeted && loaded) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+      glideTo(section.current, { block: 'start' })
     }
   }, [targeted, loaded])
 

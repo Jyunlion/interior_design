@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -19,6 +20,16 @@ type PayoutPayee struct {
 	ContactID   int64            `json:"contactId,omitempty"`
 	BankAccount *CrewBankAccount `json:"bankAccount"`
 	Items       []Payable        `json:"items"`
+	PayeeDoubts
+}
+
+type PayeeDoubts struct {
+	NameOnly  bool `json:"nameOnly,omitempty"`
+	Namesakes bool `json:"namesakes,omitempty"`
+}
+
+func payeeDoubts(book domain.PayeeBook, payee string, items []Payable) PayeeDoubts {
+	return PayeeDoubts{NameOnly: book.SameByNameOnly(payee, placesOf(items)), Namesakes: book.HasNamesakes(payee)}
 }
 
 type Payout struct {
@@ -33,6 +44,7 @@ type Payout struct {
 	PaidOn      string           `json:"paidOn"`
 	PaidAt      *time.Time       `json:"paidAt"`
 	ToldAt      *time.Time       `json:"toldAt"`
+	PayeeDoubts
 
 	payee string
 }
@@ -119,7 +131,7 @@ func (board *PayoutBoard) nameClaimants(book domain.PayeeBook) {
 	for i := range board.PendingClaims {
 		claim := &board.PendingClaims[i]
 		name, contactID := personOf(book, claim.Payee)
-		claim.PersonName, claim.Person = name, book.PersonKeyAt(claim.Payee, payPlace(claim.CaseID, claim.Trade))
+		claim.PersonName, claim.Person = name, book.PersonKeyAt(claim.Payee, domain.WorkPlace{CaseID: claim.CaseID, Trade: claim.Trade})
 		if contactID == 0 && claim.phone != "" {
 			claim.Person += "@" + claim.phone
 		}
@@ -138,6 +150,9 @@ func (board *PayoutBoard) addPayees(payables []Payable, book domain.PayeeBook, a
 			board.Payees = append(board.Payees, PayoutPayee{Key: key, Name: name, ContactID: contactID, BankAccount: accounts[contactID]})
 		}
 		board.Payees[at].Items = append(board.Payees[at].Items, item)
+	}
+	for i, payee := range board.Payees {
+		board.Payees[i].PayeeDoubts = payeeDoubts(book, payee.Items[0].Payee, payee.Items)
 	}
 }
 
@@ -161,6 +176,7 @@ func (board *PayoutBoard) settlePayouts(book domain.PayeeBook, accounts map[int6
 		if len(payout.Items) == 0 {
 			continue
 		}
+		payout.PayeeDoubts = payeeDoubts(book, payout.payee, payout.Items)
 		waiting = waiting || payout.PaidAt == nil
 		shown = append(shown, payout)
 	}
@@ -171,12 +187,20 @@ func (board *PayoutBoard) settlePayouts(book domain.PayeeBook, accounts map[int6
 }
 
 func (payout *Payout) dropUnpayable(book domain.PayeeBook) {
-	person := book.PersonKey(payout.payee)
+	oldestFirst := slices.SortedFunc(slices.Values(payout.Items), func(a, b Payable) int { return cmp.Compare(a.ExpenseID, b.ExpenseID) })
+	person := payeeOfPayout(book, payout.payee, placesOf(oldestFirst))
 	items := slices.DeleteFunc(slices.Clone(payout.Items), func(item Payable) bool {
-		return item.PaidOn != "" || book.PersonKey(item.Payee) != person
+		return item.PaidOn != "" || item.personKey(book) != person
 	})
 	payout.Changed = payout.Changed || len(items) != len(payout.Items)
 	payout.Items = items
+}
+
+func payeeOfPayout(book domain.PayeeBook, payee string, places []domain.WorkPlace) string {
+	if len(places) == 0 {
+		return book.PersonKey(payee)
+	}
+	return book.PersonKeyAt(payee, places[0])
 }
 
 func (s *Store) listPayouts(ctx context.Context) ([]Payout, error) {
@@ -399,6 +423,7 @@ func insertPayoutExpenses(ctx context.Context, tx *Tx, id int64, expenses map[in
 type payoutLine struct {
 	expenseID     int64
 	caseID        int64
+	trade         string
 	payee         string
 	agreed        int64
 	amount        int64
@@ -423,15 +448,31 @@ func lockPayout(ctx context.Context, tx *Tx, id int64) (lockedPayout, error) {
 		return payout, notFoundIfNoRows(err)
 	}
 	err := eachRow(ctx, tx, "payout expenses",
-		`SELECT e.id, e.case_id, e.payee, x.amount, e.amount, e.paid = 1, COALESCE(e.paid_on, ''), COALESCE(e.expected_pay_on, ''), x.expected_pay_on
+		`SELECT e.id, e.case_id, e.trade, e.payee, x.amount, e.amount, e.paid = 1, COALESCE(e.paid_on, ''), COALESCE(e.expected_pay_on, ''), x.expected_pay_on
 		 FROM crew_payout_expenses x JOIN case_expenses e ON e.id = x.expense_id WHERE x.payout_id = ? ORDER BY e.id FOR UPDATE OF e`, []any{id},
 		func(row rowScanner) error {
 			var line payoutLine
-			err := row.Scan(&line.expenseID, &line.caseID, &line.payee, &line.agreed, &line.amount, &line.paid, &line.paidOn, &line.expectedPayOn, &line.keptPayOn)
+			err := row.Scan(&line.expenseID, &line.caseID, &line.trade, &line.payee, &line.agreed, &line.amount, &line.paid, &line.paidOn, &line.expectedPayOn, &line.keptPayOn)
 			payout.lines = append(payout.lines, line)
 			return err
 		})
 	return payout, err
+}
+
+func (line payoutLine) personKey(book domain.PayeeBook) string {
+	return book.PersonKeyAt(line.payee, line.place())
+}
+
+func (line payoutLine) place() domain.WorkPlace {
+	return domain.WorkPlace{CaseID: line.caseID, Trade: line.trade}
+}
+
+func (payout lockedPayout) person(book domain.PayeeBook) string {
+	places := make([]domain.WorkPlace, len(payout.lines))
+	for i, line := range payout.lines {
+		places[i] = line.place()
+	}
+	return payeeOfPayout(book, payout.payee, places)
 }
 
 func (payout lockedPayout) isWhole() bool {
@@ -443,12 +484,12 @@ func (payout lockedPayout) isWhole() bool {
 }
 
 func (payout lockedPayout) checkPayable(book domain.PayeeBook) error {
-	person := book.PersonKey(payout.payee)
+	person := payout.person(book)
 	for _, line := range payout.lines {
 		if line.paid {
 			return fmt.Errorf("%w: an expense of this payout is already paid", ErrWrongState)
 		}
-		if line.amount != line.agreed || book.PersonKey(line.payee) != person {
+		if line.amount != line.agreed || line.personKey(book) != person {
 			return fmt.Errorf("%w: an expense of this payout was changed", ErrWrongState)
 		}
 	}
@@ -520,10 +561,10 @@ func (s *Store) RefreshPayout(ctx context.Context, id int64) error {
 		if err != nil || payout.paid {
 			return err
 		}
-		person := book.PersonKey(payout.payee)
+		person := payout.person(book)
 		current := payoutGroup{payee: payout.payee, expenses: map[int64]int64{}}
 		for _, line := range payout.lines {
-			if !line.paid && book.PersonKey(line.payee) == person {
+			if !line.paid && line.personKey(book) == person {
 				current.add(line.expenseID, line.amount)
 			}
 		}

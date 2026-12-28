@@ -47,6 +47,7 @@ import WeekAhead from './WeekAhead.tsx'
 import WeeklyStories from './WeeklyStories.tsx'
 import '../../styles/finished-home.css'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { glideTo } from '../../lib/reveal.ts'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
@@ -101,7 +102,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const viewing = usePhotoViewing()
   const startReport = () => {
     flushSync(() => setReporting(true))
-    document.getElementById(repairSectionId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    glideTo(document.getElementById(repairSectionId), { block: 'start' })
   }
   if (opened) {
     return (

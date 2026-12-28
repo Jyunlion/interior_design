@@ -19,7 +19,7 @@ import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMe
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
-import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
+import { revealField, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useInvoiceSetting, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
@@ -348,7 +348,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       return
     }
     flushSync(() => setCombinedOpen(true))
-    dueSection.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    glideTo(dueSection.current, { block: 'start' })
   }
 
   function markSent(...ids: number[]) {

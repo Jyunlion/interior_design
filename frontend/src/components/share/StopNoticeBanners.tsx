@@ -1,9 +1,9 @@
 import type { ShareStopNotice } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl } from '../../lib/share.ts'
-import { formatDayRange } from '../../lib/dateText.ts'
 import { noticeStatus } from '../../lib/stopNoticeStatus.ts'
 import { stopNoticeForwardText, resumeBannerText } from '../../lib/stopNoticeOnLinks.ts'
+import DayRangeText from './DayRangeText.tsx'
 
 type Props = { notices?: ShareStopNotice[]; caseName?: string }
 
@@ -25,7 +25,7 @@ function StopBanner({ notice, caseName, today }: { notice: ShareStopNotice; case
         <strong>{notice.title}</strong>
         <span className="badge badge--warning">{noticeStatus(notice, today).text}</span>
       </p>
-      <p className="stop-notice__dates">{formatDayRange(notice.startsOn, notice.endsOn)}停工</p>
+      <p className="stop-notice__dates"><DayRangeText startsOn={notice.startsOn} endsOn={notice.endsOn} />停工</p>
       {notice.caseNames && notice.caseNames.length > 0 && <p>影響案件：{notice.caseNames.join('、')}</p>}
       {notice.message && <p className="stop-notice__message">{notice.message}</p>}
       <a className="button button--line button--small no-print" href={lineShareUrl(stopNoticeForwardText(notice, caseName))} target="_blank" rel="noreferrer">

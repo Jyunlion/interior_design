@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubScreenWidth } from '../test/wideScreen.ts'
-import { bringIntoView, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
+import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -72,6 +72,68 @@ describe('scrollBehavior', () => {
   })
 })
 
+describe('glideTo', () => {
+  let top = 0
+  const target = document.createElement('section')
+  target.scrollIntoView = () => {
+    top = 2000
+  }
+
+  function startGlide() {
+    top = 100
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] })
+    stubReducedMotion(false)
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top)
+    vi.stubGlobal('scrollTo', (options: ScrollToOptions) => {
+      expect(options.behavior).toBe('instant')
+      top = options.top ?? 0
+    })
+    fireEvent.pointerDown(document.body)
+    glideTo(target, { block: 'start' })
+    expect(top).toBe(100)
+    vi.advanceTimersByTime(150)
+    expect(top).toBeGreaterThan(100)
+    expect(top).toBeLessThan(2000)
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('moves there step by step', () => {
+    startGlide()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(2000)
+  })
+
+  it.each(['popstate', 'wheel', 'touchstart'])('leaves the page where it is from %s on, so going back is not dragged along', (name) => {
+    startGlide()
+    window.dispatchEvent(new Event(name))
+    top = 1100
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(1100)
+  })
+
+  it('gives way to anything else that scrolls the page', () => {
+    startGlide()
+    top = 700
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(700)
+  })
+
+  it('jumps on a page that just opened', () => {
+    startGlide()
+    vi.advanceTimersByTime(500)
+    top = 100
+    window.history.pushState(null, '', '/cases/9')
+    glideTo(target, { block: 'start' })
+    expect(top).toBe(2000)
+    window.history.replaceState(null, '', '/')
+  })
+})
+
 describe('revealField', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -87,7 +149,7 @@ describe('revealField', () => {
     fireEvent.pointerDown(document.body)
     revealField(input)
 
-    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
     expect(document.activeElement).toBe(input)
     input.remove()
   })
@@ -163,7 +225,7 @@ describe('revealTabs', () => {
     top = window.innerHeight - 100
     fireEvent.pointerDown(document.body)
     revealTabs(anchor)
-    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
   })
 })
 

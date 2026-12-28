@@ -8,12 +8,15 @@ type UninvoicedPayment struct {
 	Amount    int64
 	Paid      bool
 	DueOn     string
+	Place     WorkPlace
 }
 
 type PaymentsOfDay struct {
 	PayOn string
 	Count int
 	Total int64
+
+	NameOnly bool
 }
 
 func (payment UninvoicedPayment) payOn(today string) string {
@@ -30,13 +33,15 @@ func (payment UninvoicedPayment) hasPayday() bool {
 func ReachedTogether(payments []UninvoicedPayment, book PayeeBook, today string) map[int64]PaymentsOfDay {
 	type personDay struct{ person, day string }
 	dayOf := func(payment UninvoicedPayment) personDay {
-		return personDay{book.PersonKey(payment.Payee), payment.payOn(today)}
+		return personDay{book.PersonKeyAt(payment.Payee, payment.Place), payment.payOn(today)}
 	}
-	sums := map[personDay]PaymentsOfDay{}
+	sums, places := map[personDay]PaymentsOfDay{}, map[personDay][]WorkPlace{}
 	for _, payment := range payments {
 		if payment.Amount < AskBookkeeperFrom && payment.hasPayday() {
-			sum := sums[dayOf(payment)]
-			sums[dayOf(payment)] = PaymentsOfDay{PayOn: payment.payOn(today), Count: sum.Count + 1, Total: sum.Total + payment.Amount}
+			day := dayOf(payment)
+			sum := sums[day]
+			sums[day] = PaymentsOfDay{PayOn: payment.payOn(today), Count: sum.Count + 1, Total: sum.Total + payment.Amount}
+			places[day] = append(places[day], payment.Place)
 		}
 	}
 	reached := map[int64]PaymentsOfDay{}
@@ -49,6 +54,7 @@ func ReachedTogether(payments []UninvoicedPayment, book PayeeBook, today string)
 			together = PaymentsOfDay{PayOn: today, Count: together.Count + 1, Total: together.Total + payment.Amount}
 		}
 		if together.Count > 1 && together.Total >= AskBookkeeperFrom {
+			together.NameOnly = book.SameByNameOnly(payment.Payee, append([]WorkPlace{payment.Place}, places[dayOf(payment)]...))
 			reached[payment.ExpenseID] = together
 		}
 	}

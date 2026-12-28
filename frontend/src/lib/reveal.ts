@@ -19,6 +19,59 @@ export function scrollBehavior(): ScrollBehavior {
   return reduced || pageJustOpened() ? 'auto' : 'smooth'
 }
 
+const glideMs = 400
+
+const handBackEvents = ['popstate', 'wheel', 'touchstart'] as const
+
+let stopGliding: () => void = () => undefined
+
+function glideAlong(jump: () => void) {
+  stopGliding()
+  const from = window.scrollY
+  jump()
+  const distance = window.scrollY - from
+  if (Math.abs(distance) < 1) {
+    return
+  }
+  const page = window.location.pathname
+  const placeAt = (top: number) => {
+    window.scrollTo({ top, behavior: 'instant' })
+    return window.scrollY
+  }
+  let placed = placeAt(from)
+  const startedAt = performance.now()
+  let frame = requestAnimationFrame(move)
+  handBackEvents.forEach((name) => window.addEventListener(name, stop, { capture: true, passive: true }))
+  stopGliding = stop
+  function move(now: number) {
+    const movedElsewhere = Math.abs(window.scrollY - placed) > 2 || window.location.pathname !== page
+    if (movedElsewhere) {
+      stop()
+      return
+    }
+    const left = 1 - Math.min(1, Math.max(0, (now - startedAt) / glideMs))
+    placed = placeAt(from + distance * (1 - left ** 3))
+    if (left > 0) {
+      frame = requestAnimationFrame(move)
+    } else {
+      stop()
+    }
+  }
+  function stop() {
+    cancelAnimationFrame(frame)
+    handBackEvents.forEach((name) => window.removeEventListener(name, stop, { capture: true }))
+  }
+}
+
+export function glideTo(element: Element | null | undefined, options: Pick<ScrollIntoViewOptions, 'block' | 'inline'>) {
+  const jump = () => element?.scrollIntoView?.({ ...options, behavior: 'auto' })
+  if (scrollBehavior() === 'smooth') {
+    glideAlong(jump)
+  } else {
+    jump()
+  }
+}
+
 const sideColumnGap = 12
 
 export function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition, behavior: ScrollBehavior) {
@@ -27,6 +80,11 @@ export function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition
     side.scrollTo({ top: side.scrollTop + element.getBoundingClientRect().top - side.getBoundingClientRect().top - sideColumnGap, behavior })
     return
   }
+  if (behavior === 'smooth') {
+    glideTo(element, { block })
+    return
+  }
+  stopGliding()
   element.scrollIntoView?.({ block, behavior })
 }
 
@@ -81,7 +139,7 @@ export function revealMessage(element: HTMLElement | null | undefined) {
 }
 
 export function revealPanel(element: HTMLElement | null | undefined) {
-  element?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
+  glideTo(element, { block: 'nearest' })
 }
 
 export function tabsOutOfView(anchorTop: number, viewportHeight: number, headerHeight: number): boolean {
@@ -92,7 +150,7 @@ export function revealTabs(anchor: HTMLElement | null | undefined, headerHeight 
   if (!anchor || !tabsOutOfView(anchor.getBoundingClientRect().top, window.innerHeight, headerHeight)) {
     return
   }
-  anchor.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+  glideTo(anchor, { block: 'start' })
 }
 
 let stopFollowing: () => void = () => undefined

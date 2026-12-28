@@ -50,6 +50,7 @@ function PayeePick({ payee, board, picked, onPick }: Props) {
       </label>
       {items.length > 1 && (
         <>
+          {payee.nameOnly && <p className="payee-pick__doubt text-warning">不在通訊錄，只看名字算成同一位。不是同一位就點開分次付。</p>}
           <button type="button" className="payee-pick__more" aria-expanded={open} aria-label={`${open ? '收起' : '看每一筆'}：${name}`} onClick={() => setOpen(!open)}>
             {open ? '收起' : '看每一筆'}
             {!open && waitsLonger > 0 && `，另有 ${waitsLonger} 筆還沒到期`} <span aria-hidden="true">{open ? '▴' : '▾'}</span>

@@ -92,18 +92,30 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 }
 
 func (s *Store) crewPayeeBook(ctx context.Context) (domain.PayeeBook, error) {
-	crews := []domain.CrewNames{}
-	err := eachRow(ctx, s.db, "crew names", `SELECT id, name, aliases FROM crew_contacts ORDER BY id`, nil, func(row rowScanner) error {
-		var crew domain.CrewNames
-		var aliases string
-		if err := row.Scan(&crew.ID, &crew.Name, &aliases); err != nil {
-			return err
-		}
-		crew.Names = append([]string{crew.Name}, splitLines(aliases)...)
-		crews = append(crews, crew)
-		return nil
-	})
-	return domain.NewPayeeBook(crews), err
+	crews, visits := []domain.CrewNames{}, []domain.VisitPhone{}
+	err := eachRow(ctx, s.db, "crew names",
+		`SELECT id, name, aliases, 0, '', '' FROM crew_contacts
+		 UNION ALL
+		 SELECT DISTINCT 0, btrim(a.crew_name), '', a.case_id, a.trade, regexp_replace(regexp_replace(a.crew_phone, '[^0-9]', '', 'g'), '^886', '0')
+		 FROM crew_assignments a JOIN `+realCases+` c ON c.id = a.case_id
+		 WHERE btrim(a.crew_name) <> '' AND a.crew_phone ~ '[0-9]' AND NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE lower(k.name) = lower(btrim(a.crew_name)))
+		 ORDER BY 1`, nil, func(row rowScanner) error {
+			var crew domain.CrewNames
+			var visit domain.VisitPhone
+			var aliases string
+			if err := row.Scan(&crew.ID, &crew.Name, &aliases, &visit.CaseID, &visit.Trade, &visit.Phone); err != nil {
+				return err
+			}
+			if visit.CaseID != 0 {
+				visit.Name = crew.Name
+				visits = append(visits, visit)
+				return nil
+			}
+			crew.Names = append([]string{crew.Name}, splitLines(aliases)...)
+			crews = append(crews, crew)
+			return nil
+		})
+	return domain.NewPayeeBook(crews, visits...), err
 }
 
 func (c plannedStudioCosts) statementCandidates(first, last time.Time) []ExpenseMatchCandidate {
