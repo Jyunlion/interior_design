@@ -33,6 +33,24 @@ func TestNextTradeIsEarliestUnfinishedStartAfterTheDoneTradeEnds(t *testing.T) {
 	}
 }
 
+func TestNextTradeAfterFinishingEarlyIsTheNextOneIn(t *testing.T) {
+	t.Parallel()
+	doneAt := time.Date(2026, 12, 28, 3, 0, 0, 0, time.UTC)
+	demolition := neighborAssignment(1, "拆除", "2026-12-28", "2027-01-02")
+	demolition.DoneAt = &doneAt
+	tiling := neighborAssignment(2, "泥作", "2026-12-30", "2026-12-31")
+	plumbing := neighborAssignment(3, "水電", "2027-01-05", "2027-01-08")
+	if got := nextTrade(demolition, []store.CrewAssignment{demolition, tiling, plumbing}); got == nil || got.AssignmentID != tiling.ID {
+		t.Fatalf("next trade = %+v, want the tiler coming on 12/30", got)
+	}
+	beforeStart := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	demolition.DoneAt = &beforeStart
+	cleaning := neighborAssignment(4, "清運", "2026-12-22", "2026-12-23")
+	if got := nextTrade(demolition, []store.CrewAssignment{demolition, cleaning, tiling}); got == nil || got.AssignmentID != tiling.ID {
+		t.Fatalf("next trade = %+v, want nobody from before the visit", got)
+	}
+}
+
 func TestNextTradeNeedsADoneReportAndALaterTrade(t *testing.T) {
 	t.Parallel()
 	doneAt := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)

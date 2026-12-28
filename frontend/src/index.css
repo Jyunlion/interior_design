@@ -4422,6 +4422,12 @@ button.before-after-pick__slot {
   font-variant-numeric: tabular-nums;
 }
 
+.week-ahead__plans {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .week-ahead__trades {
   font-weight: 700;
   min-width: 0;

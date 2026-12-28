@@ -37,7 +37,7 @@ const (
 
 	datedWhenChanged = `price_set_at = CASE WHEN unit_price = ? THEN ` + catalogPriceSetAt + ` ELSE ? END, cost_set_at = CASE WHEN unit_cost = ? THEN ` + catalogCostSetAt + ` ELSE ? END`
 
-	learnsPrice = `(catalog_items.unit_price = 0 OR excluded.price_set_at >= ` + catalogPriceSetAt + `)`
+	learnsPrice = `(catalog_items.unit_price = 0 OR (excluded.unit_price > catalog_items.unit_price AND excluded.price_set_at >= ` + catalogPriceSetAt + `))`
 	learnsCost  = `(excluded.unit_cost > 0 AND (catalog_items.unit_cost = 0 OR excluded.cost_set_at >= ` + catalogCostSetAt + `))`
 )
 

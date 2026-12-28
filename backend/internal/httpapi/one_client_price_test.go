@@ -108,10 +108,25 @@ func TestAPriceLoweredForOneClientStaysOutOfTheLibrary(t *testing.T) {
 		}
 	})
 
-	t.Run("an ordinary change is learned as before", func(t *testing.T) {
+	t.Run("a cheaper price is for this client, its cost is learned", func(t *testing.T) {
 		tc, caseID := start(t)
 		tc.signLowered(caseID, tilesAt(4500, 2900))
-		tc.wantTiles(4500, 2900)
+		tc.wantTiles(5000, 2900)
+	})
+
+	t.Run("a higher price is learned", func(t *testing.T) {
+		tc, caseID := start(t)
+		tc.signLowered(caseID, tilesAt(5600, 3200))
+		tc.wantTiles(5600, 3200)
+	})
+
+	t.Run("a cheaper price first typed on a change order", func(t *testing.T) {
+		tc, caseID := start(t)
+		tc.signLowered(caseID, tilesAt(5000, 3000))
+		var order store.ChangeOrder
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": "多貼一間", "reason": "業主加做", "items": []map[string]any{tilesAt(4200, 3000)}}, http.StatusCreated, &order)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, nil)
+		tc.wantTiles(5000, 3000)
 	})
 
 	t.Run("a price put back to the usual one or higher is ordinary again", func(t *testing.T) {
@@ -162,9 +177,9 @@ func TestACutMadeByHandToFitTheBudgetStaysOutOfTheLibrary(t *testing.T) {
 		otherProduct bool
 	}{
 		{name: "over the client's limit", limit: 45000, before: 5000, learned: 5000, usual: 5000},
-		{name: "within the limit", limit: 60000, before: 5000, learned: 4500},
-		{name: "no limit known", before: 5000, learned: 4500},
-		{name: "correcting a price that never was the library's", limit: 45000, before: 50000, learned: 4500},
+		{name: "within the limit", limit: 60000, before: 5000, learned: 5000},
+		{name: "no limit known", before: 5000, learned: 5000},
+		{name: "correcting a price that never was the library's", limit: 45000, before: 50000, learned: 5000},
 		{name: "another brand is another product", limit: 45000, before: 5000, learned: 5000, otherProduct: true},
 	} {
 		t.Run(cut.name, func(t *testing.T) {
