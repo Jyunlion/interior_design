@@ -34,6 +34,8 @@ type DayWrapUp struct {
 	PayNotices []PayNotice `json:"payNotices"`
 
 	Leaves []WrapUpLeave `json:"leaves"`
+
+	CrewFixes []WrapUpCrewFix `json:"crewFixes"`
 }
 
 func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
@@ -54,6 +56,7 @@ func (s *Store) DayWrapUp(ctx context.Context) (DayWrapUp, error) {
 		readOn(&wrapUp.PayNotices, today, s.crewsNotToldOfPayment),
 		readOn(&leaves, today, s.leavesOfDay),
 		readInto(&leaveChecks, s.ListLeaveChecks),
+		readInto(&wrapUp.CrewFixes, s.crewFixesToWrapUp),
 		readOn(&arriving, shiftDate(today, 1), s.crewsArrivingOn))
 	if err != nil {
 		return DayWrapUp{}, err

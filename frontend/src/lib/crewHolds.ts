@@ -1,6 +1,6 @@
 import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
 import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
-import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
+import { beingFixed, crewIssueProgressHints, crewIssueProgressLabel, issueLabel } from './crewIssues.ts'
 import { crewSwapHold } from './crewSelections.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
@@ -35,6 +35,9 @@ function issueHold(issue: ShareCrewIssue): CrewHold[] {
   if (issue.progress === 'waiting' && issue.waiting) {
     return [{ key: `issue-${issue.id}`, what, why: '停下來等設計師回覆' }]
   }
+  if (beingFixed(issue)) {
+    return [{ key: `issue-${issue.id}`, what, why: `${crewIssueProgressLabel(issue).text}，這一處先不要蓋住` }]
+  }
   return holdingIssues.includes(issue.progress) ? [{ key: `issue-${issue.id}`, what, why: crewIssueProgressHints[issue.progress] ?? '' }] : []
 }
 
@@ -44,7 +47,7 @@ export function unfinishedPrevious(crew: Pick<ShareCrew, 'neighbors' | 'startsOn
 }
 
 function previousHold(crew: ShareCrew, today: string): CrewHold[] {
-  const previous = unfinishedPrevious(crew, today)
+  const previous = (crew.issues ?? []).some(beingFixed) ? undefined : unfinishedPrevious(crew, today)
   return previous ? [{ key: 'previous', what: `前一個工種${previous.trade}${neighborState(previous, today).text}`, why: crew.startsOn > today ? '進場前先 LINE 問設計師' : '先 LINE 問設計師再做' }] : []
 }
 

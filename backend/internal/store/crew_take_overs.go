@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type CrewTakeOver struct {
@@ -116,14 +118,17 @@ func (s *Store) reportTakeOverProblem(ctx context.Context, tx *Tx, visit CrewAss
 func (s *Store) readTakeOverEvents(ctx context.Context, caseID int64, _ *historySources) ([]CaseEvent, error) {
 	events := []CaseEvent{}
 	err := eachRow(ctx, s.db, "take-over events", `
-		SELECT a.id, a.trade, a.crew_name, k.after_trade, k.lines, k.taken_by, k.taken_at, k.fine, i.id IS NOT NULL, COALESCE(i.status = ?, FALSE), COALESCE(i.description, '')
+		SELECT a.id, a.trade, a.crew_name, k.after_trade, k.lines, k.taken_by, k.taken_at, k.fine, i.id IS NOT NULL, COALESCE(i.status = ?, FALSE), COALESCE(i.description, ''),
+			COALESCE(i.fix_trade, ''), i.fix_done_at
 		FROM crew_take_overs k JOIN crew_assignments a ON a.id = k.crew_assignment_id LEFT JOIN crew_issues i ON i.id = k.crew_issue_id
 		WHERE a.case_id = ?`, []any{CrewIssueWithdrawn, caseID}, func(row rowScanner) error {
 		event := CaseEvent{Kind: EventTakenOver}
 		var visitID int64
 		var trade, afterTrade, checks, by, at string
+		var fixTrade string
+		var fixedAt sql.NullString
 		var fine, reported, withdrawn bool
-		if err := row.Scan(&visitID, &trade, &event.CrewName, &afterTrade, &checks, &by, &at, &fine, &reported, &withdrawn, &event.PrivateNote); err != nil {
+		if err := row.Scan(&visitID, &trade, &event.CrewName, &afterTrade, &checks, &by, &at, &fine, &reported, &withdrawn, &event.PrivateNote, &fixTrade, &fixedAt); err != nil {
 			return err
 		}
 		var lines []string
@@ -138,6 +143,10 @@ func (s *Store) readTakeOverEvents(ctx context.Context, caseID int64, _ *history
 		switch {
 		case withdrawn:
 			event.Later = "師傅後來撤回了回報的問題"
+		case fixedAt.Valid:
+			event.Later = fmt.Sprintf("%s回來改好了（%s 確認）", crewOf(fixTrade), mustParseTime(fixedAt.String).In(domain.Taipei).Format("1/2"))
+		case fixTrade != "":
+			event.Later = "已請" + crewOf(fixTrade) + "回來改"
 		case fine && reported:
 			event.Later = "師傅後來回報有問題"
 		}

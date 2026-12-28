@@ -1,4 +1,4 @@
-import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure } from '../api/types.ts'
+import type { SiteVisit, SiteVisitCrew, SiteVisitMeasure, SiteVisitQuestion } from '../api/types.ts'
 import { gapsText } from './itemSizes.ts'
 import type { QuickDraft } from './quickDrafts.ts'
 import { photoCount } from './quickDrafts.ts'
@@ -197,6 +197,16 @@ function firstMeetingLine(caseId: number, { met, questionsLeft }: NonNullable<Si
   }
 }
 
+function answeredText({ answered, fixState, fixTrade }: SiteVisitQuestion): string {
+  if (fixState === 'reported') {
+    return `，${fixTrade}說改好了，看過再確認`
+  }
+  if (fixState) {
+    return `，等${fixTrade}回來改`
+  }
+  return answered ? '，回覆過了' : ''
+}
+
 function askGroup({ caseId, visit, ticks }: Sources): VisitGroup {
   const lines = (waiting: boolean) =>
     visit.issues
@@ -206,9 +216,9 @@ function askGroup({ caseId, visit, ticks }: Sources): VisitGroup {
         return {
           key,
           title: issue.description,
-          detail: `${crewName(issue)}${issue.answered ? '，回覆過了' : ''}`,
+          detail: `${crewName(issue)}${answeredText(issue)}`,
           byHand: !issue.answered,
-          done: issue.answered === true || ticks[key] === true,
+          done: (issue.answered === true && issue.fixState !== 'reported') || ticks[key] === true,
           action: { kind: 'link', to: `/cases/${caseId}?tab=schedule#${crewIssuesAnchor}`, label: issue.answered ? '看' : '回覆' },
         }
       })

@@ -1,7 +1,7 @@
 import type { ConfirmedCrewDone, CrewAssignment, CrewAssignmentInput, StopNotice, StopNoticeInput, StopNoticeSentInput, CrewHandoffHiddenInput, CrewDoneConfirmInput, CrewReworkInput, CrewIssue, CrewPhotoItem, CrewUnfinishedResolveInput, CrewAgreedPaySaved, Appointment, AppointmentInput, DayReminders, CrewLaborDayInput, ScheduleSite } from './types.ts'
 import { request } from './request.ts'
 import { crewAssignmentInput } from './inputs.ts'
-import { crewUnfinishedResolveInput, appointmentInput, crewAgreedPayInput, crewLaborDayInput, stopNoticeInput, stopNoticeSentInput, crewHandoffHiddenInput, crewDoneConfirmInput, crewReworkInput, crewIssueReplyInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput } from './pageInputs.ts'
+import { crewUnfinishedResolveInput, appointmentInput, crewAgreedPayInput, crewLaborDayInput, stopNoticeInput, stopNoticeSentInput, crewHandoffHiddenInput, crewDoneConfirmInput, crewReworkInput, crewIssueReplyInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, crewFixInput } from './pageInputs.ts'
 
 export const visitsApi = {
   addPhotoItemPhotos: (itemId: number, photoIds: number[]) => request<CrewPhotoItem>('POST', `/photo-items/${itemId}/photos`, crewPhotoItemPhotosInput({ photoIds })),
@@ -17,6 +17,10 @@ export const visitsApi = {
   convertCrewIssueToChangeOrder: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/change-order`),
   dismissCrewIssue: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss`),
   dismissCrewIssueResult: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss-result`),
+  askForCrewFix: (id: number, assignmentId: number) => request<CrewIssue>('POST', `/crew-issues/${id}/fix`, crewFixInput({ assignmentId })),
+  recordCrewFixSent: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/fix/sent`),
+  settleCrewFix: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/fix/done`),
+  cancelCrewFix: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/fix/cancel`),
   recordCrewIssueLineSent: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/line-sent`),
   listScheduleSites: (from: string, to: string) =>
     request<ScheduleSite[]>('GET', `/schedule/sites?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

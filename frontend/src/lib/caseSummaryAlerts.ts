@@ -368,6 +368,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   crewReschedules: crewDayAlert('crewReschedules'),
   standInAnswers: crewDayAlert('standInAnswers'),
   crewDatesUntold: crewDayAlert('crewDatesUntold'),
+  crewFixes: (caseData, today) => countedAlert('crewFixes', { dueOn: dueDay('crewFixes', caseData, today), timing: '' })(caseData, today),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,
   billing: billingReadyAlert,

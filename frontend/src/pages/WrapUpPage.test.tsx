@@ -163,6 +163,19 @@ describe('今天收尾', () => {
     expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
   })
 
+  it('請師傅回來改的傳 LINE 就收好，還不急的列在下面', async () => {
+    const fix = { issueId: 4, assignmentId: 12, trade: '水電', crewName: '老陳', forTrade: '木作', state: 'waiting', sentOn: '2026-12-25', neededOn: tomorrow, caseId: 1, caseName: '王宅', description: '出線盒歪了', hasPhotos: true }
+    answers['/schedule/12/link'] = { token: 'fixer' }
+    put({ crewFixes: [fix, { ...fix, issueId: 6, trade: '泥作', crewName: '阿土', sentOn: day }] })
+    open()
+    expect(await screen.findByText('還有 1 件沒收')).toBeVisible()
+    expect(screen.getByRole('link', { name: '等泥作 阿土回來改' })).toHaveAttribute('href', '/cases/1?tab=schedule#crew-issues')
+    await press('準備訊息給水電 老陳')
+    await share('LINE 傳給水電 老陳')
+    expect(await screen.findByText('傳給水電 老陳了，等對方回來改')).toBeVisible()
+    expect(sent.map(({ path }) => path)).toEqual(['/schedule/12/link', '/crew-issues/4/fix/sent'])
+  })
+
   it('電話講好的傳給師傅，復原改回還沒傳', async () => {
     put({ agreements: [agreement] })
     open()

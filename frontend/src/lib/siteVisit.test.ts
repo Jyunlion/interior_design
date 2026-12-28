@@ -66,6 +66,13 @@ describe('到場清單', () => {
     expect(readVisitLog({ siteVisit: { lines: [1] } })).toBeNull()
   })
 
+  it('請前面師傅回來改的寫出在等誰，說改好了的要到現場看', () => {
+    const issue = { id: 5, trade: '木作', crewName: '老林', description: '出線盒歪了', waiting: false, answered: true, fixTrade: '水電' }
+    const lines = (fixState: 'waiting' | 'reported') => visitGroups(from({ issues: [{ ...issue, fixState }] })).flatMap(({ sections }) => sections.flatMap((section) => section.lines.map(({ detail, done }) => [detail, done])))
+    expect(lines('waiting')).toEqual([['木作 老林，等水電回來改', true]])
+    expect(lines('reported')).toEqual([['木作 老林，水電說改好了，看過再確認', false]])
+  })
+
   it('內建的拍照清單先問要不要用，用了才算進還差幾件，工作室自己的直接列', () => {
     const photoIdeas = [{ trade: '拆除', items: [{ name: '拆完現況' }, { name: '牆內管線' }] }]
     const [offered] = visitGroups(from({ photoIdeas }))

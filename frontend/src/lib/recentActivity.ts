@@ -1,4 +1,5 @@
 import type { Activity, ActivityKind, Case, CaseSummary } from '../api/types.ts'
+import { crewFixesReported } from './crewFixes.ts'
 
 export type ActivityGroup = { key: string; caseName: string; activities: Activity[] }
 
@@ -31,7 +32,7 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['crew_claim'], waiting: (s) => s.pendingCrewClaims },
   { kinds: ['crew_request'], waiting: (s) => s.openCrewRequests },
   { kinds: ['crew_issue'], waiting: (s) => s.openCrewIssues },
-  { kinds: ['crew_done', 'crew_leftover_done', 'crew_rework_done'], waiting: (s) => s.crewDoneToConfirm },
+  { kinds: ['crew_done', 'crew_leftover_done', 'crew_rework_done'], waiting: (s) => (s.crewDoneToConfirm ?? 0) + crewFixesReported(s) },
   { kinds: ['visit_answered'], waiting: (s) => s.standInAnswers?.length },
   { kinds: ['crew_reschedule'], waiting: (s) => s.crewReschedules?.length },
   { kinds: ['client_request'], waiting: (s) => s.openClientRequests },

@@ -201,6 +201,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, "/api/take-over-checks", workStandardsRequest{Lists: []store.WorkStandardListInput{{Trade: "油漆", Lines: []string{"板縫"}}}}, http.StatusOK, nil)
 	taken := tc.siteToTakeOver()
 	client.do(http.MethodPost, "/api/share/"+taken.token+"/take-over", taken.problem("轉角撞凹"), http.StatusOK, nil)
+	taken.askForFix(tc, taken.before)
 	tc.do(http.MethodPut, "/api/leave-checks", workStandardsRequest{Lists: store.DefaultLeaveChecks}, http.StatusOK, nil)
 	leaving := tc.siteToLeave()
 	client.do(http.MethodPost, "/api/share/"+leaving.token+"/leave", leaving.left(true), http.StatusOK, nil)

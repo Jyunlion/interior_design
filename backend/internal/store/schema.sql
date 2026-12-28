@@ -2502,3 +2502,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_leave_checks_designer ON site_leave_check
 CREATE INDEX IF NOT EXISTS site_leave_checks_day ON site_leave_checks (case_id, work_on);
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS usual_price BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS usual_cost BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_assignment_id BIGINT REFERENCES crew_assignments(id) ON DELETE SET NULL;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_trade TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_was_confirmed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_asked_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_sent_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_reported_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_done_at TEXT;
+CREATE INDEX IF NOT EXISTS crew_issues_fix ON crew_issues (fix_assignment_id) WHERE fix_assignment_id IS NOT NULL;

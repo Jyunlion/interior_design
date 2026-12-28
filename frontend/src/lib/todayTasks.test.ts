@@ -393,10 +393,10 @@ describe('todayTasks order', () => {
   })
 
   it('defines the order once with happening problems first and preparation last', () => {
-    expect(todayTaskOrder.slice(0, 8)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewReschedules', 'standInAnswers', 'crewDatesUntold', 'delayRisk', 'payables'])
-    expect(todayTaskOrder.slice(8, 15)).toEqual(['overduePayments', 'transferReports', 'billing', 'todos', 'clientLate', 'overpayments', 'overdueDeposits'])
-    expect(todayTaskOrder.slice(15, 21)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder', 'workOrders', 'addedWork'])
-    expect(todayTaskOrder.slice(21, 29)).toEqual(['crewWeek', 'quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
+    expect(todayTaskOrder.slice(0, 9)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewReschedules', 'standInAnswers', 'crewDatesUntold', 'crewFixes', 'delayRisk', 'payables'])
+    expect(todayTaskOrder.slice(9, 16)).toEqual(['overduePayments', 'transferReports', 'billing', 'todos', 'clientLate', 'overpayments', 'overdueDeposits'])
+    expect(todayTaskOrder.slice(16, 22)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder', 'workOrders', 'addedWork'])
+    expect(todayTaskOrder.slice(22, 30)).toEqual(['crewWeek', 'quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
     expect(todayTaskOrder.slice(-14)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'keysToCollect', 'weeklyReport', 'feedback', 'invoiceReady', 'permit', 'samplesDue', 'depositDates', 'changeTotal'])
   })
 })

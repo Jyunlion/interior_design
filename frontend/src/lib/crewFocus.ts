@@ -97,7 +97,7 @@ export function afterDoneClaim(crew: ShareCrew): CrewBlock | null {
 }
 
 export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
-  if (crew.doneAt) {
+  if (crew.doneAt || crewReviewState(crew) === 'rework') {
     return doneFocus(crew)
   }
   const late = pastLastDay(crew, today)

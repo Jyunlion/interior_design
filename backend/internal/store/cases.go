@@ -118,9 +118,12 @@ type CaseSummary struct {
 	OpenCrewIssues            int `json:"openCrewIssues,omitempty"`
 	WaitingCrewIssues         int `json:"waitingCrewIssues,omitempty"`
 
-	CrewChangeDrafts  []int64     `json:"crewChangeDrafts,omitempty"`
-	ChangeDrafts      []int64     `json:"changeDrafts,omitempty"`
-	CrewResultsToTell []int64     `json:"crewResultsToTell,omitempty"`
+	CrewChangeDrafts  []int64 `json:"crewChangeDrafts,omitempty"`
+	ChangeDrafts      []int64 `json:"changeDrafts,omitempty"`
+	CrewResultsToTell []int64 `json:"crewResultsToTell,omitempty"`
+
+	CrewFixes []CrewFixWait `json:"crewFixes,omitempty"`
+
 	SelectionsToRedo  int         `json:"selectionsToRedo,omitempty"`
 	SelectionsToPrice int         `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int         `json:"unsentShares,omitempty"`

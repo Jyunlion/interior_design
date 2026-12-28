@@ -32,7 +32,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
   { tab: 'top', when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
-  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues) },
+  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues || s.crewFixes?.length) },
   { tab: 'schedule', when: (s) => Boolean(s.unseenCrewChanges?.length) },
   { tab: 'documents', when: (s) => Boolean(s.unseenDrawings?.length) },
   { tab: 'top', when: (s) => Boolean(s.openCrewRequests) },

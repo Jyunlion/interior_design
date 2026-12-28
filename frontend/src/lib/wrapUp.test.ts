@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AppointmentReminder, CrewAssignment, CrewReminder, SiteLog, SiteVisit, WrapUpAgreement, WrapUpDelivery } from '../api/types.ts'
+import type { AppointmentReminder, CrewAssignment, CrewReminder, SiteLog, SiteVisit, WrapUpAgreement, WrapUpCrewFix, WrapUpDelivery } from '../api/types.ts'
 import { newQuickDraft } from './quickDrafts.ts'
 import { monthDay } from './dateText.ts'
-import { tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpSources } from './wrapUp.ts'
+import { fixesAwaited, tomorrowPlan, wrapUpConclusion, wrapUpItems, type WrapUpSources } from './wrapUp.ts'
 import { wrapUpTime } from './wrapUpPath.ts'
 import { loadSkips, skip, unskip } from './wrapUpSkips.ts'
 
@@ -67,6 +67,19 @@ describe('今天還沒收的事', () => {
     expect(keys({ ...all, reminded: ['changes-5'] })).toEqual(['drawings-1'])
     expect(wrapUpConclusion([items[1]])).toBe('明天還有 1 組師傅沒看過修改')
     expect(wrapUpConclusion([])).toBe('今天都收好了')
+  })
+
+  it('請師傅回來改的：還沒傳、說改好了、傳過了明天就要用的要處理，其他只列出在等誰', () => {
+    const fix = (issueId: number, extra: Partial<WrapUpCrewFix>): WrapUpCrewFix => ({ issueId, assignmentId: 12, trade: '水電', crewName: '老陳', forTrade: '木作', state: 'waiting', caseId: 1, caseName: '王宅', description: '出線盒歪了', hasPhotos: true, ...extra })
+    const all = sources({}, { crewFixes: [fix(1, { state: 'unsent' }), fix(2, { state: 'reported' }), fix(3, { sentOn: '2026-12-25', neededOn: tomorrow }), fix(4, { sentOn: today, neededOn: tomorrow }), fix(5, { sentOn: '2026-12-20', neededOn: '2026-12-30' })] })
+    const items = wrapUpItems(all, [])
+    expect(items.map(({ title, detail }) => [title, detail])).toEqual([
+      ['請水電 老陳回來改，還沒傳', '王宅・出線盒歪了'],
+      ['水電 老陳說改好了，還沒看', '王宅・出線盒歪了'],
+      ['等水電 老陳回來改', '木作明天進場・王宅・出線盒歪了'],
+    ])
+    expect(fixesAwaited(all.wrapUp).map(({ issueId }) => issueId)).toEqual([4, 5])
+    expect(wrapUpConclusion([items[2]])).toBe('還有 1 件等師傅回來改')
   })
 
   it('付了款還沒通知的師傅，略過後照實說還沒通知', () => {

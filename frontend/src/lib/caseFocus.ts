@@ -7,6 +7,7 @@ import { dueLabel } from './todos.ts'
 import { quotePath } from './quoteLinks.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { rescheduleAsks, rescheduleText, untoldDates, untoldText } from './crewDatesPending.ts'
+import { crewFixesText } from './crewFixes.ts'
 import { standInAnswersFirst, standInAnswersText } from './standInAnswers.ts'
 import { standInPath } from './standInPath.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
@@ -22,7 +23,7 @@ import { keysOutText } from './keyPlace.ts'
 import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from './summaryCounts.ts'
 import { openRequestTab } from './clientRequestNames.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
 
 export function clientReplyCount(summary: CaseSummary): number {
   return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.airconsToReview ?? 0) + (summary.sizesToReview ?? 0)
@@ -172,6 +173,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewReschedules: (c) => schedulePath(c.id, rescheduleAsks(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
   standInAnswers: standInAnswersPath,
   crewDatesUntold: (c) => schedulePath(c.id, untoldDates(c.summary, todayInTaipei())[0]?.assignmentId ?? 0),
+  crewFixes: (c) => crewIssuesPath(c.id),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
   selectionsToPrice: selectionPricesPath,
@@ -225,6 +227,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   crewReschedules: (summary) => summary.crewReschedules?.length ?? 0,
   standInAnswers: (summary) => summary.standInAnswers?.length ?? 0,
   crewDatesUntold: (summary, today = todayInTaipei()) => untoldDates(summary, today).length,
+  crewFixes: (summary) => summary.crewFixes?.length ?? 0,
   unsentShares: (summary) => summary.unsentShares ?? 0,
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
   selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
@@ -274,6 +277,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewReschedules: '師傅要改期',
   standInAnswers: '師傅回覆能不能來',
   crewDatesUntold: '改了日期，還沒告訴師傅',
+  crewFixes: '等師傅回來改',
   unsentShares: '連結或修改還沒傳給業主',
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒處理',
@@ -323,6 +327,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   crewReschedules: '組',
   standInAnswers: '位',
   crewDatesUntold: '組',
+  crewFixes: '件',
   unsentShares: '份',
   selectionsToRedo: '項',
   selectionsToPrice: '項',
@@ -401,6 +406,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return summary.standInAnswers?.length ? standInAnswersText(standInAnswersFirst(summary)) : ''
     case 'crewDatesUntold':
       return focusCounts.crewDatesUntold(summary, today) > 0 ? untoldText(untoldDates(summary, today)) : ''
+    case 'crewFixes':
+      return summary.crewFixes?.length ? crewFixesText(summary.crewFixes, today) : ''
     case 'changeTotal':
     case 'noticeOutdated':
       return focusLabels[focus]
