@@ -5492,3 +5492,9 @@ export type UndoneCatalogAdjustment = { restored: CatalogPriceChange[]; kept: st
 export type PlacementKind = 'furniture' | 'curtain_install'
 
 export type SameDayPayments = { payOn: string; count: number; total: number }
+export type HandbookAudience = 'client' | 'crew'
+export type HandbookPart = 'photos' | 'materials' | 'cabinets' | 'lights' | 'outlets' | 'furnishings' | 'sizes'
+export type HandbookChoices = { hiddenParts: HandbookPart[]; hiddenRooms: string[]; withOpen: boolean }
+export type HandbookChoicesInput = HandbookChoices & { audience: HandbookAudience }
+export type HandbookIssueInput = { content: string }
+export type Handbook = Record<HandbookAudience, HandbookChoices> & { coverPhotoId?: number; version: number; content: string; issuedOn: string }
