@@ -9,7 +9,7 @@ import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { appointmentCalendarUrl } from '../../api/shareUrls.ts'
-import { upcomingAppointments } from '../../lib/appointmentDays.ts'
+import { stillOn, upcomingAppointments } from '../../lib/appointmentDays.ts'
 
 type Props = UpdateProps & { appointments: ShareAppointment[] }
 
@@ -19,13 +19,14 @@ function OnsiteAppointments({ token, appointments, onUpdated }: Props) {
   if (upcoming.length === 0) {
     return null
   }
+  const [next] = stillOn(upcoming)
   return (
-    <ShareFold id="onsite-title" title="需要您到場" meta={`${upcoming.length > 1 ? `${upcoming.length} 次，` : ''}最近 ${appointmentWhen(upcoming[0])}`}>
+    <ShareFold id="onsite-title" title="需要您到場" meta={`${upcoming.length > 1 ? `${upcoming.length} 次，` : ''}${next ? `最近 ${appointmentWhen(next)}` : '要改時間'}`}>
       <ul className="group">
         {upcoming.map((appointment) => (
           <li key={appointment.id} className="group__item">
             <AppointmentSummary appointment={appointment} today={today} />
-            <AddToCalendarLink href={appointmentCalendarUrl(token, appointment.id)} label={`把「${appointment.title}」加入行事曆`} />
+            {!appointment.moving && <AddToCalendarLink href={appointmentCalendarUrl(token, appointment.id)} label={`把「${appointment.title}」加入行事曆`} />}
             {awaitsReply(appointment) ? (
               <FoldLink to={`client-todo-appointment-${appointment.id}`} className="client-fold__back no-print">
                 還沒回覆，到上面回覆

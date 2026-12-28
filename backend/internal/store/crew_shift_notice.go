@@ -15,6 +15,7 @@ const (
 	shiftNoticeDays     = 7
 	maxShiftReasonRunes = 500
 	maxShiftToldRunes   = 200
+	shiftClient         = "client"
 )
 
 type ShiftedCrewVisit struct {
@@ -207,6 +208,11 @@ func (s *Store) UpdateShiftNotice(ctx context.Context, caseID int64, input Shift
 			return nil
 		}
 		kept.Sent = append(kept.Sent, input.Sent)
+		if input.Sent == shiftClient {
+			if err := tx.markShiftedVisitsMoving(ctx, caseID, kept.Appointments, s.timestamp()); err != nil {
+				return err
+			}
+		}
 		return kept.save(ctx, tx, caseID)
 	})
 }

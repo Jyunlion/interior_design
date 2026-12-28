@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rememberDatesTold } from '../api/crewWeek.ts'
 import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
+import { stillOn } from '../lib/appointmentDays.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import { telHref } from '../lib/contactLinks.ts'
 import { weekPlanCovers } from '../lib/crewWeekSend.ts'
@@ -165,6 +166,28 @@ function TomorrowReminders() {
     )
   }
 
+  function movingRow(appointment: AppointmentReminder) {
+    const who = appointment.intakeId ? appointment.caseName || '新客' : `${appointment.caseName} 業主`
+    return (
+      <li key={appointmentReminderKey(appointment)} className="crew-row">
+        <Link className="group__link" to={visitPath(appointment)}>
+          <span className="group__main">
+            <span className="group__title">{appointment.intakeId ? `新客見面：${who}` : `業主到場：${appointment.title}`}</span>
+            <span className="muted">{[!appointment.intakeId && appointment.caseName, appointmentWhen(appointment)].filter(Boolean).join('・')}</span>
+            <span>
+              <AppointmentReplyBadge appointment={appointment} />
+            </span>
+          </span>
+        </Link>
+        <span className="crew-row__actions">
+          <Link className="button button--secondary button--small" to={visitPath(appointment)} aria-label={`和${who}約新時間`}>
+            約新時間
+          </Link>
+        </span>
+      </li>
+    )
+  }
+
   function newClientRow(appointment: AppointmentReminder) {
     const key = appointmentReminderKey(appointment)
     const who = appointment.caseName || '新客'
@@ -211,14 +234,16 @@ function TomorrowReminders() {
     )
   }
 
-  const who = [...data.appointments.map(({ caseName, startsAt, intakeId }) => [startsAt, intakeId ? caseName || '新客' : `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
-  const left = data.appointments.filter((appointment) => !reminded.includes(appointmentReminderKey(appointment))).length + data.crews.filter((crew) => !crewReminded(crew)).length
+  const going = stillOn(data.appointments)
+  const moving = data.appointments.length - going.length
+  const who = [...(moving > 0 ? [`${moving} 個約要改時間`] : []), ...going.map(({ caseName, startsAt, intakeId }) => [startsAt, intakeId ? caseName || '新客' : `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
+  const left = going.filter((appointment) => !reminded.includes(appointmentReminderKey(appointment))).length + data.crews.filter((crew) => !crewReminded(crew)).length
 
   return (
-    <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`} line={who.join('、')}>
+    <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? (going.length + data.crews.length > 0 ? '都提醒過了' : '') : `還有 ${left} 個沒提醒`} line={who.join('、')}>
       <ErrorText message={error} />
       <ul className="group">
-        {data.appointments.map((appointment) => (appointment.intakeId ? newClientRow(appointment) : appointmentRow(appointment)))}
+        {data.appointments.map((appointment) => (appointment.moving ? movingRow(appointment) : appointment.intakeId ? newClientRow(appointment) : appointmentRow(appointment)))}
         {data.crews.map(crewRow)}
       </ul>
     </HomeFold>

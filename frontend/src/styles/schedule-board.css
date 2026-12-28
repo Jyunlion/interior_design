@@ -385,3 +385,35 @@
 .board__bar--late {
   border-color: var(--danger);
 }
+
+.board__away {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.board__cell--away,
+.board__key--away {
+  background-image: radial-gradient(var(--muted) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+.board__cell--off.board__cell--away {
+  background: var(--board-hatch), radial-gradient(var(--muted) 1px, transparent 1.5px) 0 0 / 8px 8px, var(--paper);
+}
+
+.board__key--away {
+  border: 1px solid var(--rule);
+}
+
+.schedule-away {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 700;
+}

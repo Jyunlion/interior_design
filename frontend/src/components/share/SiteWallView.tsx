@@ -6,7 +6,8 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { doorPending } from '../../lib/doors.ts'
 import { airconPending } from '../../lib/aircons.ts'
 import { lightPending } from '../../lib/lights.ts'
-import { closedDays, comingVisits, offDaysAhead, openDays, openLists } from '../../lib/siteWall.ts'
+import { closedDays, comingVisits, offDaysAhead, openLists } from '../../lib/siteWall.ts'
+import { workTimes, workTimesLine } from '../../lib/workTimes.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DoorLineText from './DoorLineText.tsx'
 import AirconLineText from './AirconLineText.tsx'
@@ -107,7 +108,7 @@ function SiteWallView({ wall }: { wall: ShareSiteWall }) {
       <section className="card stack" aria-label="施工時間">
         <p>
           <strong>可以施工：</strong>
-          {[openDays(wall.workCalendar), wall.workHours].filter(Boolean).join(' ') || '先問設計師'}
+          {workTimesLine(workTimes(wall.workCalendar, wall.workHours)) || '先問設計師'}
         </p>
         {closed && (
           <p>

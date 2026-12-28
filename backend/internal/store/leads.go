@@ -169,7 +169,7 @@ func (s *Store) intakeLeads(ctx context.Context) ([]IntakeLead, error) {
 	leads := []IntakeLead{}
 	err := eachRow(ctx, s.db, "intake leads",
 		`SELECT id, token, label, contact_name, budget, budget_text, created_at, submitted_at,
-		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count, meeting_on, meeting_at
+		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count, CASE WHEN meeting_move_told_at IS NULL THEN meeting_on ELSE '' END, meeting_at
 		 FROM client_intakes WHERE `+openIntakeLead+` ORDER BY id DESC`, nil,
 		func(row rowScanner) error {
 			var lead IntakeLead
@@ -203,14 +203,14 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		     (SELECT MAX(l.last_opened_at) FROM share_links l WHERE l.case_id = c.id AND l.kind = ANY(?)),
 		     (SELECT MAX(GREATEST(ap.created_at, ap.reply_at)) FROM case_appointments ap WHERE ap.case_id = c.id)),
 		   COALESCE(GREATEST(
-		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
+		     (SELECT MAX(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ? AND `+visitStillOn+`),
 		     (SELECT MAX(lm.sent_date) FROM line_messages lm WHERE lm.case_id = c.id AND lm.sent_date <= ?)), ''),
 		   EXISTS (SELECT 1 FROM `+siteVisits+` ca WHERE ca.case_id = c.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?)),
 		   (SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = c.id AND cr.status = ?),
 		   `+openQuoteBrief+`, `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
 		   `+quoteStatusBriefs+`, `+selectionStatusBriefs+`, `+givenEstimateBrief+`,
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
-		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
+		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND `+visitStillOn+` ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
 		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), ''),
 		   `+designStepsDueColumn("c")+`, `+designStageColumns+`, sel.token, sel.sent_at,
 		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`, `+lightList.shareColumns("light")+`, `+doorList.shareColumns("door")+`, `+airconList.shareColumns("aircon")+`

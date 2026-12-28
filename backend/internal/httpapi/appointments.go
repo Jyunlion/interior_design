@@ -19,6 +19,7 @@ type shareAppointment struct {
 	Place    string                  `json:"place"`
 	Note     string                  `json:"note"`
 	Agreed   bool                    `json:"agreed"`
+	Moving   bool                    `json:"moving,omitempty"`
 	Reply    *store.AppointmentReply `json:"reply"`
 
 	Fingerprint string `json:"fingerprint"`
@@ -138,7 +139,7 @@ func shareAppointments(appointments []store.Appointment, daysAway []store.ShareA
 	shared := make([]shareAppointment, len(appointments))
 	for i, appointment := range appointments {
 		shared[i] = shareAppointment{ID: appointment.ID, StartsOn: appointment.StartsOn, StartsAt: appointment.StartsAt, Title: appointment.Title,
-			Place: appointment.Place, Note: appointment.Note, Agreed: appointment.Agreed, Reply: appointment.Reply, Fingerprint: appointment.Fingerprint(), DaysAway: daysAway}
+			Place: appointment.Place, Note: appointment.Note, Agreed: appointment.Agreed, Moving: appointment.Moving, Reply: appointment.Reply, Fingerprint: appointment.Fingerprint(), DaysAway: daysAway}
 	}
 	return shared
 }

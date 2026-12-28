@@ -2579,6 +2579,7 @@ export type ShareAppointment = AppointmentInput & {
   id: number
   daysAway?: DayRange[]
   fingerprint?: string
+  moving?: boolean
   reply: AppointmentReply | null
 }
 
@@ -2588,6 +2589,7 @@ export type Appointment = AppointmentInput & {
   caseName: string
   intakeId?: number
   prospect?: boolean
+  moving?: boolean
   reply: AppointmentReply | null
   createdAt: string
 }
@@ -2852,6 +2854,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   pausedAt?: string | null
   pauseReason?: string
   meetingOn?: string
+  meetingMoving?: boolean
   meetingAt?: string
   portfolio?: PortfolioLink
 }
@@ -5750,7 +5753,7 @@ export type AwaySent = { person: string; sentAt: string }
 
 export type AwayCrew = { assignmentId: number; caseId: number; caseName: string; trade: string; crewName: string; from: string; to: string }
 
-export type AwayAppointment = { id: number; caseId: number; intakeId?: number; caseName: string; clientName: string; startsOn: string; startsAt: string; title: string }
+export type AwayAppointment = { id: number; caseId: number; intakeId?: number; caseName: string; clientName: string; startsOn: string; startsAt: string; title: string; moving?: boolean }
 
 export type AwayInstallment = { milestoneId: number; caseId: number; caseName: string; clientName: string; name: string; amount: number; on: string; ready: boolean }
 
@@ -5764,6 +5767,7 @@ export type AwayPlan = AwayPeriod & {
   installments: AwayInstallment[]
   deliveries: AwayDelivery[]
   followUps: AwayFollowUp[]
+  otherClients: AwayClient[]
   sent: AwaySent[]
 }
 
@@ -5855,3 +5859,5 @@ export type CrewIssueFix = { assignmentId: number; trade: string; crewName: stri
 export type CrewFixWait = { issueId: number; assignmentId: number; trade: string; crewName?: string; forTrade: string; state: CrewFixState; sentOn?: string; neededOn?: string }
 export type WrapUpCrewFix = CrewFixWait & { caseId: number; caseName: string; description: string; hasPhotos: boolean }
 export type CrewFixInput = { assignmentId: number }
+
+export type AwayClient = { caseId: number; caseName: string; clientName: string }

@@ -209,16 +209,17 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
   const { hash, key: arrival } = useLocation()
-  const asksToBook = params.get('visit') === 'meet'
+  const askedVisit = params.get('visit')
+  const asksToBook = askedVisit !== null
   const asksToAdd = params.get('add') === 'crew'
   const [adding, setAdding] = useState(false)
   const [addArrival, setAddArrival] = useState('')
   const [addingOn, setAddingOn] = useState('')
   const [addingUntil, setAddingUntil] = useState('')
   const [dismissedStart, setDismissedStart] = useState('')
-  const [booking, setBooking] = useState('')
-  if (asksToBook && booking !== arrival) {
-    setBooking(arrival)
+  const [booking, setBooking] = useState({ arrival: '', visit: '' })
+  if (asksToBook && booking.arrival !== arrival) {
+    setBooking({ arrival, visit: askedVisit })
   }
   if (asksToAdd && addArrival !== arrival) {
     setAddArrival(arrival)
@@ -465,7 +466,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
-      <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
+      <ClientAppointments key={booking.arrival} caseData={caseData} bookMeeting={booking.visit === 'meet'} moveVisit={Number(booking.visit) || undefined} onChanged={onChanged} />
       {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
         <Suspense fallback={null}>
           <MoveInCard caseData={caseData} assignments={assignments} />

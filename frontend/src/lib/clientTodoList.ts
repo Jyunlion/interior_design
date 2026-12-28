@@ -19,8 +19,8 @@ export const clientTodosTitleId = 'client-todos-title'
 const urgentDays = 7
 const expiringKinds = new Set<ClientTodo['kind']>(['quote', 'design_agreement'])
 
-export function awaitsReply({ reply, agreed }: Pick<ShareAppointment, 'reply' | 'agreed'>): boolean {
-  return !reply && !agreed
+export function awaitsReply({ reply, agreed, moving }: Pick<ShareAppointment, 'reply' | 'agreed' | 'moving'>): boolean {
+  return !reply && !agreed && !moving
 }
 
 export function isExpired(todo: Pick<ClientTodo, 'kind' | 'overdue'>): boolean {

@@ -127,6 +127,9 @@ func clientAppointmentEvent(appointment store.Appointment, link string) ical.Eve
 	event := appointmentEvent(appointment)
 	event.UID = fmt.Sprintf("appointment-visit-%d", appointment.ID)
 	event.Summary = fmt.Sprintf("到場｜%s（%s）", appointment.Title, appointment.CaseName)
+	if appointment.Moving {
+		event.Summary = movingMark + event.Summary
+	}
 	lines := []string{}
 	if appointment.Note != "" {
 		lines = append(lines, appointment.Note)

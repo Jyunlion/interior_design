@@ -1,5 +1,6 @@
 import type { Appointment, ClientTodo, CrewAssignment, OffDay, ProgressStage, SiteLog, WeeklyPhotoChoice, WeeklyReportPhoto, WeeklyReportText, WorkCalendar } from '../api/types.ts'
 import { appointmentWhen } from './appointments.ts'
+import { stillOn } from './appointmentDays.ts'
 import { awaitsReply, clientTodoEntries, isOptional, stepFor } from './clientTodoList.ts'
 import { finishCountdown } from './homeProgress.ts'
 import { designStageLabels, inDesign, plannedStart, stageDates } from './progressStage.ts'
@@ -149,7 +150,7 @@ function comingText({ caseData, assignments, appointments, to }: WeekFacts, now:
   const going = [...new Set(ahead.filter((visit) => visit.startsOn <= to).map((visit) => visit.trade))]
   const entering = ahead.filter((visit) => visit.startsOn > to && !going.includes(visit.trade)).filter((visit, index, all) => all.findIndex((other) => other.trade === visit.trade) === index)
   const soon = entering.filter((visit) => visit.startsOn <= until)
-  const meetings = appointments.filter((appointment) => !awaitsReply(appointment) && tomorrow <= appointment.startsOn && appointment.startsOn <= until)
+  const meetings = stillOn(appointments).filter((appointment) => !awaitsReply(appointment) && tomorrow <= appointment.startsOn && appointment.startsOn <= until)
   const lines = [
     ...(going.length > 0 ? [`${going.slice(0, 3).join('、')}繼續做`] : []),
     ...soon.slice(0, 3).map(entryLine),

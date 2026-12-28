@@ -18,6 +18,7 @@ const (
 	calendarFutureDays   = 365
 	calendarUIDDomain    = "@interior-design"
 	calendarCacheControl = "private, max-age=900"
+	movingMark           = "要改時間｜"
 )
 
 var calendarReadsPerIP = limitRule{burst: 20, every: 30 * time.Second}
@@ -221,6 +222,9 @@ func appointmentEvent(appointment store.Appointment) ical.Event {
 	}
 	if appointment.IntakeID != 0 {
 		event.UID, event.Summary = fmt.Sprintf("intake-%d-meeting", appointment.IntakeID), "新客見面｜"+cmp.Or(appointment.CaseName, "未命名的新客")
+	}
+	if appointment.Moving {
+		event.Summary = movingMark + event.Summary
 	}
 	if at, err := time.ParseInLocation("2006-01-02 15:04", appointment.StartsOn+" "+appointment.StartsAt, domain.Taipei); err == nil {
 		event.StartsAt, event.Duration = at, time.Hour

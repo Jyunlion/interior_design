@@ -29,7 +29,7 @@ export function shortDay(isoDate: string): string {
   return `${month}/${day}`
 }
 
-function weekdayRuns(days: number[]): string {
+export function weekdayRuns(days: number[]): string {
   const places = days.map((day) => fromMonday.indexOf(day)).sort((a, b) => a - b)
   const inARow = places.every((place, index) => place === places[0] + index)
   const names = places.map((place) => weekdays[fromMonday[place]])

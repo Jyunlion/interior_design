@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { neighborNoticeApi } from '../api/neighborNotice.ts'
 import { errorMessage } from '../api/request.ts'
-import type { NeighborNotice, NeighborNoticeInput, NeighborNoticeNoise } from '../api/types.ts'
+import type { NeighborNotice, NeighborNoticeInput, NeighborNoticeNoise, NoticeGap } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
@@ -20,9 +20,11 @@ import { noticeMessage, noticeText, tidied, type NoticeText } from '../lib/neigh
 import { usePageTitle } from '../lib/pageTitle.ts'
 import { printWithPhotos } from '../lib/printWithPhotos.ts'
 import { copyText } from '../lib/share.ts'
+import { openDays } from '../lib/siteWall.ts'
 import { differs } from '../lib/unsavedEdits.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { workTimes } from '../lib/workTimes.ts'
 import { usePrintPage } from '../lib/usePrintPage.ts'
 import '../styles/site-wall.css'
 import '../styles/neighbor-notice.css'
@@ -51,7 +53,9 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
   const [waiting, setWaiting] = useState(0)
   const [copied, setCopied] = useState<boolean | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
-  const complete = { ...notice, missing: notice.missing.filter((gap) => gap !== 'contact' || !typed.contactPhone) }
+  const { days, hours, saidDays } = workTimes(notice.workCalendar, notice.workHours)
+  const noHours: NoticeGap[] = notice.workHours && !hours ? ['hours'] : []
+  const complete = { ...notice, missing: [...notice.missing.filter((gap) => gap !== 'contact' || !typed.contactPhone), ...noHours] }
   const ready = complete.missing.length === 0
   usePageTitle(['施工公告', typed.place].filter(Boolean).join(' '))
   usePrintPage('@page { size: A4 portrait; margin: 12mm; }')
@@ -116,6 +120,12 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
         {notice.ended && <p className="notice notice--warning">這個案子已經結束，日期改了不會再提醒你。</p>}
         {!ready && <NoticeGaps caseId={caseId} missing={complete.missing} />}
         {notice.given && !notice.ended && <GivenStatus given={notice.given} busy={waiting > 0} onKeep={() => void given(true)} />}
+        {saidDays && (
+          <p className="notice notice--warning">
+            案件的可施工時間寫的是{saidDays}，施工日卻是{openDays(notice.workCalendar) || '每天都不施工'}。{days && '紙上照施工日印。'}
+            <Link to={`/cases/${caseId}/edit`}>去改成一樣的</Link>
+          </p>
+        )}
         {notice.sundayTrades.length > 0 && (
           <p className="notice notice--warning">{notice.sundayTrades.join('、')}有排週日施工，可是公告寫週日不施工。先問過管委會，或把那幾天改掉。</p>
         )}

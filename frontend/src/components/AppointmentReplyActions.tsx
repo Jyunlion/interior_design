@@ -68,9 +68,11 @@ function AppointmentReplyActions({ appointment, onResolved }: Props) {
       >
         LINE 回覆業主
       </a>
-      <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => resolve(false)}>
-        維持原時間
-      </button>
+      {!appointment.moving && (
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => resolve(false)}>
+          維持原時間
+        </button>
+      )}
       <ErrorText message={error} />
     </div>
   )

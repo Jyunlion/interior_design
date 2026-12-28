@@ -18,6 +18,7 @@ const plan: AwayPlan = {
   installments: [],
   deliveries: [{ orderId: 31, caseId: 1, caseName: '王宅', item: '五金', vendor: '', on: trip.startsOn }],
   followUps: [{ kind: 'todo', id: 41, caseId: 1, caseName: '王宅', title: '叫料', on: trip.startsOn }],
+  otherClients: [],
   sent: [{ person: 'case:1', sentAt: '2026-12-20T02:00:00Z' }],
 }
 
@@ -89,5 +90,20 @@ describe('DaysAwayPage', () => {
   it('那幾天沒事時直接說', async () => {
     stubApi([trip], { ...plan, crews: [], appointments: [], deliveries: [], followUps: [], sent: [] })
     expect(await screen.findByText(/這幾天沒有排工班/)).toBeVisible()
+  })
+
+  it('告訴業主後，那個約就寫約新時間', async () => {
+    stubApi([trip], { ...plan, sent: [] })
+    fireEvent.click(await screen.findByRole('link', { name: '用 LINE 告訴王宅 業主' }))
+    expect(await screen.findByRole('link', { name: /約新時間/ })).toHaveAttribute('href', '/cases/1?tab=schedule&visit=3')
+  })
+
+  it('施工中沒有約的業主收起來，不算還沒告訴的人', async () => {
+    const requests = stubApi([trip], { ...plan, otherClients: [{ caseId: 4, caseName: '周宅', clientName: '周小姐' }] })
+    expect(await screen.findByText('還有 1 位沒告訴')).toBeVisible()
+    fireEvent.click(screen.getByText('施工中、那幾天沒有約的業主（1）'))
+    fireEvent.click(screen.getByRole('link', { name: '用 LINE 告訴周宅 業主' }))
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'POST', body: { person: 'case:4' } }))
+    expect(screen.getByText('還有 1 位沒告訴')).toBeVisible()
   })
 })

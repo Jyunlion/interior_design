@@ -86,7 +86,7 @@ func (s *Store) readDesignOverview(ctx context.Context, caseID int64, overview *
 			step.name, step.due_on,
 			`+firstMeetingAskedColumn+`, asked.settled, asked.answered, c.first_meeting_done_at IS NOT NULL
 		 FROM cases c
-		 LEFT JOIN LATERAL (SELECT ap.starts_on, ap.starts_at, ap.title FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?
+		 LEFT JOIN LATERAL (SELECT ap.starts_on, ap.starts_at, ap.title FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND `+visitStillOn+`
 			ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1) visit ON true
 		 LEFT JOIN LATERAL (SELECT da.status, da.valid_until FROM design_agreements da WHERE da.case_id = c.id ORDER BY da.version DESC LIMIT 1) agreement ON true
 		 LEFT JOIN LATERAL (SELECT ds.name, ds.due_on FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL AND ds.done_at IS NULL

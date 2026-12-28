@@ -1,14 +1,15 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { searchAnswers } from '../api/searchAnswers.ts'
 import type { SearchAnswer, SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import ChooseCaseSheet from '../components/ChooseCaseSheet.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import AnswerList from '../components/search/AnswerList.tsx'
 import SampleCaseButton from '../components/SampleCaseButton.tsx'
 import RecentList from '../components/search/RecentList.tsx'
-import { type AppFeature, findFeatures } from '../lib/appFeatures.ts'
+import { type AppFeature, type CaseFeature, caseFeaturePath, findCaseFeatures, findFeatures } from '../lib/appFeatures.ts'
 import { telHref } from '../lib/contactLinks.ts'
 import { formatMoney } from '../lib/format.ts'
 import { isComposing } from '../lib/keyPress.ts'
@@ -131,9 +132,35 @@ function FeatureLinks({ features }: { features: AppFeature[] }) {
   )
 }
 
+function CaseFeatureLinks({ features }: { features: CaseFeature[] }) {
+  const [chosen, setChosen] = useState<CaseFeature | null>(null)
+  const navigate = useNavigate()
+  return (
+    <section className="stack" aria-label="案件裡的功能">
+      <h2 className="section-title">案件裡的功能</h2>
+      <ul className="group search-features">
+        {features.map((feature) => (
+          <li key={feature.path}>
+            <button type="button" className="group__link" onClick={() => setChosen(feature)}>
+              <span className="group__main">
+                <span className="group__title">{feature.name}</span>
+                <span className="muted">先選哪一案</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {chosen && <ChooseCaseSheet title={`${chosen.name}：哪一案`} onChoose={(caseId) => navigate(caseFeaturePath(caseId, chosen))} onClose={() => setChosen(null)} />}
+    </section>
+  )
+}
+
 type Found = { query: string; results: SearchResults | null; answers: SearchAnswer[]; error: string }
 
-const firstResult = 'a.group__link'
+const firstResult = '.search-results .group__link'
 
 function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -227,7 +254,7 @@ function SearchPage() {
   }
 
   function rememberOpened(event: MouseEvent<HTMLDivElement>) {
-    if (shown && event.target instanceof Element && event.target.closest('a')) {
+    if (shown && event.target instanceof Element && event.target.closest('a, .search-features button')) {
       rememberSearch(shown.query)
     }
   }
@@ -237,7 +264,9 @@ function SearchPage() {
   const answers = shown?.answers ?? []
   const features = findFeatures(shown?.query ?? trimmed)
   const sampleOffered = shown?.results ? offersSample(shown.query, groups) : false
-  const nearby = features.length > 0 || sampleOffered
+  const inCase = findCaseFeatures(shown?.query ?? trimmed)
+  const nearby = features.length + inCase.length > 0 || sampleOffered
+  const caseLinks = inCase.length > 0 && !loading && <CaseFeatureLinks features={inCase} />
   const terms = [...(shown?.results?.terms ?? []), ...synonyms]
   return (
     <main className="page page--with-bar" onKeyDown={move}>
@@ -275,6 +304,7 @@ function SearchPage() {
             搜尋中…
           </p>
         )}
+        {groups.length === 0 && caseLinks}
         {shown?.results && groups.length === 0 && answers.length === 0 && (
           <p className="empty">
             {nearby ? '其他紀錄裡沒有' : '找不到符合'}「{shown.query}」{nearby ? '' : '的紀錄'}。
@@ -283,6 +313,7 @@ function SearchPage() {
         {groups.map((group) => (
           <SearchGroupList key={group.kind} group={group} terms={terms} />
         ))}
+        {groups.length > 0 && caseLinks}
       </div>
       <AppNav />
     </main>

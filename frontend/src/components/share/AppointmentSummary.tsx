@@ -3,7 +3,7 @@ import { appointmentWhen } from '../../lib/appointments.ts'
 import { appointmentDayLabel } from '../../lib/appointmentDays.ts'
 
 function AppointmentSummary({ appointment, today }: { appointment: ShareAppointment; today: string }) {
-  const dayLabel = appointmentDayLabel(appointment.startsOn, today)
+  const dayLabel = !appointment.moving && appointmentDayLabel(appointment.startsOn, today)
   return (
     <>
       <span className="group__title">{appointment.title}</span>

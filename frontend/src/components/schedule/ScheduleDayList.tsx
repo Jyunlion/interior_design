@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
+import type { Appointment, DayRange, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
+import { awayOn } from '../../lib/awayDays.ts'
 import { telHref } from '../../lib/contactLinks.ts'
 import { uninsuredOnDay } from '../../lib/crewInsurance.ts'
 import { type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
@@ -9,9 +10,9 @@ import { doneOnDay, scheduledCrewsOnDay, offCasesOnDay } from '../../lib/crewsOn
 import { schedulePath } from '../../lib/casePlaces.ts'
 import { namedDay } from '../../lib/dateText.ts'
 
-type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; deliveries: OpenMaterialOrder[]; clashes: Clash[] }
+type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; deliveries: OpenMaterialOrder[]; clashes: Clash[]; away: DayRange[] }
 
-function ScheduleDayList({ dates, today, assignments, appointments, deliveries, clashes }: Props) {
+function ScheduleDayList({ dates, today, assignments, appointments, deliveries, clashes, away }: Props) {
   const days = dates
     .map((day) => ({
       day,
@@ -30,6 +31,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
         <section key={day} className="stack" aria-label={namedDay(day, today)}>
           <h2 className="section-title">
             {namedDay(day, today)} {crews.length > 0 && <span className="muted">{crews.length} 組</span>}
+            {awayOn(away, day) && <span className="text-warning"> 你不在</span>}
           </h2>
           {crews.length === 0 && visits.length === 0 && arrivals.length === 0 && !offCases && <p className="muted">沒有排工班</p>}
           {visits.length > 0 && <AppointmentList appointments={visits} />}

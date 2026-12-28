@@ -4,7 +4,7 @@ import { api } from '../api/client.ts'
 import type { Appointment, Case } from '../api/types.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { agendaRows, nextVisit, nextVisitText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
+import { agendaRows, nextVisit, nextVisitText, newTimeText, siteListPath, visitPath, type AgendaRow } from '../lib/todayAgenda.ts'
 import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import { awayToday, daysAwayPath } from '../lib/awayDays.ts'
 import AgendaLink from './AgendaLink.tsx'
@@ -57,7 +57,7 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
   const next = nextVisit(visits.value ?? [], today)
   const free = rows.length === 0 && !offCases
 
-  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !next && !away) {
+  if (cases.length === 0 && rows.length === 0 && failed.length === 0 && !visits.value?.length && !away) {
     return null
   }
   return (
@@ -102,6 +102,11 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
           {next && <Link to={visitPath(next)}>下一個約 {nextVisitText(next, today)} ›</Link>}
         </p>
       )}
+      {(visits.value ?? []).filter(({ moving }) => moving).map((visit) => (
+        <Link key={`${visit.intakeId}-${visit.id}`} className="today-agenda__more today-agenda__away" to={visitPath(visit)}>
+          {newTimeText(visit)} ›
+        </Link>
+      ))}
       {wrapUpTime() && (
         <Link className="today-agenda__wrap-up" to={wrapUpPath}>
           <span>

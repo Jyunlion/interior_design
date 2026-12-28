@@ -132,4 +132,12 @@ describe('OnsiteAppointments', () => {
     fireEvent.click(screen.getByRole('button', { name: '可以到' }))
     await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '', seen: [] }]))
   })
+
+  it('does not ask the client to come on a day the designer said will change', () => {
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(todayInTaipei(), 2), agreed: true, moving: true })]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('這個時間要改，設計師會再跟您約')
+    expect(screen.queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /加入行事曆/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '告訴設計師哪天方便' })).toBeInTheDocument()
+  })
 })

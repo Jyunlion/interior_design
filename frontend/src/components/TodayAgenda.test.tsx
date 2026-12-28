@@ -199,4 +199,12 @@ describe('TodayAgenda', () => {
     await vi.waitFor(() => expect(calls).toHaveLength(3))
     expect(screen.queryByRole('region', { name: '今天的行程' })).toBeNull()
   })
+
+  it('drops a visit the client was told will move and asks for a new time', async () => {
+    stubToday({ visits: [visit(3, '15:00', '選材', { moving: true })] })
+    renderAgenda()
+    expect(await screen.findByRole('link', { name: '和林宅 業主約新時間（原本 12/23（三）） ›' })).toHaveAttribute('href', '/cases/2?tab=schedule&visit=3')
+    expect(screen.queryByRole('link', { name: /^15:00/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^下一個約/ })).toBeNull()
+  })
 })

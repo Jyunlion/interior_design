@@ -10,6 +10,10 @@ export function appointmentDayLabel(startsOn: string, today: string): string {
   return startsOn === addDays(today, 1) ? '明天' : ''
 }
 
+export function stillOn<T extends { moving?: boolean }>(visits: T[]): T[] {
+  return visits.filter(({ moving }) => !moving)
+}
+
 export function upcomingAppointments<T extends When>(appointments: T[], today: string): T[] {
   return appointments.filter((appointment) => appointment.startsOn >= today)
 }

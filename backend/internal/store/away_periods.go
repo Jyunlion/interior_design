@@ -160,16 +160,20 @@ func (s *Store) RecordAwaySent(ctx context.Context, id int64, input AwaySentInpu
 	if utf8.RuneCountInString(person) > maxAwayPerson || !awayPerson.MatchString(person) {
 		return AwaySent{}, fmt.Errorf("%w: unknown person to tell about days away", ErrInvalid)
 	}
-	if _, err := s.getAwayPeriod(ctx, id); err != nil {
+	period, err := s.getAwayPeriod(ctx, id)
+	if err != nil {
 		return AwaySent{}, err
 	}
 	sentAt := s.timestamp()
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO away_period_sends (away_period_id, person, sent_at) VALUES (?, ?, ?) ON CONFLICT (away_period_id, person) DO UPDATE SET sent_at = EXCLUDED.sent_at`,
-		id, person, sentAt); err != nil {
-		return AwaySent{}, fmt.Errorf("record away period send: %w", err)
-	}
-	return AwaySent{Person: person, SentAt: mustParseTime(sentAt)}, nil
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO away_period_sends (away_period_id, person, sent_at) VALUES (?, ?, ?) ON CONFLICT (away_period_id, person) DO UPDATE SET sent_at = EXCLUDED.sent_at`,
+			id, person, sentAt); err != nil {
+			return fmt.Errorf("record away period send: %w", err)
+		}
+		return tx.markVisitsMoving(ctx, person, period, s.today(), sentAt)
+	})
+	return AwaySent{Person: person, SentAt: mustParseTime(sentAt)}, err
 }
 
 func (s *Store) awaySends(ctx context.Context, id int64) ([]AwaySent, error) {

@@ -9,7 +9,7 @@ import DeleteConfirm from '../components/DeleteConfirm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { awayClients, awayCrews, awayFollowUpLine, awayVendors, maxAwayDays, sortedPeriods, type AwayLine, type AwayPerson } from '../lib/awayPlan.ts'
+import { awayClients, awayCrews, awayFollowUpLine, awayOtherClients, awayVendors, maxAwayDays, sortedPeriods, visitedBy, type AwayLine, type AwayPerson } from '../lib/awayPlan.ts'
 import { formatDay, formatDayRange, taipeiDay } from '../lib/dateText.ts'
 import { dayRangeProblem } from '../lib/dayRange.ts'
 import { todayInTaipei } from '../lib/format.ts'
@@ -45,7 +45,7 @@ function People({ title, people, sentAt, onTold }: { title: string; people: Away
           <li key={person} className="group__item away-person">
             <div className="away-person__main">
               <span className="group__title">{name}</span>
-              <Lines lines={lines} />
+              {lines.length > 0 && <Lines lines={lines} />}
               {sentAt[person] && <span className="reminder-done">✓ {formatDay(taipeiDay(sentAt[person]))}已告訴</span>}
             </div>
             {message && (
@@ -72,15 +72,32 @@ function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (plan: AwayPlan) => vo
   async function told(person: string) {
     try {
       const sent = await awayApi.recordSent(plan.id, person)
-      onSent({ ...plan, sent: [...plan.sent.filter((other) => other.person !== person), sent] })
+      onSent({ ...plan, appointments: plan.appointments.map((visit) => (visitedBy(visit) === person ? { ...visit, moving: true } : visit)), sent: [...plan.sent.filter((other) => other.person !== person), sent] })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
+  const others = awayOtherClients(plan)
+  const optional = others.length > 0 && (
+    <details>
+      <summary>施工中、那幾天沒有約的業主（{others.length}）</summary>
+      <div className="stack">
+        <p className="hint">不一定要告訴，想先說一聲再傳。</p>
+        <People title="想說一聲的業主" people={others} sentAt={sentAt} onTold={told} />
+      </div>
+    </details>
+  )
+
   if (toTell.length + vendors.length + plan.followUps.length === 0) {
-    return <p className="muted">這幾天沒有排工班、沒有約人，也沒有要請的款、到貨或待辦。</p>
+    return (
+      <>
+        <p className="muted">這幾天沒有排工班、沒有約人，也沒有要請的款、到貨或待辦。</p>
+        <ErrorText message={error} />
+        {optional}
+      </>
+    )
   }
   return (
     <div className="stack">
@@ -89,6 +106,7 @@ function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (plan: AwayPlan) => vo
       <People title="業主：約好的、該請款的" people={clients} sentAt={sentAt} onTold={told} />
       <People title="進場的師傅" people={crews} sentAt={sentAt} onTold={told} />
       <People title="會到的貨" people={vendors} sentAt={sentAt} onTold={told} />
+      {optional}
       {plan.followUps.length > 0 && (
         <section className="stack" aria-label="到期的事">
           <h3 className="away-part">到期的事</h3>

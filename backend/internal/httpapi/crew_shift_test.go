@@ -379,6 +379,14 @@ func TestShiftNoticeStaysOnEveryDeviceUntilEveryoneIsTold(t *testing.T) {
 			t.Fatalf("%s visits = %+v", path, got[0].Visits)
 		}
 	}
+	visitOn := shifted.Appointments[0].StartsOn
+	if visits := f.tc.visitsOn(visitOn); len(visits) != 1 || visits[0].Moving {
+		t.Fatalf("before the client was told = %+v", visits)
+	}
+	f.tc.do(http.MethodPost, update, store.ShiftNoticeInput{Key: shifted.Key, Sent: "client"}, http.StatusNoContent, nil)
+	if visits := f.tc.visitsOn(visitOn); !visits[0].Moving {
+		t.Fatalf("the client was told the visit moves, yet %+v", visits)
+	}
 	if got := f.notices(fmt.Sprintf("/api/cases/%d/shift-notices", f.otherID)); len(got) != 0 {
 		t.Fatalf("another case = %+v", got)
 	}

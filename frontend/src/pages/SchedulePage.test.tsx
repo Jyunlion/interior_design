@@ -25,7 +25,7 @@ describe('SchedulePage', () => {
       vi.fn((input: RequestInfo | URL) => {
         urls.push(String(input))
         const visit = { id: 5, caseId: 3, caseName: '陳宅', startsOn: '2026-12-12', startsAt: '10:00', title: '選材', place: '建材行', note: '', createdAt: '' }
-        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : /(shift-notices|away-periods)$/.test(String(input)) ? [] : String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -57,7 +57,7 @@ describe('SchedulePage', () => {
           { date: '2026-12-25', reason: '行憲紀念日' },
           { date: '2026-12-27', reason: '週日' },
         ]
-        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : /(shift-notices|away-periods)$/.test(String(input)) ? [] : String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -93,7 +93,7 @@ describe('SchedulePage', () => {
     ]
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => jsonResponse(String(input).includes('/material-orders') ? { orders: [] } : /shift-notices$|appointments\?|sites\?/.test(String(input)) ? [] : crews)),
+      vi.fn((input: RequestInfo | URL) => jsonResponse(String(input).includes('/material-orders') ? { orders: [] } : /shift-notices$|away-periods$|appointments\?|sites\?/.test(String(input)) ? [] : crews)),
     )
     render(
       <MemoryRouter>
@@ -115,7 +115,7 @@ describe('SchedulePage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(new Response(JSON.stringify(String(input).includes('/material-orders') ? { orders: [] } : String(input).endsWith('/shift-notices') ? [] : String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
+        Promise.resolve(new Response(JSON.stringify(String(input).includes('/material-orders') ? { orders: [] } : /(shift-notices|away-periods)$/.test(String(input)) ? [] : String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
       ),
     )
     render(
@@ -149,6 +149,7 @@ describe('SchedulePage board', () => {
   let later: object[]
   let untold: object[]
   let untoldFails: boolean
+  let away: object[]
   let orders: object[]
   let deliveriesFail: boolean
 
@@ -169,6 +170,9 @@ describe('SchedulePage board', () => {
         }
         if (url.endsWith('/shift-notices')) {
           return untoldFails ? Promise.resolve(new Response('{}', { status: 500 })) : jsonResponse(untold)
+        }
+        if (url.endsWith('/away-periods')) {
+          return jsonResponse(away)
         }
         if (url.includes('/cases/1/shift-undo')) {
           undone.push(JSON.parse(String(init?.body)))
@@ -205,6 +209,7 @@ describe('SchedulePage board', () => {
     later = []
     untold = []
     untoldFails = false
+    away = []
     orders = []
     deliveriesFail = false
   })
@@ -399,6 +404,15 @@ describe('SchedulePage board', () => {
       expect(screen.queryByRole('dialog', { name: '水電・阿明' })).not.toBeInTheDocument()
     })
 
+    it('writes on the four weeks which days the designer is away', async () => {
+      away = [{ id: 1, startsOn: '2027-01-08', endsOn: '2027-01-09', note: '回老家' }]
+      await deskBar()
+      expect(await screen.findByRole('link', { name: '你不在：1/8（五）～1/9（六） ›' })).toHaveAttribute('href', '/studio/days-away')
+      expect(screen.getAllByText('不在')).toHaveLength(2)
+      expect(screen.getByText('你不在')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '陳宅 1/8（五）排工班，你不在' })).toBeInTheDocument()
+    })
+
     it('picks several empty days with Shift and the arrow keys', async () => {
       await deskBar()
       const day = screen.getByRole('link', { name: '陳宅 12/23（三）排工班' })
@@ -409,5 +423,17 @@ describe('SchedulePage board', () => {
       fireEvent.keyDown(day, { key: 'ArrowRight' })
       expect(screen.getByRole('link', { name: '陳宅 12/24（四）排工班' })).toHaveFocus()
     })
+  })
+
+  it('says on the phone board and in the list which days the designer is away', async () => {
+    away = [
+      { id: 1, startsOn: '2026-12-22', endsOn: '2026-12-23', note: '' },
+      { id: 2, startsOn: '2027-03-01', endsOn: '2027-03-02', note: '' },
+    ]
+    show()
+    expect(await screen.findByRole('link', { name: '你不在：12/22（二）～12/23（三） ›' })).toBeInTheDocument()
+    expect(await screen.findAllByText('不在')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '逐日清單' }))
+    expect(screen.getByRole('heading', { name: /12\/22（二）/ })).toHaveTextContent('你不在')
   })
 })

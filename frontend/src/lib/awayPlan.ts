@@ -52,9 +52,13 @@ export function clientAwayMessage(range: DayRange, visits: AwayAppointment[], bi
   return visits.some(({ intakeId }) => intakeId) ? toClient(first.clientName, body) : toCaseClient({ name: first.caseName, clientName: first.clientName }, body)
 }
 
+export function visitedBy({ intakeId, caseId }: Pick<AwayAppointment, 'intakeId' | 'caseId'>): string {
+  return intakeId ? `intake:${intakeId}` : `case:${caseId}`
+}
+
 export function awayClients(plan: AwayPlan): AwayPerson[] {
   const entries = [...plan.appointments.map((visit) => ({ visit, billing: null })), ...plan.installments.map((billing) => ({ visit: null, billing }))]
-  return grouped(entries, ({ visit, billing }) => (visit?.intakeId ? `intake:${visit.intakeId}` : `case:${(visit ?? billing)?.caseId}`)).map(([person, group]) => {
+  return grouped(entries, ({ visit, billing }) => (visit ? visitedBy(visit) : `case:${billing.caseId}`)).map(([person, group]) => {
     const visits = group.flatMap(({ visit }) => visit ?? [])
     const billing = group.flatMap((entry) => entry.billing ?? [])
     const { caseName } = visits[0] ?? billing[0]
@@ -62,12 +66,21 @@ export function awayClients(plan: AwayPlan): AwayPerson[] {
       person,
       name: visits[0]?.intakeId ? `新客 ${caseName}` : `${caseName} 業主`,
       lines: [
-        ...visits.map((visit) => ({ key: `visit-${visit.id}`, text: visitText(visit), to: visitPath(visit) })),
+        ...visits.map((visit) => ({ key: `visit-${visit.id}`, text: `${visitText(visit)}${visit.moving ? '・約新時間' : ''}`, to: visitPath(visit) })),
         ...billing.map((item) => ({ key: `billing-${item.milestoneId}`, text: billingText(item), to: installmentPath(item.caseId, item.milestoneId) })),
       ],
       message: clientAwayMessage(plan, visits, billing),
     }
   })
+}
+
+export function awayOtherClients(plan: AwayPlan): AwayPerson[] {
+  return plan.otherClients.map(({ caseId, caseName, clientName }) => ({
+    person: `case:${caseId}`,
+    name: `${caseName} 業主`,
+    lines: [],
+    message: toCaseClient({ name: caseName, clientName }, `${lead(plan)}，回訊息會比較慢。「${caseName}」的工地照排好的日子進行，有急事請直接打電話給我。`),
+  }))
 }
 
 export function awayCrews(plan: AwayPlan): AwayPerson[] {

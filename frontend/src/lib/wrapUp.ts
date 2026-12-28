@@ -5,6 +5,7 @@ import { fixerName, holdsUpNextCrew, nextCrewText } from './crewFixes.ts'
 import { contentSectionNames } from './crewSections.ts'
 import { scheduledCrewsOnDay } from './crewsOnDay.ts'
 import { addDays, formatDayRange, taipeiDay } from './dateText.ts'
+import { stillOn } from './appointmentDays.ts'
 import { appointmentReminderKey, crewReminderKey } from './dayReminders.ts'
 import { formatMoney, formatNearDateTime, timeInTaipei } from './format.ts'
 import { paidText, whatFor } from './payouts.ts'
@@ -255,7 +256,7 @@ export function wrapUpItems(sources: WrapUpSources, skips: string[]): WrapUpItem
     ...wrapUp.unseenChanges.filter((change) => !reminded.includes(changesKey(change))).map(changesItem),
     ...(wrapUp.crewFixes ?? []).filter((fix) => !canWait(fix, wrapUp.day)).map((fix) => fixItem(fix, wrapUp.day)),
     ...reminders.crews.filter((crew) => (crew.confirmedAt === null || crew.reschedule !== null) && !reminded.includes(crewReminderKey(crew))).map(crewItem),
-    ...reminders.appointments.filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
+    ...stillOn(reminders.appointments).filter((appointment) => !confirmed(appointment) && !reminded.includes(appointmentReminderKey(appointment))).map(appointmentItem),
     ...leaveItems(sources),
     ...wrapUp.payNotices.map(payNoticeItem),
     ...agreements,
@@ -271,7 +272,7 @@ export type FirstThing = { time: string; what: string; place: string; to: string
 export type Tomorrow = { day: string; first: FirstThing | null; others: { key: string; text: string; to: string }[] }
 
 export function tomorrowPlan(visits: AppointmentReminder[], schedule: CrewAssignment[], day: string): Tomorrow {
-  const meetings = visits.filter(({ startsOn }) => startsOn === day).sort((a, b) => (a.startsAt || '99').localeCompare(b.startsAt || '99'))
+  const meetings = stillOn(visits).filter(({ startsOn }) => startsOn === day).sort((a, b) => (a.startsAt || '99').localeCompare(b.startsAt || '99'))
   const crews = scheduledCrewsOnDay(schedule, day).sort((a, b) => Number(b.startsOn === day) - Number(a.startsOn === day))
   const things = [
     ...meetings.map(({ id, intakeId, caseId, caseName, caseAddress, title, startsAt, place }) => ({
