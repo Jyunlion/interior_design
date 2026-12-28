@@ -112,7 +112,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **設計階段**：
   - 需求清單 `client_needs`、`need_landings`（需求接到定案的哪一項）、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，四張清單都有，改過再傳時已讀歸零）。
   - 業主請設計師修改記在 `client_list_asks`（四張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
-  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`、室內門表 `case_doors`、`case_door_confirmations`、`case_door_lists`、冷氣配置表 `case_aircons`、`case_aircon_confirmations`、`case_aircon_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體、燈具、門與冷氣）。
+  - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`（`case_cabinets.holds` 是主要放什麼，配 `case_belongings` 算收納夠不夠；兩者都不給師傅，`case_belongings` 也不給業主）、燈具表 `case_lights`、`case_light_confirmations`、`case_light_lists`、室內門表 `case_doors`、`case_door_confirmations`、`case_door_lists`、冷氣配置表 `case_aircons`、`case_aircon_confirmations`、`case_aircon_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體、燈具、門與冷氣）。
   - 面材表 `case_surfaces`（只存哪一面連到哪一項選材、自己寫的材料、損耗與分出來的塊；面積、狀態讀取時由丈量與選材算，不存）。
   - `design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）。
   - `construction_contracts`（工程合約書，每版一列；`content` 是可編輯的 JSON，`facts` 是傳送時的快照，`signable_from` 是審閱期後可以簽的日期）。鎖版本、收回、停用與提醒和委託單共用 `store/versioned_documents.go`。
@@ -144,7 +144,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **工地**：`site_logs`（`crews` 是當天來的工種，業主看不到，由 `ListProgressSiteLogs` 清掉）→ `photos`（`log_position`、`log_caption` 是日誌裡的順序與說明）。
   - `crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；存的 `starts_on` 是填寫的日子，顯示與計算一律用 `WorkCalendar.CrewEntersOn` 的第一個可施工日，SQL 直接讀排程時用 `crewEntryDayOf`；`work_standards` 是排程當下的施工要求）→。
   - `crew_content_views`（師傅看過的設計師交代、施工要求、開關插座與確認過的櫃體：`shown` 是進場連結上次顯示的，`known` 是師傅按「知道改了哪裡」或回報完工時的，`done` 是回報完工時看過的。內容只由 `store/crew_content.go` 的一段 SQL 組成，要多追蹤一種內容就加在那裡）。
-  - `crew_issues`（現場問題，可連到轉出的待辦與變更單）；`crew_take_overs`（接手前看過了沒，有問題就連到一筆現場問題，存當時看到的檢查項目），各工種要看什麼在 `studio_take_over_checks`。
+  - `crew_issues`（現場問題，可連到轉出的待辦與變更單）；`crew_take_overs`（接手前看過了沒，有問題就連到一筆現場問題，存當時看到的檢查項目），各工種要看什麼在 `studio_take_over_checks`。離場確認在 `site_leave_checks`（一次進場一天一筆，沒有進場的是設計師自己確認），要看什麼在 `studio_leave_checks`；日子用 `domain.ShiftDay`，清晨五點前算前一天。
   - `crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；`missing_answer` 是師傅說明沒拍的原因，`missing_asked_at` 是設計師不同意、請他補拍；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
   - `crew_shifts`（每案只留最近一次「後面的一起順延」改之前的日期，供復原；`notice` 是還沒傳完的通知清單）。順延的預覽與套用是同一個計算：`GET|POST /api/schedule/{id}/shift`，復原是 `POST /api/cases/{id}/shift-undo`。
   - `crew_assignments.designer_memo` 是設計師私下記的一句話，不放進 `CrewAssignment`，因為分享頁也用那個結構。
@@ -171,7 +171,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權；`consent_photos` 是業主勾選的答案，`consent_finish_photos` 為否表示當時的文字只提到前後對照，不能當作完工照的同意）。
   - `punch_items.recheck_photo_id` 是最近一次複驗沒過的照片；`ForClient()` 只多給 `reportedFixed`。
   - 能不能簽驗收由 `domain/work_left.go` 判斷，`construction_finished_at` 也涵蓋當天以前進場或回報的工班；取消的驗收存 `cancelled_acceptances`。驗收分享頁的 `fixedPhotoIds` 只有通過的。
-- **哪天可以搬進來**：`cases.move_in_plan`（JSON）存顯示開關、設計師改的日期、自加項目與業主看過的日期；推算規則在 `domain/move_in.go`，業主看過的日期在回應後由 `httpapi/share.go` 的 `unseenDays` 統一記錄。
+- **哪天可以搬進來**：`cases.move_in_plan`（JSON）存顯示開關、設計師改的日期、自加項目、業主看過的日期與搬家前要辦的事（含打勾）；推算規則在 `domain/move_in.go`，業主看過的日期在回應後由 `httpapi/share.go` 的 `unseenDays` 統一記錄。
 
 ### 業主與分享連結
 
@@ -189,7 +189,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。
   - `portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷；`agreement_draft` 是未發布的同意草稿，不算同意。`portfolio_photos.is_before` 單獨占一個位置＝沒配對的施工前照片。
   - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。`catalog_items` 與 `line_items` 的 `price_set_at`、`cost_set_at` 是單價與成本定下的時間，送出時只學比項目庫新的；寫入報價行一律經 `store/price_dates.go`。批次調價前的數字存在 `catalog_adjustments`（留最近 20 次），復原時略過之後又改過的項目。
-- **單列設定**：`studio_profile`（`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設；施工要求、拍照清單與保養須知的 API 回 `example`，標出和內建內容相同的）。`PATCH /api/studio` 只改有送的欄位，前端一律用它；`PUT` 只留給部署時還開著的舊畫面。
+- **單列設定**：`studio_profile`（`year_goal` 不放進 `Studio`，免得跟著工作室資料出去；`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設；施工要求、拍照清單與保養須知的 API 回 `example`，標出和內建內容相同的）。`PATCH /api/studio` 只改有送的欄位，前端一律用它；`PUT` 只留給部署時還開著的舊畫面。
 - **訊息口氣**：`studio_profile.message_style`（JSON，空字串＝預設）隨 `/api/auth/me` 與登入回應給設計師端，`ForClients` 會清掉；前端存在 `lib/keptStyle.ts`。
 - **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。改丈量、面材、插座或報價內容時 `TestQuotedQuantitiesMatchTheDesign` 會比對數量；改平面圖要同步 `content.go` 的圖釘座標。
 - **確認紀錄**：`store/case_history*.go` 由既有表整理，沒有事件表。新增業主可確認的單據時要一起加進去；私下內容只放 `crewName`、`privateNote`，列印不讀。
@@ -285,4 +285,4 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 | 2026-12-19 | 報價單 Excel 在後端用 excelize（BSD-3）產生，獨立 `quotexlsx` 套件 | 前端 SheetJS、CSV | 不加前端 bundle、可設格式與列印設定；輸入結構沒有成本欄位 | 新增 Go 依賴 excelize v2 |
 | 2026-12-22 | 圖面檢查只走 Claude（Opus 5.6，擁有者指定），獨立 `drawingreview` 套件 | 沿用 LINE 整理的 Gemini 優先順序、併進 `linechat` | 業主圖面不進 Gemini 免費層；兩個功能的模型與提示詞各自調整 | 測試站也要帶 `ANTHROPIC_API_KEY` |
 | 2026-12-22 | 工作室標誌存在資料庫（`studio_logo`，縮到 512px 以內），用公開的 `/api/studio-logo/{version}` 提供 | 跟照片一樣放 `blob.Store` | 只有一張小圖；完整備份與還原自動包含，照片清理碰不到；版本是隨機 token，換圖就換網址，可以永久快取 | 每日備份檔大一點；其他圖片仍走 `blob.Store` |
-| 2026-12-23 | 前端用自己的 `GuardedRouter`（包 react-router 的 `Router`），換頁前先問沒存的字 | react-router data router 的 `useBlocker` | data router 讓入口 JS 超過 250 kB 上限 | 升級 react-router 要看 `GuardedRouter.test.tsx`（用到 `UNSAFE_createBrowserHistory`） |
+| 2026-12-23 | 前端用自己的 `GuardedRouter`（包 react-router 的 `Router`），換頁前先問沒存的字；離開一頁後，那一頁留下的 `navigate` 就失效 | react-router data router 的 `useBlocker` | data router 讓入口 JS 超過 250 kB 上限 | 升級 react-router 要看 `GuardedRouter.test.tsx`（用到 `UNSAFE_createBrowserHistory`） |
