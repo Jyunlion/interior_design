@@ -84,14 +84,14 @@ type activeCase struct {
 
 func (s *Store) SiteMaterials(ctx context.Context) (SiteMaterials, error) {
 	var found SiteMaterials
-	var ordering orderingWork
+	var unordered []unorderedSelection
 	var cases map[int64]activeCase
 	selections, decisions := byCase[Selection]{}, newSelectionDecisions()
 	var crews orderingWork
 	err := s.concurrently(ctx,
 		func(ctx context.Context) (err error) { found.Orders, err = s.OpenMaterialOrders(ctx); return err },
 		func(ctx context.Context) (err error) {
-			ordering, err = s.loadOrderingWork(ctx, everyRealCase, awaitingCrews)
+			unordered, err = s.selectionsNobodyOrdered(ctx, everyRealCase)
 			return err
 		},
 		func(ctx context.Context) (err error) { cases, err = s.activeCasesByID(ctx); return err },
@@ -107,8 +107,9 @@ func (s *Store) SiteMaterials(ctx context.Context) (SiteMaterials, error) {
 		return SiteMaterials{}, err
 	}
 	today := s.today()
-	found.ToOrder = ordering.openSelectionsToOrder(cases, today)
 	decisions.work = crews
+	crews.Selections = unordered
+	found.ToOrder = crews.openSelectionsToOrder(cases, today)
 	found.Undecided, found.SelectionLinks = undecidedMaterials(selections, decisions, cases, today)
 	for i := range found.ClientItems {
 		item := &found.ClientItems[i]
@@ -192,7 +193,7 @@ func (s *Store) crewStartsOfActiveCases(ctx context.Context) (orderingWork, erro
 	err := s.db.QueryRowContext(ctx, `SELECT (SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', `+crewEntryDayOf("ka")+`)) AS TEXT)
 		FROM `+siteVisits+` ka JOIN `+realCases+` c ON c.id = ka.case_id WHERE ka.done_at IS NULL AND c.archived_at IS NULL), CAST(`+libraryLeadTimes+` AS TEXT),
 		(SELECT CAST(json_agg(`+placementOf("placed")+`) AS TEXT) FROM `+realCases+` placed WHERE placed.archived_at IS NULL AND placed.accepted_at IS NULL
-			AND EXISTS (SELECT 1 FROM material_selections waiting WHERE waiting.case_id = placed.id AND waiting.status IN (?, ?)))`, SelectionDraft, SelectionRejected).Scan(&starts, &materials, &placements)
+			AND EXISTS (SELECT 1 FROM material_selections chosen WHERE chosen.case_id = placed.id))`).Scan(&starts, &materials, &placements)
 	if err != nil {
 		return orderingWork{}, fmt.Errorf("load crew starts of active cases: %w", err)
 	}

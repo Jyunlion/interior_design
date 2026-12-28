@@ -139,6 +139,20 @@ func TestWithOffDatesAddsNoticeDaysWithoutOverridingExistingReasons(t *testing.T
 	}
 }
 
+func TestWithOffDatesWithoutDaysKeepsTheCalendar(t *testing.T) {
+	base := NewWorkCalendar([]int{0}, false, []string{"2027-03-03"})
+	if same := base.WithOffDates(nil); !slices.Equal(same.OffDates, base.OffDates) || !slices.Equal(same.OffWeekdays, base.OffWeekdays) {
+		t.Fatalf("calendar changed without days to add: %v", same)
+	}
+	unsorted := WorkCalendar{OffDates: []OffDay{{Date: "2027-03-04"}, {Date: "2027-03-03"}}}
+	if sorted := unsorted.WithOffDates(nil).OffDates; sorted[0].Date != "2027-03-03" || unsorted.OffDates[0].Date != "2027-03-04" {
+		t.Fatalf("sorted = %v, original = %v", sorted, unsorted.OffDates)
+	}
+	if none := (WorkCalendar{}).WithOffDates(nil).OffDates; none == nil {
+		t.Fatal("a calendar without off days must still answer an empty list")
+	}
+}
+
 func TestCrewOffDaysBetweenLetsSundayWorkOverrideOnlyWeeklySunday(t *testing.T) {
 	calendar := NewWorkCalendar([]int{0}, false, []string{"2026-12-28"})
 	all := calendar.CrewOffDaysBetween("2026-12-24", "2026-12-28", false)

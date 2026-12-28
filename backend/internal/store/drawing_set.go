@@ -101,9 +101,10 @@ const listedLine = `NOT (listed.added_by_client AND listed.needs_review)`
 
 var drawingSetFields = `'choices', cases.drawing_set,
 	'quoted', (SELECT json_agg(json_build_object('trade', work.trade, 'name', work.name) ORDER BY work.first_line) FROM (
-		SELECT li.trade, li.name, MIN(li.id) AS first_line FROM line_items li
-		WHERE (li.owner_kind = '` + string(ownerQuote) + `' AND li.owner_id = (SELECT q.id FROM quotes q WHERE q.case_id = cases.id ORDER BY q.status = '` + string(QuoteConfirmed) + `' DESC, q.version DESC LIMIT 1))
-			OR (li.owner_kind = '` + string(ownerChangeOrder) + `' AND li.owner_id IN (SELECT o.id FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderApproved) + `'))
+		SELECT li.trade, li.name, MIN(li.id) AS first_line FROM (
+			(SELECT '` + string(ownerQuote) + `' AS kind, q.id FROM quotes q WHERE q.case_id = cases.id ORDER BY q.status = '` + string(QuoteConfirmed) + `' DESC, q.version DESC LIMIT 1)
+			UNION ALL SELECT '` + string(ownerChangeOrder) + `', o.id FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderApproved) + `'
+		) agreed JOIN line_items li ON li.owner_kind = agreed.kind AND li.owner_id = agreed.id
 		GROUP BY li.trade, li.name HAVING SUM(li.quantity_milli) > 0) work),
 	'drawings', (SELECT json_agg(json_build_object('groupId', d.group_id, 'title', d.title, 'trades', d.trades, 'createdAt', d.created_at) ORDER BY d.title, d.group_id)
 		FROM case_documents d WHERE d.case_id = cases.id AND d.category = '` + string(DocumentDrawing) + `'

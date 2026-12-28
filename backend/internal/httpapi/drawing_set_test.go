@@ -159,6 +159,19 @@ func TestDrawingSetReadsTheLatestQuoteAndSignedChanges(t *testing.T) {
 	c.wantSheets(c.set(), "天花燈具圖 missing 木作工程 2026-12-28", "油漆色號 listed 油漆 2027-01-28")
 }
 
+func TestDrawingSetCountsOnlySignedChangesOfItsOwnCase(t *testing.T) {
+	t.Parallel()
+	c := newDrawingSetCase(t)
+	ceiling := item("木作", "平釘天花板", "坪", 1000, 4000)
+	c.decidedChangeOrder(c.newCase("隔壁棟"), "加做天花板", "別的案子", true, ceiling)
+	c.decidedChangeOrder(c.id, "加做天花板", "還沒簽", false, ceiling)
+	c.wantSheets(c.set())
+	c.decidedChangeOrder(c.id, "加做天花板", "業主簽了", true, ceiling)
+	c.wantSheets(c.set(), "天花燈具圖 missing")
+	c.decidedChangeOrder(c.id, "取消天花板", "業主不做了", true, item("木作", "平釘天花板", "坪", -1000, 4000))
+	c.wantSheets(c.set())
+}
+
 func (tc *testClient) sendsDrawingsOnLine(caseID int64) {
 	tc.t.Helper()
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/drawing-set/reminder", caseID), store.DrawingReminderInput{Off: true}, http.StatusOK, nil)
