@@ -4845,7 +4845,7 @@ export type WeeklyReport = WeeklyReportText & { id: number; weekNo?: number; fro
 
 export type WeeklyPhotoChoice = { photoId: number; takenOn: string; spot?: string; beforePhotoId?: number; beforeTakenOn?: string; saved?: boolean }
 
-export type WeeklyReports = { from: string; to: string; weekNo?: number; off?: boolean; photos: WeeklyPhotoChoice[]; draft: WeeklyReport | null; sent: WeeklyReport[] }
+export type WeeklyReports = { from: string; to: string; weekNo?: number; off?: boolean; photos: WeeklyPhotoChoice[]; crewPhotos?: WeeklyPhotoChoice[]; draft: WeeklyReport | null; sent: WeeklyReport[] }
 
 export type WeeklyReportState = { due?: boolean; lastSentOn?: string; opened?: boolean }
 

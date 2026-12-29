@@ -4,7 +4,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import { formatDay } from '../../lib/dateText.ts'
 
-type Props = { caseId: number; choices: WeeklyPhotoChoice[]; from: string; today: string; used: number[]; onPick: (choice: WeeklyPhotoChoice) => void; onClose: () => void }
+type Props = { caseId: number; choices: WeeklyPhotoChoice[]; crewPhotos?: WeeklyPhotoChoice[]; from: string; today: string; used: number[]; onPick: (choice: WeeklyPhotoChoice) => void; onClose: () => void }
 
 function Choices({ title, choices, onPick }: Pick<Props, 'choices' | 'onPick'> & { title: string }) {
   if (choices.length === 0) {
@@ -24,10 +24,11 @@ function Choices({ title, choices, onPick }: Pick<Props, 'choices' | 'onPick'> &
   )
 }
 
-function WeekPhotoSheet({ caseId, choices, from, today, used, onPick, onClose }: Props) {
+function WeekPhotoSheet({ caseId, choices, crewPhotos = [], from, today, used, onPick, onClose }: Props) {
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => close.current?.focus(), [])
-  const open = choices.filter(({ photoId }) => !used.includes(photoId))
+  const unused = ({ photoId }: WeeklyPhotoChoice) => !used.includes(photoId)
+  const open = choices.filter(unused)
   return (
     <>
       <button type="button" className="sheet-backdrop" aria-label="關閉選照片" onClick={onClose} />
@@ -41,6 +42,7 @@ function WeekPhotoSheet({ caseId, choices, from, today, used, onPick, onClose }:
         <PhotoUploader caseId={caseId} addLabel="上傳照片" inputLabel="上傳本週進度的照片" waitingAction="放進本週進度" onUploaded={(photoId) => onPick({ photoId, takenOn: today })} />
         <Choices title="這週" choices={open.filter(({ takenOn }) => takenOn >= from)} onPick={onPick} />
         <Choices title="更早" choices={open.filter(({ takenOn }) => takenOn < from)} onPick={onPick} />
+        <Choices title="師傅完工時拍的" choices={crewPhotos.filter(unused)} onPick={onPick} />
       </section>
     </>
   )

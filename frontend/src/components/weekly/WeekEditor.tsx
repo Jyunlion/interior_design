@@ -161,7 +161,7 @@ function WeekEditor({ desk, onOpen, onSend }: Props) {
         </button>
       </ActionBar>
       {choosing !== null && (
-        <WeekPhotoSheet caseId={caseData.id} choices={weekly.photos} from={report.from} today={report.to} used={photos.map(({ photoId }) => photoId)} onPick={pick} onClose={() => setChoosing(null)} />
+        <WeekPhotoSheet caseId={caseData.id} choices={weekly.photos} crewPhotos={weekly.crewPhotos} from={report.from} today={report.to} used={photos.map(({ photoId }) => photoId)} onPick={pick} onClose={() => setChoosing(null)} />
       )}
     </form>
   )
