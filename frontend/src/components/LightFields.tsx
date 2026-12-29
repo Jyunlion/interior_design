@@ -104,7 +104,7 @@ function LightFields({ value, purposeRef, onChange }: Props) {
         <div className="stack">
           <TextField label="型號" max={maxLightModel} value={value.model} placeholder="例：舞光 9W 可調角度" onChange={(model) => onChange({ ...value, model })} />
           <TextField label="開孔尺寸" max={maxLightHole} value={value.hole} placeholder="例：9.5 公分" onChange={(hole) => onChange({ ...value, hole })} />
-          <TextField label="備註（業主和師傅都看得到）" max={maxLightNote} value={value.note} placeholder="例：可調光、黑色燈框" onChange={(note) => onChange({ ...value, note })} />
+          <TextField label="備註" seenBy="both" max={maxLightNote} value={value.note} placeholder="例：可調光、黑色燈框" onChange={(note) => onChange({ ...value, note })} />
         </div>
       </details>
     </>

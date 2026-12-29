@@ -2,6 +2,12 @@
   flex: none;
 }
 
+.need-spaces__ask {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
 .need-badge {
   display: inline-block;
   padding: 1px 8px;

@@ -10,6 +10,7 @@ import NeedFields from './NeedFields.tsx'
 import NeedLandings, { type LandingCalls } from './NeedLandings.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
 import SheetRow from './sheet/SheetRow.tsx'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   need: Need
@@ -130,7 +131,9 @@ function NeedPanel({ need, spaces, things, landing, confirmed, onStatus, onSave,
       {mode === 'skip' ? (
         <>
           <label className="field">
-            <span>{skippedLabel(need)}的原因（業主看得到）</span>
+            <span>{skippedLabel(need)}的原因
+              <SeenBy who="client" />
+            </span>
             <input
               className="input"
               maxLength={maxNeedText}

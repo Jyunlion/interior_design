@@ -84,7 +84,7 @@ function NeedComposer({ needs, spaces, space: opened, onAdd }: Props) {
         }}
       />
       <ErrorText message={error} />
-      <button type="submit" className="button button--secondary" disabled={busy}>
+      <button type="submit" className="button button--primary" disabled={busy}>
         加入清單
       </button>
       <p role="status" className="list-added">

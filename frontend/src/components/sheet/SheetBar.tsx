@@ -18,7 +18,7 @@ function SheetBar({ name, children }: Props) {
     <ActionBar>
       {listed.length > 0 && <ItemActionsMenu label={`更多：${name}`} text="更多" actions={listed} />}
       {main.map(({ id, label, disabled, onSelect }) => (
-        <button key={id} type="button" className="button button--primary" disabled={disabled} onClick={onSelect}>
+        <button key={id} type="button" className="button button--secondary" disabled={disabled} onClick={onSelect}>
           {label}
         </button>
       ))}

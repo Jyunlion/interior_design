@@ -14,6 +14,11 @@ function SpacePicker({ value, spaces, onChange }: { value: string | null; spaces
 
   return (
     <>
+      {value === null && (
+        <p className="need-spaces__ask" aria-hidden="true">
+          哪一間？
+        </p>
+      )}
       <div className="chip-row need-spaces" role="group" aria-label="空間">
         {listed.map((space) => (
           <button

@@ -74,21 +74,23 @@ function SpecComposer<T extends Spec>({ name, formName, thing, kindMissing, take
           change(moved({ ...draft, space: space ?? '' }, chosen), touched)
         }}
       />
-      <form
-        ref={form}
-        className="stack"
-        aria-label={formName}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void add()
-        }}
-      >
-        {fields({ ...draft, space: space ?? '' }, (value) => change(value, true))}
-        <ErrorText message={error} />
-        <button type="submit" className="button button--secondary" disabled={busy}>
-          加入清單
-        </button>
-      </form>
+      {space !== null && (
+        <form
+          ref={form}
+          className="stack"
+          aria-label={formName}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void add()
+          }}
+        >
+          {fields({ ...draft, space }, (value) => change(value, true))}
+          <ErrorText message={error} />
+          <button type="submit" className="button button--primary" disabled={busy}>
+            加入清單
+          </button>
+        </form>
+      )}
       <p role="status" className="list-added">
         {added}
       </p>

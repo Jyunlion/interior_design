@@ -7,6 +7,7 @@ import DoorComposer from './DoorComposer.tsx'
 import LightComposer from './LightComposer.tsx'
 import NeedComposer from './NeedComposer.tsx'
 import OutletComposer from './OutletComposer.tsx'
+import { doorOpenings } from '../lib/doors.ts'
 
 const spaces = ['客廳', '主臥', '廚房']
 
@@ -57,5 +58,32 @@ describe('adding to a list while the previous item is still being saved', () => 
     await finish()
     expect(field()).toHaveValue('')
     expect(pressed('客廳')).toBe('true')
+  })
+})
+
+describe('starting a list from its first question', () => {
+  it.each(composers.filter(({ name }) => name !== '需求清單'))('$name asks for the room before anything else', ({ show }) => {
+    render(<MemoryRouter>{show(async () => true)}</MemoryRouter>)
+    expect(screen.getByText('哪一間？')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '加入清單' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '主臥' }))
+    expect(screen.queryByText('哪一間？')).toBeNull()
+    expect(screen.getByRole('button', { name: '加入清單' })).toBeVisible()
+  })
+
+  it('draws every way a door can open and every cabinet height, without a sentence about where to stand', () => {
+    const { container, unmount } = render(<MemoryRouter><DoorComposer doors={[]} doorways={[]} spaces={spaces} onAdd={async () => true} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: '主臥' }))
+    for (const { opening, swings } of doorOpenings) {
+      fireEvent.click(screen.getByRole('button', { name: opening }))
+      const ways = within(screen.getByRole('group', { name: '往哪邊開' }))
+      const drawings = swings.map((swing) => ways.getByRole('button', { name: swing }).querySelector('svg')?.innerHTML)
+      expect(new Set(drawings).size).toBe(swings.length)
+    }
+    expect(container).not.toHaveTextContent('站在門外')
+    unmount()
+    render(<MemoryRouter><CabinetComposer cabinets={[]} spaces={spaces} onAdd={async () => true} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: '主臥' }))
+    expect(screen.getByRole('group', { name: '櫃型' }).querySelectorAll('svg')).toHaveLength(4)
   })
 })

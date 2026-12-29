@@ -5,6 +5,7 @@ import { kilowatts } from '../lib/airconUnits.ts'
 import { loadOf, otherRooms, rangeText, readKilowatts, roomsIn, sizesToOffer, toggledRoom, type AirconLoad } from '../lib/airconLoad.ts'
 import AirconLoadNote from './AirconLoadNote.tsx'
 import CountStepper from './CountStepper.tsx'
+import { DrainPicture } from './SpecPictures.tsx'
 import { Chip, CommonText, KindPicker, Picks, TextField } from './SpecPickers.tsx'
 import '../styles/aircons.css'
 
@@ -20,7 +21,7 @@ function HeatPicks({ value, areas, onChange }: Props) {
   return (
     <>
       <p id={id} className="cabinet-label">
-        這個空間有沒有（沒有就不用點）
+        這個空間有
       </p>
       <div className="cabinet-picks" role="group" aria-labelledby={id}>
         <Chip active={value.westSun} onPick={() => onChange({ ...value, westSun: !value.westSun })}>
@@ -88,19 +89,18 @@ function AirconFields({ value, areas, onChange }: Props) {
     <>
       <KindPicker title="室內機種類" kinds={airconKinds} value={value.kind} max={maxAirconKind} placeholder="例：吊掛式、移動式" onChange={(kind) => onChange(withAirconKind(value, kind))} />
       <HeatPicks value={value} areas={areas} onChange={onChange} />
-      {load ? <AirconLoadNote load={load} word="估算" tone="enough" text={`大約要 ${rangeText(load)}`} /> : <p className="hint">量了這個空間的長寬，這裡會估大概要多大。</p>}
+      {load ? <AirconLoadNote load={load} word="估算" tone="enough" text={`大約要 ${rangeText(load)}`} /> : <p className="hint">量了長寬就會估要多大</p>}
       <CapacityField value={value.coolingW} load={load} onChange={(coolingW) => onChange({ ...value, coolingW })} />
       <CommonText label="室內機位置" name="常見室內機位置" options={commonPlaces} max={maxAirconPlace} value={value.place} placeholder="例：床尾上方、避開直吹床頭" onChange={(place) => onChange({ ...value, place })} />
       {split && (
         <>
           <CommonText label="室外機位置" name="常見室外機位置" options={commonOutdoors} max={maxAirconText} value={value.outdoor} placeholder="例：後陽台女兒牆上" onChange={(outdoor) => onChange({ ...value, outdoor })} />
-          <Picks label="排水" className="aircon-picks" options={airconDrains} value={value.drain} onPick={(drain) => onChange({ ...value, drain })} />
-          <p className="hint">水管能一路往下斜就用自然排水；斜不下去才裝排水器，會有一點聲音，也要留維修的地方。</p>
+          <Picks label="排水" options={airconDrains} value={value.drain} picture={(drain) => <DrainPicture drain={drain} />} onPick={(drain) => onChange({ ...value, drain })} />
         </>
       )}
       <Picks label="電源" className="aircon-picks" options={airconPowers} value={value.power} onPick={(power) => onChange({ ...value, power })} />
       <CountStepper label="一樣的有幾台" count={value.quantity} unit="台" max={maxAirconQuantity} fewer="少一台" more="多一台" onChange={(quantity) => onChange({ ...value, quantity })} />
-      <TextField label="備註（選填，業主和師傅都看得到）" max={maxAirconNote} value={value.note} placeholder="例：品牌型號、管線走天花、留維修孔" onChange={(note) => onChange({ ...value, note })} />
+      <TextField label="備註（選填）" seenBy="both" max={maxAirconNote} value={value.note} placeholder="例：品牌型號、管線走天花、留維修孔" onChange={(note) => onChange({ ...value, note })} />
     </>
   )
 }

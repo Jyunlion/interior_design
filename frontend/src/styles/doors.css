@@ -1,14 +1,3 @@
-.door-swings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.door-swings .chip-link {
-  justify-content: center;
-  padding-inline: 4px;
-}
-
 .door-sizes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
