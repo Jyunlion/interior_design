@@ -5,6 +5,7 @@
 }
 
 .money-switch__side {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -24,12 +25,33 @@
 }
 
 .money-switch__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
   font-size: 0.875rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-.money-switch__total {
-  font-size: 1.125rem;
+.money-switch__title > .badge {
+  padding-inline: 7px;
+}
+
+.money-switch__first {
+  font-size: min(1.25rem, 12.2cqi);
+}
+
+.money-switch__rest {
+  display: grid;
+  padding-top: 4px;
+}
+
+.money-switch__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .owed-group > .section-title {
@@ -146,9 +168,8 @@
 }
 
 @media screen and (min-width: 1024px) {
-  .money-switch {
-    grid-template-columns: repeat(2, minmax(0, 260px));
-    margin-top: 12px;
+  .money-switch__rest {
+    max-width: 200px;
   }
 
   .money-kept {

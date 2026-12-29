@@ -259,8 +259,8 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
-          <MoneySwitch shown={shown} overview={overview} today={today} />
           <div className="desk__main money-desk">
+            <MoneySwitch shown={shown} overview={overview} today={today} />
             <div className="stack" hidden={shown !== 'collect'}>
               <MoneyToCollect
                 groups={owedGroups(overview.receivables)}

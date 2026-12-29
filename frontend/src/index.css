@@ -215,14 +215,8 @@ a {
   display: none;
 }
 
-.ledger-export,
 .field-action {
   align-self: end;
-}
-
-.ledger-export.is-disabled {
-  opacity: 0.5;
-  pointer-events: none;
 }
 
 .field {

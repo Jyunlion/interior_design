@@ -13,7 +13,9 @@ import { movedIds } from '../lib/beforeAfter.ts'
 import { seenText, workFacts, workStatus } from '../lib/portfolio.ts'
 import { newWorkPath, workPath } from '../lib/portfolioPlaces.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/inspirations.css'
+import '../styles/library-bar.css'
 import '../styles/portfolio.css'
 import { thumbUrl } from '../api/fileUrls.ts'
 import { errorMessage } from '../api/request.ts'
@@ -64,6 +66,7 @@ function PortfolioPage() {
   const sendingTo = params.get('send')
   const [notice, setNotice] = useState(state?.notice ?? '')
   const [ordering, setOrdering] = useState(false)
+  const wide = useWideScreen()
   const [error, setError] = useState('')
   const works = portfolio.value?.works ?? []
   const limit = portfolio.value?.limit ?? 0
@@ -101,10 +104,19 @@ function PortfolioPage() {
   }
 
   const add = (
-    <Link className={shown > 0 ? 'button button--quiet button--small' : 'button button--primary inspirations__add'} to={newWorkPath}>
+    <Link className={`button ${shown > 0 ? 'button--quiet button--small' : 'button--primary'}`} to={newWorkPath}>
       ＋ 新作品
     </Link>
   )
+
+  const mainAction =
+    shown > 0 ? (
+      <button type="button" className={`button button--primary${wide ? ' button--small' : ''}`} onClick={() => openSending('new')}>
+        傳作品集
+      </button>
+    ) : (
+      works.length < limit && add
+    )
 
   return (
     <main className="page page--with-bar page--wide inspirations">
@@ -134,6 +146,7 @@ function PortfolioPage() {
                   </button>
                 )}
                 {!ordering && shown > 0 && works.length < limit && add}
+                {!ordering && wide && mainAction}
               </span>
             </div>
             <ul className="work-cards" aria-label="作品">
@@ -155,15 +168,10 @@ function PortfolioPage() {
             </ul>
           </div>
         )}
-        {portfolio.value && works.length === 0 && <EmptySketch title="還沒有作品"><SketchTiles tiles={sampleTiles} /></EmptySketch>}
+        {portfolio.value && works.length === 0 && <EmptySketch title="還沒有作品" action={add}><SketchTiles tiles={sampleTiles} /></EmptySketch>}
         {portfolio.value && <Sends portfolio={portfolio.value} onOpen={openSending} />}
       </div>
-      {portfolio.value && shown === 0 && works.length < limit && add}
-      {shown > 0 && !ordering && (
-        <button type="button" className="button button--primary inspirations__add" onClick={() => openSending('new')}>
-          傳作品集
-        </button>
-      )}
+      {!wide && works.length > 0 && !ordering && mainAction && <div className="library-bar">{mainAction}</div>}
       <AppNav />
       {sendingTo !== null && <SendPortfolio key={sendingTo} to={sendingTo === 'new' ? undefined : Number(sendingTo)} onSent={portfolio.reload} onClose={closeSending} />}
     </main>
