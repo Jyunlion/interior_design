@@ -22,6 +22,17 @@ export function districtHome(address: string): string {
   return district ? `${district}住宅` : ''
 }
 
+const shortestAddress = 7
+
+function areaOf(address: string): string {
+  const text = address.trim()
+  return /^\p{Script=Han}{2}[市縣]/u.exec(text)?.[0] ?? (text.length <= shortestAddress ? text : '')
+}
+
+export function autoCaseName({ clientName = '', address = '' }: Partial<Pick<CaseInput, 'clientName' | 'address'>>): string {
+  return districtHome(address) || [areaOf(address), clientName.trim()].filter(Boolean).join(' ')
+}
+
 export type CrewCaseName = { suggestion: string }
 
 export function clientInCaseName({ name = '', clientName = '', address = '' }: Partial<Pick<CaseInput, 'name' | 'clientName' | 'address'>>): CrewCaseName | null {

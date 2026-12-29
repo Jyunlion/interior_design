@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, waitFor, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
@@ -653,6 +653,27 @@ describe('CaseFormPage', () => {
     expect(place(/^工地須知/).closest('details')).not.toHaveAttribute('open')
   })
 
+  it('names the case after the area and the client when she leaves the name empty', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(new Response(JSON.stringify({ id: 5 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return new Promise(() => {})
+      }),
+    )
+    renderForm('/cases/new')
+    fireEvent.change(screen.getByLabelText('業主姓名'), { target: { value: '陳小姐' } })
+    fireEvent.change(screen.getByLabelText('地址'), { target: { value: '板橋' } })
+    expect(screen.getByLabelText('案件名稱')).toHaveAttribute('placeholder', '不填就叫「板橋 陳小姐」')
+    expect(screen.getByText('師傅也看得到案名，裡面有業主的稱呼。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    await waitFor(() => expect(bodies[0]).toMatchObject({ name: '板橋 陳小姐', clientName: '陳小姐' }))
+  })
+
   it('names the case after its district until the designer names it', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     renderForm('/cases/new')
@@ -717,7 +738,7 @@ describe('CaseFormPage', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     renderForm('/cases/new')
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
-    expect(await screen.findByText('請填寫案件名稱')).toBeInTheDocument()
+    expect(await screen.findByText('填業主姓名或地址，或取一個案件名稱')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /^案件名稱/ })).toHaveFocus()
   })
 })
