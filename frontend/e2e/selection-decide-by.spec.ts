@@ -29,7 +29,7 @@ test('the client is told when to decide each selection, sees the day move with t
   const movedDay = dayText(taipeiDaysFromToday(5))
   const ownDay = dayText(taipeiDaysFromToday(4))
   const { client, clientPage, clientFailures } = await openClient(browser)
-  const items = clientPage.getByRole('group')
+  const items = clientPage.getByRole('group', { name: /請/ })
   const todo = clientPage.getByRole('region', { name: /待您處理/ }).getByRole('link', { name: /確認選材/ })
 
   await test.step('the client sees the day on both pages, dated items first', async () => {
