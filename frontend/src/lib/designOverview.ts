@@ -239,7 +239,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
       title: '見面與約定',
       rows: [
         ...askFirst,
-        { key: 'meetings', title: '會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
+        { key: 'meetings', title: '見面與會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
         { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => agreementState(loaded, summary.openAgreementQuestions ?? 0)) },
         { key: 'steps', title: '設計時程', opens: { tab: 'design-steps' }, ...read((loaded) => stepsState(loaded, today)) },
       ],

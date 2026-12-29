@@ -9,7 +9,7 @@ export const caseTabs = [
 export type CaseTabKey = (typeof caseTabs)[number]['key']
 
 export const designViews = [
-  { key: 'meetings', label: '會議紀錄' },
+  { key: 'meetings', label: '見面與會議紀錄' },
   { key: 'design-agreement', label: '設計委託' },
   { key: 'design-steps', label: '設計時程' },
   { key: 'proposals', label: '設計提案' },

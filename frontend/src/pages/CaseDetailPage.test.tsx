@@ -691,12 +691,12 @@ describe('CaseDetailPage', () => {
     )
     expect(await screen.findByRole('tab', { name: '設計', selected: true })).toBeInTheDocument()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['設計', '報價變更', '帳務', '工地', '驗收'])
-    fireEvent.click(await screen.findByRole('button', { name: /^會議紀錄/ }))
-    expect(await screen.findByRole('heading', { name: '會議紀錄' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^見面與會議紀錄/ }))
+    expect(await screen.findByRole('heading', { name: '見面與會議紀錄' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '設計', selected: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '設計' }))
     expect(await screen.findByRole('region', { name: '見面與約定' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '會議紀錄' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '見面與會議紀錄' })).toBeNull()
   })
 
   it('opens the agreements once a quote is signed, on the change orders when the tab is picked', async () => {
