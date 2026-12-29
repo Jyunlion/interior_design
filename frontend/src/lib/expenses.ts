@@ -176,21 +176,23 @@ export function duePayableText(payable: Payable, today: string): string {
   return `預計 ${monthDay(expectedPayOn)}、${late > 0 ? `已過 ${late} 天` : '就是今天'}`
 }
 
-export type CostVarianceRow = { trade: string; estimatedCost: number; spent: number; difference: number; missingCost: number; over: boolean }
+export type CostVarianceRow = { trade: string; estimatedCost: number; spent: number; difference: number; missingCost: number; over: boolean; waiting: boolean }
 
 export type CostVariance = { rows: CostVarianceRow[]; total: CostVarianceRow }
 
-function varianceRow(trade: string, estimatedCost: number, spent: number, missingCost: number): CostVarianceRow {
+function varianceRow(trade: string, estimatedCost: number, spent: number, missingCost: number, waiting: boolean): CostVarianceRow {
   const difference = spent - estimatedCost
-  return { trade, estimatedCost, spent, difference, missingCost, over: missingCost === 0 && difference > 0 }
+  return { trade, estimatedCost, spent, difference, missingCost, over: missingCost === 0 && difference > 0, waiting: waiting && difference < 0 }
 }
 
 export const costVarianceAnchor = 'cost-variance'
 
-export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'>[]): CostVariance {
-  const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))
+type VarianceTrade = Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'> & Partial<Pick<TradeProfit, 'pendingClaims' | 'agreedLeft'>>
+
+export function costVariance(trades: VarianceTrade[]): CostVariance {
+  const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost, t.spent === 0 || (t.pendingClaims ?? 0) + (t.agreedLeft ?? 0) > 0))
   const sum = (pick: (row: CostVarianceRow) => number) => rows.reduce((total, row) => total + pick(row), 0)
-  return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost)) }
+  return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost), rows.some((r) => r.waiting)) }
 }
 
 export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; overCost: boolean }
@@ -224,6 +226,16 @@ export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTot
   return { ...totals, ...margins }
 }
 
+export type FinishedMargin = { complete: boolean; margin: Margin; waiting: number; unrecordedTrades: string[] }
+
+type Finished = { expenseTotal: number; finishedCost?: number; unrecordedTrades?: string[]; atMost?: boolean }
+
+export function finishedMargin(revenue: number, { expenseTotal, finishedCost = expenseTotal, unrecordedTrades = [], atMost = false }: Finished): FinishedMargin {
+  return { complete: finishedCost <= expenseTotal && unrecordedTrades.length === 0 && !atMost, margin: grossMargin(revenue, finishedCost), waiting: finishedCost - expenseTotal, unrecordedTrades }
+}
+
+export const unfinishedMarginLabel = '毛利（支出還沒記齊）'
+
 export type MarginRow = { note: string; figure: ExpectedMargin | null }
 
 function missingCostNote({ unknownTrades, materialTrades = [] }: Pick<CaseMargin, 'unknownTrades' | 'materialTrades'>): string {
@@ -237,6 +249,10 @@ export function marginRow(margin: CaseMargin): MarginRow {
   const revenue = margin.contractTotal - (margin.contractTax ?? 0)
   if (!margin.completed) {
     return { note: ['預估毛利', missingCostNote(margin)].filter(Boolean).join('・'), figure: expectedMargin(revenue, margin.expectedCost, margin.atMost ?? false) }
+  }
+  const finished = finishedMargin(revenue, margin)
+  if (!finished.complete) {
+    return { note: ['支出還沒記齊', missingCostNote({ ...margin, unknownTrades: 0 })].filter(Boolean).join('・'), figure: { amount: finished.margin.amount, percent: null, atMost: false } }
   }
   const quoted = expectedMargin(revenue, margin.estimatedCost, (margin.missingCostItems ?? 0) > 0)
   const comparison = missingCostNote({ ...margin, unknownTrades: 0 }) || (quoted?.percent != null ? `報價${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : '')

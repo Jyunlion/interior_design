@@ -131,6 +131,9 @@ type CaseMargin struct {
 
 	MaterialTrades   []string `json:"materialTrades"`
 	MissingCostItems int      `json:"missingCostItems"`
+
+	FinishedCost     int64    `json:"finishedCost,omitempty"`
+	UnrecordedTrades []string `json:"unrecordedTrades,omitempty"`
 }
 
 type MonthMoney struct {
@@ -576,6 +579,7 @@ func caseMargins(cases []activeCaseMoney, profits map[int64]*CaseProfitReport) [
 		if profit := profits[c.caseID]; profit != nil {
 			margin.EstimatedCost, margin.MissingCostItems = profit.EstimatedCost()
 			margin.ExpectedCost, margin.UnknownTrades = profit.Cost, len(profit.UnknownTrades)
+			margin.FinishedCost, margin.UnrecordedTrades = profit.FinishedCost, profit.UnrecordedTrades
 			margin.AtMost, margin.MaterialTrades = profit.AtMost, profit.TradesWithoutMaterials()
 		}
 		margins = append(margins, margin)
