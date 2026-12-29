@@ -228,7 +228,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 圖釘用顏色加形狀分種類：插座圓藍、櫃體方棕、選材菱綠、缺失八角紅、照片六角紫、備註旗黑；重疊時合成黃色「N 個」；全螢幕圖面一定有清單可以代替點圖，縮放鈕放在圖的下方。業主與師傅各自從 1 連號，設計師用自己的號碼並可切換（[pin-changes-tell-crew](plans/2026-12-24-pin-changes-tell-crew.md)）。
 - 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。圖上直接顯示小圖釘（`SheetDots`），點了才出標籤，超過 6 個可依種類開關；比較兩版時空心是舊位置、黃框是新位置（[drawing-pins-at-a-glance](plans/2026-12-25-drawing-pins-at-a-glance.md)）。
 - 圖面最上面是「師傅進場前要有的圖」（[drawing-set-check](plans/2026-12-26-drawing-set-check.md)）：缺的先列三張，7 天內進場的加黃點並加粗，已有與不需要的收成一列；App 內有表（插座、燈具、櫃體、面材；室內門表、冷氣配置表不算圖）就算有，寫「師傅照表做，可以不另外畫」。
-- 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
+- 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時版面不變：中間白色大鈕改成開手機相機（電腦是「選照片」），「再開一次相機」放在相機畫面的位置，兩側是有圖示的小按鈕。
 - 逐間拍缺失（驗收分頁的主要按鈕，以前叫「走一圈」，[punch-walk](plans/2026-12-24-punch-walk.md)）：深色全螢幕相機，黃色捲尺是空間；深色畫面的主要按鈕白底、次要白框。照片上標的位置一律用 `MarkedPhoto`；現場一張一張做的紀錄用 `lib/keptRecord.ts` 先存在手機再補送。沒有照片的缺失排成一列，不佔照片格。業主在通過前只看到原本的照片，通過後「原本／改好」並排；師傅回報但還沒檢查的不算待改善，也不給看照片。
 
 **設計與選材**
@@ -298,7 +298,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**
-- 進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：第一眼是新家照片、標題與一句話，急件最多 2 件；驗收後換成完工頁（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用一般頁首。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
+- 進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：第一眼是新家照片、標題與一句話，急件最多 2 件；驗收後換成完工頁（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用工作室主色的精簡封面，底邊是完成比例的捲尺（`StageTape`，還沒開工是空的、完工是滿的，有照片時放在文字下方），工期異動寫在封面下面。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
 - 週報（[weekly-home-report](plans/2026-12-24-weekly-home-report.md)）：設計師編輯頁與業主看到的用同一個 `WeekPhotos` 與版面，照片滿版橫滑、一句話當標題；付款、缺失與責任不進故事。
 - 報價連結（[quote-book](plans/2026-12-24-quote-book.md)）：封面（家的照片，沒有就用主色配大字案名）→ 總額與現在要做什麼 → 錢花在哪裡（小計與明細同一張表，每段一條捲尺）→ 條款、分期、簽名。超過 10 項手機先收合，不含與另計只列一次，集中在總額下方的「不含這些」（虛線框），開場一行可跳過去；版本比較每列右邊寫正負差額，加起來等於總計差額（[included-excluded](plans/2026-12-24-included-excluded.md)）。業主文件列印共用 `styles/print-document.css`、`PrintSignatures`、`usePrintFooter`。
 - 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。

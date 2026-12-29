@@ -73,10 +73,6 @@
   margin-block: 0;
 }
 
-.progress-hero__stage > .progress-hero__news {
-  margin-top: 6px;
-}
-
 .progress-hero__name {
   display: flex;
   align-items: flex-start;
@@ -133,7 +129,7 @@
   align-items: center;
   gap: 0 12px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 6px 12px;
   border-left: 3px solid var(--primary);
   background: var(--surface);
   font-size: 0.9375rem;
@@ -143,6 +139,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-block: -6px;
 }
 
 .stage-card__countdown {
@@ -163,25 +160,36 @@
   margin-top: 6px;
 }
 
-.progress-hero--plain {
-  padding-inline: var(--bleed);
+.progress-hero > .progress-hero__news {
+  margin: 8px var(--bleed) 0;
 }
 
-.progress-hero--plain > .share-top-bar {
-  position: static;
+.stage-tape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
 }
 
-.progress-hero--plain .share-top-bar__name {
-  padding-inline: 0;
+.stage-tape > .tape__track {
+  flex: 1;
+  height: 1.125rem;
 }
 
-.progress-hero--plain .studio-logo {
-  border-inline-width: 0;
+.stage-tape__reading {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.progress-hero--plain .progress-hero__plate {
-  padding: 8px 0 14px;
-  border-bottom: 2px solid var(--ink);
+.progress-hero--plain > .progress-hero__plate {
+  padding-block: 4rem 16px;
+  background: var(--cover);
+  color: var(--on-cover);
+}
+
+.progress-hero--plain > .progress-hero__plate:has(.stage-tape) {
+  padding-bottom: calc(1.75rem + 14px);
 }
 
 .progress-hero--plain .progress-hero__name {
@@ -189,11 +197,36 @@
 }
 
 .progress-hero--plain .progress-hero__name > h1 {
-  padding: 0;
+  padding: 0 var(--bleed);
+  background: none;
+  font-size: clamp(1.625rem, 7.4vw, 2rem);
+  line-height: 1.25;
 }
 
-.progress-hero--plain .progress-hero__plate > * {
-  margin-inline: 0;
+.progress-hero--plain .progress-hero__plate :is(.progress-hero__small, .stage-card__headline, .muted, a) {
+  color: inherit;
+}
+
+.progress-hero--plain .stage-tape {
+  position: absolute;
+  inset: auto 0 0;
+  gap: 0;
+  align-items: stretch;
+  height: 1.75rem;
+  margin: 0;
+}
+
+.progress-hero--plain .stage-tape > .tape__track {
+  height: auto;
+  border-radius: 0;
+}
+
+.progress-hero--plain .stage-tape__reading {
+  display: flex;
+  align-items: center;
+  padding-inline: 12px var(--bleed);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .progress-page > .client-todos {
@@ -335,6 +368,32 @@
     font-size: 2rem;
   }
 
+  .progress-page > .progress-hero > .progress-hero__news {
+    grid-column: 1 / -1;
+    margin-inline: 0;
+  }
+
+  .progress-page > .progress-hero--plain {
+    margin-inline: 0;
+  }
+
+  .progress-page > .progress-hero--plain > .progress-hero__plate {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    grid-auto-flow: dense;
+    align-items: end;
+    column-gap: 24px;
+  }
+
+  .progress-page > .progress-hero--plain > .progress-hero__plate > * {
+    grid-column: 1;
+  }
+
+  .progress-page > .progress-hero--plain > .progress-hero__plate > .progress-hero__stage {
+    grid-area: 1 / 2 / span 3 / auto;
+    margin-top: 0;
+  }
+
   .site-strip {
     margin-inline: 0;
     padding-inline: 0;
@@ -349,6 +408,20 @@
 
   .progress-hero__photo > img {
     height: 80mm;
+  }
+
+  .progress-hero--plain {
+    --bleed: 5mm;
+
+    margin-inline: 0;
+  }
+
+  .progress-hero--plain > .progress-hero__plate,
+  .progress-hero .tape__track,
+  .progress-hero .tape__fill,
+  .progress-hero .tape__ticks {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 
