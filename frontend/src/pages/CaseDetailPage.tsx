@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
-import type { Case, Warranty } from '../api/types.ts'
+import type { Case } from '../api/types.ts'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import { ChangeOrdersTab, DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -19,7 +19,7 @@ import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import NeverConfirmed from '../components/case/NeverConfirmed.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
-import { WarrantyCheckin } from '../components/case/lazyWarranty.ts'
+import { ExpiringWarranty } from '../components/case/lazyWarranty.ts'
 import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
@@ -38,7 +38,6 @@ import { rememberCase } from '../lib/recents.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage, prefetchCaseTab } from '../lib/casePrefetch.ts'
-import { slashDate } from '../lib/dateText.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import QuickCaptureButton from '../components/quick/QuickCaptureButton.tsx'
@@ -58,19 +57,6 @@ const sectionNames: Record<CaseSection, string> = {
   'crew-requests': '師傅要的東西',
   'crew-claims': '師傅請款',
   'warranty-checkin': '保固',
-}
-
-function ExpiringWarranty({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
-  return (
-    <div className="notice notice--warning stack">
-      <p>
-        保固 {slashDate(warranty.startsOn)} 起至 {slashDate(warranty.endsOn)}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
-      </p>
-      <Suspense>
-        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
-      </Suspense>
-    </div>
-  )
 }
 
 function CaseDetailPage() {
@@ -235,7 +221,9 @@ function CaseDetailPage() {
             </>
           )}
           {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
-            <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
+            <Suspense>
+              <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
+            </Suspense>
           )}
           {section && section !== caseTodosAnchor && hasContent(section) && (
             <button type="button" className="button button--quiet button--small" onClick={closeSection}>
