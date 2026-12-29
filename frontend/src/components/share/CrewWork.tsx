@@ -1,6 +1,7 @@
 import type { CrewWork as CrewWorkData, CrewWorkItem } from '../../api/types.ts'
 import { formatQuantity } from '../../lib/format.ts'
 import { cancelledQuoteItems, crewToDo, crewWorkProgress, type CrewWorkProgress, extraPayText } from '../../lib/crewWork.ts'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import { formatDay } from '../../lib/dateText.ts'
 
@@ -70,7 +71,7 @@ function CrewWork({ trade, work, done }: Props) {
   const progress = done ? crewWorkProgress(work.items, done.unfinishedKeys) : null
   const meta = work.items.length === 0 ? '沒有項目' : (progress?.label ?? toDoText(work.items))
   return (
-    <ShareFold id="crew-work-title" className="crew-work" title="施工項目" meta={meta}>
+    <ShareFold icon={<CrewIcon shape="work" />} id="crew-work-title" className="crew-work" title="施工項目" meta={meta}>
       {work.items.length === 0 && <p className="hint">報價裡沒有「{trade}」的項目，要做哪些請 LINE 問設計師。</p>}
       {changes.length > 0 && quoteItems.length > 0 && (
         <p className="notice notice--warning">報價項目與變更單不同時，以變更單為準；有疑問請 LINE 問設計師</p>

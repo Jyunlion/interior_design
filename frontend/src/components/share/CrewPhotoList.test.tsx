@@ -43,13 +43,13 @@ describe('CrewPhotoList', () => {
   it('shows the count before the date is confirmed and marks it red only once the work started', async () => {
     stubServer()
     render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, confirmedBy: '' }} address="" onUpdated={() => {}} />)
-    expect(screen.getByText('還差 2 項')).not.toHaveClass('share-fold__meta--danger')
+    expect(screen.getByText('還差 2 項')).not.toHaveClass('share-fold__meta--todo')
     expect(screen.getByText('還差 2 項').closest('details')).not.toHaveAttribute('open')
     takePhoto('給水管走向')
     expect(await screen.findByText('還差 1 項')).toBeInTheDocument()
     cleanup()
     render(<Harness />)
-    expect(screen.getByText('還差 2 項')).toHaveClass('share-fold__meta--danger')
+    expect(screen.getByText('還差 2 項')).toHaveClass('share-fold__meta--todo')
   })
 
   it('takes the answer of the crew as an answer until the designer objects', () => {
@@ -57,13 +57,13 @@ describe('CrewPhotoList', () => {
     const answered = (change: object) => <CrewView token="abc" crew={{ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', photoItems: (base.photoItems ?? []).map((item) => ({ ...item, ...change })) }} address="" onUpdated={() => {}} />
     const { rerender } = render(answered({ answer: '這次沒做這項' }))
     expect(screen.getAllByText('你說這次沒做，等設計師確認')).toHaveLength(2)
-    expect(screen.getByText('等設計師確認')).not.toHaveClass('share-fold__meta--danger')
+    expect(screen.getByText('等設計師確認')).not.toHaveClass('share-fold__meta--todo')
     expect(screen.queryByText(/還差/)).toBeNull()
     rerender(answered({ answer: '已經封起來了' }))
     expect(screen.getAllByText('你說「已經封起來了」，等設計師確認')).toHaveLength(2)
     rerender(answered({ askedAgain: true }))
     expect(screen.getAllByText('設計師請你補拍，拍不到請 LINE 設計師')).toHaveLength(2)
-    expect(screen.getByText('還差 2 項')).toHaveClass('share-fold__meta--danger')
+    expect(screen.getByText('還差 2 項')).toHaveClass('share-fold__meta--todo')
   })
 
   it('tells the covering crew to wait only while photos of the work below are missing', () => {

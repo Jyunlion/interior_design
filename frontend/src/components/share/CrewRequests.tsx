@@ -6,6 +6,7 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
@@ -141,7 +142,7 @@ function CrewRequests({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   const waiting = openCount(requests)
   const meta = waiting > 0 ? `${waiting} 項等處理` : requests.length > 0 ? `${requests.length} 項` : ''
   return (
-    <ShareFold id="crew-requests-title" title="叫料／要準備的東西" meta={meta} className="crew-requests">
+    <ShareFold icon={<CrewIcon shape="requests" />} id="crew-requests-title" title="叫料／要準備的東西" meta={meta} className="crew-requests">
       <p className="hint">缺料，或要業主、設計師先準備的。</p>
       {open ? (
         <RequestForm token={token} onUpdated={onUpdated} onClose={() => setOpen(false)} />

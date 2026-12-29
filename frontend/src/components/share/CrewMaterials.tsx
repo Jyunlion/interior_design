@@ -1,5 +1,6 @@
 import type { ShareCrewMaterial } from '../../api/types.ts'
 import { crewMaterialStatus } from '../../lib/crewMaterials.ts'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 
 function badgeTone(material: ShareCrewMaterial): string {
@@ -24,7 +25,7 @@ function CrewMaterials({ materials }: { materials: ShareCrewMaterial[] }) {
   }
   const anyLate = materials.some((material) => material.lateForCrew)
   return (
-    <ShareFold id="crew-materials-title" title="材料" meta={foldMeta(materials)} metaTone={anyLate ? 'danger' : undefined} className="crew-materials">
+    <ShareFold icon={<CrewIcon shape="materials" />} id="crew-materials-title" title="材料" meta={foldMeta(materials)} metaTone={anyLate ? 'part' : undefined} className="crew-materials">
       <ul className="group">
         {materials.map((material, index) => (
           <li key={index} className="group__item">

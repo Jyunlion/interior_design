@@ -55,6 +55,7 @@ import { claimableOnceDone } from '../../lib/claimStages.ts'
 import CrewClaims, { claimsTitleId, ClaimNow, ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import PunchFixList from './PunchFixList.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
 import type { Updated, UpdateProps } from './updateProps.ts'
@@ -208,7 +209,7 @@ function WorkRules({ crew, folded }: { crew: ShareCrew; folded: boolean }) {
   }
   return (
     (crew.siteRules || crew.workHours || crew.note) && (
-      <ShareFold id="crew-rules-title" title="工地須知與設計師交代">
+      <ShareFold icon={<CrewIcon shape="rules" />} id="crew-rules-title" title="工地須知與設計師交代">
         {rules}
       </ShareFold>
     )
@@ -383,7 +384,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     doors: <CrewDoors doors={crew.doors} changed={crew.contentUpdate?.doors !== undefined} />,
     aircons: <CrewAircons aircons={crew.aircons} changed={crew.contentUpdate?.aircons !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
-    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} />,
+    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} icon={<CrewIcon shape="punch" />} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
     work: <CrewWork trade={crew.trade} work={crew.work} done={done ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />,
     materials: <CrewMaterials materials={crew.materials ?? []} />,

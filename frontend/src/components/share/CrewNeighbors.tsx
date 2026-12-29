@@ -4,6 +4,7 @@ import { unfinishedPrevious } from '../../lib/crewHolds.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import DayRangeText from './DayRangeText.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
@@ -48,6 +49,7 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
   const previousState = previous && neighborState(previous, today)
   return (
     <ShareFold
+      icon={<CrewIcon shape="neighbors" />}
       id="crew-neighbors-title"
       className="crew-neighbors"
       title="本案工程進度"

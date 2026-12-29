@@ -8,6 +8,7 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -195,7 +196,7 @@ function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
     return null
   }
   return (
-    <ShareFold id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)}>
+    <ShareFold icon={<CrewIcon shape="issues" />} id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)}>
       <ul className="group">
         {issues.map((issue) => (
           <IssueRow key={issue.id} token={token} issue={issue} onUpdated={onUpdated} />

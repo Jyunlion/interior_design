@@ -86,7 +86,7 @@ export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubm
   const returned = openReturnedClaims(claims).length
   const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
   const parts = [
-    returned > 0 ? `${returned} 筆被退回，請看原因` : '',
+    returned > 0 ? `${returned} 筆被退回` : '',
     claimable > 0 ? `還可請 ${formatMoney(claimable)}` : '',
     count('pending') > 0 ? `${count('pending')} 筆待核對` : '',
     unpaid > 0 ? `等付款 ${formatMoney(unpaid)}` : count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',
