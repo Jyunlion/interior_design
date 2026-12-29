@@ -65,7 +65,7 @@ export function appointmentMessage(
   return toCaseClient(caseData, lines.filter(Boolean).join('\n'))
 }
 
-type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
+export type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
 
 export const maxReplyMessageLength = 100
 

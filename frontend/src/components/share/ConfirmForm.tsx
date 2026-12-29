@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ShareView } from '../../api/types.ts'
 import { maxSignerNameLength, missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
@@ -22,9 +22,10 @@ type ConfirmProps = {
   second?: boolean
   precheck?: () => boolean
   buttonPlace?: HTMLElement | null
+  askFirst?: (confirmAnyway: ReactNode) => ReactNode
 }
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck, buttonPlace }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck, buttonPlace, askFirst }: ConfirmProps) {
   const formId = useId()
   const reloadWhenChanged = useReloadWhenChanged()
   const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
@@ -34,6 +35,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
   const [signature, setSignature] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [asked, setAsked] = useState(false)
   const signatureField = useFieldError<'signature'>()
   const nameField = useFieldError<'name'>()
 
@@ -57,6 +59,10 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       } else if (nameMissing) {
         nameField.fail('name', '請輸入您的姓名')
       }
+      return
+    }
+    if (askFirst && !asked) {
+      setAsked(true)
       return
     }
     setBusy(true)
@@ -116,7 +122,17 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       )}
       <ErrorText message={error} />
       {blocker && <p className="text-warning">{blocker}</p>}
-      {buttonPlace ? createPortal(button, buttonPlace) : button}
+      {askFirst && asked ? (
+        askFirst(
+          <button type="submit" className="button button--secondary" disabled={busy}>
+            不看了，直接簽名
+          </button>,
+        )
+      ) : buttonPlace ? (
+        createPortal(button, buttonPlace)
+      ) : (
+        button
+      )}
     </form>
   )
 }

@@ -57,11 +57,25 @@
 .selection-option__picture {
   position: relative;
   display: block;
-  margin: -8px -12px 4px;
+  width: calc(100% + 24px);
+  margin: -8px -12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.selection-option__picture:focus-visible {
+  outline-offset: -4px;
 }
 
 .selection-option--picked .selection-option__picture {
-  margin: -6px -10px 4px;
+  width: calc(100% + 20px);
+  margin: -6px -10px 0;
+}
+
+.selection-option__picture + .selection-option__pick {
+  margin-top: 0;
 }
 
 .selection-option__picture > img {

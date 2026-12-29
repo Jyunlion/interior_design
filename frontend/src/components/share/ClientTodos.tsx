@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { type AnsweredEntry, type ShownEntry, shownEntries } from '../../lib/answeredEntries.ts'
 import type { ClientDoneTask, ClientTodo, DesignDateChange, ShareAppointment, ShareMoney } from '../../api/types.ts'
-import { clientTodoEntries, clientTodosTitleId, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
+import { clientTodoEntries, clientTodosTitleId, todoAnchor, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { groupTodos, restHeading, restWhen, urgentHeading } from '../../lib/todoGroups.ts'
+import { groupTodos, todosHeading, restWhen } from '../../lib/todoGroups.ts'
 import AppointmentReplyControl from './AppointmentReplyControl.tsx'
 import AppointmentSummary from './AppointmentSummary.tsx'
 import ClientTaskItem from './ClientTaskItem.tsx'
@@ -25,7 +25,7 @@ type Props = UpdateProps & {
   children?: ReactNode
 }
 
-type Group = 'urgent' | 'rest'
+type Group = 'first' | 'rest'
 
 type AnsweredInGroup = AnsweredEntry & { group: Group }
 
@@ -60,14 +60,18 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
   const [answered, setAnswered] = useState<AnsweredInGroup[]>([])
   const today = todayInTaipei()
   const entries = clientTodoEntries(todos, appointments, designChanges, today)
-  const { urgent, rest } = groupTodos(entries, today, money)
+  const groups = groupTodos(entries, today, money)
+  const [firstKeys] = useState(() => (accepted ? entries : groups.first).map(({ key }) => key))
+  const first = firstKeys.flatMap((key) => entries.find((entry) => entry.key === key) ?? [])
+  const rest = entries.filter((entry) => !first.includes(entry))
+  const urgentKeys = new Set(groups.urgent.map(({ key }) => key))
   const waiting = waitingForDesigner(todos)
   const lastAnswered = answered.at(-1)
-  const urgentTokens = new Set(urgent.flatMap((entry) => (entry.type === 'todo' && entry.todo.token ? [entry.todo.token] : [])))
+  const listedTokens = new Set(entries.flatMap((entry) => (entry.type === 'todo' && entry.todo.token ? [entry.todo.token] : [])))
 
   useEffect(() => {
     if (lastAnswered) {
-      document.getElementById(`client-todo-${lastAnswered.entry.key}`)?.scrollIntoView?.({ block: 'nearest' })
+      document.getElementById(todoAnchor(lastAnswered.entry.key))?.scrollIntoView?.({ block: 'nearest' })
     }
   }, [lastAnswered])
 
@@ -77,14 +81,13 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
   }
 
   function shownIn(group: Group, open: ClientTodoEntry[]): ShownEntry[] {
-    const elsewhere = group === 'urgent' ? rest : urgent
-    return shownEntries(open, answered.filter((sent) => sent.group === group && !elsewhere.some(({ key }) => key === sent.entry.key)))
+    return shownEntries(open, answered.filter((sent) => sent.group === group))
   }
 
   const listOf = (group: Group, shown: ShownEntry[]) => (
     <ul className="group client-todos__list">
       {shown.map(({ entry, answered: text }, position) => (
-        <li key={entry.key} id={`client-todo-${entry.key}`}>
+        <li key={entry.key} id={todoAnchor(entry.key)} className={urgentKeys.has(entry.key) ? 'client-todos__urgent' : undefined}>
           <EntryBody
             token={token}
             entry={latest(entry)}
@@ -98,77 +101,58 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
     </ul>
   )
 
-  const urgentShown = shownIn('urgent', urgent)
+  const firstShown = shownIn('first', first)
   const restShown = shownIn('rest', rest)
-  const nothingLeft = entries.length === 0 && answered.length === 0 && !accepted
+  const asksNothing = entries.length === 0 && answered.length === 0
+  const list = (!asksNothing || !accepted || waiting.length > 0 || doneTasks.length > 0) && (
+    <section className="client-todos" aria-label="待您處理">
+      {!asksNothing && (
+        <h2 id={accepted ? undefined : clientTodosTitleId} tabIndex={-1}>
+          {todosHeading(entries)}
+        </h2>
+      )}
+      {firstShown.length > 0 && listOf('first', firstShown)}
+      {restShown.length > 0 && (
+        <details className="client-todos__fold" open={first.length === 0 || undefined}>
+          <summary>
+            <span className="client-todos__line">
+              <strong>{rest.length > 0 ? `其他 ${rest.length} 件` : '其他'}</strong>
+              <span className="client-todos__when">{restWhen(rest, today)}</span>
+            </span>
+          </summary>
+          {listOf('rest', restShown)}
+        </details>
+      )}
+      {asksNothing && !accepted && (
+        <p id={clientTodosTitleId} className="muted" tabIndex={-1}>
+          目前沒有需要您處理的事。
+        </p>
+      )}
+      {(waiting.length > 0 || doneTasks.length > 0) && (
+        <details className="client-todos__quiet" open={(entries.length === 0 && waiting.length > 0) || undefined}>
+          <summary>{[waiting.length > 0 && `等設計師 ${waiting.length} 件`, doneTasks.length > 0 && `已完成 ${doneTasks.length} 件`].filter(Boolean).join('・')}</summary>
+          <WaitingForDesigner todos={waiting} />
+          {doneTasks.length > 0 && (
+            <ul className="group">
+              {doneTasks.map((task) => (
+                <li key={task.id}>
+                  <DoneTaskItem token={token} task={task} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
+    </section>
+  )
+  const childrenFirst = accepted && groups.urgent.length === 0
   return (
     <>
-      {urgentShown.length > 0 && (
-        <section className="client-todos client-todos--urgent" aria-labelledby="client-todos-urgent">
-          <h2 id="client-todos-urgent">{urgent.length > 0 ? urgentHeading(urgent) : '收到了，謝謝您'}</h2>
-          {listOf('urgent', urgentShown)}
-        </section>
-      )}
-      {children}
-      {(restShown.length > 0 || nothingLeft || waiting.length > 0 || doneTasks.length > 0) && (
-        <section className="client-todos" aria-label="待您處理">
-          {restShown.length > 0 && <RestOfTodos open={rest} shown={restShown.length} today={today} accepted={accepted}>{listOf('rest', restShown)}</RestOfTodos>}
-          {nothingLeft && (
-            <p id={clientTodosTitleId} className="muted" tabIndex={-1}>
-              目前沒有需要您處理的事。
-            </p>
-          )}
-          {(waiting.length > 0 || doneTasks.length > 0) && (
-            <details className="client-todos__quiet" open={(entries.length === 0 && waiting.length > 0) || undefined}>
-              <summary>{[waiting.length > 0 && `等設計師 ${waiting.length} 件`, doneTasks.length > 0 && `已完成 ${doneTasks.length} 件`].filter(Boolean).join('・')}</summary>
-              <WaitingForDesigner todos={waiting} />
-              {doneTasks.length > 0 && (
-                <ul className="group">
-                  {doneTasks.map((task) => (
-                    <li key={task.id}>
-                      <DoneTaskItem token={token} task={task} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </details>
-          )}
-        </section>
-      )}
-      {money && <PayNow money={money} shownTokens={urgentTokens} />}
+      {childrenFirst && children}
+      {list}
+      {money && <PayNow money={money} listedTokens={listedTokens} />}
+      {!childrenFirst && children}
     </>
-  )
-}
-
-function RestOfTodos({ open, shown, today, accepted, children }: { open: ClientTodoEntry[]; shown: number; today: string; accepted: boolean; children: ReactNode }) {
-  const [folds, setFolds] = useState(shown > 1 && !accepted)
-  if (shown > 1 && !folds && !accepted) {
-    setFolds(true)
-  }
-  const heading = (
-    <h2 id={accepted ? undefined : clientTodosTitleId} tabIndex={-1}>
-      {restHeading(open)}
-    </h2>
-  )
-  if (!folds) {
-    return (
-      <>
-        {heading}
-        {children}
-      </>
-    )
-  }
-  const when = restWhen(open, today)
-  return (
-    <details className="client-todos__fold">
-      <summary>
-        <span className="client-todos__line">
-          {heading}
-          {when && <span className="client-todos__when">{when}</span>}
-        </span>
-      </summary>
-      {children}
-    </details>
   )
 }
 

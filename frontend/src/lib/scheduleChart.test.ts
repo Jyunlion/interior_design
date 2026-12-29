@@ -15,8 +15,8 @@ describe('scheduleChart', () => {
     expect(chart?.to).toBe('2026-12-09')
     expect(chart?.rows.map((row) => row.trade)).toEqual(['拆除', '水電'])
     expect(chart?.rows[1].bars).toEqual([
-      { left: 10, width: 20, label: '12/1（二）～12/2（三）' },
-      { left: 80, width: 20, label: '12/8（二）～12/9（三）' },
+      { left: 10, width: 20, label: '12/1～12/2' },
+      { left: 80, width: 20, label: '12/8～12/9' },
     ])
     expect(chart?.today).toBe(45)
   })

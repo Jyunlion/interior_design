@@ -3,9 +3,9 @@ import { type ClientTodoEntry, isOptional } from './clientTodoList.ts'
 import { dueNow } from './dueNow.ts'
 import { formatDay, addDays } from './dateText.ts'
 
-export type TodoGroups = { urgent: ClientTodoEntry[]; rest: ClientTodoEntry[] }
+export type TodoGroups = { urgent: ClientTodoEntry[]; first: ClientTodoEntry[]; rest: ClientTodoEntry[] }
 
-const shownAbovePhotos = 2
+const shownFirst = 2
 const holdsUpWork = new Set<ClientTodoKind>(['change_order', 'quote', 'construction_contract'])
 const handledKinds = new Set<ClientTodoKind>(['task', 'client_item', 'item_sizes', 'handover', 'feedback', 'payment', 'design_fee', 'advance'])
 
@@ -28,21 +28,20 @@ function breaksOut(entry: ClientTodoEntry, today: string): boolean {
 }
 
 export function groupTodos(entries: ClientTodoEntry[], today: string, money?: ShareMoney): TodoGroups {
-  const urgent = entries.filter((entry) => breaksOut(entry, today)).slice(0, shownAbovePhotos)
+  const urgent = entries.filter((entry) => breaksOut(entry, today)).slice(0, shownFirst)
   const billed = new Set(money ? dueNow(money).due.flatMap(({ token }) => token ?? []) : [])
-  const isBilled = (entry: ClientTodoEntry) => entry.type === 'todo' && billed.has(entry.todo.token ?? '')
-  return { urgent, rest: entries.filter((entry) => !urgent.includes(entry) && !isBilled(entry)) }
+  const toPay = entries.filter((entry) => !urgent.includes(entry) && entry.type === 'todo' && billed.has(entry.todo.token ?? ''))
+  const others = entries.filter((entry) => !urgent.includes(entry) && !toPay.includes(entry))
+  const filled = [...urgent, ...toPay, ...others.slice(0, Math.max(0, shownFirst - urgent.length - toPay.length))]
+  const left = entries.filter((entry) => !filled.includes(entry))
+  return left.length > 1 ? { urgent, first: filled, rest: left } : { urgent, first: [...filled, ...left], rest: [] }
 }
 
 function asksForDecision(entry: ClientTodoEntry): boolean {
   return entry.type === 'todo' && !handledKinds.has(entry.todo.kind)
 }
 
-export function urgentHeading(entries: ClientTodoEntry[]): string {
-  return entries.length > 1 ? `請先看這 ${entries.length} 件` : '請先看這件'
-}
-
-export function restHeading(entries: ClientTodoEntry[]): string {
+export function todosHeading(entries: ClientTodoEntry[]): string {
   if (entries.length === 0) {
     return '都處理好了，謝謝您'
   }

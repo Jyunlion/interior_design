@@ -12,10 +12,6 @@
   font-size: 1.125rem;
 }
 
-.client-todos--urgent {
-  gap: 8px;
-}
-
 .client-todos__fold > summary {
   gap: 12px;
   min-height: 60px;

@@ -35,9 +35,9 @@ function ShareInvoiceInfo({ token, info, clientName, onUpdated }: Props) {
   }
 
   return (
-    <ShareFold id="invoice-info-title" title="發票資訊" meta={info ? invoiceInfoSummary(info, clientName) : '還沒填'} defaultOpen={!info} className="no-print">
+    <ShareFold id="invoice-info-title" title="發票資訊" meta={info ? invoiceInfoSummary(info, clientName) : '還沒填，要開發票請填'} className="no-print">
       <form className="stack" aria-label="發票資訊" onSubmit={handleSubmit}>
-        <p className="hint">{info ? '設計師會照這份資料開發票，要修改請直接改後送出。' : '要開發票給誰？填一次，之後每期都用這份。'}</p>
+        <p className="hint">{info ? '設計師會照這份資料開發票，要修改請直接改後送出。' : '填一次，之後每期都用這份。'}</p>
         <InvoiceInfoFields
           value={form}
           types={['personal', 'company']}

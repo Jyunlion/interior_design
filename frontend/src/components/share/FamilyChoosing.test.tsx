@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render as renderBare, screen, waitFor, within } from '@testing-library/react'
+import { renderInRouter as render } from '../../test/router.tsx'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -98,7 +99,7 @@ describe('choosing selections together', () => {
     const latest = { kind: 'selections', case: caseInfo, selections: [{ ...tile(1, '亮面白'), status: 'confirmed', confirmedBy: '先生', confirmedAt: at }] }
     answerWith((_path, method) => (method === 'POST' ? { status: 409, body: { error: 'content_changed', message: '改過了' } } : { body: latest }))
     localStorage.setItem('familyMember:tok', '太太')
-    render(<MemoryRouter><SelectionsPage first={{ selections: [tile(1, '亮面白')] }} /></MemoryRouter>)
+    renderBare(<MemoryRouter><SelectionsPage first={{ selections: [tile(1, '亮面白')] }} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: '喜歡：浴室・壁磚' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('「浴室・壁磚」剛有人回覆了，或設計師拿掉了，意見沒有存。')
     expect(screen.queryByRole('region', { name: '家人一起選' })).toBeNull()
@@ -116,7 +117,7 @@ const proposal: ShareProposal = {
 }
 
 function renderProposal(opinions: FamilyOpinion[] = [], onUpdated = vi.fn()) {
-  render(<MemoryRouter><ProposalView token="tok" proposal={proposal} family={opinions} masthead={{ caseName: '王宅', address: '' }} onUpdated={onUpdated} /></MemoryRouter>)
+  renderBare(<MemoryRouter><ProposalView token="tok" proposal={proposal} family={opinions} masthead={{ caseName: '王宅', address: '' }} onUpdated={onUpdated} /></MemoryRouter>)
   return onUpdated
 }
 

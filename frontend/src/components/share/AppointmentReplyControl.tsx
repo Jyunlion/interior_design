@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
-import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText } from '../../lib/appointments.ts'
+import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText, type ReplyTime } from '../../lib/appointments.ts'
 import { awayOn } from '../../lib/awayDays.ts'
 import { formatDayRange } from '../../lib/dateText.ts'
 import { missingNameError, useSignerField, type SignerField } from '../../lib/signerName.ts'
@@ -13,9 +13,12 @@ import { errorMessage } from '../../api/request.ts'
 
 type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string; onSent?: (text: string) => void; sent?: string }
 
-function sentReplyText(appointment: ShareAppointment, status: AppointmentReplyStatus): string {
-  const visit = `${appointmentWhen(appointment)} ${appointment.title}`
-  return status === 'ok' ? `已告訴設計師：${visit}，您可以到。` : `已告訴設計師您想改時間：${visit}。設計師確認後會跟您說。`
+function sentReplyText(appointment: ShareAppointment, status: AppointmentReplyStatus, asked: ReplyTime): string {
+  return status === 'ok' ? `已告訴設計師：${appointmentWhen(appointment)} ${appointment.title}，您可以到。` : `已告訴設計師您想改時間。${waitingText(asked)}`
+}
+
+function waitingText(asked: ReplyTime): string {
+  return `等設計師確認 ${appointmentWhen(asked)}`
 }
 
 function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent, sent }: ControlProps) {
@@ -28,6 +31,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
   const [busy, setBusy] = useState(false)
   const moving = Boolean(appointment.moving)
   const reply = moving && appointment.reply?.status === 'ok' ? null : appointment.reply
+  const rescheduling = reply?.status === 'reschedule'
   const agreed = appointment.agreed && !reply && !moving
 
   async function send(status: AppointmentReplyStatus, startsOn = '', startsAt = '', message = ''): Promise<boolean> {
@@ -39,7 +43,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
     try {
       signer.remember(name)
       const view = await shareApi.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message, seen: seenContent(appointment.fingerprint) })
-      onSent?.(sentReplyText(appointment, status))
+      onSent?.(sentReplyText(appointment, status, { startsOn, startsAt }))
       onUpdated(view)
       setError('')
       return true
@@ -110,9 +114,8 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
     <div className="stack onsite__reply no-print">
       {reply && (
         <p className={`onsite__status onsite__status--${reply.status}`} role="status">
-          {sent || replyStatusText(reply)}
+          {sent || (rescheduling ? waitingText(reply) : replyStatusText(reply))}
           {reply.message && <span className="muted">「{reply.message}」</span>}
-          {reply.status === 'reschedule' && !sent && <span className="muted">設計師確認後會跟您說</span>}
         </p>
       )}
       {moving && !reply && (
@@ -127,12 +130,12 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
       )}
       <div className="button-row button-row--split">
         {reply?.status !== 'ok' && !agreed && !moving && (
-          <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => (signer.editing ? setSigning(true) : void send('ok'))}>
-            可以到
+          <button type="button" className={`button button--small ${rescheduling ? 'button--secondary' : 'button--primary'}`} disabled={busy} onClick={() => (signer.editing ? setSigning(true) : void send('ok'))}>
+            {rescheduling ? `${appointmentWhen(appointment)} 也可以到` : '可以到'}
           </button>
         )}
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => setChanging(true)}>
-          {reply?.status === 'reschedule' ? '改提其他時間' : moving ? '告訴設計師哪天方便' : '想改時間'}
+          {rescheduling ? '改提其他時間' : moving ? '告訴設計師哪天方便' : '想改時間'}
         </button>
       </div>
       <ErrorText message={error} />

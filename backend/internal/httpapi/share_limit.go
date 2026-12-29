@@ -126,7 +126,7 @@ func (a *api) limitSharePage(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (a *api) limitShareFile(next http.HandlerFunc) http.HandlerFunc {
-	return a.limitShareRead(a.shareFileAllowed, next)
+	return a.limitShareRead(a.shareFileAllowed, withFileErrorPage(next))
 }
 
 func (a *api) sharePageAllowed(r *http.Request) (bool, time.Duration) {

@@ -10,6 +10,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
+import ExpiredAsk from './ExpiredAsk.tsx'
 import NextStep from './NextStep.tsx'
 import PrintSignatures from './PrintSignatures.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -63,12 +64,8 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
           )}
         </div>
       )}
-      {awaiting && validUntil && (
-        <p className={expired ? 'notice notice--warning' : 'muted'}>
-          委託單有效至 {formatValidUntil(validUntil)}
-          {expired && '，已過期，請聯絡設計師更新'}
-        </p>
-      )}
+      {awaiting && validUntil && !expired && <p className="muted">委託單有效至 {formatValidUntil(validUntil)}</p>}
+      {awaiting && expired && <ExpiredAsk token={token} name="委託單" until={formatValidUntil(validUntil)} questions={questions} onUpdated={onUpdated} />}
       {status === 'confirmed' && (
         <div ref={signed} className="notice notice--done stack" role="status">
           <p>
@@ -80,7 +77,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
       {status === 'confirmed' && <NextStep />}
       <DesignAgreementSheet agreement={agreement} />
       {billedBefore > 0 && <p className="notice">前一版已請款 {unbrokenMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
-      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
+      {questions && !(awaiting && expired) && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
       {awaiting && expired && questions && questions.items.length > 0 && <NextStep />}
       {awaiting && !expired && <PrintSignatures />}
       {awaiting && !expired && (

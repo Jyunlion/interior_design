@@ -43,6 +43,7 @@ test('client fills invoice info on the payment link and the designer copies the 
     await test.step('client fills invoice info as a company; a bad 統編 is rejected first', async () => {
       await clientPage.goto(paymentLink)
       const form = clientPage.getByRole('form', { name: '發票資訊' })
+      await clientPage.getByRole('heading', { name: '發票資訊' }).click()
       await expect(form).toBeVisible()
       await form.getByRole('button', { name: '公司' }).click()
       await form.getByLabel('發票抬頭').fill(company)

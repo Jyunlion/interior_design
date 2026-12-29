@@ -33,18 +33,19 @@ describe('ClientTodos', () => {
     ]
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
 
-    const urgent = within(screen.getByRole('region', { name: '請先看這 2 件' })).getAllByRole('link')
-    expect(urgent.map((link) => link.getAttribute('href'))).toEqual(['/s/c3', '/s/q1'])
-    expect(urgent[0]).toHaveTextContent('請儘快回覆，工地才能接著做')
-    expect(urgent[1]).toHaveTextContent('確認報價')
-    expect(urgent[1]).toHaveTextContent('NT$ 500,000')
-    expect(urgent[1]).toHaveTextContent('報價有效至 12/31（四）')
     const section = screen.getByRole('region', { name: '待您處理' })
-    expect(within(section).getByRole('heading', { name: '有 3 件想請您處理' }).closest('summary')).toHaveTextContent('最近 12/8（二）')
+    expect(within(section).getByRole('heading', { name: '有 5 件想請您處理' })).toBeInTheDocument()
     const links = within(section).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/p1', '/s/s1'])
-    expect(links[0]).toHaveTextContent('付款期限 12/8（二）')
-    expect(links[1]).toHaveTextContent('2 項待選')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/c3', '/s/q1', '/s/p1', '/s/s1'])
+    expect(links[0]).toHaveTextContent('請儘快回覆，工地才能接著做')
+    expect(links[1]).toHaveTextContent('確認報價')
+    expect(links[1]).toHaveTextContent('NT$ 500,000')
+    expect(links[1]).toHaveTextContent('報價有效至 12/31（四）')
+    expect(links[1].closest('details')).toBeNull()
+    expect(screen.getByText('其他 3 件').closest('summary')).toHaveTextContent('最近 12/8（二）')
+    expect(links[2]).toHaveTextContent('付款期限 12/8（二）')
+    expect(links[2].closest('details')).not.toHaveAttribute('open')
+    expect(links[3]).toHaveTextContent('2 項待選')
     expect(document.body).not.toHaveTextContent(/逾期|已過/)
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
@@ -57,12 +58,12 @@ describe('ClientTodos', () => {
       { kind: 'change_order', title: '#3 浴室換管', amount: 3000, overdue: false, token: 'c3', stopsWork: true },
     ]
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
-    const [first, second] = within(screen.getByRole('region', { name: '請先看這 2 件' })).getAllByRole('listitem')
+    const [first, second] = within(screen.getByRole('region', { name: '待您處理' })).getAllByRole('listitem')
     expect(first).toHaveTextContent('#3 浴室換管這一項先停工，等您回覆才能繼續做')
     expect(second).not.toHaveTextContent('停工')
   })
 
-  it('keeps what can wait in one closed row below the photos, and a single one in the open', () => {
+  it('puts what to do above the photos, two in the open and the others in one closed row', () => {
     const todos: ClientTodo[] = Array.from({ length: 7 }, (_, index) => ({ kind: 'drawing', title: `圖 ${index + 1}`, overdue: false, token: `d${index}` }))
     const { rerender } = render(
       <ClientTodos token="t" onUpdated={() => undefined} todos={todos}>
@@ -70,8 +71,10 @@ describe('ClientTodos', () => {
       </ClientTodos>,
     )
     const heading = screen.getByRole('heading', { name: '有 7 件想請您決定' })
-    expect(heading.closest('details')).not.toHaveAttribute('open')
-    expect(screen.getByText('工地照片').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.closest('details')).toBeNull()
+    expect(screen.getByText('圖 2').closest('details')).toBeNull()
+    expect(screen.getByText('其他 5 件').closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByText('工地照片').compareDocumentPosition(screen.getByText('圖 7')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     rerender(<ClientTodos key="one" token="t" onUpdated={() => undefined} todos={todos.slice(0, 1)} />)
     expect(screen.getByRole('heading', { name: '有 1 件想請您決定' }).closest('details')).toBeNull()
   })
@@ -254,7 +257,7 @@ describe('ClientTodos', () => {
     )
     const onUpdated = vi.fn()
     render(<ClientTodos token="tok" onUpdated={onUpdated} todos={[{ kind: 'task', id: 7, title: '請挑選浴室磁磚花色', dueOn: '2026-12-04', overdue: true }]} />)
-    const section = screen.getByRole('region', { name: '請先看這件' })
+    const section = screen.getByRole('region', { name: '待您處理' })
     expect(section).toHaveTextContent('設計師請您')
     expect(section).toHaveTextContent('請挑選浴室磁磚花色')
     expect(section).toHaveTextContent('請儘快完成，有困難請跟設計師說')

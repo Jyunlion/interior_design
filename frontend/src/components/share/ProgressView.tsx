@@ -211,9 +211,9 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
       )}
     </ClientTodos>
   )
-  const money = <PaymentOverview money={progress.money} listedTokens={todoTokens} />
+  const money = <PaymentOverview money={progress.money} listedTokens={todoTokens} hasAccount={Boolean(studio?.bankAccount)} />
   const handedOver = progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>
-  const schedule = <ScheduleChart items={progress.schedule} today={today} />
+  const schedule = <ScheduleChart items={progress.schedule} today={today} finishOn={finishOn} />
   const extras = (
     <>
       <ClientItemSizes token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />

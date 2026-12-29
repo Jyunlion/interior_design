@@ -33,7 +33,7 @@ describe('DesignAgreementView', () => {
 
   it('asks to contact the designer when it has expired', () => {
     renderView({ validUntil: '2026-12-21', expired: true })
-    expect(screen.getByText('委託單有效至 2026/12/21，已過期，請聯絡設計師更新')).toBeInTheDocument()
+    expect(screen.getByText('委託單有效至 2026/12/21，已經過期，更新後才能簽')).toBeInTheDocument()
     expect(screen.getByText('已過期')).toBeInTheDocument()
     expect(signButton()).toBeNull()
   })
