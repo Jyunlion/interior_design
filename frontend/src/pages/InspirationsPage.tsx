@@ -11,6 +11,8 @@ import InspirationFilters from '../components/InspirationFilters.tsx'
 import InspirationTagSheet from '../components/InspirationTagSheet.tsx'
 import InspirationViewer from '../components/InspirationViewer.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
+import EmptySketch from '../components/EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../components/SketchTiles.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { stylePhotosPath } from '../lib/agendaPath.ts'
 import { handOverChosenPhotos } from '../lib/inspirationBatch.ts'
@@ -24,6 +26,12 @@ import '../styles/library-desk.css'
 type PageState = { notice?: string; added?: number[]; opened?: boolean } | null
 
 const nearlyFull = 0.9
+
+const sampleTiles: SketchTile[] = [
+  { fill: 'linear-gradient(#efe7d8 0 60%, #c89f72 60%)', name: '客廳', detail: '日式' },
+  { fill: 'linear-gradient(#9cae9a 0 65%, #7a5539 65%)', name: '臥室', detail: '自然' },
+  { fill: 'linear-gradient(#dfe1df 0 55%, #3d4443 55%)', name: '廚房', detail: '現代' },
+]
 
 function InspirationsPage() {
   const library = useLoaded('inspirations', inspirationsApi.list)
@@ -137,7 +145,7 @@ function InspirationsPage() {
             {matching.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={matching} selected={selected ?? undefined} current={opened?.id} ref={board} onTap={selected ? toggle : show} />}
           </>
         )}
-        {library.value && photos.length === 0 && <p className="empty">把平常存的參考圖和完工照放進來，做提案時直接挑。</p>}
+        {library.value && photos.length === 0 && <EmptySketch title="還沒有照片"><SketchTiles tiles={sampleTiles} /></EmptySketch>}
       </div>
       <div className="desk__side">
         {opened && (

@@ -8,6 +8,7 @@ import HelpFold from '../components/HelpFold.tsx'
 import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import MeasurementRow from '../components/MeasurementRow.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import DimensionEditor from '../components/dimensions/DimensionEditor.tsx'
@@ -49,6 +50,12 @@ import { casesApi } from '../api/cases.ts'
 import { errorMessage } from '../api/request.ts'
 
 type Fill = { text: string; space: string; before: MeasurementDraft[]; stored: boolean }
+
+const sampleRows: SketchRow[] = [
+  { name: '客廳', detail: '長 500 × 寬 400 cm', end: '6.0 坪' },
+  { name: '客廳凸窗', detail: '長 180 × 寬 60 cm', end: '0.3 坪' },
+  { name: '主臥', detail: '長 400 × 寬 300 cm', end: '3.6 坪' },
+]
 
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
@@ -359,7 +366,7 @@ function MeasurementsPage() {
             </div>
           )}
           {drafts.length === 0 ? (
-            <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長，報價時直接帶入數量。不規則的空間可以拆成幾個長方形。</p>
+            <EmptySketch title="還沒有量好的空間" rows={sampleRows} />
           ) : (
             <>
               <div className="desk__side">

@@ -28,6 +28,8 @@ import { useWallGrouping } from '../../lib/useWallGrouping.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
 import ActionBar from '../ActionBar.tsx'
 import BoardLink from '../board/BoardLink.tsx'
+import EmptySketch from '../EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../SketchTiles.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
@@ -66,6 +68,11 @@ type OpenedState = { opened?: boolean; addOption?: number }
 
 const noTrades: string[] = []
 const noOrders: MaterialOrder[] = []
+
+const sampleTiles: SketchTile[] = [
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #a5aaa8 25%, #8d9391 0) 0 0 / 30px 30px', name: '霧面灰磚', detail: '30×30 cm', chosen: true },
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #d6d8d4 25%, #f7f7f3 0) 0 0 / 40px 20px', name: '亮面白磚', detail: '20×40 cm' },
+]
 
 function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderPanel, ordering = false, onOrder = () => undefined, children }: Props) {
   const caseId = caseData.id
@@ -299,7 +306,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
             />
           )}
           {orderPanel}
-          {phase === 'ready' && selections.length === 0 && adding === null && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
+          {phase === 'ready' && selections.length === 0 && adding === null && <EmptySketch title="還沒有選材"><SketchTiles title="主浴 壁磚，業主二選一" tiles={sampleTiles} /></EmptySketch>}
           {phase === 'ready' && !caseData.archivedAt && (
             <Link className="group__link measure-link" to={showroomPath(caseId)}>
               <span className="group__main">

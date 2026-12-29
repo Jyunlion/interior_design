@@ -7,6 +7,7 @@ import EstimateBudget from '../components/EstimateBudget.tsx'
 import EstimateEditor from '../components/EstimateEditor.tsx'
 import EstimateSheet from '../components/EstimateSheet.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -44,6 +45,13 @@ function OlderEstimates({ estimates }: { estimates: Estimate[] }) {
     </details>
   )
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '拆除', detail: '依 3 件舊案', end: '8 – 12 萬' },
+  { name: '泥作', detail: '依 3 件舊案', end: '22 – 28 萬' },
+  { name: '木作', detail: '自己填', end: '35 – 45 萬' },
+  { name: '總價範圍', end: '65 – 85 萬' },
+]
 
 function EstimatePage() {
   const caseId = Number(useParams().caseId)
@@ -115,7 +123,7 @@ function EstimatePage() {
       <main className="page page--with-bar">
         <PageHeader title="概算" backTo={backTo} />
         <p className="muted">{caseData?.name}</p>
-        <p className="empty">業主問「大概要多少錢」時，用坪數、屋況和等級抓一個範圍。金額來自你自己簽過的報價，舊案不夠就由你填。</p>
+        <EmptySketch title="還沒有概算" rows={sampleRows} />
         <ErrorText message={error || caseInfo.error} />
         <ActionBar>
           <button type="button" className="button button--primary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>

@@ -5,6 +5,8 @@ import type { Portfolio, PortfolioWork } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
+import EmptySketch from '../components/EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../components/SketchTiles.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SendPortfolio from '../components/portfolio/SendPortfolio.tsx'
 import { movedIds } from '../lib/beforeAfter.ts'
@@ -48,6 +50,11 @@ function Sends({ portfolio: { link, sends }, onOpen }: { portfolio: Portfolio; o
     </section>
   )
 }
+
+const sampleTiles: SketchTile[] = [
+  { fill: 'linear-gradient(#efe7d8 0 60%, #c89f72 60%)', name: '暖木色的家', detail: '28 坪・老屋翻新' },
+  { fill: 'linear-gradient(#dfe1df 0 55%, #3d4443 55%)', name: '灰階小宅', detail: '15 坪・新成屋' },
+]
 
 function PortfolioPage() {
   const portfolio = useLoaded('portfolio', portfolioApi.get)
@@ -148,7 +155,7 @@ function PortfolioPage() {
             </ul>
           </div>
         )}
-        {portfolio.value && works.length === 0 && <p className="empty">把完工的案子做成作品，傳給新客看。</p>}
+        {portfolio.value && works.length === 0 && <EmptySketch title="還沒有作品"><SketchTiles tiles={sampleTiles} /></EmptySketch>}
         {portfolio.value && <Sends portfolio={portfolio.value} onOpen={openSending} />}
       </div>
       {portfolio.value && shown === 0 && works.length < limit && add}

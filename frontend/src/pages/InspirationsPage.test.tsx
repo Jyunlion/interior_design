@@ -68,7 +68,7 @@ describe('InspirationsPage', () => {
   it('invites to add photos when empty and warns when nearly full', async () => {
     serve([])
     open()
-    expect(await screen.findByText('把平常存的參考圖和完工照放進來，做提案時直接挑。')).toBeInTheDocument()
+    expect(await screen.findByText('還沒有照片')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '選取' })).toBeNull()
   })
 

@@ -6,6 +6,8 @@ import { openedLabel } from '../../lib/linkOpens.ts'
 import { chosenText, decidedInPerson, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
 import { presentPath } from '../../lib/proposalSlides.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch from '../EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../SketchTiles.tsx'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import '../../styles/proposal-list.css'
@@ -54,6 +56,11 @@ function hasPhotos({ options }: Proposal): boolean {
   return options.some(({ sections }) => sections.some(({ items }) => items.length > 0))
 }
 
+const sampleTiles: SketchTile[] = [
+  { fill: 'linear-gradient(90deg, #d8b48a 0 50%, #efe7d8 50% 75%, #9cae9a 75%)', name: '方案 A 木質暖色', detail: '業主選這個', chosen: true },
+  { fill: 'linear-gradient(90deg, #8d9391 0 50%, #dfe1df 50% 75%, #3d4443 75%)', name: '方案 B 灰階俐落' },
+]
+
 function ProposalsTab({ caseData }: { caseData: Case }) {
   const [proposals, setProposals] = useState<Proposal[] | null>(null)
   const [error, setError] = useState('')
@@ -83,7 +90,7 @@ function ProposalsTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {proposals?.length === 0 && <p className="empty">還沒有設計提案。把參考照片和配色整理成一到兩個方案傳給業主挑，風格定了再報價。</p>}
+      {proposals?.length === 0 && <EmptySketch title="還沒有設計提案"><SketchTiles tiles={sampleTiles} /></EmptySketch>}
       {groups.length > 0 && (
         <ul className="group">
           {groups.map(({ latest, older }) => (

@@ -9,7 +9,7 @@ test('importing from schedules puts every scheduled crew in the contacts', async
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 匯入 ${crewName}`, clientName: '林小姐' })
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName, startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(1), note: '' })
   await page.goto('/crews')
-  const importButton = page.getByRole('button', { name: '匯入師傅' })
+  const importButton = page.getByRole('button', { name: '匯入排過工的' })
   const more = page.getByRole('button', { name: '更多：師傅通訊錄' })
   await expect(importButton.or(more)).toBeVisible()
   if (await more.isVisible()) {

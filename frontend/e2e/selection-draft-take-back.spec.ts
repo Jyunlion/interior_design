@@ -97,7 +97,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await clientPage.getByRole('button', { name: '確定收回' }).click()
     await expect(clientPage.getByText(/已收回「客廳・地板」的回覆/)).toBeVisible()
     await page.reload()
-    await expect(page.getByText(/^目前沒有變更單/)).toBeVisible()
+    await expect(page.getByText(/^還沒有變更單/)).toBeVisible()
     await expect(page.getByText(/選材價差/)).toHaveCount(0)
   })
 
