@@ -45,5 +45,3 @@
 
 - 新表 `client_list_asks`（三張清單共用）；`line_items` 加 `list_detail`（API `listDetail`，9000 字內）。
 - `POST /api/share/{token}/{needs,outlets,cabinets}-ask-change`：`{message, name, seen, notes[], added[]}`，和確認共用過期檢查（409）。
-- 清單 API 多 `ask`，案件摘要多 `listsAsked`，師傅準備與業主待辦多 `asked`。
-- 後端 `store/client_list_asks.go`；前端 `share/ClientListReply`、`lib/answeredEntries.ts`、`share/NextStep`。

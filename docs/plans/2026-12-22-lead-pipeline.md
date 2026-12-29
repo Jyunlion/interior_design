@@ -30,9 +30,7 @@
 - **近 12 個月**以「這段期間來的客人」為準：需求調查（未填就停用的不算）加上沒有需求調查的案件，其中幾位簽了設計委託單、幾位簽了工程報價；暫不進行的仍計入。
 
 ## 技術設計
-- 欄位：`client_intakes.paused_at`／`pause_reason`／`resumed_at`／`meeting_on`／`meeting_at`、`cases.archive_reason`；沒有新表。
 - `GET /api/leads`（首頁也用這一支）；`POST /api/client-intakes/{id}/pause|resume`、`POST /api/cases/{id}/pause`；`PUT /api/client-intakes/{id}/meeting`（日期空白＝清掉）；`GET /api/appointments` 併入見面，以 `intakeId` 分辨；案件恢復用原本的 `/unarchive`。
-- 資料在 `store/leads.go`，進度在 `httpapi/leads.go`，建案後的下一步在 `httpapi/design_stage.go` 的 `designStageOf`，文字在 `lib/leads.ts`，按鈕與連結在 `lib/leadActions.ts`。
 
 ## 風險
 - 沒匯入 LINE 對話時，只在 LINE 談過的進展系統不知道，天數會偏多。

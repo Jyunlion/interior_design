@@ -48,7 +48,6 @@
 
 ## 技術設計
 - `lib/itemGroups.ts`：分組、換位、工種順序與搜尋，都是純函式。`LineItemsEditor` 管開合與加入，一項的表單在 `ItemForm`，面板在 `AddItemsSheet`、`PastQuoteSheet`、`TradeOrderSheet`。
-- 沒有新 API：過去的案件用 `GET /cases/{id}/quote-sources` 與 `GET /quotes/{id}`。
 - 手機草稿、儲存與版本衝突都在頁面，編輯器仍只收 `items`、送 `onChange`。
 
 ## 風險

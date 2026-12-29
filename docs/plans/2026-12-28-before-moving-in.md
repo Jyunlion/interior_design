@@ -43,7 +43,6 @@
 - `domain/move_in_arrangement.go` 放事項與天數；`store/move_in_arrangements.go` 存在 `cases.move_in_plan` 的 `arranging`，不改資料表。
 - 進度頁沿用 `ClientCover` 同一句 SQL，只多一個「有沒有押金」，不增加查詢。
 - API：`POST /api/cases/{id}/move-in/arrangements`、`PUT／DELETE …/arrangements/{key}`；`POST /api/share/{token}/move-in-arrangements` 只收事項、打勾與看到的搬家日，沿用公開寫入次數限制，驗收後不收。進度連結多 `progress.arrangements`，設計師的 `move-in` 多 `arrangements`。
-- 前端：`share/MoveInArrangements.tsx`、`case/ArrangementRows.tsx`、`case/ArrangementForm.tsx`、`lib/arrangements.ts`。
 
 ## 風險
 - 各瓦斯公司、電信公司、管委會規定不同，天數多半來自業者與部落格文章；瓦斯公司、台水、臺北自來水的官方頁面這次讀不到，沒有核對。

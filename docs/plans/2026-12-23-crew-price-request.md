@@ -67,11 +67,9 @@
 
 ## 技術設計
 
-- 資料表 `crew_price_requests`（工種、位置、留言、項目 JSON）與 `crew_price_quotes`（一位師傅一列：草稿、送出的內容、`revision`／`seen_revision`／`used_revision`、採用時的總價）。
 - 分享類型 `crew_price`，`target_id` 是 `crew_price_quotes.id`；`view.case` 清空、不帶 Logo。內容指紋由項目的數量、單位與材料算出，送出時要相符，否則 409 `content_changed`。
 - 設計師 API 都回整個案件的詢價：`GET`／`POST /api/cases/{id}/crew-prices`、`POST …/seen`、`POST /api/crew-price-requests/{id}/crews`、`PUT …/quantities`、`DELETE …`、`POST /api/crew-price-quotes/{id}/use`、`POST …/link`。師傅：`POST /api/share/{token}/crew-price`，套用公開寫入的頻率限制。
 - 金額與狀態在 `domain/crew_price.go`；詢價項目和草稿的配對、分攤在前端 `lib/crewPrices.ts`，因為沒存的草稿只在瀏覽器裡。配對先比空間加名稱，再比只出現一次的名稱，不猜。
-- 首頁數字併在既有的 `pendingFollowUps` 查詢，沒有多一次往返。
 
 ## 風險
 

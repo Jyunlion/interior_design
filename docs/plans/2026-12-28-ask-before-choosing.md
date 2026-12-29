@@ -24,7 +24,6 @@
 ## 設計
 - `POST /api/share/{token}/requests` 多收 `selectionId`，只接受同案待選的項目，否則 409 `not_askable`；存 `source_kind = selections` 與當時的位置名稱，刪掉選材也不影響。
 - 選材連結多回 `questions`（和原本的讀取放在同一趟）與 `furnishing`；案件摘要多 `openSelectionQuestions`；進度連結待處理多 `toBuy`。沒有改資料表。
-- 前端：`SelectionQuestions.tsx`、`selectionQuestions.ts`、`selectionHint.ts`。
 
 ## 風險
 - 設計師把項目改名、又換掉原本的選項時，舊問題會改列到「其他問過設計師的」。

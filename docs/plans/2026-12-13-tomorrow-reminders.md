@@ -19,7 +19,6 @@
 - 已提醒紀錄以今天（台北日期）＋列 id 存在這台手機，隔天自動清掉；跨裝置不同步。
 
 ## 設計
-- API：`GET /api/day-reminders?day=YYYY-MM-DD` 一次回傳 `crews`（排程＋現有師傅連結 `shareToken`）與 `appointments`（行程＋業主姓名、案場地址、現有進度連結 `progressToken`）；固定 5 個查詢（排程、行程、兩種連結、業主姓名，用 `ANY(?)`），沒有 N+1；只讀，不建立連結。
 - 前端：`TomorrowReminders` 呼叫一次；沒連結時沿用 `POST /api/schedule/{id}/link`／`POST /api/cases/{id}/progress-link`；文字沿用 `crewMessage`、`appointmentMessage`。`UpcomingCrews`、`UpcomingAppointments` 改為只查今天。
 - 分頁圓點：`summary.openCrewRequests > 0` 時「工地」顯示圓點（一律黃色，[simpler-case-page](2026-12-22-simpler-case-page.md)），`aria-label`「師傅要的東西 N 項待處理」。
 

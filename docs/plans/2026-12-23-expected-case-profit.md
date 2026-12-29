@@ -50,12 +50,6 @@
 - 談好的工錢比報價成本低時採用談好的金額，並提醒材料另外買要再扣。
 - 只給設計師：`profitDrop` 只由設計師的案件 API 補上，分享頁、同行分享與匯出都不經過；分享外洩檢查已涵蓋。
 
-## 技術設計
-- `GET /api/cases/{id}/profit`、`POST /api/cases/{id}/profit/seen`；沒有合約時回 `null`。
-- `store/case_profit.go` 用一次查詢讀完所有案件需要的資料，首頁和案件清單一起讀，不增加往返次數。
-- 談好的工錢統一由 `CrewAssignmentInput.agreedPayFor` 讀取。
-- 前端：`components/CaseProfit.tsx`、`lib/caseProfit.ts`、`styles/case-profit.css`。
-
 ## 已知限制
 - 只要記過一筆材料支出，就不再標「不含料」，不會判斷買得夠不夠。
 - 點工、師傅自己帶料但沒寫明的，分不出缺不缺材料費，不標。

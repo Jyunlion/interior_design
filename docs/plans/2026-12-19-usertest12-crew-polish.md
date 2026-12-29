@@ -26,7 +26,6 @@
 - **缺失改善表單**（`PunchFixList`）在師傅連結裡用共用署名，在獨立的缺失連結裡維持原本的「回報人姓名」欄。
 
 ## 技術設計
-- 後端：`store/crew_labor.go` `ReportCrewLaborDay` 改用 `inTx`，新增 `confirmEntryByLabor`。API、schema 不變。
 - 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
 
 ## 風險

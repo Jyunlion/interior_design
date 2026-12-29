@@ -17,7 +17,6 @@
 
 - `payment_milestones` 加 `last_reminded_at`、`remind_count`（`schema.sql` 末端）。全部備份自動含新欄位，還原測試種子加一筆提醒；單案匯出的 `payments` 帶 `lastRemindedAt`、`remindCount`。
 - `POST /api/payments/{id}/reminded`（設計師專用、無 body）：只接受已請款未收清的期數，否則 409。撤回請款時清空提醒紀錄。
-- `GET /api/receivables` 的每筆待收款多帶 `clientName`、`dueOn`、`daysOverdue`、`transferReported`、`lastRemindedAt`、`remindCount`、`shareToken`。
 - 分享連結（付款、進度）把提醒欄位與新的摘要欄位清掉，業主看不到。
 
 ## 畫面

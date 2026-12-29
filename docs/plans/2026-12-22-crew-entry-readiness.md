@@ -34,4 +34,3 @@
 ## 技術設計
 - `store/crew_readiness.go`：案件摘要主查詢多一個 JSON 欄位（7 天內有進場才計算），材料沿用同一波的下訂查詢，在 Go 比對工種，不增加查詢與來回次數。
 - `summary` 多 `crewReadiness`、`materialOrdersBlocking`（已列在進場前的材料提醒數）、`drawingRemindsBlocking`（已列在進場前的圖面提醒數）、`selectionRemindsDue`；`clientProgressSummary` 清掉四者。
-- 前端：`lib/crewReadiness.ts`（文字與首頁取捨）、`components/case/CrewReadinessGaps.tsx`、`lib/todayTasks.ts` 新焦點 `crewReadiness`。

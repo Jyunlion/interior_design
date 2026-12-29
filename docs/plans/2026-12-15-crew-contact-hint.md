@@ -19,9 +19,7 @@
 - 同一案同名師傅只出一列，工種合併（最多 5 個）、電話取第一個有填的。
 
 ## 技術設計
-- `crew_name_dismissals (name PK, dismissed_at)`，自動納入備份。
 - `GET /api/crew-name-dismissals` 回名字陣列；`POST /api/crew-name-dismissals {name}` 回 204，重複不報錯，200 字上限。
-- 前端 `unlistedCrews()` 用既有 `missingFromDirectory()` 比對，扣掉已略過的名字。
 
 ## 風險
 - 按錯「不用」目前只能直接到通訊錄新增該師傅（新增後提示本來就不會出現）。

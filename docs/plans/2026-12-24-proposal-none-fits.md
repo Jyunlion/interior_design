@@ -39,6 +39,4 @@
 
 ## 技術設計
 
-- `design_proposals` 加 `asked_at`、`asked_by`、`asked_ip`、`asked_user_agent`；狀態多 `asked`。
-- `POST /api/share/{token}/proposal-reply` 加 `asksChange`；案件摘要加 `proposalsAsked`（要打開的提案編號）；`/final-design` 與 `/final` 多一種 `proposal`；最近動態多 `proposal_change_asked`。
 - 會議議程的提案改由定案總覽同一套判斷產生，所以草稿與請修改的提案也列得出來。

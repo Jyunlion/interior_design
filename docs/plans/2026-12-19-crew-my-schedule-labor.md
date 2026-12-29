@@ -25,10 +25,8 @@
 ## 技術設計
 - store `crew_my_schedule.go`：
   - `CrewScheduleVisit.Labor *CrewScheduleLabor`（`todayWorkers`、`designerSet`，`omitempty`，只在點工且今天在工期內時出現）；查詢多帶 `day_rate IS NOT NULL` 與今天的 `crew_labor_days`（不回傳單價）。
-  - `crewScheduleAssignmentID`：行程 token 範圍查詢（`crewContactMatch`、未封存、未完工、`ends_on` ≥ 今天），「確認會到」與出工回報共用。
   - `ReportCrewScheduleLabor(token, id, CrewScheduleLaborInput{name, workers})`：範圍外（別的師傅、包工、還沒開始）一律 `ErrNotFound`，再呼叫 `ReportCrewLaborDay`。
 - API：`POST /api/share/{token}/visits/{id}/labor`（`limitShareWrite`）→ 行程頁資料；token 錯 404 `link_not_found`，排程不在範圍 404 `visit_not_found`，設計師已改 409。與確認共用 `scheduleVisitAction`。
-- 前端：`CrewScheduleLaborInput` 加到 `types.ts`、`inputs.ts` 與合約測試；`api.reportCrewScheduleLabor`；`share/CrewScheduleLabor.tsx`；`share/LaborStepper.tsx`。
 
 ## 風險
 - 別名比對到同名不同人時，也能替對方回報出工（與確認會到相同風險）；設計師看得到回報者並可更正刪除。

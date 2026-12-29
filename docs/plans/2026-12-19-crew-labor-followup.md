@@ -22,9 +22,5 @@
 - **姓名依連結記住**，不沿用業主端「同案件／最後一位業主」的記憶，避免師傅名字跑進業主簽名欄；連結 token 作為本機 `localStorage` 鍵，只存在師傅自己的手機。
 - **進場日之前回 400**（「進場日之前不能回報出工，日期不對請 LINE 設計師」），設計師補登不受進場日限制（排程日期可能晚於實際開工）。
 
-## 技術設計
-- 後端：`store.ReportCrewLaborDay` 在確認點工後比對 `WorkOn < StartsOn` 回 `ErrInvalid`；`helpers.go` 加 zh-TW 訊息。
-- 前端：`lib/crewLabor.ts` `laborReportDates(today, startsOn)`、`laborPayDue`；`lib/expensePrefill.ts`（自 `CaseDetailPage` 移出並加 `amount`、`note`）；`lib/signerName.ts` `useCrewSignerMemory`、`useSignerField`；`share/CrewSignerProvider.tsx`、`share/SignerNameField.tsx`；`ConfirmForm` `compactName`；各師傅表單改用 `useSignerName()` 並在送出後記住。
-
 ## 風險
 - 同一支手機給兩位師傅輪流用時會帶上一位的名字；用「不是我，改名」更正。

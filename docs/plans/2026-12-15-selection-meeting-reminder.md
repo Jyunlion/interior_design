@@ -24,7 +24,6 @@
 - `meeting_notes.last_reminded_at`、`remind_count`；`cases.selections_reminded_at`、`selections_remind_count`（不新增資料表，備份照舊涵蓋）。
 - `POST /api/meetings/{id}/reminded`（只限已傳出）、`POST /api/cases/{id}/selections-reminded`（要有有效選材連結且有待選項目，回 `{lastRemindedAt, remindCount}`）。
 - `MeetingNote.ForClient()` 清掉提醒資料，會議紀錄連結用它；`ClientTodoSources.SelectionsShare` 帶連結、建立時間與提醒；等業主處理的選材列現在有 `since`／`waitingDays`。
-- 選材分頁從 `client-todos` 取得選材列的等待天數與提醒紀錄。
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與其他提醒相同。

@@ -25,8 +25,6 @@
 - 不加設計師的「這版改了什麼」欄位：能算的自動算，不用多填一格。
 
 ## 技術
-- `useNeedsGate`、`useStudioGate` 多 `asked` 計數；報價頁的其他提醒用按下次數當 `key`。
-- 帳務錨點 `milestoneSplitAnchor`；`movedEarlier` 移到自己的檔案共用。
 - 業主提案連結多 `proposal.since`（`store/proposal_changes.go`），第 2 版起多讀一次舊版。沒有改資料表。
 
 ## 風險

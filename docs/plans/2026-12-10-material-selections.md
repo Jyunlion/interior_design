@@ -5,12 +5,6 @@
 ## 問題
 磁磚花色、油漆色號、木皮、五金型號常在 LINE 裡口頭決定，施工後業主說「不是這個顏色」就變成糾紛、重做的錢誰出也說不清。需要一份業主看得到、親自確認過的選材紀錄。
 
-## 資料
-- `material_selections (case_id, location, item, spec, note, status draft|confirmed, confirmed_at, confirmed_by, confirmed_ip, confirmed_user_agent, created_at)`
-  - `location` 位置（主臥、客浴），`item` 項目（地磚、牆面漆），`spec` 品牌／型號／色號，`note` 備註
-- `photos.selection_id`：樣品、色卡、型錄照片
-- 分享連結新種類 `selections`（target = 案件）（#44）
-
 ## API
 | 方法 | 路徑 | 說明 |
 |------|------|------|

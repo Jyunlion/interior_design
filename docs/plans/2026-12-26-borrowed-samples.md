@@ -24,7 +24,6 @@
 
 ## 設計
 - 資料表 `borrowed_samples`、`borrowed_sample_photos` 都是新增；案件、選材、材料的外鍵用 `ON DELETE SET NULL`。沒存成樣品的照片由每日清理刪除。備份與還原包含兩張表和照片。
-- API 只開放設計師：`/api/borrowed-samples`（列表、新增、修改、刪除、`return`、`extend`、`due`）與 `/api/borrowed-sample-photos`。開會前準備單的回應多了 `samples`，沒有樣品時不出現。
 - 頁面 `/catalog/materials/samples`，延遲載入，從材料庫右上角、首頁提醒、準備單與功能搜尋進入。
 
 ## 風險

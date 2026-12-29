@@ -29,15 +29,10 @@
 - #390 批次 API：`dueOn`（統一到期日）有值時一律用它，否則用 `dueDates[i]`；`dueDates` 可省略（舊呼叫照舊），有給就要與 `titles` 等長。日期在前端算好再送，後端不讀案件日期，送出的就是面板顯示的。
 
 ## 技術設計
-- Schema：`studio_todo_templates (id = 1, templates TEXT, updated_at TEXT)`。
 - Domain（#390）：`domain/todo_due.go` 的 `TodoDueOffset{anchor: start|finish|"", daysBefore}`、`Valid`、`DueOn(startOn, finishOn)`；前端 `lib/todoDueOffset.ts` 同規則，兩邊共用 `frontend/src/lib/todoDueOffset.cases.json` 測試表。
 - Store：`todo_templates.go`（`TodoTemplate{name, forClient, items: TodoTemplateItem{title, anchor, daysBefore}[]}`、`DefaultTodoTemplates`、`ListTodoTemplates`／`ReplaceTodoTemplates`／`ResetTodoTemplates`）；`todos.go` 加 `TodoBulkInput{titles, dueOn, dueDates, forClient}` 與 `CreateTodos`：交易內鎖案件列（`SELECT … FOR UPDATE`）後讀未完成標題，略過重複再逐筆新增。
 - API：
-  - `GET /api/todo-templates` → `TodoTemplate[]`
-  - `PUT /api/todo-templates` `{templates: TodoTemplateInput[]}` → `TodoTemplate[]`
   - `DELETE /api/todo-templates` → 預設 `TodoTemplate[]`
-  - `POST /api/cases/{id}/todos/bulk` `{titles, dueOn, dueDates?, forClient}` → `201 {added: Todo[], skipped: number}`
-- 前端：`TodoTemplateSheet.tsx`（案件待辦）、`TodoTemplatesPage.tsx`（`/studio/todo-templates`）、`lib/todoTemplates.ts` 改為草稿轉換與檢查；`inputs.ts` 加 `TodoBulkInput`、`TodoTemplateInput`、`TodoTemplateItemInput`（#390）。`CaseTodos` 由案件頁傳入 `startOn`、`finishOn`。
 
 ## 風險
 - 原「常用清單」使用者找不到：入口改名「套用範本」放在待辦標題列，內容保留為預設範本。

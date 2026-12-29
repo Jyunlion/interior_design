@@ -4,7 +4,7 @@
 
 ## 概觀
 
-一個 Go 程式同時提供 JSON API 與前端靜態檔，部署在 Cloud Run（最多 1 個 instance）。資料在 Neon PostgreSQL，照片與文件在 Google Cloud Storage。設計師登入後操作；業主與師傅只開分享連結。LINE 對話整理呼叫 Gemini 或 Claude API（沒設金鑰就用不靠 AI 的整理）；圖面檢查只用 Claude API（沒設金鑰就不出現）。部署與環境變數見 [deploy.md](deploy.md)。
+模組化單體：一個 Go 程式同時提供 JSON API 與前端靜態檔，跑在 Cloud Run（最多 1 個 instance）。設計師登入後操作；業主與師傅只開分享連結。部署、環境變數與 AI 金鑰見 [deploy.md](deploy.md)。
 
 ```mermaid
 flowchart LR
@@ -202,9 +202,9 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
 - **不用登入的端點**：新增時要登記在 `public_routes_test.go` 的 `publicRoutes` 並寫明靠什麼保護，否則測試失敗；連結上傳照片一律用 `receiveSharedPhoto`（共用上傳記憶體上限）。讀取只依 IP 限制，不依連結，免得一個人把全家擋在外面；沒存成東西的公開寫入不清分享快取（`store.WithWriteWatch`）。
-- **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；同一把鑰匙再送只回答先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
-- **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；緊急關閉見 [deploy.md](deploy.md)。
-- **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），第一次要求時產生並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
+- **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；冪等：同一把鑰匙再送只回先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
+- **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；kill switch 見 [deploy.md](deploy.md)。
+- **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），延遲產生（lazy）並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
 - **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
   - 設計師的頁面與路由加在 `src/DesignerApp.tsx`（自成一檔，首頁與案件頁畫完才下載），外框在 `src/DesignerShell.tsx`（`routes` 檔）；都不加在 `App.tsx`，否則業主與師傅也會下載。
   - 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。
@@ -223,20 +223,20 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 索引：依實際查詢加（多為 `case_id`），用 `seedbig -trace` 確認沒有 N+1。以 `EXISTS (… WHERE x_id = o.id)` 反查的欄位也要有索引，否則每個案件都會掃整張表。每列都跑一次的子查詢要找「還沒有照片」這類缺少的資料時，用 `(SELECT id … LIMIT 1) IS NULL`；`NOT EXISTS` 可能被規劃成每列掃完整個索引。比對「同一項選材」一律用 `samePlace`，才用得到 `material_selections_place`；案件摘要的子查詢 join `crew_assignments` 時要寫 `a.case_id = cases.id`，否則每案會掃過全部進場；整案相同的內容只算一次（`crewContentOncePerCase`、`crewEntryDayIn`）。
 - 連線與延遲：正式站到 Neon 每次查詢約多 10 ms 來回，查詢次數比單句快慢更要緊。連線池 10 條（閒置也保留 10 條，避免每次重連）；同一請求裡互不相依的讀取用 `Store.concurrently` 一起跑，全站搜尋（`concurrentlyUpTo`）與 `httpapi` 組公開連結頁、業主待辦的讀取（`Store.Together`＋`share_reads.go`，最長的一串排最前面）一次最多 5 個步驟，不占滿連線池，在 `ReadSnapshot` 交易內自動改成逐一執行；案件分頁列表用 `listOfCase`，列表的附屬讀取用 `togetherUnlessBesideOthers`（已和別的讀取並排時逐一讀，才不會相乘）；`httpapi` 要補的摘要欄位用 `CaseEnricher` 跟 store 的摘要同一波跑，不要等列表回來再查。並行的步驟只能寫各自的欄位，不要整個複製共用的結構（`for _, c := range cases` 也算複製，`-race` 會抓到）。查詢與來回次數上限寫在 `home_round_trips_test.go`、`money_round_trips_test.go`（另限制每頁同時最多 8 句）、`case_summary_test.go`、`share_round_trips_test.go`、`share_payments_query_count_test.go`；加摘要欄位超標時先併進現有查詢或同一波。
 - JIT：`schema.sql` 把資料庫預設 `jit` 關掉；案件摘要約 130 案就超過 JIT 門檻，編譯一次要 100 ms 以上，用不到。
-- 同一請求重複讀同一案件：唯讀路徑用 `store.WithLoadedCase`（案件）與 `store.WithCaseReads`（分享代碼、照片擁有者、報價／變更單項目各查一次，可並行使用）；寫入路徑不要設定。公開連結的 `LinkFingerprint` 一定先讀完再讀內容，不能一起跑：先讀內容的話，中途改過的內容會被當成業主看過。
+- 同一請求重複讀同一案件：唯讀路徑用 `store.WithLoadedCase`（案件）與 `store.WithCaseReads`（分享代碼、照片擁有者、報價／變更單項目各查一次，可並行使用）；寫入路徑不要設定。公開連結的 `LinkFingerprint` 一定先讀完再讀內容，不能一起跑：否則有 race condition，中途改過的內容會被當成業主看過。
 - Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時比對指紋，版本不同才套用，而且只執行會改變東西的語句、一次鎖一張表（[schema-start-locks](plans/2026-12-24-schema-start-locks.md)）；`ALTER TABLE` 一句只做一件事，新的 Go 補資料要加進 `dataFillStatements`，`DROP TABLE IF EXISTS crew_outlet_views` 不能刪（退版時靠它清掉指紋）；測試要模擬舊資料庫時在 SQL 前加 `storetest.StartOfOlderServer`；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。上線前由 `cmd/rehearse` 演練升級與退回（[upgrade-rehearsal](plans/2026-12-26-upgrade-rehearsal.md)）。
 - 新資料表自動納入備份（`backup_tables.go` 只列不備份的表：登入、自動備份紀錄）；要在還原測試補種子資料。
 
 ## API 規範
 
 - 路由：Go 1.22 `ServeMux` 樣式 `"METHOD /api/<資源複數>/{id}/<子資源>"`；設計師 API 在 `/api/...`（cookie 登入），分享連結在 `/api/share/{token}/...`，排程工作在 `/api/jobs/...`（`X-Job-Token`）。
-- 壓縮：`withCompressedAPI` 把 1 KB 以上的 JSON GET 回應用 gzip 送出（Cloud Run 不會代壓）；處理器照常寫 JSON，不要自己壓。`assets/` 在打包時先做好 Brotli（`frontend/brotliAssets.ts`），瀏覽器支援就優先送出，否則用 gzip。
+- 壓縮：`withCompressedAPI` 把 1 KB 以上的 JSON GET 回應用 gzip 送出（Cloud Run 不會代壓）；處理器照常寫 JSON，不要自己壓。`assets/` 在打包時先做好 Brotli（`frontend/brotliAssets.ts`），瀏覽器支援就優先送出，否則用 gzip；雜湊檔快取一年、不存在的回 404，其餘靜態檔每次重新驗證。
 - 調價檢查：`POST /api/catalog/price-check` 只讀，`/price-check/quotes` 才寫；規則在 `domain/price_rise.go`，讀寫在 `store/price_check.go`。任何改報價項目的程式一律經 `writeQuoteItems`。
 - JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`、`pageInputs.ts`（只有延遲載入的頁面用）、`shareInputs.ts`（分享頁）或 `portfolioInputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
 - 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單、合約書、提案與報價的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
 - 分享頁的同意動作：傳出後同一連結的內容還會變的，頁面帶 `fingerprint`，送出時以 `seen` 帶回，不同就回 409 `content_changed`（`store/agreed_content.go`；選材逐項比對，在 `selection_fingerprints.go`）。新的同意按鈕要嘛鎖定內容，要嘛用這套，並加進 `stale_page_confirm_test.go`（發包單用鎖定：每次修改都是新的列，確認時帶那一列的 id）；在頁面上多顯示會變的同意內容時，指紋也要加。
 - 分頁：單一設計師資料量小，列表多數不分頁；大量資料的地方（搜尋、活動）用 `LIMIT`。
-- 相容性：只做加法；改形狀時前後端同一個 PR 一起改（同一次部署）。
+- 相容性：只做向後相容的新增；改形狀時前後端放同一個 PR（同一次部署）。
 
 ## 設定、錯誤與日誌
 
@@ -252,11 +252,11 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest.Open` 每個測試從已套用 `schema.sql` 的範本資料庫複製一個獨立資料庫（範本名稱帶 schema 雜湊，schema 改了會自動重建；測試帳號需要 `CREATEDB`），不重套 schema，每個測試最多 2 條連線；同時送出多個請求的測試先呼叫 `tc.useProductionPool()` 改用正式環境的 10 條，測舊資料遷移才用 `storetest.SchemaURL` 的空 schema；所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
 - 前端測試檔共用同一個 jsdom（`isolate: false`）。`src/test/setup.ts` 在每個檔案前重置模組，每個測試後卸載畫面、取消還在等的計時器、清掉瀏覽器儲存、標題與 `scrollIntoView`；每個檔案結束後還原假日期與 `vi.stubGlobal`；測試改了其他全域物件（例如 `navigator`、`document.body` 的屬性）要自己還原。懷疑測試互相影響時跑 `npx vitest run --sequence.shuffle.files`。
-- 測試要等「正要檢查的那個結果」（`findBy…`、`waitFor(() => expect(…))`），不能等到別的東西出現就直接檢查：CI 較慢，焦點、捲動、回呼與第二支 API 的結果常晚一拍。檢查「不會發生」用 `test/settle.ts`，要控制回應先後用 `test/heldServer.ts`。
-- 端對端測試操作後不用 `expect(await …)` 讀一次就判斷，改用 `expect(locator)`、`expect.poll` 或 `e2e/journey.ts` 的 `expectLinkText`、`expectNoSidewaysScroll`。
+- 測試要等「正要檢查的那個結果」（`findBy…`、`waitFor(() => expect(…))`），不等別的東西，否則在較慢的 CI 會有 race condition。檢查「不會發生」用 `test/settle.ts`，要控制回應先後用 `test/heldServer.ts`。
+- 端對端測試一律用會自動重試的斷言，不用 `expect(await …)`：`expect(locator)`、`expect.poll` 或 `e2e/journey.ts` 的 `expectLinkText`、`expectNoSidewaysScroll`。
 - 端對端測試共用一個資料庫：首頁與工班行程會列出別支測試的案件，不檢查會被別人資料推開的位置；用日期找畫面上的東西要帶後面的「（」（`1/1（`），否則 1/1 會連 1/10 一起找到。
 - 日期文字用 `lib/dateText.ts`，電話與地圖連結用 `lib/contactLinks.ts`，照片縮圖連結用 `components/PhotoLinks.tsx`，不在各畫面另寫。
-- 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時關掉使用者剛打開的下一張。
+- 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時的 race condition。
 - 測試不呼叫真的 AI，一律用假伺服器。
 - 新的分享種類要加進分享頁資料外洩掃描測試，並在 `components/share/shareViews.ts` 與 `share_preload.go` 的 `shareViewNames` 登記畫面；畫面用到的 `styles/*.css` 由該元件自己 import。
 

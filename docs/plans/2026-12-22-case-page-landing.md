@@ -55,9 +55,7 @@
 ## 技術設計
 
 - `lib/crewFold.ts` 判斷工班收不收；選材現在由[材料牆](2026-12-24-material-wall.md)決定。
-- `lib/foldRows.ts` 與 `components/MoreRows.tsx`：先列幾件、其餘展開。
 - `components/ScrollToTop.tsx`：只在換頁且不是返回時捲回最上面，切換分頁不動。
-- `lib/reveal.ts` 的 `revealWhenSettled` 一次只跟著最後一個目標。
 
 ## 風險
 

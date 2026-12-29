@@ -63,8 +63,6 @@
 - 設計師：`GET /api/schedule/{id}/work-order-draft`、`POST …/work-orders`（`basedOn` 是正在改的那一版）、`DELETE …/work-orders/{orderId}`、`POST …/work-orders/skip`，都回整筆排程。師傅：`POST /api/share/{token}/work-orders/{id}/confirm`、`…/object`，套用公開寫入的頻率限制。
 - 修改未確認的版本是刪舊列、建新列，所以 id 就是內容的鎖；過期的確認回 409 `content_changed`。
 - 確認時一併寫入 `agreed_pay` 與 `pay_acked_*`，最近回覆沿用「同意工錢」。
-- 新版會在 `asked` 記住它回應的那次「內容不對」與當時的內容；施工項目的 `extraPay`（`open`／`none`）由 `MarkExtraPay` 依 `workOrderExtras` 標上。
-- 變更單項目用 `change_order:<id>:<position>` 對應，和師傅施工項目的 key 相同。
 
 ## 風險
 

@@ -53,7 +53,6 @@
 ## 技術設計
 - `GET /api/cash-flow`：拿掉 `uncostedCrews`，加 `undatedOut`、`missingCosts`；項目多 `payAt`（`entry`／`finish`／`acceptance`）與 `paymentNote`。
 - 讀取：原本三個查詢換成案件成本、進場、訂料三個，同一波讀，往返次數不變。
-- `domain.WorkCalendar.CrewLeavesOn`：最後一個可施工日，和 `CrewEntersOn` 對稱。
 
 ## 已知限制
 - 只寫在文字裡的「保留一成」仍排在完工日。

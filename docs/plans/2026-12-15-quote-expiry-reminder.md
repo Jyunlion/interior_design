@@ -20,4 +20,3 @@
 
 ## 設計
 - API：`CaseSummary.quoteExpiresInDays`（0–3，否則省略）；`Studio.quoteValidDays`。延長沿用 `PUT /api/quotes/{id}/valid-until`。
-- 前端：`attention.ts` 新標示與直達報價分頁；`WaitingOnClient` 顯示到期文字與延長按鈕；`StudioPage` 新欄位。

@@ -25,7 +25,6 @@
 - 停工公告卡片中，一起請款的期數不再各自顯示分享按鈕（只顯示「已一起請款」），避免同一期傳兩次。
 
 ## 技術設計
-- 後端：`milestoneTriggerQuery` 多讀 `c.client_name`；`BillingReadyMilestone` 多 `clientName`（收支頁組業主稱呼用）。查詢數不變。
 - 前端：`lib/payments.ts` 加 `combinedPaymentMessage`、`combinedPaymentTotal`、`billingByCase`；`lib/stopNotices.ts` 加 `upcomingBillingNotices`（30 天）；新元件 `components/CombinedPaymentRequest.tsx`；`PaymentsTab`、`PreBreakBilling`、`ReceivablesPage`接上。收支頁多呼叫既有 `GET /api/stop-notices`（#340 的計算，查詢數固定 ≤6）。
 - 請完後保持元件顯示到按「完成」：帳務分頁與停工卡片用狀態記住已開啟的案件，收支頁在「完成」後才重新載入。
 

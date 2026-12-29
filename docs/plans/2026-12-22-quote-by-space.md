@@ -28,7 +28,6 @@
 ## 技術設計
 
 - `line_items` 加 `space TEXT NOT NULL DEFAULT ''`；`domain.LineItem.Space`（`json:"space,omitempty"`）讓新版本、複製舊案、套組、匯出與備份一起帶著走。沒有空間時 JSON 不變，已存的內容指紋不受影響。
-- API 沒有新路由；報價、變更單與套組的項目、師傅連結的施工項目與未完成項目多一個選填 `space`。
 - 分段在前端算（`lib/itemSpaces.ts`），後端只給項目與總額。
 
 ## 風險

@@ -38,9 +38,7 @@
 - **自動轉圖只補空的**：不會蓋掉設計師為圖釘選的頁，也不影響圖釘的核對與通知。
 
 ## 技術設計
-- 資料表：`case_documents.plan_pages`（PDF 總頁數，0＝不知道）。舊程式不讀也能跑。
 - API：`PUT /api/documents/{id}/plan-image` 多 `pages`、`onlyMissing`（已有圖就不動）；設計師的圖面多 `page`、`pages`，業主與師傅的回應不含。
-- 前端：`pages/DrawingSheetPage.tsx`（延遲載入）、`components/drawings/*`、`lib/{drawingGroups,drawingStatus,drawingPicture,fileMatches,sheetView,useCaseDrawings}.ts`、`styles/drawing-{cabinet,sheet}.css`；`.chip-strip` 移到 `styles/chip-strip.css`。
 
 ## 風險
 - 舊案第一次打開圖櫃時要下載並轉看得見的 PDF，會慢幾秒；之後只開縮圖。

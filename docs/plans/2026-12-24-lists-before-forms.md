@@ -39,10 +39,8 @@
 - 業主請款分頁只改日期寫法，按鈕不動，避免影響收款流程。
 
 ## 技術
-- 共用元件：`useRowMenu`（建在 `ItemActionsMenu` 上）、`OpenedForm`、`ClampedNote`、`SavedLine`／`useSavedRow`、`styles/list-cards.css`。
 - 日期：`formatNearDate`、`formatNearDateTime`；`formatDateTime` 不再有秒。
 - `catalog_items.last_used_at`（可重複執行的 `ALTER`／`UPDATE`，舊版伺服器照常運作）；`GET /api/catalog?all=true` 回傳全部並帶 `lastUsedAt`。備份檔的 `catalog` 段落原本只有前 200 筆，現在是全部（還原用的 `tables` 段落一直都是完整的）。
-- 測試：單元測試用 `src/test/rowMenu.ts`，e2e 用 `openCrewForm`、`pickFromMore`。
 
 ## 風險
 - 習慣找「刪除」「編輯」的人第一次要找「更多」；位置固定在卡片右側。

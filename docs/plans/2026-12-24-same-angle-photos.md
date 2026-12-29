@@ -27,7 +27,6 @@
 
 ## 技術設計
 - 資料表 `photo_spots(id, case_id, name, …)`；`photos.photo_spot_id`（刪角度時設為 NULL）、`photos.spot_taken_on`；`before_after_pairs.photo_spot_id`。刪案、整案匯出（`photoSpots`）、全部備份與還原、照片 zip（「同角度拍照」資料夾）都涵蓋；複製案件給同業時不帶。
-- API：`GET|POST /api/cases/{id}/photo-spots`、`PUT|DELETE /api/photo-spots/{id}`、`POST /api/photo-spots/{id}/photos`、`DELETE /api/photo-spots/{id}/photos/{photoId}`、`POST /api/photo-spots/{id}/before-after`；快速記錄多一種 `spotPhoto`。
 - 前端路由 `/cases/:id/spots/{new,shoot,:spotId,:spotId/shoot}`，整組延遲載入；離開頁面或切到背景就關相機。
 
 ## 風險

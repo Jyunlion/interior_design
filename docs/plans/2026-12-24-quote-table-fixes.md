@@ -45,7 +45,6 @@
 - `lib/itemHistory.ts`：復原記錄。表格看到 `items` 變了就記一步，所以加項目、調價、套組也能復原。寬螢幕儲存後用 `withKeysOf` 保留每列的 key，游標才不會掉。
 - `lib/itemIssues.ts` 的 `wrongCells` 是唯一的檢查清單，送出、儲存、底部提示、標紅都用它。
 - `components/DeskNote.tsx`：底部操作列的短訊。頁面給一個容器，`LineItemsEditor` 用 portal 放進去。
-- `quotexlsx/formulas.go`：excelize 會把公式的結果標成文字，寫出時改回數字。
 
 ## 風險
 - 復原只管項目，不含優惠折讓、條款和分期；重新整理後記錄就沒了。

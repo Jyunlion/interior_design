@@ -20,10 +20,8 @@
 - 撤回報價（回到草稿）時清掉提醒紀錄。
 
 ## 技術設計
-- `quotes.last_reminded_at TEXT`、`client_intakes.last_reminded_at TEXT`。
 - `POST /api/quotes/{id}/reminded`（只限已送出）、`POST /api/client-intakes/{id}/reminded`（只限未填）。
 - `Quote.lastRemindedAt`、`ClientIntake.lastRemindedAt`；業主連結看到的報價清掉（分享外流掃描已禁止 `lastRemindedAt`）。等業主處理的報價列帶 `lastRemindedAt`。
-- 前端訊息在 `lib/clientReminders.ts`。
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與逾期請款提醒相同。

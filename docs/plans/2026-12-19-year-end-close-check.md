@@ -2,7 +2,6 @@
 
 - 日期：2026-12-19
 - 狀態：完成
-- PR：見 PR 說明
 
 ## 目標
 1 月報稅、開扣繳憑單前，設計師要分別打開還沒開發票清單、待收款、各案支出、付款對象彙總與營業稅期別才知道哪裡沒補齊。新增一頁「年底結帳檢查」把這些缺口集中成清單，每項連到原本補資料的地方；不是新的報表。
@@ -36,7 +35,6 @@
 - **查詢數固定**：不隨案件與筆數增加；測試設預算（13 次）並比對空資料與有資料相同。
 
 ## 技術設計
-- `store.YearEndCheck(ctx, year)`：重用 `ParseAnnualYear`、`GetStudio`、`payeeCrewsByName`、`listReceivables`、`domain.SplitTaxIncluded`。
 - 回應 `{ year, from, to, asOf, issuesInvoices, hasTaxId, uninvoiced, unpaidRequests, missingReceipts, missingInputInvoices, unlistedPayees, periods }`；各清單 `{ count, amount, items }`。
 - API（設計師登入）：`GET /api/reports/year-end?year=YYYY`；年份規則同年度收支總表（400）。
 - 前端：`lib/yearEndCheck.ts`（預設年度、入口是否顯示）、`pages/YearEndCheckPage.tsx`、路由、收支頁入口、`api/client.ts`／`types.ts`。沒有寫入型別，`inputs.ts` 不變；不新增資料表。

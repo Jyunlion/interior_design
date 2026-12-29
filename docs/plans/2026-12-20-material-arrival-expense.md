@@ -26,7 +26,6 @@
 - 新端點 `POST /api/material-orders/{id}/expense` 收 `ExpenseInput`，在同一交易建立支出並寫回關聯（同押金被扣 `POST /api/deposits/{id}/expense`），不新增輸入型別。
 
 ## 技術設計
-- schema 末尾追加：`ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS expense_id BIGINT REFERENCES case_expenses(id) ON DELETE SET NULL`、`CREATE UNIQUE INDEX IF NOT EXISTS material_orders_expense ON material_orders (expense_id)`。
 - store：`MaterialOrder` 加 `expenseId`（可空）、`expenseAmount`（欄位子查詢讀支出金額，0＝沒有）；`CreateMaterialOrderExpense(ctx, id, ExpenseInput)` 鎖下訂列、檢查已到貨與未關聯、`insertExpense`、寫回 `expense_id`、`touchCase`。單案匯出透過 `CaseRecords.materialOrders` 自動帶出；全部備份自動含新欄位，還原依外鍵排序。
 - 師傅分享頁 `shareCrewMaterial` 只挑欄位，不會露出金額；另一位設計師的唯讀分享本來就看得到支出。
 - API：

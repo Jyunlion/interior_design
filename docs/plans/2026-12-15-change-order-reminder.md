@@ -20,10 +20,8 @@
 - #236 已記過提醒日但沒有次數的報價、需求調查，部署時補成 1 次；次數為 0 時畫面只顯示日期。
 
 ## 技術設計
-- `change_orders.last_reminded_at TEXT`、`remind_count`；`quotes`、`client_intakes` 加 `remind_count`，記錄提醒時 +1。
 - `POST /api/change-orders/{id}/reminded`（只限已送出）。
 - `ChangeOrder.lastRemindedAt/remindCount`、`Quote.remindCount`、`ClientIntake.remindCount`；`ChangeOrder.ForClient()` 清掉成本與提醒，業主單張連結與進度頁都用它；等業主處理列帶 `remindCount`、`extraDays`（只給設計師）。
-- 前端訊息在 `lib/clientReminders.ts`，變更單頁按鈕在 `components/ChangeOrderReminder.tsx`。
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與其他提醒相同。

@@ -24,9 +24,5 @@
 - 出工判斷包含師傅回報與設計師補登，人數 0 不算。
 - 本週停工以本週日誌依日期去重，原因優先順序同後端（天候 → 業主變更 → 缺料 → 其他）。
 
-## 技術設計
-- 只改前端；既有 `GET /api/cases/{id}/stop-days` 與 `GET /api/cases/{id}/schedule`（含 `laborDays`）已足夠。
-- `lib/stopDays.ts` 新增 `stopSplitText`、`stopAdjustment`、`isAutoStopSummary`、`stopDaysFromLogs`、`laborReportsOn`、`laborReportsText`。
-
 ## 風險
 - 業主連結工期調整紀錄的原因文字仍是調整當時的快照；設計師端用分界文字解釋，不回頭改舊原因。
