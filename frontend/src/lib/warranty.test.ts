@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { longestWarranty, parseWarrantyItems, warrantyCheckinMessage, withCommonWarranty } from './warranty.ts'
+import { longestWarranty, parseWarrantyItems, warrantyCheckinMessage, withCommonWarranty, workedTrades } from './warranty.ts'
 
 const warranty = { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' as const }
 
@@ -52,4 +52,14 @@ describe('longestWarranty', () => {
   it('picks the warranty with the most days left', () => {
     expect(longestWarranty([warranty, { ...warranty, daysLeft: 400, status: 'active' as const }]).daysLeft).toBe(400)
   })
+})
+
+it('counts the trades of the signed contract as well as the crews that were scheduled', () => {
+  const line = (trade: string, amount: number) => ({ trade, amount })
+  const trades = workedTrades({
+    schedule: [{ trade: '水電' }],
+    quote: { items: [line('泥作', 36000), line('水電', 91000)] },
+    changeOrders: [{ status: 'approved', items: [line('油漆', 5000), line('木作', -3000)] }, { status: 'sent', items: [line('空調', 5000)] }],
+  })
+  expect([...new Set(trades)]).toEqual(['泥作', '水電', '油漆'])
 })

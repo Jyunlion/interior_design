@@ -217,6 +217,7 @@ function CaseHandover({ caseData }: Props) {
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
   const [writing, setWriting] = useState(false)
+  const [keysStayOut, setKeysStayOut] = useState(false)
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
@@ -333,9 +334,19 @@ function CaseHandover({ caseData }: Props) {
       {!locked && (
         <>
           {keysOut && (
-            <p className="notice notice--warning">
-              {keysOut}。<Link to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>去收回</Link>
-            </p>
+            <div className="notice notice--warning stack">
+              <span>{keysOut}</span>
+              <div className="button-row">
+                <Link className="button button--secondary button--small" to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>
+                  去收回 ›
+                </Link>
+                {data.items.length > 0 && !keysStayOut && (
+                  <button type="button" className="button button--quiet button--small" onClick={() => setKeysStayOut(true)}>
+                    先不收，照樣給業主簽收
+                  </button>
+                )}
+              </div>
+            </div>
           )}
           {keysToAdd.length > 0 && (
             <div className="stack">
@@ -371,7 +382,7 @@ function CaseHandover({ caseData }: Props) {
             </button>
           )}
           {data.items.length > 0 && <p className="hint">業主簽收後，清單就不能再改。</p>}
-          {data.items.length > 0 &&
+          {data.items.length > 0 && (!keysOut || keysStayOut) &&
             (data.token ? (
               <ShareActions
                 reveal={linkCreated}
