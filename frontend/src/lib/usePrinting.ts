@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 export function usePrinting(): boolean {
   const [printing, setPrinting] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const start = () => flushSync(() => setPrinting(true))
     const stop = () => setPrinting(false)
     window.addEventListener('beforeprint', start)
