@@ -76,16 +76,6 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
   if (shot) {
     return <DefectDetails key={shot.url} room={room.name} shot={shot} items={items} trades={walkTrades(crews, items)} onNext={done} onRetake={retake} onClose={ask} />
   }
-  const aside =
-    room.found > 0 ? (
-      <button type="button" className="spot-camera__side" onClick={goOn}>
-        下一間
-      </button>
-    ) : (
-      <button type="button" className="spot-camera__side" aria-pressed={room.clear} onClick={() => void markClear(!room.clear)}>
-        {room.clear ? '✓ 沒問題' : '沒問題'}
-      </button>
-    )
   return (
     <CameraView
       camera={camera}
@@ -104,7 +94,7 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
           <RoomTape rooms={rooms} current={room.name} onChoose={goTo} />
         </>
       }
-      aside={aside}
+      aside={room.found > 0 ? { shape: 'next', label: '下一間', onPress: goOn } : { shape: 'clear', label: '沒問題', pressed: room.clear, onPress: () => void markClear(!room.clear) }}
       swipe={swipe.handlers}
       onShot={shoot}
       onSkip={finish}
