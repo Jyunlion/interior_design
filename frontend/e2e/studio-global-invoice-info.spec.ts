@@ -31,7 +31,7 @@ test('client fills invoice info on the payment link and the designer copies the 
       await page.getByRole('button', { name: '儲存節點' }).click()
       await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 24,000' }).click()
       const milestone = page.getByRole('listitem').filter({ hasText: '簽約' })
-      const requested = milestone.filter({ hasText: '已請款' })
+      const requested = milestone.filter({ hasText: /(還沒|已)傳給業主/ })
       await skipStudioGateIfShown(page, requested)
       const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
       expect(href).toMatch(/\/s\/[\w-]+$/)

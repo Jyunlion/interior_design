@@ -64,7 +64,7 @@ function ClientTurnRow({ order, caseData, link, today, onReminded }: ClientTurnP
     <ChangeOrderRow order={order} turn="client" facts={facts}>
       {unsent && !caseData.archivedAt && (
         <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`去傳給業主：${label}`}>
-          去傳
+          去傳給業主
         </Link>
       )}
       {!unsent && order.shareToken && !caseData.archivedAt && (
