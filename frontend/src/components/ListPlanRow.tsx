@@ -1,5 +1,5 @@
 import { formatMoney } from '../lib/format.ts'
-import { planUnit, withoutCatalog, type QuoteList, type QuotePlan, type QuoteSetting } from '../lib/listQuote.ts'
+import { planUnit, planUnpriced, withoutCatalog, type QuoteList, type QuotePlan, type QuoteSetting } from '../lib/listQuote.ts'
 import Money from './Money.tsx'
 
 type Props = { list: QuoteList; plan: QuotePlan; onChange: (setting: QuoteSetting) => void }
@@ -14,7 +14,6 @@ function ListPlanRow({ list, plan, onChange }: Props) {
   const { kind } = count
   const unit = planUnit(plan)
   const quoted = quotedText(plan)
-  const unpriced = !(reuse && target ? target.unitPrice : price).trim()
   const offersCatalog = options.length > 1 || (option !== null && option.name !== kind) || (options.length > 0 && option === null)
   return (
     <li className="measured-work">
@@ -64,9 +63,7 @@ function ListPlanRow({ list, plan, onChange }: Props) {
                 <input className="input" inputMode="numeric" aria-label={`${kind}單價`} placeholder="未定價" value={price} onChange={(event) => onChange({ price: event.target.value })} />
               </label>
             )}
-            {unpriced ? (
-              <p className="hint list-plan__amount">單價可以加入後再填，送出報價前要填好。</p>
-            ) : (
+            {!planUnpriced(plan) && (
               <p className="list-plan__amount">
                 小計 <Money amount={amount} />
               </p>

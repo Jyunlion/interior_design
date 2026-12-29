@@ -453,3 +453,15 @@ func TestHomeAndCasePageAgreeOnWhetherACaseIsStillDesigning(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, nil)
 	expect(false, "quote sent")
 }
+
+func TestPassedStepCanBeMarkedUnneeded(t *testing.T) {
+	t.Parallel()
+	facts := store.DesignStageFacts{EstimateGiven: true}
+	if meet := designStageOf(facts, clientTodoSources{}, nil, "2026-12-02").step(store.StageMeet); meet.State != stepPassed || !meet.Skippable {
+		t.Fatalf("passed over = %+v", meet)
+	}
+	facts.Building = true
+	if meet := designStageOf(facts, clientTodoSources{}, nil, "2026-12-02").step(store.StageMeet); meet.Skippable {
+		t.Fatalf("while trades work = %+v", meet)
+	}
+}

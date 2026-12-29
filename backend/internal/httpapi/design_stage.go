@@ -107,7 +107,7 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 		case (step.On == "" || facts.Building) && step.Key != store.StageQuote && stageStepOrder[i].phase < reached:
 			step.State = stepPassed
 		}
-		step.Skippable = skippable && step.State != stepPassed
+		step.Skippable = skippable && (step.State != stepPassed || !facts.Building)
 	}
 	stage.Next = stage.nextStep(due, tomorrow)
 	stage.Dismissed = stage.step(store.StageQuote).State == stepSkipped && stage.step(store.StageSign).State == stepTodo

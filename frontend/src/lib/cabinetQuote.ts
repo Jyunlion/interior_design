@@ -40,7 +40,7 @@ export function measureCabinets(cabinets: CabinetInput[]): ListCount[] {
     }
     const group = `${kind} ${form}`
     const measured = groups.get(group) ?? { kind: group, unit: '尺', count: 0, spaces: [] }
-    groups.set(group, { ...measured, count: measured.count + widthCm, spaces: [...measured.spaces, { space: `${space}${name}`, count: widthCm }] })
+    groups.set(group, { ...measured, count: measured.count + widthCm, spaces: [...measured.spaces, { space: `${space}${name}`, room: space, count: widthCm }] })
   }
   return [...groups.values()].sort((a, b) => groupOrder(a.kind) - groupOrder(b.kind))
 }

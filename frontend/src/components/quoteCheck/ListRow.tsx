@@ -14,9 +14,9 @@ function pathOf({ field }: QuoteList, caseId: number): string {
   return field === 'surface' ? surfacesPath(caseId) : listPath(`${field}s`, caseId)
 }
 
-function ListRow({ finding: { list, missing, undecided, none }, caseId, quoteId, busy, onAdd, onForget }: Props) {
+function ListRow({ finding: { list, missing, undecided, open: all, none }, caseId, quoteId, busy, onAdd, onForget }: Props) {
   const open = undecided.length > 0 && someOf(undecided)
-  const title = missing.length > 0 ? `${list.name}${none ? '還沒加進報價' : '有的沒加進報價'}：${missing.map((count) => withUnits(list.countText(count))).join('、')}` : `${list.name}有 ${undecided.length} 項沒定，會影響價錢：${open}`
+  const title = missing.length > 0 ? `${list.name}${none ? '還沒加進報價' : '有的沒加進報價'}：${missing.map((count) => withUnits(list.countText(count))).join('、')}` : `${list.name}${all > undecided.length ? `還有 ${all} 項沒定，${undecided.length} 項會影響價錢` : `有 ${undecided.length} 項沒定，會影響價錢`}：${open}`
   return (
     <CheckRow
       title={title}

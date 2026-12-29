@@ -6,7 +6,7 @@ import { loadOf, otherRooms, rangeText, readKilowatts, roomsIn, sizesToOffer, to
 import AirconLoadNote from './AirconLoadNote.tsx'
 import CountStepper from './CountStepper.tsx'
 import { DrainPicture } from './SpecPictures.tsx'
-import { Chip, CommonText, KindPicker, Picks, TextField } from './SpecPickers.tsx'
+import { Chip, CommonText, KindPicker, LaterFields, Picks, TextField } from './SpecPickers.tsx'
 import '../styles/aircons.css'
 
 const commonPlaces = ['床尾上方', '床的側邊', '沙發側邊', '窗戶上方', '門上方']
@@ -82,7 +82,7 @@ function CapacityField({ value, load, onChange }: { value: number | null; load: 
   )
 }
 
-function AirconFields({ value, areas, onChange }: Props) {
+function AirconFields({ value, areas, folded = false, onChange }: Props & { folded?: boolean }) {
   const load = loadOf(areas, [value])
   const split = !isWindowUnit(value.kind)
   return (
@@ -92,15 +92,17 @@ function AirconFields({ value, areas, onChange }: Props) {
       {load ? <AirconLoadNote load={load} word="估算" tone="enough" text={`大約要 ${rangeText(load)}`} /> : <p className="hint">量了長寬就會估要多大</p>}
       <CapacityField value={value.coolingW} load={load} onChange={(coolingW) => onChange({ ...value, coolingW })} />
       <CommonText label="室內機位置" name="常見室內機位置" options={commonPlaces} max={maxAirconPlace} value={value.place} placeholder="例：床尾上方、避開直吹床頭" onChange={(place) => onChange({ ...value, place })} />
-      {split && (
-        <>
-          <CommonText label="室外機位置" name="常見室外機位置" options={commonOutdoors} max={maxAirconText} value={value.outdoor} placeholder="例：後陽台女兒牆上" onChange={(outdoor) => onChange({ ...value, outdoor })} />
-          <Picks label="排水" options={airconDrains} value={value.drain} picture={(drain) => <DrainPicture drain={drain} />} onPick={(drain) => onChange({ ...value, drain })} />
-        </>
-      )}
-      <Picks label="電源" className="aircon-picks" options={airconPowers} value={value.power} onPick={(power) => onChange({ ...value, power })} />
+      <LaterFields label={split ? '室外機、排水、電源、備註' : '電源、備註'} chosen={[...(split ? [value.outdoor, value.drain] : []), value.power, value.note]} folded={folded}>
+        {split && (
+          <>
+            <CommonText label="室外機位置" name="常見室外機位置" options={commonOutdoors} max={maxAirconText} value={value.outdoor} placeholder="例：後陽台女兒牆上" onChange={(outdoor) => onChange({ ...value, outdoor })} />
+            <Picks label="排水" options={airconDrains} value={value.drain} picture={(drain) => <DrainPicture drain={drain} />} onPick={(drain) => onChange({ ...value, drain })} />
+          </>
+        )}
+        <Picks label="電源" className="aircon-picks" options={airconPowers} value={value.power} onPick={(power) => onChange({ ...value, power })} />
+        <TextField label="備註（選填）" seenBy="both" max={maxAirconNote} value={value.note} placeholder="例：品牌型號、管線走天花、留維修孔" onChange={(note) => onChange({ ...value, note })} />
+      </LaterFields>
       <CountStepper label="一樣的有幾台" count={value.quantity} unit="台" max={maxAirconQuantity} fewer="少一台" more="多一台" onChange={(quantity) => onChange({ ...value, quantity })} />
-      <TextField label="備註（選填）" seenBy="both" max={maxAirconNote} value={value.note} placeholder="例：品牌型號、管線走天花、留維修孔" onChange={(note) => onChange({ ...value, note })} />
     </>
   )
 }

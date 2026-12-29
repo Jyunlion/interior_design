@@ -6,6 +6,7 @@ import type { MessageCase } from './myWords.ts'
 import { toCaseClient } from './myWords.ts'
 import { itemSizesPath } from './casePlaces.ts'
 import { selectionPath } from './selections.ts'
+import { surfacesPath } from './surfaces.ts'
 
 export const finalKindNames: Record<FinalKind, string> = {
   quote: '報價單',
@@ -20,9 +21,10 @@ export const finalKindNames: Record<FinalKind, string> = {
   aircons: '冷氣配置表',
   cabinets: '櫃體表',
   sizes: '家電家具尺寸',
+  surfaces: '面材表',
 }
 
-const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', doors: '確認', aircons: '確認', cabinets: '確認', sizes: '填寫' }
+const settledWords: Record<FinalKind, string> = { quote: '確認', change_orders: '簽認', needs: '確認', proposal: '選定', drawings: '簽名', selections: '確認', outlets: '確認', lights: '確認', doors: '確認', aircons: '確認', cabinets: '確認', sizes: '填寫', surfaces: '選定' }
 
 const units: Partial<Record<FinalKind, string>> = { change_orders: '張', drawings: '份', selections: '項', sizes: '項' }
 
@@ -49,6 +51,8 @@ export function kindScreen(caseId: number, kind: FinalKind, from: ListEntry): st
       return `/cases/${caseId}?tab=selections`
     case 'sizes':
       return itemSizesPath(caseId)
+    case 'surfaces':
+      return `${surfacesPath(caseId)}?from=${from}&via=final`
   }
 }
 
@@ -81,6 +85,7 @@ const gapKinds: Partial<Record<ReadinessGap['kind'], FinalKind>> = {
   drawing: 'drawings',
   sizes: 'sizes',
   sizes_changed: 'sizes',
+  surfaces: 'surfaces',
 }
 
 export function gapKind({ kind }: Pick<ReadinessGap, 'kind'>): FinalKind {
@@ -111,7 +116,7 @@ export function groupByCrew(open: OpenFinalItem[]): OpenGroup[] {
 
 export function neededText(crew: OpenFinalItem['crew'], today: string): string {
   if (!crew) {
-    return '還沒排到要用的工班'
+    return '工班進場日還沒排'
   }
   return `${crew.trade} ${formatDay(crew.startsOn)}${crew.startsOn < today ? '已進場' : '進場'}`
 }

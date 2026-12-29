@@ -15,8 +15,9 @@ import { optionsPath } from '../../lib/furnishings.ts'
 import type { DraftItem } from '../../lib/items.ts'
 import { applyChanges, keepQuoted } from '../../lib/listQuote.ts'
 import { loadWithin } from '../../lib/loadWithin.ts'
+import { finalPath } from '../../lib/listEntry.ts'
+import { backToQuote } from '../../lib/quoteLinks.ts'
 import { termsMismatchWarning } from '../../lib/milestoneSplit.ts'
-import { mustsText } from '../../lib/needs.ts'
 import { type CheckedList, type Finding, type LoadedForCheck, sendFindings } from '../../lib/quoteSendCheck.ts'
 import { revealHeading } from '../../lib/reveal.ts'
 import { signedMoney } from '../../lib/selectionPrice.ts'
@@ -272,7 +273,7 @@ function QuoteSendCheck(props: QuoteSendCheckProps) {
         return (
           <CheckRow
             key={row}
-            title={`業主${mustsText(finding.open)}的需求，還有 ${finding.open.length} 項沒處理。先確認這份報價有沒有做到：`}
+            title={`業主「一定要」的需求，還有 ${finding.open.length} 項沒處理。先確認這份報價有沒有做到：`}
             about="需求清單"
             actions={
               <Link className="button button--quiet button--small" to={needsPath(caseId, 'quotes')}>
@@ -440,6 +441,11 @@ function QuoteSendCheck(props: QuoteSendCheckProps) {
         {count > 0 ? `傳之前對一次，有 ${count} 件` : '都對好了'}
       </h2>
       {count > 0 && <ul className="quote-check__list">{findings.map(rowOf)}</ul>}
+      {findings.some((finding) => finding.kind === 'list' && finding.undecided.length > 0) && (
+        <Link className="button button--quiet button--small" to={backToQuote(finalPath(caseId), quote.id)}>
+          看整案還有什麼沒定 ›
+        </Link>
+      )}
       {done && (
         <div className="notice notice--action quote-check__done" role="status">
           <span>

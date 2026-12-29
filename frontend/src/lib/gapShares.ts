@@ -29,7 +29,7 @@ export type GapShare = { token?: string; title: string; message: string; preview
 export async function selectionsShare(caseData: Case, sent: boolean): Promise<GapShare> {
   const { token } = await selectionsApi.selectionsLink(caseData.id)
   if (!sent) {
-    return { token, title: '選材確認連結', message: selectionsMessage(caseData), onShared: () => recordLinkSent(token) }
+    return { token, title: '選材確認連結', message: selectionsMessage(caseData, caseData.summary.selectionDecisions), onShared: () => recordLinkSent(token) }
   }
   const message = selectionsReminderMessage(caseData, caseData.summary.pendingSelections, shareUrl(token), caseData.summary.selectionDecisions)
   return { token, title: '提醒業主確認選材', message, onShared: () => api.recordSelectionsReminder(caseData.id) }

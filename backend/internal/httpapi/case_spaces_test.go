@@ -58,6 +58,32 @@ func (tc *testClient) fillSpaces(caseID int64, title string) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-03", Summary: "主臥、廚房配線 " + title, PhotoIDs: []int64{tc.uploadPhoto(caseID).ID}}, http.StatusCreated, nil)
 }
 
+func TestQuoteLinesFromTheListsKeepTheirRooms(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("張宅")
+	tc.measureRooms(caseID, store.MeasurementInput{Name: "客廳", LengthCm: 500, WidthCm: 400}, store.MeasurementInput{Name: "主臥", LengthCm: 420, WidthCm: 330})
+	listed := func(name, detail string) map[string]any {
+		line := placedItem("", name, 1000)
+		line["outletKind"], line["outletCount"], line["listDetail"] = name, 2, detail
+		return line
+	}
+	tc.draftQuoteVersion(caseID, listed("網路", "客廳 2 處"), listed("雙插", "客廳 2 處、主臥 3 處"), listed("衣櫃", "主臥衣櫃 寬 240 cm、主臥床頭櫃 寬 60 cm"), placedItem("", "清運", 5000))
+
+	found := tc.spaces(caseID)
+	for name, want := range map[string]string{"客廳": "網路", "主臥": "衣櫃", "全室": "雙插", "未分空間": "清運"} {
+		if lines := tc.spaceNamed(found, name).QuoteLines; len(lines) != 1 || lines[0].Name != want {
+			t.Errorf("%s quotes %+v, want %s", name, lines, want)
+		}
+	}
+	var overview store.DesignOverview
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusOK, &overview)
+	if overview.Spaces != 2 {
+		t.Errorf("%d spaces, want the 2 rooms", overview.Spaces)
+	}
+}
+
 func TestCaseSpacesGatherEveryListByRoom(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

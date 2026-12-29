@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Case, DesignStage } from '../../api/types.ts'
-import { bookedLater, type DesignStepTarget, designStepTarget, nextStepLabel, nextStepText, noNextStepText } from '../../lib/designStage.ts'
+import { bookedLater, designStageStepNames, leftBehind, type DesignStepTarget, designStepTarget, nextStepLabel, nextStepText, noNextStepText } from '../../lib/designStage.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import DesignStageBar from './DesignStageBar.tsx'
 
@@ -18,6 +18,29 @@ function OpenStep({ target, className, onShowTab, children }: OpenProps) {
     <button type="button" className={className} onClick={() => onShowTab(target.tab)}>
       {children}
     </button>
+  )
+}
+
+function LeftBehind({ caseData, stage, onShowTab }: Pick<Props, 'caseData' | 'stage' | 'onShowTab'>) {
+  const steps = leftBehind(stage)
+  const links = steps.map((step) => (
+    <OpenStep key={step.key} target={designStepTarget(caseData.id, step)} className="design-stage__booked" onShowTab={onShowTab}>
+      <span>
+        {steps.length === 1 && '還沒做：'}
+        {nextStepText(step, stage.intakeAnswered)}
+      </span>
+      <span className="chevron" aria-hidden="true">
+        ›
+      </span>
+    </OpenStep>
+  ))
+  return steps.length > 1 ? (
+    <details className="design-stage__left">
+      <summary>還沒做：{steps.map(({ key }) => designStageStepNames[key]).join('、')}</summary>
+      {links}
+    </details>
+  ) : (
+    links
   )
 }
 
@@ -62,6 +85,7 @@ function DesignStageBlock({ caseData, stage, onShowTab, onReturn }: Props) {
           </span>
         </OpenStep>
       )}
+      <LeftBehind caseData={caseData} stage={stage} onShowTab={onShowTab} />
     </section>
   )
 }

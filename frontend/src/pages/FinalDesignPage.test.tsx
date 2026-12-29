@@ -42,27 +42,46 @@ describe('FinalDesignPage', () => {
     show({ settled: [{ kind: 'needs', records: [{ id: 0, title: '', ...signed }] }], needsLeft: [{ id: 4, space: '主臥', text: '衣服要掛得下', lost: true }], needsUnlinked: 2 })
     const section = within(await screen.findByRole('region', { name: /業主一定要的，還沒著落/ }))
     expect(section.getByRole('link', { name: /衣服要掛得下.*刪掉了/ })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final&item=4')
-    expect(section.getByText(/另有 2 項只勾了排進設計/)).toBeInTheDocument()
+    expect(section.getByText(/另有 2 項排進設計了/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '還有 1 項需求沒著落' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '做成說明書，列印或存 PDF' })).toBeInTheDocument()
+  })
+
+  it('does not call a planned must-have unsettled', async () => {
+    show({ settled: [{ kind: 'needs', records: [{ id: 0, title: '', ...signed }] }], needsUnlinked: 2 })
+    const section = within(await screen.findByRole('region', { name: '業主一定要的' }))
+    expect(section.getByRole('link', { name: /2 項排進設計了，點開寫做在哪裡/ })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final')
+    expect(screen.queryByText(/還沒著落/)).toBeNull()
+  })
+
+  it('counts a replaced signed drawing and the surfaces that still move the price', async () => {
+    show({
+      open: [
+        { kind: 'drawing', id: 4, names: ['平面圖 第 2 版'], edited: true, crew: null },
+        { kind: 'surfaces', names: ['面材表'], undecided: 1, leftOpen: true, crew: null },
+      ],
+    })
+    expect(await screen.findByRole('heading', { name: '還有 2 件沒定' })).toBeInTheDocument()
+    expect(screen.getByText('業主簽的是舊版，這版還沒傳給業主簽')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去選' })).toHaveAttribute('href', '/cases/1/surfaces?from=schedule&via=final')
   })
 
   it('leads every open item to its screen and folds kinds with several records', async () => {
     show({
       open: [{ kind: 'outlets', crew: { assignmentId: 3, trade: '水電', startsOn: '2099-12-26' } }],
-      unsigned: [{ id: 4, title: '平面圖 第 2 版', signedVersion: 1 }],
+      unsigned: [{ id: 4, title: '平面圖 第 2 版' }],
       settled: [{ kind: 'selections', records: [{ id: 8, title: '主浴 壁磚', detail: '米白', ...signed }, { id: 9, title: '主浴 地磚', detail: '灰', ...signed }] }],
       absent: ['change_orders', 'needs', 'sizes'],
     })
     const crew = await screen.findByRole('region', { name: /^水電 .*進場$/ })
     expect(within(crew).getByRole('link')).toHaveAttribute('href', '/cases/1/outlets?from=schedule&via=final')
     expect(within(crew).getByRole('button', { name: /^LINE 傳給業主/ })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '沒請業主簽名的圖面' })).toHaveTextContent('平面圖 第 2 版（業主簽的是第 1 版）')
+    expect(screen.getByRole('region', { name: '沒請業主簽名的圖面' })).toHaveTextContent('平面圖 第 2 版')
     expect(screen.getByText('選材 2 項').closest('details')).not.toHaveAttribute('open')
     expect(screen.getByRole('link', { name: '需求清單' })).toHaveAttribute('href', '/cases/1/needs?from=schedule&via=final')
     expect(screen.getByRole('link', { name: /^做成說明書/ })).toHaveAttribute('href', '/cases/1/handbook')
     expect(screen.getByRole('link', { name: '問家電家具尺寸' })).toHaveAttribute('href', '/cases/1?tab=selections#item-sizes')
-    expect(screen.getByRole('region', { name: '這案沒有' })).toHaveTextContent(/變更單$/)
+    expect(screen.getByRole('region', { name: '這案還沒有' })).toHaveTextContent(/變更單$/)
     expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/1?tab=schedule')
   })
 

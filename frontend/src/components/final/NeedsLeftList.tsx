@@ -12,7 +12,7 @@ function NeedsLeftList({ caseId, from, left, unlinked }: Props) {
   return (
     <section className="final-owner" aria-labelledby="final-needs">
       <h3 id="final-needs">
-        業主一定要的，還沒著落 {left.length > 0 && <span className="muted">{left.length} 項</span>}
+        業主一定要的{left.length > 0 && <>，還沒著落 <span className="muted">{left.length} 項</span></>}
       </h3>
       <div className="final-owner__card final-owner__card--designer">
         {left.map(({ id, space, text, lost }) => (
@@ -29,7 +29,7 @@ function NeedsLeftList({ caseId, from, left, unlinked }: Props) {
         ))}
         {unlinked > 0 && (
           <Link className="final-need final-need--quiet" to={needs}>
-            <span>{left.length > 0 ? '另有' : '都處理了，其中'} {unlinked} 項只勾了排進設計，還沒接到定案的哪一項</span>
+            <span>{left.length > 0 && '另有 '}{unlinked} 項排進設計了，點開寫做在哪裡</span>
             <span aria-hidden="true">›</span>
           </Link>
         )}

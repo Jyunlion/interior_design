@@ -1,4 +1,4 @@
-import type { ChangeOrder, LineItemView, Quote } from '../api/types.ts'
+import type { ChangeOrder, LineItemView, OpenDecision, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
 import { formatMoney, formatShortDate, todayInTaipei, changeAmountText } from './format.ts'
 import { toCaseClient } from './myWords.ts'
@@ -57,10 +57,14 @@ export function unfinishedAcceptanceMessage(caseData: MessageCase): string {
   return toCaseClient(caseData, `「${caseData.name}」目前登記的缺失和改善進度都在這裡，工程全部做完後，我會再請您簽認驗收：`)
 }
 
-export function selectionMessage(caseData: MessageCase, title: string, options: number): string {
-  return toCaseClient(caseData, `「${caseData.name}」的「${title}」${options > 1 ? `有 ${options} 款，麻煩看過選一款` : '麻煩看過，可以的話直接確認'}：`, 'selection')
+export function selectionMessage(caseData: MessageCase, title: string, options: number, decideBy = '', today = todayInTaipei()): string {
+  const day = decideBy >= today ? `在 ${formatDay(decideBy)}前` : ''
+  return toCaseClient(caseData, `「${caseData.name}」的「${title}」${options > 1 ? `有 ${options} 款，麻煩${day}看過選一款` : `麻煩${day}看過，可以的話直接確認`}：`, 'selection')
 }
 
-export function selectionsMessage(caseData: MessageCase): string {
-  return toCaseClient(caseData, `「${caseData.name}」這次討論的選材整理在這裡，麻煩對照樣品看過，沒問題的話直接在連結上確認：`, 'selection')
+export function selectionsMessage(caseData: MessageCase, decisions: OpenDecision[] = [], today = todayInTaipei()): string {
+  const [first, ...later] = decisions.filter(({ by }) => by >= today).sort((a, b) => a.by.localeCompare(b.by))
+  const name = first && [first.location, first.item].filter(Boolean).join(' ')
+  const day = first ? `${later.length > 0 || decisions.length > 1 ? `最早要決定的是「${name}」，請` : '請'}在 ${formatDay(first.by)}前選好，` : ''
+  return toCaseClient(caseData, `「${caseData.name}」這次討論的選材整理在這裡，${day}麻煩對照樣品看過，沒問題的話直接在連結上確認：`, 'selection')
 }

@@ -202,7 +202,7 @@ export type DelayRisk = {
 
 export type ReadinessGap = {
   kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'drawing_missing' | 'crew' | 'keys'
-    | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review' | 'lights_review' | 'doors_review' | 'aircons_review'
+    | 'quote' | 'change_order' | 'needs' | 'proposal' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review' | 'lights_review' | 'doors_review' | 'aircons_review' | 'surfaces'
   id?: number
   trade?: string
   names?: string[]
@@ -219,7 +219,7 @@ export type ReadinessGap = {
   leftOpen?: boolean
 }
 
-export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'doors' | 'aircons' | 'cabinets' | 'sizes'
+export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'proposal' | 'drawings' | 'selections' | 'outlets' | 'lights' | 'doors' | 'aircons' | 'cabinets' | 'sizes' | 'surfaces'
 
 export type FinalCrew = { assignmentId: number; trade: string; startsOn: string }
 
@@ -231,7 +231,7 @@ export type FinalGroup = { kind: FinalKind; records: FinalRecord[] }
 
 export type FinalDesign = {
   open: OpenFinalItem[]
-  unsigned: { id: number; title: string; signedVersion?: number }[]
+  unsigned: { id: number; title: string }[]
   settled: FinalGroup[]
   absent: FinalKind[]
   needsLeft?: NeedLeft[]

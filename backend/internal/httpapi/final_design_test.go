@@ -185,8 +185,34 @@ func TestFinalDesignTellsWhatWasSettledByWhomAndWhen(t *testing.T) {
 	if len(settledOf(reopened, store.FinalOutlets))+len(settledOf(reopened, store.FinalDrawings)) != 0 || !strings.Contains(openLines(reopened), "outlets  sent=false edited=true") {
 		t.Fatalf("a changed list is open again: %+v", reopened)
 	}
-	if i := slices.IndexFunc(reopened.Unsigned, func(drawing store.UnsignedDrawing) bool { return drawing.SignedVersion == 1 }); i < 0 || reopened.Unsigned[i].Title != "平面圖 第 2 版" {
-		t.Fatalf("a new version replaced the signed one: %+v", reopened.Unsigned)
+	if !strings.Contains(openLines(reopened), "drawing 平面圖 第 2 版 sent=false edited=true") || len(reopened.Unsigned) != 1 || reopened.Unsigned[0].Title != "立面圖 第 1 版" {
+		t.Fatalf("a new version of a signed drawing is not open: %+v", reopened)
+	}
+}
+
+func TestFinalDesignListsSurfacesThatStillMoveThePrice(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{
+		{"name": "客廳", "lengthCm": 500, "widthCm": 400, "heightCm": 0, "note": ""}, {"name": "主臥", "lengthCm": 400, "widthCm": 300, "heightCm": 270, "note": ""},
+	}}, http.StatusOK, nil)
+	if got := openLines(tc.finalDesign(caseID)); got != "" {
+		t.Fatalf("an untouched schedule is not open: %s", got)
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/surfaces", caseID), map[string]any{"surfaces": []map[string]any{
+		{"space": "客廳", "surface": "floor", "finishes": []map[string]any{{"material": "木地板"}}},
+		{"space": "客廳", "surface": "wall", "finishes": []map[string]any{{"material": "乳膠漆"}}},
+	}}, http.StatusOK, nil)
+	open := tc.finalDesign(caseID).Open
+	if len(open) != 1 || open[0].Kind != store.GapSurfaces || open[0].Undecided != 3 || !open[0].LeftOpen {
+		t.Fatalf("open = %+v, want the bedroom floor and wall and the living room wall without a height", open)
+	}
+	var overview store.DesignOverview
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusOK, &overview)
+	if len(overview.Final.Open) != 1 || overview.Final.Open[0].Undecided != 3 {
+		t.Fatalf("the design tab counts something else: %+v", overview.Final.Open)
 	}
 }
 

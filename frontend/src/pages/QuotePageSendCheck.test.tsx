@@ -90,6 +90,7 @@ describe('checking a quote once before sending it', () => {
     expect(card).toHaveTextContent('冷氣配置表還沒加進報價：壁掛式 2.8 kW 1 台、壁掛式 1 台還沒定，會影響價錢：客廳壁掛式的大小')
     expect(card).toHaveTextContent('最多要先墊 NT$ 120,000')
     expect(within(card).getByRole('link', { name: '去定下來：冷氣配置表' })).toHaveAttribute('href', '/cases/7/aircons?quote=4')
+    expect(within(card).getByRole('link', { name: '看整案還有什麼沒定 ›' })).toHaveAttribute('href', '/cases/7/final?quote=4')
     expect(page.sends()).toBe(0)
     fireEvent.click(within(card).getByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(page.sends()).toBe(1))

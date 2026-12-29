@@ -165,7 +165,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const { unsignedQuote } = caseData
   const signed = quoteSigned(caseData.summary)
   const atPrices = hash === `#${selectionPricesAnchor}`
-  const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
+  const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary, beforeSigning: !signed }, today)
   const nextStep = selectionNextStep(reminders, orders, today)
   const main = linkToken || ordering ? null : nextStep
   const toRemind = reminders.find((reminder) => reminder.kind === 'waiting')?.todo
@@ -299,7 +299,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               reveal
               token={linkToken}
               title="選材確認連結"
-              message={selectionsMessage(caseData)}
+              message={selectionsMessage(caseData, waitingGroups.map(({ options: [{ location, item, decision }] }) => ({ location, item, by: decision?.by ?? '' })))}
               onShared={() => void run(() => recordLinkSent(linkToken))}
               onClose={() => setLinkToken('')}
               extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => selectionsApi.setSelectionDecideBy(group.options[0].id, day))))} />}
@@ -333,6 +333,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
                   opened={tile === place}
                   withSpace={by === 'trade'}
                   saved={savedTile === tile.id ? (saved?.text ?? '') : ''}
+                  onAddOption={() => addOptionTo(tile.current[0])}
                   onOpen={() => !paneOpen && keepPlace(tile.id)}
                   onPhotoAdded={() => {
                     setSaved({ id: tile.current[0].id, text: '照片已加上' })

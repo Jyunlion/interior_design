@@ -20,6 +20,10 @@
   background: var(--primary);
 }
 
+.design-stage__part--skipped {
+  background: repeating-linear-gradient(90deg, var(--muted) 0 3px, transparent 3px 7px);
+}
+
 .design-stage__part--next {
   background: var(--tape);
 }
@@ -40,6 +44,17 @@
   font: inherit;
   text-align: left;
   text-decoration: none;
+}
+
+.design-stage__left {
+  border-top: 1px solid var(--rule);
+}
+
+.design-stage__left > summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .design-stage__booked {

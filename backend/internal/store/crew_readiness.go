@@ -55,6 +55,7 @@ const (
 	GapLightsReview   ReadinessGapKind = "lights_review"
 	GapDoorsReview    ReadinessGapKind = "doors_review"
 	GapAirconsReview  ReadinessGapKind = "aircons_review"
+	GapSurfaces       ReadinessGapKind = "surfaces"
 )
 
 type ReadinessGap struct {

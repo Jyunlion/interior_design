@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cabinet } from '../api/types.ts'
@@ -17,7 +17,7 @@ function showPage(shown: object = list, clientItems: object[] = [], schedule: ob
       if (init?.method === 'POST' || init?.method === 'PUT') {
         sent.push({ url, body: JSON.parse(String(init.body)) })
       }
-      const body = url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : url.endsWith('/schedule') ? schedule : []
+      const body = url.endsWith('/sources') ? pastCases : url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : url.endsWith('/schedule') ? schedule : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -31,8 +31,19 @@ function showPage(shown: object = list, clientItems: object[] = [], schedule: ob
   return sent
 }
 
+let pastCases = [{ caseId: 3, name: '林宅', count: 2 }]
+
 describe('CabinetsPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('does not offer past cases when there is none', async () => {
+    pastCases = []
+    showPage({ ...list, cabinets: [] })
+    expect(await screen.findByText('哪一間？')).toBeVisible()
+    await act(async () => undefined)
+    expect(screen.queryByRole('button', { name: '從過去案件帶入' })).toBeNull()
+    pastCases = [{ caseId: 3, name: '林宅', count: 2 }]
+  })
 
   it('adds a cabinet, guessing its form from the height, and keeps the finish for the next one', async () => {
     const sent = showPage()

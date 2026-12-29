@@ -111,7 +111,10 @@ export function sendLabel(list: StatusFields, decided = allDecided): string {
   if (list.sentAt) {
     return '再傳一次給業主'
   }
-  return nothingDecided(decided) ? '先傳給業主看' : '傳給業主確認'
+  if (nothingDecided(decided)) {
+    return '先傳給業主看'
+  }
+  return decided.open > 0 ? `先請業主確認 ${decided.total - decided.open} 項` : '傳給業主確認'
 }
 
 export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusFields, decided = allDecided): { status: string; label: string } {

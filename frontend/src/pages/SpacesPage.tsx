@@ -11,6 +11,7 @@ import SpaceRoom from '../components/spaces/SpaceRoom.tsx'
 import { hasBoardPieces } from '../lib/boardPieces.ts'
 import { caseBoardPath } from '../lib/boardPaths.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
+import { finalPath } from '../lib/listEntry.ts'
 import { spacesPath } from '../lib/spacePaths.ts'
 import { spacesAround, viewSpace } from '../lib/spaceSheet.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -51,6 +52,11 @@ function SpacesPage() {
       <ErrorText message={error} />
       {!found && !error && <p className="muted">載入中…</p>}
       {found && found.spaces.length > 0 && <SpaceList caseId={caseId} views={found.spaces.map((sheet) => viewSpace(caseId, spacesAround(found), sheet))} />}
+      {found && found.spaces.length > 0 && (
+        <Link className="button button--secondary button--block" to={finalPath(caseId)}>
+          整案還有什麼沒定 ›
+        </Link>
+      )}
       {found && found.spaces.length === 0 && (
         <EmptySketch
           title="還沒有空間"

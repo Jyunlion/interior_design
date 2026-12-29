@@ -37,7 +37,7 @@ export function isAvoided({ text, priority }: Pick<NeedLine, 'text' | 'priority'
   return priority !== 'fact' && onlyAvoids(text)
 }
 
-const avoidedLabels: Partial<Record<NeedPriority, string>> = { must: '一定不要', want: '不要' }
+const avoidedLabels: Partial<Record<NeedPriority, string>> = { must: '一定要做到', want: '盡量做到' }
 
 export function needBadge(need: Pick<NeedLine, 'text' | 'priority'>): { tone: string; label: string } {
   const avoidedLabel = isAvoided(need) && avoidedLabels[need.priority]
@@ -48,17 +48,16 @@ export function plannedLabel(need: Pick<NeedLine, 'text' | 'priority'>): string 
   return isAvoided(need) ? '已避開' : '已排進設計'
 }
 
+export function planAction(need: Pick<NeedLine, 'text' | 'priority'>): string {
+  return isAvoided(need) ? '我會避開' : '排進設計'
+}
+
 export function skippedLabel(need: Pick<NeedLine, 'text' | 'priority'>): string {
   return isAvoided(need) ? '避不開' : '這次不做'
 }
 
 export function needStatusLabel(need: Pick<NeedLine, 'text' | 'priority'>, status: NeedStatus): string {
   return { open: '還沒處理', planned: plannedLabel(need), skipped: skippedLabel(need) }[status]
-}
-
-export function mustsText(musts: Pick<NeedLine, 'text' | 'priority'>[]): string {
-  const avoided = musts.filter(isAvoided).length
-  return [avoided < musts.length && '「一定要」', avoided > 0 && '「一定不要」'].filter(Boolean).join('和')
 }
 
 type Placed = Pick<NeedLine, 'space' | 'text'>

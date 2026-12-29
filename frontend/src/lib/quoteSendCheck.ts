@@ -1,21 +1,22 @@
 import type { CaseCashGap, CashLow } from '../api/cashGap.ts'
 import type { CatalogItem, LeftOutItem, Need, PaymentMilestone, Selection } from '../api/types.ts'
+import { openAircons } from './aircons.ts'
 import { isRequestedAircon } from './airconUnits.ts'
-import { isRequested } from './cabinets.ts'
+import { isRequested, openCabinets } from './cabinets.ts'
 import { foldText } from './clientList.ts'
 import { type DefaultUnitMatch, defaultUnitMatches } from './defaultUnit.ts'
-import { isRequestedDoor } from './doors.ts'
+import { isRequestedDoor, openDoors } from './doors.ts'
 import type { EstimateComparison } from './estimateCompare.ts'
 import type { DraftItem } from './items.ts'
 import { pendingLines, type WordingConflict, wordingConflicts } from './leftOut.ts'
-import { isRequestedLight, lengthMissing } from './lights.ts'
+import { isRequestedLight, lengthMissing, openLights } from './lights.ts'
 import { changesSince, type ListCount, type ListedForQuote, type ListRows, type QuoteChange, type QuoteList } from './listQuote.ts'
 import { materialPlaces } from './materialWall.ts'
 import { unsettledMusts } from './needs.ts'
-import { requestedKind } from './outlets.ts'
+import { openSurfaces } from './openSurfaces.ts'
+import { openOutlets, requestedKind } from './outlets.ts'
 import { notInQuote } from './quoteCoverage.ts'
 import { placeInQuote } from './selectionQuote.ts'
-import { scheduleRooms, surfaceLabels } from './surfaces.ts'
 
 export type CheckedList = { list: QuoteList; listed: ListedForQuote | null }
 
@@ -26,7 +27,7 @@ export type UnplacedPick = { id: number; title: string; amount: number }
 export type Finding = { keys: string[] } & (
   | { kind: 'studio'; gaps: string[] }
   | { kind: 'needs'; open: Need[] }
-  | { kind: 'list'; list: QuoteList; listed: ListedForQuote; missing: ListCount[]; undecided: string[]; none: boolean }
+  | { kind: 'list'; list: QuoteList; listed: ListedForQuote; missing: ListCount[]; undecided: string[]; open: number; none: boolean }
   | { kind: 'changed'; list: QuoteList; changes: QuoteChange[] }
   | { kind: 'selections'; picks: UnplacedPick[] }
   | { kind: 'exclusions'; conflicts: WordingConflict[] }
@@ -73,20 +74,6 @@ const placed = (space: string, what: string) => (what.startsWith(space) ? what :
 
 const wanted = (space: string, what: string) => `業主想加的${space} ${what}`.trim()
 
-function undecidedSurfaces(schedule: NonNullable<ListRows['surfaces']>): string[] {
-  const surfaces = scheduleRooms(schedule).flatMap((room) => room.surfaces)
-  const used = new Set(surfaces.filter(({ main, parts }) => [main, ...parts].some(({ title }) => title)).map(({ surface }) => surface))
-  return surfaces.flatMap(({ space, surface, main, parts }) =>
-    [main, ...parts].flatMap(({ part, state, title, amount }) => {
-      const place = `${space}${part || surfaceLabels[surface]}`
-      if (state === 'unchosen') {
-        return used.has(surface) ? [`${place}的材料`] : []
-      }
-      return title && amount === null ? [`${place}的面積`] : []
-    }),
-  )
-}
-
 export function undecidedForPrice({ aircons = [], doors = [], lights = [], outlets = [], cabinets = [], surfaces }: ListRows): string[] {
   return [
     ...aircons.flatMap((aircon) => (isRequestedAircon(aircon) ? [wanted(aircon.space, aircon.place)] : aircon.coolingW === null ? [`${placed(aircon.space, aircon.kind)}的大小`] : [])),
@@ -94,8 +81,12 @@ export function undecidedForPrice({ aircons = [], doors = [], lights = [], outle
     ...lights.flatMap((light) => (isRequestedLight(light) ? [wanted(light.space, light.purpose)] : lengthMissing(light) ? [`${placed(light.space, light.purpose || light.kind)}的長度`] : [])),
     ...outlets.flatMap((outlet) => (outlet.kind === requestedKind ? [wanted(outlet.space, outlet.purpose)] : [])),
     ...cabinets.flatMap((cabinet) => (isRequested(cabinet) ? [wanted(cabinet.space, cabinet.name)] : cabinet.widthCm === null ? [`${placed(cabinet.space, cabinet.name)}的寬度`] : [])),
-    ...(surfaces ? undecidedSurfaces(surfaces) : []),
+    ...(surfaces ? openSurfaces(surfaces).map(({ title, missing }) => `${title}的${missing.join('、')}`) : []),
   ]
+}
+
+export function openCount({ aircons = [], doors = [], lights = [], outlets = [], cabinets = [], surfaces }: ListRows): number {
+  return [openAircons(aircons), openDoors(doors), openLights(lights), openOutlets(outlets), openCabinets(cabinets), surfaces ? openSurfaces(surfaces) : []].flat().length
 }
 
 function listFindings({ list, listed }: CheckedList, { drafts, remembered }: SendCheckInput): Finding[] {
@@ -111,7 +102,7 @@ function listFindings({ list, listed }: CheckedList, { drafts, remembered }: Sen
   const keys = [...missing.map((count) => missingKey(list, count)), ...(openKeys ?? [])]
   return [
     ...(changes.length > 0 ? [{ keys: changes.map(({ kind, now }) => `changed:${list.field}:${kind}:${now}`), kind: 'changed' as const, list, changes }] : []),
-    ...(keys.length > 0 ? [{ keys, kind: 'list' as const, list, listed, missing, undecided, none: absent.length === listed.counts.length }] : []),
+    ...(keys.length > 0 ? [{ keys, kind: 'list' as const, list, listed, missing, undecided, open: listed.rows ? openCount(listed.rows) : 0, none: absent.length === listed.counts.length }] : []),
   ]
 }
 

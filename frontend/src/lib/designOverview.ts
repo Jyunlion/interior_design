@@ -146,7 +146,12 @@ export function measurementState({ measuredSpaces }: DesignOverview, unsaved: bo
   return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
 }
 
-export function surfacesState({ surfaceSpaces, surfaceSpacesUnchosen: unchosen }: DesignOverview): RowState {
+export function surfacesState(overview: DesignOverview): RowState {
+  const [open] = openOf(overview, 'surfaces')
+  if (open) {
+    return started(leftOpenText(open.undecided ?? 0))
+  }
+  const { surfaceSpaces, surfaceSpacesUnchosen: unchosen } = overview
   if (surfaceSpaces === 0) {
     return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none' } : notStarted
   }

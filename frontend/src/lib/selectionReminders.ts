@@ -10,7 +10,7 @@ export type MissingTrade = { selection: Selection; trade: string }
 export type SelectionReminder =
   | { kind: 'late'; orders: MaterialOrder[] }
   | { kind: 'changed'; orders: MaterialOrder[] }
-  | { kind: 'order'; toOrder: SelectionToOrder[]; urgent: boolean }
+  | { kind: 'order'; toOrder: SelectionToOrder[]; urgent: boolean; beforeSigning?: boolean }
   | { kind: 'waiting'; count: number; todo: CaseClientTodo; due: boolean }
   | { kind: 'ask'; count: number; due: boolean }
   | { kind: 'redo'; places: Selection[] }
@@ -25,6 +25,7 @@ export type SelectionFacts = {
   toOrder: SelectionToOrder[]
   waiting: CaseClientTodo | null | undefined
   missing: MissingTrade[]
+  beforeSigning?: boolean
   summary?: Pick<CaseSummary, 'clientItemsDue' | 'sizesToReview'>
 }
 
@@ -67,7 +68,7 @@ export function selectionReminders(facts: SelectionFacts, today: string): Select
   const found: SelectionReminder[] = [
     ...(late.length > 0 ? [{ kind: 'late', orders: late } as const] : []),
     ...(changed.length > 0 ? [{ kind: 'changed', orders: changed } as const] : []),
-    ...(toOrder.length > 0 ? [{ kind: 'order', toOrder, urgent: toOrder.some((selection) => orderDay(selection, today).urgent) } as const] : []),
+    ...(toOrder.length > 0 ? [{ kind: 'order', toOrder, urgent: toOrder.some((selection) => orderDay(selection, today).urgent), beforeSigning: facts.beforeSigning } as const] : []),
     ...clientAnswer(facts, today),
     ...(places.length > 0 ? [{ kind: 'redo', places } as const] : []),
     ...(priced.length > 0 ? [{ kind: 'price', priced } as const] : []),
@@ -85,7 +86,7 @@ export function reminderText(reminder: SelectionReminder): string {
     case 'changed':
       return `${reminder.orders.length} 項要跟廠商改單`
     case 'order':
-      return `${reminder.toOrder.length} 項${reminder.urgent ? '該下訂' : '還沒下訂'}`
+      return `${reminder.toOrder.length} 項${reminder.urgent ? '該下訂' : reminder.beforeSigning ? '選好了，報價簽完再下訂' : '還沒下訂'}`
     case 'waiting':
       return `${reminder.count} 項等業主選`
     case 'ask':
@@ -121,5 +122,5 @@ export function selectionNextStep(reminders: SelectionReminder[], orders: Materi
   if (reminders.some(({ kind }) => kind === 'ask')) {
     return 'ask'
   }
-  return order?.toOrder.some((selection) => defaultChoice(selection) === 'order') ? 'order' : 'add'
+  return !order?.beforeSigning && order?.toOrder.some((selection) => defaultChoice(selection) === 'order') ? 'order' : 'add'
 }

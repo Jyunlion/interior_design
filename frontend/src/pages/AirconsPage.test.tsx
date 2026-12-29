@@ -89,7 +89,7 @@ describe('AirconsPage', () => {
   it('tells the client how many rows are open and what to confirm', async () => {
     const links = { ...list, shareToken: 'tok', aircons: [master, { ...master, id: 2, space: '客廳', place: '' }] }
     showPage(links)
-    fireEvent.click(await screen.findByRole('button', { name: '傳給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '先請業主確認 1 項' }))
     const message = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
     expect(message).toContain('冷氣配置表先給您看：1 項定好了，還有 1 項沒定（客廳：壁掛式的室內機位置）')
     expect(message).toContain('定好的沒問題請按確認，沒定的等我定好再傳給您確認')

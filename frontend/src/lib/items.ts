@@ -87,7 +87,7 @@ export function blankItem(trade = ''): DraftItem {
   return { key: newKey(), trade, name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
 }
 
-const lumpSumUnit = '式'
+export const lumpSumUnit = '式'
 
 export function itemToMeasure(item: Pick<DraftItem, 'trade' | 'name' | 'unit'>, unitPrice: number): DraftItem {
   return { ...blankItem(item.trade), name: item.name, unit: item.unit, quantity: item.unit.trim() === lumpSumUnit ? '1' : '', unitPrice: unitPrice > 0 ? String(unitPrice) : '' }

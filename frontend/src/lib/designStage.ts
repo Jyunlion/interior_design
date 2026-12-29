@@ -44,8 +44,13 @@ export function visibleDesignStage(caseData: Case): DesignStage | null {
   return caseData.archivedAt ? null : (caseData.designStage ?? null)
 }
 
-export function isSettledStep({ state }: DesignStageStep): boolean {
-  return state === 'done' || state === 'passed' || state === 'skipped'
+export function isSkippedStep({ state }: DesignStageStep): boolean {
+  return state === 'passed' || state === 'skipped'
+}
+
+export function leftBehind({ steps, next, building }: DesignStage): DesignStageStep[] {
+  const nextAt = steps.findIndex(({ key }) => key === next)
+  return building ? [] : steps.filter(({ state, on }, index) => state === 'passed' || (state === 'todo' && !on && index < nextAt))
 }
 
 export function designStepTarget(caseId: number, step: DesignStageStep): DesignStepTarget {

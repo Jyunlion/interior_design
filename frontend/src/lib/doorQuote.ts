@@ -36,7 +36,8 @@ export function countDoors(doors: DoorInput[]): ListCount[] {
 }
 
 export function doorsForQuote(doors: DoorInput[]): ListedForQuote {
-  return { counts: countDoors(doors), note: '' }
+  const plain = doors.filter((door) => !isRequestedDoor(door) && !door.finish.trim())
+  return { counts: countDoors(doors), note: plain.length > 0 ? `還沒定材質，單價會變：${plain.map(({ space, kind }) => `${space}${kind}`).join('、')}` : '' }
 }
 
 function detailText({ spaces }: ListCount): string {

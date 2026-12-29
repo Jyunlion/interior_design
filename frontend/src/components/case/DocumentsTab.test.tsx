@@ -74,6 +74,14 @@ describe('DocumentsTab', () => {
     expect(tiles().map((tile) => tile.textContent)).toEqual(['平面圖第 1 版等業主簽名', '立面圖第 1 版等業主簽名', '水電圖第 1 版師傅還沒看'])
   })
 
+  it('leads from the cabinet to a new version the client has not been asked to sign', async () => {
+    const signed = { ...waiting('2026-12-01T02:00:00Z'), confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '林小姐' }
+    serveDrawings({ documents: [drawing(2, '平面圖', { groupId: 1, version: 2 }), drawing(1, '平面圖', { groupId: 1, latest: false, approval: signed })] })
+    openCabinet()
+    expect(await screen.findByRole('link', { name: '1 張換了新版，還沒請業主簽' })).toHaveAttribute('href', '/cases/7/drawings/1')
+    expect(tiles().map((tile) => tile.textContent)).toEqual(['平面圖第 2 版這版還沒請業主簽'])
+  })
+
   it('takes an old link to a drawing on to its sheet, and one to a contract to its row', async () => {
     serveDrawings({ documents: [drawing(1, '平面圖'), drawing(4, '合約', { category: 'contract' })] })
     const { unmount } = openCabinet({ anchor: 'document-1' })

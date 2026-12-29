@@ -61,6 +61,14 @@ describe('adding to a list while the previous item is still being saved', () => 
   })
 })
 
+it('室內門表 puts the form away once the door is listed, ready for the next room', async () => {
+  const { finish } = open(composers[4])
+  await finish()
+  expect(screen.getByRole('status')).toHaveTextContent('已加入：客廳：房間門 1 樘')
+  expect(screen.getByText('哪一間？')).toBeVisible()
+  expect(screen.queryByRole('button', { name: '加入清單' })).toBeNull()
+})
+
 describe('starting a list from its first question', () => {
   it.each(composers.filter(({ name }) => name !== '需求清單'))('$name asks for the room before anything else', ({ show }) => {
     render(<MemoryRouter>{show(async () => true)}</MemoryRouter>)

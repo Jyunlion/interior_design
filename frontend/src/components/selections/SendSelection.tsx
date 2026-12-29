@@ -30,7 +30,7 @@ function SendSelection({ caseData, title, options, run }: { caseData: Case; titl
         token={token}
         place={selectionAnchor(first.id)}
         title={`只請業主選「${title}」`}
-        message={selectionMessage(caseData, title, options.length)}
+        message={selectionMessage(caseData, title, options.length, first.decision?.by)}
         onShared={() => void run(() => selectionsApi.recordSelectionAsked(first.id))}
         onClose={() => setToken('')}
         extra={<p className="hint">連結打開就停在這一項，其他選材排在同一頁。</p>}

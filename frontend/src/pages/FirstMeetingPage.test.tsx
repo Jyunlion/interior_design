@@ -124,8 +124,8 @@ it('says which answers stay on this page instead of becoming needs', async () =>
 
 it('changes how much a dislike matters without calling it a wish', async () => {
   const { calls } = show({ answers: [answerTo('stylesDisliked', { picked: ['industrial'] })] }, { view: 'review' })
-  fireEvent.click(await screen.findByRole('button', { name: '不要的風格：工業風：一定不要，改成不要' }))
-  expect(screen.getByRole('button', { name: '不要的風格：工業風：不要，改成一定不要' })).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: '不要的風格：工業風：一定要做到，改成盡量做到' }))
+  expect(screen.getByRole('button', { name: '不要的風格：工業風：盡量做到，改成一定要做到' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '加入 1 項需求' }))
   await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ needs: [{ text: '不要的風格：工業風', priority: 'want' }] }))
 })

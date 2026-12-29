@@ -160,6 +160,10 @@
   font-weight: 700;
 }
 
+.list-added::before {
+  content: '✓ ' / '';
+}
+
 .list-added:empty {
   display: none;
 }

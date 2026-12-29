@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ const (
 	FinalDoors        FinalKind = "doors"
 	FinalAircons      FinalKind = "aircons"
 	FinalSizes        FinalKind = "sizes"
+	FinalSurfaces     FinalKind = "surfaces"
 )
 
 var finalKinds = []FinalKind{FinalQuote, FinalChangeOrders, FinalNeeds, FinalProposal, FinalDrawings, FinalSelections, FinalOutlets, FinalLights, FinalCabinets, FinalDoors, FinalAircons, FinalSizes}
@@ -59,9 +61,8 @@ type FinalGroup struct {
 }
 
 type UnsignedDrawing struct {
-	ID            int64  `json:"id"`
-	Title         string `json:"title"`
-	SignedVersion int64  `json:"signedVersion,omitempty"`
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
 }
 
 type FinalDesign struct {
@@ -86,6 +87,7 @@ type finalSources struct {
 	selections  []Selection
 	documents   []CaseDocument
 	items       []ClientItem
+	surfaces    SurfaceSchedule
 
 	unsentProposals []ProposalBrief
 	landing         needsLanding
@@ -145,24 +147,29 @@ func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(cont
 		func(ctx context.Context) error { return s.readFinalCrews(ctx, caseID, &found.crews) },
 		func(ctx context.Context) error { return s.readOpenOrderTrades(ctx, caseID, found.orderTrades) },
 		func(ctx context.Context) error {
-			var unsent, landing string
+			var unsent, landing, rooms, finishes string
 			err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM client_needs WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_lights WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_doors WHERE case_id = c.id AND needs_review),
 				(SELECT COUNT(*) FROM case_aircons WHERE case_id = c.id AND needs_review),
 				(SELECT COALESCE(json_agg(json_build_object('id', p.id, 'title', p.title, 'version', p.version) ORDER BY p.id), '[]') FROM design_proposals p
-					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?), `+confirmedMustsLanding+`
-				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &found.unreviewed.lights, &found.unreviewed.doors, &found.unreviewed.aircons, &unsent, &landing)
+					WHERE p.case_id = c.id AND p.version = 1 AND p.status = ?), `+confirmedMustsLanding+`, `+measuredRoomsAsJSON+`, `+surfaceFinishesAsJSON+`
+				FROM cases c WHERE c.id = ?`, ProposalDraft, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets, &found.unreviewed.lights, &found.unreviewed.doors, &found.unreviewed.aircons, &unsent, &landing, &rooms, &finishes)
 			if err != nil {
 				return fmt.Errorf("read what the designer has not handled: %w", err)
 			}
 			if err := json.Unmarshal([]byte(landing), &found.landing); err != nil {
 				return fmt.Errorf("decode the needs without a landing: %w", err)
 			}
+			if err := errors.Join(json.Unmarshal([]byte(rooms), &found.surfaces.Rooms), json.Unmarshal([]byte(finishes), &found.surfaces.Finishes)); err != nil {
+				return fmt.Errorf("decode the surface schedule: %w", err)
+			}
 			return json.Unmarshal([]byte(unsent), &found.unsentProposals)
 		})
-	return found, s.Together(WithLoadedCase(ctx, c), append(reads, extra...)...)
+	err := s.Together(WithLoadedCase(ctx, c), append(reads, extra...)...)
+	found.surfaces = found.surfaces.withChoicesOf(found.selections)
+	return found, err
 }
 
 func (s *Store) readFinalCrews(ctx context.Context, caseID int64, crews *[]FinalCrew) error {
@@ -190,7 +197,7 @@ func (s *Store) readOpenOrderTrades(ctx context.Context, caseID int64, trades ma
 }
 
 func (found finalSources) finalDesign() FinalDesign {
-	open := found.openThings()
+	open := append(found.openThings(), found.openSurfaces()...)
 	design := FinalDesign{Open: found.byFirstCrew(open), Unsigned: unsignedDrawings(found.documents), Settled: []FinalGroup{}, Absent: []FinalKind{}, NeedsLeft: found.landing.Left, NeedsUnlinked: found.landing.Unlinked}
 	settled := found.settledRecords()
 	for _, kind := range finalKinds {
@@ -341,12 +348,27 @@ func (found finalSources) openProposalOf(groupID int64) *ProposalBrief {
 func (found finalSources) openDrawings() []openThing {
 	open := []openThing{}
 	for _, document := range found.documents {
-		if document.awaitingClient() {
-			open = append(open, openThing{FinalDrawings, ReadinessGap{Kind: GapDrawing, ID: document.ID, Names: []string{versionedTitle(document.Title, document.Version)}, Sent: document.Approval.SentAt != nil},
+		replaced := replacesSigned(found.documents, document)
+		if document.awaitingClient() || replaced {
+			sent := document.awaitingClient() && document.Approval.SentAt != nil
+			open = append(open, openThing{FinalDrawings, ReadinessGap{Kind: GapDrawing, ID: document.ID, Names: []string{versionedTitle(document.Title, document.Version)}, Sent: sent, Edited: replaced && !sent},
 				func(trade string) bool { return concernsTrade(document.Trades, trade) }})
 		}
 	}
 	return open
+}
+
+func replacesSigned(documents []CaseDocument, document CaseDocument) bool {
+	signed := signedVersion(documents, document.GroupID)
+	return document.Latest && document.Category == DocumentDrawing && signed != nil && signed.ID != document.ID
+}
+
+func (found finalSources) openSurfaces() []openThing {
+	undecided := found.surfaces.undecidedForPrice()
+	if undecided == 0 {
+		return nil
+	}
+	return []openThing{{FinalSurfaces, ReadinessGap{Kind: GapSurfaces, Names: []string{"面材表"}, Undecided: undecided, LeftOpen: true}, anyTrade}}
 }
 
 func (s Selection) placeName() string {
@@ -414,15 +436,9 @@ func signedVersion(documents []CaseDocument, groupID int64) *CaseDocument {
 func unsignedDrawings(documents []CaseDocument) []UnsignedDrawing {
 	unsigned := []UnsignedDrawing{}
 	for _, document := range documents {
-		signed := signedVersion(documents, document.GroupID)
-		if !document.Latest || document.Category != DocumentDrawing || document.awaitingClient() || (signed != nil && signed.ID == document.ID) {
-			continue
+		if document.Latest && document.Category == DocumentDrawing && !document.awaitingClient() && signedVersion(documents, document.GroupID) == nil {
+			unsigned = append(unsigned, UnsignedDrawing{ID: document.ID, Title: versionedTitle(document.Title, document.Version)})
 		}
-		drawing := UnsignedDrawing{ID: document.ID, Title: versionedTitle(document.Title, document.Version)}
-		if signed != nil {
-			drawing.SignedVersion = signed.Version
-		}
-		unsigned = append(unsigned, drawing)
 	}
 	return unsigned
 }

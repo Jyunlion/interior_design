@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { mustsText } from '../lib/needs.ts'
 import { revealMessage } from '../lib/reveal.ts'
 import type { NeedsGate } from '../lib/useNeedsGate.ts'
 import ErrorText from './ErrorText.tsx'
@@ -33,7 +32,7 @@ function NeedsGateNotice({ gate, caseId, document, from, onSend }: Props) {
   }
   return (
     <div ref={element} className="notice notice--warning stack" role="alert">
-      <p>{open.length > 0 ? `業主${mustsText(open)}的需求，還有 ${open.length} 項沒處理。先確認這份${document}有沒有做到：` : `需求都處理好了，可以傳這份${document}。`}</p>
+      <p>{open.length > 0 ? `業主「一定要」的需求，還有 ${open.length} 項沒處理。先確認這份${document}有沒有做到：` : `需求都處理好了，可以傳這份${document}。`}</p>
       <OpenNeedRows open={open} onPlan={gate.plan} />
       <ErrorText message={gate.error} />
       <div className="button-row button-row--split">

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -24,6 +25,8 @@ const (
 	maxSpaceSitePhotos  = 12
 	maxPhotosOfOneVisit = 4
 )
+
+var listedAmount = regexp.MustCompile(` (?:寬 )?[\d.,]+ [^\d\s]+(?:（.*）)?$`)
 
 type SpaceChoice struct {
 	SurfaceChoice
@@ -269,6 +272,21 @@ func (sheets *spaceSheets) named(space string) *SpaceSheet {
 	return sheets.room(sheets.book.Add(space))
 }
 
+func (sheets *spaceSheets) ofQuoteLine(line domain.LineItem) *SpaceSheet {
+	if line.Space != "" || line.ListDetail == "" {
+		return sheets.named(line.Space)
+	}
+	var only *SpaceSheet
+	for _, part := range strings.Split(line.ListDetail, "、") {
+		sheet := sheets.described(listedAmount.ReplaceAllString(part, ""))
+		if only != nil && only != sheet {
+			return sheets.whole
+		}
+		only = sheet
+	}
+	return only
+}
+
 func (sheets *spaceSheets) described(text string) *SpaceSheet {
 	if domain.IsWholeHome(strings.TrimSpace(text)) {
 		return sheets.whole
@@ -324,6 +342,16 @@ func (sheet *SpaceSheet) holdsSomething() bool {
 		len(sheet.Punches)+len(sheet.Spots)+len(sheet.SitePhotos) > 0
 }
 
+func (found CaseSpaces) roomCount() int {
+	rooms := 0
+	for _, sheet := range found.Spaces {
+		if sheet.Kind == SpaceRoom {
+			rooms++
+		}
+	}
+	return rooms
+}
+
 func (sheets *spaceSheets) all() []SpaceSheet {
 	filled := []SpaceSheet{}
 	for at, sheet := range sheets.rooms {
@@ -376,7 +404,7 @@ func (found spaceSources) spacesOf(c Case) CaseSpaces {
 		sheet.Surfaces = append(sheet.Surfaces, finish)
 	}
 	for _, line := range found.lines.of(caseID) {
-		sheet := sheets.named(line.Space)
+		sheet := sheets.ofQuoteLine(line)
 		sheet.QuoteLines = append(sheet.QuoteLines, SpaceQuoteLine{Trade: line.Trade, Name: line.Name, Unit: line.Unit, QuantityMilli: line.QuantityMilli, UnitPrice: line.UnitPrice, BrandModel: line.BrandModel, Amount: line.Amount()})
 		sheet.Subtotal += line.Amount()
 	}

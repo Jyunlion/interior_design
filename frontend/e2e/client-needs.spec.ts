@@ -128,7 +128,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(notice).toContainText('保留或沿用鋼琴')
     await expect(notice).not.toContainText('家裡有養貓')
     await expect(notice).not.toContainText('六人份洗碗機')
-    await notice.getByRole('button', { name: '已排進設計：客廳：保留或沿用鋼琴' }).click()
+    await notice.getByRole('button', { name: '排進設計：客廳：保留或沿用鋼琴' }).click()
     await expect(notice).toHaveCount(0)
     const rest = page.getByRole('alert', { name: '傳之前對一次' })
     await expect(rest).toContainText('還沒設付款分期')

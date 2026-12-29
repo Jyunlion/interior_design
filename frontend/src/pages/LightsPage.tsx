@@ -6,6 +6,7 @@ import LightComposer from '../components/LightComposer.tsx'
 import LightRow from '../components/LightRow.tsx'
 import LightSpaceNote from '../components/LightSpaceNote.tsx'
 import LightSpec from '../components/LightSpec.tsx'
+import LightWiringFixes from '../components/LightWiringFixes.tsx'
 import LightVersion from '../components/LightVersion.tsx'
 import ListCopy from '../components/ListCopy.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
@@ -29,27 +30,20 @@ async function lightsOf(caseId: number): Promise<LightInput[]> {
   return lights.filter((light) => !isRequestedLight(light)).map(lightInputOf)
 }
 
-function wiringNotice(caseId: number, list: LightList): SheetNotice[] {
+function wiringNotice(caseId: number, list: LightList, run: RunChange<LightList>): SheetNotice[] {
   const gaps = wiringGaps(list)
   if (gaps.length === 0) {
     return []
   }
   const content = (
     <>
-      <ul>
-        {gaps.map(({ space, text }) => (
-          <li key={space}>
-            {space}：{text}
-          </li>
-        ))}
-      </ul>
-      <p className="hint">串接的燈可以每一項燈算一處出線，或每一盞算一處，兩種寫法都算對得上。</p>
-      <Link className="button button--secondary button--small" to={listPath('outlets', caseId)}>
+      <LightWiringFixes caseId={caseId} gaps={gaps} run={run} />
+      <Link className="button button--quiet button--small" to={listPath('outlets', caseId)}>
         看開關插座表
       </Link>
     </>
   )
-  return [{ id: 'wiring', kind: 'gap', quiet: true, title: `${gaps.length} 個空間和開關插座表對不上`, details: { label: '哪裡不一樣', content } }]
+  return [{ id: 'wiring', kind: 'gap', quiet: true, title: `${gaps.length} 個空間的燈和開關插座表不一樣`, details: { label: '哪裡不一樣', content } }]
 }
 
 function LightsPage() {
@@ -109,7 +103,7 @@ function LightsPage() {
       crew={{ news: crewNews, redo: '要改的話要請他回來補做。', held }}
       quote={(list) => <ListQuoteCard list={lightQuote} caseId={caseId} listed={lightsForQuote(list.lights)} />}
       spaceNote={(space, list) => <LightSpaceNote caseId={caseId} space={space} list={list} />}
-      extraNotices={(list) => wiringNotice(caseId, list)}
+      extraNotices={(list, run) => wiringNotice(caseId, list, run)}
     />
   )
 }

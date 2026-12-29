@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openDrawing, pickFromMore } from './designer.ts'
+import { logIn, openDrawing } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -50,7 +50,7 @@ test('client signs a drawing version, then the old link is superseded when the d
   })
 
   await test.step('designer uploads v2 and it is not yet requested', async () => {
-    await pickFromMore(page, '上傳新版本')
+    await page.getByRole('button', { name: '上傳新版本', exact: true }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByLabel('這版改了什麼').fill('插座移到右側')
     await page.getByRole('button', { name: '上傳', exact: true }).click()

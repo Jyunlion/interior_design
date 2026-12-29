@@ -2,6 +2,13 @@ package store
 
 import "slices"
 
+const (
+	measuredRoomsAsJSON = `(SELECT COALESCE(json_agg(json_build_object('name', m.name, 'lengthCm', m.length_cm, 'widthCm', m.width_cm, 'heightCm', m.height_cm, 'openings', m.openings) ORDER BY m.position, m.id), '[]')
+		FROM case_measurements m WHERE m.case_id = c.id)`
+	surfaceFinishesAsJSON = `(SELECT COALESCE(json_agg(json_build_object('space', cs.space, 'surface', cs.surface, 'part', cs.part, 'widthCm', cs.width_cm, 'heightCm', cs.height_cm,
+		'selectionId', COALESCE(cs.selection_id, 0), 'material', cs.material, 'skipped', cs.skipped) ORDER BY cs.id), '[]') FROM case_surfaces cs WHERE cs.case_id = c.id)`
+)
+
 func (room MeasurementInput) openingsCm(size func(MeasurementOpeningInput) int) int {
 	total := 0
 	for _, opening := range room.Openings {
@@ -98,4 +105,57 @@ func (schedule SurfaceSchedule) spacesBegunAndUnchosen() (begun, unchosen int) {
 		}
 	}
 	return begun, unchosen
+}
+
+func (finish SurfaceFinish) named() bool {
+	return !finish.Skipped && (finish.SelectionID != 0 || finish.Material != "")
+}
+
+func (schedule SurfaceSchedule) sizeKnown(space string, surface SurfaceKind) bool {
+	measured := false
+	for _, room := range schedule.Rooms {
+		if room.Name != space {
+			continue
+		}
+		if _, known := room.surfaceSize(surface); !known {
+			return false
+		}
+		measured = true
+	}
+	return measured
+}
+
+func (schedule SurfaceSchedule) undecidedForPrice() int {
+	undecided := 0
+	for _, surface := range surfaceKinds {
+		if !slices.ContainsFunc(schedule.Finishes, func(finish SurfaceFinish) bool { return finish.Surface == surface && finish.named() }) {
+			continue
+		}
+		for _, space := range schedule.spaces() {
+			undecided += schedule.undecidedOn(space, surface)
+		}
+	}
+	return undecided
+}
+
+func (schedule SurfaceSchedule) undecidedOn(space string, surface SurfaceKind) int {
+	undecided, divided := 0, 0
+	main := SurfaceFinish{}
+	for _, finish := range schedule.Finishes {
+		switch {
+		case finish.Space != space || finish.Surface != surface:
+			continue
+		case finish.Part == "":
+			main = finish
+			continue
+		case !finish.chosen():
+			undecided++
+		}
+		divided += finish.size()
+	}
+	covered := divided > 0 && schedule.coveredBy(divided, space, surface)
+	if (!main.chosen() && !covered) || (main.named() && !schedule.sizeKnown(space, surface)) {
+		undecided++
+	}
+	return undecided
 }

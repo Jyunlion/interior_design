@@ -25,7 +25,7 @@ describe('final design overview', () => {
   it('groups consecutive items by the crew that needs them', () => {
     expect(groupByCrew([outlets, { kind: 'quote', id: 5, crew: electrician }, curtains]).map(({ items }) => items.length)).toEqual([2, 1])
     expect(neededText({ ...electrician, startsOn: '2026-12-22' }, today)).toBe('水電 12/22（二）已進場')
-    expect(neededText(null, today)).toBe('還沒排到要用的工班')
+    expect(neededText(null, today)).toBe('工班進場日還沒排')
   })
 
   it.each([
