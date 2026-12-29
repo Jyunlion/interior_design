@@ -188,7 +188,8 @@ describe('ClientIntakeView', () => {
 
   it('shows answers read-only once the designer made a case', () => {
     render(<ClientIntakeView token="tok" intake={{ ...blank, contactName: '王小姐', submittedAt: '2026-12-02T01:00:00Z', locked: true }} onUpdated={vi.fn()} />)
-    expect(screen.getByText(/設計師已經收到並依這份需求建立案件/)).toBeInTheDocument()
+    expect(screen.getByText(/設計師已經收到，並依這份需求建立案件/)).toBeInTheDocument()
+    expect(decodeURIComponent(screen.getByRole('link', { name: '要補充或修改，用 LINE 跟設計師說' }).getAttribute('href') ?? '')).toContain('需求調查，想補充或修改：')
     expect(screen.queryByRole('button', { name: '修改內容' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })

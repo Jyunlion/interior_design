@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { portfolioApi, portfolioPhotoUrl } from '../api/portfolio.ts'
 import type { StudioLogo } from '../api/types.ts'
+import { beforeSigning } from '../lib/questionWords.ts'
 import { lookVars } from '../lib/studioLook.ts'
 import { screenUrl } from '../lib/photoSizes.ts'
 import '../styles/progress-hero.css'
@@ -87,8 +88,8 @@ function StudioLookPreview({ color, studioName, logo }: { color: string; studioN
           <span>追加金額</span>
           <strong>NT$ 28,000</strong>
         </p>
+        <span className="button button--quiet">{beforeSigning.ask}</span>
         <span className="button button--primary button--block">確認並簽名</span>
-        <span className="button button--secondary button--block">先問設計師</span>
         <span className="look-preview__link">看原本的報價單</span>
       </Sheet>
     </div>
