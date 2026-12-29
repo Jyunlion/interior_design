@@ -35,7 +35,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('結案檢討', () => {
   it('先說賺多少，再列工種和背後的支出', async () => {
-    show(makeLookback({ trades: [tiling], gap: 36000, absorbed: 36000, recovered: 20000 }))
+    show(makeLookback({ trades: [tiling], quotedCost: 490000, gap: 36000, absorbed: 36000, recovered: 20000 }))
     expect(await screen.findByRole('heading', { name: /最後賺 NT\$\s174,000，比報價時預估少 NT\$\s36,000，差最多的是泥作。/ })).toBeInTheDocument()
     const paid = screen.getByRole('region', { name: '多花的錢誰付' })
     expect(paid).toHaveTextContent(/業主，用變更單NT\$\s20,000自己吸收NT\$\s36,000/)

@@ -4,6 +4,7 @@ import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { needsNetworkMessage } from '../../lib/network.ts'
+import { announceRecorded } from '../../lib/recorded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { casePageApi } from '../../api/casePage.ts'
@@ -46,6 +47,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
     setResolved((current) => new Map(current).set(claim.id, claim))
     setError('')
     onChanged?.()
+    announceRecorded(caseId)
   }
   const changed = () => {
     void load()
@@ -53,6 +55,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   }
   const conflicted = (message: string) => {
     changed()
+    announceRecorded(caseId)
     setError(message)
   }
   const replacedBy = (claim: CrewClaim) => claims.find((earlier) => earlier.id === claim.resubmittedFrom)
