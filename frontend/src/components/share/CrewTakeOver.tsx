@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CrewIssueInput, ShareCrew, ShareTakeOver, ShareView } from '../../api/types.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { ApiError, errorMessage } from '../../api/request.ts'
+import { takeOverSituations } from '../../lib/crewIssues.ts'
 import { asksTakeOver, takeOverAnswerText } from '../../lib/takeOver.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
@@ -100,7 +101,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
     return <Answered takeOver={takeOver} today={today} onProblem={arriving ? () => setReporting(true) : undefined} />
   }
   const answers = reporting ? (
-    <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} placeholder={`例：${takeOver.afterTrade}做好的地方裂開、撞凹、漏水`} send={send} />
+    <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} situations={takeOverSituations} placeholder={`例：${takeOver.afterTrade}做好的地方，門邊有一條縫`} send={send} />
   ) : (
     <>
       <SignerNameField field={signer} />

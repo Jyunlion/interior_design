@@ -48,7 +48,7 @@
   grid-column: 1 / -1;
 }
 
-.crew-photo-item > .stack > .button {
+.crew-photo-item > .stack > :is(.button, .stack) {
   grid-row: 1;
   grid-column: 2;
 }
@@ -78,7 +78,7 @@
   grid-column: 2;
 }
 
-.crew-photo-item--editable > .stack > .button,
+.crew-photo-item--editable > .stack > :is(.button, .stack),
 .crew-photo-item--waived > .crew-photo-item__waive {
   grid-column: 3;
 }

@@ -30,7 +30,7 @@ function CrewAircons({ aircons, changed }: { aircons?: ShareCrewAircons; changed
       id="crew-aircons-title"
       title="冷氣"
       standing={confirmedStanding(aircons, lines.filter(airconPending).length, words)}
-      open={changed}
+      changed={changed}
       intro={lines.length > 0 && airconsTotalText(lines)}
       lines={lines}
       show={(line) => <AirconLineText line={line} />}

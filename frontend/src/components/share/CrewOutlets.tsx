@@ -37,7 +37,7 @@ function CrewOutlets({ outlets, changed }: { outlets?: ShareCrewOutlets; changed
       id="crew-outlets-title"
       title="開關插座"
       standing={standingOf(outlets)}
-      open={changed}
+      changed={changed}
       intro={lines.length > 0 ? `高度從完成的地板往上量。${outletsTotalText(lines)}` : '目前沒有列出項目，請 LINE 問設計師。'}
       lines={lines}
       show={(line) => <OutletLineText line={line} />}

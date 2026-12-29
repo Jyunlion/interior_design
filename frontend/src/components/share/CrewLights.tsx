@@ -26,7 +26,7 @@ function CrewLights({ lights, changed }: { lights?: ShareCrewLights; changed: bo
       id="crew-lights-title"
       title="燈具"
       standing={confirmedStanding(lights, lines.filter(lightPending).length, words, lines.filter((line) => !lightPending(line) && lightMissing(line).length > 0).length)}
-      open={changed}
+      changed={changed}
       intro={lines.length > 0 && lightsTotalText(lines)}
       lines={lines}
       show={(line) => <LightLineText line={line} />}

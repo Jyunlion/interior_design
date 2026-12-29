@@ -25,7 +25,8 @@ describe('CrewContentUpdate', () => {
     const fetched = stubReply(200, { kind: 'crew' })
     const updated = vi.fn()
     render(<CrewContentUpdate token="tok" update={update} onUpdated={updated} />)
-    const region = screen.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
+    const region = screen.getByRole('region', { name: '設計師改了內容' })
+    fireEvent.click(within(region).getByRole('heading', { name: '設計師改了內容' }))
     expect(within(region).getAllByRole('listitem').map((line) => line.textContent)).toEqual([
       '「留縫 2 mm」改成「留縫 3 mm」', '新增「轉角先問我」', '拿掉「先排磚」', '拿掉「先做主臥」', '「廚房：專用迴路（電鍋）」高度 90 cm 改成 110 cm',
     ])
@@ -35,14 +36,15 @@ describe('CrewContentUpdate', () => {
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ seen: 'v2' })
   })
 
-  it('shows a long list a few at a time and lets the crew confirm only after opening the rest', () => {
+  it('folds a long list into one line with its size and topics, and opens a short one', () => {
     const many = Array.from({ length: 12 }, (_, index) => ({ ...outlet, id: index + 1, purpose: `用途 ${index + 1}` }))
-    render(<CrewContentUpdate token="tok" update={{ outlets: { before: many, after: many.map((one) => ({ ...one, heightCm: 110 })) }, seen: 'v2' }} onUpdated={vi.fn()} />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '再看 9 項改動' }))
-    expect(screen.getAllByRole('listitem')).toHaveLength(12)
-    expect(screen.getByRole('button', { name: '知道改了哪裡' })).toBeInTheDocument()
+    const show = (lines: CrewOutletLine[]) => render(<CrewContentUpdate token="tok" update={{ outlets: { before: lines, after: lines.map((one) => ({ ...one, heightCm: 110 })) }, seen: 'v2' }} onUpdated={vi.fn()} />)
+    const { container, unmount } = show(many)
+    expect(container.querySelector('details')).not.toHaveAttribute('open')
+    expect(container.querySelector('summary')).toHaveTextContent('設計師改了內容12 項・開關插座')
+    expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(12)
+    unmount()
+    expect(show(many.slice(0, 3)).container.querySelector('details')).toHaveAttribute('open')
   })
 
   it('opens the drawing where a pin changed', () => {
@@ -72,6 +74,7 @@ describe('CrewContentUpdate', () => {
         <CrewContentUpdate token="tok" update={update} onUpdated={vi.fn()} />
       </SharedPageContext.Provider>,
     )
+    fireEvent.click(screen.getByRole('heading', { name: '設計師改了內容' }))
     fireEvent.click(screen.getByRole('button', { name: '知道改了哪裡' }))
     expect(await screen.findByText('設計師剛剛又改了，已更新成最新的，請再看一次')).toBeInTheDocument()
     expect(reload).toHaveBeenCalledTimes(1)

@@ -65,7 +65,7 @@ describe('CrewTakeOver', () => {
 
   it('gives the main action back to the work once answered, and a wrong tap can still be corrected', () => {
     show(answered())
-    expect(screen.getByRole('status')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
+    expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
     expect(screen.queryByRole('button', { name: '都沒問題' })).toBeNull()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
     fireEvent.click(screen.getByRole('button', { name: '按錯了，有問題' }))
@@ -74,7 +74,7 @@ describe('CrewTakeOver', () => {
 
   it('says where the reply to a report shows up', () => {
     show(answered({ reported: true }))
-    expect(screen.getByRole('status')).toHaveTextContent('有問題，已告訴設計師，回覆會出現在 「現場問題」')
+    expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('有問題，已告訴設計師，回覆會出現在 「現場問題」')
     expect(screen.queryByRole('button', { name: '按錯了，有問題' })).toBeNull()
   })
 

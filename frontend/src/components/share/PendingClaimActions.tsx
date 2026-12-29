@@ -17,7 +17,7 @@ function PendingClaimActions({ token, claim, onUpdated, onCorrect }: Props) {
   async function withdraw() {
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.withdrawCrewClaim(token, claim.id))
+      onUpdated(await crewShareApi.withdrawCrewClaim(token, claim.id), '✓ 已撤回')
     } catch (failure) {
       if (!(await reloadWhenChanged(failure))) {
         setError(errorMessage(failure))

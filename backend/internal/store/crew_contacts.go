@@ -354,6 +354,9 @@ func (s *Store) updateCrewContactTx(ctx context.Context, tx *Tx, id int64, input
 	if err := ensureCrewNamesFree(ctx, tx, input, id); err != nil {
 		return err
 	}
+	if err := changePhoneOnOpenVisits(ctx, tx, id, input.Phone); err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx,
 		`UPDATE crew_contacts SET name = ?, trades = ?, aliases = ?, phone = ?, line_id = ?, note = ?, updated_at = ? WHERE id = ?`,
 		input.Name, strings.Join(input.Trades, crewListSeparator), strings.Join(input.Aliases, crewListSeparator),
@@ -363,6 +366,21 @@ func (s *Store) updateCrewContactTx(ctx context.Context, tx *Tx, id int64, input
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return ErrNotFound
+	}
+	return nil
+}
+
+func changePhoneOnOpenVisits(ctx context.Context, tx *Tx, id int64, phone string) error {
+	if phoneDigits(phone) == "" {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE crew_assignments a SET crew_phone = ? FROM crew_contacts k
+		 WHERE k.id = ? AND k.phone <> ? AND a.done_confirmed_at IS NULL AND `+crewContactMatch+`
+		   AND regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = regexp_replace(k.phone, '[^0-9]', '', 'g')
+		   AND NOT EXISTS (SELECT 1 FROM `+crewNameKeys+` other WHERE other.crew_name = a.crew_name AND other.contact_id <> k.id)`,
+		phone, id, phone); err != nil {
+		return fmt.Errorf("change crew phone on open visits: %w", err)
 	}
 	return nil
 }

@@ -129,3 +129,121 @@
   color: var(--muted);
   text-decoration: line-through;
 }
+
+.share-page--crew:has(.crew-bar) {
+  padding-bottom: calc(var(--bar-height) + 40px + env(safe-area-inset-bottom));
+}
+
+.crew-bar .action-bar__inner {
+  align-items: stretch;
+  min-height: 52px;
+}
+
+.crew-bar .action-bar__inner > .button,
+.crew-bar__confirm > .button {
+  min-height: 52px;
+}
+
+.crew-bar .action-bar__inner > .crew-bar__main,
+.crew-bar__confirm:not(:empty) {
+  flex: 1;
+}
+
+.crew-bar .action-bar__inner:has(> .crew-bar__confirm:empty) > .button:only-of-type {
+  flex: 1;
+}
+
+.crew-bar__confirm {
+  display: flex;
+}
+
+.crew-bar__confirm:empty,
+.crew-share > form.card:empty {
+  display: none;
+}
+
+.crew-bar__confirm > .button {
+  flex: 1;
+  font-size: 1.125rem;
+}
+
+.crew-share:has(form[aria-label]:not(.crew-signer) :is(textarea, input:not([type='checkbox'], [type='file'])):focus) .crew-bar {
+  display: none;
+}
+
+.opened-here {
+  scroll-margin-top: 8px;
+}
+
+.opened-here:focus {
+  outline: none;
+}
+
+.share-fold__detail {
+  flex: 1 0 100%;
+  order: 1;
+  padding-bottom: 6px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.crew-room {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-room > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  position: relative;
+  min-height: 48px;
+  padding-right: 28px;
+}
+
+.crew-room > summary::after {
+  position: absolute;
+  right: 4px;
+}
+
+.crew-room > summary h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.crew-room[open] {
+  padding-bottom: 12px;
+}
+
+.crew-done-slots h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.crew-checklist .checkbox input {
+  flex-shrink: 0;
+}
+
+.crew-checklist__state {
+  flex: none;
+  margin-left: auto;
+  color: var(--ok);
+  font-size: 0.9375rem;
+}
+
+.crew-checklist__open {
+  background: var(--tape-soft);
+}
+
+.crew-checklist__open .crew-checklist__state {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.crew-checklist__sum {
+  margin: 0;
+}
+
+.crew-share .button {
+  text-wrap: balance;
+}

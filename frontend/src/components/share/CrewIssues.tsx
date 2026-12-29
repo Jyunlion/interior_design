@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CrewIssueInput, ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
-import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabel, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
+import { applySituation, crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabel, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText, pickedSituation, seePhotos, siteIssueSituations } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -8,7 +8,6 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
-import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -26,7 +25,7 @@ function WithdrawIssue({ token, issue, onUpdated }: UpdateProps & { issue: Share
   async function withdraw() {
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.withdrawCrewIssue(token, issue.id))
+      onUpdated(await crewShareApi.withdrawCrewIssue(token, issue.id), '✓ 已撤回')
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -86,9 +85,9 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
   )
 }
 
-type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string; send?: (input: CrewIssueInput) => Promise<ShareView> }
+type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string; situations?: string[]; send?: (input: CrewIssueInput) => Promise<ShareView> }
 
-export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內有漏水，水管位置跟圖不同', send = (input) => crewShareApi.submitCrewIssue(token, input) }: IssueFormProps) {
+export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內，水管往右 10 公分', situations = siteIssueSituations, send = (input) => crewShareApi.submitCrewIssue(token, input) }: IssueFormProps) {
   const [description, setDescription] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>([])
@@ -100,8 +99,9 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!description.trim()) {
-      field.fail('description', '請寫發生什麼事')
+    const happened = description.trim() || (photoIds.length > 0 ? seePhotos : '')
+    if (!happened) {
+      field.fail('description', '請點一種情況、拍照，或寫發生什麼事')
       return
     }
     if (!signer.name.trim()) {
@@ -110,7 +110,7 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
     }
     setBusy(true)
     try {
-      onUpdated(await send({ name: signer.name.trim(), description: description.trim(), waiting, photoIds }))
+      onUpdated(await send({ name: signer.name.trim(), description: happened, waiting, photoIds }), '✓ 已告訴設計師，回覆會寫在「現場問題」')
       signer.remember(signer.name)
       onClose()
     } catch (failure) {
@@ -120,9 +120,43 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
   }
 
   return (
-    <form className="stack no-print" onSubmit={handleSubmit} aria-label="回報現場問題">
+    <form className="stack card no-print" onSubmit={handleSubmit} aria-label="回報現場問題">
+      <h2>回報現場問題</h2>
+      <div className="chip-row" role="group" aria-label="哪一種情況">
+        {situations.map((situation) => {
+          const picked = pickedSituation(description, situations) === situation
+          return (
+            <button
+              key={situation}
+              type="button"
+              className={`chip-link${picked ? ' chip-link--active' : ''}`}
+              aria-pressed={picked}
+              onClick={() => {
+                setDescription(applySituation(description, situation, situations))
+                field.clear('description')
+              }}
+            >
+              {situation}
+            </button>
+          )
+        })}
+      </div>
+      <PhotoUploader
+        onPendingChange={setPhotosPending}
+        upload={(file) => crewShareApi.uploadCrewIssuePhoto(token, file)}
+        srcFor={(id) => sharePhotoUrl(token, id)}
+        photoIds={photoIds}
+        onChange={(change) => {
+          setPhotoIds((ids) => change(ids).slice(0, maxCrewIssuePhotos))
+          field.clear('description')
+        }}
+        full={photoIds.length >= maxCrewIssuePhotos}
+        addLabel={`拍照（最多 ${maxCrewIssuePhotos} 張）`}
+        alt="現場問題照片"
+        waitingAction="送出"
+      />
       <label className="field">
-        <span>發生什麼事</span>
+        <span>發生什麼事{photoIds.length > 0 && '（選填）'}</span>
         <textarea
           {...field.control('description')}
           className="input"
@@ -137,17 +171,6 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
         />
       </label>
       <ErrorText id={field.errorId('description')} message={field.message('description')} />
-      <PhotoUploader
-        onPendingChange={setPhotosPending}
-        upload={(file) => crewShareApi.uploadCrewIssuePhoto(token, file)}
-        srcFor={(id) => sharePhotoUrl(token, id)}
-        photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxCrewIssuePhotos))}
-        full={photoIds.length >= maxCrewIssuePhotos}
-        addLabel={`拍照（最多 ${maxCrewIssuePhotos} 張）`}
-        alt="現場問題照片"
-        waitingAction="送出"
-      />
       <label className="checkbox">
         <input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} />
         先停下來等你回覆
@@ -166,51 +189,18 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
   )
 }
 
-export function CrewIssueEntry({ token, onUpdated }: UpdateProps) {
-  const [reporting, setReporting] = useState(false)
-  const [sent, setSent] = useState(false)
-  if (reporting) {
-    return (
-      <IssueForm
-        token={token}
-        onUpdated={(view) => {
-          setSent(true)
-          onUpdated(view)
-        }}
-        onClose={() => setReporting(false)}
-      />
-    )
-  }
-  return (
-    <>
-      {sent && (
-        <p className="notice notice--done" role="status">
-          已送給設計師，回覆會出現在下面的 <FoldLink to={issuesTitleId}>「現場問題」</FoldLink>
-        </p>
-      )}
-      <button type="button" className="button button--secondary button--block no-print" onClick={() => setReporting(true)}>
-        回報現場問題
-      </button>
-    </>
-  )
-}
-
 function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
   const issues = crew.issues ?? []
-  const done = crew.doneAt !== null
-  if (issues.length === 0 && !done) {
+  if (issues.length === 0) {
     return null
   }
   return (
     <ShareFold id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)}>
-      {issues.length > 0 && (
-        <ul className="group">
-          {issues.map((issue) => (
-            <IssueRow key={issue.id} token={token} issue={issue} onUpdated={onUpdated} />
-          ))}
-        </ul>
-      )}
-      {done && <CrewIssueEntry token={token} onUpdated={onUpdated} />}
+      <ul className="group">
+        {issues.map((issue) => (
+          <IssueRow key={issue.id} token={token} issue={issue} onUpdated={onUpdated} />
+        ))}
+      </ul>
     </ShareFold>
   )
 }

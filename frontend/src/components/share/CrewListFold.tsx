@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { groupBySpace } from '../../lib/clientList.ts'
+import { groupBySpace, listDetail } from '../../lib/clientList.ts'
 import type { Standing } from '../../lib/crewStanding.ts'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/needs.css'
@@ -8,7 +8,7 @@ type Props<L> = {
   id: string
   title: string
   standing: Standing
-  open: boolean
+  changed: boolean
   intro?: ReactNode
   lines: L[]
   show: (line: L) => ReactNode
@@ -16,14 +16,39 @@ type Props<L> = {
   hint: string
 }
 
-function CrewListFold<L extends { id: number; space: string }>({ id, title, standing: { meta, tone, text }, open, intro, lines, show, waitsFor, hint }: Props<L>) {
+const linesShownAtOnce = 10
+
+function RoomLines({ space, folded, count, waiting, children }: { space: string; folded: boolean; count: number; waiting: number; children: ReactNode }) {
+  if (!folded) {
+    return (
+      <section className="need-group" aria-label={space}>
+        <h3>{space}</h3>
+        {children}
+      </section>
+    )
+  }
   return (
-    <ShareFold id={id} title={title} meta={meta} metaTone={tone} open={open}>
+    <details className="crew-room">
+      <summary>
+        <h3>{space}</h3>
+        <span>
+          {count} 項{waiting > 0 && <strong className="text-danger">・{waiting} 項待定</strong>}
+        </span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+function CrewListFold<L extends { id: number; space: string }>({ id, title, standing: { meta, tone, text }, changed, intro, lines, show, waitsFor, hint }: Props<L>) {
+  const groups = groupBySpace(lines)
+  const folded = lines.length > linesShownAtOnce && groups.length > 1
+  return (
+    <ShareFold id={id} title={title} meta={meta} metaTone={tone} detail={listDetail(lines, changed)}>
       <p className={tone ? 'text-danger' : 'muted'}>{text}</p>
       {intro && <p>{intro}</p>}
-      {groupBySpace(lines).map((group) => (
-        <section key={group.space} className="need-group" aria-label={group.space}>
-          <h3>{group.space}</h3>
+      {groups.map((group) => (
+        <RoomLines key={group.space} space={group.space} folded={folded} count={group.lines.length} waiting={group.lines.filter((line) => waitsFor(line)).length}>
           <ul className="group">
             {group.lines.map((line) => (
               <li key={line.id} className="group__item">
@@ -32,7 +57,7 @@ function CrewListFold<L extends { id: number; space: string }>({ id, title, stan
               </li>
             ))}
           </ul>
-        </section>
+        </RoomLines>
       ))}
       <p className="hint">{hint}</p>
     </ShareFold>
