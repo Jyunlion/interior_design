@@ -5,6 +5,7 @@ import { openCabinets } from './cabinets.ts'
 import { openDoors } from './doors.ts'
 import { openLights } from './lights.ts'
 import type { OpenRow } from './openRows.ts'
+import { openSurfaces } from './openSurfaces.ts'
 import { openOutlets } from './outlets.ts'
 
 const readers: Partial<Record<ReadinessGap['kind'], (caseId: number) => Promise<OpenRow[]>>> = {
@@ -12,6 +13,7 @@ const readers: Partial<Record<ReadinessGap['kind'], (caseId: number) => Promise<
   lights: async (caseId) => openLights((await casePageApi.listLights(caseId)).lights),
   doors: async (caseId) => openDoors((await casePageApi.listDoors(caseId)).doors),
   aircons: async (caseId) => openAircons((await casePageApi.listAircons(caseId)).aircons),
+  surfaces: async (caseId) => openSurfaces(await casePageApi.getSurfaces(caseId)),
   cabinets: async (caseId) => openCabinets((await casePageApi.listCabinets(caseId)).cabinets),
 }
 

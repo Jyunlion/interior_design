@@ -127,7 +127,7 @@ test('a new case shows the next design step in one row, skips what it does not n
     await expect(block.getByRole('link', { name: /報價還沒簽：把報價單傳給業主/ })).toBeVisible()
     const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
     await page.reload()
-    await expect(progress).toHaveAccessibleName('設計階段 8/9')
+    await expect(progress).toHaveAccessibleName('設計階段 1/9，跳過 7 步')
     await expect(block.getByText('報價還沒簽：等業主回覆')).toBeVisible()
     await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
     await page.reload()

@@ -38,6 +38,6 @@ describe('what a list with open rows asks for', () => {
     expect(listStatus(sent, { open: 1, total: 3 }).label).toBe('等業主確認')
     expect(listStatus(sent, { open: 3, total: 3 }).label).toBe('已傳給業主看，3 項都還沒定')
     expect(sendLabel({ awaiting: true, sentAt: null }, { open: 3, total: 3 })).toBe('先傳給業主看')
-    expect(sendLabel({ awaiting: true, sentAt: null }, { open: 1, total: 3 })).toBe('傳給業主確認')
+    expect(sendLabel({ awaiting: true, sentAt: null }, { open: 1, total: 3 })).toBe('先請業主確認 2 項')
   })
 })

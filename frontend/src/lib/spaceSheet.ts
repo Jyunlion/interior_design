@@ -210,7 +210,7 @@ export function onlyNamed({ sheet, settled, cover }: Pick<SpaceView, 'sheet' | '
 
 export function decidedFirst(views: SpaceView[]): SpaceView[] {
   const started = ({ settled, cover }: SpaceView) => settled > 0 || cover !== null
-  return [...views].sort((a, b) => Number(started(b)) - Number(started(a)))
+  return [...views].sort((a, b) => Number(a.sheet.kind === 'whole') - Number(b.sheet.kind === 'whole') || Number(started(b)) - Number(started(a)))
 }
 
 export function thingCount({ boards, needs, surfaces, choices, cabinets, outlets, lights, doors, aircons, items, quoteLines, punches, spots, sitePhotos }: SpaceSheet): number {

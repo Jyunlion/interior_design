@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptanceMessage, changeOrderMessage, changeOrderSummary, quoteMessage, selectionsMessage } from './clientMessages.ts'
+import { acceptanceMessage, changeOrderMessage, changeOrderSummary, quoteMessage, selectionMessage, selectionsMessage } from './clientMessages.ts'
 import { toCaseClient } from './myWords.ts'
 import { changeAmountText } from './format.ts'
 import { progressMessage } from './progressStage.ts'
@@ -145,6 +145,17 @@ describe('link messages', () => {
     expect(progressMessage(wang)).toBe('王先生您好，「王宅」施工進度與付款紀錄都在這裡：')
     expect(progressMessage(wang, true)).toBe('王先生您好，「王宅」目前進度和要您確認的項目都在這裡：')
     expect(selectionsMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」這次討論的選材/)
+  })
+})
+
+describe('selection messages', () => {
+  const decide = (item: string, by: string) => ({ location: '客廳', item, by })
+
+  it('say which day to decide by, unless it already passed', () => {
+    expect(selectionMessage(lin, '客廳・地磚', 2, '2027-01-05', '2026-12-29')).toContain('有 2 款，麻煩在 1/5（二）前看過選一款')
+    expect(selectionMessage(lin, '客廳・地磚', 2, '2026-12-01', '2026-12-29')).toContain('有 2 款，麻煩看過選一款')
+    expect(selectionsMessage(lin, [decide('地磚', '2027-01-05')], '2026-12-29')).toContain('整理在這裡，請在 1/5（二）前選好，')
+    expect(selectionsMessage(lin, [decide('窗簾', ''), decide('木地板', '2027-01-08'), decide('地磚', '2027-01-05')], '2026-12-29')).toContain('最早要決定的是「客廳 地磚」，請在 1/5（二）前選好，')
   })
 })
 

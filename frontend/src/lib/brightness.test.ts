@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { LightInput, LightSpace } from '../api/types.ts'
 import { brightnessBasis, brightnessOf, lightsIn, luxRangeOf, spaceOf } from './brightness.ts'
 import { blankLight } from './lights.ts'
-import { wiringGap, wiringGaps } from './lightWiring.ts'
+import { lightPresetsFor } from './lightPresets.ts'
+import { presetsFor } from './outletPresets.ts'
+import { feedChanges, feedKind, wiringGap, wiringGaps } from './lightWiring.ts'
 
 const light = (change: Partial<LightInput> = {}, space = '客廳'): LightInput => ({ ...blankLight(space), ...change })
 const strip = (lengthCm: number | null) => light({ kind: '燈條', watts: 10, lengthCm })
@@ -50,13 +52,13 @@ describe('wiring', () => {
   it('accepts one outlet per lamp or one per row, a track or strip being one', () => {
     expect(wiringGap(place({ outlets: 8 }), planned)).toBe('')
     expect(wiringGap(place({ outlets: 3 }), planned)).toBe('')
-    expect(wiringGap(place({ outlets: 6 }), planned)).toBe('要 8 處出線，開關插座表寫 6 處')
+    expect(wiringGap(place({ outlets: 6 }), planned)).toBe('這張表有 3 組燈共 8 盞，開關插座表寫 6 處出線')
   })
 
   it('names what is missing on either list', () => {
-    expect(wiringGap(place({ outlets: 0, switch: false }), planned)).toBe('開關插座表沒有燈具出線，也沒有開關')
+    expect(wiringGap(place({ outlets: 0, switch: false }), planned)).toBe('這張表有 3 組燈共 8 盞，開關插座表沒有燈具出線，也沒有開關')
     expect(wiringGap(place({ outlets: 8, switch: false }), planned)).toBe('開關插座表沒有開關')
-    expect(wiringGap(place({ outlets: 2 }), [])).toBe('開關插座表有 2 處燈具出線，這裡還沒排燈')
+    expect(wiringGap(place({ outlets: 2 }), [])).toBe('開關插座表留了 2 處出線，這張表還沒排燈')
     expect(wiringGap(place({ outlets: 0, switch: false }), [light({ kind: '落地燈' })])).toBe('')
   })
 
@@ -65,8 +67,25 @@ describe('wiring', () => {
     const lights = [{ ...light({ quantity: 2 }, '起居室'), id: 1, clientNote: '', addedByClient: false, needsReview: false, createdAt: '' }]
     expect(wiringGaps({ spaces, lights, wiringListed: false })).toEqual([])
     expect(wiringGaps({ spaces, lights: [], wiringListed: true })).toEqual([])
-    expect(wiringGaps({ spaces, lights, wiringListed: true })).toEqual([{ space: '客廳', text: '要 2 處出線，開關插座表寫 6 處' }])
+    expect(wiringGaps({ spaces, lights, wiringListed: true })).toEqual([{ space: spaces[0], text: '這張表有 1 組燈共 2 盞，開關插座表寫 6 處出線', fix: { outlets: 2, switch: false, label: '開關插座表改成 2 處出線' } }])
     expect(spaceOf(spaces, '起居室')?.name).toBe('客廳')
     expect(lightsIn(spaces[0], lights)).toHaveLength(1)
+  })
+
+  it('offers usual lights and usual outlets that agree in every kind of room', () => {
+    for (const space of ['客廳', '廚房', '餐廳', '主臥', '書房', '浴室', '玄關', '陽台']) {
+      const outlets = presetsFor(space).filter(({ kind }) => kind === feedKind).reduce((sum, { quantity }) => sum + quantity, 0)
+      for (const areaCm2 of [0, 40000, 200000]) {
+        expect([space, wiringGap({ name: space, names: [space], areaCm2, outlets, switch: true }, lightPresetsFor(space, areaCm2, 3000))]).toEqual([space, ''])
+      }
+    }
+  })
+
+  it('changes the outlet rows to the wanted count without touching other rooms', () => {
+    const row = (id: number, quantity: number, change = {}) => ({ id, space: '客廳', kind: feedKind, quantity, ...change })
+    const rows = [row(1, 1), row(2, 3), row(3, 9, { space: '主臥' }), row(4, 5, { kind: '雙插' })]
+    expect(feedChanges(rows, place(), 8)).toEqual([row(1, 5)])
+    expect(feedChanges(rows, place(), 2)).toEqual([row(1, 2), row(2, 0)])
+    expect(feedChanges(rows.slice(2), place(), 2)).toEqual([])
   })
 })

@@ -10,6 +10,21 @@ export function Chip({ active, label, onPick, children }: { active: boolean; lab
   )
 }
 
+export function LaterFields({ label, chosen, folded, children }: { label: string; chosen: string[]; folded: boolean; children: ReactNode }) {
+  const picked = chosen.filter(Boolean).join('、')
+  return (
+    <details className="cabinet-more" open={!folded}>
+      <summary>
+        <span>
+          {label}
+          <span className="muted">{picked ? `：${picked}` : '（還沒定可以先跳過）'}</span>
+        </span>
+      </summary>
+      <div className="stack">{children}</div>
+    </details>
+  )
+}
+
 type PicksProps<T> = { label: string; className?: string; options: T[]; value: string; picture?: (option: T) => ReactNode; onPick: (option: T) => void }
 
 export function Picks<T extends string>({ label, className = 'cabinet-picks', options, value, picture, onPick }: PicksProps<T>) {

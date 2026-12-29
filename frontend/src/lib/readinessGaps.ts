@@ -153,6 +153,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return reviewText(listNames.aircons, gap)
     case 'sizes':
       return `業主還沒填 ${names.length} 項家電家具尺寸：${nameList(names)}`
+    case 'surfaces':
+      return `面材表還有 ${gap.undecided ?? 0} 項沒定`
     case 'sizes_changed':
       return `業主改了已用在圖上的尺寸：${nameList(names)}`
     case 'selection_price':

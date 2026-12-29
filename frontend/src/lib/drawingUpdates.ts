@@ -5,7 +5,7 @@ import { fullDate, taipeiDay, formatDay } from './dateText.ts'
 import { toCrew } from './myWords.ts'
 import { scheduleAnchor } from './casePlaces.ts'
 
-export const revisionKinds = ['尺寸', '位置', '材質', '取消']
+export const revisionKinds = ['尺寸', '位置', '材質', '拿掉']
 
 export const seenButtonLabel = '我看過新版'
 

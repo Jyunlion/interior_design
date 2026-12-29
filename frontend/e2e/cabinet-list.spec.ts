@@ -68,7 +68,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
   })
 
   await test.step('the client adds a wish and confirms', async () => {
-    await page.getByRole('button', { name: '傳給業主確認' }).click()
+    await page.getByRole('button', { name: /^傳給業主確認$|^先請業主確認/ }).click()
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
     const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/cabinets`)).json()) as Listed
     await clientPage.goto(`/s/${shareToken}`)
@@ -181,11 +181,11 @@ test('a width typed but not saved is saved before the table goes to the client',
   await page.goto(`/cases/${caseId}/cabinets`)
   await room.getByRole('button', { name: /衣櫃/ }).click()
   await room.getByLabel('寬（cm）').fill('235')
-  await page.getByRole('button', { name: '傳給業主確認' }).click()
+  await page.getByRole('button', { name: /^傳給業主確認$|^先請業主確認/ }).click()
   await ask.getByRole('button', { name: '先不傳' }).click()
   await expect(ask).toHaveCount(0)
   await expect(room.getByLabel('寬（cm）')).toHaveValue('235')
-  await page.getByRole('button', { name: '傳給業主確認' }).click()
+  await page.getByRole('button', { name: /^傳給業主確認$|^先請業主確認/ }).click()
   await ask.getByRole('button', { name: '儲存後再傳' }).click()
   await expect(page.getByRole('link', { name: '傳到 LINE' })).toBeVisible()
   await expect(room).toContainText('寬 235')

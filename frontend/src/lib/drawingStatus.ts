@@ -47,7 +47,7 @@ export function sheetStatus({ latest, older }: DocumentGroup, news: CrewNews, to
   if (stage === 'signed') {
     return { text: '定案', tone: 'done' }
   }
-  return lastConfirmed(older) ? { text: '這版還沒簽', tone: 'quiet' } : null
+  return lastConfirmed(older) ? { text: '這版還沒請業主簽', tone: 'todo' } : null
 }
 
 export type WaitingLine = { key: string; text: string; groupId: number; drawing: boolean }
@@ -62,6 +62,7 @@ export function waitingLines(groups: DocumentGroup[], news: CrewNews, today: str
   const stageOf = ({ latest }: DocumentGroup) => approvalStage(latest, today)
   return [
     ...found('unsent', (group) => stageOf(group) === 'unsent', (count) => `${count}還沒傳給業主`),
+    ...found('replaced', (group) => stageOf(group) === 'none' && group.latest.category === 'drawing' && lastConfirmed(group.older) !== undefined, (count) => `${count}換了新版，還沒請業主簽`),
     ...found('client', (group) => ['waiting', 'late'].includes(stageOf(group)), (count) => `${count}等業主簽名`),
     ...found('crews', ({ latest }) => latest.category === 'drawing' && crewsToTell(news, latest.groupId) > 0, (count) => `${count}師傅還沒看`),
   ]

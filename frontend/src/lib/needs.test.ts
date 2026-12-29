@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Need, NeedLine } from '../api/types.ts'
 import { groupBySpace } from './clientList.ts'
 import { spaceChoices } from './roomOffers.ts'
-import { alreadyListed, mustsText, needBadge, needChanges, needsMessage, needStatusLabel, needsProgressText, unsettledMusts } from './needs.ts'
+import { alreadyListed, needBadge, needChanges, needsMessage, needStatusLabel, needsProgressText, unsettledMusts } from './needs.ts'
 import { needGaps, needsCount } from './sheetSummaries.ts'
 
 const line = (id: number, change: Partial<NeedLine> = {}): NeedLine => ({ id, space: '客廳', text: '大收納櫃', priority: 'must', note: '', addedByClient: false, skipReason: '', ...change })
@@ -67,10 +67,10 @@ describe('needs list', () => {
     expect(needsMessage(caseData, true)).toContain('需求清單有更新')
   })
 
-  it('words a dislike as something to avoid, never as something to have', () => {
+  it('words a dislike as a wish to keep, never as something to have', () => {
     const dislike = need(5, { text: '不要開放式廚房' })
-    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '一定不要' })
-    expect(needBadge({ ...dislike, priority: 'want' })).toEqual({ tone: 'avoid', label: '不要' })
+    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '一定要做到' })
+    expect(needBadge({ ...dislike, priority: 'want' })).toEqual({ tone: 'avoid', label: '盡量做到' })
     expect(needStatusLabel(dislike, 'planned')).toBe('已避開')
     expect(needStatusLabel(dislike, 'skipped')).toBe('避不開')
     expect(needBadge(need(1))).toEqual({ tone: 'must', label: '一定要' })
@@ -84,15 +84,16 @@ describe('needs list', () => {
       expect([text, needBadge({ text, priority: 'must' }).label, needBadge({ text, priority: 'want' }).label, needStatusLabel({ text, priority: 'must' }, 'planned')]).toEqual([text, '一定要', '想要', '已排進設計'])
     }
     for (const text of ['不要開放式廚房', '不要玻璃，怕小孩撞到', '不要大理石、不要亮面', '不要 IKEA 系統櫃', '避免直吹，不想對著床']) {
-      expect([text, needBadge({ text, priority: 'must' }).label, needStatusLabel({ text, priority: 'must' }, 'planned')]).toEqual([text, '一定不要', '已避開'])
+      expect([text, needBadge({ text, priority: 'must' }).label, needStatusLabel({ text, priority: 'must' }, 'planned')]).toEqual([text, '一定要做到', '已避開'])
     }
     expect(needBadge({ text: '不要浴缸', priority: 'budget' }).label).toBe('有預算再做')
     expect(needStatusLabel({ text: '不要浴缸', priority: 'budget' }, 'planned')).toBe(needStatusLabel({ text: '不要浴缸', priority: 'want' }, 'planned'))
-    expect(needChanges([line(1, { text: '不要浴缸' })], [line(1, { text: '不要浴缸', priority: 'want' })])).toEqual(['「客廳：不要浴缸」從「一定不要」改成「不要」'])
+    expect(needChanges([line(1, { text: '不要浴缸' })], [line(1, { text: '不要浴缸', priority: 'want' })])).toEqual(['「客廳：不要浴缸」從「一定要做到」改成「盡量做到」'])
   })
 
-  it('names what the open musts are', () => {
-    const dislike = need(5, { text: '不要開放式廚房' })
-    expect([mustsText([need(1)]), mustsText([dislike]), mustsText([need(1), dislike])]).toEqual(['「一定要」', '「一定不要」', '「一定要」和「一定不要」'])
+  it('never turns the chosen must into its opposite', () => {
+    const badge = needBadge({ text: '不要超出預算', priority: 'must' }).label
+    expect(badge).toContain('一定要')
+    expect(badge).not.toContain('不要')
   })
 })

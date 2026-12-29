@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CatalogItem } from '../api/types.ts'
 import type { DraftItem } from '../lib/items.ts'
-import { applyPlans, changesSince, lacksDetail, type ListedForQuote, planProblem, plansFor, planSummary, type QuoteList, type QuotePlan, type QuoteSetting, type Rounding } from '../lib/listQuote.ts'
+import { applyPlans, changesSince, lacksDetail, type ListedForQuote, planProblem, plansFor, planUnpriced, planSummary, type QuoteList, type QuotePlan, type QuoteSetting, type Rounding } from '../lib/listQuote.ts'
 import ErrorText from './ErrorText.tsx'
 import ListPlanRow from './ListPlanRow.tsx'
 import '../styles/list-quote.css'
@@ -76,6 +76,7 @@ function ListItemsSheet({ list, listed: { counts, note }, items, onApply, onClos
         </div>
         <ErrorText message={loadError} />
         {catalog === null && <p className="muted">載入中…</p>}
+        {note && <p className="notice notice--warning">{note}</p>}
         {open.length > 0 && list.roundings.length > 1 && (
           <div className="list-rounding">
             <p className="hint">{list.roundingHint}</p>
@@ -95,7 +96,7 @@ function ListItemsSheet({ list, listed: { counts, note }, items, onApply, onClos
             ))}
           </ul>
         )}
-        {note && <p className="hint">{note}</p>}
+        {picked.some(planUnpriced) && <p className="hint">單價可以加入後再填，送出報價前要填好。</p>}
         {done.length > 0 && <p className="hint">已經在報價裡：{done.map(({ count }) => list.countText(count)).join('、')}</p>}
         <div className="measured-sheet__footer">
           <ErrorText message={error} />

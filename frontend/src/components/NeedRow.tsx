@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { LandingThing, Need, NeedInput, NeedStatusInput } from '../api/types.ts'
-import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, plannedLabel, skippedLabel } from '../lib/needs.ts'
+import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, planAction, plannedLabel, skippedLabel } from '../lib/needs.ts'
 import { landingSummaries } from '../lib/needLandings.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
@@ -121,7 +121,7 @@ function NeedPanel({ need, spaces, things, landing, confirmed, onStatus, onSave,
                 disabled={busy}
                 onClick={() => (key === 'skipped' ? setMode('skip') : void run(() => onStatus({ status: key, reason: '' })))}
               >
-                {needStatusLabel(need, key)}
+                {key === 'planned' ? planAction(need) : needStatusLabel(need, key)}
               </button>
             )
           })}

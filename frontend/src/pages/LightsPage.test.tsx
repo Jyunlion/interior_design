@@ -18,7 +18,7 @@ function showPage(shown: object = list) {
       if (init?.method === 'POST' || init?.method === 'PUT') {
         sent.push({ url, body: JSON.parse(String(init.body)) })
       }
-      const body = url.includes('/lights') ? shown : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = url.includes('/lights') ? shown : url.endsWith('/cases/7/outlets') ? { outlets: [{ id: 5, space: '客廳', kind: '燈具出線', quantity: 4, heightCm: null, purpose: '天花', note: '' }] } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -71,15 +71,23 @@ describe('LightsPage', () => {
     expect(verdict).toHaveTextContent('約 200 lux')
     expect(verdict).not.toHaveAttribute('open')
     expect(verdict).toHaveTextContent('客廳一般抓 150 到 300 lux')
-    expect(screen.queryByText(/對不上/)).toBeNull()
+    expect(screen.queryByText(/不一樣/)).toBeNull()
   })
 
   it('asks for the size of a room that was not measured, and says where the outlet list disagrees', async () => {
     showPage({ ...list, spaces: [{ ...living, areaCm2: 0, outlets: 4 }] })
     expect(within(await room()).getByRole('link', { name: /還沒量客廳的長寬/ })).toHaveAttribute('href', '/cases/7/measurements')
-    expect(await room()).toHaveTextContent('要 10 處出線，開關插座表寫 4 處')
-    const notice = screen.getByText('1 個空間和開關插座表對不上').closest('details')!
+    expect(await room()).toHaveTextContent('這張表有 1 組燈共 10 盞，開關插座表寫 4 處出線')
+    const notice = screen.getByText('1 個空間的燈和開關插座表不一樣').closest('details')!
     expect(within(notice).getByRole('link', { name: '看開關插座表', hidden: true })).toHaveAttribute('href', '/cases/7/outlets')
+  })
+
+  it('makes the outlet list agree in one tap', async () => {
+    const sent = showPage({ ...list, spaces: [{ ...living, outlets: 4, switch: false }] })
+    fireEvent.click(await screen.findByRole('button', { name: '客廳：開關插座表改成 10 處出線，加上開關', hidden: true }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toMatchObject({ url: '/api/outlets/5', body: { kind: '燈具出線', quantity: 10, purpose: '天花' } })
+    expect(sent[1]).toMatchObject({ url: '/api/cases/7/outlets', body: { outlets: [{ space: '客廳', kind: '單切開關', quantity: 1 }] } })
   })
 
   it('opens what the client wished for with a usual lamp to correct', async () => {

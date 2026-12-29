@@ -48,7 +48,7 @@ function NewSelectionDeadline({ caseId, planned: { location, item, spec, trade }
           <input className="input" type="date" min={today} value={decideBy} onChange={(event) => onChange({ leadDays, decideBy: event.target.value })} />
         </label>
         <button type="button" className="button button--quiet button--small decide-by__edit" onClick={() => onChange({ leadDays })}>
-          {known?.ruleDay ? `照排程算（${formatDay(known.ruleDay)}）` : '先不訂'}
+          {known?.ruleDay ? `照排程算（${formatDay(known.ruleDay)}）` : '不設期限'}
         </button>
       </div>
     )

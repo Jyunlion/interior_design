@@ -355,7 +355,7 @@ describe('QuotePage awaiting client confirmation', () => {
     expect(line.closest('.action-bar')).not.toBeNull()
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok123')
     expect(within(card).getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', expect.stringContaining('/s/tok123'))
-    expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '複製文字' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '收回來改' }).closest('.action-bar')).toBeNull()
   })
 

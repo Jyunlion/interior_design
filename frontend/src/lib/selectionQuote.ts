@@ -77,12 +77,12 @@ export function withoutPick(drafts: DraftItem[], { replaced, selection }: QuoteP
 
 const wholeHomeSpaces = [wholeHome, '全屋', unassignedSpace]
 
-function itemSpace(location: string): string {
+export function itemSpace(location: string): string {
   const space = location.trim().split(/\s+/).join(' ')
   return wholeHomeSpaces.includes(space) || [...space].length > maxItemSpace ? '' : space
 }
 
-function describes({ location, item, trade }: Selection, line: DraftItem): boolean {
+export function describes({ location, item, trade }: Selection, line: DraftItem): boolean {
   const [wanted, name, space] = [normalizedName(item), normalizedName(line.name), normalizedName(itemSpace(location))]
   const lineSpace = normalizedName(line.space ?? '')
   const samePlace = lineSpace === space || (lineSpace === '' && name.includes(space))

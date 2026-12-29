@@ -22,6 +22,7 @@ test('the door schedule takes its sizes from the measurements, goes to the clien
     await composer.getByRole('button', { name: '主臥', exact: true }).click()
     await expect(composer.getByLabel('門洞寬（cm）')).toHaveValue('90')
     await composer.getByRole('button', { name: '往內推，鉸鏈在左' }).click()
+    await composer.getByText(/^材質、門鎖/).click()
     await composer.getByRole('button', { name: '木紋美耐板' }).click()
     await composer.getByRole('button', { name: '水平鎖' }).click()
     await composer.getByRole('button', { name: '加入清單' }).click()
@@ -37,7 +38,7 @@ test('the door schedule takes its sizes from the measurements, goes to the clien
     await crewPage.goto(`/s/${crewToken}`)
     await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('業主還沒確認尺寸和開向，先不要做門框、訂門')
     await expect(crewPage.getByText(/寬 90/)).toHaveCount(0)
-    await page.getByRole('button', { name: '傳給業主確認' }).click()
+    await page.getByRole('button', { name: /^傳給業主確認$|^先請業主確認/ }).click()
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
     const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/doors`)).json()) as { shareToken: string }
     await clientPage.goto(`/s/${shareToken}`)

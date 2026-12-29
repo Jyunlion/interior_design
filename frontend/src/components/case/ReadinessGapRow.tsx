@@ -72,6 +72,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
       return { label: '去看', to: screen }
     case 'sizes':
       return { label: '請業主填', to: screen }
+    case 'surfaces':
+      return { label: '去選', to: screen }
     case 'sizes_changed':
       return { label: '看尺寸', to: screen }
     case 'selection_price':

@@ -105,7 +105,7 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
     await page.getByRole('button', { name: '水電', exact: true }).click()
     await page.getByRole('button', { name: '儲存工種' }).click()
     await expect(page.getByText('給水電看')).toBeVisible()
-    await pickFromMore(page, '上傳新版本')
+    await page.getByRole('button', { name: '上傳新版本', exact: true }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByRole('button', { name: '上傳', exact: true }).click()
     await expect(page.getByRole('button', { name: '第 2 版', exact: true })).toBeVisible()
