@@ -13,7 +13,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import '../../styles/quote-change.css'
 import { photoUrl } from '../../api/fileUrls.ts'
 
-type Props = { quote: Quote; caseData: Case; replacedVersion: number; blocked: boolean; link: LinkState | undefined; today: string; children?: ReactNode }
+type Props = { quote: Quote; caseData: Case; replacedVersion: number; signedVersion: number; blocked: boolean; link: LinkState | undefined; today: string; children?: ReactNode }
 
 function SentFacts({ quote, blocked, link, today }: Pick<Props, 'quote' | 'blocked' | 'link' | 'today'>) {
   const phase = sendPhase(link)
@@ -33,7 +33,7 @@ function SentFacts({ quote, blocked, link, today }: Pick<Props, 'quote' | 'block
   )
 }
 
-function QuoteCard({ quote, caseData, replacedVersion, blocked, link, today, children }: Props) {
+function QuoteCard({ quote, caseData, replacedVersion, signedVersion, blocked, link, today, children }: Props) {
   const [broken, setBroken] = useState(false)
   const photoId = broken ? 0 : (caseData.coverPhotoId ?? 0)
   return (
@@ -53,6 +53,7 @@ function QuoteCard({ quote, caseData, replacedVersion, blocked, link, today, chi
           {quote.expired && <span className="badge badge--overdue">已過期</span>}
         </span>
         {quote.status === 'draft' && replacedVersion > 0 && <span className="text-warning">業主手上還是第 {replacedVersion} 版，現在不能簽</span>}
+        {signedVersion > 0 && <span>第 {signedVersion} 版已簽名，照樣有效</span>}
         {quote.status === 'sent' && <SentFacts quote={quote} blocked={blocked} link={link} today={today} />}
         {quote.confirmedBy && (
           <span>

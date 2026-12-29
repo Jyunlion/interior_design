@@ -17,7 +17,7 @@ import QuoteEstimate from '../components/QuoteEstimate.tsx'
 import CashGapAsk from '../components/cash/CashGapAsk.tsx'
 import CrewPricePanel from '../components/CrewPricePanel.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
-import { ReplacedQuoteNotice, ReviseSentQuote, UnsentVersionNotice } from '../components/QuoteNextVersion.tsx'
+import { ReplacedQuoteNotice, ReviseSentQuote, SignedStillStands, UnsentVersionNotice } from '../components/QuoteNextVersion.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
@@ -51,7 +51,7 @@ import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusio
 import { confirmLeftOut } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney, unbrokenMoney } from '../lib/format.ts'
-import { draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
+import { draftAmount, itemsWithoutQuantity, onlyBlankRowsDiffer, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
@@ -264,7 +264,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     if (!askingPrices) {
       setItemsKept(updated.items.length > 0)
     }
-    setDrafts(isWideScreen() ? withKeysOf(drafts, toDraftItems(updated.items)) : toDraftItems(updated.items))
+    setDrafts(isWideScreen() ? withKeysOf(drafts, toDraftItems(updated.items), document.activeElement?.closest<HTMLElement>('[data-row]')?.dataset.row) : toDraftItems(updated.items))
     setTerms(updated.terms)
     setExclusions(updated.exclusions ?? [])
     setLeftOut(updated.leftOut ?? [])
@@ -288,6 +288,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   function changeItems(next: DraftItem[]) {
     setDrafts(next)
+    if (onlyBlankRowsDiffer(drafts, next)) {
+      return
+    }
     markEdited()
   }
 
@@ -493,7 +496,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   }
 
   function applyUnit(key: string, match: CatalogItem) {
-    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, caseData?.areaPing ?? 0) : item)))
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, { areaPing: caseData?.areaPing ?? 0, spaces }) : item)))
     markEdited()
   }
 
@@ -603,6 +606,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
   const messageNeeds = [caseInfo, estimatesInfo, paymentsInfo]
   const milestones = knownMilestones(payments)
+  const signedVersion = payments?.splitBase?.signedVersion ?? 0
   const isRevision = payments?.splitBase?.basis === 'contract'
   const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
   const handling = checkThenSend.waiting || check === 'running' || sending.busy
@@ -644,6 +648,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               </span>
             </p>
           )}
+          {signedVersion > 0 && signedVersion < quote.version && (quote.status === 'draft' || quote.status === 'sent') && <SignedStillStands signed={signedVersion} version={quote.version} />}
           {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
           {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
           {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}

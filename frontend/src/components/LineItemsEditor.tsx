@@ -12,6 +12,7 @@ import { laterGroups } from '../lib/laterItems.ts'
 import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
+import { quantitySource, startingQuantity } from '../lib/startingQuantity.ts'
 import { useItemsGrid } from '../lib/useItemsGrid.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import AddItemsSheet, { type ItemSource } from './AddItemsSheet.tsx'
@@ -85,11 +86,11 @@ function tradeChoices(items: DraftItem[], catalog: CatalogItem[]): string[] {
   return [...used, ...others]
 }
 
-function itemDetail(item: DraftItem): string {
+function itemDetail(item: DraftItem, source: string): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   const space = item.space?.trim() ? `${item.space.trim()}・` : ''
-  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}${source && `（${source}）`}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 function groupGaps({ unpriced, withoutQuantity }: ItemGroup, toCheck: number): string[] {
@@ -151,6 +152,8 @@ function LineItemsEditor({
   const [broughtIn, setBroughtIn] = useState<{ before: DraftItem[]; after: DraftItem[]; text: string } | null>(null)
   const [stuck, setStuck] = useState<{ key: string; items: DraftItem[]; text: string } | null>(null)
 
+  const scope = { areaPing, spaces: onAreaPing ? spaces : noSpaces }
+  const sourceOf = (item: DraftItem) => quantitySource(item, scope)
   const starting = offersStart && items.length === 0
   const sheetBehind: Sheet = starting ? 'none' : 'add'
   const undoable = broughtIn?.after === items ? broughtIn : null
@@ -401,7 +404,7 @@ function LineItemsEditor({
   }
 
   function addFromCatalog(picked: CatalogItem) {
-    const item = placed(fromCatalog(picked, areaPing))
+    const item = placed(fromCatalog(picked, startingQuantity(picked, { ...scope, space: working?.space })))
     onChange(insertInSiteOrder(items, [item]))
     setWorkingKey(item.key)
     setSession(withCatalogItem(session, picked.id, item.key))
@@ -450,7 +453,7 @@ function LineItemsEditor({
   }
 
   function fillFromCatalog(item: DraftItem, picked: CatalogItem) {
-    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, areaPing)
+    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, startingQuantity(picked, { ...scope, space: item.space }))
     const keepQuantity = item.quantity.trim() !== '' && item.quantity.trim() !== '1'
     update(item.key, { trade: trade.trim() ? trade : item.trade, name, unit, unitPrice, brandModel, unitCost, quantity: keepQuantity ? item.quantity : quantity })
   }
@@ -635,7 +638,7 @@ function LineItemsEditor({
           </span>
           <Money amount={draftAmount(item)} />
           <span className="item-row__detail">
-            {itemDetail(item)}
+            {itemDetail(item, sourceOf(item))}
             {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
           </span>
           <span className={open ? 'item-row__toggle item-row__toggle--open' : 'item-row__toggle'}>
@@ -695,6 +698,7 @@ function LineItemsEditor({
         spaces={spaces}
         allowDeduction={allowDeduction}
         needsCheck={needsCheck}
+        sourceOf={sourceOf}
         landed={landed}
         request={cellRequest}
         tools={head}
@@ -780,7 +784,7 @@ function LineItemsEditor({
       {sheet === 'add' && (
         <AddItemsSheet
           items={items}
-          areaPing={areaPing}
+          sourceOf={sourceOf}
           session={session}
           sources={sources}
           startQuery={startQuery}

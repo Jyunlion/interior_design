@@ -25,7 +25,7 @@ test('the designer walks through the rooms without a connection, sends the crew 
     const senderReady = page.waitForResponse(/AfterSignIn-.*\.js$/)
     await page.goto(`/cases/${caseId}?tab=punch`)
     await senderReady
-    await page.getByRole('link', { name: '走一圈' }).click()
+    await page.getByRole('link', { name: '逐間拍缺失' }).click()
     await expect(shutter).toBeEnabled()
     await accessibility.check('走一圈相機')
     await context.setOffline(true)

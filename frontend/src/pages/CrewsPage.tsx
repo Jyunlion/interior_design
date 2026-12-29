@@ -7,7 +7,6 @@ import CrewList from '../components/crews/CrewList.tsx'
 import CrewProfile from '../components/crews/CrewProfile.tsx'
 import PayeeCandidates from '../components/crews/PayeeCandidates.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import ItemActionsMenu from '../components/ItemActionsMenu.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { crewListings, crewSections } from '../lib/crewBook.ts'
@@ -139,7 +138,11 @@ function CrewsPage() {
       <PageHeader
         title="師傅通訊錄"
         backTo="/schedule"
-        actions={contacts && !empty && <ItemActionsMenu bare label="更多：師傅通訊錄" actions={[{ label: '匯入師傅', disabled: importing, onSelect: () => void importFromSchedule() }]} />}
+        actions={contacts && !empty && (
+            <button type="button" className="button button--quiet button--small" disabled={importing} onClick={() => void importFromSchedule()}>
+              匯入排過工的
+            </button>
+          )}
       />
       <div className="desk__side">
         {adding && <CrewContactForm submitLabel="加入通訊錄" onSubmit={create} onCancel={() => setAdding(false)} />}

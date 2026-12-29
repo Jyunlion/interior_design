@@ -183,7 +183,7 @@ describe('QuotesTab', () => {
   it('folds older versions and says which one is signed', async () => {
     stubSent(sentQuote, [{ ...sentQuote, id: 4, version: 1, status: 'confirmed', expired: false, total: 48000, confirmedBy: '林小姐', confirmedAt: '2020-01-01T03:00:00Z' }])
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
-    expect(await screen.findByText(/^第 1 版已簽/)).toHaveTextContent('NT$ 48,000')
+    expect(await screen.findByText(/^第 1 版已簽(?!名)/)).toHaveTextContent('NT$ 48,000')
     expect(screen.getByRole('heading', { name: '之前 1 版' }).closest('details')).not.toHaveAttribute('open')
   })
 })

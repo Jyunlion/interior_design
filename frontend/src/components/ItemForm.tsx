@@ -3,7 +3,7 @@ import type { CatalogItem, Measurement } from '../api/types.ts'
 import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { fieldIssue } from '../lib/itemIssues.ts'
-import { draftMargin, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
+import { draftMargin, lacksQuantity, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
@@ -123,7 +123,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
       <div className={`item-row__numbers${allowDeduction ? ' item-row__numbers--deductible' : ''}`}>
         <label className="field">
           <span>數量</span>
-          <input ref={bindField('quantity')} className="input" inputMode="decimal" value={item.quantity} {...errorProps('quantity')} onChange={(event) => onUpdate({ quantity: event.target.value })} />
+          <input ref={bindField('quantity')} className={lacksQuantity(item) ? 'input input--unfilled' : 'input'} placeholder={lacksQuantity(item) ? '未填' : undefined} inputMode="decimal" value={item.quantity} {...errorProps('quantity')} onChange={(event) => onUpdate({ quantity: event.target.value })} />
         </label>
         <label className="field">
           <span>單位</span>

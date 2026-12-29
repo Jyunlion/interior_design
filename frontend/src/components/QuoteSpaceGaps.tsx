@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DraftItem } from '../lib/items.ts'
-import { unassignedSpace } from '../lib/itemSpaces.ts'
+import { usesSpaces } from '../lib/itemSpaces.ts'
 import { type SpaceOffer, spaceGaps, withOfferedSpaces } from '../lib/spaceGaps.ts'
 import Money from './Money.tsx'
 import '../styles/quote-exclusions.css'
@@ -27,12 +27,10 @@ function QuoteSpaceGaps({ items, rooms, onChange }: Props) {
   }
 
   return (
-    <section className="unplaced" aria-label="還沒分空間的項目">
-      {gaps && (
+    <section className="unplaced" aria-label="還沒標空間的項目">
+      {gaps && usesSpaces(items) && (
         <p className="unplaced__sum">
-          <span>
-            {unassignedSpace} {gaps.count} 項
-          </span>
+          <span>還沒標空間 {gaps.count} 項</span>
           {gaps.share < 100 && (
             <span>
               <Money amount={gaps.amount} />
@@ -43,15 +41,17 @@ function QuoteSpaceGaps({ items, rooms, onChange }: Props) {
       )}
       {gaps && gaps.offers.length > 0 && (
         <div className="unplaced__offer">
+          <h3>{gaps.offers.length > 1 ? `這 ${gaps.offers.length} 項做在這裡嗎？` : '這一項做在這裡嗎？'}</h3>
           <ul>
             {gaps.offers.map(({ key, name, space }) => (
               <li key={key}>
-                {name} <span className="muted">放到</span> <strong>{space}</strong>
+                <span>{name}</span>
+                <span className="unplaced__space">{space}</span>
               </li>
             ))}
           </ul>
           <button type="button" className="button button--secondary button--small" onClick={() => place(gaps.offers)}>
-            {gaps.offers.length > 1 ? `這 ${gaps.offers.length} 項都放` : '放過去'}
+            標上空間
           </button>
         </div>
       )}

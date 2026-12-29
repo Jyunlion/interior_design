@@ -2,10 +2,10 @@ import type { PhotoCaptions, SiteLog, StopReason } from '../api/types.ts'
 
 export const photoOnlySummary = '現場照片'
 
-export type QuickNote = { summary: string; concealedWork: boolean; photoIds: number[]; crews?: string[]; captions?: PhotoCaptions; stopReason?: StopReason | '' }
+export type QuickNote = { summary: string; concealedWork: boolean; photoIds: number[]; crews?: string[]; captions?: PhotoCaptions; stopReason?: StopReason | ''; onlyMe?: boolean }
 
-export function logOfDay(logs: SiteLog[], day: string): SiteLog | undefined {
-  return logs.filter((log) => log.logDate === day && !log.fromIntake).sort((a, b) => b.id - a.id)[0]
+export function logOfDay(logs: SiteLog[], day: string, onlyMe = false): SiteLog | undefined {
+  return logs.filter((log) => log.logDate === day && !log.fromIntake && Boolean(log.onlyMe) === onlyMe).sort((a, b) => b.id - a.id)[0]
 }
 
 export function joinsLog(log: SiteLog, sameDay: boolean): string {

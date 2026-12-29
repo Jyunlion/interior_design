@@ -13,12 +13,13 @@ type Props = {
   stopReason: StopReason | ''
   laborReports: LaborReport[]
   missing: boolean
+  clientReads: boolean
   onDay: (day: string) => void
   onStopped: (stopped: boolean) => void
   onStopReason: (reason: StopReason) => void
 }
 
-function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, laborReports, missing, onDay, onStopped, onStopReason }: Props) {
+function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, laborReports, missing, clientReads, onDay, onStopped, onStopReason }: Props) {
   const date = day === '' ? '還沒選日期' : `${day === today ? '今天 ' : ''}${formatDay(day)}`
   const state = stopped ? `停工${stopReason ? `（${stopReasonLabel(stopReason)}）` : ''}` : dayOffReason ? '不施工日' : ''
   return (
@@ -40,7 +41,7 @@ function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, labor
         <>
           <span className="hint">
             停工原因
-            <SeenBy who="client" />
+            <SeenBy who={clientReads ? 'client' : 'me'} />
           </span>
           <div className="chip-row" role="group" aria-label="停工原因">
             {stopReasonChoices.map((choice) => (

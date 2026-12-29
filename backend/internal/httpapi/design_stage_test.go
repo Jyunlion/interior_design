@@ -256,6 +256,12 @@ func TestDesignStageFollowsACaseToTheSignature(t *testing.T) {
 	if shared := tc.shareView(token).Progress.Stage; shared == nil || shared.Phase != stageNotStarted || shared.Design != clientSigned {
 		t.Fatalf("signed client stage = %+v", shared)
 	}
+
+	next := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 52000))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", next.ID), nil, http.StatusOK, nil)
+	if shared := tc.shareView(token).Progress.Stage; shared == nil || shared.Design != clientSigned {
+		t.Fatalf("a newer quote sent after signing put the case back to design: %+v", shared)
+	}
 }
 
 func TestDesignStepsCanBeMarkedAsNotNeeded(t *testing.T) {

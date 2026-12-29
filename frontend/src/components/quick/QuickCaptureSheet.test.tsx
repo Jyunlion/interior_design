@@ -239,18 +239,15 @@ describe('quick capture', () => {
     expect(sent.at(-1)).toMatchObject({ body: { punchItem: { location: '主臥', trade: '', description: '見照片', photoIds: [11] } } })
   })
 
-  it('says who sees the log only when the client has the progress link', async () => {
-    const page = openPage({ id: 1, name: '大安陳宅' })
-    await openSheet()
-    press('寫日誌')
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/cases/1/appointments', expect.anything()))
-    expect(screen.queryByText('這篇日誌')).toBeNull()
-    page.unmount()
-    server.progressToken = 'token'
+  it('keeps a note to herself out of the log the client reads', async () => {
     openPage({ id: 1, name: '大安陳宅' })
     await openSheet()
     press('寫日誌')
-    expect(await screen.findByText('這篇日誌')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '業主看得到' })).toHaveAttribute('aria-pressed', 'true')
+    press('只給自己看')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '牆歪了要跟木工談' } })
+    press('存到 大安陳宅')
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ body: { siteLog: { summary: '牆歪了要跟木工談', onlyMe: true } } }))
   })
 
   it('closes with Escape and leaves no extra step in the history', async () => {

@@ -98,7 +98,7 @@ func (a *api) reorderBeforeAfter(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) shareBeforeAfter(ctx context.Context, caseID int64) ([]shareBeforeAfterPair, error) {
-	pairs, err := a.store.CaseBeforeAfterPairs(ctx, caseID)
+	pairs, err := a.store.ClientBeforeAfterPairs(ctx, caseID)
 	shared := make([]shareBeforeAfterPair, len(pairs))
 	for i, pair := range pairs {
 		shared[i] = shareBeforeAfterPair{ID: pair.ID, Space: pair.Space, BeforePhotoID: pair.BeforePhotoID, AfterPhotoID: pair.AfterPhotoID}

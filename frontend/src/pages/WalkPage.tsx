@@ -120,7 +120,7 @@ function WalkPage() {
   const { load, walk, caseId } = usePunchWalk()
   const backTo = punchTabPath(caseId)
   if (!walk) {
-    return <WalkLoad title="走一圈" load={load} backTo={backTo} />
+    return <WalkLoad title="逐間拍缺失" load={load} backTo={backTo} />
   }
   return walk.of.archivedAt ? <Navigate to={backTo} replace /> : <Walk {...walk} />
 }

@@ -290,13 +290,14 @@ func quoteStep(quotes []store.Quote) stageStep {
 }
 
 func signStep(quotes []store.Quote) stageStep {
-	for _, quote := range quotes {
-		switch quote.Status {
-		case store.QuoteConfirmed:
-			return stageStep{State: stepDone}
-		case store.QuoteSent:
-			return stageStep{State: stepWaiting, TargetID: quote.ID}
-		}
+	having := func(status store.QuoteStatus) int {
+		return slices.IndexFunc(quotes, func(quote store.Quote) bool { return quote.Status == status })
+	}
+	if having(store.QuoteConfirmed) >= 0 {
+		return stageStep{State: stepDone}
+	}
+	if sent := having(store.QuoteSent); sent >= 0 {
+		return stageStep{State: stepWaiting, TargetID: quotes[sent].ID}
 	}
 	return stageStep{State: stepTodo}
 }

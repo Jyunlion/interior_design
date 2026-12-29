@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CatalogItem } from '../api/types.ts'
 import type { AddSession } from '../lib/addSession.ts'
 import { catalogListLimit, recentAndUsual, searchCatalog } from '../lib/catalogBrowse.ts'
-import { followsCaseArea, type DraftItem } from '../lib/items.ts'
+import { lacksQuantity, type DraftItem } from '../lib/items.ts'
 import { useDialogKeys } from '../lib/useDialogKeys.ts'
 import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
 import CatalogPrice from './CatalogPrice.tsx'
@@ -15,7 +15,7 @@ export type ItemSource = { label: string; note?: string; onOpen: () => void }
 
 type Props = {
   items: DraftItem[]
-  areaPing: number
+  sourceOf: (item: DraftItem) => string
   session: AddSession
   sources: ItemSource[]
   startQuery: string
@@ -28,7 +28,7 @@ type Props = {
 
 type Found = { query: string; items: CatalogItem[] }
 
-function AddItemsSheet({ items, areaPing, session, sources, startQuery, onAdd, onUndo, onQuantity, onBlank, onClose }: Props) {
+function AddItemsSheet({ items, sourceOf, session, sources, startQuery, onAdd, onUndo, onQuantity, onBlank, onClose }: Props) {
   const [query, setQuery] = useState(startQuery)
   const [catalog, setCatalog] = useState<CatalogItem[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -105,13 +105,13 @@ function AddItemsSheet({ items, areaPing, session, sources, startQuery, onAdd, o
           <div className="add-items__added">
             <span className="badge badge--paid">已加入{added.length > 1 ? ` ×${added.length}` : ''}</span>
             <label className="add-items__quantity">
-              <input className="input" aria-label={`${item.name}的數量`} inputMode="decimal" value={line.quantity} onChange={(event) => onQuantity(line.key, event.target.value)} />
+              <input className={lacksQuantity(line) ? 'input input--unfilled' : 'input'} placeholder="未填" aria-label={`${item.name}的數量`} inputMode="decimal" value={line.quantity} onChange={(event) => onQuantity(line.key, event.target.value)} />
               <span>{[line.unit, line.space].filter(Boolean).join('・')}</span>
             </label>
             <button type="button" className="button button--quiet button--small" aria-label={`復原：不加「${item.name}」`} onClick={() => onUndo(line)}>
               復原
             </button>
-            {areaPing > 0 && followsCaseArea(item) && line.quantity === String(areaPing) && <span className="hint add-items__area">先帶整案坪數，記得改成實際範圍</span>}
+            {sourceOf(line) && <span className="hint add-items__area">{sourceOf(line) === '整案坪數' ? '先帶整案坪數，記得改成實際範圍' : sourceOf(line)}</span>}
           </div>
         )}
       </li>

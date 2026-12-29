@@ -16,6 +16,11 @@ export function withoutDrawingUpdates(readiness: CrewReadiness | undefined): Cre
   return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
 }
 
+export function withoutCrewGap(readiness: CrewReadiness | undefined): CrewReadiness | undefined {
+  const gaps = (readiness?.gaps ?? []).filter((gap) => gap.kind !== 'crew')
+  return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
+}
+
 const toldOnce: ReadonlySet<ReadinessGap['kind']> = new Set(['issue', 'rework', 'unreported', 'photos', 'drawing'])
 
 export function withoutRepeatedGaps(readiness: CrewReadiness[]): CrewReadiness[] {

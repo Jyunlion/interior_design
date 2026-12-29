@@ -44,7 +44,7 @@ test('a crew working from the old drawing is told what changed and leaves a reco
     await openHome(page)
     await expect(homeTask(page, caseName, '圖面更新，師傅還沒看過 1 組')).toHaveCount(1)
     await page.goto(`/cases/${created.id}?tab=schedule`)
-    await expect(page.getByText('圖面更新，師傅還沒按「我看過新版」：配電圖 第 2 版')).toBeVisible()
+    await expect(page.getByText('圖面更新，師傅還沒按「我看過新版」：配電圖 第 2 版').first()).toBeVisible()
   })
 
   await test.step('the crew sees the change, can open both versions and confirms', async () => {

@@ -162,7 +162,9 @@ test('crew fills insurance from my-schedule, the designer sees it, an expired da
 
   await test.step('designer sees the missing insurance hint on the schedule', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
-    await expect(page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` }).getByText('還沒記意外險到期日')).toBeVisible()
+    const visit = page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` })
+    await visit.getByText(/^還要準備 \d+ 件$/).click()
+    await expect(visit.getByText('還沒記意外險到期日')).toBeVisible()
   })
 
   await test.step('crew fills a valid expiry from my-schedule', async () => {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -79,6 +80,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	records := export.CaseRecords
+	records.SiteLogs = slices.DeleteFunc(records.SiteLogs, func(log store.SiteLog) bool { return log.OnlyMe })
 	records.Signatures = []store.Signature{}
 	records.Deposits = []store.Deposit{}
 	records.Proposals = []store.Proposal{}

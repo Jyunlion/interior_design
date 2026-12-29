@@ -32,7 +32,7 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.case_id, p.file_name, p.content_type, p.site_log_id, p.change_order_id, p.punch_item_id, p.selection_id,
-		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference, COALESCE(i.name, ''), COALESCE(ca.trade, i.kept_trade, ''), COALESCE(s.name, ''), COALESCE(p.spot_taken_on, ''), `+inProposal+`
+		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference, COALESCE(i.name, ''), COALESCE(ca.trade, i.kept_trade, ''), COALESCE(s.name, ''), COALESCE(p.spot_taken_on, ''), `+inProposal+`, COALESCE(l.only_me, false)
 		 FROM photos p
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
@@ -53,11 +53,13 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		var siteLogID, changeOrderID, punchItemID, selectionID sql.NullInt64
 		var logDate, itemName, itemTrade, spot, spotDay string
 		var orderNumber int64
-		var reference, proposed bool
-		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference, &itemName, &itemTrade, &spot, &spotDay, &proposed); err != nil {
+		var reference, proposed, onlyMe bool
+		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference, &itemName, &itemTrade, &spot, &spotDay, &proposed, &onlyMe); err != nil {
 			return nil, fmt.Errorf("scan archive photo: %w", err)
 		}
 		switch {
+		case onlyMe:
+			photo.Folder, photo.Label = "只給自己看的日誌", logDate
 		case reference:
 			photo.Folder, photo.Label = "參考照片", "參考"
 		case itemName != "":

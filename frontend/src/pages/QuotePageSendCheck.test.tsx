@@ -28,8 +28,8 @@ function gapOf(amount: number, suggestions: CaseCashGap['suggestions'] = []): Pa
   return { today: '2026-12-28', days: 60, quote: 'draft', usualOrder: false, opening: 0, items: [], missing: [], leftOut: [], suggestions, lowest: { on: '2027-01-20', amount, before: { number: 2, name: '木作完成', on: '2027-01-25' } } }
 }
 
-function open({ aircons = [] as Aircon[], doors = [] as Door[], selections = [] as Selection[], gap = gapOf(5000), items = [ceiling], unneeded = [] as string[], basis = 'quote' } = {}) {
-  let saved: Quote = { ...quote, items: items.map((item) => ({ ...item, amount: (item.quantityMilli * item.unitPrice) / 1000 })) }
+function open({ aircons = [] as Aircon[], doors = [] as Door[], selections = [] as Selection[], gap = gapOf(5000), items = [ceiling], unneeded = [] as string[], basis = 'quote', version = 1 } = {}) {
+  let saved: Quote = { ...quote, version, items: items.map((item) => ({ ...item, amount: (item.quantityMilli * item.unitPrice) / 1000 })) }
   const state = { gap }
   const server = heldServer({
     'PUT /quotes/4': () => {
@@ -47,7 +47,7 @@ function open({ aircons = [] as Aircon[], doors = [] as Door[], selections = [] 
     'GET /cases/7/selections': { body: selections },
     'GET /cases/7/cash-gap': () => ({ body: state.gap }),
     'PUT /cases/7/installment-terms': { body: payments },
-    'GET /cases/7/payments': { body: { ...payments, splitBase: { basis, total: 30000 } } },
+    'GET /cases/7/payments': { body: { ...payments, splitBase: { basis, total: 30000, ...(basis === 'contract' ? { signedVersion: 1 } : {}) } } },
     'GET /cases/7/estimates': { body: { estimates: [] } },
     'GET /cases/7/': { body: [] },
     'GET /cases/7': { body: { id: 7, name: '陳宅', clientName: '陳小姐', areaPing: 30 } },
@@ -183,7 +183,8 @@ describe('checking a quote once before sending it', () => {
   })
 
   it('leaves the lists and the split alone once a quote was signed', async () => {
-    const page = open({ aircons: [aircon], gap: gapOf(-120000), basis: 'contract' })
+    const page = open({ aircons: [aircon], gap: gapOf(-120000), basis: 'contract', version: 2 })
+    expect(await screen.findByText('第 1 版已簽名，照樣有效。')).toBeInTheDocument()
     await pressSend()
     await waitFor(() => expect(page.sends()).toBe(1))
     expect(page.sent('GET', '/cases/7/cash-gap')).toHaveLength(0)

@@ -19,6 +19,7 @@ import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
+import QuickIcon from '../quick/QuickIcon.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
 import AcceptancePanel from './AcceptancePanel.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
@@ -220,7 +221,8 @@ function PunchTab({ caseData, onChanged }: Props) {
             </Link>
           )}
           <Link className={`button ${reported > 0 ? 'button--secondary' : 'button--primary'}`} to={walkPath(caseData.id)}>
-            走一圈
+            <QuickIcon shape="camera" />
+            逐間拍缺失
           </Link>
         </ActionBar>
       )}

@@ -18,7 +18,7 @@ function week(more: Partial<WeekFacts> = {}): WeekFacts {
 
 describe('what was done', () => {
   it('tells the week in the words of the client', () => {
-    const logs = [log(2, '2026-12-09', '浴室放樣；磁磚貼好一半'), log(1, '2026-12-05', '・拆除完成\n 清運 2 車 '), log(9, '2026-12-03', '上週的事'), log(3, '2026-12-08', '現況照片', { fromIntake: true })]
+    const logs = [log(2, '2026-12-09', '浴室放樣；磁磚貼好一半'), log(1, '2026-12-05', '・拆除完成\n 清運 2 車 '), log(9, '2026-12-03', '上週的事'), log(3, '2026-12-08', '現況照片', { fromIntake: true }), log(4, '2026-12-08', '師傅又遲到', { onlyMe: true })]
     expect(weeklyDraft(week({ logs })).done).toBe('拆除完成\n清運 2 車\n浴室放樣（在現場畫出隔間和櫃子的位置）\n磁磚貼好一半')
   })
 
