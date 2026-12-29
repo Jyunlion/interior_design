@@ -38,6 +38,47 @@
   font-weight: 400;
 }
 
+.crew-trades {
+  margin-top: 8px;
+}
+
+.crew-trades > section + section,
+.crew-trades .group {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-trades summary {
+  gap: 0 8px;
+  min-height: 52px;
+  padding: 4px 16px;
+}
+
+.crew-trades summary > h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.crew-trades summary > .crew-entry__unpaid {
+  font-weight: 400;
+}
+
+.crew-trades__free {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-trades .group {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.crew-trades .weeks-scale {
+  margin: 0 16px 4px;
+}
+
 .weeks-scale {
   position: relative;
   height: 1.125rem;
@@ -151,6 +192,18 @@
 .crew-entry > .button {
   position: relative;
   z-index: 1;
+}
+
+.crew-entry--idle {
+  padding-block: 8px;
+}
+
+.crew-entry--idle .crew-entry__where {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .crew-entry > .weeks-tape {
