@@ -640,7 +640,7 @@ function LineItemsEditor({
           </span>
           <span className={open ? 'item-row__toggle item-row__toggle--open' : 'item-row__toggle'}>
             {open ? '收起 ' : <span className="visually-hidden">點開編輯</span>}
-            <span aria-hidden="true">{open ? '︿' : '﹀'}</span>
+            <span aria-hidden="true">{open ? '▴' : '▾'}</span>
           </span>
         </button>
         {open && (

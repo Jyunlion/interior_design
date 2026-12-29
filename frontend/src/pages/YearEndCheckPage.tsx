@@ -80,9 +80,6 @@ function CheckItem({ check, open, onToggle }: { check: Check; open: boolean; onT
             <span className="check-row__count">{count} 筆</span>
           </span>
           {amount !== undefined && <Money amount={amount} />}
-          <span className="check-row__turn" aria-hidden="true">
-            ▾
-          </span>
         </summary>
         <Records check={check} />
       </details>

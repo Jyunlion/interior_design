@@ -36,6 +36,9 @@ export function CatalogRows({ place, items, mark, withTrade = false, onEdit }: L
                 </span>
               </span>
               <CatalogPrice amount={item.unitPrice} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
             </button>
             <SavedLine text={saved} />
           </li>

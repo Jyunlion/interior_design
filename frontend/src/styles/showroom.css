@@ -506,6 +506,10 @@ button.showroom-sample__label {
   font-size: 0.875rem;
 }
 
+.showroom-plan__more:first-of-type > summary::after {
+  content: none;
+}
+
 .showroom-plan__more > summary {
   min-height: 44px;
   color: var(--primary);
