@@ -1,0 +1,76 @@
+.period-stepper {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  width: 100%;
+  max-width: 24rem;
+  min-height: 52px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.period-stepper__step {
+  min-height: 50px;
+  padding: 0 0 3px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.period-stepper__step:first-child {
+  border-right: 1px solid var(--rule);
+}
+
+.period-stepper__shown + .period-stepper__step {
+  border-left: 1px solid var(--rule);
+}
+
+.period-stepper__step:disabled {
+  color: var(--rule);
+  cursor: default;
+}
+
+.period-stepper__shown {
+  position: relative;
+  display: flex;
+}
+
+.period-stepper__shown > select {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.period-stepper__shown::after {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  line-height: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+  content: '▾' / '';
+}
+
+.period-stepper :is(button, select):focus-visible {
+  outline-offset: -3px;
+}
