@@ -191,3 +191,31 @@
     min-height: 56px;
   }
 }
+
+.appointments__head > .section-title {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 8px;
+}
+
+.appointments__head > .section-title > .muted,
+.appointments__head > .button {
+  white-space: nowrap;
+}
+
+.appointments__head > .section-title > .seen-by {
+  margin-left: 0;
+}
+
+.appointments__head > .button {
+  flex: none;
+}
+
+.uninsured > summary {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.uninsured > p {
+  margin: 0;
+}

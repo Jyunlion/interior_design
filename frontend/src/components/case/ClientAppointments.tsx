@@ -16,6 +16,7 @@ import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import RowEditor from '../RowEditor.tsx'
+import '../../styles/visits.css'
 import SeenBy from '../SeenBy.tsx'
 import TakeBackSent from '../TakeBackSent.tsx'
 import VisitDayField, { VisitDayChips } from '../VisitDayField.tsx'
@@ -118,7 +119,7 @@ function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Cas
 
   return (
     <section ref={section} className="appointments stack" aria-label="業主到場">
-      <div className="row">
+      <div className="row appointments__head">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
           <SeenBy who="client" />
