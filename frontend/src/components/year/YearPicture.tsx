@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { YearGoal } from '../../api/types.ts'
-import { aboutAmount, isAtMost, missingTo, pictureText, wanText, yearPicture } from '../../lib/yearGoal.ts'
+import { aboutAmount, isAtMost, missingTo, pictureText, stillMissesCosts, wanText, yearPicture } from '../../lib/yearGoal.ts'
 
 const wide = (percent: number): CSSProperties => ({ width: `${percent}%` })
 
@@ -53,7 +53,10 @@ function YearPicture({ year, inviting = false }: { year: YearGoal; inviting?: bo
       <dl className="year-tape__legend">
         <div className="year-tape__key year-tape__key--earned">
           <dt>已經留下</dt>
-          <dd>{wanText(year.earned)}</dd>
+          <dd>
+            {stillMissesCosts(year.done) && '約 '}
+            {wanText(year.earned)}
+          </dd>
         </div>
         {more !== 0 && (
           <div className={`year-tape__key ${more > 0 ? 'year-tape__key--ahead' : 'year-tape__key--to-pay'}`}>
