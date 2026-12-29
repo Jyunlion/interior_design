@@ -7,6 +7,10 @@ export const beforeSigning: QuestionWords = {
   example: '例如：付款可以分四期嗎？',
 }
 
+export function renewalQuestion(name: string): string {
+  return `這份${name}過期了，請幫我更新。`
+}
+
 export const aboutList: QuestionWords = {
   heading: '只是想問',
   ask: '先問設計師，不退回清單',

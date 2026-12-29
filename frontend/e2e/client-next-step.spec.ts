@@ -46,7 +46,7 @@ for (const width of [360, 390]) {
     await test.step('the list starts with a few, and the typed name travels along', async () => {
       await clientPage.goto(`/s/${progress}`)
       await clientPage.getByRole('button', { name: '字放大' }).click()
-      await todos.getByRole('heading', { name: '有 7 件想請您處理' }).click()
+      await todos.getByText('其他 5 件').click()
       await fitsScreen()
       await expect(clientPage.getByLabel('您的姓名')).toHaveCount(0)
       const lamp = todos.getByRole('listitem').filter({ hasText: '挑燈具' })
@@ -97,7 +97,7 @@ for (const width of [360, 390]) {
     })
 
     await test.step('the browser back button returns to the row she left', async () => {
-      await todos.getByRole('heading', { name: '有 5 件想請您處理' }).click()
+      await todos.getByText(/^其他 \d+ 件$/).click()
       await todos.getByRole('link', { name: /確認開關插座表/ }).click()
       await expect(clientPage.getByRole('button', { name: /^確認這份開關插座表/ })).toBeVisible()
       await clientPage.reload()

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { ShareClientItem } from '../../api/types.ts'
 import { answeredByClient, gapsText, sharedSizedItems, specText, type SharedSizedItem } from '../../lib/itemSizes.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import { isHeadedFor } from '../../lib/progressVisit.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -111,9 +112,9 @@ function SizeRow({ token, item, open, onUpdated, onToggle, onSaved }: RowProps) 
 }
 
 function ClientItemSizes({ token, items, onUpdated }: UpdateProps & { items: ShareClientItem[] }) {
-  const [openId, setOpenId] = useState(0)
-  const [savedId, setSavedId] = useState(0)
   const asked = sharedSizedItems(items)
+  const [openId, setOpenId] = useState(() => (isHeadedFor(itemSizesAnchor) && asked.find((item) => !answeredByClient(item))?.id) || 0)
+  const [savedId, setSavedId] = useState(0)
   if (asked.length === 0) {
     return null
   }

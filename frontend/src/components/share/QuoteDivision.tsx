@@ -1,7 +1,7 @@
 import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import { itemSections, type ItemsView, itemsViewLabels } from '../../lib/itemSections.ts'
 import { usesSpaces } from '../../lib/itemSpaces.ts'
-import { sampleLabel, sampleNote, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
+import { sampleLabel, sampleNote, samplesOf, sharesOfWhole } from '../../lib/quoteBook.ts'
 import { SignedMoney } from '../ItemsTableRows.tsx'
 import TapeCut from './TapeCut.tsx'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
@@ -15,7 +15,7 @@ function QuoteDivision({ token, items, samples }: Props) {
     <div className="quote-division" aria-hidden="true">
       {views.map((view) => {
         const groups = itemSections(items, view)
-        const cuts = tapeCuts(groups.map(({ subtotal }) => subtotal))
+        const shares = sharesOfWhole(groups.map(({ subtotal }) => subtotal))
         return (
           <section key={view} className={`quote-division__${view}`}>
             <h2>{itemsViewLabels[view]}</h2>
@@ -26,7 +26,7 @@ function QuoteDivision({ token, items, samples }: Props) {
                   <li key={heading}>
                     <span>{heading}</span>
                     <SignedMoney amount={subtotal} />
-                    <TapeCut cut={cuts[index]} />
+                    <TapeCut share={shares[index]} />
                     {shown.length > 0 && (
                       <div className="quote-division__samples">
                         {shown.map((sample) => (

@@ -121,7 +121,7 @@ describe('SharePage', () => {
 
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ ...sentView, quote: { ...quote, validUntil: '2026-12-31', expired: true } }))))
     renderShare()
-    expect(await screen.findByText(/報價已過期，請聯絡設計師更新/)).toBeInTheDocument()
+    expect(await screen.findByText(/報價有效至 2026\/12\/31，已經過期，更新後才能簽/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 
@@ -285,7 +285,7 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })
 
-  it('links a bill once, from the amount due, and leaves it out of 待您處理', async () => {
+  it('links a bill once, from 待您處理, and not again from the amount due', async () => {
     const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
     const progress: NonNullable<ShareView['progress']> = {
       siteLogs: [],
@@ -330,8 +330,8 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'progress', case: sentView.case, progress }))))
     renderShare()
 
-    expect(await screen.findByRole('link', { name: /這次要付/ })).toHaveAttribute('href', '/s/pay-2')
-    expect(screen.queryByRole('region', { name: '待您處理' })).toBeNull()
+    expect(within(await screen.findByRole('region', { name: '待您處理' })).getByRole('link')).toHaveAttribute('href', '/s/pay-2')
+    expect(screen.queryByRole('link', { name: /這次要付/ })).toBeNull()
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(due.querySelector('.money-due__amount')).toHaveTextContent('144,740')
     expect(within(due).getByText('請在 2099/12/18 前付款')).toBeInTheDocument()
@@ -698,7 +698,7 @@ describe('SharePage', () => {
 
     expect(await screen.findByRole('heading', { name: '接下來 7 天' })).toBeInTheDocument()
     expect(screen.getByText('今天 12/15（二）')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: '拆除 12/1（二）～12/2（三）' })).toBeInTheDocument()
+    expect(screen.getByText('12/1～12/2')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
     expect(screen.getByText('預計完工 2027/2/15（改過 1 次）')).toBeInTheDocument()

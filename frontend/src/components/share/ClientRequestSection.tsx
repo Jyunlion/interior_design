@@ -33,14 +33,15 @@ type ClientRequestSectionProps = {
   changeOrders: ChangeOrder[]
   canRequest: boolean
   question?: QuestionWords
+  startWith?: string
   onUpdated: (view: ShareView) => void
 }
 
-type RequestFormProps = { token: string; question?: QuestionWords; onUpdated: (view: ShareView) => void; onCancel: () => void }
+type RequestFormProps = { token: string; question?: QuestionWords; startWith: string; onUpdated: (view: ShareView) => void; onCancel: () => void }
 
-function RequestForm({ token, question, onUpdated, onCancel }: RequestFormProps) {
+function RequestForm({ token, question, startWith, onUpdated, onCancel }: RequestFormProps) {
   const [location, setLocation] = useState('')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(startWith)
   const signer = useSignerField()
   const { name } = signer
   const [photoIds, setPhotoIds] = useState<number[]>([])
@@ -139,9 +140,9 @@ function RequestOutcome({ request, changeOrders, replyHere }: { request: ClientR
   return <p className="muted">設計師已收到，{replyHere ? '回覆會寫在這裡。' : '會再跟您確認。'}</p>
 }
 
-function ClientRequestSection({ token, requests, changeOrders, canRequest, question, onUpdated }: ClientRequestSectionProps) {
+function ClientRequestSection({ token, requests, changeOrders, canRequest, question, startWith = '', onUpdated }: ClientRequestSectionProps) {
   const { asking } = useProgressVisit()
-  const [askedFor] = useState(asking && question !== undefined && canRequest && requests.length === 0)
+  const [askedFor] = useState(startWith !== '' || (asking && question !== undefined && canRequest && requests.length === 0))
   const [writing, setWriting] = useState(askedFor)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -160,6 +161,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
         <RequestForm
           token={token}
           question={question}
+          startWith={startWith}
           onCancel={() => setWriting(false)}
           onUpdated={(view) => {
             setWriting(false)

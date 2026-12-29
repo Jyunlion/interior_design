@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { renderInRouter as render } from '../../test/router.tsx'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientRequest, Selection, ShareQuestions } from '../../api/types.ts'
@@ -46,14 +47,20 @@ describe('SelectionsView', () => {
     expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
-  it('leads with the picture, which picks the option when tapped and opens large from its own link', () => {
-    render(<SelectionsView token="tok" selections={[{ ...selection(1, '主臥', '地板', '白橡木'), photoIds: [8, 9] }]} onUpdated={vi.fn()} />)
-    const [picture, other] = screen.getAllByRole('img', { name: '主臥・地板 樣品照片' })
-    expect(picture.closest('a')).toBeNull()
-    expect(other.closest('a')).toHaveAttribute('href', '/api/share/tok/photos/9')
-    expect(screen.getByRole('link', { name: '放大：主臥・地板 樣品照片' })).toHaveAttribute('href', '/api/share/tok/photos/8')
-    fireEvent.click(picture)
-    expect(screen.getByRole('radio', { name: /就用這個/ })).toBeChecked()
+  it('opens the picture in the page, where the options can be compared and picked', async () => {
+    const [light, dark] = [{ ...selection(1, '主臥', '地板', '白橡木'), photoIds: [8, 9] }, { ...selection(2, '主臥', '地板', '胡桃木'), photoIds: [10] }]
+    render(<SelectionsView token="tok" selections={[light, dark]} onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '放大：主臥・地板 選項 A 樣品照片' }))
+    const viewer = await screen.findByRole('dialog', { name: '看大圖' })
+    expect(screen.getByRole('radio', { name: /選項 A/ })).not.toBeChecked()
+    expect(viewer).toHaveTextContent('1／3')
+    expect(viewer).toHaveTextContent('選項 A白橡木')
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    expect(viewer).toHaveTextContent('3／3')
+    fireEvent.click(within(viewer).getByRole('button', { name: '就選這個' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('radio', { name: /選項 B/ })).toBeChecked()
   })
 
   it('never shows a moved or cancelled day that has already passed', () => {
@@ -334,7 +341,11 @@ describe('SelectionsView', () => {
     const list = screen.getByRole('list', { name: '已確認的選材' })
     expect(within(list).getAllByText(/・/, { selector: '.group__title' }).map((title) => title.textContent)).toEqual(['客浴・壁磚', '客廳・地板'])
     fireEvent.click(within(sent).getByRole('button', { name: '看可以收回的項目' }))
-    expect(list.parentElement).toHaveFocus()
+    expect(screen.getByRole('list', { name: '已確認的選材' }).parentElement).toHaveFocus()
+    expect(screen.getByRole('heading', { name: '可以收回的選材' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '已確認的選材' })).getAllByRole('listitem')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '看全部已回覆的 2 項' }))
+    expect(within(screen.getByRole('list', { name: '已確認的選材' })).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('says the designer recorded what was chosen in person, and offers to choose again', () => {

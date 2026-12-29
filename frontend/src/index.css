@@ -1595,27 +1595,25 @@ details:where([open]) > summary::after {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 
 .gantt__row {
   display: grid;
-  grid-template-columns: 4.5em 1fr;
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 0.9375rem;
 }
 
-.gantt__trade {
-  font-size: 0.875rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.gantt__days {
+  text-align: right;
 }
 
 .gantt__track {
   position: relative;
-  height: 18px;
-  border-radius: 4px;
+  grid-column: 1 / -1;
+  height: 6px;
   background: #e3e7e4;
 }
 
@@ -1624,8 +1622,7 @@ details:where([open]) > summary::after {
   top: 0;
   bottom: 0;
   min-width: 4px;
-  border-radius: 4px;
-  background: var(--primary);
+  background: var(--muted);
 }
 
 .gantt__today {
@@ -1639,7 +1636,6 @@ details:where([open]) > summary::after {
 .gantt__axis {
   display: flex;
   justify-content: space-between;
-  margin-left: calc(4.5em + 8px);
   font-size: 0.8125rem;
 }
 
@@ -1735,8 +1731,8 @@ details:where([open]) > summary::after {
   margin: 0;
 }
 
-.client-todos--urgent .group {
-  border-left: 4px solid var(--tape);
+.client-todos__urgent {
+  box-shadow: inset 4px 0 0 var(--tape);
 }
 
 .site-rules h2 {

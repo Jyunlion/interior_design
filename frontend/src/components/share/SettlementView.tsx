@@ -1,7 +1,7 @@
 import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { settlementConfirmHint } from '../../lib/settlement.ts'
-import BankAccount from '../BankAccount.tsx'
+import BankAccount from './BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'

@@ -1,13 +1,31 @@
 import { useState } from 'react'
-import type { Studio } from '../api/types.ts'
-import { copyText } from '../lib/share.ts'
+import type { Studio } from '../../api/types.ts'
+import { telHref } from '../../lib/contactLinks.ts'
+import { copyText, lineShareUrl } from '../../lib/share.ts'
 
 const lineHint = '匯款後麻煩在 LINE 告訴設計師帳號末五碼，方便對帳。'
+const askForAccount = '您好，我要付款，麻煩把匯款帳號傳給我，謝謝。'
+
+function MissingAccount({ phone }: { phone?: string }) {
+  return (
+    <section className="card stack no-print" aria-label="匯款帳號">
+      <p>這裡還沒有匯款帳號，請以設計師在 LINE 提供的帳號為準。</p>
+      <a className="button button--secondary button--block" href={lineShareUrl(askForAccount)} target="_blank" rel="noreferrer">
+        用 LINE 請設計師給帳號
+      </a>
+      {phone && (
+        <a className="button button--secondary button--block" href={telHref(phone)}>
+          打電話 {phone}
+        </a>
+      )}
+    </section>
+  )
+}
 
 function BankAccount({ studio, hint = lineHint }: { studio?: Studio; hint?: string }) {
   const [copied, setCopied] = useState(false)
   if (!studio?.bankAccount) {
-    return <p className="hint">匯款資訊請以設計師在 LINE 提供的帳號為準。</p>
+    return <MissingAccount phone={studio?.phone} />
   }
   return (
     <section className="card stack" aria-label="匯款帳號">

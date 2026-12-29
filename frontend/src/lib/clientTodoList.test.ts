@@ -96,10 +96,10 @@ describe('nextStep', () => {
     expect(keys(sizes)).toEqual(['item_sizes-家電尺寸'])
   })
 
-  it('sends her to the progress page for what is answered there, and skips what has no link yet', () => {
-    expect(nextStep(left(todo({ kind: 'meeting', title: '討論' }), todo({ kind: 'task', id: 3, title: '選門把', dueOn: '2027-02-01' })), 'x', today)).toEqual({ title: '設計師請您', detail: '選門把，請於 2/1（一）前完成', key: 'task-3' })
-    expect(nextStep({ todos: [], appointments: [visit({})], designDateChanges: [change] }, 'x', today)).toEqual({ title: '請您到場', detail: '丈量，12/24（四）', key: 'appointment-' + visit({}).id })
-    expect(nextStep({ todos: [], designDateChanges: [change] }, 'x', today)).toEqual({ title: '看改過的日期', detail: '施工圖', key: 'design-dates' })
+  it('sends her to the very place on the progress page for what is answered there, and skips what has no link yet', () => {
+    expect(nextStep(left(todo({ kind: 'meeting', title: '討論' }), todo({ kind: 'task', id: 3, title: '選門把', dueOn: '2027-02-01' })), 'x', today)).toEqual({ title: '設計師請您', detail: '選門把，請於 2/1（一）前完成', key: 'task-3', place: 'client-todo-task-3' })
+    expect(nextStep({ todos: [], appointments: [visit({})], designDateChanges: [change] }, 'x', today)).toEqual({ title: '請您到場', detail: '丈量，12/24（四）', key: 'appointment-' + visit({}).id, place: 'client-todo-appointment-' + visit({}).id })
+    expect(nextStep({ todos: [], designDateChanges: [change] }, 'x', today)).toEqual({ title: '看改過的日期', detail: '施工圖', key: 'design-dates', place: 'client-todo-design-dates' })
   })
 })
 

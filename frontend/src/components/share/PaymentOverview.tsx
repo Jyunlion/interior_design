@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { fullDate } from '../../lib/dateText.ts'
 import { formatMoney, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
@@ -14,12 +15,15 @@ function reportedPending(lines: ShareMoneyLine[]): number {
   return lines.filter(fullyReported).reduce((sum, line) => sum + (line.reportedAmount || outstanding(line)), 0)
 }
 
-function linkHint(line: ShareMoneyLine): string {
-  return line.status === 'paid' ? '查看收據' : '查看請款單與匯款資訊'
+const BillHint = createContext('')
+
+function linkHint(line: ShareMoneyLine, billHint: string): string {
+  return line.status === 'paid' ? '查看收據' : billHint
 }
 
 function LineBody({ line, today, share, next }: { line: ShareMoneyLine; today: string; share?: string; next: boolean }) {
   const state = lineState(line, today)
+  const billHint = useContext(BillHint)
   return (
     <>
       <span className="group__main">
@@ -37,7 +41,7 @@ function LineBody({ line, today, share, next }: { line: ShareMoneyLine; today: s
             {wholeAmounts(note)}
           </span>
         ))}
-        {line.token && <span className="muted">{linkHint(line)}</span>}
+        {line.token && <span className="muted">{linkHint(line, billHint)}</span>}
       </span>
       <span className="group__aside">
         <Money amount={line.amount} />
@@ -104,6 +108,7 @@ function dueLineDetail(line: ShareMoneyLine): string {
 }
 
 function DueLine({ line }: { line: ShareMoneyLine }) {
+  const billHint = useContext(BillHint)
   const shown = stillDue(line) || outstanding(line)
   const body = (
     <>
@@ -111,7 +116,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
         <span className="group__title">{installmentLabel(line)}</span>
         <span className="muted">{dueLineDetail(line)}</span>
         {line.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(line.dismissedReport))}{line.token && '，可打開重新回報'}</span>}
-        {line.token && <span className="muted">查看請款單與匯款資訊</span>}
+        {line.token && <span className="muted">{billHint}</span>}
       </span>
       <span className="group__aside">
         <Money amount={shown} />
@@ -235,22 +240,24 @@ function moneySummary(money: ShareMoney): string {
 
 const noTokens: ReadonlySet<string> = new Set()
 
-type PaymentOverviewProps = { money: ShareMoney; today?: string; listedTokens?: ReadonlySet<string> }
+type PaymentOverviewProps = { money: ShareMoney; today?: string; listedTokens?: ReadonlySet<string>; hasAccount?: boolean }
 
-function PaymentOverview({ money, today = todayInTaipei(), listedTokens = noTokens }: PaymentOverviewProps) {
+function PaymentOverview({ money, hasAccount = false, today = todayInTaipei(), listedTokens = noTokens }: PaymentOverviewProps) {
   const hasLines = money.construction.lines.length + money.designFees.lines.length + money.advances.lines.length > 0
   if (!hasLines && !money.contractReady) {
     return null
   }
   const next = nextToBill(money)
   return (
-    <ShareFold id={moneyCardId} title="款項" meta={moneySummary(money)} className="money-card">
-      <DueNow money={money} listedTokens={listedTokens} />
-      <Construction money={money} today={today} next={next} />
-      <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} next={next} />
-      <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" today={today} />
-      <p className="hint">金額以設計師開立的請款單與收據為準，有疑問請直接詢問設計師。</p>
-    </ShareFold>
+    <BillHint value={hasAccount ? '查看請款單與匯款資訊' : '查看請款單'}>
+      <ShareFold id={moneyCardId} title="款項" meta={moneySummary(money)} className="money-card">
+        <DueNow money={money} listedTokens={listedTokens} />
+        <Construction money={money} today={today} next={next} />
+        <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} next={next} />
+        <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" today={today} />
+        <p className="hint">金額以設計師開立的請款單與收據為準，有疑問請直接詢問設計師。</p>
+      </ShareFold>
+    </BillHint>
   )
 }
 

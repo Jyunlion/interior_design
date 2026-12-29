@@ -1,5 +1,5 @@
 import type { LineItemView, QuoteBook, QuoteSample } from '../api/types.ts'
-import { runningTotals, tapeRatio } from './format.ts'
+import { tapeRatio } from './format.ts'
 import { foldText } from './clientList.ts'
 import { clientPhotoCaption } from './progressPhotos.ts'
 import type { SpreadPhoto } from './proposalSpread.ts'
@@ -9,13 +9,15 @@ export const itemsShownOpen = 10
 
 const leftOut = /不含|不包|不在.{0,6}(報價|範圍)|未含|另計|另外計|另報|自備|自購|業主提供|業主負擔/
 
-export type TapeCut = { start: number; length: number }
+export function sharesOfWhole(subtotals: number[]): number[] {
+  const parts = subtotals.map((subtotal) => Math.max(subtotal, 0))
+  const whole = parts.reduce((sum, part) => sum + part, 0)
+  return parts.map((part) => tapeRatio(part, whole))
+}
 
-export function tapeCuts(subtotals: number[]): TapeCut[] {
-  const lengths = subtotals.map((subtotal) => Math.max(subtotal, 0))
-  const ends = runningTotals(lengths)
-  const whole = ends.at(-1) ?? 0
-  return lengths.map((length, index) => ({ start: tapeRatio(ends[index] - length, whole), length: tapeRatio(length, whole) }))
+export function shareText(share: number): string {
+  const percent = Math.round(share * 100)
+  return share > 0 ? `${percent > 0 ? `占 ${percent}` : '不到 1'}%` : ''
 }
 
 function leftOutClauses(text: string): string[] {

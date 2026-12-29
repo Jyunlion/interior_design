@@ -34,6 +34,14 @@ function definition(container: HTMLElement, term: string): string {
 }
 
 describe('PaymentOverview', () => {
+  it('names the bank details only when the studio has given an account', () => {
+    const { rerender } = render(<PaymentOverview money={money} today="2026-12-10" />)
+    expect(screen.queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
+    expect(screen.getAllByText('查看請款單').length).toBeGreaterThan(0)
+    rerender(<PaymentOverview money={money} today="2026-12-10" hasAccount />)
+    expect(screen.getAllByText('查看請款單與匯款資訊').length).toBeGreaterThan(0)
+  })
+
   it('says how much of the heading total is the separate design fee and advances', () => {
     const section = (remaining: number) => ({ ...empty, total: remaining, remaining, lines: [{ name: '款', amount: remaining, status: 'pending' as const }] })
     const { rerender } = render(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: empty }} today="2026-12-10" />)
@@ -367,7 +375,7 @@ describe('PaymentOverview', () => {
     expect(receipt).toHaveAttribute('href', '/s/receipt-1')
     expect(within(receipt).getByText('查看收據')).toBeInTheDocument()
     expect(within(construction).getAllByRole('link')).toHaveLength(1)
-    expect(within(construction).queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
+    expect(within(construction).queryByText(/查看請款單/)).not.toBeInTheDocument()
   })
 
   it('shows paid net of refunds and lists each refund with its date and account', () => {
