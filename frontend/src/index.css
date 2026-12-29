@@ -4054,6 +4054,35 @@ button.before-after-pick__slot {
   color: var(--muted);
 }
 
+.before-after-start {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 8px 12px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.before-after-start__frame {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  max-height: 160px;
+  width: 100%;
+  place-items: center;
+  border: 1.5px dashed var(--muted);
+  border-radius: 8px;
+}
+
+.before-after-start__add {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .before-after-card__photos {
   display: grid;
   grid-template-columns: 1fr 1fr;

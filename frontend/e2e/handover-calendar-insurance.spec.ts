@@ -27,7 +27,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
   const handoverUrl = await test.step('designer adds a quick-add item and a custom item, then creates the link', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
     await expect(card).toBeVisible()
-    await expect(card.getByText('還沒有點交品項')).toBeVisible()
+    await expect(card.getByRole('list', { name: '點交三步驟' }).locator('[aria-current=step]')).toContainText('列品項')
     await card.getByRole('button', { name: '＋ 大門鑰匙' }).click()
     await expect(card.getByRole('listitem').filter({ hasText: '大門鑰匙 ×1' })).toBeVisible()
     await expect(card.getByRole('button', { name: '＋ 大門鑰匙' })).toHaveCount(0)

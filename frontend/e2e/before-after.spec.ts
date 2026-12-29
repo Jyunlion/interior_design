@@ -28,7 +28,6 @@ test('designer pairs two site log photos and the client sees only paired photos 
   await test.step('designer creates a pair in 驗收 › 前後對照', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
     const album = page.getByRole('region', { name: /前後對照/ })
-    await expect(album.getByText('挑同一個空間的施工前和完工照片')).toBeVisible()
     await album.getByRole('button', { name: '＋ 新增一組' }).click()
     await album.getByRole('button', { name: '客廳', exact: true }).click()
     await album.getByRole('button', { name: '選施工前照片' }).click()

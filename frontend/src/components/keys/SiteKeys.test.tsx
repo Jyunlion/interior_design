@@ -123,8 +123,8 @@ describe('SiteKeys', () => {
   it('records a key with someone from the directory', async () => {
     const calls = stubKeys([], [doorKey([[{ kind: 'crew', name: '阿昌' }, 2]])])
     show()
-    fireEvent.click(await screen.findByRole('button', { name: '記一種' }))
-    fireEvent.click(screen.getByRole('button', { name: '磁扣' }))
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 磁扣' }))
+    expect(screen.getByRole('button', { name: '磁扣' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(screen.getByLabelText('通訊錄的其他師傅'), { target: { value: '阿昌' } })
     fireEvent.click(screen.getByRole('button', { name: '記下' }))
     expect(await screen.findByText('阿昌師傅')).toBeInTheDocument()

@@ -295,6 +295,12 @@ describe('PaymentsTab milestone editor', () => {
     expect(screen.queryByText('✓ 已儲存付款分期')).toBeNull()
   })
 
+  it('leads to the quote when there is no price to split yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))))
+    render(<PaymentsTab caseData={{ ...caseData, summary: { ...caseData.summary, contractTotal: 0 } }} onChanged={() => undefined} />)
+    expect(await screen.findByRole('link', { name: '先開報價，再分工程款' })).toHaveAttribute('href', '/cases/4?tab=quotes')
+  })
+
   it('adds a design fee and requests it on its own', async () => {
     const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', kind: 'design', status: 'pending', shareToken: '', adjustments: [] }
     let fees: PaymentMilestone[] = []
@@ -322,7 +328,9 @@ describe('PaymentsTab milestone editor', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '新增' }))
+    expect(await screen.findByText('不算進工程合約')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '傳設計委託單' })).toHaveAttribute('href', '/cases/4?tab=design-agreement')
+    fireEvent.click(screen.getByRole('button', { name: '自己新增' }))
     expect(screen.getByLabelText('名稱')).toHaveValue('丈量費')
     fireEvent.change(screen.getByLabelText('金額'), { target: { value: '3000' } })
     fireEvent.click(screen.getByRole('button', { name: '新增設計費' }))
