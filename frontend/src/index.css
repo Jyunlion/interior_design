@@ -1925,6 +1925,10 @@ details:where([open]) > summary::after {
   color: var(--danger);
 }
 
+.report-table__sub.text-warning {
+  color: #8a5a00;
+}
+
 .report-table tr {
   break-inside: avoid;
 }

@@ -195,14 +195,16 @@ export function costVariance(trades: VarianceTrade[]): CostVariance {
   return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost), rows.some((r) => r.waiting)) }
 }
 
-export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; overCost: boolean }
+export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; complete: boolean; overCost: boolean }
 
-export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
+export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal' | 'finishedCost' | 'costsIncomplete'>): AcceptedCaseMargins {
   const revenue = c.contractTotal - (c.contractTax ?? 0)
   const estimate = expectedMargin(revenue, c.estimatedCost, c.missingCostItems > 0)
+  const { complete, margin } = finishedMargin(revenue, { ...c, atMost: c.costsIncomplete })
   return {
     estimate,
-    actual: grossMargin(revenue, c.expenseTotal),
+    actual: complete ? margin : { ...margin, percent: null },
+    complete,
     overCost: estimate !== null && c.missingCostItems === 0 && c.expenseTotal > c.estimatedCost,
   }
 }
@@ -216,6 +218,8 @@ export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTot
     contractTax: sum((c) => c.contractTax ?? 0),
     estimatedCost: sum((c) => c.estimatedCost),
     expenseTotal: sum((c) => c.expenseTotal),
+    finishedCost: sum((c) => c.finishedCost ?? c.expenseTotal),
+    costsIncomplete: cases.some((c) => c.costsIncomplete),
     missingCostItems: sum((c) => c.missingCostItems),
     uncostedCases: cases.filter((c) => c.estimatedCost === 0).length,
   }
@@ -234,7 +238,9 @@ export function finishedMargin(revenue: number, { expenseTotal, finishedCost = e
   return { complete: finishedCost <= expenseTotal && unrecordedTrades.length === 0 && !atMost, margin: grossMargin(revenue, finishedCost), waiting: finishedCost - expenseTotal, unrecordedTrades }
 }
 
-export const unfinishedMarginLabel = '毛利（支出還沒記齊）'
+export const unfinishedCostsText = '支出還沒記齊'
+
+export const unfinishedMarginLabel = `毛利（${unfinishedCostsText}）`
 
 export type MarginRow = { note: string; figure: ExpectedMargin | null }
 
@@ -252,7 +258,7 @@ export function marginRow(margin: CaseMargin): MarginRow {
   }
   const finished = finishedMargin(revenue, margin)
   if (!finished.complete) {
-    return { note: ['支出還沒記齊', missingCostNote({ ...margin, unknownTrades: 0 })].filter(Boolean).join('・'), figure: { amount: finished.margin.amount, percent: null, atMost: false } }
+    return { note: [unfinishedCostsText, missingCostNote({ ...margin, unknownTrades: 0 })].filter(Boolean).join('・'), figure: { amount: finished.margin.amount, percent: null, atMost: false } }
   }
   const quoted = expectedMargin(revenue, margin.estimatedCost, (margin.missingCostItems ?? 0) > 0)
   const comparison = missingCostNote({ ...margin, unknownTrades: 0 }) || (quoted?.percent != null ? `報價${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : '')

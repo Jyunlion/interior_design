@@ -274,7 +274,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 材料行對帳單（[vendor-monthly-check](plans/2026-12-26-vendor-monthly-check.md)）：像一張紙本帳單，整列可點；底部固定列寫「勾了、帳單、差」，差額用黃底，不用紅色。
 - 支出清單（`ExpenseList`）：還沒付的在前，已付依月份分組、只展開最近一個月，6 筆以上可篩選；「標記已付」一點就記今天並可復原；收據是縮圖。
 - 師傅請款核對（`ClaimPay`、`ClaimAmountChoice`，[crew-agreed-pay](plans/2026-12-15-crew-agreed-pay.md)）：議定、已付、還剩三個數字放在按鈕上方，發包單有分期 % 時下面寫這筆是哪一期。超過議定時金額先留空，兩個選項一樣重，由設計師選要記多少，不預選也不擋。
-- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本或支出沒記齊時不寫百分比，只寫「約 NT$ X」與「還沒記齊」；報價成本沒填完寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)），報價頁另寫「只算填了成本的 N 項」的毛利；單價還沒填時不算毛利。
+- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本或支出沒記齊時不寫百分比，只寫「約 NT$ X」與「還沒記齊」，月報、年度總表與它們的 CSV 也一樣（前端 `finishedMargin`、後端 `CostsIncomplete` 是同一條規則）；報價成本沒填完寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)），報價頁另寫「只算填了成本的 N 項」的毛利；單價還沒填時不算毛利。
 - 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：還有工種不知道成本或材料費時寫「最多」，並用一行列出是哪個工種、缺什麼，不寫成確定的數字。
 - 變更單依等誰分組（`lib/changeOrderGroups.ts`，[quote-change-tab](plans/2026-12-24-quote-change-tab.md)）；目前合約用 `ContractNow`，數字只取案件摘要，不另外算。
 
