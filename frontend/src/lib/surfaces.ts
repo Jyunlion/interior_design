@@ -187,7 +187,7 @@ export function gapsText(gaps: SurfaceGaps): string {
 export function scheduleSummary(schedule: SurfaceSchedule): string {
   const rooms = scheduleRooms(schedule)
   const gaps = gapsText(gapsOf(rooms.flatMap(({ surfaces }) => surfaces)))
-  return `${rooms.length} 個空間・${gaps || '每一面都定了'}`
+  return `${rooms.length} 個空間${gaps ? `・${gaps}` : '都定了'}`
 }
 
 export const stateLabels: Record<FinishState, { label: string; tone: string }> = {

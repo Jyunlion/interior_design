@@ -18,6 +18,10 @@ export const designShapes = {
   aircons: 'M3 5h18v8H3zM6 10h12M7.5 16c0 1.8-1.5 1.8-1.5 3.6M12 16v3.8M16.5 16c0 1.8 1.5 1.8 1.5 3.6',
   cabinets: 'M4 3.5h16v15H4zM12 3.5v15M4 9h16M10 12.8v2M14 12.8v2M6 18.5v2M18 18.5v2',
   final: 'M5 5h14v16H5zM9 3.2h6V7H9zM8.8 13.5l2.4 2.4 4.4-4.6',
+  showroom: 'M4 9.5h16v11H4zM4 9.5l1.5-6h13l1.5 6M9 9.5v1.2a2.5 2.5 0 0 1-5 0M15 9.5v1.2a3 3 0 0 1-6 0M20 9.5v1.2a2.5 2.5 0 0 1-5 0M10 20.5v-5h4v5',
+  orders: 'M4.8 17H2.5V6.2h11.3V17H9.2M15.3 17h-1.5V9.8h4l3.7 3.9V17h-1.8M7 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM17.5 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
+  sizes: 'M8.5 3.5H18v17H8.5zM8.5 10H18M11 6v1.8M11 12.5v3M5 3.5v17M3.5 3.5h3M3.5 20.5h3',
+  'own-items': 'M5 8.5h14l1 12H4zM8.5 11V7a3.5 3.5 0 0 1 7 0v4',
 } as const
 
 export type DesignShape = keyof typeof designShapes

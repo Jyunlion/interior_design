@@ -38,40 +38,6 @@
   outline-offset: -3px;
 }
 
-.design-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.design-icon svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.design-icon .design-icon__badge {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--surface);
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--surface);
-  stroke-width: 2.4;
-}
-
 .design-row__title {
   font-weight: 700;
 }

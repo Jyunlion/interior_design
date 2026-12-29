@@ -94,10 +94,13 @@ describe('CaseMaterialOrders', () => {
     vi.unstubAllGlobals()
   })
 
-  it('explains the section when nothing is ordered yet', async () => {
+  it('is one line until something is ordered, and says in the form when home will remind', async () => {
     stubApi([])
     renderOrders()
-    expect(await screen.findByText(/向廠商訂的磁磚/)).toBeInTheDocument()
+    const add = await screen.findByRole('button', { name: '＋ 新增下訂' })
+    expect(screen.getByRole('region', { name: '材料下訂' })).toHaveTextContent(/^材料下訂＋ 新增下訂$/)
+    fireEvent.click(add)
+    expect(screen.getByText(/首頁會提醒/)).toBeInTheDocument()
   })
 
   it('shows who was already asked and lets the designer take it back', async () => {
