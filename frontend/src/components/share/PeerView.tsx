@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { LineItemView, PaymentMilestone, PeerCase } from '../../api/types.ts'
-import { costExpenses, expectedMargin, quotedMarginName, withPercent } from '../../lib/expenses.ts'
+import { costExpenses, expectedMargin, finishedMargin, quotedMarginName, unfinishedMarginLabel, withPercent } from '../../lib/expenses.ts'
 import { draftMargin, toDraftItems } from '../../lib/items.ts'
 import { latestDocuments } from '../../lib/peer.ts'
 import { planRange } from '../../lib/plannedDates.ts'
@@ -10,7 +10,6 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentList from './DocumentList.tsx'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
-import { grossMargin } from '../../lib/profitDrop.ts'
 
 type Props = { token: string; peer: PeerCase }
 
@@ -73,7 +72,7 @@ function MilestoneList({ milestones }: { milestones: PaymentMilestone[] }) {
 function PeerView({ token, peer }: Props) {
   const c = peer.case
   const expenseTotal = costExpenses(peer.expenses).reduce((sum, expense) => sum + expense.amount, 0)
-  const margin = grossMargin(c.summary.contractTotal - (c.summary.contractTax ?? 0), expenseTotal)
+  const { complete, margin } = finishedMargin(c.summary.contractTotal - (c.summary.contractTax ?? 0), { expenseTotal, finishedCost: peer.finishedMargin?.cost, atMost: peer.finishedMargin?.costsIncomplete })
   const plan = planRange(c.startOn, c.finishOn)
   const documents = latestDocuments(peer.documents)
   return (
@@ -124,9 +123,10 @@ function PeerView({ token, peer }: Props) {
           </dd>
         </div>
         {(c.acceptedAt || c.archivedAt) && (
-          <div>
-            <dt>{withPercent('實際毛利', margin)}</dt>
+          <div className={complete ? undefined : 'peer-margin--about'}>
+            <dt>{complete ? withPercent('實際毛利', margin) : unfinishedMarginLabel}</dt>
             <dd>
+              {!complete && '約 '}
               <Money amount={margin.amount} />
             </dd>
           </div>

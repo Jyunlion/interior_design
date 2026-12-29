@@ -984,6 +984,7 @@ export type PeerCase = {
   schedule: CrewAssignment[]
   documents: CaseDocument[]
   meetings: MeetingNote[]
+  finishedMargin?: { cost: number; costsIncomplete: boolean }
 }
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons' | 'item_sizes'
@@ -5869,7 +5870,7 @@ export type YearGoalInput = { amount: number }
 
 export type YearCaseUnsure = 'few_expenses' | 'no_costs' | 'no_finish' | 'no_acceptance' | 'no_quote'
 
-export type YearCase = { caseId: number; caseName: string; completed: boolean; on: string; profit: number; atMost: boolean; unsure?: YearCaseUnsure }
+export type YearCase = { caseId: number; caseName: string; completed: boolean; on: string; profit: number; atMost: boolean; costsIncomplete?: boolean; unsure?: YearCaseUnsure }
 
 export type YearGoal = {
   year: string
@@ -5891,7 +5892,7 @@ export type YearGoal = {
   usualFrom?: UsualCaseSource[]
 }
 
-export type UsualCaseSource = { caseId: number; caseName: string; acceptedOn: string; completed: boolean; earned: number; designFees: number; atMost: boolean }
+export type UsualCaseSource = { caseId: number; caseName: string; acceptedOn: string; completed: boolean; earned: number; designFees: number; atMost: boolean; costsIncomplete?: boolean }
 
 export type SiteLeave = { by: string; at: string; last: boolean }
 

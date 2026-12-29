@@ -53,12 +53,15 @@ func TestYearGoalAgreesWithTheReports(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", undated), map[string]any{"name": "設計費", "amount": 20000}, http.StatusCreated, nil)
 
 	year := tc.yearGoal()
-	if len(year.Done) != 1 || year.Done[0].CaseID != done || year.Done[0].Profit != tc.lookbackOf(done).Report.Profit || year.Done[0].Profit != 16000 {
+	if len(year.Done) != 2 || year.Done[0].CaseID != done || year.Done[0].CostsIncomplete || year.Done[0].Profit != tc.lookbackOf(done).Report.Profit || year.Done[0].Profit != 16000 {
 		t.Errorf("done = %+v, want the profit of the lookback", year.Done)
 	}
-	for _, accepted := range tc.monthlyReport("2026-11").AcceptedCases {
-		if accepted.CaseID == done && accepted.ContractTotal-accepted.ContractTax-accepted.ExpenseTotal != year.Done[0].Profit {
-			t.Errorf("the monthly report has %+v", accepted)
+	if waiting := year.Done[1]; waiting.CaseID != unrecorded || waiting.Profit != 20000 || !waiting.CostsIncomplete {
+		t.Errorf("without any expense = %+v, want about the quoted margin", waiting)
+	}
+	for i, accepted := range tc.monthlyReport("2026-11").AcceptedCases {
+		if accepted.CaseID != year.Done[i].CaseID || accepted.ContractTotal-accepted.ContractTax-accepted.FinishedCost != year.Done[i].Profit || accepted.CostsIncomplete != year.Done[i].CostsIncomplete {
+			t.Errorf("the monthly report has %+v, the year %+v", accepted, year.Done[i])
 		}
 	}
 	if len(year.InHand) != 1 || year.InHand[0].CaseID != open || year.InHand[0].Profit != tc.profitOf(open).Profit || year.InHand[0].On != "2026-12-20" {
@@ -71,7 +74,7 @@ func TestYearGoalAgreesWithTheReports(t *testing.T) {
 	for _, unsure := range year.Unsure {
 		reasons[unsure.CaseID] = unsure.Unsure
 	}
-	if len(reasons) != 2 || reasons[undated] != domain.YearCaseNoFinish || reasons[unrecorded] != domain.YearCaseFewExpenses {
+	if len(reasons) != 1 || reasons[undated] != domain.YearCaseNoFinish {
 		t.Errorf("unsure = %+v", year.Unsure)
 	}
 	if year.DesignFees != (store.YearDesignFees{Received: 80000, Asked: 50000, Unasked: 20000}) {
@@ -82,7 +85,7 @@ func TestYearGoalAgreesWithTheReports(t *testing.T) {
 	if year.StudioCostsPaid != annual.StudioCosts || year.StudioCostsPaid != 330000 || year.StudioCostsAhead != 30000 {
 		t.Errorf("studio costs = %d paid, %d ahead, the annual summary has %d", year.StudioCostsPaid, year.StudioCostsAhead, annual.StudioCosts)
 	}
-	if year.Earned != 16000+80000-330000 || year.ByYearEnd != year.Earned+20000+50000-30000 {
+	if year.Earned != 16000+20000+80000-330000 || year.ByYearEnd != year.Earned+20000+50000-30000 {
 		t.Errorf("earned %d, by the end of the year %d", year.Earned, year.ByYearEnd)
 	}
 	if year.Usual != (domain.UsualCase{Profit: 15500, Cases: 2, Finished: true}) {
