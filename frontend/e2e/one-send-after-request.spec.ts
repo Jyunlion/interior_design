@@ -68,7 +68,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expectOnlySend(page, feeSend)
       await expectStoppedAt(page, '設計費（簽約）')
       await openInstallment(page, '工程款（木作完工）')
-      await expect(page.getByRole('link', { name: '再傳一次：工程款（木作完工） NT$ 475,833' })).toHaveClass(/button--secondary/)
+      await expect(page.getByRole('link', { name: '傳到 LINE：工程款（木作完工） NT$ 475,833' })).toHaveClass(/button--secondary/)
 
       await page.reload()
       await expect(page.getByRole('link', { name: feeSend })).toBeVisible()
@@ -109,7 +109,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.getByRole('button', { name: '確定請款 2 期' }).click()
       await expect(page.getByText('設計費（簽約）、工程款（開工款）')).toBeInViewport()
       await expectOnlySend(page, '傳到 LINE：2 期請款')
-      await expect(page.getByRole('link', { name: '再傳一次：設計費（簽約） NT$ 50,000' })).toBeAttached()
+      await expect(page.getByRole('link', { name: feeSend })).toBeAttached()
     })
   })
 }

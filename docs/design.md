@@ -263,7 +263,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，工具排成一列，下面是依月份收合的相片日記；工地分頁與快速新增共用 `components/sitelog/`。後面日子的大圖捲進畫面才下載（`lib/useCameIntoView.ts`）。
 
 **金流**
-- 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
+- 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`）。展開後先是一個主要動作（還沒傳＝傳到 LINE，已傳＝記錄收款，業主回報＝確認收款；底部列已有主要按鈕時全部退成白底），再來是連結的三格小工具（`RequestTools`），期限與金額怎麼來的（`InstallmentSum`）在最下面；少用的放 ⋯；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，大字先寫現在該處理的錢（標題旁紅色「逾期」「該付了」），「總共」「待核對」是下面兩列小字，都沒到期時大字才是總數；帳務工具（`lib/moneyTools.ts`）分「平常用／看賺多少／報稅」三組，現在該做的（年底結帳、營業稅申報期）放最上面、左側黃邊；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
 - 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：業主頁最上面先說現在的狀態（綠底「已付清」、黃底「尾款還剩」），簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。

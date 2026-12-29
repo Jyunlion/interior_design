@@ -1,11 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { revealPanel } from '../lib/reveal.ts'
 import { wholeAmounts } from '../lib/format.ts'
-import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
+import { useShareSending } from '../lib/useShareSending.ts'
 import { hasGreeting } from '../lib/myWords.ts'
 import { sentAtText } from '../lib/linkOpens.ts'
-import { markLinkSent, takeBackLinkSent } from '../lib/sentLinks.ts'
-import { copyText, lineShareUrl, messageWithLink, shareUrlAt } from '../lib/share.ts'
 import TakeBackSent from './TakeBackSent.tsx'
 import WordingLink from './WordingLink.tsx'
 
@@ -31,48 +29,15 @@ type Props = {
 
 const lineLabelFirst = '傳到 LINE'
 
-function ShareActions({ token, place = '', link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = lineLabelFirst, lineTone = 'primary', reveal = false, onClose, tracked = true, sentAt: sentElsewhere, undoable = !onShared }: Props) {
-  const [copiedMessage, setCopiedMessage] = useState('')
-  const nothingUnsaved = useNothingUnsaved()
+function ShareActions({ token, place, link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = lineLabelFirst, lineTone = 'primary', reveal = false, onClose, tracked, sentAt: sentElsewhere, undoable = !onShared }: Props) {
   const panel = useRef<HTMLDivElement>(null)
-  const [sentHere, setSentHere] = useState({ message: '', at: '' })
-  const url = link ?? (token ? shareUrlAt(token, place) : '')
-  const fullMessage = token ? messageWithLink(message, token, place) : message
-
-  const copied = copiedMessage === fullMessage
-  const sentAt = sentElsewhere ?? (sentHere.message === fullMessage ? sentHere.at : '')
+  const { url, lineUrl, copied, sentAt, onLine, copy, takeBack } = useShareSending({ token, place, link, message, tracked, sentElsewhere, onShared })
 
   useEffect(() => {
     if (reveal) {
       revealPanel(panel.current)
     }
   }, [reveal])
-
-  function handleShared() {
-    setSentHere({ message: fullMessage, at: new Date().toISOString() })
-    if (token && tracked) {
-      markLinkSent(token)
-    }
-    onShared?.()
-  }
-
-  async function takeBack() {
-    if (token && tracked) {
-      await takeBackLinkSent(token)
-    }
-    setSentHere({ message: '', at: '' })
-  }
-
-  async function handleCopy() {
-    if (!nothingUnsaved()) {
-      return
-    }
-    const done = await copyText(fullMessage)
-    setCopiedMessage(done ? fullMessage : '')
-    if (done) {
-      handleShared()
-    }
-  }
 
   return (
     <div ref={panel} className={`share-actions${lineTone === 'primary' ? '' : ' share-actions--quiet'}`}>
@@ -85,12 +50,12 @@ function ShareActions({ token, place = '', link, message, title = '連結已產�
       </div>
       {extra}
       {lineTone !== 'elsewhere' && (
-        <a className={`button ${lineTone === 'primary' && !sentAt ? 'button--line' : 'button--secondary'} button--block share-actions__line`} href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={(event) => nothingUnsaved(event) && handleShared()}>
+        <a className={`button ${lineTone === 'primary' && !sentAt ? 'button--line' : 'button--secondary'} button--block share-actions__line`} href={lineUrl} target="_blank" rel="noreferrer" onClick={onLine}>
           {sentAt && lineLabel === lineLabelFirst ? '再傳一次' : wholeAmounts(lineLabel)}
         </a>
       )}
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary button--small" onClick={handleCopy}>
+        <button type="button" className="button button--secondary button--small" onClick={copy}>
           {copied ? '已複製' : '複製文字'}
         </button>
         {url && (
