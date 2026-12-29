@@ -225,11 +225,22 @@ function OtherSection({ id, title, section, note, today, next }: { id: string; t
   )
 }
 
+function reportedTotal(money: ShareMoney): number {
+  return dueNow(money).billed.reduce((sum, line) => sum + outstanding(line) - stillDue(line), 0)
+}
+
 function moneySummary(money: ShareMoney): string {
   const others = money.designFees.remaining + money.advances.remaining
   const remaining = others + (money.contractReady ? money.construction.remaining : 0)
   if (remaining === 0) {
     return ''
+  }
+  const reported = reportedTotal(money)
+  if (reported >= remaining) {
+    return transferPendingText(reported)
+  }
+  if (reported > 0) {
+    return `尚未付 ${formatMoney(remaining - reported)}，${transferPendingText(reported)}`
   }
   const included = [
     { name: '設計費', amount: money.designFees.remaining },
@@ -250,7 +261,7 @@ function PaymentOverview({ money, hasAccount = false, today = todayInTaipei(), l
   const next = nextToBill(money)
   return (
     <BillHint value={hasAccount ? '查看請款單與匯款資訊' : '查看請款單'}>
-      <ShareFold id={moneyCardId} title="款項" meta={moneySummary(money)} className="money-card">
+      <ShareFold id={moneyCardId} title="款項" meta={moneySummary(money)} className={dueNow(money).due.length > 0 ? 'money-card money-card--due' : 'money-card'}>
         <DueNow money={money} listedTokens={listedTokens} />
         <Construction money={money} today={today} next={next} />
         <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} next={next} />
