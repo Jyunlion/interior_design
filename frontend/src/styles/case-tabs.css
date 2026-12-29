@@ -2,6 +2,10 @@
   grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr;
 }
 
+.tabs--case + .case-tab-panel > .segmented:first-child {
+  margin-top: 0;
+}
+
 .site-shortcuts {
   display: flex;
   flex-wrap: wrap;

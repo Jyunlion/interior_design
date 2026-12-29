@@ -238,7 +238,7 @@ function CaseDetailPage() {
             </Suspense>
           )}
           <NeverConfirmed caseId={caseData.id} todos={caseData.neverConfirmed} />
-          <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
+          <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} contractShown={tab !== 'quotes'} onShowChanges={() => showTab('changes')} />
           {!caseData.archivedAt && (
             <CaseTodos
               caseId={caseData.id}

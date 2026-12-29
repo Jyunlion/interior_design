@@ -11,6 +11,8 @@ const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewe
 
 const photoLinks = 'components/PhotoLinks.tsx'
 
+const photoSizes = 'lib/photoSizes.ts'
+
 const dialogKeys = 'lib/useDialogKeys.ts'
 
 const homePage = 'pages/CaseListPage.tsx'
@@ -72,6 +74,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   }
   if (reach.routes.has(id)) {
     return reach.share.has(id) ? 'core' : 'routes'
+  }
+  if (id === sourceId(photoSizes)) {
+    return 'shared'
   }
   if (id === sourceId(caseTabList)) {
     return 'case-tabs'

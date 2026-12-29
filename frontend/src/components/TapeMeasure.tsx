@@ -5,9 +5,10 @@ type Props = {
   filled: number
   marks?: number[]
   label?: string
+  totalShown?: boolean
 }
 
-function TapeMeasure({ total, filled, marks = [], label = '已收工程款' }: Props) {
+function TapeMeasure({ total, filled, marks = [], label = '已收工程款', totalShown = true }: Props) {
   const ratio = tapeRatio(filled, total)
   const percent = Math.round(ratio * 100)
   const description = `${label} ${formatMoney(filled)}，合約 ${formatMoney(total)}，${percent}%`
@@ -25,7 +26,12 @@ function TapeMeasure({ total, filled, marks = [], label = '已收工程款' }: P
           {label} <strong className="money">{formatMoney(filled)}</strong>
         </span>
         <span>
-          {percent}%／合約 <span className="money">{formatMoney(total)}</span>
+          {percent}%
+          {totalShown && (
+            <>
+              ／合約 <span className="money">{formatMoney(total)}</span>
+            </>
+          )}
         </span>
       </div>
     </div>
