@@ -138,6 +138,13 @@ describe('SiteMaterialsPage', () => {
     expect(screen.getByText('之後要用').closest('details')).toHaveAttribute('open')
   })
 
+  it('keeps red and amber for the most urgent row only', async () => {
+    stubApi([base, { ...base, id: 9, item: '角材', expectedOn: '2026-12-18' }])
+    renderPage()
+    await screen.findByText('角材')
+    expect(document.querySelectorAll('.text-danger, .text-warning')).toHaveLength(1)
+  })
+
   it('keeps who was asked today for one order or a whole vendor, and undoes it', async () => {
     const list = [orders[1], orders[2]]
     const asks: string[] = []

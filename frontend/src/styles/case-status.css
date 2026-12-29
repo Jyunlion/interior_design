@@ -13,9 +13,7 @@
 }
 
 .case-status__stage {
-  padding-left: 8px;
-  border-left: 3px solid var(--primary);
-  font-weight: 600;
+  font-size: 0.9375rem;
 }
 
 .case-status .tape {
@@ -23,7 +21,7 @@
 }
 
 .case-status .tape__track {
-  height: 14px;
+  height: 8px;
 }
 
 .case-status__more > summary {
