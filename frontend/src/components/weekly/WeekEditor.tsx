@@ -34,23 +34,25 @@ function PhotoTools({ photo, index, count, choice, onChange, onMove, onSwap, onR
   return (
     <div className="week-tools">
       <input className="ink-input" value={photo.caption ?? ''} maxLength={maxCaptionLength} placeholder="這是哪裡？可不填" aria-label={`${name}的說明`} onChange={(event) => onChange({ ...photo, caption: event.target.value })} />
-      <div className="week-tools__row">
-        <button type="button" className="button button--quiet button--small" aria-label={`換一張：${name}`} onClick={onSwap}>
-          換一張
-        </button>
-        {count > 1 && (
-          <>
-            <button type="button" className="button button--quiet button--small week-tools__step" aria-label={`${name}往前移`} disabled={index === 0} onClick={() => onMove(-1)}>
-              ‹
-            </button>
-            <button type="button" className="button button--quiet button--small week-tools__step" aria-label={`${name}往後移`} disabled={index === count - 1} onClick={() => onMove(1)}>
-              ›
-            </button>
-          </>
-        )}
-        <button type="button" className="button button--danger-text button--small week-tools__remove" aria-label={`拿掉${name}`} onClick={onRemove}>
-          拿掉
-        </button>
+      <div className="reveal-cue reveal-cue--start week-tools__cue">
+        <div className="week-tools__row reveal">
+          <button type="button" className="button button--quiet button--small" aria-label={`換一張：${name}`} onClick={onSwap}>
+            換一張
+          </button>
+          {count > 1 && (
+            <>
+              <button type="button" className="button button--quiet button--small week-tools__step" aria-label={`${name}往前移`} disabled={index === 0} onClick={() => onMove(-1)}>
+                ‹
+              </button>
+              <button type="button" className="button button--quiet button--small week-tools__step" aria-label={`${name}往後移`} disabled={index === count - 1} onClick={() => onMove(1)}>
+                ›
+              </button>
+            </>
+          )}
+          <button type="button" className="button button--danger-text button--small week-tools__remove" aria-label={`拿掉${name}`} onClick={onRemove}>
+            拿掉
+          </button>
+        </div>
       </div>
       {choice?.beforePhotoId && (
         <button type="button" className={`chip-link${photo.beforePhotoId ? ' chip-link--active' : ''}`} aria-pressed={Boolean(photo.beforePhotoId)} onClick={() => onChange({ ...photoFor(choice, !photo.beforePhotoId), caption: photo.caption })}>

@@ -1,0 +1,105 @@
+.help-fold[data-peek] {
+  pointer-events: none;
+}
+
+.help-fold[data-peek] > * {
+  pointer-events: auto;
+}
+
+.help-fold[data-peek] > .hint {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  max-width: min(22rem, 100vw - 32px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+
+@media screen and (hover: hover) and (pointer: fine) {
+  :root {
+    --hover-tint: rgb(14 94 87 / 0.07);
+  }
+
+  a:not([class]):hover,
+  .help-fold > summary:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
+  :is(a[class], button, summary, .chip-link):not(:disabled, .sheet-backdrop, .keep-photo, .button--primary, .button--line, .button--danger, .chip-link--active, .help-fold > summary, .crew-entry__name, .prospect__name, .quote-card__link):hover,
+  :is(.crew-entry__name, .prospect__name, .quote-card__link):hover::after {
+    background-image: linear-gradient(var(--hover-tint) 0 0);
+  }
+
+  :is(.button--primary, .button--line, .button--danger, .chip-link--active):not(:disabled):hover {
+    background-image: linear-gradient(rgb(0 0 0 / 0.14) 0 0);
+  }
+
+  .button--secondary:not(:disabled):hover,
+  .chip-link:not(:disabled):hover {
+    border-color: var(--primary);
+  }
+
+  :is(a, button):hover > img {
+    filter: brightness(0.94);
+  }
+
+  .reveal,
+  .reveal-cue::before {
+    transition: opacity 120ms ease-out;
+  }
+
+  .reveal,
+  .reveal-row:is(:hover, :focus-within, :has([aria-expanded='true'])) .reveal-cue::before {
+    opacity: 0;
+  }
+
+  .reveal-row:is(:hover, :focus-within, :has([aria-expanded='true'])) .reveal {
+    opacity: 1;
+  }
+
+  .reveal-cue {
+    position: relative;
+  }
+
+  .reveal-cue::before {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: var(--cue-side, center);
+    color: var(--muted);
+    font-size: 1.25rem;
+    font-weight: 700;
+    pointer-events: none;
+    content: '⋯' / '';
+  }
+
+  .reveal-cue--start {
+    --cue-side: flex-start;
+  }
+
+  .reveal-cue--end {
+    --cue-side: flex-end;
+  }
+
+  :is(li, tr) .item-menu > .button[aria-expanded='false'] {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--muted);
+    transition: color 120ms ease-out, border-color 120ms ease-out;
+  }
+
+  :is(li, tr):is(:hover, :focus-within) :is(.item-menu > .button, .catalog-grid__open, .today-tasks__later) {
+    color: var(--primary);
+  }
+
+  :is(li, tr):is(:hover, :focus-within) .item-menu:not(.item-menu--bare) > .button {
+    border-color: var(--rule);
+    background-color: var(--surface);
+  }
+}

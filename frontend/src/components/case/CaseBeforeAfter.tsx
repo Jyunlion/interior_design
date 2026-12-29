@@ -204,7 +204,7 @@ type RowProps = {
 function PairRow({ pair, kept, readOnly, first, last, onMove, onEdit, onDelete }: RowProps) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <li className="group__item stack">
+    <li className="group__item stack reveal-row">
       <span className="group__title">{pair.space}</span>
       <div className="before-after-pick">
         {(['before', 'after'] as Side[]).map((side) => {
@@ -221,25 +221,27 @@ function PairRow({ pair, kept, readOnly, first, last, onMove, onEdit, onDelete }
       </div>
       <KeepPhotoNotice kept={kept} photoIds={[pair.beforePhotoId, pair.afterPhotoId]} />
       {!readOnly && (
-        <div className="button-row">
-          <button type="button" className="button button--quiet button--small" disabled={first} aria-label={`上移：${pair.space}`} onClick={() => onMove(-1)}>
-            上移
-          </button>
-          <button type="button" className="button button--quiet button--small" disabled={last} aria-label={`下移：${pair.space}`} onClick={() => onMove(1)}>
-            下移
-          </button>
-          <button type="button" className="button button--quiet button--small" aria-label={`修改：${pair.space}`} onClick={onEdit}>
-            修改
-          </button>
-          {confirming ? (
-            <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
-              確定刪除「{pair.space}」
+        <div className={confirming ? undefined : 'reveal-cue reveal-cue--start'}>
+          <div className={confirming ? 'button-row' : 'button-row reveal'}>
+            <button type="button" className="button button--quiet button--small" disabled={first} aria-label={`上移：${pair.space}`} onClick={() => onMove(-1)}>
+              上移
             </button>
-          ) : (
-            <button type="button" className="button button--danger-text button--small" aria-label={`刪除：${pair.space}`} onClick={() => setConfirming(true)}>
-              刪除
+            <button type="button" className="button button--quiet button--small" disabled={last} aria-label={`下移：${pair.space}`} onClick={() => onMove(1)}>
+              下移
             </button>
-          )}
+            <button type="button" className="button button--quiet button--small" aria-label={`修改：${pair.space}`} onClick={onEdit}>
+              修改
+            </button>
+            {confirming ? (
+              <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
+                確定刪除「{pair.space}」
+              </button>
+            ) : (
+              <button type="button" className="button button--danger-text button--small" aria-label={`刪除：${pair.space}`} onClick={() => setConfirming(true)}>
+                刪除
+              </button>
+            )}
+          </div>
         </div>
       )}
     </li>

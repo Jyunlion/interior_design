@@ -327,6 +327,12 @@
   color: #ffd2cc;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .board__bar:not(:hover, :focus-visible) .board__grip::after {
+    opacity: 0;
+  }
+}
+
 @media (pointer: coarse) {
   .board__grip {
     width: 18px;

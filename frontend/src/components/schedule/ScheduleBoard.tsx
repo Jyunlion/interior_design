@@ -54,7 +54,7 @@ function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, de
   }, [shownDay])
 
   return (
-    <div className={`board${desk ? ' board--desk' : ''}`}>
+    <div className={`board${desk ? ' board--desk reveal-row' : ''}`}>
       <div ref={scroller} className="board__scroll">
         <div className="board__row board__head" aria-hidden="true">
           <span className="board__corner">工地</span>
@@ -126,7 +126,7 @@ function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, de
             <span className="board__key board__key--clash" /> 撞期
           </li>
         )}
-        <li>{desk ? '拖曳工班改日期，拖曳空白的日子排工班' : '點空白的日子排工班'}</li>
+        <li className={desk && 'reveal'}>{desk ? '拖曳工班改日期，拖曳空白的日子排工班' : '點空白的日子排工班'}</li>
       </ul>
       {desk && (
         <p className="board__keys">

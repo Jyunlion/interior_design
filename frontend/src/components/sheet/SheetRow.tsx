@@ -18,7 +18,7 @@ type Props = {
 function SheetRow({ id, rows, needsReview, lead, pin, editor, children }: Props) {
   return (
     <li id={`item-${id}`} className={needsReview ? 'sheet-item sheet-item--review' : 'sheet-item'}>
-      <div className="sheet-row">
+      <div className="sheet-row reveal-row">
         {lead}
         <button type="button" className="sheet-row__main" aria-expanded={rows.isOpen(id)} onClick={() => rows.toggle(id)}>
           {children}

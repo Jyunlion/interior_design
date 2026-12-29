@@ -12,7 +12,7 @@ function CrewRow({ crew: { contact, visits, unpaid, lastCase }, booked, opened, 
   const lastWorked = contact.lastWorkedOn ? `最近 ${pastDay(contact.lastWorkedOn, today)}` : ''
   const neverBooked = contact.lastWorkedOn === '' && visits.length === 0
   return (
-    <li className={opened ? 'crew-entry crew-entry--opened' : 'crew-entry'}>
+    <li className={opened ? 'crew-entry reveal-row crew-entry--opened' : 'crew-entry reveal-row'}>
       <div className="crew-entry__text">
         <Link className="crew-entry__name" to={`/crews/${contact.id}`} aria-current={opened || undefined}>
           {contact.name}
@@ -26,11 +26,11 @@ function CrewRow({ crew: { contact, visits, unpaid, lastCase }, booked, opened, 
         <span className="crew-entry__where">{neverBooked ? '還沒排過工' : booked ? crewWhereabouts(visits, today, lastCase) : lastWorked}</span>
       </div>
       {contact.phone ? (
-        <a className="button button--secondary button--small" href={telHref(contact.phone)} data-call={`contact:${contact.id}`} aria-label={`撥打給${contact.name}`}>
+        <a className="button button--secondary button--small reveal" href={telHref(contact.phone)} data-call={`contact:${contact.id}`} aria-label={`撥打給${contact.name}`}>
           撥打
         </a>
       ) : (
-        contact.lineId && <CopyLineId lineId={contact.lineId} name={contact.name} />
+        contact.lineId && <CopyLineId className="reveal" lineId={contact.lineId} name={contact.name} />
       )}
       {booked && <WeeksTape visits={visits} today={today} />}
     </li>

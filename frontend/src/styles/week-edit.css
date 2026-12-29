@@ -46,6 +46,10 @@
   padding-inline: 16px 4px;
 }
 
+.week-tools__cue {
+  width: 100%;
+}
+
 .week-tools__row {
   display: flex;
   align-items: center;

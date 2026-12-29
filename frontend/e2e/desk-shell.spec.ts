@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, uniqueSuffix, worksEveryDay } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test.use({ viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: 'reduce' } })
 
@@ -13,7 +13,7 @@ async function edges(locator: Locator) {
   return { left: Math.round(x), top: Math.round(y), right: Math.round(x + width), bottom: Math.round(y + height) }
 }
 
-test('on a laptop the navigation stays beside the page, and the case summary stays beside its tabs', async ({ page }) => {
+test('on a laptop the navigation stays beside the page, and the case summary stays beside its tabs', async ({ page, browser }) => {
   await logIn(page)
   const suffix = uniqueSuffix()
   const caseId = await seedConfirmedQuote(page, `E2E 書桌 ${suffix}`, [{ trade: '水電', name: '配管', unit: '式', quantity: 1, unitPrice: 200000 }])
@@ -67,6 +67,29 @@ test('on a laptop the navigation stays beside the page, and the case summary sta
     await sheet.getByRole('button', { name: '關閉', exact: true }).focus()
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
+  })
+
+  await test.step('a second action waits behind ⋯ until the mouse or the keyboard reaches its row, and touch always shows it', async () => {
+    await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiDaysFromToday(0), summary: '配管完成', concealedWork: false, photoIds: [] })
+    const diaryPath = `/cases/${caseId}?tab=logs`
+    await page.goto(diaryPath)
+    const day = page.getByRole('listitem').filter({ hasText: '配管完成' })
+    const edit = day.getByRole('link', { name: /^編輯 .* 日誌$/ })
+    const word = edit.getByText('編輯', { exact: true })
+    await page.mouse.move(5, 5)
+    await expect(word).toHaveCSS('opacity', '0')
+    await day.hover()
+    await expect(word).toHaveCSS('opacity', '1')
+    await page.mouse.move(5, 5)
+    await expect(word).toHaveCSS('opacity', '0')
+    await edit.focus()
+    await expect(word).toHaveCSS('opacity', '1')
+
+    const touch = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true, storageState: await page.context().storageState() })
+    const tablet = await touch.newPage()
+    await tablet.goto(diaryPath)
+    await expect(tablet.getByRole('link', { name: /^編輯 .* 日誌$/ }).getByText('編輯', { exact: true })).toHaveCSS('opacity', '1')
+    await touch.close()
   })
 })
 
