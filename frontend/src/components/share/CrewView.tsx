@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { asksEveryDay } from '../../lib/leaveSite.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
+import { inOrder } from '../../api/inOrder.ts'
 import { taipeiDay } from '../../lib/dateText.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
@@ -55,6 +56,7 @@ import { claimableOnceDone } from '../../lib/claimStages.ts'
 import CrewClaims, { claimsTitleId, ClaimNow, ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import PunchFixList from './PunchFixList.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
 import type { Updated, UpdateProps } from './updateProps.ts'
@@ -208,7 +210,7 @@ function WorkRules({ crew, folded }: { crew: ShareCrew; folded: boolean }) {
   }
   return (
     (crew.siteRules || crew.workHours || crew.note) && (
-      <ShareFold id="crew-rules-title" title="工地須知與設計師交代">
+      <ShareFold icon={<CrewIcon shape="rules" />} id="crew-rules-title" title="工地須知與設計師交代">
         {rules}
       </ShareFold>
     )
@@ -330,7 +332,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
         compactName
         hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : crew.confirmedByPhone ? '設計師記了您在電話裡說可以。按一下留個紀錄；不行的話，按「無法如期進場」。' : undefined}
         buttonPlace={confirmPlace}
-        onConfirm={(name) => confirm(name)}
+        onConfirm={(name) => inOrder(token, () => confirm(name))}
         onUpdated={onUpdated}
       />
     ),
@@ -383,7 +385,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     doors: <CrewDoors doors={crew.doors} changed={crew.contentUpdate?.doors !== undefined} />,
     aircons: <CrewAircons aircons={crew.aircons} changed={crew.contentUpdate?.aircons !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
-    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} />,
+    punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={main !== 'punch'} icon={<CrewIcon shape="punch" />} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
     work: <CrewWork trade={crew.trade} work={crew.work} done={done ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />,
     materials: <CrewMaterials materials={crew.materials ?? []} />,

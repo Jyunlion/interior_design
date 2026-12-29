@@ -4,6 +4,7 @@ import { answeredPhotoItems, maxPhotosPerItem, owedPhotoItems, ownAnswerText } f
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { crewPhotoListId } from '../../lib/openFold.ts'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
 import '../../styles/crew-photo-list.css'
@@ -95,7 +96,7 @@ function CrewPhotoList({ token, photos, done, started, open }: Props) {
     return null
   }
   return (
-    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : settled} metaTone={missing > 0 && (started || done) ? 'danger' : undefined} open={open} className="no-print">
+    <ShareFold icon={<CrewIcon shape="photos" />} id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : settled} metaTone={missing > 0 && (started || done) ? 'todo' : undefined} open={open} className="no-print">
       <ul className="crew-photo-items">
         {items.map((item) => (
           <PhotoItemRow key={item.id} token={token} item={item} photos={photos} />

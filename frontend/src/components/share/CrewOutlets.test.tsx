@@ -15,7 +15,8 @@ describe('CrewOutlets', () => {
     rerender(<CrewOutlets outlets={{ ...list, confirmedAt: null, lines: [{ ...line, checking: true }] }} changed />)
     expect(screen.getByText('業主還沒確認，數量和高度可能會改，先不要開槽配線')).toBeTruthy()
     expect(screen.getByText('業主有補充，等設計師確認後再做這一項')).toBeTruthy()
-    expect(screen.getByText('有改動・1 項・廚房')).toBeInTheDocument()
+    expect(screen.getByText('有改動')).toHaveClass('share-fold__changed')
+    expect(screen.getByText('1 項・廚房')).toBeInTheDocument()
   })
 
   it('says in the title how many lines are still open after the client confirmed', () => {
@@ -34,6 +35,19 @@ describe('CrewOutlets', () => {
     render(<CrewOutlets outlets={{ ...list, confirmedAt: null, revising: true }} changed={false} />)
     expect(screen.getByText('設計師正在修改')).toBeTruthy()
     expect(screen.getByText(/先不要開槽配線。下面是上次傳給業主的內容/)).toBeTruthy()
+  })
+
+  it('tells a list nobody confirmed from one being edited and one with open lines by shape, not only by colour', () => {
+    const toneOf = (outlets: ShareCrewOutlets, text: string) => {
+      const { unmount } = render(<CrewOutlets outlets={outlets} changed={false} />)
+      const { className } = screen.getByText(text)
+      unmount()
+      return className.replace('share-fold__meta', '').trim()
+    }
+    expect(toneOf({ ...list, confirmedAt: null }, '業主還沒確認')).toBe('share-fold__meta--stop')
+    expect(toneOf({ ...list, revising: true }, '設計師正在修改')).toBe('share-fold__meta--revising')
+    expect(toneOf({ ...list, lines: [{ ...line, checking: true }] }, '業主已確認，1 項待定')).toBe('share-fold__meta--part')
+    expect(toneOf(list, '業主已確認')).toBe('')
   })
 
   it('stays away when there is no list, but tells a crew that saw one that it is now empty', () => {

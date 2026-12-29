@@ -14,6 +14,7 @@ import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { PhotoItemRow } from './CrewPhotoList.tsx'
 import type { Updated } from './updateProps.ts'
 import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import { OwnHandoff } from './CrewHandoffs.tsx'
 import OwnPhotoGrid from './OwnPhotoGrid.tsx'
@@ -239,7 +240,7 @@ export function CrewDoneReport({ token, crew, onUpdated }: Pick<Props, 'token' |
   const removableIds = crew.removablePhotoIds ?? []
   const locked = photoIds.some((id) => !removableIds.includes(id))
   return (
-    <ShareFold id="crew-done-report-title" title="我回報的內容" meta={photoIds.length > 0 ? `${photoIds.length} 張照片` : ''}>
+    <ShareFold icon={<CrewIcon shape="report" />} id="crew-done-report-title" title="我回報的內容" meta={photoIds.length > 0 ? `${photoIds.length} 張照片` : ''}>
       {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
       <OwnPhotoGrid token={token} photoIds={crew.photoIds} removableIds={removableIds} name="完工照片" onUpdated={onUpdated} />
       {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} removableIds={removableIds} onUpdated={onUpdated} />}

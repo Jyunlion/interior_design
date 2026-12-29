@@ -24,6 +24,7 @@ function CrewLights({ lights, changed }: { lights?: ShareCrewLights; changed: bo
   return (
     <CrewListFold
       id="crew-lights-title"
+      shape="lights"
       title="燈具"
       standing={confirmedStanding(lights, lines.filter(lightPending).length, words, lines.filter((line) => !lightPending(line) && lightMissing(line).length > 0).length)}
       changed={changed}

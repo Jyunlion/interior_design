@@ -35,7 +35,7 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
   await expect(crew.getByText('範例，內容都是虛構的')).toBeVisible()
   await expect(crew.getByRole('button', { name: '做完了，回報完工' })).toBeVisible()
   await expect(crew.getByText('設計師改了內容')).toHaveCount(0)
-  await crew.getByText('施工圖（最新版）').click()
+  await crew.getByRole('heading', { name: '施工圖' }).click()
   await expect(crew.getByText('平面配置圖', { exact: true }).first()).toBeVisible()
 
   await page.goto('/')

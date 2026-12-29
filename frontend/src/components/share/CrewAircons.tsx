@@ -28,6 +28,7 @@ function CrewAircons({ aircons, changed }: { aircons?: ShareCrewAircons; changed
   return (
     <CrewListFold
       id="crew-aircons-title"
+      shape="aircons"
       title="冷氣"
       standing={confirmedStanding(aircons, lines.filter(airconPending).length, words)}
       changed={changed}

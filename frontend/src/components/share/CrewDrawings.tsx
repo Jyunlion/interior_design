@@ -4,6 +4,7 @@ import { formatDate, formatShortDateTime } from '../../lib/format.ts'
 import DocumentList from './DocumentList.tsx'
 import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
 import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
@@ -81,7 +82,7 @@ function CrewDrawings({ token, crew }: Props) {
     return null
   }
   return (
-    <ShareFold id="crew-drawings-title" title={shownAbove ? '其他施工圖（最新版）' : '施工圖（最新版）'} meta={`${listed} 份`}>
+    <ShareFold icon={<CrewIcon shape="drawings" />} id="crew-drawings-title" title={shownAbove ? '其他施工圖' : '施工圖'} meta={`最新版 ${listed} 份`}>
       {!shownAbove && own.length > 0 && (
         <>
           <h3 className="crew-drawings__heading">你要看的</h3>

@@ -1,4 +1,4 @@
-import { useContext, useState, type FormEvent } from 'react'
+import { useContext, useState, type FormEvent, type ReactNode } from 'react'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
@@ -19,13 +19,14 @@ type Props = {
   crewName: string
   onUpdated: (view: ShareView) => void
   folded?: boolean
+  icon?: ReactNode
 }
 
-function PunchFixList({ token, items, crewName, onUpdated, folded = false }: Props) {
+function PunchFixList({ token, items, crewName, onUpdated, folded = false, icon }: Props) {
   const waiting = items.filter((item) => !item.fixReport).length
   if (folded) {
     return (
-      <ShareFold id="punch-fix-title" title="驗收缺失" meta={waiting > 0 ? `${waiting} 項待改善` : '都回報了，等設計師確認'} metaTone={waiting > 0 ? 'danger' : undefined}>
+      <ShareFold icon={icon} id="punch-fix-title" title="驗收缺失" meta={waiting > 0 ? `${waiting} 項待改善` : '都回報了，等設計師確認'} metaTone={waiting > 0 ? 'todo' : undefined}>
         <PunchFixRows token={token} items={items} crewName={crewName} waiting={waiting} onUpdated={onUpdated} />
       </ShareFold>
     )
@@ -38,7 +39,7 @@ function PunchFixList({ token, items, crewName, onUpdated, folded = false }: Pro
   )
 }
 
-function PunchFixRows({ token, items, crewName, waiting, onUpdated }: Omit<Props, 'folded'> & { waiting: number }) {
+function PunchFixRows({ token, items, crewName, waiting, onUpdated }: Omit<Props, 'folded' | 'icon'> & { waiting: number }) {
   return (
     <>
       {items.length === 0 ? (

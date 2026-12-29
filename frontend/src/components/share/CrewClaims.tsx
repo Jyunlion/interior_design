@@ -16,6 +16,7 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import PendingClaimActions from './PendingClaimActions.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -252,8 +253,8 @@ export function ReturnedClaimsNotice({ claims, main = false }: { claims: ShareCr
     return null
   }
   return (
-    <section className="notice notice--danger stack returned-claims" aria-label="請款被退回">
-      <strong className="text-danger">請款被退回 {returned.length} 筆，請看原因</strong>
+    <section className="card stack returned-claims" aria-label="請款被退回">
+      <strong>請款被退回 {returned.length} 筆，請看原因</strong>
       <ul className="returned-claims__list">
         {returned.map((claim) => (
           <li key={claim.id}>
@@ -291,10 +292,11 @@ function CrewClaims({ token, crew, onUpdated, filling, onFilling }: CrewClaimsPr
   }
   return (
     <ShareFold
+      icon={<CrewIcon shape="claims" />}
       id={claimsTitleId}
       title="請款"
       meta={summary.text}
-      metaTone={summary.returned > 0 ? 'danger' : undefined}
+      metaTone={summary.returned > 0 ? 'todo' : undefined}
       className="crew-claims"
     >
       <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>

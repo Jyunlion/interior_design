@@ -9,6 +9,7 @@ import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import { IssueForm, issuesTitleId } from './CrewIssues.tsx'
 import FoldLink from './FoldLink.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -133,7 +134,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
   )
   if (!arriving) {
     return (
-      <ShareFold id={titleId} title={title} meta={ahead ? '明天' : asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
+      <ShareFold icon={<CrewIcon shape="look" />} id={titleId} title={title} meta={ahead ? '明天' : asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
         {body}
       </ShareFold>
     )

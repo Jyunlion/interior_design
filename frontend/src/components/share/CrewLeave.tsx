@@ -4,6 +4,7 @@ import { ApiError } from '../../api/request.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { asksEveryDay, headingHome, leaveTitle } from '../../lib/leaveSite.ts'
 import LeaveCheck from './LeaveCheck.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -34,7 +35,7 @@ function CrewLeave({ token, crew, main, onUpdated }: Props) {
   }
   return (
     headingHome() && (
-      <ShareFold id="crew-leave-title" title={leaveTitle}>
+      <ShareFold icon={<CrewIcon shape="leave" />} id="crew-leave-title" title={leaveTitle}>
         <LeaveCheck {...check} bare />
       </ShareFold>
     )

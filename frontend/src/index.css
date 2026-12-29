@@ -3589,12 +3589,6 @@ html {
   color: var(--ink);
 }
 
-.share-fold__meta--danger,
-.share-page--crew .share-fold__meta--danger {
-  color: var(--danger);
-  font-weight: 700;
-}
-
 .crew-work__done {
   margin-right: 6px;
   color: var(--ok);

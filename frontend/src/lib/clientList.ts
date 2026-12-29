@@ -20,9 +20,9 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
   return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
 }
 
-export function listDetail(lines: { space: string }[], changed: boolean): string {
+export function listDetail(lines: { space: string }[]): string {
   const spaces = groupBySpace(lines).map(({ space }) => space)
-  return [changed && '有改動', lines.length > 0 && `${lines.length} 項`, spaces.join('、')].filter(Boolean).join('・')
+  return [lines.length > 0 && `${lines.length} 項`, spaces.join('、')].filter(Boolean).join('・')
 }
 
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {

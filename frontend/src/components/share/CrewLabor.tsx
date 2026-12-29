@@ -6,6 +6,7 @@ import { unbrokenMoney, todayInTaipei } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import LaborStepper from './LaborStepper.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -111,7 +112,7 @@ function CrewLabor({ token, crew, main = true, onUpdated }: UpdateProps & { crew
   )
   if (!main) {
     return (
-      <ShareFold id="crew-labor-title" title="出工回報" meta={`共 ${totals.workerDays} 工・應計 ${unbrokenMoney(totals.payable)}`} className="crew-labor no-print">
+      <ShareFold icon={<CrewIcon shape="labor" />} id="crew-labor-title" title="出工回報" meta={`共 ${totals.workerDays} 工・應計 ${unbrokenMoney(totals.payable)}`} className="crew-labor no-print">
         {body}
       </ShareFold>
     )

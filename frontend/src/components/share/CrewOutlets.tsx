@@ -7,14 +7,14 @@ import OutletLineText from './OutletLineText.tsx'
 
 function standingOf({ lines, confirmedAt, revising }: ShareCrewOutlets): Standing {
   if (revising) {
-    return { meta: '設計師正在修改', tone: 'danger', text: '設計師正在修改，數量和高度可能會改，先不要開槽配線。下面是上次傳給業主的內容。' }
+    return { meta: '設計師正在修改', tone: 'revising', text: '設計師正在修改，數量和高度可能會改，先不要開槽配線。下面是上次傳給業主的內容。' }
   }
   if (!confirmedAt) {
-    return { meta: '業主還沒確認', tone: 'danger', text: '業主還沒確認，數量和高度可能會改，先不要開槽配線' }
+    return { meta: '業主還沒確認', tone: 'stop', text: '業主還沒確認，數量和高度可能會改，先不要開槽配線' }
   }
   const pending = lines.filter(outletPending).length
   const text = `業主 ${formatDate(confirmedAt)} 確認`
-  return pending > 0 ? { meta: `業主已確認，${pending} 項待定`, tone: 'danger', text: `${text}，標紅字的還沒定案，先不要做` } : { meta: '業主已確認', text }
+  return pending > 0 ? { meta: `業主已確認，${pending} 項待定`, tone: 'part', text: `${text}，標紅字的還沒定案，先不要做` } : { meta: '業主已確認', text }
 }
 
 function pendingText(line: CrewOutletLine): string {
@@ -35,6 +35,7 @@ function CrewOutlets({ outlets, changed }: { outlets?: ShareCrewOutlets; changed
   return (
     <CrewListFold
       id="crew-outlets-title"
+      shape="outlets"
       title="開關插座"
       standing={standingOf(outlets)}
       changed={changed}

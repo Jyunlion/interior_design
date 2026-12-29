@@ -9,6 +9,7 @@ import { ListChanges } from '../ClientListStatus.tsx'
 import ErrorText from '../ErrorText.tsx'
 import WorkOrderContent from '../WorkOrderContent.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -183,7 +184,7 @@ function OpenOrder({ token, crew, order, main, justAnswered, onAnswered, onUpdat
 function AgreedOrder({ crew, order }: { crew: ShareCrew; order: ShareWorkOrder }) {
   const title = workOrderTitle(order)
   return (
-    <ShareFold id={`work-order-${order.id}`} title={`${title} ${unbrokenMoney(order.total)}`} meta={order.confirmedAt ? `✓ ${order.confirmedBy} ${formatShortDateTime(order.confirmedAt).split(' ')[0]} 已確認` : undefined}>
+    <ShareFold icon={<CrewIcon shape="order" />} id={`work-order-${order.id}`} title={`${title} ${unbrokenMoney(order.total)}`} meta={order.confirmedAt ? `✓ ${order.confirmedBy} ${formatShortDateTime(order.confirmedAt).split(' ')[0]} 已確認` : undefined}>
       <WorkOrderContent order={order} visit={crew} />
       {!order.extra && <OutsideWork items={crew.work.items} />}
     </ShareFold>
